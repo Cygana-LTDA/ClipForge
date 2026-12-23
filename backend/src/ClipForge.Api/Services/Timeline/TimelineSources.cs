@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.VisualAssets;
@@ -79,6 +80,8 @@ public sealed partial class TimelineService
     {
         if (TimelineValidation.Validate(document) is { } error)
             throw BadRequest("invalid_timeline_document", error);
+        // Every path to a video goes through here: saving, rendering and reading the approved output for publication.
+        await NarrationTests.RefuseAsync(db, document.NarrationRevisionId, ct);
         var segments = narration.Segments.OrderBy(row => row.Number).ToArray();
         // The reviewed narration fixes scene order, text, and duration. Timeline edits can refine the visual composition.
         if (document.NarrationRevisionId != narration.Id || !document.Scenes.Select(row => row.ParagraphId).SequenceEqual(segments.Select(row => row.ParagraphId)))

@@ -397,6 +397,10 @@ public static class JobKinds
     public const string Narrate = "narrate";
     // Whisper over a narration revision's WAV (F4 "Tempo"); queued by the narration job, shares the speech reservation.
     public const string NarrationTranscribe = "narration_transcribe";
+    // Voice test without a production (docs/index.html#narracao-teste) and its optional Whisper pass: same queue and
+    // resources as the two above, under names of their own so no list shows a test as a narration.
+    public const string NarrationTest = "narration_test";
+    public const string NarrationTestTranscribe = "narration_test_transcribe";
     public const string Render = "render";
     public const string NarrativeRender = "narrative_render";
     public const string Download = "download";

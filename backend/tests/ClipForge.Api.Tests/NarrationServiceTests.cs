@@ -442,6 +442,102 @@ public sealed class NarrationServiceTests
         }
     }
 
+    [Fact]
+    public async Task A_voice_test_needs_no_production_and_is_marked_apart_from_every_narration()
+    {
+        using var store = new Sandbox();
+        await store.MigrateAsync();
+        var service = store.OpenNarration();
+        var input = new CreateNarrationTestRequest("voxcpm2-test", "voxcpm2:test", "en-US", [" This is ABC section number 1. ", "Second one."],
+            Seed: 7, PauseAfterMilliseconds: 400, Transcribe: true, Actor: Agent);
+        var created = await service.CreateTestAsync(input, "test", Ct);
+        Assert.Equal(created.Id, (await store.OpenNarration().CreateTestAsync(input with { Actor = null }, "test", Ct)).Id);
+        Assert.Equal("idempotency_conflict", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            service.CreateTestAsync(input with { Seed = 8 }, "test", Ct))).Code);
+        Assert.Equal(("clipforge.narration-test", 1, "test", "narration_test"),
+            (created.Document.Contract, created.Document.Version, created.Document.Kind, created.Job.Kind));
+        Assert.Null(created.Audio);
+
+        await store.RunAsync(created.Job.Id, (narration, job) => narration.ProcessTestJobAsync(job, Ct));
+        var pass = Assert.IsType<Guid>(await service.QueuedTestTranscriptionJobAsync(created.Job.Id, Ct));
+        Assert.Equal(JobKinds.NarrationTestTranscribe, (await store.JobAsync(pass)).Kind);
+        await store.RunAsync(pass, (narration, job) => narration.ProcessTestTranscriptionJobAsync(job, Ct));
+
+        var done = Assert.Single(await service.ListTestsAsync(Ct));
+        Assert.Equal("test", done.Document.Kind);
+        Assert.Equal([400, 0], done.Audio!.Segments.Select(segment => segment.PauseAfterMilliseconds));
+        Assert.Equal([7, 7], store.Worker.Seeds.Select(seed => seed!.Value));
+        Assert.Equal(7, Assert.Single(store.Worker.Finishings)!.Seed);
+        Assert.Equal(("completed", (Guid?)null), (done.Transcript.Status, done.Transcript.TranscriptRevisionId));
+        Assert.Equal(["Hello", "world"], (await service.GetTestTranscriptAsync(done.Id, Ct)).Words.Select(word => word.Text));
+        Assert.True(File.Exists((await service.GetTestAudioAsync(done.Id, null, Ct)).Path));
+        Assert.Equal(done.Audio.Segments[1].AudioSha256, (await service.GetTestAudioAsync(done.Id, 2, Ct)).Sha256);
+        Assert.Equal("narration_test_audio_not_found", (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            service.GetTestAudioAsync(done.Id, 3, Ct))).Code);
+        Assert.Empty(store.AudioFiles());
+        Assert.Empty(store.WorkDirectories());
+        Assert.Empty(store.TranscriptDirectories());
+
+        // A production next to it does not see the test, does not reuse its audio and refuses its identifier.
+        var script = await store.SeedAsync(approve: true);
+        var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "voxcpm2-test", "voxcpm2:test", 1m, Seed: 7), "profile", Ct);
+        Assert.Equal(done.Document.Profile, profile.Document);
+        var preview = await service.PreviewJobAsync(script.ProjectId, new(script.Id, profile.Id, null), Ct);
+        Assert.Equal((4, 0), (preview.EstimatedRenderCount, preview.EstimatedReusedCount));
+        var state = await service.GetAsync(script.ProjectId, Ct);
+        Assert.Empty(state.Jobs);
+        Assert.Empty(state.Revisions);
+        Task[] uses =
+        [
+            service.GetRevisionAsync(script.ProjectId, done.Id, Ct),
+            service.GetAudioAsync(script.ProjectId, done.Id, null, Ct),
+            service.RequestTranscriptionAsync(script.ProjectId, done.Id, new(), "transcribe-test", Ct),
+        ];
+        foreach (var use in uses)
+            Assert.Equal("narration_test_not_allowed", (await Assert.ThrowsAsync<ProductionRequestException>(() => use)).Code);
+        // The animation engine then reports audio.narration.not_found: no document with a test can be saved or rendered.
+        Assert.Null(await store.OpenAnimationSource().FindNarrationAsync(done.Id, null, Ct));
+        await Assert.ThrowsAsync<SqliteException>(() => store.ExecuteAsync("UPDATE NarrationTests SET Kind = 'narration'"));
+    }
+
+    [Fact]
+    public async Task A_voice_test_always_names_its_voice_and_a_failed_one_leaves_no_file()
+    {
+        using var store = new Sandbox();
+        await store.MigrateAsync();
+        var service = store.OpenNarration();
+        var valid = new CreateNarrationTestRequest("kokoro", "am_michael", "en-us", ["Hello."]);
+        async Task<string> Refusal(CreateNarrationTestRequest input) =>
+            (await Assert.ThrowsAsync<ProductionRequestException>(() => service.CreateTestAsync(input, "refused", Ct))).Code;
+        // The language's default can be a person's clone, so leaving the voice out is an error and not a choice.
+        Assert.Equal("invalid_narration_test", await Refusal(valid with { ModelId = null, Voice = null }));
+        Assert.Equal("invalid_narration_test_text", await Refusal(valid with { Texts = [" "] }));
+        Assert.Equal("invalid_narration_test_text", await Refusal(valid with { Texts = Enumerable.Repeat("Hello.", 31).ToArray() }));
+        Assert.Equal("narration_option_unsupported", await Refusal(valid with { Seed = 1 }));
+        Assert.Equal("narration_voice_unavailable", await Refusal(valid with
+        {
+            ModelId = NarrationEngines.VoxCpmCloneModelId, Voice = NarrationEngines.VoxCpmCloneUser, Language = "pt-br",
+        }));
+        Assert.Empty(await service.ListTestsAsync(Ct));
+
+        store.Worker.InvalidMaster = true;
+        var broken = await service.CreateTestAsync(valid, "broken", Ct);
+        await store.SetStatusAsync(broken.Job.Id, JobStatus.Running);
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.ProcessTestJobAsync(broken.Job.Id, Ct));
+        Assert.Null((await service.GetTestAsync(broken.Id, Ct)).Audio);
+        Assert.Empty(store.TestDirectories());
+        Assert.Empty(store.WorkDirectories());
+
+        // An attempt that died between moving its files and the commit left a folder: the retry replaces it.
+        store.Worker.InvalidMaster = false;
+        Directory.CreateDirectory(Path.Combine(store.Paths.Root, "production", "narration", "tests", broken.Id.ToString("N"), "stale"));
+        await service.ProcessTestJobAsync(broken.Job.Id, Ct);
+        var audio = await service.GetTestAudioAsync(broken.Id, null, Ct);
+        Assert.Equal(["master.wav", "segment-01.wav"],
+            Directory.GetFileSystemEntries(Path.GetDirectoryName(audio.Path)!).Select(Path.GetFileName).Order());
+        Assert.Null(await service.QueuedTestTranscriptionJobAsync(broken.Job.Id, Ct));
+    }
+
     private sealed record SeededScript(Guid ProjectId, Guid Id, EnglishScriptImport Input);
 
     private sealed class Sandbox : IDisposable
@@ -478,10 +574,32 @@ public sealed class NarrationServiceTests
             return Directory.Exists(directory) ? list(directory) : [];
         }
 
+        public string[] TestDirectories() => ListUnder("tests", Directory.GetDirectories);
+
+        public async Task MigrateAsync()
+        {
+            await using var db = factory.CreateDbContext();
+            await db.Database.MigrateAsync(Ct);
+        }
+
+        public async Task ExecuteAsync(string sql)
+        {
+            await using var db = factory.CreateDbContext();
+            await db.Database.ExecuteSqlRawAsync(sql, Ct);
+        }
+
+        /// <summary>Runs a voice test job twice before completing it, like <see cref="ProcessAsync"/>.</summary>
+        public async Task RunAsync(Guid id, Func<NarrationService, Guid, Task> process)
+        {
+            await SetStatusAsync(id, JobStatus.Running);
+            await process(OpenNarration(), id);
+            await process(OpenNarration(), id);
+            await SetStatusAsync(id, JobStatus.Completed);
+        }
+
         public async Task<SeededScript> SeedAsync(bool approve, string language = "en")
         {
-            await using (var db = factory.CreateDbContext())
-                await db.Database.MigrateAsync(Ct);
+            await MigrateAsync();
             var production = OpenProduction();
             var project = (await production.CreateAsync(new(new("Narration Test", language, "Curious viewers", "16:9", 30), null),
                 "project", Ct)).Detail;

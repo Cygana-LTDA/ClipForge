@@ -101,6 +101,7 @@ class FakeApi:
     def __init__(self, voices_sha):
         self.voices_sha, self.posts, self.revisions, self.profiles, self.jobs = voices_sha, [], [], {}, {}
         self.fail_jobs_reads = 0
+        self.tests, self.test_voices_sha = {}, voices_sha
 
     def __call__(self, method, url, body, headers):
         path = url.split("/api", 1)[1]
@@ -108,6 +109,9 @@ class FakeApi:
         if method == "POST":
             key = headers["Idempotency-Key"]
             self.posts.append((path.rsplit("/", 1)[1], key, data))
+            if path == "/narration-tests":
+                self.tests.setdefault(key, {"id": f"test-{len(self.tests) + 1}", "texts": data["texts"]})
+                return 202, json.dumps({"id": self.tests[key]["id"]}).encode()
             if path.endswith("/profiles"):
                 self.profiles.setdefault(key, f"profile-{len(self.profiles) + 1}")
                 return 200, json.dumps({"id": self.profiles[key]}).encode()
@@ -132,6 +136,16 @@ class FakeApi:
             starts = [0.2, 0.5, 0.8, 1.1, 2.5, 2.8, 3.1, 3.4]
             return 200, json.dumps({"model": "small", "language": "pt", "words": [
                 {"text": w, "startSeconds": s, "endSeconds": s + 0.2} for w, s in zip(words, starts)]}).encode()
+        if path.startswith("/narration-tests/"):
+            if self.fail_jobs_reads:
+                self.fail_jobs_reads -= 1
+                return 500, b"interrompido"
+            test = next(entry for entry in self.tests.values() if path.endswith(entry["id"]))
+            return 200, json.dumps({
+                "id": test["id"], "document": {"profile": {"voicesSha256": self.test_voices_sha}},
+                "job": {"status": "completed"}, "transcript": {"status": "completed"},
+                "audio": {"segments": [{"number": i, "text": text, "durationMilliseconds": 1800, "pauseAfterMilliseconds": 500}
+                                       for i, text in enumerate(test["texts"], 1)]}}).encode()
         segments = [{"id": f"s{i}", "number": i, "text": sentence["text"], "durationMilliseconds": 1800,
                      "pauseAfterMilliseconds": 500} for i, sentence in enumerate(SENTENCES, 1)]
         return 200, json.dumps({"segments": segments, "transcript": {"status": "completed"}}).encode()
@@ -143,8 +157,8 @@ def candidate_in(tmp_path, **options):
     return evaluate.candidate("atual", path, None, tmp_path, [s["text"] for s in SENTENCES], **options)
 
 
-def run(api, tmp_path, item, **options):
-    return evaluate.evaluate(evaluate.Api(transport=api), "p1", item, SENTENCES, tmp_path / "run",
+def run(api, tmp_path, item, project="p1", **options):
+    return evaluate.evaluate(evaluate.Api(transport=api), project, item, SENTENCES, tmp_path / "run",
                              sleep=lambda _: None, **options)
 
 
@@ -176,6 +190,26 @@ def test_resume_reuses_the_keys_and_spends_no_new_job(tmp_path):
     run(api, tmp_path, item)
 
     assert len(api.jobs) == 3 and len(api.profiles) == 3
+
+
+def test_without_a_production_the_voice_test_measures_the_same_way(tmp_path):
+    item = candidate_in(tmp_path)
+    api = FakeApi(item["voicesSha256"])
+    api.fail_jobs_reads = 1
+    with pytest.raises(ValueError):
+        run(api, tmp_path, item, project=None, agent_run_id="run-1")
+
+    report = run(api, tmp_path, item, project=None, agent_run_id="run-1")       # retoma: nenhum teste a mais
+
+    assert {kind for kind, _, _ in api.posts} == {"narration-tests"} and len(api.tests) == 3
+    bodies = [body for _, _, body in api.posts]
+    assert [body["seed"] for body in bodies] == [1000, 2000, 3000]
+    assert all(body["transcribe"] and (body["modelId"], body["voice"]) == ("voxcpm2-clone", "voxcpm2:clone-user") for body in bodies)
+    assert report["summary"]["takes"] == 6 and report["summary"]["wer"] == 0
+
+    api.test_voices_sha = "0" * 64      # a API foi reiniciada com outra referência no meio
+    with pytest.raises(ValueError, match="outra referência"):
+        evaluate.evaluate(evaluate.Api(transport=api), None, item, SENTENCES, tmp_path / "outra", sleep=lambda _: None)
 
 
 def test_wrong_reference_in_the_api_stops_before_any_write(tmp_path):

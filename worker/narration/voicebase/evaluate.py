@@ -1,7 +1,8 @@
 """Mede uma referência candidata gerando o conjunto de teste reservado pela API de narração.
 
 A geração passa sempre pela API e pela fila da máquina, nunca direto no motor: é o mesmo caminho da
-produção, com a mesma normalização e o mesmo pós-processamento. A API lê a referência da configuração
+produção, com a mesma normalização e o mesmo pós-processamento. Sem produção indicada, usa o teste de voz da
+API (`clipforge.narration-test`, docs/index.html#narracao-teste), que nunca entra em peça. A API lê a referência da configuração
 dela (`Narration:Gpu:CloneReferenceWav`/`CloneReferenceText`), então cada candidata pede a API iniciada
 com ela; o hash da voz do catálogo é conferido contra a candidata antes de gastar GPU, para não medir a
 referência errada.
@@ -187,16 +188,46 @@ def _wait(api: Api, narration: str, read: Callable[[dict], "tuple[str, object, s
         sleep(poll)
 
 
+def _actor(key: str, agent_run_id: str | None) -> dict:
+    if not agent_run_id:
+        return {}
+    return {"actor": {"requestId": key, "agentRunId": agent_run_id, "skill": "clipforge-narration-producer",
+                      "skillVersion": skill_version()}}
+
+
+def _generate_test(api: Api, run: Run, item: dict, sentences: list[dict], seed: int, *, agent_run_id: str | None,
+                   poll: float, timeout: float, sleep: Callable[[float], None]) -> dict:
+    """As frases reservadas num teste de voz. Não há revisões, então a semente pedida é a que se usa."""
+    record = run.state["takes"].setdefault(str(seed), {})
+    if "testRequest" not in record:
+        key = str(uuid.uuid4())
+        record["testRequest"] = {"key": key, "body": {
+            "modelId": MODEL_ID, "voice": VOICE, "language": LANGUAGE, "seed": seed, "transcribe": True,
+            "texts": [sentence["text"] for sentence in sentences], **_actor(key, agent_run_id)}}
+        run.save()
+    if "testId" not in record:
+        request = record["testRequest"]
+        record["testId"] = api.json("POST", "/narration-tests", request["body"], request["key"])["id"]
+        run.save()
+    path = f"/narration-tests/{record['testId']}"
+
+    def result(test: dict):
+        job, transcript = test["job"], test["transcript"]
+        if job["status"] != "completed":
+            return job["status"], None, job.get("errorMessage")
+        return transcript["status"], test, transcript.get("errorMessage")
+
+    test = _wait(api, path, result, f"teste de voz {record['testId']}", poll, timeout, sleep)
+    if test["document"]["profile"]["voicesSha256"] != item["voicesSha256"]:
+        raise ValueError(f"O teste de voz {record['testId']} usou outra referência; comece outra execução")
+    segments = [{**segment, "audioPath": f"{path}/segments/{segment['number']}/audio"} for segment in test["audio"]["segments"]]
+    return {"segments": segments, "transcript": api.json("GET", f"{path}/transcript")}
+
+
 def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, seed: int, *, agent_run_id: str | None,
                    poll: float, timeout: float, sleep: Callable[[float], None]) -> dict:
     narration = f"/production-projects/{project}/narration"
     record = run.state["takes"].setdefault(str(seed), {})
-
-    def actor(key: str) -> dict:
-        if not agent_run_id:
-            return {}
-        return {"actor": {"requestId": key, "agentRunId": agent_run_id, "skill": "clipforge-narration-producer",
-                          "skillVersion": skill_version()}}
 
     if "profileRequest" not in record:
         state = api.json("GET", narration)
@@ -210,7 +241,7 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         key = str(uuid.uuid4())
         record["profileRequest"] = {"key": key, "body": {
             "expectedScriptRevisionId": state["scriptRevisionId"], "modelId": model["id"], "voice": VOICE, "speed": 1.0,
-            "language": LANGUAGE, "seed": profile_seed, **actor(key)}}
+            "language": LANGUAGE, "seed": profile_seed, **_actor(key, agent_run_id)}}
         run.save()
     if "profileId" not in record:
         request = record["profileRequest"]
@@ -221,7 +252,7 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         key = str(uuid.uuid4())
         record["jobRequest"] = {"key": key, "body": {
             "scriptRevisionId": record["profileRequest"]["body"]["expectedScriptRevisionId"], "profileId": record["profileId"],
-            "expectedRevisionId": state.get("currentRevisionId"), **actor(key)}}
+            "expectedRevisionId": state.get("currentRevisionId"), **_actor(key, agent_run_id)}}
         run.save()
     if "jobId" not in record:
         request = record["jobRequest"]
@@ -244,7 +275,8 @@ def _generate_seed(api: Api, project: str, run: Run, item: dict, model: dict, se
         return status["status"], revision, status.get("errorMessage")
 
     revision = _wait(api, narration, transcript, f"transcrição da revisão {record['revisionId']}", poll, timeout, sleep)
-    return {"revision": revision, "transcript": api.json("GET", f"{revision_path}/transcript"), "path": revision_path}
+    segments = [{**segment, "audioPath": f"{revision_path}/segments/{segment['id']}/audio"} for segment in revision["segments"]]
+    return {"segments": segments, "transcript": api.json("GET", f"{revision_path}/transcript")}
 
 
 def segment_words(segments: list[dict], words: list[dict]) -> list[list[dict]]:
@@ -290,11 +322,12 @@ def measure(takes: list[dict], equivalences: dict[str, str] | None = None, noise
     return measured, summary
 
 
-def evaluate(api: Api, project: str, item: dict, sentences: list[dict], folder: Path, *, seeds=TAKE_SEEDS,
+def evaluate(api: Api, project: str | None, item: dict, sentences: list[dict], folder: Path, *, seeds=TAKE_SEEDS,
              equivalences: dict[str, str] | None = None, agent_run_id: str | None = None, poll: float = 5.0,
              timeout: float = 3600.0, sleep: Callable[[float], None] = time.sleep,
              log: Callable[[str], None] = lambda _: None) -> dict:
-    """`sentences`: as frases de teste ({id, style, text}). `folder`: pasta da execução (nova ou a retomar)."""
+    """`sentences`: as frases de teste ({id, style, text}). `folder`: pasta da execução (nova ou a retomar).
+    Sem `project`, gera por testes de voz; com ele, pelas revisões daquela produção."""
     folder = Path(folder)
     model = check_installed(api, item)
     run = Run(folder)
@@ -307,19 +340,20 @@ def evaluate(api: Api, project: str, item: dict, sentences: list[dict], folder: 
     takes, transcription = [], None
     for seed in seeds:
         log(f"seed {seed}: gerando pela API")
-        result = _generate_seed(api, project, run, item, model, seed, agent_run_id=agent_run_id, poll=poll,
-                                timeout=timeout, sleep=sleep)
-        segments = sorted(result["revision"]["segments"], key=lambda entry: entry["number"])
+        waiting = {"agent_run_id": agent_run_id, "poll": poll, "timeout": timeout, "sleep": sleep}
+        result = (_generate_seed(api, project, run, item, model, seed, **waiting) if project
+                  else _generate_test(api, run, item, sentences, seed, **waiting))
+        segments = sorted(result["segments"], key=lambda entry: entry["number"])
         texts = [" ".join(metrics.tokens(segment["text"])) for segment in segments]
         if sorted(texts) != sorted(by_words):
-            raise ValueError("Os trechos da produção não são as frases de teste (use avaliacao-documento.json)")
+            raise ValueError("Os trechos gerados não são as frases de teste (use avaliacao-documento.json)")
         transcript = result["transcript"]
         transcription = {"model": transcript["model"], "language": transcript["language"]}
         for segment, text, words in zip(segments, texts, segment_words(segments, transcript["words"])):
             sentence = by_words[text]
             wav = folder / "audio" / f"{sentence['id']}-seed{seed}.wav"
             wav.parent.mkdir(parents=True, exist_ok=True)
-            wav.write_bytes(api.bytes("GET", f"{result['path']}/segments/{segment['id']}/audio"))
+            wav.write_bytes(api.bytes("GET", segment["audioPath"]))
             takes.append({"sentenceId": sentence["id"], "style": sentence["style"], "seed": seed,
                           "expected": sentence["text"], "heard": " ".join(word["text"] for word in words),
                           "wav": str(wav)})

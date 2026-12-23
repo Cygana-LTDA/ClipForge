@@ -113,6 +113,33 @@ internal sealed class NarrationTranscript
     public DateTimeOffset CreatedAt { get; init; }
 }
 
+/// <summary>
+/// A voice test (docs/index.html#narracao-teste). Deliberately unrelated to productions, profiles and revisions: a
+/// timeline or a transcript can only point to a <see cref="NarrationRevision"/>, so no foreign key can reach a test.
+/// </summary>
+internal sealed class NarrationTest
+{
+    public Guid Id { get; init; }
+    public int Number { get; init; }
+    /// <summary>Always <c>test</c> (check constraint): the row says what it is outside this code too.</summary>
+    public required string Kind { get; init; }
+    public Guid JobId { get; init; }
+    public Guid? TranscriptionJobId { get; set; }
+    /// <summary><c>clipforge.narration-test</c>.</summary>
+    public required string DocumentJson { get; init; }
+    public string? ResultJson { get; set; }
+    public string? TranscriptJson { get; set; }
+    public required string IdempotencyKey { get; init; }
+    public required string Fingerprint { get; init; }
+    public required string RequestId { get; init; }
+    public string? AgentRunId { get; init; }
+    public string? Skill { get; init; }
+    public string? SkillVersion { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public Job Job { get; init; } = null!;
+    public Job? TranscriptionJob { get; init; }
+}
+
 internal sealed class NarrationOperation
 {
     public long Id { get; init; }

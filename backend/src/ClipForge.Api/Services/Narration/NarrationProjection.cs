@@ -75,9 +75,13 @@ public sealed partial class NarrationService
         await db.Set<NarrationProfile>().AsNoTracking().SingleOrDefaultAsync(row => row.ProductionProjectId == id && row.Id == profileId, ct)
             ?? throw NotFound("narration_profile_not_found", "Perfil de voz não encontrado nesta produção.");
 
-    private static async Task<NarrationRevision> FindRevisionAsync(AppDbContext db, Guid id, Guid revisionId, CancellationToken ct) =>
-        await Revisions(db, id).SingleOrDefaultAsync(row => row.Id == revisionId, ct)
-            ?? throw NotFound("narration_revision_not_found", "Revisão de narração não encontrada nesta produção.");
+    private static async Task<NarrationRevision> FindRevisionAsync(AppDbContext db, Guid id, Guid revisionId, CancellationToken ct)
+    {
+        if (await Revisions(db, id).SingleOrDefaultAsync(row => row.Id == revisionId, ct) is { } revision)
+            return revision;
+        await NarrationTests.RefuseAsync(db, revisionId, ct);
+        throw NotFound("narration_revision_not_found", "Revisão de narração não encontrada nesta produção.");
+    }
 
     private static IQueryable<NarrationRevision> Revisions(AppDbContext db, Guid id) => db.Set<NarrationRevision>()
         .AsNoTracking().Include(row => row.Review).Include(row => row.Segments).ThenInclude(row => row.Review)

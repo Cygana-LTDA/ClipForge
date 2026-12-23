@@ -3,11 +3,11 @@ import type { FormEvent } from 'react'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './productionMediaApi'
 import {
   cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, transcriptionActive,
-  writeNarration,
+  voiceLanguageLabels, voiceOptions, writeNarration,
 } from './productionNarrationApi'
 import type {
   NarrationDecision, NarrationGeneration, NarrationJob, NarrationLanguage, NarrationModel, NarrationPreview, NarrationProfile, NarrationRevision,
-  NarrationSegment, NarrationState, NarrationTranscriptStatus, PendingNarration,
+  NarrationSegment, NarrationState, NarrationTranscriptStatus, PendingNarration, VoiceOption,
 } from './productionNarrationApi'
 import type { ProductionLanguage } from './productionApi'
 import './ProductionMediaPanels.css'
@@ -61,20 +61,7 @@ function JobStatus({ job, locked, onCancel }: { job: NarrationJob; locked: boole
   </div>
 }
 
-const languageLabels: Record<NarrationLanguage, string> = {
-  'en-us': 'Inglês (Estados Unidos)', 'en-gb': 'Inglês (Reino Unido)', 'pt-br': 'Português (Brasil)',
-}
-
-type VoiceOption = { key: string; model: NarrationModel; voice: string; reason?: string }
 type ProfileChoice = { modelId: string | null; voice: string | null; speed: number; language: NarrationLanguage; seed?: number; style?: string }
-
-/** Installed and unavailable voices of the models that speak `language` (or do not say), as the API catalog lists them. */
-function voiceOptions(models: NarrationModel[], language: NarrationLanguage): VoiceOption[] {
-  return models.filter(model => !model.languages || model.languages.includes(language)).flatMap(model => [
-    ...model.voices.map(voice => ({ key: `${model.id}|${voice}`, model, voice })),
-    ...Object.entries(model.unavailableVoices ?? {}).map(([voice, reason]) => ({ key: `${model.id}|${voice}`, model, voice, reason })),
-  ])
-}
 
 /** The configured default voice of a language (Narration:DefaultVoices), with the API's reason when it cannot be used. */
 function defaultVoice(models: NarrationModel[], language: NarrationLanguage): VoiceOption | undefined {
@@ -117,7 +104,7 @@ function ProfileForm({ models, initialLanguage, disabled, onCreate }: {
     {models.length ? <form className="production-form" onSubmit={submit}>
       <fieldset className="production-media-fields" disabled={disabled}>
         <label>Idioma da narração<select value={language} onChange={event => { setLanguage(event.target.value as NarrationLanguage); setChoice('default') }}>
-          {Object.entries(languageLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(voiceLanguageLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label>Voz<select value={choice} onChange={event => setChoice(event.target.value)}>
           <option value="default" disabled={!fallback || !!fallback.reason}>

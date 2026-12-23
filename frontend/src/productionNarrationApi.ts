@@ -69,6 +69,56 @@ type NarrationOperation =
   | { action: 'review'; revisionId: string; segmentId?: string; decision: NarrationDecision; reason?: string }
 export type PendingNarration = { key: string; operation: NarrationOperation }
 
+export const voiceLanguageLabels: Record<NarrationLanguage, string> = {
+  'en-us': 'Inglês (Estados Unidos)', 'en-gb': 'Inglês (Reino Unido)', 'pt-br': 'Português (Brasil)',
+}
+
+export type VoiceOption = { key: string; model: NarrationModel; voice: string; reason?: string }
+
+/** Installed and unavailable voices of the models that speak `language` (or do not say), as the API catalog lists them. */
+export function voiceOptions(models: NarrationModel[], language: NarrationLanguage): VoiceOption[] {
+  return models.filter(model => !model.languages || model.languages.includes(language)).flatMap(model => [
+    ...model.voices.map(voice => ({ key: `${model.id}|${voice}`, model, voice })),
+    ...Object.entries(model.unavailableVoices ?? {}).map(([voice, reason]) => ({ key: `${model.id}|${voice}`, model, voice, reason })),
+  ])
+}
+
+/** `clipforge.narration-test`: a voice test, outside every production. `document.kind` is always `test`. */
+export type NarrationTest = {
+  id: string; number: number; createdAt: string;
+  document: { kind: 'test'; profile: NarrationProfile['document']; texts: string[]; pauseAfterMilliseconds: number; transcribe: boolean };
+  job: { id: string; status: string; progress: number; errorMessage: string | null };
+  audio: { durationMilliseconds: number; loudnessLufs: number; truePeakDb: number } | null;
+}
+
+/** The voice is always named: a test has no default, which could be a real person's clone. */
+export type NarrationTestRequest = {
+  modelId: string; voice: string; language: NarrationLanguage; texts: string[]; speed: number; seed?: number; style?: string;
+}
+
+/** Limits of NarrationTests.cs. */
+export const narrationTestLimits = { texts: 30, characters: 600, total: 6000 }
+
+/** One sentence per line, with the reason when the API would refuse them. */
+export function narrationTestTexts(value: string): { texts: string[]; problem?: string } {
+  const texts = value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  const { texts: count, characters, total } = narrationTestLimits
+  const problem = !texts.length ? 'Escreva ao menos uma fala.'
+    : texts.length > count ? `São ${texts.length} falas; o teste aceita até ${count}.`
+    : texts.some(text => text.length > characters) ? `Cada fala pode ter até ${characters} caracteres.`
+    : texts.reduce((sum, text) => sum + text.length, 0) > total ? `O teste aceita até ${total} caracteres no total.` : undefined
+  return { texts, problem }
+}
+
+export function readNarrationTests(signal?: AbortSignal) { return mediaRequest<NarrationTest[]>('/narration-tests', { signal }) }
+export function createNarrationTest(request: NarrationTestRequest, key: string) {
+  return mediaPost<NarrationTest>('/narration-tests', { ...request, actor: { requestId: key } }, key)
+}
+export function narrationTestAudio(testId: string, segment?: number) {
+  const base = `${productionMediaApi}/narration-tests/${encodeURIComponent(testId)}`
+  return segment ? `${base}/segments/${segment}/audio` : `${base}/audio`
+}
+
 function route(projectId: string) { return productionMediaPath(projectId, 'narration') }
 
 export function narrationAudio(projectId: string, revisionId: string, segmentId?: string) {
@@ -76,7 +126,7 @@ export function narrationAudio(projectId: string, revisionId: string, segmentId?
   return segmentId ? `${revisionPath}/segments/${encodeURIComponent(segmentId)}/audio` : `${revisionPath}/audio`
 }
 
-export function narrationJobActive(job: NarrationJob) {
+export function narrationJobActive(job: Pick<NarrationJob, 'status'>) {
   return ['queued', 'running', 'cancelling', 'cancel_requested'].includes(job.status)
 }
 

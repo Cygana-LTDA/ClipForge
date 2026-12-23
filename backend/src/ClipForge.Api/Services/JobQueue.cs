@@ -183,7 +183,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.Transcribe => _transcriptions.Writer,
                 // Same single consumer as the narration jobs: the Whisper pass queued by a narration job starts only
                 // after that job (and its TTS process) finished.
-                JobKinds.Narrate or JobKinds.NarrationTranscribe => _narrations.Writer,
+                JobKinds.Narrate or JobKinds.NarrationTranscribe or JobKinds.NarrationTest or JobKinds.NarrationTestTranscribe
+                    => _narrations.Writer,
                 JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.SequenceReview => _sequenceReviews.Writer,
@@ -298,6 +299,9 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.Narrate && narration is not null) await narration.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrationTranscribe && narration is not null)
                 await narration.ProcessTranscriptionJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.NarrationTest && narration is not null) await narration.ProcessTestJobAsync(job.Id, ct);
+            else if (job.Kind == JobKinds.NarrationTestTranscribe && narration is not null)
+                await narration.ProcessTestTranscriptionJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.MotionRender && motion is not null) await motion.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.AnimationRender && animation is not null) await animation.ProcessAsync(job.Id, ct);
@@ -321,6 +325,9 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 if (job.Kind == JobKinds.Narrate && narration is not null)
                     foreach (var followUp in await narration.QueuedTranscriptionJobsAsync(job.Id, CancellationToken.None))
                         Enqueue(followUp);
+                if (job.Kind == JobKinds.NarrationTest && narration is not null
+                    && await narration.QueuedTestTranscriptionJobAsync(job.Id, CancellationToken.None) is { } testPass)
+                    Enqueue(testPass);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

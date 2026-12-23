@@ -1563,6 +1563,80 @@ namespace ClipForge.Api.Data.Migrations
                     b.ToTable("NarrationSegmentReviews", (string)null);
                 });
 
+            modelBuilder.Entity("ClipForge.Api.Models.NarrationTest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AgentRunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RequestId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Skill")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkillVersion")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TranscriptJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TranscriptionJobId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("JobId")
+                        .IsUnique();
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("TranscriptionJobId")
+                        .IsUnique();
+
+                    b.ToTable("NarrationTests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NarrationTests_Kind", "\"Kind\" = 'test'");
+                        });
+                });
+
             modelBuilder.Entity("ClipForge.Api.Models.NarrationTranscript", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3661,6 +3735,24 @@ namespace ClipForge.Api.Data.Migrations
                         .HasForeignKey("ClipForge.Api.Models.NarrationSegmentReview", "SegmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ClipForge.Api.Models.NarrationTest", b =>
+                {
+                    b.HasOne("ClipForge.Api.Models.Job", "Job")
+                        .WithOne()
+                        .HasForeignKey("ClipForge.Api.Models.NarrationTest", "JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ClipForge.Api.Models.Job", "TranscriptionJob")
+                        .WithOne()
+                        .HasForeignKey("ClipForge.Api.Models.NarrationTest", "TranscriptionJobId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Job");
+
+                    b.Navigation("TranscriptionJob");
                 });
 
             modelBuilder.Entity("ClipForge.Api.Models.NarrationTranscript", b =>

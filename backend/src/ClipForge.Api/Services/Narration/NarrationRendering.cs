@@ -52,9 +52,7 @@ public sealed partial class NarrationService
             var finishing = seed is { } take && NarrationEngines.IsGpu(setup.Profile.ModelId) ? new NarrationFinishing(take) : null;
             var measurement = await worker.AssembleAsync(assembly, finishing, combined, ct);
             var expectedFrames = rendered.Sum(item => item.Segment.Frames + item.Segment.PauseAfterMilliseconds * (SampleRate / 1000L));
-            if (measurement.LoudnessLufs is not (>= -17.5m and <= -14.5m) || measurement.TruePeakDb is not (>= -90m and <= -1.2m)
-                || Math.Abs((decimal)measurement.Frames - expectedFrames) > 2)
-                throw new InvalidDataException("A duração ou a medição de loudness da narração completa é inválida.");
+            var (loudness, peak) = RequireValidMaster(measurement, expectedFrames);
             var master = await StageAudioAsync(combined, measurement, ct);
 
             await WithTransactionAsync(write: true, async (db, token) =>
@@ -79,8 +77,8 @@ public sealed partial class NarrationService
                 {
                     Id = revisionId, ProductionProjectId = work.ProductionProjectId, ScriptRevisionId = work.ScriptRevisionId,
                     ProfileId = work.ProfileId, Number = (current?.Number ?? 0) + 1, AudioSha256 = master.Hash,
-                    Frames = measurement.Frames, SampleRate = measurement.SampleRate, LoudnessLufs = measurement.LoudnessLufs.Value,
-                    TruePeakDb = measurement.TruePeakDb.Value, CreatedAt = timeProvider.GetUtcNow(),
+                    Frames = measurement.Frames, SampleRate = measurement.SampleRate, LoudnessLufs = loudness,
+                    TruePeakDb = peak, CreatedAt = timeProvider.GetUtcNow(),
                     Segments = rendered.Select(row => row.Segment).ToList(),
                 });
                 work.ResultRevisionId = revisionId;
@@ -258,12 +256,17 @@ public sealed partial class NarrationService
             throw new InvalidOperationException("Job de narração fora da fila ativa.");
     }
 
+    private static (decimal Loudness, decimal Peak) RequireValidMaster(NarrationAudioMeasurement master, long expectedFrames) =>
+        master is { LoudnessLufs: >= -17.5m and <= -14.5m and var loudness, TruePeakDb: >= -90m and <= -1.2m and var peak }
+            && Math.Abs((decimal)master.Frames - expectedFrames) <= 2
+            ? (loudness, peak)
+            : throw new InvalidDataException("A duração ou a medição de loudness da narração completa é inválida.");
+
     private static async Task<PreparedAudio> StageAudioAsync(string source, NarrationAudioMeasurement measurement, CancellationToken ct)
     {
         if (measurement.Frames < 1 || measurement.SampleRate != SampleRate || ReadWavFrames(source) != measurement.Frames)
             throw new InvalidDataException("O worker retornou um WAV incompatível com a medição.");
-        await using var stream = File.OpenRead(source);
-        return new PreparedAudio(source, Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct)));
+        return new PreparedAudio(source, await FileHashAsync(source, ct));
     }
 
     private async Task RetainAudioAsync(PreparedAudio audio, CancellationToken ct)
@@ -289,10 +292,13 @@ public sealed partial class NarrationService
     private async Task<bool> ArtifactMatchesAsync(string hash, CancellationToken ct)
     {
         var path = ArtifactPath(hash);
-        if (!File.Exists(path))
-            return false;
+        return File.Exists(path) && await FileHashAsync(path, ct) == hash;
+    }
+
+    private static async Task<string> FileHashAsync(string path, CancellationToken ct)
+    {
         await using var stream = File.OpenRead(path);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct)) == hash;
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     }
 
     private static long ReadWavFrames(string path)

@@ -49,7 +49,7 @@ def _evaluate(args) -> int:
                               cfg=args.cfg, steps=args.steps, experimental=args.experimental)
     if not args.apply:
         print(f"Plano (nada foi gravado nem gerado): {len(sentences)} frases x {len(evaluate.TAKE_SEEDS)} sementes "
-              f"pela API {args.api}, produção {args.project}, candidata «{args.label}».\n\n"
+              f"pela API {args.api}, {f'produção {args.project}' if args.project else 'teste de voz sem produção'}, candidata «{args.label}».\n\n"
               f"A API precisa estar iniciada com:\n{evaluate.environment_for(item)}\n\nRepita com --apply.")
         return 0
     label = re.sub(r"[^A-Za-z0-9_-]+", "-", args.label).strip("-") or "candidata"
@@ -150,7 +150,7 @@ def parser() -> argparse.ArgumentParser:
     measure.add_argument("--reference", type=Path, required=True, help="WAV 24 kHz da candidata")
     measure.add_argument("--text", type=Path, help="transcrição exata (padrão: o .txt ao lado)")
     measure.add_argument("--label", required=True)
-    measure.add_argument("--project", required=True, help="produção com o roteiro de teste aprovado")
+    measure.add_argument("--project", help="produção com o roteiro de teste aprovado (padrão: teste de voz, sem produção)")
     measure.add_argument("--api", default=evaluate.DEFAULT_API)
     measure.add_argument("--base", type=Path, default=VOICES)
     measure.add_argument("--script", type=Path, help="roteiro.json (padrão: <base>/roteiro/roteiro.json)")
@@ -160,7 +160,7 @@ def parser() -> argparse.ArgumentParser:
     measure.add_argument("--experimental", action="store_true", help="aceita texto não revisado (teste de erro)")
     measure.add_argument("--resume", type=Path, help="pasta de uma execução interrompida")
     measure.add_argument("--agent-run-id")
-    measure.add_argument("--apply", action="store_true", help="grava perfis e jobs na API (usa a GPU)")
+    measure.add_argument("--apply", action="store_true", help="grava os pedidos na API (usa a GPU)")
     measure.set_defaults(run=_evaluate)
     table = commands.add_parser("compare", help="tabela de relatórios comparáveis")
     table.add_argument("reports", nargs="+", type=Path)

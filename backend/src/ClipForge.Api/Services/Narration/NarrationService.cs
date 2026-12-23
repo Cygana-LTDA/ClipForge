@@ -48,7 +48,7 @@ public sealed partial class NarrationService(
                 "Informe o roteiro aprovado, modelo e voz juntos (ou nenhum dos dois para a voz padrão do idioma), "
                 + "idioma en-us, en-gb ou pt-br e velocidade de 0,7 a 1,3.");
         if (!useDefault)
-            ValidateEngineOptions(input.ModelId!, input);
+            ValidateEngineOptions(input.ModelId!, input.Speed, input.Seed, input.Style);
         // Requests without the F4 options keep the payload, and so the idempotency fingerprint, they always had.
         object payload = input.Seed is null && input.Style is null
             ? new { input.ExpectedScriptRevisionId, input.ModelId, input.Voice, input.Speed, language }
@@ -57,25 +57,10 @@ public sealed partial class NarrationService(
             async (db, now, token) =>
             {
                 var script = await EnglishScriptService.RequireCurrentApprovedRevisionAsync(db, id, input.ExpectedScriptRevisionId, token);
-                var catalog = await worker.GetCatalogAsync(token);
-                var (modelId, voice) = useDefault ? DefaultVoice(catalog, language) : (input.ModelId!, input.Voice!);
-                var seed = ValidateEngineOptions(modelId, input);
-                if (catalog.FirstOrDefault(model => model.Id == modelId && model.UnavailableVoices?.ContainsKey(voice) == true)
-                    ?.UnavailableVoices![voice] is { } reason)
-                    throw BadRequest("narration_voice_unavailable", reason);
-                var candidates = catalog.Where(model => model.Id == modelId && model.Voices.Contains(voice)).ToArray();
-                if (candidates.Length != 1)
-                    throw BadRequest("narration_model_unavailable",
-                        $"A combinação {modelId} / {voice} não está instalada. Consulte GET /api/narration-models.");
-                var model = candidates[0];
-                if (model.Languages is { } languages && !languages.Contains(language))
-                    throw BadRequest("narration_language_unsupported",
-                        $"A voz {voice} fala {string.Join(", ", languages)}; escolha outra voz ou idioma.");
+                var document = await BuildProfileAsync(input.ModelId, input.Voice, language, input.Speed, input.Seed, input.Style, token);
                 if (!NarrationEngines.MatchesScript(language, script.Document.Language))
                     throw BadRequest("narration_language_mismatch",
                         $"O roteiro aprovado declara language={script.Document.Language}; o perfil {language} não pode narrá-lo.");
-                var document = new NarrationVoiceProfileDocument(model.Id, model.Version, model.ModelSha256, model.VoicesSha256,
-                    voice, input.Speed, language, seed, input.Style);
                 var lastNumber = await db.Set<NarrationProfile>().Where(row => row.ProductionProjectId == id)
                     .MaxAsync(row => (int?)row.Number, token) ?? 0;
                 var profileId = Guid.NewGuid();
@@ -86,6 +71,31 @@ public sealed partial class NarrationService(
                 });
                 return new OperationTarget(ProfileId: profileId);
             }, async (db, target, token) => ProfileDetail(await FindProfileAsync(db, id, target.ProfileId!.Value, token)), ct);
+    }
+
+    /// <summary>
+    /// The exact installed voice a profile (or a voice test) records. Without <paramref name="modelId"/> and
+    /// <paramref name="voice"/> it is the language's configured default.
+    /// </summary>
+    private async Task<NarrationVoiceProfileDocument> BuildProfileAsync(string? modelId, string? voice, string language, decimal speed,
+        int? requestedSeed, string? style, CancellationToken ct)
+    {
+        var catalog = await worker.GetCatalogAsync(ct);
+        if (modelId is null || voice is null)
+            (modelId, voice) = DefaultVoice(catalog, language);
+        var seed = ValidateEngineOptions(modelId, speed, requestedSeed, style);
+        if (catalog.FirstOrDefault(model => model.Id == modelId && model.UnavailableVoices?.ContainsKey(voice) == true)
+            ?.UnavailableVoices![voice] is { } reason)
+            throw BadRequest("narration_voice_unavailable", reason);
+        var candidates = catalog.Where(model => model.Id == modelId && model.Voices.Contains(voice)).ToArray();
+        if (candidates.Length != 1)
+            throw BadRequest("narration_model_unavailable",
+                $"A combinação {modelId} / {voice} não está instalada. Consulte GET /api/narration-models.");
+        var model = candidates[0];
+        if (model.Languages is { } languages && !languages.Contains(language))
+            throw BadRequest("narration_language_unsupported",
+                $"A voz {voice} fala {string.Join(", ", languages)}; escolha outra voz ou idioma.");
+        return new NarrationVoiceProfileDocument(model.Id, model.Version, model.ModelSha256, model.VoicesSha256, voice, speed, language, seed, style);
     }
 
     public Task<NarrationJobPreview> PreviewJobAsync(Guid id, EnqueueNarrationRequest input, CancellationToken ct)
@@ -258,20 +268,20 @@ public sealed partial class NarrationService(
     /// Engine-specific profile options. Returns the seed to record: the requested one or 1 for the GPU engine, null for
     /// Kokoro. Qwen and VoxCPM2 have no speed control, so the speed must stay 1.0 instead of being ignored silently.
     /// </summary>
-    private static int? ValidateEngineOptions(string modelId, CreateNarrationProfileRequest input)
+    private static int? ValidateEngineOptions(string modelId, decimal speed, int? seed, string? style)
     {
         if (!NarrationEngines.IsGpu(modelId))
         {
-            if (input.Seed is not null || input.Style is not null)
+            if (seed is not null || style is not null)
                 throw BadRequest("narration_option_unsupported", "Seed e instrução de estilo só valem para as vozes de GPU (Qwen e VoxCPM2).");
             return null;
         }
-        if (input.Speed != 1m)
+        if (speed != 1m)
             throw BadRequest("narration_speed_unsupported",
                 "As vozes de GPU (Qwen e VoxCPM2) usam velocidade 1,0. Ajuste o ritmo pela pontuação ou por uma instrução de estilo.");
-        if (input.Seed is < 0)
+        if (seed is < 0)
             throw BadRequest("invalid_narration_seed", "Informe uma seed de 0 a 2147483647.");
-        if (input.Style is { } style)
+        if (style is not null)
         {
             if (string.IsNullOrWhiteSpace(style) || style.Length > NarrationEngines.MaxStyleLength || style.Any(char.IsControl))
                 throw BadRequest("invalid_narration_style",
@@ -280,7 +290,7 @@ public sealed partial class NarrationService(
                 throw BadRequest("narration_style_unsupported",
                     "Esta voz não aceita instrução de estilo: as vozes clonadas seguem só o áudio de referência.");
         }
-        return input.Seed ?? NarrationEngines.DefaultGpuSeed;
+        return seed ?? NarrationEngines.DefaultGpuSeed;
     }
 
     /// <summary>The model and voice the catalog marks as the default of a language (Narration:DefaultVoices).</summary>

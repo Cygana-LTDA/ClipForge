@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Timeline;
@@ -38,6 +39,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
         return MutateAsync(id, "create_timeline_revision", new { input.ExpectedRevisionId, documentHash }, key, input.Actor,
             async (db, now, token) =>
             {
+                await NarrationTests.RefuseAsync(db, document.NarrationRevisionId, token);
                 var current = await CurrentRevisionAsync(db, id, token);
                 if (current?.Id != input.ExpectedRevisionId)
                     throw Conflict("stale_timeline_revision", "A revisão atual da timeline mudou. Releia o estado antes de salvar.");
@@ -129,6 +131,8 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
     public async Task<TimelineApprovedOutput> RequireCurrentApprovedOutputAsync(AppDbContext db, Guid id, Guid? expectedOutputId, CancellationToken ct)
     {
         await RequireActiveProjectAsync(db, id, ct);
+        if (expectedOutputId is { } requested)
+            await NarrationTests.RefuseAsync(db, requested, ct);
         var revision = await CurrentRevisionAsync(db, id, ct) ?? throw ApprovedOutputRequired();
         await RequireCurrentRevisionAsync(db, id, revision.Id, ct);
         var output = await db.Set<TimelineOutput>().AsNoTracking().Include(row => row.Review)
@@ -205,6 +209,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
 
     private async Task<TimelineRevision> RequireCurrentRevisionAsync(AppDbContext db, Guid id, Guid revisionId, CancellationToken ct)
     {
+        await NarrationTests.RefuseAsync(db, revisionId, ct);
         var revision = await CurrentRevisionAsync(db, id, ct);
         if (revision?.Id != revisionId)
             throw Conflict("stale_timeline_revision", "A revisão atual da timeline mudou. Selecione a revisão vigente.");

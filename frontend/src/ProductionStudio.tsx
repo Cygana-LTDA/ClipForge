@@ -7,6 +7,7 @@ import {
 import type { Brief, PendingMutation, ProductionDetail, ProductionMutation, ProductionPlanSource, ProductionState } from './productionApi'
 import { navigate } from './navigation'
 import ProductionEditorialWorkspace from './ProductionEditorialWorkspace'
+import NarrationVoiceTest from './NarrationVoiceTest'
 import ProductionNarrationPanel from './ProductionNarrationPanel'
 import ProductionVisualAssetsPanel from './ProductionVisualAssetsPanel'
 import ProductionTimelinePanel from './ProductionTimelinePanel'
@@ -382,6 +383,7 @@ export default function ProductionStudio({ projectId }: { projectId?: string }) 
       </div>}
       {route === null && <ProductionLibrary projects={activeScreen && 'projects' in activeScreen ? activeScreen.projects : undefined}
         locked={locked} onCreate={brief => mutate({ operation: 'create', brief })} />}
+      {route === null && <NarrationVoiceTest />}
       {project && <ProductionWorkspace key={project.id} project={project} locked={locked} mutate={mutate} />}
     </main>
   </div>

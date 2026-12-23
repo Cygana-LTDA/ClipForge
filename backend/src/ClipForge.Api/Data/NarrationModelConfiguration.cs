@@ -62,6 +62,15 @@ internal static class NarrationModelConfiguration
         transcripts.HasOne<NarrationRevision>().WithOne().HasForeignKey<NarrationTranscript>(row => row.NarrationRevisionId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        var tests = model.Entity<NarrationTest>().ToTable("NarrationTests",
+            table => table.HasCheckConstraint("CK_NarrationTests_Kind", "\"Kind\" = 'test'"));
+        tests.Property(row => row.Kind).HasMaxLength(20);
+        tests.HasIndex(row => row.Number).IsUnique();
+        tests.HasIndex(row => row.IdempotencyKey).IsUnique();
+        tests.HasOne(row => row.Job).WithOne().HasForeignKey<NarrationTest>(row => row.JobId).OnDelete(DeleteBehavior.Restrict);
+        tests.HasOne(row => row.TranscriptionJob).WithOne().HasForeignKey<NarrationTest>(row => row.TranscriptionJobId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         var operations = model.Entity<NarrationOperation>().ToTable("NarrationOperations");
         operations.HasIndex(row => row.IdempotencyKey).IsUnique();
         operations.HasIndex(row => new { row.ProductionProjectId, row.Id });

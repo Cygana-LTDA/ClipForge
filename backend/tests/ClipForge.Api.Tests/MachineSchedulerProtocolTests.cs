@@ -348,6 +348,8 @@ public sealed class MachineSchedulerHeavyWorkGateTests
         Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.Transcribe));
         Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTranscribe));
         Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.Narrate));
+        Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.NarrationTest));
+        Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTestTranscribe));
         foreach (var kind in new[] { JobKinds.Render, JobKinds.NarrativeRender, JobKinds.VerticalAdMusic, JobKinds.MotionRender, JobKinds.SequenceReview })
             Assert.Equal("api-ffmpeg-render", HeavyWorkGate.MachineKind(kind));
         Assert.Equal("animation-render", HeavyWorkGate.MachineKind(JobKinds.AnimationRender));

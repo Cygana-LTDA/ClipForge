@@ -80,8 +80,8 @@ public sealed class HeavyWorkGate
     /// </summary>
     internal static string? MachineKind(string kind) => kind switch
     {
-        JobKinds.Transcribe or JobKinds.NarrationTranscribe => "whisper-api",
-        JobKinds.Narrate => "narration-gpu",
+        JobKinds.Transcribe or JobKinds.NarrationTranscribe or JobKinds.NarrationTestTranscribe => "whisper-api",
+        JobKinds.Narrate or JobKinds.NarrationTest => "narration-gpu",
         JobKinds.Render or JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
             => "api-ffmpeg-render",
         JobKinds.AnimationRender => "animation-render",
@@ -112,7 +112,7 @@ public sealed class HeavyWorkGate
     {
         // Narration (Kokoro on the CPU or a GPU TTS process) and the Whisper pass over its WAV share the speech
         // reservation, so they never run beside each other or beside a media transcription.
-        if (kind is JobKinds.Narrate or JobKinds.NarrationTranscribe)
+        if (kind is JobKinds.Narrate or JobKinds.NarrationTranscribe or JobKinds.NarrationTest or JobKinds.NarrationTestTranscribe)
             kind = JobKinds.Transcribe;
         // A vertical-ad remix (two loudnorm passes + an AAC mux) is lighter than a render but still FFmpeg CPU work,
         // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.

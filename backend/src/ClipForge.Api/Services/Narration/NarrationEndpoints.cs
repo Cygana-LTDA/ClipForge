@@ -8,6 +8,7 @@ internal static class NarrationEndpoints
     {
         endpoints.MapGet("/api/narration-models", (NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetCatalogAsync(ct)));
+        MapNarrationTestEndpoints(endpoints.MapGroup("/api/narration-tests"));
         var group = endpoints.MapGroup("/api/production-projects/{id:guid}/narration");
         group.MapGet("", (Guid id, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetAsync(id, ct)));
@@ -60,6 +61,31 @@ internal static class NarrationEndpoints
                 ProductionEditorialHttp.WriteAsync<ReviewNarrationRequest, NarrationState>(request,
                     (input, key) => service.ReviewAsync(id, revisionId, segmentId, input, key, ct), ct))
             .Accepts<ReviewNarrationRequest>("application/json");
+    }
+
+    /// <summary>Voice tests live outside every production (docs/index.html#narracao-teste).</summary>
+    private static void MapNarrationTestEndpoints(RouteGroupBuilder tests)
+    {
+        tests.MapGet("", (NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.ListTestsAsync(ct)));
+        tests.MapPost("", (HttpRequest request, NarrationService service, JobQueue queue, CancellationToken ct) =>
+            ProductionEditorialHttp.WriteAsync<CreateNarrationTestRequest, NarrationTestDetail>(request,
+                async (input, key) =>
+                {
+                    var test = await service.CreateTestAsync(input, key, ct);
+                    if (test.Job.Status == Models.JobStatus.Queued)
+                        queue.Enqueue(test.Job.Id);
+                    return test;
+                }, ct))
+            .Accepts<CreateNarrationTestRequest>("application/json");
+        tests.MapGet("/{testId:guid}", (Guid testId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTestAsync(testId, ct)));
+        tests.MapGet("/{testId:guid}/audio", (Guid testId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTestAudioAsync(testId, null, ct), AudioResult));
+        tests.MapGet("/{testId:guid}/segments/{number:int}/audio", (Guid testId, int number, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTestAudioAsync(testId, number, ct), AudioResult));
+        tests.MapGet("/{testId:guid}/transcript", (Guid testId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.GetTestTranscriptAsync(testId, ct)));
     }
 
     private static IResult AudioResult(NarrationAudioFile file) => Results.File(file.Path, "audio/wav",

@@ -104,6 +104,34 @@ public sealed class TimelineServiceTests
         Assert.Equal(saved.Document.Music, (await timeline.GetRevisionAsync(id, legacy, Ct)).Document.Music);
     }
 
+    [Fact]
+    public async Task A_voice_test_is_refused_by_the_timeline_the_render_and_the_publication()
+    {
+        using var fixture = new TimelineSandbox();
+        var id = await fixture.SeedAsync();
+        var timeline = fixture.Timeline;
+        var test = await fixture.AddVoiceTestAsync();
+        async Task Refused(Func<Task> use) =>
+            Assert.Equal("narration_test_not_allowed", (await Assert.ThrowsAsync<ProductionRequestException>(use)).Code);
+
+        var template = await timeline.GetTemplateAsync(id, Ct);
+        await Refused(() => timeline.CreateRevisionAsync(id, new(null, template.Document with { NarrationRevisionId = test }), "with-test", Ct));
+        var revision = await timeline.CreateRevisionAsync(id, new(null, template.Document), "create", Ct);
+        await Refused(() => timeline.PreviewJobAsync(id, new(test, "final"), Ct));
+        await Refused(() => timeline.EnqueueAsync(id, new(test, "final"), "render-test", Ct));
+
+        var job = await timeline.EnqueueAsync(id, new(revision.Id, "final"), "final", Ct);
+        await fixture.CompleteAsync(job.Id);
+        var output = Assert.Single((await timeline.GetAsync(id, Ct)).Outputs).Id;
+        await timeline.ReviewOutputAsync(id, output, new("approved", true), "approve", Ct);
+        Assert.Equal(output, (await fixture.PublishableOutputAsync(id, output)).Id);
+        await Refused(() => fixture.PublishableOutputAsync(id, test));
+        // Even a stored timeline edited by hand to point at the test neither renders again nor reaches the publication.
+        await fixture.PointTimelineAtAsync(revision.Id, template.Document with { NarrationRevisionId = test });
+        await Refused(() => timeline.EnqueueAsync(id, new(revision.Id, "preview"), "render-edited", Ct));
+        await Refused(() => fixture.PublishableOutputAsync(id, output));
+    }
+
     private sealed class TimelineSandbox : IDisposable
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-timeline-test-");
@@ -146,6 +174,31 @@ public sealed class TimelineServiceTests
             db.Add(revision);
             await db.SaveChangesAsync(Ct);
             return revision.Id;
+        }
+
+        public async Task<Guid> AddVoiceTestAsync()
+        {
+            var narration = new NarrationService(factory, new FakeNarration(), paths, TimeProvider.System);
+            var test = await narration.CreateTestAsync(new("kokoro", "am_michael", "en-us", ["The town is quiet."]), "voice-test", Ct);
+            await UpdateStatusAsync(test.Job.Id, JobStatus.Running);
+            await narration.ProcessTestJobAsync(test.Job.Id, Ct);
+            await UpdateStatusAsync(test.Job.Id, JobStatus.Completed);
+            return test.Id;
+        }
+
+        /// <summary>The gate every publication operation asks for its video.</summary>
+        public async Task<TimelineApprovedOutput> PublishableOutputAsync(Guid projectId, Guid outputId)
+        {
+            await using var db = factory.CreateDbContext();
+            return await Timeline.RequireCurrentApprovedOutputAsync(db, projectId, outputId, Ct);
+        }
+
+        public async Task PointTimelineAtAsync(Guid revisionId, ClipForge.Core.Timeline.TimelineDocument document)
+        {
+            await using var db = factory.CreateDbContext();
+            var json = System.Text.Json.JsonSerializer.Serialize(document, ProductionJson.Options);
+            await db.Set<TimelineRevision>().Where(row => row.Id == revisionId)
+                .ExecuteUpdateAsync(setter => setter.SetProperty(row => row.DocumentJson, json), Ct);
         }
 
         public async Task<Guid> SeedAsync()

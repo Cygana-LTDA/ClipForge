@@ -82,7 +82,9 @@ public sealed partial class NarrationService
             {
                 var (json, srt) = await RunWithProgressAsync(jobId,
                     (report, token) => engine.TranscribeAsync(ArtifactPath(setup.Revision.AudioSha256), folder, whisper, report, token), ct);
-                var transcript = await InspectTranscriptAsync(setup, transcriptId, whisper, relative, json, srt, ct);
+                var source = new TranscribedAudio(setup.ProductionProjectId, setup.Revision.Id, setup.Revision.AudioSha256,
+                    setup.Revision.Frames, setup.Revision.SampleRate);
+                var transcript = await InspectTranscriptAsync(source, transcriptId, whisper, relative, json, srt, ct);
                 published = await PublishTranscriptAsync(jobId, transcript, ct);
             }
             finally
@@ -136,19 +138,23 @@ public sealed partial class NarrationService
         var revision = await FindRevisionAsync(db, id, revisionId, ct);
         var row = await db.Set<NarrationTranscript>().AsNoTracking().SingleOrDefaultAsync(item => item.NarrationRevisionId == revision.Id, ct)
             ?? throw NotFound("narration_transcript_not_found", "Esta revisão de narração ainda não tem transcrição.");
-        TranscriptSnapshot snapshot;
+        var words = await ReadWordsAsync(row, ct);
+        return new NarrationTranscriptDetail(row.Id, revision.Id, row.SourceSha256, row.Language, row.Model,
+            checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), row.CreatedAt, words);
+    }
+
+    private async Task<NarrationTranscriptWord[]> ReadWordsAsync(NarrationTranscript row, CancellationToken ct)
+    {
         try
         {
-            snapshot = await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
+            var snapshot = await new TranscriptSnapshotReader().ReadAsync(TranscriptSource(row), ct);
+            return snapshot.Words.Select(word => new NarrationTranscriptWord(word.Index, word.Text, word.StartSeconds, word.EndSeconds,
+                word.Probability)).ToArray();
         }
         catch (TranscriptValidationException error)
         {
             throw Conflict("narration_transcript_unreadable", $"A transcrição registrada não pôde ser lida: {error.Message}");
         }
-        return new NarrationTranscriptDetail(row.Id, revision.Id, row.SourceSha256, row.Language, row.Model,
-            checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), row.CreatedAt,
-            snapshot.Words.Select(word => new NarrationTranscriptWord(word.Index, word.Text, word.StartSeconds, word.EndSeconds,
-                word.Probability)).ToArray());
     }
 
     /// <summary>Snapshot-reader source of a narration transcript (paths are stored relative to the data root).</summary>
@@ -200,7 +206,7 @@ public sealed partial class NarrationService
         return new TranscriptionSetup(work.ProductionProjectId, revision, profile.Language, existing);
     }
 
-    private async Task<NarrationTranscript> InspectTranscriptAsync(TranscriptionSetup setup, Guid transcriptId, WhisperSelection whisper,
+    private async Task<NarrationTranscript> InspectTranscriptAsync(TranscribedAudio source, Guid transcriptId, WhisperSelection whisper,
         string relativeFolder, string json, string srt, CancellationToken ct)
     {
         var folder = paths.SafeUnderRoot(Path.Combine(paths.Root, relativeFolder));
@@ -220,7 +226,7 @@ public sealed partial class NarrationService
         }
         if (document.Segments is null || !double.IsFinite(document.Duration))
             throw new InvalidDataException("O JSON da transcrição da narração não tem duração e segmentos válidos.");
-        var duration = setup.Revision.Frames / (double)setup.Revision.SampleRate;
+        var duration = source.Frames / (double)source.SampleRate;
         if (Math.Abs(document.Duration - duration) > TranscriptDurationToleranceSeconds)
             throw new InvalidDataException(
                 $"A transcrição dura {document.Duration:0.###} s, mas o WAV da narração dura {duration:0.###} s.");
@@ -231,8 +237,8 @@ public sealed partial class NarrationService
         var hash = Convert.ToHexStringLower(SHA256.HashData(content));
         var row = new NarrationTranscript
         {
-            Id = transcriptId, ProductionProjectId = setup.ProductionProjectId, NarrationRevisionId = setup.Revision.Id,
-            SourceSha256 = setup.Revision.AudioSha256, SchemaVersion = 1, ContentHash = hash,
+            Id = transcriptId, ProductionProjectId = source.ProductionProjectId, NarrationRevisionId = source.Id,
+            SourceSha256 = source.Sha256, SchemaVersion = 1, ContentHash = hash,
             JsonPath = Path.Combine(relativeFolder, Path.GetFileName(json)).Replace('\\', '/'),
             SrtPath = Path.Combine(relativeFolder, Path.GetFileName(srt)).Replace('\\', '/'),
             Language = whisper.Language, Model = document.Processing?.Model ?? whisper.Model,
@@ -323,5 +329,7 @@ public sealed partial class NarrationService
             throw new InvalidOperationException("Job de transcrição de narração fora da fila ativa.");
     }
 
+    /// <summary>The WAV a transcript describes: a narration revision's master or a voice test's (project <see cref="Guid.Empty"/>).</summary>
+    private sealed record TranscribedAudio(Guid ProductionProjectId, Guid Id, string Sha256, long Frames, int SampleRate);
     private sealed record TranscriptionSetup(Guid ProductionProjectId, NarrationRevision Revision, string Language, Guid? Existing);
 }
