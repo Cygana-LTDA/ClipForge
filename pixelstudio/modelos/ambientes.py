@@ -1,8 +1,8 @@
-"""Lugares, peças e gestos só desta história. O que servir a outros vídeos vai para pixelstudio/pecas/ e para o acervo.json.
+"""Lugares, peças e gestos só desta história. O que servir a outros vídeos vai para pixelstudio/acervo/, com a ficha ao lado.
 Olhar os lugares: python ambientes.py saida.png"""
 import sys,estudio_perto                                       # acha o pixelstudio/ sozinho
 from salas import *
-# from pecas import padaria                                    # traz os lugares e móveis de um assunto do acervo
+# from acervo.lugares import padaria                           # traz os lugares e móveis de um assunto do acervo
 @ambiente('{{nome}}_sala')                                     # exemplo: troque pelo seu lugar
 def _():
     S=Sala(cx=90,horiz=150); S.amb,S.forca=.30,.45             # luz geral e luz de cima; noite: .16 e .30

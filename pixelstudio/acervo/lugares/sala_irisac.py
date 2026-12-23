@@ -3,6 +3,9 @@ import sys
 from motor import *
 from motor import Peca
 import motor
+FICHAS=[
+ {'id': 'irisac', 'resumo': 'recepção redonda, clara, com vista da noite', 'canal': 'irisac'},
+]
 rampa('muro','#17141F','#262131','#3A3346','#564C5F','#776A78','#988892'); rampa('muro2','#1E1A28','#302A3B','#483F52','#675B6C','#887985','#A6969B')
 rampa('rosa','#33122A','#66203F','#A02F4C','#DA4A61','#EA7580','#F6A9A2')
 rampa('piso','#17111A','#291D27','#3F2C32','#583E3B','#765446','#96705A')
@@ -177,4 +180,4 @@ with S.nome('relogio'):
         S.cilindro(0,-.03,0,.25,.06,'branco',.0,incl=-90,tex=lambda q:[q.pinta((q.face=='topo')&(np.hypot(q.u-.25,q.v-.25)<.20),'branco',tom=.9),q.pinta((q.face=='topo')&(q.risco(.25,.25,.25,.40)),cor=('preto',1)),q.pinta((q.face=='topo')&q.risco(.25,.25,.35,.19),cor=('rosa',2))])
 with S.nome('anel'): anel_luz(S,-.72,2.62,5.2,r=.62,teto=TETO)
 S.personagem('irisac',PX,PZ)
-if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python sala_irisac.py saida.png [vazia]
+if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python -m acervo.lugares.sala_irisac saida.png [vazia]

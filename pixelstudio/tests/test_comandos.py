@@ -3,9 +3,11 @@ import os,sys,re,json,inspect,subprocess,wave
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
-import estudio,novo,voz
+import estudio,novo,voz,acervo as pacote
 from comandos import acervo
 
+FICHAS=os.path.join(P,'tests','fichas.json')
+def _hashes(): import hashlib; return {f"{d['tipo']}/{d['id']}":hashlib.sha1(json.dumps({k:v for k,v in d.items() if k!='arquivo'},ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12] for d in acervo.itens()}
 # acervo ------------------------------------------------------------------------------------------------------------------------
 def _ids(tipo,arquivo=None,pref=''): return {acervo.codigo(d) for d in acervo.itens() if d['tipo']==tipo and (arquivo is None or d['arquivo']==arquivo) and d['id'].startswith(pref)}
 def _moveis(m):
@@ -18,25 +20,57 @@ def test_acervo_bem_formado():
         assert 5<=len(d['resumo'])<=100 and '\n' not in d['resumo'],d
         assert set(acervo.donos(d))<={'livre','lotus','pixel','atomx','shiva','irisac'} and acervo.donos(d),d
         assert os.path.isfile(os.path.join(P,d['arquivo'])),d
+def test_nenhum_item_sumiu_nem_mudou_de_ficha():
+    """tests/fichas.json: o hash de cada ficha, sem o arquivo em que ela mora. Item novo entra com `python tests/test_comandos.py grava`, que recusa mudar os antigos."""
+    antes=json.load(open(FICHAS,encoding='utf-8')); agora=_hashes(); assert len(antes)>=328
+    assert {k:agora.get(k) for k in antes}==antes; assert set(agora)==set(antes),'item novo: rode python tests/test_comandos.py grava'
+def test_acervo_json(tmp_path):
+    a=tmp_path/'a.json'; assert acervo.main(['json',str(a)])==0 and json.loads(a.read_text('utf-8'))==dict(versao=1,itens=acervo.itens())
+    with pytest.raises(SystemExit): acervo.main(['json',str(a)])
+def test_arquivo_novo_entra_sem_editar_outro(tmp_path):
+    """Uma pessoa, um objeto na mão, uma ação e um móvel, cada um num arquivo novo."""
+    import shutil; c=tmp_path/'pixelstudio'; shutil.copytree(P,c,ignore=shutil.ignore_patterns('tests','__pycache__'))
+    (c/'acervo/personagens/vizinho.py').write_text('''from gente_elenco import registra,ELENCO
+from gente_grades import G,META
+FICHAS=[{'id':'vizinho','resumo':'vizinho de teste','canal':'livre','vistas':['frente'],'acoes':'todas as pessoas'}]
+registra('vizinho',corpo=dict(ELENCO['mae'],top='red'),cabeca={k:v for k,v in G['mae'].items() if k!='3q_costas'},medida=META['mae'])
+''',encoding='utf-8')
+    (c/'acervo/acoes/teste.py').write_text('''from gente_poses import acao,em_pe
+FICHAS=[{'id':'teste','resumo':'ação de teste','canal':'livre'}]
+@acao('teste',1.,True,passo=.5)
+def teste(t,c,x): return em_pe(t,c,x)
+''',encoding='utf-8')
+    (c/'acervo/objetos/teste.py').write_text('''from motor import *
+from gente_objetos import mao,bloco
+from gente_poses import SEGURA,um
+FICHAS=[{'id':'tijolo','resumo':'tijolo de teste','canal':'livre'},{'id':'mao_tijolo','resumo':'tijolo de teste, na mão','canal':'livre','codigo':'tijolo'}]
+def tijolo(S,x,z): S.caixa(x,0,z,.3,.2,.2,'vermelho')
+@mao('tijolo')
+def _tijolo(T,E,nome,H,s,ex,f,lado,t,P): bloco(T,E,H,(6,4,4),'red')
+SEGURA['tijolo']=(lambda:um('d',10,-17,16),'e')
+''',encoding='utf-8')
+    r=_py('-c','''import sys; sys.path.insert(0,sys.argv[1]); import estudio,gente; from comandos import acervo; import acervo as p
+I=[d for d in acervo.itens() if d['id'] in('vizinho','teste','tijolo','mao_tijolo')]; assert len(I)==4
+for d in I: acervo.modulo(d); assert acervo.desenho(d,*acervo.CELAS[d['tipo']]) is not None,d
+assert 'vizinho' in gente.QUEM and gente.PASSO['vizinho']['teste'] and gente.PASSO['mae']['teste'] and 'tijolo' in gente.OBJETOS''',c,PIXELSTUDIO=str(c)); assert r.returncode==0,r.stderr
 def test_acervo_personagens_e_acoes():
-    import gente,gente_elenco,pecas; pecas.todas()
+    import gente,gente_elenco; pacote.todas()
     assert _ids('personagem')==set(gente_elenco.ELENCO)|{'gato'}
     assert _ids('acao')==set(gente.ACOES)
     gato=next(d for d in acervo.itens() if d['id']=='gato' and d['tipo']=='personagem'); assert set(gato['acoes'])==set(gente.ACOES_GATO)
     assert _ids('objeto',pref='mao_')==set(gente.OBJETOS)
 def test_acervo_lugares():
-    import pecas,salas; pecas.todas(); fora={n for n in salas.AMBIENTES if n.startswith('_') or n in('calcada',)}      # o exemplo e as salas de prova não são acervo
-    assert _ids('lugar')==set(salas.AMBIENTES)-fora-{n for n in salas.AMBIENTES if salas.AMBIENTES[n].__module__.split('.')[0] not in('pecas','salas_') and not salas.AMBIENTES[n].__module__.startswith('sala_')}
-AJUDA=dict(motor=set(),galpao=set())      # função que recebe a sala mas não é móvel
+    import salas; pacote.todas(); fora={n for n in salas.AMBIENTES if n.startswith('_') or n in('calcada',)}      # o exemplo e as salas de prova não são acervo
+    assert _ids('lugar')==set(salas.AMBIENTES)-fora-{n for n in salas.AMBIENTES if salas.AMBIENTES[n].__module__.split('.')[0] not in('acervo','salas_')}
 def test_acervo_objetos():
-    import motor,moveis,pecas; M={'motor/moveis.py':moveis,'motor/motor.py':motor,**{f'pecas/{n}.py':m for n,m in pecas.todas().items()}}
+    M={f'acervo/{n}.py':m for n,m in pacote.todas('lugares','objetos').items() if '/sala_' not in n}; import motor,moveis; M.update({'motor/motor.py':motor,'motor/moveis.py':moveis})      # móvel na base não apareceria na lista; o que as cinco salas aprovadas desenham só para si não é acervo
     for a,m in M.items():
         tem={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='objeto' and d['arquivo']==a and not d['id'].startswith(('mao_','desenho_')) or d['id']=='desenho_em' and d['arquivo']==a}
-        assert tem==_moveis(m)-AJUDA.get(m.__name__.split('.')[-1],set()),a
+        assert tem==_moveis(m),a
     for d in acervo.itens():
         if d['tipo']=='objeto' and not d['id'].startswith('mao_'): assert callable(getattr(acervo.modulo(d),acervo.codigo(d))),d
 def test_acervo_efeitos():
-    import efeitos,cartelas,pecas; pecas.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
+    import efeitos,cartelas; pacote.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
     assert E==set(efeitos.EFEITOS); assert _ids('efeito',pref='transicao_')==set(efeitos.TRANSICOES); assert _ids('efeito',pref='moldura_')==set(efeitos.MOLDURAS)
     for n in _ids('efeito',pref='cartela_'): assert callable(getattr(cartelas,n))
 def test_acervo_filtros(capsys):
@@ -120,5 +154,10 @@ def test_mixar_recusa(pronto,capsys):
 
 # privacidade ---------------------------------------------------------------------------------------------------------------------
 def test_sem_caminho_de_usuario():
-    A=[os.path.join(P,x) for x in ('acervo.json',)]+[os.path.join(P,s,a) for s in ('comandos','modelos','pecas') for a in os.listdir(os.path.join(P,s)) if a.endswith(('.py','.md','.json'))]
+    A=[os.path.join(P,x) for x in ('pecas.py','salas.py')]+[os.path.join(d,a) for s in ('comandos','modelos','acervo') for d,_,L in os.walk(os.path.join(P,s)) for a in L if a.endswith(('.py','.md','.json'))]
     for a in A: t=open(a,encoding='utf-8').read(); assert not re.search(r'\b[A-Za-z]:[\\/](?![\\/])|[\\/]Users[\\/]|/home/|OneDrive|artifacts/melhorias',t),a
+if __name__=='__main__' and sys.argv[1:]==['grava']:
+    a=json.load(open(FICHAS,encoding='utf-8')) if os.path.exists(FICHAS) else {}; b=_hashes(); mudou=[k for k in a if b.get(k)!=a[k]]
+    if mudou: raise SystemExit(f'mudou ou sumiu, e não gravo por cima: {mudou}')
+    with open(FICHAS,'w',encoding='utf-8',newline='\n') as f: json.dump(b,f,ensure_ascii=False,indent=0,sort_keys=True); f.write('\n')
+    print(len(a),'->',len(b))

@@ -6,6 +6,9 @@ cabos e réguas do rack com espessura exata em pixels.
 import sys
 from motor import *
 import motor as M, os
+FICHAS=[
+ {'id': 'atomx', 'resumo': 'sala de redes com racks e bobinas', 'canal': 'atomx'},
+]
 # Rampas frias; a luz ainda puxa um pouco ao quente, para casar com as do personagem.
 rampa('concreto','#24242D','#3B3C47','#575A63','#73777D','#8F9496','#AEB1AC')
 rampa('piso','#1D1F28','#30333E','#474C57','#60666F','#7C8287','#9DA19F')
@@ -248,4 +251,4 @@ with S.nome('placa'):
         for s in (-1,1): S.cilindro(s*.12,.045,0,.06,.03,'rack',.1)
         S.caixa(0,.075,0,.30,.03,.035,'ambar',-.08)
 S.personagem('atomx',.385,4.0)
-if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python sala_atomx.py saida.png [vazia]
+if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python -m acervo.lugares.sala_atomx saida.png [vazia]

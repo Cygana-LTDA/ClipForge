@@ -4,6 +4,7 @@ desde o começo, d a duração, pt = (col, lin, profundidade) do ponto `em` e in
 import numpy as np, fonte, logo
 from motor import W,H,acaso,acaso_v,hexs,CORTES,desenho
 YY,XX=np.mgrid[0:H,0:W]
+TRANSICOES,EFEITOS,MOLDURAS={},{},{}      # nome -> função; cada arquivo de acervo/efeitos põe os seus
 def C(h): return hexs(h)[0]
 PRETO,CREME=C('#111219'),C('#F3ECD6')
 def cola(img,i,m,x0,y0,z=None,info=None):
@@ -28,148 +29,12 @@ def simplifica(img,n=1):
     v.sort(-1); q=np.zeros(v.shape,np.int8); q[...,0]=1
     for i in range(1,v.shape[-1]): q[...,i]=np.where(v[...,i]==v[...,i-1],q[...,i-1]+1,1)
     f=np.take_along_axis(v,q.argmax(-1)[...,None],-1)[...,0]; o=np.stack([f>>16&255,f>>8&255,f&255],-1)/255.; return (o*np.array([.68,.66,.74]) if n==1 else o*np.array([.40,.38,.46])).astype(np.float32)
-
-# transições: f(A, B, u, cor, n, **k); u vai de 0 a 1 e o corte de verdade cai em 0,5 -------------------------------------
-def t_corte(A,B,u,cor,n,**k): return A if u<.5 else B
-def t_chicote(A,B,u,cor,n,dir=1,**k):
-    """A câmera chicoteia para o lado: as duas cenas correm juntas e viram riscos."""
-    e=4*u**3 if u<.5 else 1-(2-2*u)**3/2; v=(12*u*u if u<.5 else 3*(2-2*u)**2)/3; fita=np.concatenate([A,B] if dir>0 else [B,A],1); x=int(round((e if dir>0 else 1-e)*W)); L=max(1,int(v*46))
-    c=np.arange(W)[None]+x; j=(acaso_v(np.arange(H)//2,7)*L).astype(int)[:,None]; c=(c+j)//L*L-j+L//2; return fita[np.arange(H)[:,None],np.clip(c,0,2*W-1)]
-def t_iris(A,B,u,cor,n,em=(90,150),fundo=PRETO,**k):
-    v=1-2*u if u<.5 else 2*u-1; r=v**1.3*np.hypot(max(em[0],W-em[0]),max(em[1],H-em[1])); d=np.hypot(XX-em[0],YY-em[1]); o=(A if u<.5 else B).copy(); o[d>=r]=fundo; o[(d>=r)&(d<r+3)]=cor if r>0 else fundo; return o
-def t_porta(A,B,u,cor,n,**k):
-    v=min(1,2.3*u) if u<.5 else min(1,2.3*(1-u)); w=int(round((1-(1-v)**2)*W/2)); o=(A if u<.5 else B).copy(); esc=cor*.62
-    for m,b in ((XX<w,w-1),(XX>=W-w,W-w)): o[m]=cor; o[m&(np.abs(XX-b)<2)]=esc; o[m&(np.abs(np.abs(XX-b)-9)<1)]=esc
-    if w>4: o[(np.abs(YY-160)<9)&((np.abs(XX-(w-6))<2)|(np.abs(XX-(W-w+5))<2))]=CREME
-    return o
-def t_blocos(A,B,u,cor,n,lado=15,semente=1,**k):
-    b=acaso_v(XX//lado,YY//lado,semente)*.55+((XX//lado)/(W/lado)*.5+(YY//lado)/(H/lado)*.5)*.45; o=A.copy(); q=b*.86+.02; k_=u>q; o[k_]=B[k_]; f=k_&(u<q+.12); o[f]=cor; f2=f&((XX%lado==0)|(YY%lado==0)); o[f2]=cor*.7; return o
-def t_linha(A,B,u,cor,n,larg=5,**k):
-    """A linha da marca varre a tela na diagonal e revela a cena nova."""
-    e=u*u*(3-2*u); p=XX+(YY-H/2)*.35; x=-W*.35-larg+(W*1.7+2*larg)*e; o=np.where((p<x)[...,None],B,A); o[np.abs(p-x)<larg]=cor; o[(np.abs(p-x)>=larg)&(np.abs(p-x)<larg+1)]=CREME; return o
-def t_empurra(A,B,u,cor,n,dir='cima',**k):
-    e=u*u*(3-2*u); d=int(round(e*(H if dir in('cima','baixo') else W))); 
-    if dir=='cima': return np.concatenate([A,B],0)[d:d+H]
-    if dir=='baixo': return np.concatenate([B,A],0)[H-d:2*H-d]
-    return np.concatenate([A,B],1)[:,d:d+W] if dir=='esquerda' else np.concatenate([B,A],1)[:,W-d:2*W-d]
-def t_escurece(A,B,u,cor,n,**k): v=abs(2*u-1); return (A if u<.5 else B)*(np.ceil(v*4)/4)
-def t_clarao(A,B,u,cor,n,**k): v=1-abs(2*u-1); o=(A if u<.5 else B); return o+(CREME-o)*(np.round(v*4)/4)
-TRANSICOES=dict(corte=t_corte,chicote=t_chicote,iris=t_iris,porta=t_porta,blocos=t_blocos,linha=t_linha,empurra=t_empurra,escurece=t_escurece,clarao=t_clarao)
-
-# efeitos ---------------------------------------------------------------------------------------------------------
-def e_chuva(img,t,d,pt,info,forca=1.,vento=.18,so_fora=False,cor='#A9B4B8',longe=None):
-    """Três camadas de riscos. so_fora=True chove só no céu visto pela janela; longe=z chove só além de z metros."""
-    m=np.ones((H,W),bool)
-    if so_fora and info.get('fora') is not None: m=info['fora']
-    if longe and info.get('prof') is not None: m=info['prof']>longe
-    c=C(cor); o=img
-    for cam,(n,comp,vel,al) in enumerate(((70,4,330,.35),(46,7,470,.55),(20,12,640,.8))):
-        i=np.arange(int(n*forca)); x=acaso_v(i,cam,3)*(W+60); y=(acaso_v(i,cam,5)*(H+40)+vel*t)%(H+40)-20
-        for k in range(comp): a=np.floor(x-(y+k)*vento).astype(int)%W; b=np.floor(y+k).astype(int); q=(b>=0)&(b<H); q[q]=m[b[q],a[q]]; o[b[q],a[q]]=o[b[q],a[q]]*(1-al)+c*al
-    return o
-def e_respingo(img,t,d,pt,info,y0=210,y1=318,n=26,cor='#D3DAD8'):
-    """Gotas batendo no chão entre as linhas y0 e y1 da tela."""
-    k=int(t*12); i=np.arange(n); f=(k+(acaso_v(i,1)*4).astype(int))//4; q=(k+(acaso_v(i,1)*4).astype(int))%4; x=acaso_v(i,f,2)*W; y=y0+acaso_v(i,f,4)*(y1-y0); c=C(cor)
-    for a,b in (((-1,0),1),((1,0),1),((0,-1),0),((-2,-1),2),((2,-1),2)): m=q==b; pontos(img,x[m]+a[0],y[m]+a[1],c)
-    return img
 def _bola(img,x,y,r,cores,z,info):
     if r<.6: return
     d=np.hypot(XX-x,YY-y); m=d<r
     if z and info.get('prof') is not None: m&=info['prof']>z-.05
     luz=(-(XX-x)*.6-(YY-y)*.8)/max(r,1); img[m]=cores[1]; img[m&(luz>.35)]=cores[2]; img[m&(luz<-.45)]=cores[0]
-def e_fumaca(img,t,d,pt,info,n=9,larg=8,sobe=34,r=5,cores=('#5F575A','#8F8783','#C2B89E')):
-    c=[C(q) for q in cores]; V=1.3
-    for i in range(n):
-        u=((t/V)+i/n)%1
-        if t<V and u>t/V: continue
-        _bola(img,pt[0]+(acaso('f',i)*2-1)*larg*(.4+u)+np.sin(t*3+i)*1.5,pt[1]-u*sobe,r*(.5+.9*u)*(1-u**3),c,pt[2],info)
-    return img
-def e_poeira(img,t,d,pt,info,n=8,cores=('#6E6470','#9A9189','#CEC3B2'),forca=1.):
-    """Baforada no chão: passo pesado, freada, coisa caindo."""
-    u=min(t/.55,1); c=[C(q) for q in cores]
-    if u<1:
-        for i in range(n): a=(i/(n-1)*2-1); _bola(img,pt[0]+a*(4+16*u**.6)*forca,pt[1]-2-abs(np.cos(a*1.5))*7*u*forca,(3.6*(1-u)+.4)*(1.1-abs(a)*.4)*forca,c,pt[2]-.3,info)
-    return img
-def e_particulas(img,t,d,pt,info,n=26,cor='#F0CC88',x0=0,y0=40,x1=180,y1=260):
-    """Poeirinha boiando na luz."""
-    i=np.arange(n); x=x0+(acaso_v(i,1)*(x1-x0)+t*(2+4*acaso_v(i,2))+np.sin(t*.8+i)*3)%(x1-x0); y=y0+(acaso_v(i,3)*(y1-y0)-t*(1+3*acaso_v(i,4)))%(y1-y0); m=np.sin(t*2+i*1.7)>-.3; return pontos(img,x[m],y[m],C(cor))
-def e_faisca(img,t,d,pt,info,n=14,forca=1.,cores=('#FFF8E2','#F8CF72','#C9493A'),repete=.45):
-    k=int(t/repete); u=(t/repete)%1
-    for i in range(n): a=acaso('s',k,i)*2*np.pi; v=(10+24*acaso('v',k,i))*forca; x=pt[0]+np.cos(a)*v*u; y=pt[1]+np.sin(a)*v*u*.8+22*u*u*forca; c=C(cores[min(2,int(u*3))]); pontos(img,[x,x-np.cos(a)],[y,y-np.sin(a)],c,z=pt[2]-.3 if pt[2] else None,info=info) if acaso('q',k,i)>u*.8 else None
-    if u<.25: reta(img,pt[0]-4,pt[1],pt[0]+4,pt[1],C(cores[0])); reta(img,pt[0],pt[1]-4,pt[0],pt[1]+4,C(cores[0]))
-    return img
-def e_linhas(img,t,d,pt,info,n=30,livre=62,cor='#F3ECD6',lado=False):
-    """Linhas de velocidade: para o centro (susto, zoom) ou, com lado=True, correndo na horizontal."""
-    k=int(t*12); c=C(cor); x0,y0=(pt[0],pt[1]) if pt else (90,140)
-    for i in range(n):
-        if lado: y=acaso('l',k,i)*H; x=acaso('x',k,i)*W; reta(img,x,y,x+18+30*acaso('c',k,i),y,c)
-        else: a=(i+acaso('a',k,i))/n*2*np.pi; r=livre*(1+.5*acaso('r',k,i)); q=190; reta(img,x0+np.cos(a)*r,y0+np.sin(a)*r*1.5,x0+np.cos(a)*q,y0+np.sin(a)*q*1.5,c)
-    return img
-def _sinal(texto,cor_,borda='#F3ECD6'):
-    m=fonte.escreve(texto,'g'); l=np.where(m.any(1))[0]; m=m[l[0]:l[-1]+1]; k=fonte.contorna(m); return m,k
-SINAIS={'!':'.aaaa.\naaaaaa\naaaaaa\naaaaaa\naaaaaa\n.aaaa.\n.aaaa.\n.aaaa.\n..aa..\n......\n.aaaa.\n.aaaa.\n.aaaa.','?':'.aaaaaa.\naaaaaaaa\naaa..aaa\naa...aaa\n....aaaa\n...aaaa.\n...aaa..\n...aaa..\n........\n...aaa..\n...aaa..\n...aaa..'}
-def e_exclama(img,t,d,pt,info,texto='!',cor='#C9303A',dy=-7):
-    """Sinal que pula em cima da cabeça: '!', '?', '!?' ou qualquer texto curto."""
-    if all(c in SINAIS for c in texto):
-        M=[np.array([[c=='a' for c in l] for l in SINAIS[q].split('\n')]) for q in texto]; h=max(map(len,M)); m=np.concatenate([np.pad(q,((h-len(q),0),(0,1))) for q in M],1); k=fonte.contorna(m)
-    else: m,k=_sinal(texto,cor)
-    s=int(round(5*np.exp(-t*7)*abs(np.cos(t*20)))) if t>.1 else 8; x0=int(round(pt[0]-m.shape[1]/2)); y0=int(round(pt[1]+dy-m.shape[0]))-s; b=fonte.contorna(k); cola(img,PRETO,b,x0-2,y0-2); cola(img,CREME,k,x0-1,y0-1); return cola(img,C(cor),m,x0,y0)
-ESTRELA='..a..\n..a..\naabaa\n..a..\n..a..'; ESTP='.a.\naba\n.a.'
-def e_brilho(img,t,d,pt,info,n=4,raio=12,cor='#FDEFC6'):
-    for i in range(n):
-        k=int(t*3+i*.7); u=(t*3+i*.7)%1; x=pt[0]+(acaso('bx',i,k)*2-1)*raio; y=pt[1]+(acaso('by',i,k)*2-1)*raio
-        for l in (ESTP if u<.25 or u>.7 else ESTRELA,): L=l.split('\n'); h=len(L)//2; [pontos(img,x+a-h,y+b-h,C(cor)) for b,q in enumerate(L) for a,c in enumerate(q) if c!='.']
-    return img
-CORACAO='.aa.aa.\nabaaaaa\naaaaaaa\n.aaaaa.\n..aaa..\n...a...'
-def _sobem(img,t,pt,des,cores,n,raio,vel):
-    for i in range(n):
-        a=t-i*.28
-        if a<0 or a>1.4: continue
-        x=pt[0]+(acaso('h',i)*2-1)*raio+np.sin(a*5+i)*2; y=pt[1]-a*vel
-        for b,l in enumerate(des.split('\n')): [pontos(img,x+c-3,y+b-3,C(cores[ch])) for c,ch in enumerate(l) if ch!='.']
-    return img
-def e_coracao(img,t,d,pt,info,n=5,raio=10,vel=22): return _sobem(img,t%2.6,pt,CORACAO,{'a':'#DA4A61','b':'#F6A9A2'},n,raio,vel)
-def e_nota(img,t,d,pt,info,n=4,raio=12,vel=18): return _sobem(img,t%2.2,pt,'..aaa\n..a.a\n..a.a\naaa.a\naa.aa\n...aa',{'a':'#F3ECD6'},n,raio,vel)
-def e_zzz(img,t,d,pt,info): 
-    for i in range(3): u=(t*.6+i/3)%1; m=fonte.escreve('z' if u<.5 else 'Z'); cola(img,CREME,m,int(pt[0]+4+u*14),int(pt[1]-10-u*26))
-    return img
-def e_gota(img,t,d,pt,info,lado=1):
-    u=(t*1.6)%1; x=pt[0]+lado*11; y=pt[1]+6+u*12
-    for b,l in enumerate('.a.\n.a.\naba\naba\n.a.'.split('\n')): [pontos(img,x+c,y+b,C({'a':'#94B2BE','b':'#DCE8E0'}[ch])) for c,ch in enumerate(l) if ch!='.']
-    return img
-def e_confete(img,t,d,pt,info,n=90,cores=('#DA4A61','#F3ECD6','#E6A53A','#6189A6','#5E744A')):
-    for i in range(n):
-        v=60+90*acaso('v',i); x=int(acaso('x',i)*W+np.sin(t*4+i)*4); y=int(-10-acaso('y',i)*90+v*t); w,h=((3,1),(2,2),(1,3),(2,2))[int(t*8+i)%4]; cola(img,C(cores[i%len(cores)]),np.ones((h,w),bool),x,y)
-    return img
-def e_feixe(img,t,d,pt,info,para=None,abre=16,cor='#FDEFC6',forca=.22):
-    """Facho visível de lanterna, de `em` até para=(col, lin), em dois degraus. A luz no chão é o foco do Plano (focos=)."""
-    a=np.arctan2(para[1]-pt[1],para[0]-pt[0]); an=np.degrees(np.abs(np.angle(np.exp(1j*(np.arctan2(YY-pt[1],XX-pt[0])-a))))); r=np.hypot(XX-pt[0],YY-pt[1]); L=np.hypot(para[0]-pt[0],para[1]-pt[1])
-    for g,f in ((abre,.5),(abre*.55,.5)): m=(an<g)&(r<L)&(r>2); img[m]=img[m]+(C(cor)-img[m])*forca*f*np.where(r[m]<L*.6,1.,.6)[:,None]
-    return img
-def e_tremor(img,t,d,pt,info,px=2): k=int(t*12); f=1-t/max(d,.1); return np.roll(img,(int(round((acaso('a',k)*2-1)*px*f)),int(round((acaso('b',k)*2-1)*px*f))),(0,1))
-def e_clarao(img,t,d,pt,info,cor='#FFF8E2',forca=1.): v=np.ceil(max(0,1-t/max(d,.05))*4)/4*forca; return img+(C(cor)-img)*v
-def e_escuro(img,t,d,pt,info,r=70,cor='#0B0B12'): x,y=(pt[0],pt[1]) if pt else (90,150); q=np.hypot(XX-x,(YY-y)*.8); o=img; c=C(cor); o[q>r]=o[q>r]*.45+c*.55; o[q>r*1.35]=o[q>r*1.35]*.4+c*.6; return o
-def e_onda(img,t,d,pt,info,cor='#5ED07E',n=3):
-    """Arcos de sinal saindo do ponto."""
-    q=np.hypot(XX-pt[0],YY-pt[1]); a=np.degrees(np.arctan2(pt[1]-YY,XX-pt[0]))
-    for i in range(1+int(t*5)%(n+1)): img[(np.abs(q-4-i*4)<.75)&(np.abs(a-90)<48)]=C(cor)
-    return img
-def e_sinal(img,t,d,pt,info,v=0,dy=-6,cor='#5ED07E',sem='#5C5B60'):
-    """Barrinhas de sinal: v = quantas acesas (0 a 4); 0 mostra um x vermelho."""
-    v=int(round(v)); x0=int(round(pt[0]))-8; y0=int(round(pt[1]+dy)); m=np.ones((13,18),bool); m[[0,0,-1,-1],[0,-1,0,-1]]=False; cola(img,PRETO,m,x0-1,y0-12)
-    for i in range(4): h=3+i*2; cola(img,C(cor if i<v else sem),np.ones((h,3),bool),x0+1+i*4,y0-1-h)
-    if v==0:
-        for k in range(5): pontos(img,[x0+1+k,x0+5-k],[y0-10+k,y0-10+k],C('#DE7A55'))
-    return img
-EFEITOS=dict(chuva=e_chuva,respingo=e_respingo,fumaca=e_fumaca,poeira=e_poeira,particulas=e_particulas,faisca=e_faisca,linhas=e_linhas,exclama=e_exclama,brilho=e_brilho,coracao=e_coracao,nota=e_nota,zzz=e_zzz,gota=e_gota,confete=e_confete,feixe=e_feixe,tremor=e_tremor,clarao=e_clarao,escuro=e_escuro,onda=e_onda,sinal=e_sinal)
 
-# molduras e tela dividida ------------------------------------------------------------------------------------------
-def lembranca(img,t):
-    """Quadro de lembrança: borda clara de blocos com canto redondo e cor puxada para o quente."""
-    o=np.clip(img*np.array([1.06,.98,.86])+np.array([.05,.03,.02]),0,1); b=np.minimum(np.minimum(XX,W-1-XX),np.minimum(YY,H-1-YY)); s=(acaso_v(XX//4,YY//4,int(t*4))*4).astype(int); q=np.minimum(XX,W-1-XX)+np.minimum(YY,H-1-YY)
-    k=(b<5+(s>1)*4)|(q<18+(s>2)*4); o[k]=C('#F7F0D8'); o[(b<9+(s>2)*4)&~k]=C('#E8DDBC'); return o.astype(np.float32)
-def cinema(img,t,h=34): img=img.copy(); img[:h]=PRETO; img[-h:]=PRETO; return img
-MOLDURAS=dict(lembranca=lembranca,cinema=cinema)
 def janelas(n,tipo,centros):
     """Por quadro da tela dividida: (dx, dy, a, b) = quanto a cena corre para a esquerda e para cima, e a faixa que ela ocupa (colunas, ou linhas em 'h')."""
     r=[]
@@ -248,3 +113,10 @@ def logotipo(marca,cor,t=9.,larg=None,nome=None):
     elif nome or marca!='lotus': m=nome_escrito(nome or marca.upper())
     else: a,b=fonte.escreve('LOTUS','g',True),fonte.escreve('SQUAD','g'); w=max(a.shape[1],b.shape[1]); m=np.zeros((42,w),bool); m[:24,(w-a.shape[1])//2:(w-a.shape[1])//2+a.shape[1]]=a; m[18:42,(w-b.shape[1])//2:(w-b.shape[1])//2+b.shape[1]]|=b
     v=min(1,(t+.08)/.45); m=m&((np.arange(m.shape[0])[:,None]*7+np.arange(m.shape[1])[None])/(m.shape[0]*7+m.shape[1])<=v); return np.zeros((*m.shape,3),np.float32)+C(cor),m
+
+# o que já existe pronto; cada arquivo usa o que está acima, por isso entra no fim
+from acervo.efeitos.clima import e_chuva,e_faisca,e_fumaca,e_particulas,e_poeira,e_respingo
+from acervo.efeitos.sinais import CORACAO,ESTP,ESTRELA,SINAIS,_sinal,_sobem,e_brilho,e_confete,e_coracao,e_exclama,e_gota,e_linhas,e_nota,e_onda,e_sinal,e_zzz
+from acervo.efeitos.luz import e_clarao,e_escuro,e_feixe,e_tremor
+from acervo.efeitos.transicoes import t_blocos,t_chicote,t_clarao,t_corte,t_empurra,t_escurece,t_iris,t_linha,t_porta
+from acervo.efeitos.molduras import cinema,lembranca

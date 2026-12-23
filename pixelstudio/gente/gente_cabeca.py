@@ -6,17 +6,9 @@ com 1 px de traço. Nunca se estica pixel.
 """
 import numpy as np
 from functools import lru_cache
-from gente_grades import G,linhas
+from gente_grades import G,META,linhas
 from gente_tela import hexs,RAMPA,X0,Y0
-# y0 = linha da tela onde a gradinha começa; boca = (linha, coluna inicial, coluna final) na frente; bl = linha da boca no perfil
-META={'lotus':dict(y0=16,boca=(16,5,8),bl=16,fio='onda'),'pixel':dict(y0=15,boca=(17,5,9),bl=17,fio='cacho'),'atomx':dict(y0=16,boca=(15,6,9),bl=16,fio='onda'),
- 'shiva':dict(y0=14,boca=(15,7,9),bl=16,fio='onda'),'irisac':dict(y0=14,boca=(17,6,10),bl=18,fio='cacho'),'lotus_b':dict(y0=16,boca=(16,5,8),bl=16,fio='onda'),
- # apoio: dx = quantas colunas a gradinha foi empurrada para caber aba, cabelo solto ou rabo
- 'padeira':dict(y0=16,boca=(16,6,9),bl=16,fio='onda'),'fornecedor':dict(y0=16,boca=(16,6,9),bl=16,fio='onda',dx={'lado':1.5}),'zelador':dict(y0=16,boca=(17,6,9),bl=17,fio='cacho'),
- 'dona_gato':dict(y0=16,boca=(16,6,9),bl=16,fio='cacho',lentes=True,dx={'lado':1}),'estoquista_a':dict(y0=16,boca=(16,6,9),bl=16,fio='onda'),
- 'estoquista_b':dict(y0=16,boca=(17,9,11),bl=17,fio='onda',dx={'frente':3,'costas':3,'3q_costas':3,'lado':4}),'mae':dict(y0=16,boca=(16,7,10),bl=16,fio='cacho',dx={k:1 for k in('frente','lado','costas','3q_costas')}),
- 'crianca':dict(y0=17,boca=(16,8,9),bl=16,fio='cacho',olho2=True,dx={'lado':1}),'florista':dict(y0=16,boca=(16,6,9),bl=16,fio='cacho',lentes=True),
- 'namorada':dict(y0=16,boca=(16,6,9),bl=16,fio='onda'),'encanador':dict(y0=16,boca=(17,6,9),bl=18,fio='onda',dx={'lado':1.5})}
+# META: y0 = linha da tela onde a gradinha começa; boca = (linha, coluna inicial, coluna final) na frente; bl = linha da boca no perfil
 CABELO={'blond':dict(h='#33241F',H='#56402A',y='#80633A',b='#5E4830',B='#7A5F3C'),'black':dict(h='#0C0B11',H='#1C1A22',y='#34313A',b='#16141A',B='#282428'),
  'red':dict(h='#2A1A18',H='#6A4427',y='#8C6236',b='#3A231B',B='#553420'),'curly':dict(h='#100C10',H='#231A1C',y='#43332C',b='#17120F',B='#2C211E'),
  'castanho':dict(h='#221618',H='#43291F',y='#6E4A30',b='#3A2620',B='#553A2A'),'acaju':dict(h='#2A1418',H='#552A20',y='#8A4C30',b='#4A2A24',B='#6A3E2C'),
@@ -205,12 +197,11 @@ def _espelha(M,info,perfil):
     if info['boca']: m,a,b,*r=info['boca']; i2['boca']=(m,w-1-b,w-1-a,*r)
     return N,i2
 CENTRO=9.5
-BATOM=('padeira','dona_gato','estoquista_a','mae','namorada')
 @lru_cache(4096)
 def monta(quem,vista,boca,olhar,piscar,expr,vert,mecha,espelho):
     M,info=_face(quem,vista,boca,(-olhar[0] if espelho else olhar[0],olhar[1]),piscar,expr)
     M,info=_altura(M,info,vert+(1 if olhar[1]>1 else -1 if olhar[1]<-1 else 0),quem)
-    if info['boca'] and quem in BATOM:
+    if info['boca'] and META[quem].get('batom'):
         m0=info['boca'][0]
         for q in M[m0:m0+2]:
             for c,ch in enumerate(q):
@@ -398,7 +389,7 @@ def _boca(b,M,P,p,pos,E,vista,espelho,quem,grande):
     if f==0:
         q=fechada[ex]
         if quem=='irisac' and ex in('neutro','feliz'): q=['.wwwwww.','.wwwwww.','..wwww..']
-        elif ex=='neutro' and quem in BATOM: q=['.lllll.','..rrr..']
+        elif ex=='neutro' and META[quem].get('batom'): q=['.lllll.','..rrr..']
         elif ex=='neutro' and quem in('shiva','lotus_b','encanador','zelador','estoquista_b','atomx'): q=['.rrrrr.']
         elif ex=='neutro' and quem in('lotus','irisac'): q=['.kkkkk.','.rrrrr.']
         elif ex=='neutro': q=['.rrrrr.']

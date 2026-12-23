@@ -6,14 +6,35 @@ numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcio
 | Onde | O que tem |
 |---|---|
 | `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
-| `motor/` | câmera, tela, luz, letra, efeitos de base, móveis e render |
-| `gente/` | corpo, rosto, poses e o que vai na mão |
-| `acervo/` e `pecas/` | desenhos prontos para reusar; `acervo.json` é a lista deles |
+| `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
+| `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
+| `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes` e `efeitos`, um arquivo por assunto |
 | `comandos/` | `novo.py`, `acervo.py`, `folha.py` e `voz.py` |
 | `modelos/` | os arquivos com que uma história nova começa |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
-`__init__.py` nessas três pastas nem dois arquivos com o mesmo nome.
+`__init__.py` nessas três pastas nem dois arquivos com o mesmo nome. O acervo é importado pelo nome inteiro: `from acervo.lugares import padaria`.
+
+## Onde entra cada coisa nova
+
+| O que é | Onde entra |
+|---|---|
+| Personagem, lugar, objeto, objeto na mão, ação, efeito, transição, moldura ou cartela | **arquivo novo** na pasta certa de `acervo/`, ou no arquivo do mesmo assunto |
+| Só de uma história | na pasta da história, não aqui |
+| Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
+| Aviso de `confere` | `motor/render_.py` |
+| Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
+| Comando | `comandos/`, com o nome no quadro acima |
+
+Cada arquivo do acervo traz a lista `FICHAS` ao lado dos desenhos: `{'id','resumo','canal'}` e, se preciso, `vistas`, `codigo`, `cores` e `exemplo`. O tipo sai da
+pasta. Ela é lida como texto, então só aceita valores escritos por extenso. Não há índice para editar: o arquivo novo aparece sozinho em
+`comandos/acervo.py listar`, e dois agentes criam ao mesmo tempo sem mexer no mesmo arquivo de desenho. Depois de criar:
+`python pixelstudio/tests/test_comandos.py grava` (na raiz) põe as fichas novas em `tests/fichas.json`, uma linha cada, e recusa mudar as antigas.
+
+- **Personagem:** `registra(id, corpo=, cabeca=, medida=, rosto=)`; veja `GENTE.md`. **Ação:** `@acao(...)`. **Objeto na mão:** `@mao(...)` ou `@duas(...)` e a pegada em `SEGURA`.
+- **Lugar:** `@ambiente(...)`; os móveis dele vão em `acervo/objetos/`. **Efeito:** `EFEITOS['nome']=f`; `TRANSICOES` e `MOLDURAS` funcionam igual.
+- O que `from estudio import *` já traz são os arquivos que `motor/` e `gente/` importam no fim. Arquivo novo é importado pelo vídeo que o usa: assim ele não
+  refaz o cache dos outros.
 
 O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
 o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/acervo.py` mostra o que já existe para reusar e `comandos/voz.py` mede e mistura as vozes.
@@ -61,7 +82,7 @@ v.plano('pixel', falas=['pixel-f01'], camera=dict(z=[(0,0),(-.01,.6)]),
 if __name__=='__main__': v.main()
 ```
 
-O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama `v`. Não chame um arquivo seu de `pecas.py`: é o nome da pasta de peças da base.
+O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama `v`. Não chame um arquivo seu de `acervo.py`: é o nome da pasta do acervo.
 
 ### Canal
 `Video(marca, falas=None, nome=None, estilo=None, alvo=None)`.
@@ -142,7 +163,7 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 - Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
 - Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
 
-### Peças (`motor/moveis.py`; a linha de cada função diz os parâmetros)
+### Peças (`acervo/objetos/`; a linha de cada função diz os parâmetros)
 Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.
 Escritório: mesa_escritorio, mesa_redonda, cadeira_giratoria, notebook, monitor, teclado, telefone_fixo, celular, papeis, folha, caixa_papelao, bebedouro, estante_caixas, gaveteiro, prateleira, banco, poltrona, sofa, lixeira, extintor, impressora, ar_condicionado, relogio, quadro, placa_marca, balcao, porta_parede, porta_vidro, janela, janela_redonda, vaso_redondo, planta_redonda.
 Luz: luminaria_tubo, lampada_pendente, luminaria_pe, anel_luz. Uma fila acende com nomes `luz0`, `luz1`... e `estado={'luz1':dict(luz=[(.5,0),(.55,1)])}`.
@@ -161,7 +182,7 @@ Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,
 - `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa.
 - Só as ações de andar movem as pernas: em outra ação, mudar `pos` faz o corpo deslizar.
 - `Solto` muito perto da câmera engrossa o contorno: prefira `Sobre` com o desenho no tamanho certo.
-- Mudar `estudio.py`, `motor/`, `gente/` ou uma das cinco salas aprovadas refaz o cache de todos os vídeos; mudar um arquivo de `pecas/` refaz só os vídeos que o importam; mudar um comando não refaz nada. Ambientes e desenhos do vídeo ficam na pasta dele.
+- Mudar `estudio.py`, `motor/`, `gente/`, uma das cinco salas aprovadas ou um arquivo do acervo que eles importam refaz o cache de todos os vídeos; mudar outro arquivo do acervo refaz só os vídeos que o importam; mudar um comando não refaz nada. Ambientes e desenhos do vídeo ficam na pasta dele.
 - Mexeu na base? `python scripts/run_tests.py pixelstudio` (da raiz): as cinco salas, o elenco e os closes têm de sair iguais. Mudança que altere vídeo aprovado entra como opção desligada.
 
 ## Velocidade

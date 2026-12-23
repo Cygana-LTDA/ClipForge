@@ -1,20 +1,24 @@
-"""O que já existe para reusar: personagens, lugares, objetos, ações e efeitos (acervo.json).
+"""O que já existe para reusar: personagens, lugares, objetos, ações e efeitos (as fichas de acervo/).
   python comandos/acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
   python comandos/acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
+  python comandos/acervo.py json saida.json
 T: personagem, lugar, objeto, acao, efeito. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
-A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio."""
-import os,sys,json,argparse,unicodedata,textwrap
+A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio.
+O json é a lista inteira num arquivo só, para outro programa ler; também não sobrescreve."""
+import os,sys,json,argparse,importlib,unicodedata,textwrap
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
 import numpy as np, estudio
-JSON=os.path.join(A,'acervo.json'); TIPOS=('personagem','lugar','objeto','acao','efeito')
+from acervo import TIPOS,fichas
 FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
 
-def itens(): return json.load(open(JSON,encoding='utf-8'))['itens']
+_I=[]
+def itens():
+    _I or _I.extend(fichas()); return _I
 def donos(d): return d['canal'] if isinstance(d['canal'],list) else [d['canal']]
 def _liso(s): return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c))
 def filtra(tipo=None,canal=None,busca=None):
-    """Itens na ordem do JSON. canal: os dele e os livres. busca: todas as palavras, sem ligar para acento nem maiúscula, no id, no resumo ou no arquivo."""
+    """Itens por tipo e arquivo. canal: os dele e os livres. busca: todas as palavras, sem ligar para acento nem maiúscula, no id, no resumo ou no arquivo."""
     P=_liso(busca or '').replace('_',' ').split(); R=[]
     for d in itens():
         if tipo and d['tipo']!=tipo: continue
@@ -25,7 +29,10 @@ def filtra(tipo=None,canal=None,busca=None):
 def codigo(d): return d.get('codigo',d['id'])
 def modulo(d):
     """O módulo Python em que o item mora."""
-    import importlib; m=d['arquivo'][:-3].replace('/','.'); return importlib.import_module(m.split('.')[-1] if m.startswith(('motor.','gente.')) else m)
+    return importlib.import_module(d['arquivo'][:-3].replace('/','.'))
+def _cores(d):
+    """A função que prepara as cores do item ('padaria.tinge'), do arquivo de objetos ou do de lugares."""
+    n,f=d['cores'].split('.'); return next(getattr(m,f) for p in ('objetos','lugares') if os.path.exists(os.path.join(A,'acervo',p,n+'.py')) for m in [importlib.import_module(f'acervo.{p}.{n}')] if hasattr(m,f))
 
 # desenho de cada item ------------------------------------------------------------------------------------------------------
 class Cenario:
@@ -33,10 +40,10 @@ class Cenario:
     def __init__(s):
         import motor,moveis,salas; s.motor,s.salas=motor,salas; salas.sala('lotus')
     def nova(s,d=None):
-        from motor import Sala,NOMES; import importlib
+        from motor import Sala,NOMES
         NOMES[:]=s.salas._BASE[0]; s.motor.PAL=s.salas._BASE[1].copy(); s.salas.moveis.rampas()
         if d and d.get('cores'):
-            m,f=d['cores'].split('.'); f=getattr(importlib.import_module('pecas.'+m),f); f('pronta') if m=='padaria' else f()
+            f=_cores(d); f('pronta') if d['cores']=='padaria.tinge' else f()
         s.salas.rampa('nev','#2E3346','#454C61','#5B6478','#727B8E','#8C95A4','#AAB1BA'); S=Sala(cx=90,horiz=130); S.amb,S.forca=.33,.42; return S
     def fundo(s,S): S.comodo(esq=-4,dir=4,fundo=5,teto=5,mat='nev',mat_piso='nev',mat_teto='nev')
 def _args(d):
@@ -63,7 +70,7 @@ def _objeto(d,larg,alt,C=[]):
         l=np.where(m.any(1))[0]; h=np.where(m.any(0))[0]; w=min((larg-8)/(h[-1]-h[0]+1),(alt-8)/(l[-1]-l[0]+1)); u=cam.cx+((h[0]+h[-1])/2-K.cx)/q; v=cam.hz+((l[0]+l[-1])/2-K.hz)/q; q=float(np.clip(q*w,.15,5.))
     I=monta(True).render(cam=cam.com(f=cam.f*q,cx=90-q*(u-cam.cx),hz=160-q*(v-cam.hz)),estavel=True); return I[160-alt//2:160-alt//2+alt,90-larg//2:90-larg//2+larg]
 def _exemplo_folha():
-    from pecas import cartaz; return cartaz.documento(1.5)
+    from acervo.objetos import cartaz; return cartaz.documento(1.5)
 def _reduz(I,larg,alt,m=None):
     """Encaixa a imagem na cela, por pixels inteiros, sem borrar."""
     h,w=I.shape[:2]; q=max(h/alt,w/larg,1.); n,k=max(1,int(h/q)),max(1,int(w/q)); a,b=((np.arange(n)+.5)*h/n).astype(int),((np.arange(k)+.5)*w/k).astype(int); return I[a][:,b] if m is None else (I[a][:,b],m[a][:,b])
@@ -84,7 +91,7 @@ def _chama(d,larg,alt):
     return _reduz(r,larg-2,alt-2)
 def _lugar(d,larg,alt):
     import salas
-    if d['arquivo'].startswith('pecas/'): modulo(d)
+    if '/sala_' not in d['arquivo']: modulo(d)      # as cinco aprovadas entram pelo nome (motor/salas_.py)
     e=d.get('exemplo',{}); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
 _V=[]
 def _filme():
@@ -95,7 +102,7 @@ def _efeito(d,larg,alt):
     e=d.get('exemplo',{}); n=codigo(d); 
     if e.get('sem_imagem'): return None
     if d['id'].startswith('cartela_'): return _chama(d,larg,alt)
-    if d['arquivo'].startswith('pecas/'): modulo(d)
+    modulo(d)
     if '_acervo' not in salas.AMBIENTES:
         def monta(): C=Cenario(); S=C.nova(); C.fundo(S); return S
         salas.AMBIENTES['_acervo']=monta
@@ -153,6 +160,10 @@ def folha(saida,tipo=None,canal=None,busca=None,zoom=None):
     os.makedirs(os.path.dirname(saida),exist_ok=True); write(saida,o,z); print(saida,len(R),'itens',f'{o.shape[1]*z}x{o.shape[0]*z}')
     for r in ruins: print('NÃO DESENHOU:',*r)
     return ruins
+def exporta(saida):
+    if os.path.exists(saida): raise SystemExit(f'{saida} já existe; escolha outro nome')
+    with open(saida,'x',encoding='utf-8',newline='\n') as f: f.write('{"versao":1,"itens":[\n'+',\n'.join(json.dumps(d,ensure_ascii=False) for d in itens())+'\n]}\n')
+    print(saida,len(itens()),'itens')
 def lista(tipo=None,canal=None,busca=None):
     R=filtra(tipo,canal,busca)
     if not R: print('nada no acervo com esse filtro'); return
@@ -169,12 +180,14 @@ def main(argv=None):
     for f in (sys.stdout,sys.stderr):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento
     p=argparse.ArgumentParser(prog='acervo.py',description='O que já existe no estúdio para reusar.'); s=p.add_subparsers(dest='comando',required=True)
-    for n,h in (('listar','escreve o que existe'),('folha','imagem com cada item e o nome embaixo')):
+    for n,h in (('listar','escreve o que existe'),('folha','imagem com cada item e o nome embaixo'),('json','a lista inteira num arquivo')):
         q=s.add_parser(n,help=h,description=h)
-        if n=='folha': q.add_argument('saida',help='PNG a criar (não sobrescreve)')
+        if n!='listar': q.add_argument('saida',help='arquivo a criar (não sobrescreve)')
+        if n=='json': continue
         q.add_argument('--tipo',choices=TIPOS); q.add_argument('--canal',help='dono: mostra os itens dele e os livres; «livre» mostra só os livres'); q.add_argument('--busca',help='palavras no nome, no resumo ou no arquivo')
         if n=='folha': q.add_argument('--zoom',type=int,help='1 a 4; sem ele, escolhe pelo tamanho')
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     if a.comando=='listar': lista(a.tipo,a.canal,a.busca); return 0
+    if a.comando=='json': exporta(a.saida); return 0
     return 1 if folha(a.saida,a.tipo,a.canal,a.busca,a.zoom) else 0
 if __name__=='__main__': sys.exit(main())

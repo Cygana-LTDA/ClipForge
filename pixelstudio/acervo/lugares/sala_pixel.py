@@ -3,6 +3,9 @@ Só usa a base (motor.py); as peças novas estão aqui."""
 import sys
 from motor import *
 import telas
+FICHAS=[
+ {'id': 'pixel', 'resumo': 'central de atendimento vermelha, com painel e monitores', 'canal': 'pixel'},
+]
 rampa('rubro','#2A0B13','#4C1019','#6C151E','#8A1B23','#A0262A','#B4342F')
 rampa('placa','#3D3840','#6A636A','#8D8584','#ABA29B','#C3B9AC','#D6CCBA')
 rampa('forro','#1A1117','#30272D','#3C3238','#3B262B','#4C3336','#614444')
@@ -180,4 +183,4 @@ with S.nome('planta'): espada(S,1.46,3.35)
 S.personagem('pixel',.60,4.0)
 if __name__!='__main__' or 'vazia' not in sys.argv:      # só faz sombra: une a da mesa à do personagem, que deixavam uma mancha clara solta no tapete
     with S.nome('_sombra'): S.caixa(.38,.45,4.2,.40,.55,.02,'preto',so=('base',))
-if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python sala_pixel.py saida.png [vazia]
+if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python -m acervo.lugares.sala_pixel saida.png [vazia]

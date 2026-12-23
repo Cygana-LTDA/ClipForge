@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 22/12/2026
+
+- O acervo do estúdio é uma pasta, `pixelstudio/acervo/`, com um arquivo por assunto e a ficha ao lado do desenho; `acervo.json` deixou de existir.
+
 ## 0.1.1 — 22/12/2026
 
 - Caminhos novos do estúdio: os comandos ficam em `pixelstudio/comandos/`. Nenhuma regra de criação mudou.

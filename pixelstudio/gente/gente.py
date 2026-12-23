@@ -11,18 +11,28 @@ from gente_corpo import BASE,TETA,mao,Esq,monta_pessoa,desenha_tronco,cos_cinto,
 from gente_cabeca import desenha_cabeca
 from gente_elenco import ELENCO
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
-import gente_objetos as go
+import gente_objetos as go, gente_elenco, gente_poses
 from gente_gato import desenha_gato
 CASA=('lotus','pixel','atomx','shiva','irisac','lotus_b')
 QUEM=tuple(ELENCO)+('gato',)
 VISTAS=('frente','lado','costas','3q_costas')
 EXPRESSOES=('neutro','feliz','preocupado','surpreso','bravo','cansado','confiante','desconfiado')
-OBJETOS=tuple(sorted(SEGURA))
 ACOES={'parado':dict(dur=3.2,repete=True,nota='a pose aprovada de cada um (t=0 difere do desenho original em 2 a 10 pixels)'),**{k:dict(dur=v['dur'],repete=v['repete'],nota=v['nota']) for k,v in _A.items()}}
 ACOES_GATO={'parado':dict(dur=3.,repete=True),'andar':dict(dur=.8,repete=True),'correr':dict(dur=.5,repete=True),'sentado':dict(dur=6.6,repete=True),'deitado':dict(dur=3.4,repete=True),'dormindo':dict(dur=3.4,repete=True),'pular':dict(dur=.75,repete=False),'caixa':dict(dur=3.,repete=True),'susto':dict(dur=.5,repete=True)}
 def _passo(acao,quem): return round(_A[acao]['passo']*ELENCO[quem].get('alt',1.),3)
 # metros por ciclo de cada pessoa e ação; velocidade = PASSO/ACOES[acao]['dur']
 PASSO={q:{a:_passo(a,q) for a,v in _A.items() if v['passo']} for q in ELENCO}; PASSO['gato']={'andar':.172,'correr':.291}
+def _atualiza():
+    """Ação ou pessoa registrada depois daqui (outro arquivo do acervo, ou o vídeo) entra nas mesmas listas."""
+    global QUEM; QUEM=tuple(ELENCO)+('gato',)
+    for k,v in _A.items(): ACOES.setdefault(k,dict(dur=v['dur'],repete=v['repete'],nota=v['nota']))
+    for q in ELENCO:
+        for a,v in _A.items():
+            if v['passo']: PASSO.setdefault(q,{}).setdefault(a,_passo(a,q))
+gente_elenco.AO_REGISTRAR.append(_atualiza); gente_poses.AO_REGISTRAR.append(_atualiza)
+def __getattr__(n):
+    if n=='OBJETOS': return tuple(sorted(SEGURA))      # na hora: um arquivo de objetos na mão pode chegar depois
+    raise AttributeError(n)
 SO_DE_LADO={'engatinhar'}
 SENTA_FRENTE=.30   # em 'sentar' a pessoa começa em pé esta distância (m) à frente da âncora; em 'levantar', termina nela
 _PARADO={'belt':lambda:dict(me=(-3.,-29.5,12),ce=(-1,-.1,-.3),he='plana',fe=1),'laptop':lambda:dict(me=(-12.5,-27,11),ce=(-.9,-.4,-.9),he='segura',fe=1,obj='notebook',obj_L='e'),'cross':lambda:dict(_cruza(),cruzado=True),
@@ -129,7 +139,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
         if acao not in ACOES_GATO: raise ValueError(f'o gato não faz {acao}: {tuple(ACOES_GATO)}')
         desenha_gato(T,acao,t,x,espelho,piscar); img,m,a,o=T.recorta(); return dict(img=img,m=m,ancora=a,maos={},cabeca=None)
     if quem not in ELENCO: raise ValueError(f'não conheço {quem}: {QUEM}')
-    if objeto and objeto!='nenhum' and objeto not in OBJETOS: raise ValueError(f'objeto desconhecido: {objeto}. Existem: {OBJETOS}')
+    if objeto and objeto!='nenhum' and objeto not in SEGURA: raise ValueError(f'objeto desconhecido: {objeto}. Existem: {tuple(sorted(SEGURA))}')
     if acao in SO_DE_LADO and vista not in('lado','3q_costas'): raise ValueError(f"{acao} só existe em vista='lado' (de frente o corpo encobre a si mesmo)")
     c=_spec(quem,x); y=dict(x,vista=vista,objeto=None if objeto=='nenhum' else objeto)
     pose_px=dict(y,objeto=objeto)

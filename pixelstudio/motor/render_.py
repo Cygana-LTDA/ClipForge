@@ -50,13 +50,13 @@ class trava:
         except OSError: pass
 
 # cache: a chave de um plano junta o código das bases com tudo que o plano descreve, até o código das funções dele -----------------
-PASTAS=('motor','gente','acervo','pecas','comandos')      # comandos/ não desenha: nunca muda a chave
+PASTAS=('motor','gente','acervo','comandos')      # comandos/ não desenha: nunca muda a chave
 _LIB=os.path.normcase(sysconfig.get_paths()['stdlib'])
 def _no_estudio(f):
-    """Pasta do estúdio em que o arquivo está (motor, gente, acervo...), '' para estudio.py e None para o que não é dele. Os exemplos da raiz contam como vídeo."""
+    """Pasta do estúdio em que o arquivo está (motor, gente, acervo...), '' para a porta de entrada e None para o que não é dele. Os exemplos da raiz contam como vídeo."""
     try: r=os.path.relpath(os.path.normcase(os.path.abspath(f or '<')),os.path.normcase(A)).split(os.sep)
     except ValueError: return None      # outra unidade de disco
-    return (r[0] if r[0] in PASTAS else None) if len(r)>1 else '' if r[0]=='estudio.py' else None
+    return (r[0] if r[0] in PASTAS else None) if len(r)>1 else '' if r[0] in ('estudio.py','salas.py','pecas.py') else None
 def _de_fora(f):
     """O arquivo é do vídeo, e não do estúdio (que entra na chave pelos bytes) nem de uma biblioteca do Python."""
     if _no_estudio(f) is not None: return False
@@ -100,9 +100,9 @@ def _codigo():
     return _COD
 def _emprestado():
     """O que vale para o vídeo inteiro: os arquivos do acervo que ele importou, as telas e os personagens que registrou e as funções da base que trocou em memória."""
-    h=hashlib.sha1(); M=[m for _,m in sorted(sys.modules.items()) if isinstance(m,types.ModuleType) and getattr(m,'__file__',None)]
-    for f in sorted({m.__file__ for m in M if _no_estudio(m.__file__) in ('acervo','pecas')}): h.update(open(f,'rb').read())
-    import gente,rosto; visto=set(); _desc([gente.ELENCO,rosto.GENTE],h,visto)      # o vídeo pode registrar gente dele
+    import gente,rosto; h=hashlib.sha1(); M=[m for _,m in sorted(sys.modules.items()) if isinstance(m,types.ModuleType) and getattr(m,'__file__',None)]
+    for f in sorted({m.__file__ for m in M if _no_estudio(m.__file__) =='acervo'}): h.update(open(f,'rb').read())
+    visto=set(); _desc([gente.ELENCO,rosto.GENTE],h,visto)      # o vídeo pode registrar gente dele
     for m in M:
         if m.__name__=='__main__' or _no_estudio(m.__file__) in (None,'comandos') or m.__name__=='render_': continue
         for n,x in sorted(vars(m).items()):

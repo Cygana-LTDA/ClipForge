@@ -2,6 +2,9 @@
 import sys
 from motor import *
 import telas
+FICHAS=[
+ {'id': 'shiva', 'resumo': 'bancada de conserto clara, azulejada', 'canal': 'shiva'},
+]
 # rampas da casa: cinza-claro de leve quente, sombra puxando ao roxo
 rampa('parede','#4B4552','#7B7480','#ABA4A4','#CDC8C1','#DEDACF','#EEEADF')
 rampa('junta','#443E4B','#6F6875','#9C9596','#BEB8B2','#CFCAC0','#E0DBD1')     # a mesma parede, meio passo mais escura
@@ -163,4 +166,4 @@ def prateleira(S,x,y,w=.66,d=.24):
 with S.nome('prateleira'): prateleira(S,1.36,2.32)
 with S.nome('banco'): banco(S,1.12,3.35)
 S.personagem('shiva',.52,4.0)
-if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python sala_shiva.py saida.png [vazia]
+if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python -m acervo.lugares.sala_shiva saida.png [vazia]

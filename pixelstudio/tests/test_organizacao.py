@@ -49,9 +49,24 @@ def test_video_escrito_para_o_estudio_de_uma_pasta_so(tmp_path):
     assert (tmp_path / "cafe-quadros.png").exists()
 
 
+def test_nome_antigo_das_pecas():
+    """`from pecas import padaria` traz o lugar e os objetos dele, como antes da divisão."""
+    assert "['padaria_pronta'] True True True" in filho(
+        "import sys; sys.path.insert(0,sys.argv[1]); from estudio import *; from pecas import padaria,efeitos_extra,poses_extra; import gente,efeitos\n"
+        "print([n for n in AMBIENTES if n=='padaria_pronta'],callable(padaria.forno),'contra' in efeitos.EFEITOS,'varrer' in gente.ACOES)", BASE)
+
+
+def test_qualquer_arquivo_pode_ser_o_primeiro(tmp_path):
+    """A base e o acervo se importam um ao outro: nenhuma ordem de import pode deixar uma lista pela metade."""
+    for m in ("gente_poses", "gente_objetos", "rosto", "gente_elenco", "cartelas", "acervo.personagens.casa", "acervo.acoes.andar", "acervo.efeitos.cartelas", "acervo.objetos.na_mao_papel"):
+        assert filho(
+            f"import sys; sys.path.insert(0,sys.argv[1]); import estudio,{m},gente,rosto,efeitos\n"
+            "print(len(gente.ELENCO),len(gente.QUEM),len(gente.ACOES),len(gente.OBJETOS),len(efeitos.EFEITOS),len(efeitos.TRANSICOES),'cliente_e' in rosto.GENTE,'correr' in gente.PASSO['mae'])", BASE).strip() == "17 18 59 38 20 9 True True", m
+
+
 def test_um_modulo_por_arquivo():
     saida = filho(
-        "import sys,json,os; sys.path.insert(0,sys.argv[1]); import salas,estudio,gente,rosto,cartelas,render_,novo,voz,pecas; from comandos import acervo; pecas.todas(); estudio.sala('pixel')\n"
+        "import sys,json,os; sys.path.insert(0,sys.argv[1]); import salas,estudio,gente,rosto,cartelas,render_,novo,voz,pecas,acervo as p; from comandos import acervo; p.todas(); pecas.todas(); estudio.sala('pixel')\n"
         "[acervo.modulo(d) for d in acervo.itens()]\n"
         "print(json.dumps([[n,os.path.normcase(os.path.abspath(m.__file__))] for n,m in {id(m):(n,m) for n,m in sys.modules.items() if getattr(m,'__file__',None)}.values()]))", BASE)
     aqui = os.path.normcase(str(BASE))
@@ -60,8 +75,9 @@ def test_um_modulo_por_arquivo():
 
 
 # cache: a base inteira, só o que o vídeo importou do acervo, e nunca um comando
-MUDA = ("estudio.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "pecas/padaria.py")
-NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "comandos/voz.py", "motor/render_.py", "demo.py", "exemplo_ambiente.py", "pecas/galpao.py")
+MUDA = ("estudio.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "acervo/lugares/padaria.py",
+        "acervo/objetos/padaria.py", "acervo/objetos/rede.py", "acervo/personagens/casa.py", "acervo/acoes/andar.py", "acervo/efeitos/clima.py")
+NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "comandos/voz.py", "motor/render_.py", "demo.py", "exemplo_ambiente.py", "acervo/lugares/galpao.py", "acervo/objetos/galpao.py", "acervo/efeitos/extras.py")
 
 
 def test_cache_por_pasta(tmp_path):

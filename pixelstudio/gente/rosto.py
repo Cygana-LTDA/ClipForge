@@ -404,4 +404,4 @@ def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cab
 def falar(quem,texto,t,dur,palavras=None,**k):
     """Close falando: boca no ritmo do texto, cabeça viva, piscada. Os argumentos de busto passam direto e mandam mais."""
     f=0<=t<dur; a=dict(boca=boca_da_fala(texto,t,dur,palavras),falando=f,piscar=pisca(t,quem),t=t); a.update(gesto('falar',t) if f else {}); a.update(k); return busto(quem,**a)
-import rosto_elenco   # registra o elenco de apoio em GENTE
+import gente_elenco   # registra o elenco em GENTE; fica no fim porque as peças de perfil usam Cabeca

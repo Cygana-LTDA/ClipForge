@@ -1,6 +1,9 @@
 """Lotus Squad: sala de reunião ao fim do dia."""
 import sys
 from motor import *
+FICHAS=[
+ {'id': 'lotus', 'resumo': 'sala de reunião com mesa redonda e estante', 'canal': 'lotus'},
+]
 rampa('ceu','#2E2744','#5A3E5C','#8E5562','#C07A66','#E2A877','#F2D09A'); rampa('predio','#17162A','#241F35','#352B42','#4C3B50','#6A4F5E','#8E6A6C')
 S=Sala(cx=112); JAN=(3.85,.95,5.65,2.55)
 FIO=2.78
@@ -66,4 +69,4 @@ aaabbccc
 ...bc...
 ''',dict(a=('vermelho',4),b=('vermelho',3),c=('vermelho',2))),-1.2,2.06,6.35,(4,7))
 S.personagem('lotus',-.15,4.0)
-if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python sala_lotus.py saida.png [vazia]
+if __name__=='__main__': salva(sys.argv[1],S.render(sem=('pessoa',) if 'vazia' in sys.argv else ()))      # python -m acervo.lugares.sala_lotus saida.png [vazia]

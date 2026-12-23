@@ -205,7 +205,7 @@ desenha('lotus','lado',**em(r,t))
 
 ## Elenco e cores (rampa: da sombra à luz)
 
-Rampas em `gente_tela.RAMPA` e `gente_elenco.py`, que é onde se muda. Os personagens são chamados sempre pelo id.
+Rampas em `gente_tela.RAMPA` e `gente_elenco.py`; as cores de cada um, no arquivo dele em `acervo/personagens/`. Os personagens são chamados sempre pelo id.
 - Da casa, cada um preso à sua marca: `lotus`, `lotus_b`, `pixel`, `atomx`, `shiva`, `irisac`. Visual aprovado: não mude.
 - De apoio, inventados, livres para qualquer canal: a tabela.
 
@@ -227,10 +227,14 @@ E o `gato`: caramelo, gordinho; pelo `pelegato` #3A1C14 #7A4020 #B86E2E #DC9A4A 
 
 ## Arquivos
 
-`gente.py` (interface), `gente_poses.py` (ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py`, `gente_objetos.py`, `gente_gato.py`, `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação.
+Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_gato.py`, `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
 
 `tests/test_desenho.py` guarda o hash de cada personagem em várias vistas. Ação nova: olhe a sequência inteira, não um desenho só; braço que cobre o rosto e mão que troca de lado só aparecem em movimento. Mostre-a num vídeo de teste e use `folha passo=1`.
 
 ## Criar algo novo
 
-Ação: função com `@acao(nome, duração, repete)` em `gente_poses.py`, devolvendo a pose (`chaves` interpola quadros-chave). Objeto: um ramo em `gente_objetos.py` e a pegada em `SEGURA`. Pessoa: uma entrada em `gente_elenco.py` e quatro gradinhas de cabeça.
+Sempre num arquivo de `acervo/`, com a ficha ao lado; não é preciso editar nada em `gente/`.
+
+- **Ação** (`acervo/acoes/`): função com `@acao(nome, duração, repete)`, devolvendo a pose (`chaves` interpola quadros-chave).
+- **Objeto na mão** (`acervo/objetos/na_mao_*.py`): função com `@mao(nome)` ou `@duas(nome)` e a pegada em `SEGURA`.
+- **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). `familia.py` é um bom exemplo.
