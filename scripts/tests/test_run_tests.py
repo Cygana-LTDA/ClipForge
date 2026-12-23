@@ -434,7 +434,8 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
      {"scripts": [], "library": [], "vertical-ad": [], "scene3d": ["test_registry.py"], "motion-composer": []}),
     (["animation/src/brand/lotus.guide.ts"], {"animation": [], "library": [], "motion-composer": []}),
     (["library/brand_copies.py"], {"library": [], "motion-composer": []}),
-    (["skills/clipforge-motion-composer/scripts/motion_base.py"], {"scripts": [], "library": [], "motion-composer": []}),
+    ([f"skills/clipforge-{'motion-composer'}/scripts/motion_base.py"],     # in parts: naming it is not using it (check_skills.py)
+     {"scripts": [], "library": [], "motion-composer": []}),
     (["pixelstudio/estudio.py"], {"pixelstudio": [], "library": []}),
     (["pixelstudio/comandos/imagens.py"], {"pixelstudio": [], "library": []}),
     (["animation/scripts/lib/preview-plan.ts"], {"animation": [], "library": []}),

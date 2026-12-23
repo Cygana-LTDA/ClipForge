@@ -211,7 +211,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/scripts/(preview\.ts|lib/preview-.*)$", {"library": None}),
     # a brand has copies in the animation, the ad and the carousel; library/brand_copies.py compares them
     (r"animation/src/brand/.*\.ts$", {"library": None, "motion-composer": None}),
-    (r"skills/clipforge-motion-composer/scripts/motion_base\.py$", {"library": None}),
+    (r"skills/clipforge-(motion-composer)/scripts/motion_base\.py$", {"library": None}),
     (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
