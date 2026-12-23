@@ -54,7 +54,8 @@ def test_every_starter_is_a_valid_room(tmp_path):
 
 
 def test_new_and_three_events_rebuild_the_pilot_scene(pilot_ws):
-    """The Skill's commands reproduce the F2 pilot's hand-written room: the starter IS that room."""
+    """The Skill's commands reproduce the F2 pilot's hand-written room: the starter IS that room, but for the
+    two props that went off the shelf in new rooms only (23/12/2026): the approved pilot keeps them where it had."""
     out = _new_pilot(pilot_ws)
     # the pilot's order: the ceiling light and the rack's LEDs flicker; on «para» and «Pixel» both
     # ceiling lights and the LEDs go off and come back
@@ -69,7 +70,13 @@ def test_new_and_three_events_rebuild_the_pilot_scene(pilot_ws):
     got["timing"]["edit"], got["title"] = want["timing"]["edit"], want["title"]
     # the pilot is older than `relight`, which only a new document gets
     assert got["rooms"][0]["cast"][0].pop("relight") is True and "relight" not in want["rooms"][0]["cast"][0]
-    assert got == want
+    moved = {"quadro": ([-0.45, 1.25, -3.3], [-0.55, 1.25, -3.3]), "saco-lixo": ([-0.33, 0.0, -3.05], [-0.55, 0.0, -3.1])}
+    for p in got["rooms"][0]["props"]:
+        if p.get("id") in moved:
+            new, approved = moved.pop(p["id"])
+            assert p["at"] == new
+            p["at"] = approved
+    assert not moved and got == want
     assert [p.name for p in revisions.revisions(out)] == [f"scene.r{n:03d}.json" for n in range(1, len(steps) + 1)]
 
 

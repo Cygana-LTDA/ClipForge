@@ -3,6 +3,11 @@
  "version": 1,
  "id": "escritorio-pequeno",
  "note": "O escritório do teste de deslize da F3 (scene3d/fixtures/e2e/deslize-tres-salas.json), calibrado na RX 9060 XT.",
+ "about": {
+  "scenes": ["trabalho do dia a dia num escritório", "conversa com o cliente", "segunda sala de um deslize lateral"],
+  "fits": ["uma pessoa em pé, no centro", "um objeto no tampo da mesa (com prop add)"],
+  "background": ["mesa de metal à direita, com luz de tela", "quadro elétrico na parede do fundo, à esquerda", "paredes claras, com pouca coisa"]
+ },
  "kit": "escritorio-pequeno",
  "size": [4.0, 3.5, 2.7],
  "surfaces": {"floor": "concrete_floor_worn_001", "walls": "painted_plaster_wall", "ceiling": "painted_plaster_wall"},

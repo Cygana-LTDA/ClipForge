@@ -23,13 +23,14 @@ EXAMPLE = FIX / "rooms" / f"bancada-exemplo{rooms.SUFFIX}"
 CASES = json.loads((FIX / "rooms" / "invalid.json").read_text(encoding="utf-8"))["cases"]
 
 # Documents the starters wrote before they became base rooms (21/12/2026): moving them changed nothing.
-# A deliberate change to a base room changes its line here.
+# A deliberate change to a base room changes its line here: the electric panel and the rubbish bag of
+# sala-servidor went off the shelf (23/12/2026).
 WRITTEN_BY_THE_STARTERS = {
-    "servidor": ("d5a308bae97c302bf960f2e7c874e98d42aa857d0dc8643c2039e8a85282cc63",
+    "servidor": ("2c264321c406f3df8f7c2f8946f49927326d800e74a05a94d44a379648d25aaf",
                  dict(look="sala-servidor-fria", rooms=["rack:sala-servidor:R1"], cast={"R1": "leon"})),
     "escritorio": ("bc5d40b19dbb14013949cd1dbaadb2684212774b5b4e866abad2292f0aacfcb6",
                    dict(look="escritorio-dia", rooms=["sala:escritorio-pequeno:R1"], cast={"R1": "leon"})),
-    "tres-salas": ("92ce87c9e54d14053cdeac87a61e4a1e91c6252cf9fd867d305fe96a50f14341",
+    "tres-salas": ("858090b6c8c836b5e0c0b7639df5e188268bebc34cf11e9acdcfe00d18853f77",
                    dict(look="sala-servidor-fria", rig="dolly-lateral", cast={"R2": "leon"}, title="t",
                         rooms=["rack:sala-servidor:R1", "corredor:sala-servidor:1.5s", "escritorio:escritorio-pequeno:R2"])),
 }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.19.0 (2026-12-23)
+
+- `library sheet`: o catálogo ao lado de uma pessoa de 1,75 m. `library inspect` aceita material e `--pixels`.
+- Catálogo: `rescales` (tamanho corrigido em entrada nova) e `vintage_microwave_65`; a assinatura no quadro
+  `hanging_picture_frame_02` está em `text`.
+- Sala `sala-servidor`: quadro elétrico e saco de lixo afastados da estante, só em sala nova. As três salas-base têm
+  `about`.
+- As medidas da pessoa recortada saíram de `benchmarks.md` para `benchmarks-recorte.md`.
+
+## 1.18.0 (2026-12-22)
+
+- Prancha do N3 em diante com a cor do anúncio, e `boards/cor-<nível>.png` com os quadros sem e com ela
+  (`docs/index.html#cenario-3d-prancha-cor`). N1 e N2 não mudam.
+- Avisos novos: `person.enlarged` (a pessoa aparece mais de 10% maior que a gravação) e `asset.credit_required`
+  (a cena usa asset CC BY). Nenhum recusa a cena.
+- A tela viva conta no orçamento de textura da sala.
+
 ## 1.17.2 (2026-12-22)
 
 - O `build.py` do anúncio está em `verticalad/scripts/montagem/` e a fila da máquina em `scheduler/`. Nenhum resultado muda.

@@ -1,5 +1,5 @@
 """The filmed person inside the room (bpy): the two composition modes of registry.CAST_MODES
-(docs/index.html#cenario-3d-pessoa; F0 benchmarks.md section 7; F2).
+(docs/index.html#cenario-3d-pessoa; F0 benchmarks-recorte.md, section 7; F2).
 
 Both modes put ONE plane in the room, built from the render input's `people[]` entry of the cast
 slot: its four corners (`material.plane`, document coordinates) were computed outside Blender by
