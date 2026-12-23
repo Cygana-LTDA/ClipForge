@@ -233,6 +233,8 @@ O que falta: `docs/melhorias-organizacao.md`.
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
 68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
     repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
+86. **Uso dos logotipos.** Os seis logotipos (AtomX, Cygana, IRISAC, Lotus Squad, Pixel e Shiva Labs) não dizem em que condições podem
+    ser usados, e a conferência da biblioteca acusa os seis. Falta uma frase sua por marca: só em vídeo da própria marca, por exemplo? (ORG S9)
 
 ## Melhorias pedidas pelos agentes
 
