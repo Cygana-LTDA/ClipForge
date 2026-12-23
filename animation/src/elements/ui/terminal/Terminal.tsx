@@ -1,4 +1,5 @@
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useBrand, useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useTextOn } from '../../text-on.ts';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
 import type { TerminalContentProps, TerminalProps } from './manifest.ts';
@@ -83,8 +84,7 @@ export function TerminalView({ props, x, y, width, frame, textColor, promptColor
   );
 }
 
-/** ui.terminal v1. */
-export function Terminal({ props }: { props: TerminalProps }) {
+function TerminalLayer({ props, textColor, promptColor, errorColor }: { props: TerminalProps; textColor: string; promptColor: string; errorColor: string }) {
   return (
     <TerminalView
       props={props}
@@ -92,11 +92,23 @@ export function Terminal({ props }: { props: TerminalProps }) {
       y={props.y}
       width={props.termWidth}
       frame={useFrame()}
-      textColor={useColor('fg')}
-      promptColor={useColor('data.green')}
-      errorColor={useColor('data.red')}
+      textColor={textColor}
+      promptColor={promptColor}
+      errorColor={errorColor}
       fontFamily={useFontFamily('mono')}
       base=""
     />
   );
+}
+
+/** ui.terminal v1. */
+export function Terminal({ props }: { props: TerminalProps }) {
+  return <TerminalLayer props={props} textColor={useColor('fg')} promptColor={useColor('data.green')} errorColor={useColor('data.red')} />;
+}
+
+/** ui.terminal v2. A kit without the data colors (Cygana) has the prompt in the ink of the window and the errors in its light accent. */
+export function TerminalV2({ props }: { props: TerminalProps }) {
+  const { colors } = useBrand();
+  const text = useTextOn(WINDOW_BACKGROUND, undefined);
+  return <TerminalLayer props={props} textColor={text} promptColor={colors['data.green'] ?? text} errorColor={colors['data.red'] ?? colors.accentHi} />;
 }

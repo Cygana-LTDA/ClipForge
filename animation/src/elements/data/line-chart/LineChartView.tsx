@@ -12,24 +12,9 @@
 import { useId, type CSSProperties } from 'react';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { formatNumber, formatX, type NumberFormat, type XFormat } from '../format.ts';
+import { CHART_INK, type ChartInk } from './ink.ts';
 import { niceTicks, pathData, project, type PlotBox } from './math.ts';
 import type { ChartFrameState } from './state.ts';
-
-/** Neutral chart ink, fixed in v1 (not brand tokens: the template must draw with any brand). */
-export const CHART_INK = {
-  grid: '#3A3A3A',
-  tickPassed: '#C8C8C8',
-  tickFuture: '#5C5C5C',
-  /**
-   * Axis labels the line has not reached yet. Lighter than the tick stroke
-   * because it is text: the layout lint measured #5C5C5C at 2.93:1 on the
-   * rendered background (lint.contrast.low). #858585 is the dimmest gray that
-   * keeps ≥ 5.0:1 (above the 4.5:1 minimum plus the +0.5 "near" band) while
-   * staying clearly dimmer than tickPassed. Do not darken it below that.
-   */
-  tickLabelFuture: '#858585',
-  scaleLabel: '#9C9C9C',
-} as const;
 
 /** Minimum safe margins for text (docs/index.html#animacao-lint). */
 const TEXT_LEFT = 48;
@@ -48,11 +33,13 @@ export interface LineChartViewProps {
   xAxis: { labelY: number; format: XFormat; locale: NumberFormat['locale'] } | null;
   /** Lint marks of the scale label and of the axis labels (src/runtime/text-marks.ts); pixels do not depend on them. */
   marks?: { scale?: TextMark; axis?: TextMark };
+  /** Without it, the ink of v1. */
+  ink?: ChartInk;
 }
 
 const ABS: CSSProperties = { position: 'absolute', left: 0, top: 0 };
 
-export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis, marks }: LineChartViewProps) {
+export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK }: LineChartViewProps) {
   // Gradient ids must be valid in url(#…); useId output can contain ':'.
   const uid = `cfdl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const map = project(box, state.xRange, state.domain);
@@ -76,27 +63,27 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
             <stop offset="1" stopColor={color} stopOpacity={0.03} />
           </linearGradient>
           <radialGradient id={`${uid}h`}>
-            <stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} />
-            <stop offset="0.22" stopColor="#FFFFFF" stopOpacity={0.55} />
+            <stop offset="0" stopColor={ink.head} stopOpacity={0.95} />
+            <stop offset="0.22" stopColor={ink.head} stopOpacity={0.55} />
             <stop offset="0.45" stopColor={color} stopOpacity={0.45} />
             <stop offset="1" stopColor={color} stopOpacity={0} />
           </radialGradient>
         </defs>
         {/* Top gridline: where the current scale label applies. */}
-        <line x1={box.left} y1={box.top} x2={box.right} y2={box.top} stroke={CHART_INK.grid} strokeWidth={3} strokeDasharray="10 14" />
-        <line x1={box.left} y1={box.bottom} x2={box.right} y2={box.bottom} stroke={CHART_INK.grid} strokeWidth={3} />
+        <line x1={box.left} y1={box.top} x2={box.right} y2={box.top} stroke={ink.grid} strokeWidth={3} strokeDasharray="10 14" />
+        <line x1={box.left} y1={box.bottom} x2={box.right} y2={box.bottom} stroke={ink.grid} strokeWidth={3} />
         {state.domain.min < 0 && (
-          <line x1={box.left} y1={zeroY} x2={box.right} y2={zeroY} stroke={CHART_INK.grid} strokeWidth={3} strokeDasharray="4 10" />
+          <line x1={box.left} y1={zeroY} x2={box.right} y2={zeroY} stroke={ink.grid} strokeWidth={3} strokeDasharray="4 10" />
         )}
         {ticks.map((t) => {
           const x = map.x(t);
-          return <line key={t} x1={x} y1={box.bottom} x2={x} y2={box.bottom + 14} stroke={t <= state.head ? CHART_INK.tickPassed : CHART_INK.tickFuture} strokeWidth={3} />;
+          return <line key={t} x1={x} y1={box.bottom} x2={x} y2={box.bottom + 14} stroke={t <= state.head ? ink.tickPassed : ink.tickFuture} strokeWidth={3} />;
         })}
         {area && <path d={area} fill={`url(#${uid}a)`} />}
         <path d={line} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={22} strokeLinejoin="round" strokeLinecap="round" />
         <path d={line} fill="none" stroke={color} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={headPx[0]} cy={headPx[1]} r={46} fill={`url(#${uid}h)`} />
-        <circle cx={headPx[0]} cy={headPx[1]} r={11} fill="#FFFFFF" />
+        <circle cx={headPx[0]} cy={headPx[1]} r={11} fill={ink.head} />
       </svg>
       {scaleLabel && (
         <div
@@ -110,7 +97,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
             fontSize: 28,
             fontWeight: 600,
             lineHeight: 1,
-            color: CHART_INK.scaleLabel,
+            color: ink.scaleLabel,
             fontVariantNumeric: 'tabular-nums',
             whiteSpace: 'nowrap',
           }}
@@ -138,7 +125,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
                 fontSize: tickSize,
                 fontWeight: 600,
                 lineHeight: 1,
-                color: t <= state.head ? CHART_INK.tickPassed : CHART_INK.tickLabelFuture,
+                color: t <= state.head ? ink.tickPassed : ink.tickLabelFuture,
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
               }}

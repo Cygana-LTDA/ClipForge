@@ -1,5 +1,6 @@
 import { MOTION_V1 } from '../../../brand/motion-v1.ts';
-import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useFontFamily } from '../../../runtime/environment.tsx';
+import { useFillOn, useTextOn } from '../../text-on.ts';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { spring } from '../../../time/spring.ts';
 import { textMark } from '../../../runtime/text-marks.ts';
@@ -19,11 +20,11 @@ export function badgeFontSize(text: string, size: number): number {
   return Math.max(24, Math.round(size * (length <= 2 ? 0.5 : length <= 3 ? 0.4 : 0.3)));
 }
 
-/** text.number-badge v1. */
+/** text.number-badge v1 and v2 (colors by the ground). */
 export function NumberBadge({ props }: { props: NumberBadgeProps }) {
   const { frame, fps } = useFrameInfo();
-  const background = useColor(props.background);
-  const textColor = useColor(props.textColor);
+  const background = useFillOn(props.background);
+  const textColor = useTextOn(background, props.textColor);
   const family = useFontFamily('display');
   const scale = badgeScale(frame, fps, props.pop);
   return (

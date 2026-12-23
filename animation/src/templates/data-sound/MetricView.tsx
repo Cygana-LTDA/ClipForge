@@ -23,6 +23,7 @@
 import { DotsView } from '../../elements/data/pagination-dots/PaginationDots.tsx';
 import { formatNumber, formatX, type NumberFormat } from '../../elements/data/format.ts';
 import { GhostIconView } from '../../elements/data/ghost-icon/GhostIconView.tsx';
+import { CHART_INK, chartInk } from '../../elements/data/line-chart/ink.ts';
 import { LineChartView } from '../../elements/data/line-chart/LineChartView.tsx';
 import { chartFrameState } from '../../elements/data/line-chart/state.ts';
 import { NumberText } from '../../elements/data/number-ticker/NumberTicker.tsx';
@@ -32,18 +33,27 @@ import { FootnoteView } from '../../elements/label/source-footnote/FootnoteView.
 import { footnoteText } from '../../elements/label/source-footnote/text.ts';
 import { PillView } from '../../elements/text/pill/PillView.tsx';
 import { GrainView } from '../../elements/texture/grain/GrainView.tsx';
-import { useColor, useFontFamily } from '../../runtime/environment.tsx';
+import type { ResolvedSurface } from '../../brand/surfaces.ts';
+import { useFillOn } from '../../elements/text-on.ts';
+import { useFontFamily, useSurface } from '../../runtime/environment.tsx';
 import { joinPointer, textMark } from '../../runtime/text-marks.ts';
 import { DATA_SOUND_LAYOUTS } from './layout.ts';
 import { METRIC_FIELDS, SHARED_FIELDS, type MetricProps, type SharedProps } from './props.ts';
 
-// Visual constants of data-sound.* v1: changing any of them changes the
-// frames of existing revisions (needs version 2 of both templates).
+// Visual constants of data-sound.*, on `dark`: changing any of them changes the
+// frames of existing revisions (needs a new version of both templates).
 // HOLD_FRAMES lives in timing.ts because the Sonify score uses it too.
 export { HOLD_FRAMES } from './timing.ts';
 import { HOLD_FRAMES } from './timing.ts';
-const BACKGROUND = '#000000';
-const GHOST_GRAY = '#8C8C8C';
+const DARK = { background: '#000000', ghost: '#8C8C8C', value: '#FFFFFF', pill: { fill: '#FFFFFF', ink: '#000000' }, dots: '#4A4A4A', source: '#8A8A8A', chart: CHART_INK };
+
+/** The same roles in the inks of a surface of the brand. */
+function inksOf(surface: ResolvedSurface): typeof DARK {
+  if (surface.name === 'dark') return DARK;
+  const { ground, ink, inkSoft, track } = surface;
+  const chart = chartInk(surface);
+  return { background: ground, ghost: inkSoft, value: ink, pill: { fill: ink, ink: ground }, dots: track, source: chart.scaleLabel, chart };
+}
 const GHOST_OPACITY = { metric: 0.2, gray: 0.16 } as const;
 const GHOST_SIZE = 324; // 30% of 1080
 const GRAIN = { seed: 84, opacity: 0.06, grainSize: 2 } as const;
@@ -96,7 +106,8 @@ export interface MetricViewProps {
 
 export function MetricView({ metric, shared, page, frame, durationInFrames, absoluteFrame, propBase, repaintIcon = false }: MetricViewProps) {
   const series = useDataSeries(metric.dataRef);
-  const color = useColor(metric.color);
+  const color = useFillOn(metric.color);
+  const inks = inksOf(useSurface());
   const display = useFontFamily('display');
   const body = useFontFamily('body');
   const zones = DATA_SOUND_LAYOUTS[shared.layout];
@@ -113,7 +124,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
   const metricProp = (field: string) => joinPointer(propBase, field);
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: BACKGROUND, overflow: 'hidden' }}>
+    <div style={{ position: 'absolute', inset: 0, background: inks.background, overflow: 'hidden' }}>
       {metric.icon !== 'none' && (
         <GhostIconView
           key={repaintIcon ? absoluteFrame : undefined}
@@ -121,7 +132,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
           x={540}
           y={chartCenterY}
           size={GHOST_SIZE}
-          color={metric.ghostTint === 'metric' ? color : GHOST_GRAY}
+          color={metric.ghostTint === 'metric' ? color : inks.ghost}
           opacity={GHOST_OPACITY[metric.ghostTint]}
           strokeWidth={6}
         />
@@ -135,8 +146,9 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
         scaleLabel={{ y: zones.scaleLabelY, format: { locale: shared.lang, notation: metric.notation, decimals: 'auto', prefix: metric.prefix } }}
         xAxis={{ labelY: zones.axisLabelY, format: shared.xFormat, locale: shared.lang }}
         marks={{ scale: { prop: metricProp('notation'), place: '/layout', role: 'secondary' }, axis: { prop: '/xFormat', place: '/layout', role: 'secondary' } }}
+        ink={inks.chart}
       />
-      <PillView text={shared.pillText} icon={shared.pillIcon} y={zones.pillY} width={zones.pillWidth} height={zones.pillHeight} background="#FFFFFF" textColor="#000000" fontFamily={display} mark={{ prop: '/pillText', maxLines: SHARED_FIELDS.pillText.maxLines }} />
+      <PillView text={shared.pillText} icon={shared.pillIcon} y={zones.pillY} width={zones.pillWidth} height={zones.pillHeight} background={inks.pill.fill} textColor={inks.pill.ink} fontFamily={display} mark={{ prop: '/pillText', maxLines: SHARED_FIELDS.pillText.maxLines }} />
       <div
         {...textMark({ prop: metricProp('title'), place: '/layout', maxLines: METRIC_FIELDS.title.maxLines })}
         style={{
@@ -157,10 +169,10 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
       >
         {title}
       </div>
-      {page && page.count > 1 && <DotsView count={page.count} active={page.index} frame={frame} x={540} y={zones.dotsY} color={color} inactiveColor="#4A4A4A" />}
+      {page && page.count > 1 && <DotsView count={page.count} active={page.index} frame={frame} x={540} y={zones.dotsY} color={color} inactiveColor={inks.dots} />}
       <NumberText text={formatX(state.head, shared.xFormat, shared.lang)} x={540} y={zones.yearY} size={YEAR_SIZE} color={color} fontFamily={display} weight={600} mark={{ prop: '/xFormat', place: '/layout' }} />
-      <NumberText text={formatNumber(state.value, valueFormat)} x={540} y={zones.valueY} size={valueSize} color="#FFFFFF" fontFamily={display} weight={800} mark={{ prop: metricProp('dataRef'), place: '/layout' }} />
-      {shared.showSource && <FootnoteView text={footnoteText(series.source, shared.lang)} top={zones.sourceTop} size={24} color="#8A8A8A" fontFamily={body} mark={{ prop: metricProp('dataRef'), place: '/layout', role: 'secondary' }} />}
+      <NumberText text={formatNumber(state.value, valueFormat)} x={540} y={zones.valueY} size={valueSize} color={inks.value} fontFamily={display} weight={800} mark={{ prop: metricProp('dataRef'), place: '/layout' }} />
+      {shared.showSource && <FootnoteView text={footnoteText(series.source, shared.lang)} top={zones.sourceTop} size={24} color={inks.source} fontFamily={body} mark={{ prop: metricProp('dataRef'), place: '/layout', role: 'secondary' }} />}
       {shared.grain && <GrainView seed={GRAIN.seed} frame={absoluteFrame} opacity={GRAIN.opacity} grainSize={GRAIN.grainSize} />}
     </div>
   );

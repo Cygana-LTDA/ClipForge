@@ -163,6 +163,21 @@ describe('DataSound frames (static render)', () => {
     assert.doesNotMatch(html, /opacity:\s*0[;"]/);
   });
 
+  test('v3 on dark is v2, and on another surface the whole metric is in its ink', () => {
+    const at = (version: number, surface?: string) => {
+      const doc = demo();
+      doc.scenes[0].template.version = version;
+      if (surface) doc.scenes[0].props.surface = surface;
+      const result = validate(doc);
+      assert.deepEqual(result.issues, []);
+      return mod.renderFrame(result.composition!, 60);
+    };
+    assert.equal(at(3), at(2));
+    const light = at(3, 'light');
+    // The black, the white and the grays of v2; the grain and the shadow are not inks.
+    assert.doesNotMatch(light, /(color|background|stroke|fill)(:|=")#(000000|FFFFFF|8A8A8A|4A4A4A|3A3A3A|C8C8C8)/i);
+  });
+
   test('counters follow the head and end on the last point', () => {
     const composition = resolveDemo();
     assert.ok(texts(mod.renderFrame(composition, 115)).includes('2025'));

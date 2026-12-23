@@ -41,6 +41,9 @@ export const menuCursorEntry = defineEntry({
   },
 });
 
+/** `ui.menu-cursor` v2: the text of the items is chosen by contrast with the menu, which is dark on every ground, and with the row that was clicked. */
+export const menuCursorEntryV2 = defineEntry({ ...menuCursorEntry, version: 2 });
+
 export interface MenuContentProps {
   items: string[];
   selected: number;

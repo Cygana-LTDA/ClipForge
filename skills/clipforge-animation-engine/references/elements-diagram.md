@@ -14,8 +14,8 @@ Conteúdo:
 - [`diagram.hand-annotation` v1](#diagramhand-annotation-v1)
 - [`diagram.pen-cursor` v1](#diagrampen-cursor-v1)
 - [`text.typewriter` v1](#texttypewriter-v1)
-- [`ui.terminal` v1](#uiterminal-v1)
-- [`ui.menu-cursor` v1](#uimenu-cursor-v1)
+- [`ui.terminal`](#uiterminal)
+- [`ui.menu-cursor`](#uimenu-cursor)
 - [Testes e quadros dourados](#testes-e-quadros-dourados)
 
 Os elementos que montam o template [`dev-board.scene`](template-dev-board.md)
@@ -220,7 +220,9 @@ da esquerda para a direita quando a última palavra aparece; `underlineColor`,
 ficam `visibility: hidden`): as linhas não se reorganizam enquanto digita e o
 lint mede o texto final.
 
-## `ui.terminal` v1
+## `ui.terminal`
+
+Use a v2: na v1 o texto some em fundo claro, e a marca sem `data.green` e `data.red` (Cygana) falha.
 
 Janela de terminal com o semáforo macOS (vermelho, amarelo, verde), título e
 linhas digitadas em JetBrains Mono. `lines` (1–12 de `{ text, kind }`, texto
@@ -233,7 +235,9 @@ tamanho 30. `title` (até 28), `prompt` (`$`), `fontSize` (30), `charFrames` (1)
 `termWidth` (70, 600, 880). A janela tem o tamanho final desde o primeiro
 quadro (não cresce).
 
-## `ui.menu-cursor` v1
+## `ui.menu-cursor`
+
+Use a v2: na v1 o texto do menu some em fundo claro.
 
 Menu que entra, com um cursor que anda até um item, passa o mouse nas linhas
 que cruza e clica (anel que se abre e some, cursor que afunda), deixando o item

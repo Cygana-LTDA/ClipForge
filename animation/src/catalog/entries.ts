@@ -19,32 +19,32 @@ import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
 import { solidEntry } from '../elements/basic/solid/manifest.ts';
 import { textEntry } from '../elements/basic/text/manifest.ts';
 import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
-import { lineChartEntry } from '../elements/data/line-chart/manifest.ts';
+import { lineChartEntry, lineChartEntryV2 } from '../elements/data/line-chart/manifest.ts';
 import { numberTickerEntry } from '../elements/data/number-ticker/manifest.ts';
 import { paginationDotsEntry } from '../elements/data/pagination-dots/manifest.ts';
 import { sourceFootnoteEntry } from '../elements/label/source-footnote/manifest.ts';
-import { numberBadgeEntry } from '../elements/text/number-badge/manifest.ts';
+import { numberBadgeEntry, numberBadgeEntryV2 } from '../elements/text/number-badge/manifest.ts';
 import { pillEntry } from '../elements/text/pill/manifest.ts';
 import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
-import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
-import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
+import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
+import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
 import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5 } from '../elements/text/caption/manifest.ts';
-import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
-import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
+import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
+import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
 import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
-import { reactionMascotEntry, reactionMascotEntryV2 } from '../elements/ui/reaction-mascot/manifest.ts';
+import { reactionMascotEntry, reactionMascotEntryV2, reactionMascotEntryV3 } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry, specTableEntryV2 } from '../elements/ui/spec-table/manifest.ts';
 import { techStageEntry, techStageEntryV2, techStageEntryV3 } from '../templates/tech-stage/manifest.ts';
 import { arrowEntry } from '../elements/diagram/arrow/manifest.ts';
 import { handleWatermarkEntry } from '../elements/label/handle-watermark/manifest.ts';
-import { speedBadgeEntry, speedBadgeEntryV2 } from '../elements/label/speed-badge/manifest.ts';
+import { speedBadgeEntry, speedBadgeEntryV2, speedBadgeEntryV3 } from '../elements/label/speed-badge/manifest.ts';
 import { imageEntry } from '../elements/media/image/manifest.ts';
 import { kenBurnsEntry } from '../elements/media/ken-burns/manifest.ts';
 import { videoEntry } from '../elements/media/video/manifest.ts';
 import { titleBandEntry, titleBandEntryV2 } from '../elements/text/title-band/manifest.ts';
-import { ctaEndCardEntry, ctaEndCardEntryV2 } from '../elements/ui/cta-end-card/manifest.ts';
+import { ctaEndCardEntry, ctaEndCardEntryV2, ctaEndCardEntryV3 } from '../elements/ui/cta-end-card/manifest.ts';
 import { curiosityEntry, curiosityEntryV2 } from '../templates/curiosity/manifest.ts';
 import { keywordPillEntry, keywordPillEntryV2 } from '../templates/keyword-pill/manifest.ts';
 import { countdownEntry, countdownEntryV2 } from '../templates/story/countdown.manifest.ts';
@@ -63,8 +63,8 @@ import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
 import { tableDrawEntry } from '../elements/diagram/table-draw/manifest.ts';
 import { treeEntry } from '../elements/diagram/tree/manifest.ts';
 import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
-import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
-import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
+import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/manifest.ts';
+import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
 import { handoffEntry, handoffEntryV2 } from '../templates/flow/handoff/manifest.ts';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
@@ -104,7 +104,9 @@ export const templateEntries: readonly CatalogEntry[] = [
   dataSoundMetricEntry,
   dataSoundSequenceEntry,
   dataSoundMetricEntryV2,
+  dataSoundMetricEntryV3,
   dataSoundSequenceEntryV2,
+  dataSoundSequenceEntryV3,
   techStageEntry,
   techStageEntryV2,
   techStageEntryV3,
@@ -133,11 +135,13 @@ export const elementEntries: readonly CatalogEntry[] = [
   solidEntry,
   textEntry,
   lineChartEntry,
+  lineChartEntryV2,
   numberTickerEntry,
   paginationDotsEntry,
   ghostIconEntry,
   pillEntry,
   numberBadgeEntry,
+  numberBadgeEntryV2,
   sourceFootnoteEntry,
   grainEntry,
   captionEntry,
@@ -146,12 +150,15 @@ export const elementEntries: readonly CatalogEntry[] = [
   captionEntryV4,
   captionEntryV5,
   selectionBoxEntry,
+  selectionBoxEntryV2,
   chipEntry,
   chipEntryV2,
+  chipEntryV3,
   leaderLineEntry,
   deviceMockEntry,
   reactionMascotEntry,
   reactionMascotEntryV2,
+  reactionMascotEntryV3,
   specTableEntry,
   specTableEntryV2,
   // F5 media, text and composition elements.
@@ -162,8 +169,10 @@ export const elementEntries: readonly CatalogEntry[] = [
   titleBandEntryV2,
   speedBadgeEntry,
   speedBadgeEntryV2,
+  speedBadgeEntryV3,
   ctaEndCardEntry,
   ctaEndCardEntryV2,
+  ctaEndCardEntryV3,
   handleWatermarkEntry,
   arrowEntry,
   // F5 maps.
@@ -185,7 +194,9 @@ export const elementEntries: readonly CatalogEntry[] = [
   penCursorEntry,
   typewriterEntry,
   terminalEntry,
+  terminalEntryV2,
   menuCursorEntry,
+  menuCursorEntryV2,
   formulaBlockEntry,
   blockEntry,
   brandGroundEntry,

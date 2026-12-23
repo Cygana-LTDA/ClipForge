@@ -41,13 +41,21 @@ export const ctaEndCardEntryV2 = defineEntry({
   },
 });
 
+/** `ui.cta-end-card` v3: v2 on every ground: where the ground is the accent, the fill is the ink. */
+export const ctaEndCardEntryV3 = defineEntry({
+  ...ctaEndCardEntryV2,
+  version: 3,
+  props: { ...ctaEndCardEntryV2.props, background: { type: 'color', required: false, label: 'Fundo do card', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+});
+
 export interface CtaEndCardProps {
   word: string;
   prefix: string;
   x: number;
   y: number;
   size: number;
-  background: string;
+  /** Always there before v3. */
+  background?: string;
   /** Always there in v1. */
   textColor?: string;
 }

@@ -27,10 +27,22 @@ export const numberBadgeEntry = defineEntry({
   },
 });
 
+/** `text.number-badge` v2: a badge that shows on every ground, with the text chosen by contrast. */
+export const numberBadgeEntryV2 = defineEntry({
+  ...numberBadgeEntry,
+  version: 2,
+  props: {
+    ...numberBadgeEntry.props,
+    background: { type: 'color', required: false, label: 'Fundo', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' },
+    textColor: { type: 'color', required: false, label: 'Cor do texto', description: 'Sem valor, branco ou preto, o que contrastar mais com o fundo.' },
+  },
+});
+
 export interface NumberBadgeProps {
   text: string;
-  background: string;
-  textColor: string;
+  /** The two are always there in v1. */
+  background?: string;
+  textColor?: string;
   shape: 'circle' | 'rounded';
   size: number;
   pop: boolean;

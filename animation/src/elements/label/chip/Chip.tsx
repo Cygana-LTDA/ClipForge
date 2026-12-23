@@ -1,4 +1,5 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useTextOn } from '../../text-on.ts';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { CHIP_FACE_V1, CHIP_FACE_V2, chipEntrance, type ChipFace } from './chip.ts';
 import { ChipView } from './ChipView.tsx';
@@ -6,6 +7,7 @@ import { chipEntry, type ChipProps } from './manifest.ts';
 
 function ChipLayer({ props, face }: { props: ChipProps; face: ChipFace }) {
   const frame = useFrame();
+  const background = useColor(props.background);
   const entrance = chipEntrance(frame, props.enterFrames);
   return (
     <ChipView
@@ -15,8 +17,8 @@ function ChipLayer({ props, face }: { props: ChipProps; face: ChipFace }) {
       align={props.align}
       size={props.size}
       dotColor={useColor(props.dotColor)}
-      background={useColor(props.background)}
-      textColor={useColor(props.textColor)}
+      background={background}
+      textColor={useTextOn(background, props.textColor)}
       fontFamily={useFontFamily(face.font)}
       tracking={face.tracking}
       opacity={entrance.opacity}
@@ -31,7 +33,7 @@ export function Chip({ props }: { props: ChipProps }) {
   return <ChipLayer props={props} face={CHIP_FACE_V1} />;
 }
 
-/** label.chip v2: JetBrains Mono (brand `mono` token). */
+/** label.chip v2 and v3: JetBrains Mono (brand `mono` token). */
 export function ChipV2({ props }: { props: ChipProps }) {
   return <ChipLayer props={props} face={CHIP_FACE_V2} />;
 }

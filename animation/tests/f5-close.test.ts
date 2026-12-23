@@ -43,7 +43,7 @@ function compose(scenes: unknown[]): ResolvedComposition {
 describe('chips in JetBrains Mono (label.chip v2, tech-stage.scene v2)', () => {
   test('both versions stay in the catalog with the same props', () => {
     const chips = elementEntries.filter((e) => e.id === 'label.chip');
-    assert.deepEqual(chips.map((e) => e.version), [1, 2]);
+    assert.deepEqual(chips.map((e) => e.version), [1, 2, 3]);
     assert.deepEqual(chips[0].props, chips[1].props);
     const stages = templateEntries.filter((e) => e.id === 'tech-stage.scene');
     assert.deepEqual(stages.map((e) => e.version), [1, 2, 3]);

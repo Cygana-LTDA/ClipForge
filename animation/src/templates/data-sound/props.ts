@@ -21,6 +21,8 @@ import {
   type XFormat,
   type YScale,
 } from '../../elements/data/shared-props.ts';
+import type { SurfaceName } from '../../brand/types.ts';
+import { GROUND_SURFACES } from '../../elements/texture/brand-ground/manifest.ts';
 import type { DataSoundLayoutName } from './layout.ts';
 
 /** Fields of one metric. */
@@ -87,10 +89,23 @@ export const SHARED_FIELDS_V2 = {
   },
 } satisfies Record<string, PropSchema>;
 
+/** Fields of one metric from v3 on: without a color, the accent that shows on the ground. */
+export const METRIC_FIELDS_V3 = {
+  ...METRIC_FIELDS,
+  color: { type: 'color', required: false, label: 'Cor', description: 'Cor saturada da métrica (tokens data.* da marca, feitos para fundo escuro). Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' },
+} satisfies Record<string, PropSchema>;
+
+/** v3: the ground of the brand under the whole metric. `dark` keeps the black of v2. */
+export const SHARED_FIELDS_V3 = {
+  ...SHARED_FIELDS_V2,
+  surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], brandSurface: true, label: 'Superfície', description: 'Fundo do kit da marca; número, eixo, pílula e fonte usam a tinta dele. `dark` é o preto de sempre.' },
+} satisfies Record<string, PropSchema>;
+
 export interface MetricProps {
   dataRef: string;
   title?: string;
-  color: string;
+  /** Always there before v3. */
+  color?: string;
   icon: IconName | 'none';
   ghostTint: 'metric' | 'gray';
   curve: CurveProp;
@@ -110,6 +125,8 @@ export interface SharedProps {
   showSource: boolean;
   grain: boolean;
   layout: DataSoundLayoutName;
+  /** From v3 on. */
+  surface?: SurfaceName;
 }
 
 /** Frames per metric: 2–6 s (8.4: ~3.3–4 s each, from 2 to 6 s). */

@@ -1,0 +1,258 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "population",
+      "label": "World population (PLACEHOLDER)",
+      "unit": "people",
+      "curve": "linear",
+      "points": [
+        [
+          1800,
+          980000000
+        ],
+        [
+          1850,
+          1260000000
+        ],
+        [
+          1900,
+          1650000000
+        ],
+        [
+          1927,
+          2000000000
+        ],
+        [
+          1950,
+          2500000000
+        ],
+        [
+          1960,
+          3000000000
+        ],
+        [
+          1974,
+          4000000000
+        ],
+        [
+          1987,
+          5000000000
+        ],
+        [
+          1999,
+          6000000000
+        ],
+        [
+          2011,
+          7000000000
+        ],
+        [
+          2022,
+          8000000000
+        ],
+        [
+          2025,
+          8200000000
+        ]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b01",
+      "name": "Peças na tinta da superfície",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b02",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "surface": "light",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b03",
+          "element": {
+            "id": "label.chip",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "Passo 2",
+            "x": 250,
+            "y": 240
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b04",
+          "element": {
+            "id": "text.number-badge",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "#1",
+            "size": 130,
+            "x": 800,
+            "y": 250
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b05",
+          "element": {
+            "id": "data.line-chart",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "dataRef": "population",
+            "plotTop": 400,
+            "plotBottom": 700
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b06",
+          "element": {
+            "id": "ui.menu-cursor",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "x": 100,
+            "y": 870,
+            "menuWidth": 400,
+            "items": [
+              "Copiar",
+              "Testar backup"
+            ],
+            "selected": 1,
+            "moveStart": 4,
+            "moveFrames": 20
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b07",
+          "element": {
+            "id": "text.selection-box",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "x": 640,
+            "y": 910,
+            "width": 280,
+            "height": 130,
+            "tag": "área"
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b08",
+          "element": {
+            "id": "ui.terminal",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "x": 100,
+            "y": 1070,
+            "termWidth": 820,
+            "lines": [
+              {
+                "text": "backup --testar"
+              },
+              {
+                "text": "3 arquivos abertos",
+                "kind": "output"
+              }
+            ],
+            "fontSize": 32
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b09",
+          "element": {
+            "id": "ui.cta-end-card",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "word": "testar",
+            "x": 600,
+            "y": 1420,
+            "size": 64
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b10",
+          "element": {
+            "id": "label.speed-badge",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "text": "3x",
+            "x": 560,
+            "y": 250,
+            "size": 54
+          }
+        },
+        {
+          "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5b11",
+          "element": {
+            "id": "ui.reaction-mascot",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 9,
+          "props": {
+            "poses": [
+              {
+                "from": 0,
+                "pose": "thinking"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

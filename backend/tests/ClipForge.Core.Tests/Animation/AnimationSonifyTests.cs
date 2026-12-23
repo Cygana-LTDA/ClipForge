@@ -43,6 +43,18 @@ public sealed class AnimationSonifyTests
         }
     }
 
+    /// <summary>v3 of the templates only changes the colors: the sound is the one of the fixture.</summary>
+    [Fact]
+    public void Version_3_of_the_templates_scores_like_the_fixture()
+    {
+        var text = File.ReadAllText(AnimationFixtures.FullPath("sonify", "score.json")).Replace("\"version\": 1", "\"version\": 3", StringComparison.Ordinal);
+        using var fixture = JsonDocument.Parse(text);
+        var actual = AnimationSonify.Score(CompositionFrom(fixture.RootElement.GetProperty("composition")), "series");
+        var expected = AnimationSonify.Score(FixtureComposition(), "series");
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected.SelectMany(segment => segment.Levels), actual.SelectMany(segment => segment.Levels));
+    }
+
     /// <summary>
     /// Bit-exact: the PCM is a pure function of the composition. The golden hash pins it across machines and
     /// runtimes (the synthesis uses only + − × ÷ and floor; no Math.Sin/Pow whose last bit may vary).

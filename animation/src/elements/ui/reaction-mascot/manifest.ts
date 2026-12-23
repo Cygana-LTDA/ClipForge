@@ -58,6 +58,13 @@ export const reactionMascotEntryV2 = defineEntry({
   props: { ...reactionMascotEntry.props, alertColor: MASCOT_ALERT_FIELD },
 });
 
+/** `ui.reaction-mascot` v3: the body and the dots of the thought follow the ground, so nothing of it is lost on a light one. */
+export const reactionMascotEntryV3 = defineEntry({
+  ...reactionMascotEntryV2,
+  version: 3,
+  props: { ...reactionMascotEntryV2.props, color: { type: 'color', required: false, label: 'Cor do corpo', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+});
+
 export interface MascotPoseChange {
   from: number;
   pose: MascotPose;
@@ -67,7 +74,8 @@ export interface ReactionMascotProps {
   poses?: MascotPoseChange[];
   corner: MascotCorner;
   size: number;
-  color: string;
+  /** Always there before v3. */
+  color?: string;
   /** From v2 on. */
   alertColor?: string;
 }

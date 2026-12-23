@@ -47,9 +47,17 @@ export const lineChartEntry = defineEntry({
   },
 });
 
+/** `data.line-chart` v2: axis, grid and head in the inks of the ground, so the chart reads on every surface. On `dark` it draws the same pixels as v1. */
+export const lineChartEntryV2 = defineEntry({
+  ...lineChartEntry,
+  version: 2,
+  props: { ...lineChartEntry.props, color: { type: 'color', required: false, label: 'Cor da linha', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+});
+
 export interface LineChartProps {
   dataRef: string;
-  color: string;
+  /** Always there in v1. */
+  color?: string;
   curve: CurveProp;
   fill: boolean;
   yScale: YScale;

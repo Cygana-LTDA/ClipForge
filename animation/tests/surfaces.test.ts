@@ -7,6 +7,7 @@ import { brands } from '../src/brand/index.ts';
 import { resolveSurface } from '../src/brand/surfaces.ts';
 import type { Brand, BrandSurface, SurfaceName } from '../src/brand/types.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
+import { chartInk } from '../src/elements/data/line-chart/ink.ts';
 import { contrastRatio, relativeLuminance } from '../src/lint/math.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { importTsx } from './helpers/bundle.ts';
@@ -54,6 +55,19 @@ describe('surfaces of the kits', () => {
           assert.ok(ratio(pair.ink, pair.fill) >= 4.5, `${at}: legenda ${tone}`);
           // A filled shape, whose text has the contrast above: the red pill on the black mat and blanket is 2.7 to 2.9.
           assert.ok(pair.ring || ratio(pair.fill, s.ground) >= 2.5, `${at}: a pílula ${tone} se separa do fundo`);
+        }
+      }
+    }
+  });
+
+  test('the axis of a chart reads on every ground, and on dark keeps the ink of v1', () => {
+    for (const brand of brands) {
+      for (const name of Object.keys(brand.surfaces) as SurfaceName[]) {
+        const surface = resolveSurface(brand, name);
+        const ink = chartInk(surface);
+        const ground = name === 'dark' ? '#000000' : surface.ground;
+        for (const role of ['tickPassed', 'tickLabelFuture', 'scaleLabel', 'head'] as const) {
+          assert.ok(ratio(ink[role], ground) >= 4.5, `${brand.id}/${name}: ${role} tem ${ratio(ink[role], ground).toFixed(2)}`);
         }
       }
     }
@@ -130,6 +144,32 @@ describe('the ground layer decides for the scene', () => {
       assert.match(render.renderFrame(captions, 80), /background:#BE1622[^>]*box-shadow:0 0 0 4px #FFFFFF/);
     } finally {
       irisac.surfaces.dark = dark;
+    }
+  });
+
+  test('the versions that follow the ground draw the same HTML as the old ones on dark', () => {
+    const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+    const example = validateExample(manifest, 'surface-ink-demo.json').composition!;
+    const [scene] = example.scenes;
+    assert.ok(scene.kind === 'layers');
+    const [ground, ...pieces] = scene.layers;
+    assert.equal(pieces.length, 9);
+    // What the old versions had as a default, or required, in the brand accent.
+    const OLD: Record<string, Record<string, unknown>> = {
+      'data.line-chart': { color: 'accent' },
+      'label.chip': { textColor: 'fg' },
+      'label.speed-badge': { background: 'accent' },
+      'text.number-badge': { background: 'accent', textColor: 'fg' },
+      'text.selection-box': { color: 'accent' },
+      'ui.cta-end-card': { background: 'accent' },
+      'ui.reaction-mascot': { color: 'accent', alertColor: 'fg' },
+    };
+    const draw = (layer: (typeof pieces)[number]) =>
+      render.renderFrame({ ...example, scenes: [{ ...scene, layers: [{ ...ground, props: { ...ground.props, surface: 'dark' } }, layer] }] }, 55);
+    for (const piece of pieces) {
+      const { id, version } = piece.element;
+      const old = draw({ ...piece, element: { ...piece.element, version: version - 1 }, props: { ...piece.props, ...OLD[id] } });
+      assert.equal(draw(piece), old, `${id}@${version}`);
     }
   });
 

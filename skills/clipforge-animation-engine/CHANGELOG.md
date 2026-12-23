@@ -1,5 +1,8 @@
 # Changelog
 
+- **0.45.0 (2026-12-23, peças na tinta do fundo).** Versões novas de onze peças que desenhavam branco ou cinza fixo e sumiam em fundo claro ou na cor da marca. No escuro, os mesmos pixels (`references/elements-brand.md`).
+  - `data-sound.metric` e `data-sound.sequence` v3 ganham `surface` (`references/template-data-sound.md`). O Sonify soa igual.
+
 - **0.44.0 (2026-12-23, bancada em anúncio e racks abaixo do título).** Versões novas; as antigas desenham o mesmo.
   - `scene.repair-bench` v3: `area: ad` afasta a câmera e tira a chave de fenda de baixo da legenda. Exemplo: `animation/examples/repair-bench-ad-demo.json`.
   - `scene.server-room` v3: em `detail` as portas dos racks começam abaixo do título (`references/elements-perspective.md`).

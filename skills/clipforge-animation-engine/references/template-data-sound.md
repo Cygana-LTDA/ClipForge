@@ -20,11 +20,12 @@ documento: `document-contract.md` e `docs/index.html#animacao-documento`.
 
 | Template | Quando usar | Duração |
 |---|---|---|
-| `data-sound.sequence` v2 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
-| `data-sound.metric` v2 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
+| `data-sound.sequence` v3 | Vídeo inteiro numa cena, tempo fixo por métrica. É a estrutura `perItem` do §8.4. | `perItem` sobre `metrics`: n × 60 a n × 180 quadros. A cena é dividida igualmente (métrica k em `[⌊k·D/n⌋, ⌊(k+1)·D/n⌋)`). |
+| `data-sound.metric` v3 | Uma cena por métrica, quando cada métrica precisa seguir a narração (`timing` por índices de palavras) ou ter duração própria. | `range` 60–180 quadros por cena. |
 
-**Versões.** Use a **v2** (15/12/2026): igual à v1 em props, duração e desenho,
-só o `layout` padrão é `safe`. A v1 continua no catálogo com `reference` como
+**Versões.** Use a **v3**: a v2 com `surface`, o fundo do kit da marca. Sem ela vale `dark`, com os quadros da v2; em outro
+fundo, número, eixo, pílula e fonte usam a tinta dele, e a métrica sem `color` sai no destaque da marca. As cores `data.*`
+foram feitas para o escuro. A v2 é igual à v1 em props, duração e desenho, só o `layout` padrão é `safe`. A v1 continua no catálogo com `reference` como
 padrão, para as revisões salvas renderizarem como antes; uma v1 com
 `"layout": "safe"` desenha os mesmos quadros que a v2 sem `layout`.
 
@@ -127,7 +128,7 @@ reais e não podem ir para publicação). Resumo do formato:
   ],
   "scenes": [
     { "id": "d5000000-0000-4000-8000-000000000001", "name": "DataSound", "kind": "template",
-      "template": { "id": "data-sound.sequence", "version": 2 },
+      "template": { "id": "data-sound.sequence", "version": 3 },
       "timing": { "durationFrames": 720 },
       "props": {
         "pillText": "If History Had Sound", "lang": "en",
@@ -144,7 +145,7 @@ reais e não podem ir para publicação). Resumo do formato:
 A mesma métrica como cena própria:
 
 ```json
-{ "kind": "template", "template": { "id": "data-sound.metric", "version": 2 },
+{ "kind": "template", "template": { "id": "data-sound.metric", "version": 3 },
   "timing": { "wordStart": 0, "wordEnd": 11 },
   "props": { "dataRef": "population", "color": "data.cyan", "icon": "people", "page": 1, "pageCount": 6 } }
 ```

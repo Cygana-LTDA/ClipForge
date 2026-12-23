@@ -43,7 +43,7 @@ function Mouth({ pose }: { pose: MascotPose }) {
 /** Antenna of ui.reaction-mascot v1 and of tech-stage.scene v1 and v2 in the poses that call attention. */
 export const MASCOT_ALERT_V1 = '#FFD60A';
 
-export function MascotView({ pose, blink, color, alert, size }: { pose: MascotPose; blink: boolean; color: string; alert: string; size: number }) {
+export function MascotView({ pose, blink, color, alert, thought = '#FFFFFF', size }: { pose: MascotPose; blink: boolean; color: string; alert: string; thought?: string; size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
       <line x1={50} y1={20} x2={50} y2={8} stroke={color} strokeWidth={4} strokeLinecap="round" />
@@ -52,8 +52,9 @@ export function MascotView({ pose, blink, color, alert, size }: { pose: MascotPo
       <rect x={18} y={30} width={64} height={52} rx={16} fill="#101010" />
       <Eyes pose={pose} blink={blink} />
       <Mouth pose={pose} />
+      {/* The face is on its own dark screen; the two dots of a thought are on the ground. */}
       {pose === 'thinking' && (
-        <g fill="#FFFFFF">
+        <g fill={thought}>
           <circle cx={92} cy={18} r={3.5} />
           <circle cx={99} cy={8} r={5} />
         </g>

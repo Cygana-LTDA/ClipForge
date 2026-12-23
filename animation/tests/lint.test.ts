@@ -271,7 +271,7 @@ describe('layout analyzer', () => {
 
   test('line-chart axis labels not reached yet pass contrast with margin on the DataSound background', async () => {
     const { CHART_INK } = await importTsx<{ CHART_INK: Record<'tickPassed' | 'tickLabelFuture', string> }>(
-      'src/elements/data/line-chart/LineChartView.tsx',
+      'src/elements/data/line-chart/ink.ts',
     );
     // The E2E lint measured the old #5C5C5C label at 2.93:1, i.e. a rendered
     // background of luminance ~0.0036 (black plus grain) ≈ #0C0C0C.

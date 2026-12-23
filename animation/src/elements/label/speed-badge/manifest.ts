@@ -39,12 +39,20 @@ export const speedBadgeEntryV2 = defineEntry({
   },
 });
 
+/** `label.speed-badge` v3: v2 on every ground: where the ground is the accent, the fill is the ink. */
+export const speedBadgeEntryV3 = defineEntry({
+  ...speedBadgeEntryV2,
+  version: 3,
+  props: { ...speedBadgeEntryV2.props, background: { type: 'color', required: false, label: 'Fundo', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+});
+
 export interface SpeedBadgeProps {
   text: string;
   x: number;
   y: number;
   size: number;
-  background: string;
+  /** Always there before v3. */
+  background?: string;
   /** Always there in v1. */
   textColor?: string;
   pop: boolean;

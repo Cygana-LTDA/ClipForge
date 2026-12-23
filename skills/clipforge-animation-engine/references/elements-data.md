@@ -64,6 +64,8 @@ Eixo Y (`yScale`):
   linha nunca passa do topo. A base segue a mesma regra do `fixed`. No último
   quadro, o domínio é idêntico ao do `fixed`.
 
+A v2 põe eixo, escala e cabeça na tinta da superfície (`elements-brand.md`); em fundo claro a v1 some.
+
 A escala (valor do topo) aparece no canto superior esquerdo do gráfico. Marcas do eixo
 X a cada 1, 2, 2,5 ou 5 × 10^k (1800–2025 → de 50 em 50); as já passadas pela
 cabeça ficam claras.
@@ -71,7 +73,7 @@ cabeça ficam claras.
 | Prop | Tipo | Default | Uso |
 |---|---|---|---|
 | `dataRef` | dataRef | obrigatória | Série. |
-| `color` | color | `accent` | Cor da linha, do brilho e da área. Use `data.*`. |
+| `color` | color | `accent` na v1; na v2, o destaque da superfície | Cor da linha, do brilho e da área. No escuro, use `data.*`. |
 | `curve` | enum `series` `linear` `step` | `series` | `series` usa o `curve` da série. `step` = recordes (o valor segura até o próximo ponto). |
 | `fill` | boolean | `false` | Área translúcida sob a linha (variante do §8.4). |
 | `yScale` | enum `fixed` `rescale` | `fixed` | `fixed`: escala única da série (a linha sobe até o topo só no pico). `rescale`: o topo acompanha o pico visível (visual das referências). |
@@ -142,7 +144,7 @@ sem medir texto. Props: `text` (até 36), `icon` (`none`), `background` (`fg`),
 
 Selo redondo ou quadrado com número curto ("#1", "×40"), entrada em mola da
 marca a partir de 60% da escala (visível desde o quadro 0). Props: `text` (até
-6), `background` (`accent`), `textColor` (`fg`), `shape` (`circle`), `size`
+6), `background` (`accent`), `textColor` (`fg`; na v2 as duas saem do fundo), `shape` (`circle`), `size`
 (180), `pop` (`true`), `x`, `y`.
 
 ## `label.source-footnote`

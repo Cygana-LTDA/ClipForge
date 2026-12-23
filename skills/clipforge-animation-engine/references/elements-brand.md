@@ -56,6 +56,13 @@ da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da ma
 
 - Dentro de um card, use `card.ink`, `card.inkSoft` e `card.accent`: na mesa vermelha a tinta é branca e o
   card também.
+- Peça que desenhava branco ou cinza fixo segue o fundo na versão nova. Em documento novo, use estas e não declare a cor:
+  `data.line-chart` v2, `label.chip` v3, `label.speed-badge` v3, `text.number-badge` v2, `text.selection-box` v2,
+  `ui.cta-end-card` v3, `ui.menu-cursor` v2, `ui.reaction-mascot` v3, `ui.terminal` v2 e, com a prop `surface`,
+  `data-sound.metric` e `data-sound.sequence` v3. No escuro desenham o mesmo que antes. Exemplos:
+  `animation/examples/surface-ink-demo.json` e `animation/examples/data-sound-surface-demo.json`.
+- Sem cor declarada, a forma cheia usa o destaque que aparece no fundo (a tinta, quando o fundo já é a cor da marca) e o
+  texto dela é branco ou preto, o que contrastar mais. Janela de terminal e menu continuam escuros em todo fundo.
 - Par proibido não entra no kit: `animation/tests/surfaces.test.ts` mede cada tinta no fundo, no segundo
   tom e no card. Vermelho direto no cinza da AtomX (1,43) só com contorno branco.
 - Os tokens `bg`, `fg`, `lightGray`, `muted`, `gray600`, `graphite` e `accentHi` seguem a superfície:

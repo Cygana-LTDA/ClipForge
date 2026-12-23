@@ -66,7 +66,7 @@ Sem nenhum, o MP4 sai mudo.
 }
 ```
 
-- Soa só nas cenas `data-sound.metric@1` e `data-sound.sequence@1`; ligado sem
+- Soa só nas cenas `data-sound.metric` e `data-sound.sequence`, em toda versão; ligado sem
   elas é aviso (`audio.sonify.no_data_scenes`). Camadas `data.line-chart` não
   soam.
 - Cada métrica é um trecho: o tom recomeça no corte (fase zerada, fade-in de

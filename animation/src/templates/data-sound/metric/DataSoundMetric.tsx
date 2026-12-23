@@ -1,3 +1,4 @@
+import { SurfaceProvider } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { MetricView } from '../MetricView.tsx';
 import type { DataSoundMetricProps } from './manifest.ts';
@@ -27,4 +28,17 @@ export function DataSoundMetric({ props }: { props: DataSoundMetricProps }) {
  */
 export function DataSoundMetricV2({ props }: { props: DataSoundMetricProps }) {
   return useMetricFrame(props, true);
+}
+
+function MetricOnSurface({ props }: { props: DataSoundMetricProps }) {
+  return useMetricFrame(props, true);
+}
+
+/** data-sound.metric v3: v2 on a surface of the brand. A template has no ground layer, so the scene declares it itself. */
+export function DataSoundMetricV3({ props }: { props: DataSoundMetricProps }) {
+  return (
+    <SurfaceProvider name={props.surface ?? 'dark'}>
+      <MetricOnSurface props={props} />
+    </SurfaceProvider>
+  );
 }

@@ -29,6 +29,8 @@
 //   repair-bench   examples/repair-bench-demo.json (the repair bench in perspective, with a synthetic narration)
 //   support-desk-person-ad examples/support-desk-person-ad-demo.json (the same desk in an ad: title and caption lined up in the free area)
 //   repair-bench-person examples/repair-bench-person-demo.json (a client on the bench: its place, shadow and hand)
+//   surface-ink    examples/surface-ink-demo.json on every surface of the brand (the versions that follow the ink of the ground)
+//   data-sound-surface examples/data-sound-surface-demo.json (data-sound.* v3 on a light ground)
 //   repair-bench-ad examples/repair-bench-ad-demo.json (scene.repair-bench v3 in an ad: the camera farther, nothing under the caption)
 //   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
 //   light-studio-person  examples/light-studio-person-demo.json (the same studio with a character who takes the note)
@@ -149,6 +151,8 @@ const SUITES: Record<string, Suite> = {
   'repair-bench': { frames: [0, 4, 9, 25, 28, 61, 64, 68, 104, 108, 113, 118, 146, 157, 199, 215, 230, 246, 254], hashes: 'repair-bench.hashes.json', doc: 'repair-bench-demo.json' },
   'support-desk-person-ad': { frames: [0, 20, 112, 150, 205, 261], hashes: 'support-desk-person-ad.hashes.json', doc: 'support-desk-person-ad-demo.json' },
   'repair-bench-person': { frames: [0, 25, 34, 48, 62, 110, 159, 168, 180, 205, 240, 254], hashes: 'repair-bench-person.hashes.json', doc: 'repair-bench-person-demo.json' },
+  'surface-ink': { frames: [55, 115, 175, 235], hashes: 'surface-ink.hashes.json', doc: 'surface-ink-demo.json', surfaces: true },
+  'data-sound-surface': { frames: [0, 35, 59], hashes: 'data-sound-surface.hashes.json', doc: 'data-sound-surface-demo.json' },
   'repair-bench-ad': { frames: [0, 60, 96, 112, 180, 254], hashes: 'repair-bench-ad.hashes.json', doc: 'repair-bench-ad-demo.json' },
   'light-studio': { frames: [0, 20, 36, 48, 60, 70, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'light-studio-person': { frames: [0, 20, 58, 84, 112, 152, 176, 205, 216, 227, 233, 255], hashes: 'light-studio-person.hashes.json', doc: 'light-studio-person-demo.json' },

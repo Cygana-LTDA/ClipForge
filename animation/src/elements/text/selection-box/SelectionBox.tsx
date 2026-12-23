@@ -1,17 +1,15 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useFillOn, useTextOn } from '../../text-on.ts';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { selectionReveal } from './geometry.ts';
 import { selectionBoxEntry, type SelectionBoxProps } from './manifest.ts';
 import { SelectionOutline } from './SelectionOutline.tsx';
 
-/** text.selection-box v1. */
-export function SelectionBox({ props }: { props: SelectionBoxProps }) {
+function Box({ props, tagText }: { props: SelectionBoxProps; tagText: string }) {
   const frame = useFrame();
-  const color = useColor(props.color);
+  const color = useFillOn(props.color);
   const background = useColor('bg');
-  // Tag text in fg: bg on the brand accent can miss the 4.5:1 minimum (Pixel red on black is ~3.1:1).
-  const tagText = useColor('fg');
   const family = useFontFamily('body');
   const reveal = selectionReveal(frame, props.enterFrames);
   if (!reveal.visible) return null;
@@ -41,4 +39,14 @@ export function SelectionBox({ props }: { props: SelectionBoxProps }) {
       )}
     </div>
   );
+}
+
+/** text.selection-box v1: tag text in fg, because bg on the brand accent can miss the 4.5:1 minimum (Pixel red on black is ~3.1:1). */
+export function SelectionBox({ props }: { props: SelectionBoxProps }) {
+  return <Box props={props} tagText={useColor('fg')} />;
+}
+
+/** text.selection-box v2. */
+export function SelectionBoxV2({ props }: { props: SelectionBoxProps }) {
+  return <Box props={props} tagText={useTextOn(useFillOn(props.color), undefined)} />;
 }

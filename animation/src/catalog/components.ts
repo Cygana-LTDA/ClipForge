@@ -11,8 +11,8 @@ import { Text } from '../elements/basic/text/Text.tsx';
 import { textEntry } from '../elements/basic/text/manifest.ts';
 import { GhostIcon } from '../elements/data/ghost-icon/GhostIcon.tsx';
 import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
-import { DataLineChart } from '../elements/data/line-chart/DataLineChart.tsx';
-import { lineChartEntry } from '../elements/data/line-chart/manifest.ts';
+import { DataLineChart, DataLineChartV2 } from '../elements/data/line-chart/DataLineChart.tsx';
+import { lineChartEntry, lineChartEntryV2 } from '../elements/data/line-chart/manifest.ts';
 import { NumberTicker } from '../elements/data/number-ticker/NumberTicker.tsx';
 import { numberTickerEntry } from '../elements/data/number-ticker/manifest.ts';
 import { PaginationDots } from '../elements/data/pagination-dots/PaginationDots.tsx';
@@ -20,41 +20,41 @@ import { paginationDotsEntry } from '../elements/data/pagination-dots/manifest.t
 import { SourceFootnote } from '../elements/label/source-footnote/SourceFootnote.tsx';
 import { sourceFootnoteEntry } from '../elements/label/source-footnote/manifest.ts';
 import { NumberBadge } from '../elements/text/number-badge/NumberBadge.tsx';
-import { numberBadgeEntry } from '../elements/text/number-badge/manifest.ts';
+import { numberBadgeEntry, numberBadgeEntryV2 } from '../elements/text/number-badge/manifest.ts';
 import { Pill } from '../elements/text/pill/Pill.tsx';
 import { pillEntry } from '../elements/text/pill/manifest.ts';
 import { Grain } from '../elements/texture/grain/Grain.tsx';
 import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { TitleCard } from '../templates/basic/title-card/TitleCard.tsx';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
-import { DataSoundMetric, DataSoundMetricV2 } from '../templates/data-sound/metric/DataSoundMetric.tsx';
-import { dataSoundMetricEntry, dataSoundMetricEntryV2 } from '../templates/data-sound/metric/manifest.ts';
-import { DataSoundSequence, DataSoundSequenceV2 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
-import { dataSoundSequenceEntry, dataSoundSequenceEntryV2 } from '../templates/data-sound/sequence/manifest.ts';
+import { DataSoundMetric, DataSoundMetricV2, DataSoundMetricV3 } from '../templates/data-sound/metric/DataSoundMetric.tsx';
+import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
+import { DataSoundSequence, DataSoundSequenceV2, DataSoundSequenceV3 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
+import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
 import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5 } from '../elements/text/caption/manifest.ts';
-import { selectionBoxEntry } from '../elements/text/selection-box/manifest.ts';
-import { chipEntry, chipEntryV2 } from '../elements/label/chip/manifest.ts';
+import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
+import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
 import { deviceMockEntry } from '../elements/ui/device-mock/manifest.ts';
-import { reactionMascotEntry, reactionMascotEntryV2 } from '../elements/ui/reaction-mascot/manifest.ts';
+import { reactionMascotEntry, reactionMascotEntryV2, reactionMascotEntryV3 } from '../elements/ui/reaction-mascot/manifest.ts';
 import { specTableEntry, specTableEntryV2 } from '../elements/ui/spec-table/manifest.ts';
 import { techStageEntry, techStageEntryV2, techStageEntryV3 } from '../templates/tech-stage/manifest.ts';
 import { Caption, CaptionV2, CaptionV3, CaptionV5 } from '../elements/text/caption/Caption.tsx';
-import { SelectionBox } from '../elements/text/selection-box/SelectionBox.tsx';
+import { SelectionBox, SelectionBoxV2 } from '../elements/text/selection-box/SelectionBox.tsx';
 import { Chip, ChipV2 } from '../elements/label/chip/Chip.tsx';
 import { LeaderLine } from '../elements/label/leader-line/LeaderLine.tsx';
 import { DeviceMock } from '../elements/ui/device-mock/DeviceMock.tsx';
-import { ReactionMascot } from '../elements/ui/reaction-mascot/ReactionMascot.tsx';
+import { ReactionMascot, ReactionMascotV3 } from '../elements/ui/reaction-mascot/ReactionMascot.tsx';
 import { SpecTable } from '../elements/ui/spec-table/SpecTable.tsx';
 import { TechStage, TechStageV2, TechStageV3 } from '../templates/tech-stage/TechStage.tsx';
 import { arrowEntry } from '../elements/diagram/arrow/manifest.ts';
 import { handleWatermarkEntry } from '../elements/label/handle-watermark/manifest.ts';
-import { speedBadgeEntry, speedBadgeEntryV2 } from '../elements/label/speed-badge/manifest.ts';
+import { speedBadgeEntry, speedBadgeEntryV2, speedBadgeEntryV3 } from '../elements/label/speed-badge/manifest.ts';
 import { imageEntry } from '../elements/media/image/manifest.ts';
 import { kenBurnsEntry } from '../elements/media/ken-burns/manifest.ts';
 import { videoEntry } from '../elements/media/video/manifest.ts';
 import { titleBandEntry, titleBandEntryV2 } from '../elements/text/title-band/manifest.ts';
-import { ctaEndCardEntry, ctaEndCardEntryV2 } from '../elements/ui/cta-end-card/manifest.ts';
+import { ctaEndCardEntry, ctaEndCardEntryV2, ctaEndCardEntryV3 } from '../elements/ui/cta-end-card/manifest.ts';
 import { curiosityEntry, curiosityEntryV2 } from '../templates/curiosity/manifest.ts';
 import { keywordPillEntry, keywordPillEntryV2 } from '../templates/keyword-pill/manifest.ts';
 import { countdownEntry, countdownEntryV2 } from '../templates/story/countdown.manifest.ts';
@@ -113,10 +113,10 @@ import { treeEntry } from '../elements/diagram/tree/manifest.ts';
 import { Tree } from '../elements/diagram/tree/Tree.tsx';
 import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
 import { Typewriter } from '../elements/text/typewriter/Typewriter.tsx';
-import { menuCursorEntry } from '../elements/ui/menu-cursor/manifest.ts';
-import { MenuCursor } from '../elements/ui/menu-cursor/MenuCursor.tsx';
-import { terminalEntry } from '../elements/ui/terminal/manifest.ts';
-import { Terminal } from '../elements/ui/terminal/Terminal.tsx';
+import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/manifest.ts';
+import { MenuCursor, MenuCursorV2 } from '../elements/ui/menu-cursor/MenuCursor.tsx';
+import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
+import { Terminal, TerminalV2 } from '../elements/ui/terminal/Terminal.tsx';
 import { handoffEntry, handoffEntryV2 } from '../templates/flow/handoff/manifest.ts';
 import { Handoff, HandoffV2 } from '../templates/flow/handoff/Handoff.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
@@ -195,7 +195,9 @@ export const components: ComponentRegistry = {
     [dataSoundMetricEntry, DataSoundMetric],
     [dataSoundSequenceEntry, DataSoundSequence],
     [dataSoundMetricEntryV2, DataSoundMetricV2],
+    [dataSoundMetricEntryV3, DataSoundMetricV3],
     [dataSoundSequenceEntryV2, DataSoundSequenceV2],
+    [dataSoundSequenceEntryV3, DataSoundSequenceV3],
     [techStageEntry, TechStage],
     [techStageEntryV2, TechStageV2],
     [techStageEntryV3, TechStageV3],
@@ -225,11 +227,13 @@ export const components: ComponentRegistry = {
     [solidEntry, Solid],
     [textEntry, Text],
     [lineChartEntry, DataLineChart],
+    [lineChartEntryV2, DataLineChartV2],
     [numberTickerEntry, NumberTicker],
     [paginationDotsEntry, PaginationDots],
     [ghostIconEntry, GhostIcon],
     [pillEntry, Pill],
     [numberBadgeEntry, NumberBadge],
+    [numberBadgeEntryV2, NumberBadge],
     [sourceFootnoteEntry, SourceFootnote],
     [grainEntry, Grain],
     [captionEntry, Caption],
@@ -238,12 +242,15 @@ export const components: ComponentRegistry = {
     [captionEntryV4, CaptionV3],
     [captionEntryV5, CaptionV5],
     [selectionBoxEntry, SelectionBox],
+    [selectionBoxEntryV2, SelectionBoxV2],
     [chipEntry, Chip],
     [chipEntryV2, ChipV2],
+    [chipEntryV3, ChipV2],
     [leaderLineEntry, LeaderLine],
     [deviceMockEntry, DeviceMock],
     [reactionMascotEntry, ReactionMascot],
     [reactionMascotEntryV2, ReactionMascot],
+    [reactionMascotEntryV3, ReactionMascotV3],
     [specTableEntry, SpecTable],
     [specTableEntryV2, SpecTable],
     // F5 media, text and composition elements.
@@ -254,8 +261,10 @@ export const components: ComponentRegistry = {
     [titleBandEntryV2, TitleBand],
     [speedBadgeEntry, SpeedBadge],
     [speedBadgeEntryV2, SpeedBadge],
+    [speedBadgeEntryV3, SpeedBadge],
     [ctaEndCardEntry, CtaEndCard],
     [ctaEndCardEntryV2, CtaEndCard],
+    [ctaEndCardEntryV3, CtaEndCard],
     [handleWatermarkEntry, HandleWatermark],
     [arrowEntry, Arrow],
     // F5 maps.
@@ -277,7 +286,9 @@ export const components: ComponentRegistry = {
     [penCursorEntry, PenCursor],
     [typewriterEntry, Typewriter],
     [terminalEntry, Terminal],
+    [terminalEntryV2, TerminalV2],
     [menuCursorEntry, MenuCursor],
+    [menuCursorEntryV2, MenuCursorV2],
     [formulaBlockEntry, FormulaBlock],
     [blockEntry, Block],
     [brandGroundEntry, BrandGround],

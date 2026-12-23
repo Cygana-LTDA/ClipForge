@@ -29,13 +29,21 @@ export const selectionBoxEntry = defineEntry({
   },
 });
 
+/** `text.selection-box` v2: an outline that shows on every ground, and the text of the tag chosen by contrast with it. */
+export const selectionBoxEntryV2 = defineEntry({
+  ...selectionBoxEntry,
+  version: 2,
+  props: { ...selectionBoxEntry.props, color: { type: 'color', required: false, label: 'Cor', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+});
+
 export interface SelectionBoxProps {
   x: number;
   y: number;
   width: number;
   height: number;
   pad: number;
-  color: string;
+  /** Always there in v1. */
+  color?: string;
   handles: boolean;
   tag?: string;
   enterFrames: number;

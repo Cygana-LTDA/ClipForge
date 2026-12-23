@@ -54,6 +54,9 @@ export const terminalEntry = defineEntry({
   },
 });
 
+/** `ui.terminal` v2: the text of the commands is chosen by contrast with the window, which is dark on every ground. */
+export const terminalEntryV2 = defineEntry({ ...terminalEntry, version: 2 });
+
 export interface TerminalContentProps {
   lines: { text: string; kind: LineKind }[];
   title?: string;

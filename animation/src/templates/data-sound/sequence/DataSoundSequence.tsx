@@ -1,3 +1,4 @@
+import { SurfaceProvider } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { MetricView } from '../MetricView.tsx';
 import type { DataSoundSequenceProps } from './manifest.ts';
@@ -35,4 +36,17 @@ export function DataSoundSequence({ props }: { props: DataSoundSequenceProps }) 
 /** data-sound.sequence v2 (15/12/2026): default layout `safe` and the ghost icon re-rastered every frame (see DataSoundMetricV2). */
 export function DataSoundSequenceV2({ props }: { props: DataSoundSequenceProps }) {
   return useMetricFrame(props, true);
+}
+
+function SequenceOnSurface({ props }: { props: DataSoundSequenceProps }) {
+  return useMetricFrame(props, true);
+}
+
+/** data-sound.sequence v3: v2 on a surface of the brand. A template has no ground layer, so the scene declares it itself. */
+export function DataSoundSequenceV3({ props }: { props: DataSoundSequenceProps }) {
+  return (
+    <SurfaceProvider name={props.surface ?? 'dark'}>
+      <SequenceOnSurface props={props} />
+    </SurfaceProvider>
+  );
 }

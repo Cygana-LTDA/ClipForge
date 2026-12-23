@@ -12,6 +12,9 @@ export const SONIFIED_TEMPLATES: readonly EntryRef[] = [
   // v2 (15/12/2026) only changes the default layout; the line and its score are the same.
   { id: 'data-sound.metric', version: 2 },
   { id: 'data-sound.sequence', version: 2 },
+  // v3 only changes the colors.
+  { id: 'data-sound.metric', version: 3 },
+  { id: 'data-sound.sequence', version: 3 },
 ];
 
 export function isSonifiedTemplate(ref: EntryRef): boolean {

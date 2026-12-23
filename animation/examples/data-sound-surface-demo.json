@@ -1,0 +1,97 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "population",
+      "label": "World population (PLACEHOLDER)",
+      "unit": "people",
+      "curve": "linear",
+      "points": [
+        [
+          1800,
+          980000000
+        ],
+        [
+          1850,
+          1260000000
+        ],
+        [
+          1900,
+          1650000000
+        ],
+        [
+          1927,
+          2000000000
+        ],
+        [
+          1950,
+          2500000000
+        ],
+        [
+          1960,
+          3000000000
+        ],
+        [
+          1974,
+          4000000000
+        ],
+        [
+          1987,
+          5000000000
+        ],
+        [
+          1999,
+          6000000000
+        ],
+        [
+          2011,
+          7000000000
+        ],
+        [
+          2022,
+          8000000000
+        ],
+        [
+          2025,
+          8200000000
+        ]
+      ],
+      "source": {
+        "publisher": "PLACEHOLDER — not a real source",
+        "title": "PLACEHOLDER — not real data",
+        "url": "https://example.org/placeholder",
+        "accessedAt": "2026-12-10"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "5b0c9a10-6d1e-4f52-8a37-1c2d3e4f5c01",
+      "name": "Número na superfície da marca",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 3
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "surface": "light",
+        "dataRef": "population",
+        "title": "População do mundo",
+        "icon": "people",
+        "fill": true,
+        "page": 1,
+        "pageCount": 3,
+        "pillText": "Se a história tivesse som",
+        "lang": "pt-BR"
+      }
+    }
+  ]
+}

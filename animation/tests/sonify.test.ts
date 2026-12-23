@@ -39,6 +39,12 @@ describe('Sonify score', () => {
     assert.deepEqual(segments, fixture.cases.find((c) => c.scale === 'series')!.segments.slice(0, 6));
   });
 
+  test('a v3, que só muda as cores, soa como a v2', () => {
+    const composition = asComposition(loadSonifyFixture());
+    const v3 = { ...composition, scenes: composition.scenes.map((scene) => (scene.kind === 'template' ? { ...scene, template: { ...scene.template, version: 3 } } : scene)) };
+    assert.deepEqual(sonifyScore(v3), sonifyScore(composition));
+  });
+
   test('series: o tom sobe com o dado; screen: a série que só sobe fica no topo', () => {
     const rising: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
     const series = sonifyLevels(rising, 'linear', 90, 'series');

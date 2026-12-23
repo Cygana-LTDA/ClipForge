@@ -40,6 +40,13 @@ export const chipEntryV2 = defineEntry({
   description: 'Ponto colorido e texto curto em caixa alta, em JetBrains Mono, dentro de um pill escuro.',
 });
 
+/** `label.chip` v3: v2 with the text chosen by contrast with the box: `fg` is dark ink on a light ground, and the box is dark. */
+export const chipEntryV3 = defineEntry({
+  ...chipEntryV2,
+  version: 3,
+  props: { ...chipEntryV2.props, textColor: { type: 'color', required: false, label: 'Cor do texto', description: 'Sem valor, branco ou preto, o que contrastar mais com o fundo.' } },
+});
+
 export type ChipAlign = 'left' | 'center' | 'right';
 
 export interface ChipProps {
@@ -50,6 +57,7 @@ export interface ChipProps {
   size: number;
   dotColor: string;
   background: string;
-  textColor: string;
+  /** Always there before v3. */
+  textColor?: string;
   enterFrames: number;
 }

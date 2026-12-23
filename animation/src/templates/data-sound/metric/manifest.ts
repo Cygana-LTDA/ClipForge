@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, type MetricProps, type SharedProps } from '../props.ts';
+import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, METRIC_FIELDS_V3, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, SHARED_FIELDS_V3, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
  * `data-sound.metric` v1: ONE DataSound metric per scene (docs/index.html#animacao-catalogo,
@@ -38,6 +38,13 @@ export const dataSoundMetricEntryV2 = defineEntry({
   version: 2,
   description: 'Uma métrica do DataSound: linha desenhada no tempo, eixo Y que reescala, contadores de ano e valor, ícone fantasma e fonte; layout seguro por padrão.',
   props: { ...dataSoundMetricEntry.props, ...SHARED_FIELDS_V2 },
+});
+
+/** `data-sound.metric` v3: v2 with `surface`, the ground of the brand; on `dark` it draws the same pixels. */
+export const dataSoundMetricEntryV3 = defineEntry({
+  ...dataSoundMetricEntryV2,
+  version: 3,
+  props: { ...dataSoundMetricEntryV2.props, ...METRIC_FIELDS_V3, ...SHARED_FIELDS_V3 },
 });
 
 export interface DataSoundMetricProps extends MetricProps, SharedProps {
