@@ -14,6 +14,7 @@ import {
   CAPTION_MODES,
   captionChunks,
   captionRules,
+  type CaptionSense,
   chunkRules,
   displayWord,
   endsClause,
@@ -198,7 +199,7 @@ describe('caption blocks that close a thought (text.caption v3)', () => {
     });
   };
   const pill = { mode: 'pill', tone: 'problem' } as const;
-  const blocks = (words: readonly ResolvedWord[], caption: Parameters<typeof captionRules>[0] = pill, sense = true) =>
+  const blocks = (words: readonly ResolvedWord[], caption: Parameters<typeof captionRules>[0] = pill, sense: CaptionSense = 'v3') =>
     captionChunks(words, 0, 9999, captionRules(caption, sense)).map((chunk) => texts(chunk.words));
 
   test('the narration of the support desk: v2 leaves connectives hanging, v3 does not', () => {
@@ -231,7 +232,7 @@ describe('caption blocks that close a thought (text.caption v3)', () => {
   test('limits: words, line and time hold in every mode, and no word is lost or retimed', () => {
     const long = say('a responsabilidade administrativa da confidencialidade e o extraordinariamente complicado desenvolvimento de uma infraestrutura');
     for (const caption of [pill, { mode: 'phrase' }, { mode: 'punch' }, { ...pill, maxWords: 1 }] as const) {
-      const rules = captionRules(caption, true);
+      const rules = captionRules(caption, 'v3');
       const chunks = captionChunks(long, 0, 9999, rules);
       assert.equal(chunks.map((chunk) => texts(chunk.words)).join(' '), texts(long));
       for (const { words, showFrom } of chunks) {
@@ -243,6 +244,26 @@ describe('caption blocks that close a thought (text.caption v3)', () => {
       }
     }
     assert.deepEqual(blocks([]), []);
+  });
+
+  test('v5 cuts English by subject and verb, and pt-BR as v3', () => {
+    const two = { ...pill, maxWords: 2 };
+    const night = say('we watch the servers all night so you can sleep');
+    assert.deepEqual(blocks(night, two).slice(-2), ['night so you', 'can sleep']);
+    assert.deepEqual(blocks(night, two, 'v5'), ['we watch', 'the servers', 'all night', 'so you can sleep']);
+    assert.deepEqual(blocks(say('it’s the backup you need when files don’t open'), two, 'v5'), ['it’s the backup', 'you need', 'when files', 'don’t open']);
+    const pt = say('Quando o computador da recepção trava no meio do atendimento, o cliente espera e a equipe perde tempo com uma solução que não resolve.');
+    for (const maxWords of [1, 2, 3, 5]) assert.deepEqual(blocks(pt, { ...pill, maxWords }, 'v5'), blocks(pt, { ...pill, maxWords }));
+  });
+
+  test('a block chosen by the author holds exactly its words; the others follow the rules', () => {
+    const words = say('ter uma cópia não basta para a sua equipe');
+    const two = { ...pill, maxWords: 2 };
+    assert.deepEqual(blocks(words, two, 'v5'), ['ter uma cópia', 'não basta', 'para a sua equipe']);
+    assert.deepEqual(blocks(words, { ...two, blocks: [{ from: 0, words: 2 }, { from: 2, words: 1 }] }, 'v5'), ['ter uma', 'cópia', 'não basta', 'para a sua equipe']);
+    assert.deepEqual(blocks(words, { ...two, blocks: [{ from: 0, words: 5 }] }, 'v5')[0], 'ter uma cópia não basta');
+    // Of two that overlap, the later one wins; words out of the window mark nothing.
+    assert.deepEqual(blocks(words, { ...two, blocks: [{ from: 0, words: 5 }, { from: 3, words: 2 }, { from: 90, words: 2 }] }, 'v5').slice(0, 2), ['ter uma cópia', 'não basta']);
   });
 });
 

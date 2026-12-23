@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { BACKGROUND_FIELD, BROLL_FIELD, captionField, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
+import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
  * `keyword-pill.scene` v1 — "Pill na palavra-chave" (docs/index.html#animacao-catalogo,
@@ -64,6 +64,16 @@ export interface KeywordPillHook {
   dimFrames: number;
   dimTo: number;
 }
+
+/** `keyword-pill.scene` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The frames of v1 do not move. */
+export const keywordPillEntryV2 = defineEntry({
+  ...keywordPillEntry,
+  version: 2,
+  props: {
+    ...keywordPillEntry.props,
+    caption: captionFieldV5(['pill', 'punch'], 'pill'),
+  },
+});
 
 export interface KeywordPillProps extends BackdropProps {
   hook?: KeywordPillHook;

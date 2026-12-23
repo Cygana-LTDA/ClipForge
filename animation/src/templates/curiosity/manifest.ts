@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { BACKGROUND_FIELD, BROLL_FIELD, captionField, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
+import { BACKGROUND_FIELD, BROLL_FIELD, captionField, captionFieldV5, type BackdropProps, type TemplateCaption } from '../shared/fields.ts';
 
 /**
  * `curiosity.scene` v1 — "Curiosidade pt-BR com palavra-soco" (docs/index.html#animacao-catalogo,
@@ -117,9 +117,26 @@ export interface CuriosityArrow {
   color: string;
 }
 
+/** `curiosity.scene` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The dots, the badge, the CTA and the title take the brand colors instead of yellow and black. The frames of v1 do not move. */
+export const curiosityEntryV2 = defineEntry({
+  ...curiosityEntry,
+  version: 2,
+  props: {
+    ...curiosityEntry.props,
+    caption: captionFieldV5(['punch', 'pill'], 'punch'),
+    titleBand: {
+      ...curiosityEntry.props.titleBand,
+      fields: { ...curiosityEntry.props.titleBand.fields, textColor: { type: 'color', required: false, label: 'Cor do texto', description: 'Sem valor, accentHi, o destaque da marca sobre o escuro.' } },
+    },
+    accent: { type: 'color', required: false, default: 'accent', label: 'Cor de destaque', description: 'Ponto dos chips, selo de acelerado e CTA. O texto do selo e do CTA sai em branco ou preto, o que contrastar mais.' },
+  },
+});
+
 export interface CuriosityProps extends BackdropProps {
   caption: TemplateCaption;
-  titleBand?: { text: string; at: number; y: number };
+  /** `textColor` and `accent` from v2 on; v1 is yellow, with black text. */
+  titleBand?: { text: string; at: number; y: number; textColor?: string };
+  accent?: string;
   labels?: CuriosityLabel[];
   arrows?: CuriosityArrow[];
   speedBadge?: { text: string; at: number; x: number; y: number };

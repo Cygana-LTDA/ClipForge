@@ -82,17 +82,22 @@ function Hook({ hook }: { hook: KeywordPillHook }) {
 }
 
 /** keyword-pill.scene v1. */
-export function KeywordPill({ props }: { props: KeywordPillProps }) {
+export function KeywordPill({ props, captionVersion = 1 }: { props: KeywordPillProps; captionVersion?: number }) {
   const family = useFontFamily('display');
   const watermarkColor = useColor('fg');
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Backdrop broll={props.broll} background={props.background} />
       {props.hook && <Hook hook={props.hook} />}
-      <TemplateCaptionView caption={props.caption} />
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
       {props.handle !== undefined && (
         <HandleView handle={props.handle} x={540} y={1500} align="center" size={30} opacity={0.65} color={watermarkColor} fontFamily={family} mark={{ prop: '/handle', role: 'decorative', maxLines: 1 }} />
       )}
     </div>
   );
+}
+
+/** keyword-pill.scene v2: the caption follows text.caption v5. */
+export function KeywordPillV2({ props }: { props: KeywordPillProps }) {
+  return <KeywordPill props={props} captionVersion={5} />;
 }

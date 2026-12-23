@@ -7,8 +7,9 @@ import { LeaderLineView } from '../../elements/label/leader-line/LeaderLineView.
 import { FootnoteView } from '../../elements/label/source-footnote/FootnoteView.tsx';
 import { Device } from '../../elements/ui/device-mock/DeviceMock.tsx';
 import { deviceEntrance, screenTextColor } from '../../elements/ui/device-mock/geometry.ts';
+import { MASCOT_ALERT_V1 } from '../../elements/ui/reaction-mascot/MascotView.tsx';
 import { CornerMascot } from '../../elements/ui/reaction-mascot/ReactionMascot.tsx';
-import { SpecTableView } from '../../elements/ui/spec-table/SpecTableView.tsx';
+import { CROWN_V1, SpecTableView } from '../../elements/ui/spec-table/SpecTableView.tsx';
 import { useColor, useFontFamily } from '../../runtime/environment.tsx';
 import { useFrame } from '../../runtime/frame-context.tsx';
 import { joinPointer } from '../../runtime/text-marks.ts';
@@ -120,10 +121,12 @@ function ScreenColor({ value, children }: { value: string; children: (color: str
   return <>{children(useColor(value))}</>;
 }
 
-function Stage({ props, chipFace }: { props: TechStageProps; chipFace: ChipFace }) {
+function Stage({ props, chipFace, captionVersion }: { props: TechStageProps; chipFace: ChipFace; captionVersion?: number }) {
   const frame = useFrame();
   const background = useColor(props.background);
   const accent = useColor(props.accent);
+  const crown = useColor(props.table?.crownColor ?? CROWN_V1);
+  const alert = useColor(props.mascotAlertColor ?? MASCOT_ALERT_V1);
   const fg = useColor('fg');
   const muted = useColor('muted');
   const body = useFontFamily('body');
@@ -132,14 +135,14 @@ function Stage({ props, chipFace }: { props: TechStageProps; chipFace: ChipFace 
     <div style={{ position: 'absolute', inset: 0, background }}>
       {props.stage === 'devices' && props.devices && <DeviceStage devices={props.devices} labelStyle={props.labelStyle} frame={frame} chipFace={chipFace} />}
       {props.stage === 'table' && props.table && (
-        <SpecTableView {...props.table} top={TABLE_TOP} frame={frame} accent={accent} text={fg} muted={muted} rule="#2A2A2A" fontFamily={display} base="/table" />
+        <SpecTableView {...props.table} top={TABLE_TOP} frame={frame} accent={accent} text={fg} muted={muted} rule="#2A2A2A" crown={crown} fontFamily={display} base="/table" />
       )}
       {props.footnote !== undefined && (
         <FootnoteView text={props.footnote} top={FOOTNOTE_TOP} size={FOOTNOTE_SIZE} color={muted} fontFamily={body} mark={{ prop: '/footnote', role: 'secondary', maxLines: 2 }} />
       )}
-      {props.mascot && <CornerMascot poses={props.mascotPoses} corner={props.mascotCorner} size={MASCOT_SIZE} color={accent} frame={frame} />}
+      {props.mascot && <CornerMascot poses={props.mascotPoses} corner={props.mascotCorner} size={MASCOT_SIZE} color={accent} alert={alert} frame={frame} />}
       {props.caption.mode !== 'none' && (
-        <ContainerCaption mode={props.caption.mode} props={props.caption} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} />
+        <ContainerCaption mode={props.caption.mode} props={props.caption} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} version={captionVersion} />
       )}
     </div>
   );
@@ -153,4 +156,9 @@ export function TechStage({ props }: { props: TechStageProps }) {
 /** tech-stage.scene v2 (F5): the same scene with chip labels in JetBrains Mono (label.chip v2's face). */
 export function TechStageV2({ props }: { props: TechStageProps }) {
   return <Stage props={props} chipFace={CHIP_FACE_V2} />;
+}
+
+/** tech-stage.scene v3: the caption follows text.caption v5; crown and antenna in the declared color. */
+export function TechStageV3({ props }: { props: TechStageProps }) {
+  return <Stage props={props} chipFace={CHIP_FACE_V2} captionVersion={5} />;
 }

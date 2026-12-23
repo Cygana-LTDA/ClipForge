@@ -17,7 +17,7 @@ pelo comprimento e pela maior palavra; por isso os limites de `maxChars`.
 
 | Template | Estrutura | Props próprias | Duração |
 |---|---|---|---|
-| `story.hook-reveal` | **Gancho → Revelação**: a frase-gancho dá lugar à revelação com a palavra-chave em amarelo | `hook` (até 48, 3 linhas), `reveal` (richText até 48, até 2 `[[ ]]`), `revealAt` (60) | `range` 30–1800 |
+| `story.hook-reveal` | **Gancho → Revelação**: a frase-gancho dá lugar à revelação com a palavra-chave em `keywordColor` (v2; sem valor, `accentHi`) | `hook` (até 48, 3 linhas), `reveal` (richText até 48, até 2 `[[ ]]`), `revealAt` (60) | `range` 30–1800 |
 | `story.countdown` | **Contagem regressiva / Top N**: selo grande (`text.number-badge`) com a posição, título e detalhe. Uma cena por item | `rank` (até 4), `title` (até 48, 2 linhas), `detail` (até 80) | `range` 30–900 |
 | `story.myth-truth` | **Mito × Verdade**: afirmação sob o chip "MITO OU VERDADE?" e o carimbo que bate em `stampAt` | `claim` (até 80), `verdict` (`myth` = FALSO vermelho, `truth` = VERDADE verde), `stampText`, `stampAt` (45), `explanation` (até 72, entra 8 quadros depois) | `range` 45–900 |
 | `story.rapid-facts` | **Fatos em sequência rápida**: um bloco por fato, chip "FATO i/n", imagem própria com Ken Burns, corte seco | `facts` (2–8: `text` até 72, `image` opcional) | `perItem` sobre `facts`, 120–240 quadros por fato (as referências usam 5–7 s) |

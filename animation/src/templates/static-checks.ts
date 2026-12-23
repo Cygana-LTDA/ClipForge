@@ -32,7 +32,7 @@ export function templateStaticIssues(composition: ResolvedComposition): LintIssu
   const issues: LintIssue[] = [];
   composition.scenes.forEach((scene, i) => {
     if (scene.kind !== 'template') return;
-    if (scene.template.id === 'dev-board.scene' && scene.template.version === 1) {
+    if (scene.template.id === 'dev-board.scene') {
       const props = scene.props as unknown as DevBoardProps;
       for (const hit of penOverText(props, composition.words ?? [], scene.startFrame, scene.durationFrames)) {
         const pen = props.steps![hit.penStep];

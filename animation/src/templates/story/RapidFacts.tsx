@@ -22,14 +22,14 @@ function FactImage({ asset }: { asset: string }) {
   );
 }
 
-function FactBlock({ fact, index, count }: { fact: RapidFact; index: number; count: number }) {
+function FactBlock({ fact, index, count, dotColor }: { fact: RapidFact; index: number; count: number; dotColor: string }) {
   const frame = useFrame();
   const family = useFontFamily('display');
   // Chips follow label.chip v2 (JetBrains Mono, F5 decision of 14/12/2026).
   const chipFamily = useFontFamily(CHIP_FACE_V2.font);
   const white = useColor('fg');
   const chipBackground = useColor('#1C1C1C');
-  const dot = useColor('#FFD60A');
+  const dot = useColor(dotColor);
   const chip = chipEntrance(frame, 6);
   const text = riseIn(frame, 4);
   return (
@@ -60,7 +60,7 @@ function FactBlock({ fact, index, count }: { fact: RapidFact; index: number; cou
 }
 
 /** story.rapid-facts v1. */
-export function RapidFacts({ props }: { props: RapidFactsProps }) {
+export function RapidFacts({ props, captionVersion = 1 }: { props: RapidFactsProps; captionVersion?: number }) {
   const { durationInFrames } = useFrameInfo();
   const slots = factSlots(durationInFrames, props.facts.length);
   return (
@@ -68,10 +68,15 @@ export function RapidFacts({ props }: { props: RapidFactsProps }) {
       <Backdrop broll={props.broll} background={props.background} />
       {props.facts.map((fact, index) => (
         <Sequence key={index} from={slots[index].from} durationInFrames={slots[index].durationInFrames}>
-          <FactBlock fact={fact} index={index} count={props.facts.length} />
+          <FactBlock fact={fact} index={index} count={props.facts.length} dotColor={props.dotColor ?? '#FFD60A'} />
         </Sequence>
       ))}
-      <TemplateCaptionView caption={props.caption} />
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
     </div>
   );
+}
+
+/** story.rapid-facts v2: the caption follows text.caption v5. */
+export function RapidFactsV2({ props }: { props: RapidFactsProps }) {
+  return <RapidFacts props={props} captionVersion={5} />;
 }

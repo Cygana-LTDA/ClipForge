@@ -46,7 +46,7 @@ describe('chips in JetBrains Mono (label.chip v2, tech-stage.scene v2)', () => {
     assert.deepEqual(chips.map((e) => e.version), [1, 2]);
     assert.deepEqual(chips[0].props, chips[1].props);
     const stages = templateEntries.filter((e) => e.id === 'tech-stage.scene');
-    assert.deepEqual(stages.map((e) => e.version), [1, 2]);
+    assert.deepEqual(stages.map((e) => e.version), [1, 2, 3]);
     assert.deepEqual(stages[0].props, stages[1].props);
     assert.deepEqual(stages[0].durationRule, stages[1].durationRule);
   });
@@ -91,6 +91,13 @@ describe('intra-scene frame props (template.frame_beyond_scene)', () => {
         for (const segment of pattern.split('/')) schema = segment === '*' ? schema.of : schema.fields[segment];
         assert.equal(schema?.type, 'integer', `${key} ${pattern}`);
       }
+    }
+  });
+
+  test('a new version of a listed template is listed too, with the same props', () => {
+    for (const [key, patterns] of Object.entries(SCENE_FRAME_PROPS)) {
+      const id = key.split('@')[0];
+      for (const entry of templateEntries.filter((e) => e.id === id)) assert.deepEqual(SCENE_FRAME_PROPS[`${id}@${entry.version}`], patterns, `${id}@${entry.version}`);
     }
   });
 

@@ -51,8 +51,8 @@ export const irisacGuide: BrandGuideSource = {
     { token: 'spring', use: 'Respiro leve no encontro dos dois lados.' },
   ],
   templates: [
-    { id: 'keyword-pill.scene', use: 'Gancho com pílula na palavra-chave sobre B-roll do projeto.' },
-    { id: 'tech-stage.scene', versions: [2], use: 'Explicação narrada do produto, com mockup.' },
+    { id: 'keyword-pill.scene', versions: [2], use: 'Gancho com pílula na palavra-chave sobre B-roll do projeto.' },
+    { id: 'tech-stage.scene', versions: [3], use: 'Explicação narrada do produto, com mockup.' },
   ],
   sources: ['docs/identidade-animacao-lotus.md', 'animation/src/brand/irisac.ts', 'skills/clipforge-vertical-ad/brands/irisac/brand.json'],
 };

@@ -1,8 +1,8 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { CAPTION_FIELDS, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
+import { CAPTION_FIELDS, CAPTION_FIELDS_V5, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
 import { DEVICE_KINDS, type DeviceKind } from '../../elements/ui/device-mock/manifest.ts';
-import { MASCOT_CORNERS, MASCOT_POSES_FIELD, type MascotCorner, type MascotPoseChange } from '../../elements/ui/reaction-mascot/manifest.ts';
-import { SPEC_TABLE_FIELDS, type SpecTableFieldProps } from '../../elements/ui/spec-table/manifest.ts';
+import { MASCOT_ALERT_FIELD, MASCOT_CORNERS, MASCOT_POSES_FIELD, type MascotCorner, type MascotPoseChange } from '../../elements/ui/reaction-mascot/manifest.ts';
+import { SPEC_TABLE_FIELDS, SPEC_TABLE_FIELDS_V2, type SpecTableFieldProps } from '../../elements/ui/spec-table/manifest.ts';
 
 /**
  * `tech-stage.scene` v1 — "Palco preto tech" (docs/index.html#animacao-catalogo,
@@ -75,6 +75,21 @@ export const techStageEntryV2 = defineEntry({
   description: 'Palco preto com legenda progressiva no topo, mockups de dispositivo rotulados (chips em JetBrains Mono) ou tabela de specs, nota de fonte e mascote.',
 });
 
+/**
+ * `tech-stage.scene` v3: v2 with the caption of `text.caption` v5 (cut by sense, blocks of the author), and the crown and
+ * the antenna of the mascot in a declared color instead of a fixed yellow.
+ */
+export const techStageEntryV3 = defineEntry({
+  ...techStageEntryV2,
+  version: 3,
+  props: {
+    ...techStageEntryV2.props,
+    caption: { ...techStageEntry.props.caption, fields: { ...techStageEntry.props.caption.fields, ...CAPTION_FIELDS_V5 } },
+    table: { ...techStageEntry.props.table, fields: SPEC_TABLE_FIELDS_V2 },
+    mascotAlertColor: MASCOT_ALERT_FIELD,
+  },
+});
+
 export interface TechStageCaption extends CaptionFieldProps {
   mode: 'progressive' | 'none';
 }
@@ -97,6 +112,8 @@ export interface TechStageProps {
   mascot: boolean;
   mascotPoses?: MascotPoseChange[];
   mascotCorner: MascotCorner;
+  /** From v3 on. */
+  mascotAlertColor?: string;
   background: string;
   accent: string;
 }

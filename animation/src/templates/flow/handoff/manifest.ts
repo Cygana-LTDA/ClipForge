@@ -1,6 +1,6 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
-import { captionField, type TemplateCaption } from '../../shared/fields.ts';
+import { captionField, captionFieldV5, type TemplateCaption } from '../../shared/fields.ts';
 import { FLOW_ICON_NAMES } from './icons.ts';
 
 /**
@@ -222,6 +222,13 @@ export const handoffEntry = defineEntry({
     backdrop: { type: 'asset', required: false, kinds: ['image'], label: 'Imagem de fundo', description: 'Fundo estático da marca (grade e brilho), em cover. Sem ela, a cor de `background`.' },
     background: { type: 'color', required: false, default: 'bg', label: 'Fundo' },
   },
+});
+
+/** `flow.handoff` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The frames of v1 do not move. */
+export const handoffEntryV2 = defineEntry({
+  ...handoffEntry,
+  version: 2,
+  props: { ...handoffEntry.props, caption: captionFieldV5(['pill', 'punch'], 'pill') },
 });
 
 export interface HandoffNode {

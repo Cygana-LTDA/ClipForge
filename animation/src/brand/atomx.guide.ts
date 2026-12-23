@@ -23,8 +23,8 @@ export const atomxGuide: BrandGuideSource = {
     { token: 'spring', use: 'Mola sem passar do ponto, para um nó que acende.' },
   ],
   templates: [
-    { id: 'tech-stage.scene', versions: [2], use: 'Explicação técnica narrada de rede, com mockup e tabela de specs.' },
-    { id: 'dev-board.scene', use: 'Diagrama de rede que se constrói passo a passo.' },
+    { id: 'tech-stage.scene', versions: [3], use: 'Explicação técnica narrada de rede, com mockup e tabela de specs.' },
+    { id: 'dev-board.scene', versions: [2], use: 'Diagrama de rede que se constrói passo a passo.' },
   ],
   sources: familySources('atomx'),
 };

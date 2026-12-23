@@ -31,6 +31,12 @@ export const SPEC_TABLE_FIELDS = {
   highlightAt: { type: 'integer', required: false, default: 30, min: 0, max: 5400, label: 'Quadro do destaque' },
 } satisfies Record<string, PropSchema>;
 
+/** Of the versions whose crown has a color of its own. */
+export const SPEC_TABLE_FIELDS_V2 = {
+  ...SPEC_TABLE_FIELDS,
+  crownColor: { type: 'color', required: false, default: 'fg', label: 'Cor da coroa' },
+} satisfies Record<string, PropSchema>;
+
 /**
  * `ui.spec-table` v1 (SpecTableHighlight + WinnerBadge): spec table whose
  * rows come in one by one, then one column lights up in the accent color and
@@ -53,6 +59,13 @@ export const specTableEntry = defineEntry({
   },
 });
 
+/** `ui.spec-table` v2: v1 with the color of the crown as a prop; the yellow of v1 is now a choice of the document. */
+export const specTableEntryV2 = defineEntry({
+  ...specTableEntry,
+  version: 2,
+  props: { ...specTableEntry.props, crownColor: SPEC_TABLE_FIELDS_V2.crownColor },
+});
+
 export interface SpecRow {
   label: string;
   values: string[];
@@ -64,6 +77,8 @@ export interface SpecTableFieldProps {
   highlight?: number;
   winner: boolean;
   highlightAt: number;
+  /** From v2 on. */
+  crownColor?: string;
 }
 
 export interface SpecTableProps extends SpecTableFieldProps {

@@ -40,11 +40,14 @@ function Mouth({ pose }: { pose: MascotPose }) {
   }
 }
 
-export function MascotView({ pose, blink, color, size }: { pose: MascotPose; blink: boolean; color: string; size: number }) {
+/** Antenna of ui.reaction-mascot v1 and of tech-stage.scene v1 and v2 in the poses that call attention. */
+export const MASCOT_ALERT_V1 = '#FFD60A';
+
+export function MascotView({ pose, blink, color, alert, size }: { pose: MascotPose; blink: boolean; color: string; alert: string; size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
       <line x1={50} y1={20} x2={50} y2={8} stroke={color} strokeWidth={4} strokeLinecap="round" />
-      <circle cx={50} cy={7} r={5} fill={pose === 'wow' || pose === 'surprised' ? '#FFD60A' : color} />
+      <circle cx={50} cy={7} r={5} fill={pose === 'wow' || pose === 'surprised' ? alert : color} />
       <rect x={10} y={20} width={80} height={72} rx={22} fill={color} />
       <rect x={18} y={30} width={64} height={52} rx={16} fill="#101010" />
       <Eyes pose={pose} blink={blink} />

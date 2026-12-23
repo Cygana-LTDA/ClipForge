@@ -184,7 +184,7 @@ function renderStep(step: DevBoardStep, index: number, local: number, { resolve,
 }
 
 /** dev-board.scene v1 ("Lousa dev"). */
-export function DevBoard({ props }: { props: DevBoardProps }) {
+export function DevBoard({ props, captionVersion = 1 }: { props: DevBoardProps; captionVersion?: number }) {
   const frame = useFrame();
   const scene = useScene();
   const words = useNarrationWords();
@@ -269,7 +269,12 @@ export function DevBoard({ props }: { props: DevBoardProps }) {
       )}
       {/* Every frame is fully re-rastered, so a frame that only changes HTML (typed text, hover) is also independent of the frame drawn before it. */}
       <FullFrameGuard />
-      {props.caption.mode !== 'none' && <ContainerCaption mode={props.caption.mode} props={props.caption} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} />}
+      {props.caption.mode !== 'none' && <ContainerCaption mode={props.caption.mode} props={props.caption} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} version={captionVersion} />}
     </div>
   );
+}
+
+/** dev-board.scene v2: the caption follows text.caption v5. */
+export function DevBoardV2({ props }: { props: DevBoardProps }) {
+  return <DevBoard props={props} captionVersion={5} />;
 }

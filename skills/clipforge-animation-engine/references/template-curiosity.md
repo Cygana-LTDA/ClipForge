@@ -1,9 +1,12 @@
-# Template "Curiosidade pt-BR" (`curiosity.scene` v1)
+# Template "Curiosidade pt-BR" (`curiosity.scene` v2)
 
 Quinta peça (`docs/index.html#animacao-catalogo`, template 5; referências
 desmontandoomundo e explicando3d). Código em `animation/src/templates/curiosity/`.
 Personagens 3D estão fora do escopo: o visual é a imagem com Ken Burns (ou o
 vídeo) mais anotações.
+
+Documento novo usa a v2: título, selo, chips e CTA nas cores da marca (`accent` e `titleBand.textColor`) e legenda da
+`text.caption` v5. A v1, em amarelo com preto, continua para as revisões que já a usam.
 
 ## O quadro
 
@@ -14,7 +17,7 @@ vídeo) mais anotações.
 | Rótulos | onde você apontar | `chip` (ponto + texto em pill) ou `leader` (ponto, linha-guia, texto) |
 | Selo de acelerado | (740, 520) | `label.speed-badge` |
 | Faixa de título | centro em y 230 (~12%) | `text.title-band` |
-| Legenda `punch` | centro em y 1380 (~72%) | `text.caption`, palavra-chave em amarelo |
+| Legenda `punch` | centro em y 1380 (~72%) | `text.caption` v5, palavra-chave em `accentHi` |
 | CTA "comenta X" | y 1150 | `ui.cta-end-card` |
 | @handle | y 1500 | `label.handle-watermark` |
 

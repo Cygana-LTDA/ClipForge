@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.myth-truth` v1 — Mito × Verdade (docs/index.html#animacao-catalogo): the
@@ -22,6 +22,16 @@ export const mythTruthEntry = defineEntry({
     stampAt: { type: 'integer', required: false, default: 45, min: 10, max: 900, label: 'Quadro do carimbo', description: 'Contado do início da cena.' },
     explanation: { type: 'text', required: false, maxChars: 72, maxLines: 3, label: 'Explicação', description: 'Entra 8 quadros depois do carimbo.' },
     ...STORY_COMMON_FIELDS,
+  },
+});
+
+/** `story.myth-truth` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The frames of v1 do not move. */
+export const mythTruthEntryV2 = defineEntry({
+  ...mythTruthEntry,
+  version: 2,
+  props: {
+    ...mythTruthEntry.props,
+    caption: STORY_COMMON_FIELDS_V2.caption,
   },
 });
 

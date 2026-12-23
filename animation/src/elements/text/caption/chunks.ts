@@ -35,16 +35,31 @@
  *    screen and its words would never be shown; such chunks are merged
  *    regardless of the limits, so every word of the window is drawn.
  *
+ * 6. From text.caption v5 on the author may fix a block (`blocks`): it holds exactly those words, over any limit and
+ *    without the merge of rule 3. Rule 5 still applies: a block with no frame of its own would drop its words.
+ *
  * Changing any constant or rule changes the frames of existing revisions:
  * bump the caption version (text.caption and the templates that embed it).
  */
 
 import type { ResolvedWord } from '../../../composition/types.ts';
 import { CAPTION_WIDTH, PUNCH_EM_PER_CHAR, PUNCH_MIN_SIZE } from './layout.ts';
-import { senseBlocks } from './sense.ts';
+import { senseBlocks, type SenseWords } from './sense.ts';
 
 export const CAPTION_MODES = ['punch', 'progressive', 'pill', 'minimal'] as const;
 export type CaptionMode = (typeof CAPTION_MODES)[number];
+
+/** A block chosen by the author (text.caption v5): `words` words from the word `from` of the transcript. */
+export interface CaptionBlock {
+  from: number;
+  words: number;
+}
+
+/** How the words of a clause are cut: false fills the block word by word, else by sense with the word lists of that version. */
+export type CaptionSense = false | SenseWords;
+
+/** The cut of each version of `text.caption`; a template that embeds a caption follows one of them. */
+export const captionSense = (version: number): CaptionSense => (version >= 5 ? 'v5' : version >= 3 ? 'v3' : false);
 
 export interface ChunkRules {
   /** Words per chunk before a forced break. */
@@ -62,7 +77,9 @@ export interface ChunkRules {
   /** Blank gaps shorter than this between two chunks are filled by the earlier chunk. */
   minGapFrames: number;
   /** Blocks that close a thought (sense.ts, `text.caption` v3) instead of filled word by word: replaces rule 2 but for the punctuation. */
-  sense: boolean;
+  sense: CaptionSense;
+  /** Blocks the author fixed: exactly these words, whatever the limits; the words around them follow the rules. */
+  blocks: readonly CaptionBlock[];
   /** Characters of the longest block, for the grouping by sense: what the mode can draw at a readable size. */
   maxChars: number;
 }
@@ -80,7 +97,7 @@ export const MODE_MAX_WORDS: Record<CaptionMode, number> = { punch: 1, progressi
 /** Merge allowance: punch may pair two very short words so no change is faster than 0.3 s. */
 const MODE_MERGE_LIMIT: Record<CaptionMode, number> = { punch: 2, progressive: 4, pill: 5, minimal: 2 };
 
-export function chunkRules(mode: CaptionMode, maxWords?: number, sense = false): ChunkRules {
+export function chunkRules(mode: CaptionMode, maxWords?: number, sense: CaptionSense = false): ChunkRules {
   const max = maxWords ?? MODE_MAX_WORDS[mode];
   return {
     maxWords: max,
@@ -91,6 +108,7 @@ export function chunkRules(mode: CaptionMode, maxWords?: number, sense = false):
     holdFrames: CAPTION_HOLD_FRAMES,
     minGapFrames: CAPTION_MIN_GAP_FRAMES,
     sense,
+    blocks: [],
     maxChars: mode === 'punch' ? Math.floor(CAPTION_WIDTH / (PUNCH_MIN_SIZE * PUNCH_EM_PER_CHAR)) : TWO_LINES_CHARS,
   };
 }
@@ -102,11 +120,13 @@ const TWO_LINES_CHARS = 40;
 export const BRAND_MAX_WORDS = { phrase: 4, window: 5, tone: 3 } as const;
 
 /** The rules of a `text.caption` layer or of the caption of a template, for the components and for the lint. */
-export function captionRules(caption: { mode: CaptionMode | 'phrase' | 'window'; tone?: string; maxWords?: number }, sense = false): ChunkRules {
-  const { mode, tone, maxWords } = caption;
+export function captionRules(caption: { mode: CaptionMode | 'phrase' | 'window'; tone?: string; maxWords?: number; blocks?: readonly CaptionBlock[] }, sense: CaptionSense = false): ChunkRules {
+  const { mode, tone, maxWords, blocks = [] } = caption;
   const brand = mode === 'phrase' || mode === 'window' ? BRAND_MAX_WORDS[mode] : mode === 'pill' && tone ? BRAND_MAX_WORDS.tone : null;
   // The rules of punch are the plain ones: a merge never goes over the word limit.
-  return brand === null ? chunkRules(mode as CaptionMode, maxWords, sense) : { ...chunkRules('punch', maxWords ?? brand, sense), maxChars: TWO_LINES_CHARS };
+  return brand === null
+    ? { ...chunkRules(mode as CaptionMode, maxWords, sense), blocks }
+    : { ...chunkRules('punch', maxWords ?? brand, sense), blocks, maxChars: TWO_LINES_CHARS };
 }
 
 /** Clause punctuation at the end of a word (after closing quotes/brackets). */
@@ -139,15 +159,36 @@ export interface CaptionChunk {
   showUntil: number;
 }
 
-/** Grouping (rule 2): greedy, or by sense. */
+/** The fixed block a word is in; of two that overlap, the one that starts later. */
+function fixedBlock(word: ResolvedWord, { blocks }: ChunkRules): CaptionBlock | undefined {
+  let found: CaptionBlock | undefined;
+  for (const block of blocks) {
+    if (block.from <= word.index && word.index < block.from + block.words && (!found || block.from > found.from)) found = block;
+  }
+  return found;
+}
+
+/** Grouping (rule 2): the blocks of the author as they are, and the words between them by the rules. */
 export function groupWords(words: readonly ResolvedWord[], rules: ChunkRules): ResolvedWord[][] {
+  const stretches: { fixed: CaptionBlock | undefined; words: ResolvedWord[] }[] = [];
+  for (const word of words) {
+    const fixed = fixedBlock(word, rules);
+    const last = stretches.at(-1);
+    if (last && last.fixed === fixed) last.words.push(word);
+    else stretches.push({ fixed, words: [word] });
+  }
+  return stretches.flatMap((stretch) => (stretch.fixed ? [stretch.words] : ruledGroups(stretch.words, rules)));
+}
+
+/** Greedy, or by sense. */
+function ruledGroups(words: readonly ResolvedWord[], rules: ChunkRules): ResolvedWord[][] {
   if (rules.sense) {
     const clauses: ResolvedWord[][] = [[]];
     for (const word of words) {
       clauses[clauses.length - 1].push(word);
       if (endsClause(word.text)) clauses.push([]);
     }
-    return clauses.flatMap((clause) => senseBlocks(clause, rules));
+    return clauses.flatMap((clause) => senseBlocks(clause, rules, rules.sense || undefined));
   }
   const groups: ResolvedWord[][] = [];
   let current: ResolvedWord[] = [];
@@ -178,7 +219,8 @@ export function mergeShortGroups(groups: ResolvedWord[][], rules: ChunkRules): R
     const group = out[i];
     const next = out[i + 1];
     const onScreen = next[0].startFrame - group[0].startFrame;
-    const mergeable = onScreen < rules.minFrames && !endsClause(group[group.length - 1].text) && group.length + next.length <= rules.mergeLimit;
+    const chosen = fixedBlock(group[0], rules) !== undefined || fixedBlock(next[0], rules) !== undefined;
+    const mergeable = !chosen && onScreen < rules.minFrames && !endsClause(group[group.length - 1].text) && group.length + next.length <= rules.mergeLimit;
     if (mergeable) {
       out.splice(i, 2, [...group, ...next]);
       continue; // the merged group may still be short: look at it again

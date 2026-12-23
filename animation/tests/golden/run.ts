@@ -48,6 +48,9 @@
 //   meeting-table-team  examples/meeting-table-team-demo.json (the main character of Lotus Squad by its table)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
+//   caption-blocks examples/caption-blocks-demo.json (text.caption v5: blocks of the author, highlight in the brand color)
+//   brand-color    examples/brand-color-demo.json (title band, badge, CTA, spec table and mascot v2: no yellow by default)
+//   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -160,6 +163,13 @@ const SUITES: Record<string, Suite> = {
   'meeting-table-team': { frames: [0, 20, 80, 134, 215, 263], hashes: 'meeting-table-team.hashes.json', doc: 'meeting-table-team-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
+  'caption-blocks': { frames: [5, 14, 25, 55, 65, 125, 145, 170], hashes: 'caption-blocks.hashes.json', doc: 'caption-blocks-demo.json' },
+  'brand-color': { frames: [0, 12, 25, 80], hashes: 'brand-color.hashes.json', doc: 'brand-color-demo.json' },
+  'curiosity-v2': { frames: [14, 60, 150, 240, 300], hashes: 'curiosity-v2.hashes.json', doc: 'curiosity-demo.json', templateVersion: 2 },
+  'keyword-pill-v2': { frames: [14, 150, 230], hashes: 'keyword-pill-v2.hashes.json', doc: 'keyword-pill-demo.json', templateVersion: 2 },
+  'story-v2': { frames: [100, 600], hashes: 'story-v2.hashes.json', doc: 'narrative-demo.json', templateVersion: 2 },
+  'tech-stage-v3': { frames: [44, 130, 191, 260], hashes: 'tech-stage-v3.hashes.json', doc: 'tech-stage-demo.json', templateVersion: 3 },
+  'dev-board-v2': { frames: [40, 160], hashes: 'dev-board-v2.hashes.json', doc: 'dev-board-demo.json', templateVersion: 2 },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

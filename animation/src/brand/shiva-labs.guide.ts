@@ -22,8 +22,8 @@ export const shivaLabsGuide: BrandGuideSource = {
     { token: 'spring', use: 'Mola firme, quase sem passar do ponto, para uma peça que volta ao lugar.' },
   ],
   templates: [
-    { id: 'keyword-pill.scene', use: 'Gancho sobre B-roll real da bancada, com pílula na palavra-chave.' },
-    { id: 'tech-stage.scene', versions: [2], use: 'Explicação narrada de uma peça, com tabela de specs.' },
+    { id: 'keyword-pill.scene', versions: [2], use: 'Gancho sobre B-roll real da bancada, com pílula na palavra-chave.' },
+    { id: 'tech-stage.scene', versions: [3], use: 'Explicação narrada de uma peça, com tabela de specs.' },
   ],
   sources: familySources('shiva-labs'),
 };

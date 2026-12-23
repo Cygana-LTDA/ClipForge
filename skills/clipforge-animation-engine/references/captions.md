@@ -12,8 +12,7 @@ Conteúdo:
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
-(`text.caption`, numa cena `layers`; **peça nova usa a v3**, ou a v4 quando a legenda se
-alinha ao título de um anúncio) e embutido nos templates (o
+(`text.caption`, numa cena `layers`; **peça nova usa a v5**) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.
 
@@ -34,10 +33,10 @@ alinha ao título de um anúncio) e embutido nos templates (o
 
 | Modo | Visual | Palavras por troca | Posição padrão (centro do bloco) |
 |---|---|---|---|
-| `punch` | 1 palavra branca heavy (900) com contorno preto duro e sombra; palavra-chave amarela (`#FFD60A`); caixa alta; entra com pop | 1 (2 quando as duas são curtas demais) | y 1220 |
+| `punch` | 1 palavra branca heavy (900) com contorno preto duro e sombra; palavra-chave em `accentHi` (até a v4, amarela); caixa alta; entra com pop | 1 (2 quando as duas são curtas demais) | y 1220 |
 | `progressive` | 1–4 palavras bold (800) no topo; as já ditas em branco, as por dizer em cinza (`upcomingColor`, `#707070`); a palavra-chave ganha SelectionBox na cor `accent` quando é dita | até 4 | y 370 |
 | `pill` | 2–5 palavras bold brancas; a palavra-chave ganha um pill (`accent`) com pop quando é dita | até 5 | y 1220 |
-| `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave amarela | até 2 | y 1250 |
+| `minimal` | 1–2 palavras finas (300), minúsculas, sem caixa e sem sombra; palavra-chave em `accentHi` (até a v4, amarela) | até 2 | y 1250 |
 
 ### Da v2 em diante: `phrase`, `window` e a pílula por fase
 
@@ -83,6 +82,7 @@ recuos de 200 px dos dois lados (margem conservadora direita espelhada).
 | `color` | cor | `fg` | Texto. |
 | `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill; `progressive`: cor da SelectionBox. |
 | `upcomingColor` | cor | `#707070` | Palavras por dizer no `progressive` (3,9:1 sobre o preto, acima do mínimo de texto grande). |
+| `blocks` | lista de `{ from, words }` (até 64; `words` 1–8) | — | Só na v5 e nos templates que a seguem: blocos com exatamente essas palavras. |
 | `size` | inteiro 24–160 | do modo | Tamanho da fonte; no `punch` é o máximo (a palavra encolhe para caber, até 56 px). |
 
 ### Palavras-chave por índice
@@ -125,6 +125,23 @@ PNG do quadro.
    não teria nenhum quadro na tela e as palavras dele sumiriam. Fixture
    compartilhada: `animation/fixtures/transcripts/narration-zero-length.*`.
 
+### Quebra escolhida por trecho, inglês e cor da marca (v5)
+
+A quebra automática pode passar de `maxWords` para não deixar uma palavra curta solta: pedir 2 ainda dá «ter uma
+cópia». Quando um trecho precisa de outro corte, escolha-o em `blocks`:
+
+```json
+{ "mode": "pill", "tone": "problem", "maxWords": 2, "blocks": [{ "from": 0, "words": 2 }, { "from": 2, "words": 1 }] }
+```
+
+Cada item é um bloco com exatamente `words` palavras a partir do índice `from`, sem limite de tempo nem junção com o
+vizinho; o resto da fala segue a quebra automática. De dois itens que se cruzam vale o que começa depois. O bloco curto
+demais para ler e o comprido demais para a linha são escolha do autor: olhe o quadro e o `lint:example`.
+
+A v5 também separa o inglês por sujeito, auxiliar e verbo («so you can sleep» em vez de «night so you | can sleep»); o
+pt-BR sai como na v3. O destaque sem `keywordColor` é a cor da marca. Sobre B-roll claro ou quente, `accentHi` pode ficar
+sem contraste: aumente `broll.dim` ou declare `keywordColor`. Exemplo: `animation/examples/caption-blocks-demo.json`.
+
 ### Alinhada ao título (v4)
 
 A v4 é a v3 com `align`. Com `left`, em `phrase` e na pílula com fase, cada bloco começa na borda esquerda da faixa de
@@ -144,7 +161,8 @@ mais barato:
 - evita palavra sozinha e bloco com menos de 0,5 s na tela.
 
 As listas de palavras são uma só para pt-BR e inglês. A v1 e a v2 não mudaram: para usar a regra nova num
-documento que já existe, troque a versão do elemento e confira os quadros. A legenda embutida nos templates segue a regra 2.
+documento que já existe, troque a versão do elemento e confira os quadros. A legenda
+embutida segue a v5 na versão mais nova de cada template (`tech-stage.scene` v3 e v2 dos outros) e a regra 2 nas anteriores.
 
 O resultado é uma troca a cada 0,3–1 s (§7), salvo uma palavra sozinha mais
 longa que isso e os blocos da v3, que chegam a 1,5 s. Pontuação de borda (`, . ; : …`) some do texto desenhado;

@@ -13,7 +13,7 @@ import { useColor, useFontFamily } from '../../runtime/environment.tsx';
 import { FrameProvider, useFrameInfo } from '../../runtime/frame-context.tsx';
 import { joinPointer } from '../../runtime/text-marks.ts';
 import { Backdrop, TemplateCaptionView } from '../shared/Backdrop.tsx';
-import { CHIP_DOT_COLOR, LABEL_SIZE, ctaStart } from './layout.ts';
+import { ACCENT_V1, LABEL_SIZE, ctaStart } from './layout.ts';
 import type { CuriosityLabel, CuriosityProps } from './manifest.ts';
 
 /** Re-bases the frame of the children on `at` (the annotation's own entrance frame); nothing is drawn before it. */
@@ -28,10 +28,10 @@ function At({ at, children }: { at: number; children: (local: number) => ReactNo
   );
 }
 
-function LabelView({ label, index }: { label: CuriosityLabel; index: number }) {
+function LabelView({ label, index, accent }: { label: CuriosityLabel; index: number; accent: string }) {
   const fg = useColor('fg');
   const chipBackground = useColor('#1C1C1C');
-  const dot = useColor(CHIP_DOT_COLOR);
+  const dot = useColor(accent);
   const family = useFontFamily('display');
   // Chips follow label.chip v2 (JetBrains Mono, F5 decision of 14/12/2026); leader labels keep the display font.
   const chipFamily = useFontFamily(CHIP_FACE_V2.font);
@@ -67,9 +67,9 @@ function LabelView({ label, index }: { label: CuriosityLabel; index: number }) {
   );
 }
 
-function TitleBandPart({ band }: { band: NonNullable<CuriosityProps['titleBand']> }) {
+function TitleBandPart({ band, color }: { band: NonNullable<CuriosityProps['titleBand']>; color: string }) {
   const family = useFontFamily('display');
-  const yellow = useColor('#FFD60A');
+  const textColor = useColor(band.textColor ?? color);
   const black = useColor('#000000');
   // At frame 0 the band is already there (the hook rule wants content on the first frame); later bands slide in.
   return (
@@ -83,7 +83,7 @@ function TitleBandPart({ band }: { band: NonNullable<CuriosityProps['titleBand']
             height={190}
             background={black}
             bandOpacity={1}
-            textColor={yellow}
+            textColor={textColor}
             fontFamily={family}
             opacity={entrance.opacity}
             dy={entrance.dy}
@@ -96,10 +96,13 @@ function TitleBandPart({ band }: { band: NonNullable<CuriosityProps['titleBand']
 }
 
 /** curiosity.scene v1. */
-export function Curiosity({ props }: { props: CuriosityProps }) {
+export function Curiosity({ props, captionVersion = 1 }: { props: CuriosityProps; captionVersion?: number }) {
   const { durationInFrames } = useFrameInfo();
   const family = useFontFamily('display');
   const watermarkColor = useColor('fg');
+  const accent = props.accent ?? ACCENT_V1;
+  // Black over the yellow of v1; over a brand color, the badge and the card choose by contrast.
+  const onAccent = props.accent === undefined ? '#000000' : undefined;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Backdrop broll={props.broll} background={props.background} />
@@ -108,17 +111,17 @@ export function Curiosity({ props }: { props: CuriosityProps }) {
           {(local) => <ArrowViewWithColor arrow={arrow} frame={local} />}
         </At>
       ))}
-      {props.labels?.map((label, i) => <LabelView key={`l${i}`} label={label} index={i} />)}
+      {props.labels?.map((label, i) => <LabelView key={`l${i}`} label={label} index={i} accent={accent} />)}
       {props.speedBadge && (
         <At at={props.speedBadge.at}>
-          {() => <SpeedBadge props={{ text: props.speedBadge!.text, x: props.speedBadge!.x, y: props.speedBadge!.y, size: 64, background: '#FFD60A', textColor: '#000000', pop: true }} />}
+          {() => <SpeedBadge props={{ text: props.speedBadge!.text, x: props.speedBadge!.x, y: props.speedBadge!.y, size: 64, background: accent, textColor: onAccent, pop: true }} />}
         </At>
       )}
-      {props.titleBand && <TitleBandPart band={props.titleBand} />}
-      <TemplateCaptionView caption={props.caption} />
+      {props.titleBand && <TitleBandPart band={props.titleBand} color={props.accent === undefined ? ACCENT_V1 : 'accentHi'} />}
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
       {props.cta && (
         <At at={ctaStart(props.cta.at, durationInFrames)}>
-          {() => <CtaEndCard props={{ word: props.cta!.word, prefix: props.cta!.prefix, x: 540, y: props.cta!.y, size: 72, background: '#FFD60A', textColor: '#000000' }} />}
+          {() => <CtaEndCard props={{ word: props.cta!.word, prefix: props.cta!.prefix, x: 540, y: props.cta!.y, size: 72, background: accent, textColor: onAccent }} />}
         </At>
       )}
       {props.handle !== undefined && (
@@ -131,4 +134,9 @@ export function Curiosity({ props }: { props: CuriosityProps }) {
 /** The arrow color is a prop of the list item; it resolves here (a hook cannot run inside the `map`). */
 function ArrowViewWithColor({ arrow, frame }: { arrow: NonNullable<CuriosityProps['arrows']>[number]; frame: number }) {
   return <ArrowView x1={arrow.x1} y1={arrow.y1} x2={arrow.x2} y2={arrow.y2} color={useColor(arrow.color)} thickness={16} drawFrames={10} frame={frame} />;
+}
+
+/** curiosity.scene v2: the caption follows text.caption v5. */
+export function CuriosityV2({ props }: { props: CuriosityProps }) {
+  return <Curiosity props={props} captionVersion={5} />;
 }

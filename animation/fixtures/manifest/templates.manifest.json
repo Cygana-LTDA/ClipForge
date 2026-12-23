@@ -91,8 +91,82 @@
       }
     },
     {
+      "id": "story.hook-reveal",
+      "version": 2,
+      "name": "Gancho → Revelação (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 1800
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "hook": {
+          "type": "text",
+          "required": true,
+          "maxChars": 48,
+          "maxLines": 3
+        },
+        "revealAt": {
+          "type": "integer",
+          "required": false,
+          "default": 60,
+          "min": 15,
+          "max": 900
+        }
+      }
+    },
+    {
       "id": "story.myth-truth",
       "version": 1,
+      "name": "Mito × Verdade (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 45,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "claim": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 4
+        },
+        "stampAt": {
+          "type": "integer",
+          "required": false,
+          "default": 45,
+          "min": 10,
+          "max": 900
+        }
+      }
+    },
+    {
+      "id": "story.myth-truth",
+      "version": 2,
       "name": "Mito × Verdade (fixture)",
       "description": "Só as props que a regra de quadro da cena lê.",
       "category": "test",
@@ -244,8 +318,173 @@
       }
     },
     {
+      "id": "curiosity.scene",
+      "version": 2,
+      "name": "Curiosidade (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 1800
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "titleBand": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "text": {
+              "type": "text",
+              "required": true,
+              "maxChars": 48,
+              "maxLines": 2
+            },
+            "at": {
+              "type": "integer",
+              "required": false,
+              "default": 0,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        },
+        "labels": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 4,
+          "of": {
+            "type": "object",
+            "fields": {
+              "text": {
+                "type": "text",
+                "required": true,
+                "maxChars": 24,
+                "maxLines": 1
+              },
+              "at": {
+                "type": "integer",
+                "required": false,
+                "default": 0,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        },
+        "arrows": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 4,
+          "of": {
+            "type": "object",
+            "fields": {
+              "at": {
+                "type": "integer",
+                "required": false,
+                "default": 0,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        },
+        "speedBadge": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "at": {
+              "type": "integer",
+              "required": false,
+              "default": 0,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        },
+        "cta": {
+          "type": "object",
+          "required": false,
+          "fields": {
+            "word": {
+              "type": "text",
+              "required": true,
+              "maxChars": 16,
+              "maxLines": 1
+            },
+            "at": {
+              "type": "integer",
+              "required": false,
+              "min": 0,
+              "max": 5400
+            }
+          }
+        }
+      }
+    },
+    {
       "id": "dev-board.scene",
       "version": 1,
+      "name": "Lousa dev (fixture)",
+      "description": "Só as props que a regra de quadro da cena lê.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 30,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "steps": {
+          "type": "list",
+          "required": false,
+          "min": 1,
+          "max": 40,
+          "of": {
+            "type": "object",
+            "fields": {
+              "kind": {
+                "type": "enum",
+                "required": true,
+                "values": [
+                  "icon",
+                  "text"
+                ]
+              },
+              "from": {
+                "type": "integer",
+                "required": false,
+                "min": 0,
+                "max": 5400
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dev-board.scene",
+      "version": 2,
       "name": "Lousa dev (fixture)",
       "description": "Só as props que a regra de quadro da cena lê.",
       "category": "test",

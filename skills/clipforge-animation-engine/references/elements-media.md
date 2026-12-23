@@ -62,11 +62,14 @@ com `runtime.render_failed`, nunca desenha vazio.
 
 | Elemento | Props principais | Comportamento |
 |---|---|---|
-| `text.title-band` | `text` (até 48, 2 linhas, caixa alta), `y` (230 ≈ 12%), `height` (190), `background` (`#000000`), `opacity` (%), `textColor` (`#FFD60A`), `enterFrames` (8; 0 = presente no quadro 0) | Faixa escura no topo com texto amarelo; desce e aparece na entrada. A caixa do texto tem 760 px (margens simétricas de 160). |
-| `label.speed-badge` | `text` (`2×`), `x` (740), `y` (520), `size` (64), `background`, `textColor`, `pop` | Selo com três chevrons que pulsam a cada 18 quadros; entra em mola. |
-| `ui.cta-end-card` | `word` (até 16), `prefix` (`Comenta`), `x`, `y` (1150), `size` (72), `background`, `textColor` | Card "COMENTA X" com a mãozinha apontando para baixo. **A mão é um SVG próprio**: nenhum emoji, porque a fonte de emoji vem do sistema e muda por máquina. Entra em mola; a mão balança. |
+| `text.title-band` v2 | `text` (até 48, 2 linhas, caixa alta), `y` (230 ≈ 12%), `height` (190), `background` (`#000000`), `opacity` (%), `textColor` (**obrigatória**; a v1 usa `#FFD60A`), `enterFrames` (8; 0 = presente no quadro 0) | Faixa escura no topo; desce e aparece na entrada. A caixa do texto tem 760 px (margens simétricas de 160). |
+| `label.speed-badge` v2 | `text` (`2×`), `x` (740), `y` (520), `size` (64), `background` (`accent`), `textColor` (sem valor, branco ou preto pelo contraste), `pop` | Selo com três chevrons que pulsam a cada 18 quadros; entra em mola. |
+| `ui.cta-end-card` v2 | `word` (até 16), `prefix` (`Comenta`), `x`, `y` (1150), `size` (72), `background` (`accent`), `textColor` (como no selo) | Card "COMENTA X" com a mãozinha apontando para baixo. **A mão é um SVG próprio**: nenhum emoji, porque a fonte de emoji vem do sistema e muda por máquina. Entra em mola; a mão balança. |
 | `label.handle-watermark` | `handle` (com o `@`), `x`, `y` (1500), `align`, `size` (30), `opacity` (65), `color` | Marca d'água fixa, papel `decorative` do lint. |
 | `diagram.arrow` | `x1`, `y1` (cauda), `x2`, `y2` (ponta), `color` (`#FF2E2E`), `thickness` (16), `drawFrames` (10) | Seta reta grossa que se desenha da cauda e faz a ponta "pipocar". É a seta reta de anotação; a seta curva da lousa dev é outro elemento (`diagram.curved-arrow`). |
+
+A v1 dos três primeiros nasce em amarelo `#FFD60A` com preto e continua para os documentos que já a usam. Numa peça nova,
+essa cor é uma escolha escrita no documento, nunca o que sobra quando ninguém escolhe.
 
 Regras que valem para todos: sem relógio, sem aleatoriedade, sem CSS livre. **Não use
 `text-shadow` em texto translúcido nem `opacity` de grupo sobre texto com sombra**:

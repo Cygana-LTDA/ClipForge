@@ -29,6 +29,17 @@ export const ctaEndCardEntry = defineEntry({
   },
 });
 
+/** `ui.cta-end-card` v2: v1 in the color of the brand, with the text chosen by contrast; yellow with black is no longer a default. */
+export const ctaEndCardEntryV2 = defineEntry({
+  ...ctaEndCardEntry,
+  version: 2,
+  props: {
+    ...ctaEndCardEntry.props,
+    background: { type: 'color', required: false, default: 'accent', label: 'Fundo do card' },
+    textColor: { type: 'color', required: false, label: 'Cor do texto e da mão', description: 'Sem valor, branco ou preto, o que contrastar mais com o fundo.' },
+  },
+});
+
 export interface CtaEndCardProps {
   word: string;
   prefix: string;
@@ -36,5 +47,6 @@ export interface CtaEndCardProps {
   y: number;
   size: number;
   background: string;
-  textColor: string;
+  /** Always there in v1. */
+  textColor?: string;
 }

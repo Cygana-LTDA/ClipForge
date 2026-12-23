@@ -1,4 +1,4 @@
-# Template "Palco preto tech" (`tech-stage.scene` v1 e v2) e os elementos tech
+# Template "Palco preto tech" (`tech-stage.scene` v1 a v3) e os elementos tech
 
 Conteúdo:
 
@@ -10,8 +10,10 @@ Conteúdo:
 - [Elementos avulsos](#elementos-avulsos)
 
 `tech-stage.scene` v2 (F5) é a v1 com os rótulos `chip` em JetBrains Mono
-(`label.chip` v2); props e regra de duração iguais. Use a v2 em documentos
-novos; a v1 continua para as revisões que já a usam, com os mesmos quadros.
+(`label.chip` v2); props e regra de duração iguais. A v3 é a
+v2 com a legenda da `text.caption` v5 (blocos por sentido, `caption.blocks`) e com `table.crownColor` e
+`mascotAlertColor` (padrão `fg`) no lugar do amarelo fixo da coroa e da antena. Use a v3 em documentos novos;
+as outras continuam para as revisões que já as usam, com os mesmos quadros.
 
 Segunda peça do motor (`docs/index.html#animacao-catalogo`, template 2; referências
 speedy_devv). Código em `animation/src/templates/tech-stage/` e nos elementos
@@ -108,7 +110,7 @@ muda.
 | `label.chip` | `text` (até 24), `x`, `y`, `align` (`left`/`center`/`right`), `size` (30), `dotColor`, `background` (`#1C1C1C`), `textColor`, `enterFrames` (6) | Ponto + texto em caixa alta num pill escuro. v1: Exo 2 espaçada; v2 (F5): JetBrains Mono. Mesmas props. |
 | `label.leader-line` | `text` (até 24), `anchorX`/`anchorY` (ponto rotulado), `labelX`/`labelY` (fim da linha), `size` (28), `color`, `textColor`, `drawFrames` (10) | Ponto, linha de 3 px que se desenha do ponto ao rótulo, texto além da linha (à direita, à esquerda, abaixo ou acima). |
 | `ui.device-mock` | `kind`, `x` (centro), `bottom` (base), `width`, `image`, `screenColor`, `screenText`, `frameColor`, `enterFrames` (12) | Moldura de celular ou notebook em CSS. |
-| `ui.reaction-mascot` | `poses`, `corner`, `size` (220), `color` (`accent`) | Robô que troca de pose por quadro, balança ±6 px e pisca a cada 3,4 s. |
-| `ui.spec-table` | `columns`, `rows`, `highlight`, `winner`, `highlightAt`, `top` (560), `accent` | Tabela de x 130 a 880, linhas em sequência, coluna destacada e coroa (WinnerBadge). |
+| `ui.reaction-mascot` v2 | `poses`, `corner`, `size` (220), `color` (`accent`), `alertColor` (`fg`; antena em `surprised` e `wow`) | Robô que troca de pose por quadro, balança ±6 px e pisca a cada 3,4 s. |
+| `ui.spec-table` v2 | `columns`, `rows`, `highlight`, `winner`, `highlightAt`, `top` (560), `accent`, `crownColor` (`fg`) | Tabela de x 130 a 880, linhas em sequência, coluna destacada e coroa (WinnerBadge). |
 
 Os quadros dos elementos são relativos ao início da camada.

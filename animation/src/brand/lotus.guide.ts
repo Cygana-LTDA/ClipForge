@@ -87,10 +87,11 @@ export const lotusGuide: BrandGuideSource = {
   templates: [
     {
       id: 'flow.handoff',
+      versions: [2],
       use: '«Empurra-empurra»: um caso (chamado, pedido, dado) passa de mão em mão entre partes que não conversam, o defeito aparece na ligação entre duas delas, alguém segue o fio e conserta, e as partes viram um time; fecha com o logotipo. Um palco só, com estado contínuo entre cortes.',
     },
-    { id: 'keyword-pill.scene', use: 'Gancho com pílula na palavra-chave sobre B-roll real do projeto (accent com texto branco), legenda em pílula.' },
-    { id: 'tech-stage.scene', versions: [2], use: 'Explicação técnica narrada de um produto ou serviço de um braço, com mockups e tabela de specs.' },
+    { id: 'keyword-pill.scene', versions: [2], use: 'Gancho com pílula na palavra-chave sobre B-roll real do projeto (accent com texto branco), legenda em pílula.' },
+    { id: 'tech-stage.scene', versions: [3], use: 'Explicação técnica narrada de um produto ou serviço de um braço, com mockups e tabela de specs.' },
   ],
   sources: [
     'animation/src/brand/lotus.ts',

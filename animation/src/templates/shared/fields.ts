@@ -5,7 +5,7 @@
  * manifest build imports it without a bundler.
  */
 
-import { CAPTION_FIELDS, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
+import { CAPTION_FIELDS, CAPTION_FIELDS_V5, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
 import { BROLL_FIELDS, type BrollFieldProps } from '../../elements/media/shared.ts';
 import type { PropSchema } from '../../manifest/types.ts';
 
@@ -22,7 +22,7 @@ export const BROLL_FIELD = {
 export const REFERENCE_CAPTION_Y = 1380;
 
 /** `caption` of a template: `modes` plus `none`, with the shared caption fields. `fallback` is the default mode. */
-export function captionField(modes: readonly string[], fallback: string): PropSchema {
+export function captionField(modes: readonly string[], fallback: string, shared: Record<string, PropSchema> = CAPTION_FIELDS): PropSchema {
   return {
     type: 'object',
     required: false,
@@ -31,10 +31,13 @@ export function captionField(modes: readonly string[], fallback: string): PropSc
     description: `Sem y, fica em ${REFERENCE_CAPTION_Y} px (~72%), como nas referências; esse valor passa da margem conservadora (aviso de lint, não bloqueia).`,
     fields: {
       mode: { type: 'enum', required: false, default: fallback, values: [...modes, 'none'], label: 'Modo' },
-      ...CAPTION_FIELDS,
+      ...shared,
     },
   };
 }
+
+/** The same, for a template version whose caption follows `text.caption` v5 (cut by sense, blocks of the author, brand highlight). */
+export const captionFieldV5 = (modes: readonly string[], fallback: string) => captionField(modes, fallback, CAPTION_FIELDS_V5);
 
 export interface TemplateCaption extends CaptionFieldProps {
   mode: 'punch' | 'pill' | 'none';

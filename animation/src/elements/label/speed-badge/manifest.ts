@@ -27,12 +27,24 @@ export const speedBadgeEntry = defineEntry({
   },
 });
 
+/** `label.speed-badge` v2: v1 in the color of the brand, with the text chosen by contrast; yellow with black is no longer a default. */
+export const speedBadgeEntryV2 = defineEntry({
+  ...speedBadgeEntry,
+  version: 2,
+  props: {
+    ...speedBadgeEntry.props,
+    background: { type: 'color', required: false, default: 'accent', label: 'Fundo' },
+    textColor: { type: 'color', required: false, label: 'Cor do texto e dos chevrons', description: 'Sem valor, branco ou preto, o que contrastar mais com o fundo.' },
+  },
+});
+
 export interface SpeedBadgeProps {
   text: string;
   x: number;
   y: number;
   size: number;
   background: string;
-  textColor: string;
+  /** Always there in v1. */
+  textColor?: string;
   pop: boolean;
 }

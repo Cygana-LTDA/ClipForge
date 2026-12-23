@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../catalog/define.ts';
-import { STORY_COMMON_FIELDS, type StoryCommonProps } from './shared.ts';
+import { STORY_COMMON_FIELDS, STORY_COMMON_FIELDS_V2, type StoryCommonProps } from './shared.ts';
 
 /**
  * `story.hook-reveal` v1 — Gancho → Revelação (docs/index.html#animacao-catalogo):
@@ -31,8 +31,23 @@ export const hookRevealEntry = defineEntry({
   },
 });
 
+/** `story.hook-reveal` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The keyword comes out in the brand color instead of yellow. The frames of v1 do not move. */
+export const hookRevealEntryV2 = defineEntry({
+  ...hookRevealEntry,
+  version: 2,
+  description: 'Uma frase-gancho que dá lugar à revelação com a palavra-chave destacada na cor da marca, sobre B-roll opcional.',
+  props: {
+    ...hookRevealEntry.props,
+    caption: STORY_COMMON_FIELDS_V2.caption,
+    reveal: { ...hookRevealEntry.props.reveal, description: 'Palavras-chave entre [[ ]] saem na cor de keywordColor.' },
+    keywordColor: { type: 'color', required: false, label: 'Cor da palavra-chave', description: 'Sem valor, accentHi, o destaque da marca sobre o escuro.' },
+  },
+});
+
 export interface HookRevealProps extends StoryCommonProps {
   hook: string;
   reveal: string;
   revealAt: number;
+  /** From v2 on; v1 is yellow. */
+  keywordColor?: string;
 }

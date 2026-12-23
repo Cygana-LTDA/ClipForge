@@ -49,7 +49,7 @@ export async function writeSheet(executablePath: string, cells: readonly SheetCe
       headless: 'shell',
       pipe: true,
       args: chromiumArgs({ gpuMode: 'software', beginFrame: false }),
-      defaultViewport: { width: WIDTH, height: 1920, deviceScaleFactor: 1 },
+      defaultViewport: { width: WIDTH, height: 200, deviceScaleFactor: 1 },
     });
     const tab = await browser.newPage();
     await tab.goto(pathToFileURL(page).href);

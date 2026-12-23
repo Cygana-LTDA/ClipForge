@@ -27,6 +27,14 @@ export const titleBandEntry = defineEntry({
   },
 });
 
+/** `text.title-band` v2: v1 with the color of the text always declared by the document. Same drawing. */
+export const titleBandEntryV2 = defineEntry({
+  ...titleBandEntry,
+  version: 2,
+  description: 'Faixa escura no topo com texto em caixa alta (~12% da altura), na cor que o documento declara.',
+  props: { ...titleBandEntry.props, textColor: { type: 'color', required: true, label: 'Cor do texto', description: 'Sobre a faixa escura, accentHi é o destaque da marca e fg o neutro.' } },
+});
+
 export interface TitleBandProps {
   text: string;
   y: number;

@@ -1,0 +1,38 @@
+{
+  "document": "scene-frame-beyond-scene-v2.json",
+  "context": "../../context/templates.context.json",
+  "note": "O mesmo documento na versão 2 dos modelos: a lista de props de quadro é por versão, e uma versão nova esquecida nela deixaria a cena perder o desfecho sem aviso.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/0/props/revealAt"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/1/props/stampAt"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/2/props/labels/1/at"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/2/props/cta/at"
+    },
+    {
+      "severity": "error",
+      "code": "template.frame_beyond_scene",
+      "path": "/scenes/3/props/steps/1/from"
+    },
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/4/props/revealAt"
+    }
+  ]
+}

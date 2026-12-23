@@ -1,7 +1,7 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { BrandSurface } from '../../../brand/types.ts';
-import { CAPTION_MODES, type CaptionCase, type CaptionMode } from './chunks.ts';
+import { CAPTION_MODES, type CaptionBlock, type CaptionCase, type CaptionMode } from './chunks.ts';
 
 /**
  * Caption props shared by `text.caption` and the templates that embed a
@@ -97,16 +97,13 @@ export const captionEntryV2 = defineEntry({
 
 export const CAPTION_ALIGNS = ['center', 'left'] as const;
 
-/** The first version whose blocks close a thought; the lint reads the same rule from the version. */
-export const CAPTION_SENSE_VERSION = 3;
-
 /**
  * `text.caption` v3: v2 with the words cut where the sentence allows (sense.ts): a block does not end in an article, a
  * preposition or a conjunction. Same props and same drawing.
  */
 export const captionEntryV3 = defineEntry({
   ...captionEntryV2,
-  version: CAPTION_SENSE_VERSION,
+  version: 3,
   description: 'Legenda sincronizada às palavras da transcrição da narração, em blocos que fecham um sentido: os modos e o desenho da v2, sem bloco que termine em artigo, preposição ou conjunção.',
   props: {
     ...captionEntryV2.props,
@@ -128,6 +125,44 @@ export const captionEntryV4 = defineEntry({
   },
 });
 
+/** Caption props of `text.caption` v5 and of the templates that follow it: the shared ones, with the blocks of the author. */
+export const CAPTION_FIELDS_V5 = {
+  ...CAPTION_FIELDS,
+  maxWords: { ...CAPTION_FIELDS.maxWords, description: `${CAPTION_FIELDS.maxWords.description} Passa do máximo quando isso liga uma palavra curta (artigo, preposição, conjunção, sujeito em inglês) à palavra dela; para um número exato num trecho, use blocks.` },
+  keywordColor: { ...CAPTION_FIELDS.keywordColor, description: 'punch e minimal: cor da palavra (padrão accentHi); pill: fundo do pill (padrão accent); progressive: SelectionBox (padrão accent).' },
+  blocks: {
+    type: 'list',
+    required: false,
+    min: 0,
+    max: 64,
+    of: {
+      type: 'object',
+      fields: {
+        from: { type: 'integer', required: true, min: 0, max: 99999, label: 'Primeira palavra (índice)' },
+        words: { type: 'integer', required: true, min: 1, max: 8, label: 'Palavras no bloco' },
+      },
+    },
+    label: 'Blocos escolhidos',
+    description: 'Trechos em que o autor escolhe a quebra: o bloco tem exatamente essas palavras da transcrição, acima ou abaixo de maxWords. O resto da fala segue a quebra automática.',
+  },
+} satisfies Record<string, PropSchema>;
+
+/**
+ * `text.caption` v5: v4 with the blocks the author chooses (`blocks`), more English words in the cut by sense and the
+ * highlight in the color of the brand.
+ */
+export const captionEntryV5 = defineEntry({
+  ...captionEntryV4,
+  version: 5,
+  description: 'Legenda sincronizada às palavras da transcrição da narração: a v4, com a quebra escolhida por trecho, a separação por sentido também em inglês e o destaque na cor da marca.',
+  props: {
+    ...captionEntryV4.props,
+    maxWords: { ...captionEntryV4.props.maxWords, description: 'Máximo de palavras por bloco; sem valor, o padrão do modo (punch 1, progressive 4, pill 5, pill com fase 3, minimal 2, phrase 4, window 5). Passa dele quando isso liga uma palavra curta (artigo, preposição, conjunção, sujeito em inglês) à palavra dela; para um número exato num trecho, use blocks.' },
+    keywordColor: CAPTION_FIELDS_V5.keywordColor,
+    blocks: CAPTION_FIELDS_V5.blocks,
+  },
+});
+
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;
@@ -145,6 +180,8 @@ export interface CaptionFieldProps {
   keywordColor?: string;
   upcomingColor: string;
   size?: number;
+  /** From v5 on. */
+  blocks?: CaptionBlock[];
 }
 
 export interface CaptionProps extends CaptionFieldProps {

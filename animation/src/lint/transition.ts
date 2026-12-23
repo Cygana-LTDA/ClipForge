@@ -5,8 +5,7 @@
  */
 import { elementEntries, templateEntries } from '../catalog/entries.ts';
 import type { ResolvedComposition, ResolvedScene, ResolvedWord } from '../composition/types.ts';
-import { CAPTION_MIN_FRAMES, captionChunks, captionRules, type ChunkRules } from '../elements/text/caption/chunks.ts';
-import { CAPTION_SENSE_VERSION } from '../elements/text/caption/manifest.ts';
+import { CAPTION_MIN_FRAMES, captionChunks, captionRules, captionSense, type ChunkRules } from '../elements/text/caption/chunks.ts';
 import type { CatalogEntry } from '../manifest/types.ts';
 import { countNewWords, visibleTexts } from '../validate/props.ts';
 import { sceneFrameValues } from '../validate/scene-frames.ts';
@@ -45,12 +44,18 @@ function wordCues(value: unknown, pointer: string, isCue = false): { pointer: st
   return Object.entries(value).flatMap(([name, item]) => wordCues(item, `${pointer}/${name}`, WORD_CUE.test(name)));
 }
 
+/** The version of `text.caption` a template follows: `blocks` came with v5, and before it the templates kept the cut of v1. */
+function embeddedVersion(entry: CatalogEntry | undefined): number {
+  const caption = entry?.props.caption;
+  return caption?.type === 'object' && 'blocks' in caption.fields ? 5 : 1;
+}
+
 /** The caption this part draws, with the props that decide its chunks. */
 function captionOf(part: Part): { path: string; rules: ChunkRules } | null {
   const own = part.entry?.id === 'text.caption';
   const props = (own ? part.props : part.props.caption) as { mode?: unknown; tone?: string; maxWords?: number } | null | undefined;
   if (!props || typeof props.mode !== 'string' || props.mode === 'none') return null;
-  const rules = captionRules(props as Parameters<typeof captionRules>[0], own && part.entry!.version >= CAPTION_SENSE_VERSION);
+  const rules = captionRules(props as Parameters<typeof captionRules>[0], captionSense(own ? part.entry!.version : embeddedVersion(part.entry)));
   return { path: own ? part.path : `${part.path}/caption`, rules };
 }
 

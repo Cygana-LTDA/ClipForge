@@ -13,15 +13,15 @@ export function Backdrop({ broll, background }: BackdropProps) {
   );
 }
 
-/** The narration caption of a media template (`none` draws nothing); window = the scene. */
-export function TemplateCaptionView({ caption }: { caption: TemplateCaption }) {
+/** The narration caption of a media template (`none` draws nothing); window = the scene. `version`: the `text.caption` it follows. */
+export function TemplateCaptionView({ caption, version }: { caption: TemplateCaption; version?: number }) {
   if (caption.mode === 'none') return null;
   // Own compositing layer: with a moving B-roll underneath and any other color change on the page (the dimming
   // keyword-pill hook), the caption's translucent text-shadow was re-rasterized with ±2 levels of difference
   // depending on the previous frame (seek order) in chrome-headless-shell, breaking docs/index.html#animacao-pacote.
   return (
     <div style={{ position: 'absolute', inset: 0, willChange: 'transform' }}>
-      <ContainerCaption mode={caption.mode} props={{ ...caption, y: caption.y ?? REFERENCE_CAPTION_Y }} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} />
+      <ContainerCaption mode={caption.mode} props={{ ...caption, y: caption.y ?? REFERENCE_CAPTION_Y }} mark={{ prop: '/caption/mode', place: '/caption/y', role: 'caption' }} version={version} />
     </div>
   );
 }

@@ -62,6 +62,12 @@ export const KEYWORD_DEFAULT_COLOR: Record<CaptionMode, string> = {
 };
 
 /**
+ * From text.caption v5 on the highlight is the brand's: a yellow word on black is a choice of the document, not a default.
+ * As a text color it is accentHi, because accent is too dark for a word over the black of every kit.
+ */
+export const KEYWORD_BRAND_COLOR: Record<CaptionMode, string> = { punch: 'accentHi', minimal: 'accentHi', pill: 'accent', progressive: 'accent' };
+
+/**
  * Brand caption (text.caption v2): the column of AD_FREE_AREA, so the same piece serves organic and ad.
  * Two lines at BRAND_CAPTION_TWO_LINES_MAX, with the padding of the pill, still end above its bottom.
  */

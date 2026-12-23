@@ -22,8 +22,8 @@ export const cyganaGuide: BrandGuideSource = {
     { token: 'spring', use: 'Mola de ênfase, no máximo uma por cena; o conteúdo revelado não usa mola.' },
   ],
   templates: [
-    { id: 'tech-stage.scene', versions: [2], use: 'Explicação narrada de um sistema, com mockup e tabela de specs.' },
-    { id: 'dev-board.scene', use: 'Regra de negócio que se desenha passo a passo, com terminal e menu.' },
+    { id: 'tech-stage.scene', versions: [3], use: 'Explicação narrada de um sistema, com mockup e tabela de specs.' },
+    { id: 'dev-board.scene', versions: [2], use: 'Regra de negócio que se desenha passo a passo, com terminal e menu.' },
   ],
   sources: familySources('cygana'),
 };

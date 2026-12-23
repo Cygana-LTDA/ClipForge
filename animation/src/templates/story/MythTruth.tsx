@@ -18,7 +18,7 @@ const EXPLANATION_Y = 1360;
 const STAMP_TILT_DEG = -5;
 
 /** story.myth-truth v1. */
-export function MythTruth({ props }: { props: MythTruthProps }) {
+export function MythTruth({ props, captionVersion = 1 }: { props: MythTruthProps; captionVersion?: number }) {
   const frame = useFrame();
   const family = useFontFamily('display');
   // Chips follow label.chip v2 (JetBrains Mono, F5 decision of 14/12/2026).
@@ -90,7 +90,12 @@ export function MythTruth({ props }: { props: MythTruthProps }) {
           {props.explanation}
         </div>
       )}
-      <TemplateCaptionView caption={props.caption} />
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
     </div>
   );
+}
+
+/** story.myth-truth v2: the caption follows text.caption v5. */
+export function MythTruthV2({ props }: { props: MythTruthProps }) {
+  return <MythTruth props={props} captionVersion={5} />;
 }

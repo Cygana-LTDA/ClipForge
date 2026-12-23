@@ -8,7 +8,7 @@ import { ICON_CONTENT_FIELDS, type IconContentProps } from '../../elements/diagr
 import { LINE_DRAW_FIELDS, type LineDrawProps } from '../../elements/diagram/line-draw/manifest.ts';
 import { TABLE_DRAW_FIELDS, type TableContentProps } from '../../elements/diagram/table-draw/manifest.ts';
 import { TREE_FIELDS, type TreeContentProps } from '../../elements/diagram/tree/manifest.ts';
-import { CAPTION_FIELDS, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
+import { CAPTION_FIELDS, CAPTION_FIELDS_V5, type CaptionFieldProps } from '../../elements/text/caption/manifest.ts';
 import { TYPEWRITER_FIELDS, type TypewriterContentProps } from '../../elements/text/typewriter/manifest.ts';
 import { MENU_CURSOR_FIELDS, type MenuContentProps } from '../../elements/ui/menu-cursor/manifest.ts';
 import { TERMINAL_FIELDS, type TerminalContentProps } from '../../elements/ui/terminal/manifest.ts';
@@ -136,6 +136,13 @@ export const devBoardEntry = defineEntry({
     },
     background: { type: 'color', required: false, default: 'bg', label: 'Fundo' },
   },
+});
+
+/** `dev-board.scene` v2: the caption follows `text.caption` v5 (cut by sense, blocks of the author). The frames of v1 do not move. */
+export const devBoardEntryV2 = defineEntry({
+  ...devBoardEntry,
+  version: 2,
+  props: { ...devBoardEntry.props, caption: { ...devBoardEntry.props.caption, fields: { ...devBoardEntry.props.caption.fields, ...CAPTION_FIELDS_V5 } } },
 });
 
 export interface DevBoardStep {

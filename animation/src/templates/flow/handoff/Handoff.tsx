@@ -74,7 +74,7 @@ function BackdropImage({ asset }: { asset: string }) {
  * FullFrameGuard makes frames that only change HTML re-raster the whole frame
  * (references/new-template.md, "Armadilhas").
  */
-export function Handoff({ props }: { props: HandoffProps }) {
+export function Handoff({ props, captionVersion = 1 }: { props: HandoffProps; captionVersion?: number }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   const { colors } = useEnvironment();
   const words = useNarrationWords();
@@ -105,8 +105,13 @@ export function Handoff({ props }: { props: HandoffProps }) {
         <Label key={`t${i}`} item={item} family={fonts[item.font]} />
       ))}
       <StrokeLayer paths={strokesOf(list.top)} />
-      <TemplateCaptionView caption={props.caption} />
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
       <FullFrameGuard />
     </div>
   );
+}
+
+/** flow.handoff v2: the caption follows text.caption v5. */
+export function HandoffV2({ props }: { props: HandoffProps }) {
+  return <Handoff props={props} captionVersion={5} />;
 }

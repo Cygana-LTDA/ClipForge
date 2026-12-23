@@ -4,7 +4,8 @@ import { cellValue, HEADER_HEIGHT, highlightState, ROW_HEIGHT, rowReveal, tableL
 import type { SpecTableFieldProps } from './manifest.ts';
 
 const CROWN_WIDTH = 76;
-const CROWN_COLOR = '#FFD60A';
+/** Crown of ui.spec-table v1 and of tech-stage.scene v1 and v2. */
+export const CROWN_V1 = '#FFD60A';
 
 /** WinnerBadge: our own crown shape (three points and a band). */
 export function Crown({ width, color }: { width: number; color: string }) {
@@ -23,13 +24,14 @@ export interface SpecTableViewProps extends SpecTableFieldProps {
   text: string;
   muted: string;
   rule: string;
+  crown: string;
   fontFamily: string;
   /** Pointer of the props that hold the table ('' for the element, '/table' in a template). */
   base: string;
 }
 
 /** Spec table at a frame: header, staggered rows, column highlight and crown. */
-export function SpecTableView({ columns, rows, highlight, winner, highlightAt, top, frame, accent, text, muted, rule, fontFamily, base }: SpecTableViewProps) {
+export function SpecTableView({ columns, rows, highlight, winner, highlightAt, top, frame, accent, text, muted, rule, crown, fontFamily, base }: SpecTableViewProps) {
   const layout = tableLayout(columns.length, rows.length, top);
   const lit = highlight !== undefined && highlight < columns.length ? layout.columns[highlight] : undefined;
   const state = highlightState(frame, highlightAt);
@@ -67,7 +69,7 @@ export function SpecTableView({ columns, rows, highlight, winner, highlightAt, t
         // was rasterized differently depending on the previous frame drawn (seek order),
         // which breaks the double-render determinism (docs/index.html#animacao-pacote).
         <div style={{ position: 'absolute', left: lit.left + lit.width / 2 - (CROWN_WIDTH * state.crown) / 2, top: layout.headerTop - 18 - CROWN_WIDTH * 0.7 * state.crown }}>
-          <Crown width={CROWN_WIDTH * state.crown} color={CROWN_COLOR} />
+          <Crown width={CROWN_WIDTH * state.crown} color={crown} />
         </div>
       )}
       {columns.map((name, j) => (

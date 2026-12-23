@@ -15,7 +15,7 @@ import { lens, type V3 as Point } from '../../src/elements/character/team/space.
 import type { Camera } from '../../src/elements/scene/perspective/camera.ts';
 import { project, type V3 } from '../../src/elements/scene/perspective/camera.ts';
 import { standing, type Person } from '../../src/elements/scene/perspective/person.ts';
-import { captionChunks, captionRules, displayWord } from '../../src/elements/text/caption/chunks.ts';
+import { captionChunks, captionRules, captionSense, displayWord } from '../../src/elements/text/caption/chunks.ts';
 import { BRAND_CAPTION, brandCaptionLines } from '../../src/elements/text/caption/layout.ts';
 import { columnOf, lineLeft, type ColumnAlign, type TextArea } from '../../src/elements/text/shared/column.ts';
 import { lineHeightOf, SHAPE_DROP, titleLayout } from '../../src/elements/text/scene-title/logic.ts';
@@ -28,7 +28,7 @@ const HAND = 36;
 const AIR = 12;
 
 interface Layer {
-  element: { id: string };
+  element: { id: string; version: number };
   startFrame: number;
   endFrame: number;
   props: Record<string, never>;
@@ -44,7 +44,7 @@ export function captioned(example: string, transcript: string) {
   const [{ layers, timing }] = doc.scenes;
   const pills = layers.filter(({ element }) => element.id === 'text.caption').flatMap((layer) => {
     const props = layer.props as unknown as { mode: 'pill'; tone: string; x?: number; y?: number; size?: number; maxWords?: number; align?: 'center' | 'left' };
-    return captionChunks(words, layer.startFrame, layer.endFrame, captionRules(props, true)).map((chunk) => {
+    return captionChunks(words, layer.startFrame, layer.endFrame, captionRules(props, captionSense(layer.element.version))).map((chunk) => {
       const texts = chunk.words.map((word) => displayWord(word.text, 'pill', undefined));
       const { size, lines } = brandCaptionLines(face, texts, props.size ?? BRAND_CAPTION.size, true);
       const { padding, lineHeight } = BRAND_CAPTION;

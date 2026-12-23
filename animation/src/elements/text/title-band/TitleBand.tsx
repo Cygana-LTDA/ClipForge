@@ -4,7 +4,7 @@ import { bandEntrance } from './band.ts';
 import { titleBandEntry, type TitleBandProps } from './manifest.ts';
 import { TitleBandView } from './TitleBandView.tsx';
 
-/** text.title-band v1. */
+/** text.title-band v1 and v2 (the color of the text without a default). */
 export function TitleBand({ props }: { props: TitleBandProps }) {
   const frame = useFrame();
   const entrance = bandEntrance(frame, props.enterFrames);

@@ -12,7 +12,7 @@ const TITLE_Y = 920;
 const DETAIL_Y = 1130;
 
 /** story.countdown v1. */
-export function Countdown({ props }: { props: CountdownProps }) {
+export function Countdown({ props, captionVersion = 1 }: { props: CountdownProps; captionVersion?: number }) {
   const frame = useFrame();
   const family = useFontFamily('display');
   const white = useColor('fg');
@@ -37,7 +37,12 @@ export function Countdown({ props }: { props: CountdownProps }) {
           {props.detail}
         </div>
       )}
-      <TemplateCaptionView caption={props.caption} />
+      <TemplateCaptionView caption={props.caption} version={captionVersion} />
     </div>
   );
+}
+
+/** story.countdown v2: the caption follows text.caption v5. */
+export function CountdownV2({ props }: { props: CountdownProps }) {
+  return <Countdown props={props} captionVersion={5} />;
 }

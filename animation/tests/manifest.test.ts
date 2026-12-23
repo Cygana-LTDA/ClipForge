@@ -42,21 +42,30 @@ describe('manifest generation', () => {
       [
         'basic.title-card@1',
         'curiosity.scene@1',
+        'curiosity.scene@2',
         'data-sound.metric@1',
         'data-sound.metric@2',
         'data-sound.sequence@1',
         'data-sound.sequence@2',
         'dev-board.scene@1',
+        'dev-board.scene@2',
         'flow.handoff@1',
+        'flow.handoff@2',
         'keyword-pill.scene@1',
+        'keyword-pill.scene@2',
         'maps.compare@1',
         'maps.timeline@1',
         'story.countdown@1',
+        'story.countdown@2',
         'story.hook-reveal@1',
+        'story.hook-reveal@2',
         'story.myth-truth@1',
+        'story.myth-truth@2',
         'story.rapid-facts@1',
+        'story.rapid-facts@2',
         'tech-stage.scene@1',
         'tech-stage.scene@2',
+        'tech-stage.scene@3',
       ],
     );
   });
@@ -65,6 +74,10 @@ describe('manifest generation', () => {
     // docs/index.html#animacao-catalogo; the shared fixture documents/invalid/retired-character-entries shows what an old document gets.
     const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
     assert.deepEqual([...manifest.templates, ...manifest.elements].filter((entry) => ['cast.counter', 'character.person'].includes(entry.id)), []);
+  });
+
+  test('every kit has the token of a highlighted word (text.caption v5, story.hook-reveal v2, curiosity.scene v2)', () => {
+    for (const brand of brands) assert.ok(brand.colors.accentHi, brand.id);
   });
 
   test('brand fonts point to real files with the declared SHA-256', () => {

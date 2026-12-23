@@ -1,7 +1,9 @@
-# Template "Pill na palavra-chave" (`keyword-pill.scene` v1)
+# Template "Pill na palavra-chave" (`keyword-pill.scene` v2)
 
 Quarta peça do catálogo (`docs/index.html#animacao-catalogo`, template 4; referência
 charles.zhengg). Código em `animation/src/templates/keyword-pill/`.
+
+Documento novo usa a v2, com a legenda da `text.caption` v5 (`caption.blocks`); a v1 continua para as revisões que já a usam.
 
 ## O quadro
 

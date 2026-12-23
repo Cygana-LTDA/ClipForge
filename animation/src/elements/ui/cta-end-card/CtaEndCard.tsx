@@ -1,5 +1,6 @@
 import { MOTION_V1 } from '../../../brand/motion-v1.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { useTextOn } from '../../text-on.ts';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { spring } from '../../../time/spring.ts';
@@ -26,11 +27,11 @@ function HandDown({ size, color, knuckle }: { size: number; color: string; knuck
   );
 }
 
-/** ui.cta-end-card v1. */
+/** ui.cta-end-card v1 and v2 (brand color, text by contrast). */
 export function CtaEndCard({ props }: { props: CtaEndCardProps }) {
   const { frame, fps } = useFrameInfo();
   const background = useColor(props.background);
-  const textColor = useColor(props.textColor);
+  const textColor = useTextOn(background, props.textColor);
   const family = useFontFamily('display');
   const scale = spring({ frame, fps, from: 0.6, to: 1, config: MOTION_V1.spring });
   const size = props.size;

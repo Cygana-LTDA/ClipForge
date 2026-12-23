@@ -24,6 +24,9 @@ export const MASCOT_POSES_FIELD = {
   description: 'Cada item troca a pose a partir de um quadro; antes do primeiro, idle.',
 } satisfies PropSchema;
 
+/** Color of the antenna in the poses that call attention, from v2 on. */
+export const MASCOT_ALERT_FIELD = { type: 'color', required: false, default: 'fg', label: 'Cor da antena em alerta', description: 'Ponta da antena em surprised e wow; nas outras poses, a cor do corpo.' } satisfies PropSchema;
+
 /**
  * `ui.reaction-mascot` v1: small robot avatar in a bottom corner (75–100% of
  * the height, docs/index.html#animacao-catalogo) that swaps pose at given frames,
@@ -47,6 +50,13 @@ export const reactionMascotEntry = defineEntry({
   },
 });
 
+/** `ui.reaction-mascot` v2: v1 with the color of the antenna as a prop; the yellow of v1 is now a choice of the document. */
+export const reactionMascotEntryV2 = defineEntry({
+  ...reactionMascotEntry,
+  version: 2,
+  props: { ...reactionMascotEntry.props, alertColor: MASCOT_ALERT_FIELD },
+});
+
 export interface MascotPoseChange {
   from: number;
   pose: MascotPose;
@@ -57,4 +67,6 @@ export interface ReactionMascotProps {
   corner: MascotCorner;
   size: number;
   color: string;
+  /** From v2 on. */
+  alertColor?: string;
 }
