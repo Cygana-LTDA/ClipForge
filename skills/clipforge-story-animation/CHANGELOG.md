@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 — 23/12/2026
 
 - A mão no close pede meio segundo de `sobe`: agora é o braço inteiro que gira.
 

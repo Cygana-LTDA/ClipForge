@@ -176,7 +176,8 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
     personagem. Com os nomes, falta a busca de marca registrada. (MOT S67)
 84. **Desenhos novos em pixel art.** Em 23/12: «A arte em si esta legal, mas o posicionamento das mãos está bem esquisito.
-    Tipo, o braço fica grandao do nada». Os braços estão sendo refeitos; falta ele ver e aprovar o vídeo novo. Nenhum vídeo
+    Tipo, o braço fica grandao do nada». Os braços foram refeitos, com ombro e cotovelo: falta ele ver e aprovar
+    `artifacts/melhorias-ondas/bracos-4/gestos-novos.mp4`. Nenhum vídeo
     antigo usa esses desenhos.
 90. **Abraço e rosto na vista de cima.** Duas opções novas do estúdio em pixel art, em `artifacts/melhorias-ondas/motor-3/`:
     `s57-abraco-em-cima-antes-embaixo-novo.png` e `s57-rosto-na-vista-de-cima.png`. Estão boas? Nenhum vídeo antigo as usa.
