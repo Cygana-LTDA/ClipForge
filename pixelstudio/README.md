@@ -62,11 +62,14 @@ python video.py final                    # mp4 1080×1920; também grava <nome>-
 
 ### O que `confere` acusa
 Vídeo fora do `alvo`; fala que não aparece; expressão, ação ou lugar que não existe; cabeça cortada e gente quase toda fora do quadro; móvel sobre o rosto
-ou sobre quase todo o corpo; legenda, texto ou balão sobre rosto; letra que não cabe; câmera fora do lugar; mais de 2,5 s sem nada mexer.
+ou sobre quase todo o corpo; legenda, texto, balão ou efeito sobre rosto (luz, sombra e risco fino deixam ver embaixo e não contam); corpo que muda de lugar
+numa ação que não dá passos; letra que não cabe; câmera fora do lugar; mais de 2,5 s sem nada mexer.
 O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser sempre problema:
 - `Ator(..., entra_em_cena=True)`: esta pessoa entra, sai ou aparece cortada;
 - `Plano(..., corte_ok=True)`: detalhe de pés, mãos, por cima do ombro;
-- `Plano(..., parado_ok=True)`: pausa.
+- `Plano(..., parado_ok=True)`: pausa;
+- `Ator(..., desliza_ok=True)`: desliza porque algo leva (carrinho, plataforma);
+- `Efeito(..., rosto_ok=True)`: é para tapar o rosto.
 
 Ele não vê feiura, ritmo nem efeito próprio sobre rosto: olhe as folhas.
 
@@ -123,6 +126,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 
 ### Letra
 - Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
+- `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Não vê a letra pintada nas peças da sala nem a mão desenhada no close: nesses, olhe o quadro e, se preciso, ponha o número.
 - `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima. Letra escura em fundo claro: `contorno=False`.
 - `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
 - `Sobre(desenho, pos=(col,lin))` com `cartelas.celular([(s,'eu'|'ele','texto')], titulo, cor)`, `cartelas.papel(titulo, '+ feito|- por fazer|linha', carimbo='APROVADO')`, `cartelas.recado(texto)`, `cartelas.tela_cheia('erro')`.

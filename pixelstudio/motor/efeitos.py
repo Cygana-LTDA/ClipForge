@@ -59,10 +59,14 @@ def divide(Q,tipo,centros,cor,t,d,entra=.25):
 def placa(img,x0,y0,x1,y1,cor,borda=None):
     m=(XX>=x0)&(XX<x1)&(YY>=y0)&(YY<y1); canto=((XX==x0)|(XX==x1-1))&((YY==y0)|(YY==y1-1)); m&=~canto; img[m]=cor
     if borda is not None: img[m&((XX==x0)|(XX==x1-1)|(YY==y0)|(YY==y1-1))]=borda
+def _larguras(L): return [sum(m.shape[1] for m in l)+5*(len(l)-1) for l in L]
+def caixa_legenda(linhas,xc,y):
+    """O retângulo (x0, y0, x1, y1) que a legenda vai ocupar, sem desenhar."""
+    w0=max(_larguras([[fonte.escreve(p) for p in l] for l in linhas])); x0=xc-w0//2-5; x0=int(np.clip(x0,10,146-w0-10)) if w0<=126 else 10; return x0,y-4,x0+w0+10,y+7+(len(linhas)-1)*12+5
 def legenda(img,linhas,marca,xc,y,E,nome=None):
     """Placa escura com até 2 linhas; a palavra atual fica num bloco da cor da marca. y = linha da tela onde começa a primeira
     maiúscula (188 = y 1128 de 1920). Devolve o retângulo (x0, y0, x1, y1)."""
-    L=[[fonte.escreve(p) for p in l] for l in linhas]; w=[sum(m.shape[1] for m in l)+5*(len(l)-1) for l in L]; w0=max(w); n=len(L); x0=xc-w0//2-5; x0=int(np.clip(x0,10,146-w0-10)) if w0<=126 else 10; x1=x0+w0+10; y0=y-4; y1=y+7+(n-1)*12+5
+    L=[[fonte.escreve(p) for p in l] for l in linhas]; w=_larguras(L); w0=max(w); x0,y0,x1,y1=caixa_legenda(linhas,xc,y)
     placa(img,x0,y0,x1,y1,E['placa'])
     if nome: m=fonte.escreve(nome); placa(img,x0,y0-11,x0+m.shape[1]+8,y0,E['bloco']); cola(img,E['sobre'],m,x0+4,y0-12)
     for j,(l,q) in enumerate(zip(L,marca)):

@@ -11,7 +11,7 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
-import numpy as np
+import numpy as np, caixas
 from io_ import write
 W,H,QPS=180,320,12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
 BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
@@ -86,7 +86,7 @@ def _desc(x,h,visto,fundo=0):
     elif isinstance(x,type):
         h.update(x.__qualname__.encode())
         if _de_fora(_arquivo(x)): [_desc(getattr(v,'__func__',v),h,visto,fundo+1) for k,v in vars(x).items() if not k.startswith('__') or k=='__init__']; [_desc(b,h,visto,fundo+1) for b in x.__bases__]
-    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_K','anota')]
+    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_linhas','_K','anota')]
     else: h.update(repr(type(x)).encode())
 _COD=None
 def _codigo():
@@ -280,26 +280,18 @@ def revisa(v):
                     if g>172: av.append(f'{n}: {l!r} não cabe em tam={x.tam!r}')
         av+=[f'{F.id}: a palavra {w!r} não cabe na legenda' for F,*_ in p.trechos for w in F.texto.split() if fonte.largura(w)>123]
     return list(dict.fromkeys(av))
-def _rosto(a,info):
-    """Caixa (x0, y0, x1, y1) do rosto na tela. No corpo vem do pescoço, não do alto do desenho: braço erguido não conta."""
-    if a.get('close'): x0,y0,m=a['tela']; l,c=np.where(m); c=c[l<l.min()+70]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+70
-    X,Y,z=info['cam'].ve(a['p']); x0,y0=X-a['ancora'][0],Y-a['ancora'][1]
-    if a.get('cabeca'): e=a['ppm']/63*(.85 if a['quem']=='crianca' else 1.); cx,cy=x0+a['cabeca'][0],y0+a['cabeca'][1]; return cx-9*e,cy-11*e,cx+9*e,cy+10*e
-    l,c=np.where(a['m']); alt=l.max()-l.min(); c=c[l<l.min()+alt*.2]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+alt*.2
 def _dentro(k,cx): a,b,c,d=max(int(cx[1]),0),min(int(np.ceil(cx[3])),H),max(int(cx[0]),0),min(int(np.ceil(cx[2])),W); return float(k[a:b,c:d].mean()) if b>a and d>c else 0.
 def _olha(p,info,leg,diz):
     """Os avisos de uma cena já desenhada. leg = retângulo da legenda."""
-    if 'quadros' in info:      # tela dividida: a caixa do rosto anda junto com a faixa de cada quadro; corte de borda ali é normal
-        for q,(dx,dy,a,b) in zip(info['quadros'],info['janelas']):
-            for at in q['atores']:
-                x0,y0,x1,y1=_rosto(at,q); x0,x1,y0,y1=x0-dx,x1-dx,y0-dy,y1-dy
-                if p.divisao=='h': y0,y1=max(y0,a),min(y1,b)
-                else: x0,x1=max(x0,a),min(x1,b)
-                if leg and x0<x1 and y0<y1 and not (leg[2]<x0 or leg[0]>x1 or leg[3]<y0 or leg[1]>y1): diz(f'a legenda cobre o rosto de {at["nome"]}: use legenda=dict(y=...)')
-        return
+    for a,cx,_ in caixas.na_tela(info,p.divisao):
+        if leg and cx and caixas.toca(leg,cx): diz(f"a legenda cobre o rosto de {a['nome']}: use legenda='auto' ou legenda=dict(y=...)")
+    for q in info.get('quadros',[info]):
+        for a in q['atores']:
+            for tipo,k in q.get('tapa',()):
+                if a.get('vista')!='costas' and _dentro(k,caixas.rosto(a,q))>.2: diz(f"o efeito {tipo!r} cobre o rosto de {a['nome']}")
+    if 'quadros' in info: return      # tela dividida: corte de borda ali é normal
     for a in info['atores']:
-        cx=_rosto(a,info); nome=a['nome']
-        if leg and not (leg[2]<cx[0] or leg[0]>cx[2] or leg[3]<cx[1] or leg[1]>cx[3]): diz(f'a legenda cobre o rosto de {nome}: use legenda=dict(y=...)')
+        cx=caixas.rosto(a,info); nome=a['nome']
         for oque,texto,k in info['letras']:
             if a.get('vista')!='costas' and _dentro(k,cx)>.06: diz(f'{oque} {texto!r} cobre o rosto de {nome}')
         if a.get('close') or p.corte_ok or a.get('entra_em_cena'): continue
@@ -309,16 +301,42 @@ def _olha(p,info,leg,diz):
         l,c=l[ve],c[ve]; cob=info['movel'][l,c]<=z+a.get('dz',0.)-.02; r=(l>=cx[1])&(l<=cx[3])&(c>=cx[0])&(c<=cx[2])
         if r.any() and cob[r].mean()>.4: diz(f'um móvel cobre o rosto de {nome} ({cob[r].mean()*100:.0f}%)')
         elif cob.mean()>.7: diz(f'um móvel cobre quase todo o corpo de {nome} ({cob.mean()*100:.0f}%)')
+def desliza(v,p):
+    """[(nome, ação, começo, metros)] de quem muda de lugar numa ação que não dá passos, com os pés à vista. Salto (a altura também muda) não conta, nem Ator(desliza_ok=True)
+    ou Ator(anda='parado'...), em que o vídeo pediu para não andar."""
+    from estudio import valor,sala,_redondo
+    import gente; R=[]; S=sala(p.sala)
+    for a in p.atores:
+        PA=gente.PASSO.get(a.quem,{})
+        if a.desliza_ok or a.anda not in PA: continue
+        onde=lambda t:(*a.onde(t,p),float(valor(a.y,t,p))); at=[]
+        def fecha():
+            soma=sum(d for _,d,_,_ in at)
+            if soma<.25 or (len(at)<4 and soma<.5): return      # os 2 ou 3 desenhos em que o passo vira outra ação, ou o corpo cai na cadeira, não se leem como deslize
+            t,_,acao,(c,l,z)=at[len(at)//2]      # atrás de um móvel ninguém vê os pés
+            if v.fundo(S,v.camera(p,t,S),_redondo(valor(p.estado,t,p)))['T'][min(H-1,max(0,int(l)-2)),min(W-1,max(0,int(c)))]>z-.02: R.append((a.nome,acao,at[0][0],soma))
+        for i in range(1,int(round(p.dur*QPS))):
+            t=i/QPS; q0,q1=onde(t-1/QPS),onde(t); d=float(np.hypot(q1[0]-q0[0],q1[1]-q0[1])); cam=v.camera(p,t,S); c,l,z=cam.ve((q1[0],q1[2],q1[1])); acao=v.atua(p,a,t,cam.giro)[0]
+            if valor(a.visivel,t,p) and d*QPS>.12 and abs(q1[2]-q0[2])<.02 and acao not in PA and z>.35 and 0<=c<W and l<H-2:
+                if at and at[-1][2]!=acao: fecha(); at=[]
+                at.append((t,d,acao,(c,l,z)))
+            else: fecha(); at=[]
+        fecha()
+    return R
 def confere(v,procs=2):
-    """Acusa o que costuma dar errado e devolve a lista. O que é de propósito se cala com Plano(corte_ok=True), Plano(parado_ok=True) e Ator(entra_em_cena=True)."""
+    """Acusa o que costuma dar errado e devolve a lista. O que é de propósito se cala com Plano(corte_ok=True), Plano(parado_ok=True), Ator(entra_em_cena=True),
+    Ator(desliza_ok=True) e Efeito(rosto_ok=True)."""
     v.monta(); print(f'duração total: {v.dur:.1f}s em {len(v.planos)} planos'); av=revisa(v); [print('- '+a) for a in av]; sys.stdout.flush()
     chaves(v); v.anota=True
     try:
         for p in v.planos:
             T={.05,p.dur/2,p.dur-.05}; achou={}
             for x in list(p.textos)+list(p.baloes): a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={(a+b)/2,max(a,b-.05)}
+            for x in [e for q in [p]+list(p.quadros or []) for e in q.efeitos if not e.rosto_ok]: a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={min(a+.2,(a+b)/2),(a+b)/2}
             for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u))
             for m,us in achou.values(): av.append(f'plano {p.i+1}, em {"; ".join(map(_num,us))} s: {m}'); print('- '+av[-1],flush=True)
+            for q in [p]+list(p.quadros or []):
+                for nome,acao,t,m in desliza(v,q) if q.sala else (): av.append(f"plano {p.i+1}, em {_num(t)} s: {nome} desliza {_num(m)} m em {acao!r}, sem dar passos: ande antes de {acao!r} ou use Ator(desliza_ok=True)"); print('- '+av[-1],flush=True)
             if p.sala and not p.quadros:
                 from salas import sala
                 S=sala(p.sala)
@@ -329,7 +347,7 @@ def confere(v,procs=2):
     # por último o que precisa de todos os desenhos: assim os avisos de cima não se perdem se o tempo acabar
     R=desenhos(v,list(range(v.n)),procs); ant=None; parado=0
     for n in range(v.n):
-        t=n/QPS; p=v.em(t+1e-6); i=le(R[n]); k=i.copy(); y=p.legenda.get('y',188) if isinstance(p.legenda,dict) else 188; y=int(y) if isinstance(y,(int,float)) else 188; k[max(0,y-6):y+24]=0      # a legenda mexendo não conta como movimento
+        t=n/QPS; p=v.em(t+1e-6); i=le(R[n]); k=i.copy(); y=int(v.linha_legenda(p,t-p.ini)); k[max(0,y-6):y+24]=0      # a legenda mexendo não conta como movimento
         mov=ant is not None and (ant!=k).any(-1).sum()>25; parado=0 if mov or p.parado_ok else parado+1; ant=k
         if parado==int(2.5*QPS)+1: av.append(f'{t:.1f}s (plano {p.i+1}): mais de 2,5 s sem nada mexer'); print('- '+av[-1])
     av=list(dict.fromkeys(av)); print(f'{len(av)} aviso{"s" if len(av)>1 else ""}' if av else 'nenhum aviso'); return av
