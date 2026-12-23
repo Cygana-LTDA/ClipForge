@@ -10,6 +10,10 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py --full                   every suite, render tests too (whoever
                                                        coordinates, once, before integrating)
   python scripts/run_tests.py --list                   suites and what each one runs
+  python scripts/run_tests.py --commit REF ...         any of the above on a temporary copy of a commit, deleted
+                                                       at the end: does it work without what is not committed?
+  python scripts/run_tests.py --changed --alone PATH ... the same on a copy of HEAD plus only these paths: another
+                                                       agent's unfinished file cannot fail it
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
@@ -1421,6 +1425,12 @@ def parser() -> argparse.ArgumentParser:
                     help="validação rápida: as suítes do que mudou (git), sem os testes marcados render")
     ap.add_argument("--base", metavar="REF", help="com --changed: inclui o que os commits desde REF mudaram")
     ap.add_argument("--full", action="store_true", help="validação completa: todas as suítes, com os testes de render")
+    ap.add_argument("--commit", metavar="REF",
+                    help="roda o pedido numa cópia temporária desse commit, sem o que está mexido na worktree; com "
+                         "--changed sem caminhos, vale o que o commit mudou")
+    ap.add_argument("--alone", action="store_true",
+                    help="com --changed e caminhos: testa numa cópia do último commit com só esses arquivos por cima, sem "
+                         "o que outros agentes têm pela metade")
     ap.add_argument("--no-reuse", action="store_true",
                     help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
     ap.add_argument("--list", action="store_true", help="mostra as suítes e o que cada uma roda")
@@ -1432,6 +1442,60 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--report", type=Path, metavar="PASTA",
                     help="com --measure: onde gravar (padrão artifacts/test-runs/<data>-<hora>)")
     return ap
+
+
+def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
+    """The same request, by the runner of the commit, inside a temporary copy of it (commit_checkout.py). The child
+    waits for its turns like any other run; here only the copy is made and deleted."""
+    import commit_checkout as cc
+    if options.list or options.status:
+        raise UsageError("--commit não vale com --list nem com --status")
+    if options.alone and (options.commit or options.base or not options.changed or not options.suites):
+        raise UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
+    mine = named_files(options.suites) if options.alone else []
+    python = find_python()
+    main_root = main_checkout()
+    started = time.monotonic()
+    try:
+        with cc.checkout_of(ROOT, options.commit or "HEAD", lock_dir() / "commits", jq._try_lock, jq._unlock,
+                            [ROOT] + ([main_root] if main_root else [])) as (copy, commit, missing):
+            if missing:
+                say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
+            for name in mine:
+                if (ROOT / name).is_file():
+                    (copy / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / name, copy / name)
+                else:
+                    (copy / name).unlink(missing_ok=True)
+            ask = mine or list(options.suites)
+            if options.changed:
+                ask.insert(0, "--changed")
+                if options.base or not options.suites:
+                    # read here: the copy has no branch besides main
+                    base = options.base or f"{commit}~1"
+                    ask += ["--base", cc.git(ROOT, "rev-parse", "--verify", f"{base}^{{commit}}")]
+            if options.full:
+                ask.append("--full")
+            if options.ram_mib is not None:
+                ask += ["--ram-mib", str(options.ram_mib)]
+            if options.measure or options.report:       # the report outlives the copy
+                report = options.report or ROOT / "artifacts" / "test-runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
+                ask += ["--measure", "--report", str(Path(report).resolve())]
+            if options.no_reuse:
+                ask.append("--no-reuse")
+            env = child_env(python)
+            if (options.changed or options.full or {"library", "animation-e2e"} & set(options.suites)) \
+                    and (copy / "animation" / "node_modules").is_dir():
+                # not versioned, and the library's tests read it
+                built = run_process([shutil.which("npm") or "npm", "run", "build"], copy / "animation", env, 0, Peaks())
+                if built:
+                    say("animation: o build do commit falhou")
+                    return built
+            say(f"cópia do commit {commit[:8]} pronta em {time.monotonic() - started:.0f} s: {copy}")
+            return run_process([python, str(copy / "scripts" / "run_tests.py"), *ask, *(["--", *args] if args else [])],
+                               copy, env, 0, Peaks())
+    except cc.CheckoutError as error:
+        raise UsageError(str(error)) from error
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1446,6 +1510,17 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
+    if options.commit or options.alone:
+        if hasattr(signal, "SIGBREAK"):
+            signal.signal(signal.SIGBREAK, signal.default_int_handler)
+        try:
+            return run_on_commit(options, args)
+        except UsageError as error:
+            say(str(error))
+            return 2
+        except KeyboardInterrupt:
+            say("interrompido: a árvore de processos foi encerrada e a cópia do commit, apagada")
+            return 130
     if options.list:
         for name, steps in SUITES.items():
             print(f"{name:22s} " + "; ".join(f"{s.kind} {s.target}" + (f" (em {s.cwd})" if s.cwd != "." else "")

@@ -94,7 +94,12 @@ Vale para qualquer agente, em qualquer Skill.
 - **Commit com outros agentes na mesma worktree.** `python scripts/commit_paths.py -m "..."
   <seus arquivos> --take <arquivo compartilhado> "<regex dos seus trechos>"` monta o commit num
   índice privado a partir do HEAD: o que outro agente deixou no índice ou na árvore não entra, e
-  o HEAD só anda se ninguém commitou no meio. `--list <arquivo>` mostra os trechos, `--dry-run` o
-  que entraria, e `--patch` recebe um patch quando dois agentes mexeram em linhas vizinhas.
+  o HEAD só anda se ninguém commitou no meio. `--list <arquivo>` mostra os trechos e `--dry-run`, o
+  que entraria. Os arquivos de todos (`AGENTS.md`, a página de arquitetura, `skills/README.md`,
+  `scheduler/job-resources.json`) só entram por `--take`. O comando avisa quando um trecho leva linha
+  que o padrão não cita: se ela for de outro agente, troque por `--take-lines`, que leva só as linhas
+  que casam, ou por `--patch`. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
+  commit funciona sozinho, sem o que ficou na worktree; antes do commit, `--changed --alone <caminhos
+  seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
   («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu.

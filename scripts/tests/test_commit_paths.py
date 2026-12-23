@@ -117,6 +117,8 @@ def test_a_file_without_a_final_newline_stays_so(repo):
     (["-m", "x", "mine.py"], "nada para commitar"),
     (["mine.py"], "falta a mensagem"),
     (["-m", "x", "--take", "doc.html", "não existe"], "nenhum trecho"),
+    (["-m", "x", "AGENTS.md"], "é de todos os agentes"),
+    (["-m", "x", "mine.py", "--take-lines", "mine.py", "a"], "de dois jeitos"),
 ])
 def test_refusals_move_nothing(repo, capsys, argv, message):
     head = git(repo, "rev-parse", "HEAD")
@@ -137,6 +139,37 @@ def test_two_takes_of_one_file_add_up(repo, capsys):
         capsys.readouterr()
     assert committed(repo, "doc.html") == [*DOC[:2], "minha frase nova", *DOC[2:8], "minha 9 ção", DOC[9]]
     assert "2 trecho(s) entram, 1 ficam de fora" in capsys.readouterr().out
+
+
+def test_a_hunk_says_which_of_its_lines_the_pattern_does_not_cite(repo, capsys):
+    write(repo / "doc.html", *DOC[:4], "alheia 5", "minha 6", *DOC[6:])
+    assert commit_paths.main(["-m", "x", "--dry-run", "--take", "doc.html", "minha"]) == 0
+    out = capsys.readouterr().out
+    assert "ATENÇÃO" in out and "+ alheia 5" in out and "+ minha 6" not in out
+    assert commit_paths.main(["-m", "x", "--dry-run", "--take", "doc.html", "minha|alheia"]) == 0
+    assert "ATENÇÃO" not in capsys.readouterr().out
+
+
+def test_only_the_matching_lines_of_neighbours_go_in(repo, capsys):
+    write(repo / "doc.html", *DOC[:4], "alheia 5", "minha 6", *DOC[6:8], "minha nova", "alheia nova", *DOC[8:])
+    assert commit_paths.main(["-m", "x", "--take-lines", "doc.html", "minha"]) == 0, capsys.readouterr()
+    assert "ATENÇÃO" not in capsys.readouterr().out
+    assert committed(repo, "doc.html") == [*DOC[:5], "minha 6", *DOC[6:8], "minha nova", *DOC[8:]]
+    left = [l for l in git(repo, "diff", "-U0", "doc.html").splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---")]
+    assert left == ["-linha 5", "+alheia 5", "+alheia nova"]
+
+
+def test_lines_with_no_pair_are_refused_instead_of_guessed(repo, capsys):
+    write(repo / "doc.html", *DOC[:4], "minha 5", *DOC[6:])
+    head = git(repo, "rev-parse", "HEAD")
+    assert commit_paths.main(["-m", "x", "--take-lines", "doc.html", "minha"]) == 2
+    assert "2 linha(s) viraram 1" in capsys.readouterr().err and git(repo, "rev-parse", "HEAD") == head
+
+
+def test_a_whole_file_says_how_many_hunks_it_takes(repo, capsys):
+    shared_edit(repo)
+    assert commit_paths.main(["-m", "x", "--dry-run", "doc.html"]) == 0
+    assert "inteiro, com 3 trechos (linhas 2, 5, 9)" in capsys.readouterr().out
 
 
 def test_a_take_that_matches_nothing_refuses_even_beside_one_that_does(repo, capsys):
