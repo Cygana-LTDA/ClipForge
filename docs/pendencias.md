@@ -26,18 +26,9 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
 2. **Medições do agendador com trabalho real.** Os renders narrativo, de revisão e de remix foram
    medidos com mídia sintética, e o Whisper `medium`, com 168 s de fala sintética. Conferir com um
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
-12. **Texto dos modelos.** Ainda sem `text`, por não terem sido vistos de perto: `tool_cart` (possível
-    logotipo), `standing_chalkboard_01` (giz) e os quadros `hanging_picture_frame_02` e `_03`. (C3D S28)
-13. **Conferências do catálogo.** O `tile` do `metal027` (1 m) e do `paintedplaster017` (2 m) foi
-    escolhido sem tamanho real na fonte; o `vintage_microwave` tem 1,07 m de largura pela própria
-    Poly Haven; a maior parte dos modelos só foi medida, não vista num render. (C3D S29)
-16. **Balcões do catálogo.** (C3D S30) Falta conferir:
-    - a escala dos que vieram sem unidade: `modern_reception_desk_marble_wood_metal_tri` (0,00495; o
-      braço do L dá 7,9 m), `reception_desk_01` (0,025; 5,35 m de largura), `island_counter` (0,327) e
-      `counter_desk_with_cabinets_low_poly` (0,9). Ela seguiu o tampo de 0,9 a 1,1 m; uma segunda régua
-      (`library inspect`) pode dar outra;
-    - a URL do `.bin` do `painted_wooden_cabinet`, que segue o padrão da Poly Haven (`gltf/8k/`) e não
-      foi baixada por ela: o arquivo foi conferido pelo MD5 da API.
+16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
+    por ela. Conferir no próximo download autorizado. (C3D S30)
+80. **Balcão com vaso no meio.** O `exclude` do catálogo deixa peças para trás; até o conserto, não usar esse balcão. (C3D S31)
 
 ### Decisões do usuário
 
@@ -252,8 +243,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 2. Lint e quadros dourados do motor, que não usam a placa de vídeo, esperam na fila dela. (MOT S25)
 4. Um trabalho travado não é encerrado, e só quem pede o `--status` vê o atraso. (SKI S5)
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
-6. A gravação sintética dos testes do Cenário 3D é lenta, usa muita memória e não pede vaga. (C3D S8)
-7. O teste do Cenário 3D falha no cache se alguém muda o construtor durante a rodada. (C3D S9)
 8. O teste de integração do render, rodado sem o `run_tests.py`, grava na pasta do projeto principal. (MOT S30)
 44. Com o programa aberto, compilar a API fica preso; e compilar em outra pasta quebra os testes. (SKI S14)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
@@ -284,8 +273,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 21. O vídeo de exemplo falha quando outro agente recompila o motor enquanto ele espera na fila. É a causa
     provável de duas falhas, uma da AtomX e uma da Shiva Labs, que passaram na segunda vez. A pasta compilada é a mesma
     para todos, e o comando de recompilar não olha a fila nem avisa. (MOT S39)
-22. As pranchas do Cenário 3D não mostram a cor final do anúncio, e um material só dá para ver renderizando uma sala.
-    (C3D S7 e S21)
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
     agente contornou do seu jeito. (MOT S53)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
@@ -296,10 +283,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-49. A legenda não desvia do rosto nem das mãos: a posição sai por tentativa em cada plano. (MOT S54)
-50. A conferência não vê efeito próprio do vídeo sobre um rosto nem corpo que desliza sem andar. (MOT S54)
-53. O texto que entra caindo passa por cima dos rostos. (MOT S56)
-54. Letra de placa se desfaz de longe ou de lado. (MOT S56)
 55. Faltam desenhos: mão no close, corpo visto de cima, pessoa deitada, abraço num objeto, objeto pequeno legível na mão e
     bigode branco sem cara de sorriso. (MOT S57)
 56. A troca entre ações às vezes desce o braço no meio, o tempo inicial vale para o ator inteiro e o close aceita mais
@@ -308,12 +291,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 58. Lustre vira pedaços no fundo do close e objeto solto some com a câmera inclinada. (MOT S58)
 59. O roteiro em texto não gera o esqueleto do vídeo: os planos são escritos de novo no código. (MOT S59)
 60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. (MOT S59)
-62. Nome de efeito, parâmetro ou `estado` errado só aparece quando o quadro é desenhado; `planos` poderia acusar antes. A
-    ordem dos argumentos dos móveis também varia de um para outro. (MOT S60)
-63. No acervo, seis itens saem «sem imagem», os objetos pequenos de mão quase somem e o texto do `notebook_lista` se
-    atropela. (MOT S60)
-64. A mistura de voz não iguala o volume entre gravações de aparelhos diferentes, e só foi testada com som sintético.
-    (MOT S60)
+64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
+81. A legenda automática do estúdio não vê a mão do close nem a letra de telas, e pode mudar de altura entre planos. (MOT S73)
 65. O `final` do estúdio não pede vez ao agendador da máquina. (MOT S61)
 
 ### Material de teste e ferramentas
