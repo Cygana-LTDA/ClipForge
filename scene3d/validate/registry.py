@@ -29,7 +29,8 @@ BLENDER_VERSION = "5.2.6"
 # it the pixels are those of 0.4.0.
 # 0.5.0: the occlusion mask of props[].front (builder/mask.py); the rooms keep the pixels of 0.4.1.
 # 0.6.0: the props and the light of the technical bench (builder/bench_props.py); no older room changes.
-BUILDER_VERSION = "0.6.0"
+# 0.6.1: `exclude` also drops the children of an excluded node; only models with `exclude` can change.
+BUILDER_VERSION = "0.6.1"
 
 # ---------------------------------------------------------------- frame
 

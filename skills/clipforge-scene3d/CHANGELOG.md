@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.1 (2026-12-23)
+
+- O `exclude` do catálogo tira também os filhos do nó excluído: o balcão `modern_reception_desk_marble_wood_metal_tri`
+  volta a servir. Construtor 0.6.1; só modelo com `exclude` pode mudar, e o cache é refeito uma vez.
+
 ## 1.19.0 (2026-12-23)
 
 - `library sheet`: o catálogo ao lado de uma pessoa de 1,75 m. `library inspect` aceita material e `--pixels`.

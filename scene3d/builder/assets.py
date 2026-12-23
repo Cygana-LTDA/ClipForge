@@ -208,7 +208,8 @@ def _keep_nodes(asset, new: list) -> list:
 
 def _drop_nodes(asset, new: list) -> list:
     """Deletes the catalog's `exclude` nodes and everything under them (gltfinfo drops the same);
-    check_imported already found each name on exactly one object."""
+    check_imported already found each name on exactly one object. The list is settled before the first
+    removal: Blender clears `parent` when the parent goes, and a child asked afterwards would stay."""
     drop = {o for o in new if o.name in asset.exclude}
 
     def dropped(o) -> bool:
@@ -217,10 +218,10 @@ def _drop_nodes(asset, new: list) -> list:
                 return True
             o = o.parent
         return False
-    keep = [o for o in new if not dropped(o)]
-    for o in new:
-        if dropped(o):
-            bpy.data.objects.remove(o, do_unlink=True)
+    gone = [o for o in new if dropped(o)]
+    keep = [o for o in new if o not in gone]
+    for o in gone:
+        bpy.data.objects.remove(o, do_unlink=True)
     return keep
 
 

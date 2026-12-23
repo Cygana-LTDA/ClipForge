@@ -151,6 +151,34 @@ def test_kept_node_names(monkeypatch):
     assert [o.name.startswith(assets.RESERVED_PREFIX) for o in objects] == [True, True, False, False]
 
 
+def test_exclude_takes_the_children_whatever_the_order(monkeypatch):
+    """Blender clears the children's `parent` when it removes the parent: with the parent first in the list,
+    a child judged afterwards would stay in the room at the size of the raw glTF."""
+    from types import SimpleNamespace
+
+    from scene3d.builder import assets
+
+    class Object:                                     # hashable by identity, as a bpy object
+        def __init__(self, name, parent=None):
+            self.name, self.parent = name, parent
+
+    for parent_first in (True, False):
+        desk, pot = Object("balcao"), Object("vaso")
+        leaves = Object("folhas", pot)
+        new = [desk, pot, leaves, Object("terra", leaves), Object("gaveta", desk)]
+        scene = new if parent_first else new[::-1]
+        left = list(scene)
+
+        def remove(o, do_unlink):
+            left.remove(o)
+            for child in left:
+                if child.parent is o:
+                    child.parent = None
+        monkeypatch.setattr(assets, "bpy", SimpleNamespace(data=SimpleNamespace(objects=SimpleNamespace(remove=remove))))
+        keep = assets._drop_nodes(SimpleNamespace(exclude=("vaso",)), scene)
+        assert {o.name for o in keep} == {o.name for o in left} == {"balcao", "gaveta"}
+
+
 def test_glb_references_need_no_other_file(tmp_path):
     """A GLB carries its buffer and images inside the hashed file (no `uri`): it passes with only
     itself allowed; a GLB naming an external or data: URI is refused like a .gltf."""
