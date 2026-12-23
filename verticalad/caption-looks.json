@@ -1,0 +1,24 @@
+{
+  "about": "Starting points for the caption, shown side by side on the video's own frame by scripts/revisao/caption_options.py. Not styles to pick by name: change any field. @key is a colour of the video's brand kit (brands/<brand>/brand.json); @key|#RRGGBB says what to use when the kit has no such key. `captions` goes to edit.json as it is printed.",
+  "looks": [
+    {"id": "sem-campo", "name": "Sem nenhum campo", "note": "o que sai quando ninguém escolhe",
+     "captions": {"maxWords": 3}},
+    {"id": "contorno", "name": "Maiúscula com contorno", "note": "lê sobre qualquer fundo",
+     "captions": {"maxWords": 3, "style": {"size": 76, "weight": 900, "case": "upper", "outline": {"width": 9, "color": "#000000"}, "shadow": "none", "enter": "cut",
+      "keyword": {"look": "text", "color": "@accentLight"}}}},
+    {"id": "uma-palavra", "name": "Uma palavra por vez", "note": "ritmo rápido, fala curta",
+     "captions": {"maxWords": 1, "style": {"y": 1040, "size": 116, "weight": 900, "shadow": "strong", "keyword": {"look": "text", "color": "@accentLight"}}}},
+    {"id": "caixa", "name": "Frase em caixa escura", "note": "calma, fundo claro ou cheio",
+     "captions": {"maxWords": 4, "style": {"size": 48, "weight": 600, "shadow": "none", "enter": "group", "box": {"color": "#000000", "opacity": 0.78, "padding": 9, "radius": 6},
+      "keyword": {"look": "text", "color": "@accentLight"}}}},
+    {"id": "caixa-clara", "name": "Texto escuro em caixa clara", "note": "limpo, sem sombra",
+     "captions": {"maxWords": 3, "style": {"size": 54, "weight": 700, "color": "#141414", "shadow": "none", "enter": "fade", "box": {"color": "#FFFFFF", "opacity": 0.94, "padding": 10, "radius": 14},
+      "keyword": {"look": "pill", "color": "@accentDeep", "ink": "#FFFFFF", "radius": 14}}}},
+    {"id": "esquerda", "name": "Alinhada à esquerda", "note": "jeito de revista, letra fina",
+     "captions": {"maxWords": 3, "style": {"y": 1120, "size": 60, "weight": 400, "align": "left", "shadow": "soft", "enter": "fade", "keyword": {"look": "text", "color": "@accentLight"}}}},
+    {"id": "marcador", "name": "Palavra marcada", "note": "destaque reto, sem brilho",
+     "captions": {"maxWords": 3, "style": {"size": 66, "weight": 800, "shadow": "strong", "enter": "group", "keyword": {"look": "pill", "color": "@problem", "ink": "@problemInk|#FFFFFF", "radius": 0}}}},
+    {"id": "discreta", "name": "Pequena, só para ler sem som", "note": "a imagem é o principal",
+     "captions": {"maxWords": 5, "style": {"y": 1210, "size": 38, "weight": 500, "shadow": "soft", "enter": "group", "keyword": {"look": "text", "color": "#FFFFFF"}}}}
+  ]
+}

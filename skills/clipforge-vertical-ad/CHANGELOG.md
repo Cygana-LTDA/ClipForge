@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.20.0 — opções de legenda à vista (23/12/2026).** `caption_options.py` desenha as legendas de `verticalad/caption-looks.json` lado a lado no quadro do vídeo e escreve os campos; `references/legendas.png` mostra as oito. A Skill também diz: onde fica `brands/` e o que fazer com cliente sem manual, que o `zoom` centra no rosto, que o corte padrão tira as mãos, para que serve `captions.problemUntil`, o corte 3:4 da capa na grade do perfil, e que a trilha se pergunta sempre.
+
 - **1.19.0 — as escolhas da Lotus no programa viram campos opcionais (23/12/2026).** `defaults: "neutral"` (cor e enquadramento sem look nem corte), `endCard.seconds` livre no orgânico, `captions.style` com `color`, `weight`, `case`, `align`, `x`, `enter` e `keyword`, e `review` com os limites de ritmo, glitch e trilha dos avisos. O contraste da legenda é medido com a cor dela. Um `edit.json` sem os campos sai igual, quadro a quadro.
 
 - **1.18.2 — palavra errada no cache tem conserto (23/12/2026).** Entrada ilegível, vazia ou de outro trecho é transcrita de novo e trocada (antes, era transcrita em todo build ou parava todos). `build.py --redo-words R1,R2` refaz a transcrição de um trecho. Trecho sem fala reconhecida não fica mais no cache, e as mensagens dizem o que conferir e o que rodar.

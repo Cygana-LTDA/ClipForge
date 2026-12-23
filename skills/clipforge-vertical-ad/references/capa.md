@@ -2,7 +2,7 @@
 
 Detalhe do passo 9 do [SKILL.md](../SKILL.md#fluxo): `cover_frames.py`, `verticalad/covers/cover.js` e os campos do `capa.json`.
 
-**Capa.** Escolha o quadro numa prancha (`cover_frames.py`, que já converte HDR com libplacebo bt.2446a) e componha a capa com `verticalad/covers/cover.js` e um `capa.json` na pasta do vídeo. Expressão, plano, título, pílula e fundo vêm do estilo aprovado; o rosto não fica sob o título e as cores são só as do kit. O `cover.js` desenha o título em 1 ou 2 linhas e reduz a letra até caber em 800 px: um título longo sai pequeno. Um destino que usa um quadro do próprio vídeo não precisa desta capa.
+**Capa.** Escolha o quadro numa prancha (`cover_frames.py`, que já converte HDR com libplacebo bt.2446a) e componha a capa com `verticalad/covers/cover.js` e um `capa.json` na pasta do vídeo. Expressão, plano, título, pílula e fundo vêm do estilo aprovado; o rosto não fica sob o título e as cores são só as do kit. O `cover.js` desenha o título em 1 ou 2 linhas e reduz a letra até caber em 800 px: um título longo sai pequeno. Um destino que usa um quadro do próprio vídeo não precisa desta capa. **A grade do perfil corta a capa:** o Instagram mostra só o 3:4 do meio (y 240 a 1680 de 1920). Título, rosto e logotipo ficam dentro dele; `--guias` desenha o corte em verde e grava uma cópia só para conferir, e o `cover.js` avisa quando o texto sai. Mostre ao usuário a capa inteira e o recorte.
 ```powershell
 & .venv\Scripts\python.exe verticalad/scripts/recorte/cover_frames.py "<bruto>" --out <pasta>/capa/work --from 1.0 --to 3.2 --count 12
 & .venv\Scripts\python.exe verticalad/scripts/recorte/cover_frames.py "<bruto>" --out <pasta>/capa/work --pick 2.58

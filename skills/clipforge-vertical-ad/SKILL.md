@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.19.0"
+  version: "1.20.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -22,7 +22,11 @@ já mudaram uma entrega.
 Gancho, estrutura, ritmo, duração, legenda, elementos na tela, efeitos, trilha, cor, capa e final vêm
 da ficha do canal. Sem estilo aprovado, construa um com o usuário pelo [passo comum](../../canais/README.md)
 depois de ver o material (passo 1) e antes do plano (passo 4). O teste pequeno aqui é uma prancha do
-`preview.py` ou um trecho de 3 a 5 s com `build.py --range`.
+`preview.py` ou um trecho de 3 a 5 s com `build.py --range`. **Mostre a legenda e a trilha antes de
+escolher:** sem os campos, todo vídeo sai com a mesma legenda branca de 3 palavras e sem música.
+`caption_options.py` desenha oito legendas no quadro do vídeo
+([opções](references/edit-json.md#posição-e-estilo-da-legenda)); as trilhas estão em
+[trilha.md](references/trilha.md).
 
 O pedido é da Lotus ou de um braço dela? Leia também o perfil [references/style.md](references/style.md),
 que o usuário pode aceitar, ajustar ou trocar. Em qualquer outro caso, não o use.
@@ -61,7 +65,8 @@ na área Edição, use a
 
 `.venv` do ClipForge (numpy, faster-whisper `medium`), FFmpeg e ffprobe no PATH, Chrome ou Edge
 (`CHROME_PATH`), `npm install --prefix verticalad/renderer` uma vez por
-máquina, kit de marca em `brands/<marca>/` e, só para recorte, o modelo RVM. Detector de rosto
+máquina, kit de marca em `brands/<marca>/` (dentro desta Skill; `canais/` é na raiz do repositório; [cliente sem
+manual](brands/README.md#novo-cliente)) e, só para recorte, o modelo RVM. Detector de rosto
 opcional e detalhes: [references/pre-requisitos.md](references/pre-requisitos.md).
 
 Trabalhe em `artifacts/vertical-ad/<slug>/` (ignorada pelo Git) e rode tudo da raiz do
@@ -101,7 +106,8 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 6. **`edit.json` e `timeline.js`.** Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
-   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Zoom, virada, efeitos,
+   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). O `zoom` centra no rosto; para mostrar mãos, use o
+   `frame` do trecho. Zoom, virada, efeitos,
    glitch, palavra em pílula (`*`) e ganchos alternativos são opções. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
    ([references/scenes.md](references/scenes.md)). Confira a cor antes do render:
    ```powershell
@@ -122,7 +128,8 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
 9. **Capa**, se o destino pedir. Escolha o quadro com `cover_frames.py` e componha com
-   `verticalad/covers/cover.js` e um `capa.json`, no estilo aprovado e só com cores do kit.
+   `verticalad/covers/cover.js` e um `capa.json`, no estilo aprovado e só com cores do kit. Confira o corte 3:4 da grade
+   do perfil com `--guias`.
 10. **Entrega.** MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem
     sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva
     uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os
