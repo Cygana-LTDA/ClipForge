@@ -173,11 +173,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
     personagem. Com os nomes, falta a busca de marca registrada. (MOT S67 e S3)
-75. **Personagens que não são pixel art.** Decidido em 23/12: «Tem que ser o estilo pixel art se for da lotus», e o de roupa branca
-    «tem que ser apagado pois ficou ruim». Falta dizer o alcance: só os bonecos desenhados das marcas, ou também os mascotes, o rabisco
-    e o olho da Cygana. Até lá nada novo é feito neles, e `animation-golden` falha em `team` e `meeting-table-team`.
-76. **Cenas da Lotus e da Cygana em formato de anúncio.** Quadros prontos em `artifacts/melhorias-ondas/motor-2/`, no arquivo
-    `s43-anuncio-lotus-cygana-proposta.jpg`. Pode ser assim? (MOT S43)
 84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
     serve? São opções: nenhum vídeo antigo os usa. (MOT S57)
 89. **Cor das legendas e dos títulos dos clipes.** O amarelo pedido (`#FFD400`) sai um pouco alaranjado (255, 202, 0). Na legenda por
@@ -187,8 +182,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
 20. **Roupas.** Falta aprovar a polo da Lotus, com calça e sapato pretos, e a segunda roupa, de maçom (foi assim que
     «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco? (MOT S67)
-22. **Anúncio da AtomX e do IRISAC.** À espera da resposta sobre o rearranjo: `atomx-anuncio-proposta.png` e
-    `irisac-anuncio-proposta.png`, em `artifacts/melhorias-2026-12/ambientes-movimento/`. Só vale se o desenho antigo continuar em uso. (MOT S41)
 23. **Vídeos das histórias.** Os cinco, um por marca e ainda sem voz, foram aprovados em 22/12: «e sim aprovo os videos».
     Ficam como estão: a abertura da Shiva Labs, a placa da Lotus dentro da padaria e o logotipo da AtomX. Estão em
     `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`. Falta a voz (item 24).
@@ -287,4 +280,3 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Anúncio com personagem
 
-39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
