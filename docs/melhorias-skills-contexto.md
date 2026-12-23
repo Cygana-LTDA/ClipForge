@@ -28,11 +28,8 @@ As Skills já tratam estilo como opção: o passo comum está em `canais/README.
 da Lotus virou perfil opcional, até a Skill do `lotus-brain` funcionar (lista em `docs/skills-video-da-lotus.md` de lá). Pedido do
 usuário (22/12/2026), literal: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso. E se alguma coisa, por
 exemplo, for para criar algo, essa criação também não deve fixar um estilo, ela deve coordenar primeiro como esse estilo deve ser
-construído primeiro».
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-| S24 | O programa ainda obriga escolhas de estilo, e a Skill só pode avisar: cor `lotus-dark` quando o `edit.json` não diz, tela final orgânica só de 1,5 a 2,5 s, legenda em posição, tamanho e grupo fixos, cores da pílula; avisos de ritmo, glitch e trilha com os números da Lotus; três climas no `musicgen.py`; «Tradução:», entradas fixas e pasta de entrega só dos cinco braços no carrossel; roteiro em quatro blocos na ordem fixa; publicação só em inglês, de 1 a 5 títulos; clipe de 15 a 75 s com 8 palavras e 0,35 de fala; `sectionKind` pela posição no `composer.py`. | Cada escolha vira campo opcional, com o padrão atual só para documento que já existe. Limite que protege (área segura, leitura) fica. | `verticalad/scripts/`, `verticalad/template/`, `motion_base.py`, `EnglishScriptValidation.cs`, `PublicationEditorial.cs`, `CandidateParserValidator.cs`, `composer.py` | nenhuma |
+construído primeiro». O programa também aceita a escolha, por campo opcional; sem ele, vale o de antes. Skill criativa nova ou
+alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, têm de dar resultados diferentes.
 
 ### Contexto e conferência
 

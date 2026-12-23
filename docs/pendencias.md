@@ -113,6 +113,8 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 16. **Interface do anúncio desenhada por software.** À espera da resposta: vira o padrão dos vídeos novos?
     Cerca de 2 min 20 s contra 14 min 40 s nessa etapa, num vídeo de 40 s (estimativa a partir de 592
     quadros, com a GPU medida em máquina ocupada). Vídeo aprovado fica como foi feito. (PRO S1)
+85. **Opções de legenda do anúncio.** Oito, em `artifacts/melhorias-ondas/anuncios-2/folha-legendas.png`. Sai alguma, falta
+    outra? São pontos de partida, não estilos aprovados.
 17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta. (PRO S28)
 18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço? As marcas já usam o primeiro
     desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
@@ -201,7 +203,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 O que falta: `docs/melhorias-skills-contexto.md`.
 
-5. **Escolhas de estilo que o programa ainda impõe.** As Skills já ficaram livres; falta o código aceitar a escolha. (SKI S24)
 
 3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
    âmbar). Os valores antigos que restam no kit da Pixel do motor são de propósito: documentos antigos podem
@@ -215,7 +216,7 @@ O que falta: `docs/melhorias-skills-contexto.md`.
 3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
    um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
 78. **Regras que passaram a valer só para a Lotus.** No máximo 2 glitches, trilha 18 dB abaixo da voz, pílula laranja proibida e
-    zoom só na troca de trecho. Alguma devia valer para todo canal? (SKI S24)
+    zoom só na troca de trecho. Alguma devia valer para todo canal?
 79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
     Git ignora. Enquanto não houver resposta, `canais/`.
 4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook? (SKI S27)
@@ -279,8 +280,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Material de teste e ferramentas
 
-23. Os exemplos do anúncio não rodam do começo ao fim, porque faltam os vídeos brutos. (PRO S12 e S13)
-24. Palavra errada guardada no cache do anúncio não é refeita: o aviso diz a tomada, mas não como refazer. (PRO S15)
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
 26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
