@@ -454,7 +454,7 @@ class Sala:
                 m=.5*zc/cam.f; q=tuple(max(a,m) for a in p.med) if p.tipo=='caixa' else (max(p.med[0],m) if p.med[0]>0 else 0,max(p.med[1],m) if p.med[1]>0 else 0,max(p.med[2],2*m))
                 if q!=p.med: gordas.append((p,p.med)); p.med=q
         dirs,T,F,I=s._raios(cam); N=H*W
-        P=O+np.where(np.isfinite(T),T,60.)[:,None]*dirs; tom=np.zeros(N); ram=np.zeros(N,int); fixo=np.full(N,np.nan); nor=np.zeros((N,3)); gid=np.full(N,-1); dtx=np.zeros(N); dnx=np.zeros(N,int); rgb=None
+        P=O+np.where(np.isfinite(T),T,60.)[:,None]*dirs; tom=np.zeros(N); ram=np.zeros(N,int); fixo=np.full(N,np.nan); nor=np.zeros((N,3)); gid=np.full(N,-1); dtx=np.zeros(N); dnx=np.zeros(N,int); rgb=None; letras=[]
         ordem=np.argsort(I,kind='stable'); Io=I[ordem]; vis,ini=np.unique(Io,return_index=True); fim=np.append(ini[1:],N); acesas=[NOMES.index(a) for a in ACESAS if a in NOMES]
         for i,a,b in zip(vis,ini,fim):
             if i<0: continue
@@ -464,7 +464,7 @@ class Sala:
                 d=s._face(p,k,dirs,O,R,cam.f,P,F,u,v,n,w,h,fl); m=len(k); proj=np.ones(m,bool)
                 if s._proj is not None and id(p) in s._proj:      # os pontos do projeto vão junto, só para ancorar min, max e argmin
                     e=s._proj[id(p)]; d={c:np.concatenate([d[c],e[c]]) for c in d}; proj=np.zeros(len(d['u']),bool); proj[m:]=True
-                L=len(d['u']); q=Face(**d,proj=proj,est=p.est,r=np.full(L,NOMES.index(p.mat)),dt=np.zeros(L),dn=np.zeros(L,int),fixo=np.full(L,np.nan)); p.tex(q); ram[k]=q.r[:m]; tom[k]+=q.dt[:m]; fixo[k]=q.fixo[:m]; dtx[k]=q.dt[:m]; dnx[k]=q.dn[:m]
+                L=len(d['u']); q=Face(**d,proj=proj,est=p.est,r=np.full(L,NOMES.index(p.mat)),dt=np.zeros(L),dn=np.zeros(L,int),fixo=np.full(L,np.nan),letras=[],tela=k); p.tex(q); letras+=q.letras; ram[k]=q.r[:m]; tom[k]+=q.dt[:m]; fixo[k]=q.fixo[:m]; dtx[k]=q.dt[:m]; dnx[k]=q.dn[:m]
                 if q.rgb is not None: rgb=np.full((N,3),np.nan) if rgb is None else rgb; rgb[k]=q.rgb[:m]
             if p.est.get('cores'):      # troca de rampa: LED verde que fica vermelho
                 g=ram[k].copy()
@@ -548,7 +548,7 @@ class Sala:
         fx=fixo.reshape(H,W); chave=G*1000.+ram.reshape(H,W)*37.+np.round(dtx.reshape(H,W),2)*7.13+dnx.reshape(H,W)*1.77+np.round(borda,2)*3.31
         if estavel: chave=chave+np.nan_to_num(fx,nan=-1.)*5.77      # cor fixa separa: o filtro não apaga detalhe desenhado
         viz8=[(dy,dx,np.roll(chave,(dy,dx),(0,1))==chave) for dy in (-1,0,1) for dx in (-1,0,1) if dy or dx]
-        return dict(cam=cam,estavel=estavel,P=P,Q=Q,nor=nor,ok=ok,T=T2,I=I,G=G,ram=ram.reshape(H,W),fixo=fx,dn=dnx.reshape(H,W),tom=tom,nl=nl,kl=kl,som=som,ao=.34*ao/len(base),cantos=cantos,pontos=pontos,sol=sol,reflexo=reflexo,borda=borda,viz8=viz8,rgb=rgb,agua=agua.reshape(H,W),so_ceu=seca.reshape(H,W),luzes=s.luzes.copy(),luz=s.luz,luz_sol=s.luz_sol,recs=[s._placa(r,cam) for r in s.recortes if not r.get('some')])
+        return dict(cam=cam,letras=letras,estavel=estavel,P=P,Q=Q,nor=nor,ok=ok,T=T2,I=I,G=G,ram=ram.reshape(H,W),fixo=fx,dn=dnx.reshape(H,W),tom=tom,nl=nl,kl=kl,som=som,ao=.34*ao/len(base),cantos=cantos,pontos=pontos,sol=sol,reflexo=reflexo,borda=borda,viz8=viz8,rgb=rgb,agua=agua.reshape(H,W),so_ceu=seca.reshape(H,W),luzes=s.luzes.copy(),luz=s.luz,luz_sol=s.luz_sol,recs=[s._placa(r,cam) for r in s.recortes if not r.get('some')])
     def _placa(s,r,cam):
         """O recorte visto desta câmera: escala pela distância e canto em pixels."""
         if cam.tupla()==s.cam0.tupla() and abs(r['p'][2]*r['e0']-s.f)<1e-6 and r['e0']>0: X,Y=s.tela(*r['p']); return dict(r,z=r['p'][2],x0=int(round(X-r['ax'])),y0=int(round(Y-r['ay'])))

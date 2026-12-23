@@ -11,7 +11,9 @@ if str(BASE) not in sys.path:
 import estudio  # noqa: E402  abre motor/ e gente/
 import caixas  # noqa: E402
 import efeitos  # noqa: E402
+import moveis  # noqa: E402
 import render_  # noqa: E402
+import salas  # noqa: E402
 from estudio import Ator, Close, Efeito, Plano, Texto, Video  # noqa: E402
 
 FALAS = [dict(id="a", quem="zelador", texto="Quase pronto, falta só a água do café agora.", dur_s=1.6)]
@@ -100,3 +102,60 @@ def test_acusa_efeito_do_video_que_tapa_o_rosto(tmp_path, monkeypatch):
     r = [[a for a in olha(v, p, 0.5) if "efeito" in a] for p in v.planos]
     assert r[0] and "'bola_t' cobre o rosto de zelador" in r[0][0]
     assert r[1:] == [[], [], []]      # longe do rosto, luz que deixa ver embaixo e o que é de propósito
+
+
+# letra de placa ------------------------------------------------------------------------------------------------------------
+def com_placa():
+    S = salas.Sala(cx=90, horiz=150)
+    S.comodo(esq=-2.5, dir=2.5, fundo=6, teto=2.9)
+    moveis.quadro(S, 0, 1.5, 5.95, w=1.6, h=0.5, texto="ENTREGA", alt=0.12)
+    return S
+
+
+def sala_com_placa(nome, monkeypatch):
+    monkeypatch.setitem(salas.AMBIENTES, nome, com_placa)
+
+
+def test_acusa_letra_de_placa_pequena_demais(tmp_path, monkeypatch):
+    sala_com_placa("com_placa_t", monkeypatch)
+    v = video(tmp_path, *(Plano("com_placa_t", dur=1.0, camera=dict(z=z), **k) for z, k in ((0.0, {}), (2.6, {}), ([(0, 0.0), (1, 2.6)], {}), (0.0, dict(letra_ok=True)))))
+    monkeypatch.setattr(render_, "desenhos", lambda v, ns, procs: [])
+    monkeypatch.setattr(v, "n", 0)
+    r = [a for a in render_.confere(v) if "placa" in a]
+    assert len(r) == 1 and r[0].startswith("plano 1,") and "'ENTREGA'" in r[0] and "precisa de 7" in r[0]      # de perto, ou lida uma vez no plano, não acusa
+
+
+def test_legenda_auto_sai_da_placa_da_sala(tmp_path, monkeypatch):
+    sala_com_placa("placa_na_legenda_t", monkeypatch)
+    v = video(tmp_path, Plano("placa_na_legenda_t", falas=["a"], legenda="auto", camera=dict(z=2.6, hz=205)))
+    p = v.planos[0]
+    v.legenda(v.cena(p, 0.8), p, 0.8)
+    placa = v.info["placas"][0][-1]
+    assert placa[1] < 188 + 24 and placa[3] > 188 and not caixas.toca(v._leg, placa)      # no 188 a legenda taparia a palavra
+
+
+# texto que cai ---------------------------------------------------------------------------------------------------------------
+def test_texto_cai_livre_nao_atravessa_rosto_e_cai_segue_igual(tmp_path):
+    P = lambda entra, y: Plano(dur=1.0, close=Close("zelador"), textos=[Texto("CAFÉ", 90, y, fundo="#111219", entra=entra)])  # noqa: E731
+    v = video(tmp_path, P("cai", 192), P("cai_livre", 192), P("cai_livre", 60), P("cai", 60))
+    chega = lambda p, t: any("CAFÉ" in a for a in olha(v, p, t))  # noqa: E731
+    assert chega(v.planos[0], 0.01) and not chega(v.planos[0], 0.5)
+    assert not any(chega(v.planos[1], t) for t in (0.01, 0.09, 0.17, 0.5))
+    q = [v._queda(p, p.textos[0], 0) for p in v.planos[1:3]]
+    assert q[0] < 40 and q[1] == 40      # sem rosto no caminho, é o mesmo 'cai'
+    assert (v.cena(v.planos[2], 0.05) == v.cena(v.planos[3], 0.05)).all()
+
+
+# poeira ------------------------------------------------------------------------------------------------------------------------
+def test_poeira_cheia_tem_mais_bolas_e_nao_maiores(monkeypatch):
+    from acervo.efeitos import clima
+
+    def bolas(**k):
+        r = []
+        monkeypatch.setattr(clima, "_bola", lambda img, x, y, raio, *a: r.append(raio))
+        clima.e_poeira(np.zeros((320, 180, 3), np.float32), 0.12, 1, (90, 200, 5.0), {}, **k)
+        return r
+
+    normal, forte, cheia = bolas(), bolas(forca=2.0), bolas(forca=2.0, cheia=True)
+    assert len(normal) == len(forte) == 8 and len(cheia) > 2 * len(normal)
+    assert max(forte) > 1.8 * max(normal) and max(cheia) < 1.25 * max(normal)

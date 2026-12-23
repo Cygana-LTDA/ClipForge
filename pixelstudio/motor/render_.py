@@ -281,8 +281,8 @@ def revisa(v):
         av+=[f'{F.id}: a palavra {w!r} não cabe na legenda' for F,*_ in p.trechos for w in F.texto.split() if fonte.largura(w)>123]
     return list(dict.fromkeys(av))
 def _dentro(k,cx): a,b,c,d=max(int(cx[1]),0),min(int(np.ceil(cx[3])),H),max(int(cx[0]),0),min(int(np.ceil(cx[2])),W); return float(k[a:b,c:d].mean()) if b>a and d>c else 0.
-def _olha(p,info,leg,diz):
-    """Os avisos de uma cena já desenhada. leg = retângulo da legenda."""
+def _olha(p,info,leg,diz,caindo=()):
+    """Os avisos de uma cena já desenhada. leg = retângulo da legenda; caindo = textos ainda no meio da entrada."""
     for a,cx,_ in caixas.na_tela(info,p.divisao):
         if leg and cx and caixas.toca(leg,cx): diz(f"a legenda cobre o rosto de {a['nome']}: use legenda='auto' ou legenda=dict(y=...)")
     for q in info.get('quadros',[info]):
@@ -293,7 +293,7 @@ def _olha(p,info,leg,diz):
     for a in info['atores']:
         cx=caixas.rosto(a,info); nome=a['nome']
         for oque,texto,k in info['letras']:
-            if a.get('vista')!='costas' and _dentro(k,cx)>.06: diz(f'{oque} {texto!r} cobre o rosto de {nome}')
+            if a.get('vista')!='costas' and _dentro(k,cx)>.06: diz(f"o texto {texto!r} atravessa o rosto de {nome} ao cair: use entra='cai_livre'" if caindo and oque=='o texto' and texto in caindo else f'{oque} {texto!r} cobre o rosto de {nome}')
         if a.get('close') or p.corte_ok or a.get('entra_em_cena'): continue
         X,Y,z=info['cam'].ve(a['p']); x0,y0=int(round(X-a['ancora'][0])),int(round(Y-a['ancora'][1])); l,c=np.where(a['m']); l,c=l+y0,c+x0; ve=(c>=0)&(c<W)&(l>=0)&(l<H); fora=1-ve.mean()
         if fora>.75: diz(f'{nome} está quase todo fora do quadro ({fora*100:.0f}%)'); continue
@@ -301,6 +301,15 @@ def _olha(p,info,leg,diz):
         l,c=l[ve],c[ve]; cob=info['movel'][l,c]<=z+a.get('dz',0.)-.02; r=(l>=cx[1])&(l<=cx[3])&(c>=cx[0])&(c<=cx[2])
         if r.any() and cob[r].mean()>.4: diz(f'um móvel cobre o rosto de {nome} ({cob[r].mean()*100:.0f}%)')
         elif cob.mean()>.7: diz(f'um móvel cobre quase todo o corpo de {nome} ({cob.mean()*100:.0f}%)')
+def _placas(info,letra):
+    """Junta em `letra` o maior tamanho que cada texto de placa teve: basta ler uma vez no plano. Placa vista quase de perfil não é para ler e não entra."""
+    for q in info.get('quadros',[info]):
+        for texto,linhas,a,l,parte,_ in q.get('placas',()):
+            if parte>.5 and l>.4*a: letra[texto]=max(letra.get(texto,(0,0)),(min(a,l*1.3),linhas))
+def _miuda(letra):
+    """O aviso das placas do plano que ninguém consegue ler: cada pixel da letra tem de ganhar perto de um pixel da tela."""
+    M=[(t,m,n) for t,(m,n) in letra.items() if m<.9]
+    return ['letra de placa pequena demais para ler: '+', '.join(f'{t!r} com {_num(n*m)} px (precisa de {n})' for t,m,n in M)+': aumente a placa (`alt`), chegue a câmera ou use Plano(letra_ok=True)'] if M else []
 def desliza(v,p):
     """[(nome, ação, começo, metros)] de quem muda de lugar numa ação que não dá passos, com os pés à vista. Salto (a altura também muda) não conta, nem Ator(desliza_ok=True)
     ou Ator(anda='parado'...), em que o vídeo pediu para não andar."""
@@ -325,15 +334,17 @@ def desliza(v,p):
     return R
 def confere(v,procs=2):
     """Acusa o que costuma dar errado e devolve a lista. O que é de propósito se cala com Plano(corte_ok=True), Plano(parado_ok=True), Ator(entra_em_cena=True),
-    Ator(desliza_ok=True) e Efeito(rosto_ok=True)."""
+    Ator(desliza_ok=True), Efeito(rosto_ok=True) e Plano(letra_ok=True)."""
     v.monta(); print(f'duração total: {v.dur:.1f}s em {len(v.planos)} planos'); av=revisa(v); [print('- '+a) for a in av]; sys.stdout.flush()
     chaves(v); v.anota=True
     try:
         for p in v.planos:
-            T={.05,p.dur/2,p.dur-.05}; achou={}
+            T={.05,p.dur/2,p.dur-.05}; achou={}; letra={}
+            for x in p.textos: T|={p.quando(x.ini)+q for q in (.01,.09) if x.entra=='cai'}
             for x in list(p.textos)+list(p.baloes): a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={(a+b)/2,max(a,b-.05)}
             for x in [e for q in [p]+list(p.quadros or []) for e in q.efeitos if not e.rosto_ok]: a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={min(a+.2,(a+b)/2),(a+b)/2}
-            for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u))
+            for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u),[x.texto for x in p.textos if x.entra=='cai' and 0<=u-p.quando(x.ini)<.13]); _placas(info,letra)
+            for m in _miuda(letra) if not p.letra_ok else (): achou[m]=(m,[p.dur/2])
             for m,us in achou.values(): av.append(f'plano {p.i+1}, em {"; ".join(map(_num,us))} s: {m}'); print('- '+av[-1],flush=True)
             for q in [p]+list(p.quadros or []):
                 for nome,acao,t,m in desliza(v,q) if q.sala else (): av.append(f"plano {p.i+1}, em {_num(t)} s: {nome} desliza {_num(m)} m em {acao!r}, sem dar passos: ande antes de {acao!r} ou use Ator(desliza_ok=True)"); print('- '+av[-1],flush=True)

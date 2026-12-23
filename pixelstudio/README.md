@@ -63,13 +63,14 @@ python video.py final                    # mp4 1080×1920; também grava <nome>-
 ### O que `confere` acusa
 Vídeo fora do `alvo`; fala que não aparece; expressão, ação ou lugar que não existe; cabeça cortada e gente quase toda fora do quadro; móvel sobre o rosto
 ou sobre quase todo o corpo; legenda, texto, balão ou efeito sobre rosto (luz, sombra e risco fino deixam ver embaixo e não contam); corpo que muda de lugar
-numa ação que não dá passos; letra que não cabe; câmera fora do lugar; mais de 2,5 s sem nada mexer.
+numa ação que não dá passos; letra de placa que em nenhum momento do plano chega a 7 pixels de altura; texto que passa por um rosto ao cair; letra que não cabe; câmera fora do lugar; mais de 2,5 s sem nada mexer.
 O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser sempre problema:
 - `Ator(..., entra_em_cena=True)`: esta pessoa entra, sai ou aparece cortada;
 - `Plano(..., corte_ok=True)`: detalhe de pés, mãos, por cima do ombro;
 - `Plano(..., parado_ok=True)`: pausa;
 - `Ator(..., desliza_ok=True)`: desliza porque algo leva (carrinho, plataforma);
-- `Efeito(..., rosto_ok=True)`: é para tapar o rosto.
+- `Efeito(..., rosto_ok=True)`: é para tapar o rosto;
+- `Plano(..., letra_ok=True)`: a placa é só cenário, ninguém precisa ler.
 
 Ele não vê feiura, ritmo nem efeito próprio sobre rosto: olhe as folhas.
 
@@ -126,13 +127,13 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 
 ### Letra
 - Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
-- `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Não vê a letra pintada nas peças da sala nem a mão desenhada no close: nesses, olhe o quadro e, se preciso, ponha o número.
-- `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima. Letra escura em fundo claro: `contorno=False`.
+- `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Vê as placas feitas com `letreiro`, mas não a letra de telas e cartazes nem a mão desenhada no close: nesses, olhe o quadro e, se preciso, ponha o número.
+- `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'cai_livre'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima; `cai_livre` desce só o que couber sem passar por um rosto, ou sobe de baixo, ou aparece no lugar. Letra escura em fundo claro: `contorno=False`.
 - `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
 - `Sobre(desenho, pos=(col,lin))` com `cartelas.celular([(s,'eu'|'ele','texto')], titulo, cor)`, `cartelas.papel(titulo, '+ feito|- por fazer|linha', carimbo='APROVADO')`, `cartelas.recado(texto)`, `cartelas.tela_cheia('erro')`.
 
 ### Efeitos, transições, tela dividida
-- `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira, particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
+- `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira (forte: `forca=2, cheia=True` põe mais bolas em vez de bolas maiores), particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
 - `entra=('iris',.5)` no plano que chega: corte (padrão), chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao. Poucas por vídeo: o corte seco é o normal.
 - `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
 - `moldura='lembranca'` ou `'cinema'`.
@@ -177,7 +178,7 @@ Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, g
 Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,z,larg,alt,prof,'rampa',tom,tex)` ou `S.cilindro(x,y,z,raio,alt,'rampa')` (y = base). `with S.junto():` tira o contorno entre partes. Na textura `t(q)`: `q.face` (frente, topo, dir, esq, tras, lado), `q.u q.v` em metros, `q.w q.h` tamanho da face, `q.fu q.fv` = um pixel naquele ponto (linha fina: `np.abs(q.v-.3)<q.fv`), `fx(q, máscara, 'rampa', nível 0 a 5)` para cor fixa, `letreiro(q, máscara, 'TEXTO', ('papel',5), alt=.2)`.
 
 ## Armadilhas
-- Letra em placa só se lê com `alt*252/z >= 7` pixels, e quase de frente. Logotipo na cena: `placa_marca` avisa quando está pequena.
+- Letra em placa só se lê com `alt*252/z >= 7` pixels (14 com `tam='g'`), e quase de frente: `confere` mede toda placa feita com `letreiro`. Logotipo na cena: `placa_marca` avisa quando está pequena.
 - A `lotus` não tem símbolo em vetor no repositório: o fecho e a placa dela escrevem só o nome.
 - Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use rápido ou sem gente.
 - Plantas, árvores e pessoas são recortes: sempre de frente para a câmera.

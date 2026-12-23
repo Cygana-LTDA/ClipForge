@@ -75,9 +75,9 @@ def legenda(img,linhas,marca,xc,y,E,nome=None):
             if at: placa(img,x-2,yy-2,x+m.shape[1]+2,yy+9,E['bloco'])
             cola(img,E['sobre'] if at else E['letra'],m,x,yy-fonte.TOPO); x+=m.shape[1]+5
     return x0,y0,x1,y1
-def texto(img,s,x,y,tam='g',cor=CREME,fundo=None,t=9.,entra='letras',negrito=False,larg=150,contorno=True):
-    """Título centrado em (x, y). entra: 'letras' (aparece letra a letra), 'cai', 'corta'. Maiúscula com acento ganha folga em cima."""
-    P=s.split(); L=[' '.join(P[i] for i in l) for l in fonte.quebra(s,larg,tam,negrito)] if '|' not in s else s.split('|'); g=tam=='g'; passo=20 if g else 11; ac=[any(c in 'ÁÀÂÃÉÊÍÓÔÕÚÜ' for c in l) for l in L]; desce=np.cumsum([0]+[(6 if g else 3)*k for k in ac[1:]]); sobe=4 if g and ac[0] else 0; h=passo*len(L)+int(desce[-1]); tot=sum(map(len,L)); mostra=tot if entra!='letras' else int(t*28)+1; dy=0 if entra!='cai' else -int(round(40*max(0,1-t*5)**2)); M=[fonte.escreve(l,tam,negrito) for l in L]
+def texto(img,s,x,y,tam='g',cor=CREME,fundo=None,t=9.,entra='letras',negrito=False,larg=150,contorno=True,queda=40):
+    """Título centrado em (x, y). entra: 'letras' (aparece letra a letra), 'cai' ou 'cai_livre' (chega de `queda` pixels acima; negativo, de baixo), 'corta'. Maiúscula com acento ganha folga em cima."""
+    P=s.split(); L=[' '.join(P[i] for i in l) for l in fonte.quebra(s,larg,tam,negrito)] if '|' not in s else s.split('|'); g=tam=='g'; passo=20 if g else 11; ac=[any(c in 'ÁÀÂÃÉÊÍÓÔÕÚÜ' for c in l) for l in L]; desce=np.cumsum([0]+[(6 if g else 3)*k for k in ac[1:]]); sobe=4 if g and ac[0] else 0; h=passo*len(L)+int(desce[-1]); tot=sum(map(len,L)); mostra=tot if entra!='letras' else int(t*28)+1; dy=0 if entra not in ('cai','cai_livre') else -int(round(queda*max(0,1-t*5)**2)); M=[fonte.escreve(l,tam,negrito) for l in L]
     if fundo is not None: w=max(m.shape[1] for m in M); placa(img,int(x-w/2)-6,int(y-h/2)-4-sobe+dy,int(x+w/2)+6,int(y+h/2)+4+dy,fundo)
     for j,(l,m) in enumerate(zip(L,M)):
         x0=int(round(x-m.shape[1]/2)); y0=int(round(y-h/2+j*passo+desce[j]-(6 if tam=='g' else 2)))+dy; n=max(0,min(len(l),mostra)); mostra-=len(l)

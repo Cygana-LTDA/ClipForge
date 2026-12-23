@@ -37,9 +37,13 @@ def e_fumaca(img,t,d,pt,info,n=9,larg=8,sobe=34,r=5,cores=('#5F575A','#8F8783','
         if t<V and u>t/V: continue
         _bola(img,pt[0]+(acaso('f',i)*2-1)*larg*(.4+u)+np.sin(t*3+i)*1.5,pt[1]-u*sobe,r*(.5+.9*u)*(1-u**3),c,pt[2],info)
     return img
-def e_poeira(img,t,d,pt,info,n=8,cores=('#6E6470','#9A9189','#CEC3B2'),forca=1.):
-    """Baforada no chão: passo pesado, freada, coisa caindo."""
+def e_poeira(img,t,d,pt,info,n=8,cores=('#6E6470','#9A9189','#CEC3B2'),forca=1.,cheia=False):
+    """Baforada no chão: passo pesado, freada, coisa caindo. Com forca acima de 1, cheia=True põe mais bolas em vez de bolas maiores."""
     u=min(t/.55,1); c=[C(q) for q in cores]
+    if cheia and u<1:
+        N=max(3,int(round(n*max(1,forca)**2)))
+        for i in range(N): a=min(1,max(-1,i/(N-1)*2-1+(acaso('pa',i)-.5)*.15)); _bola(img,pt[0]+a*(4+16*u**.6)*forca,pt[1]-2-abs(np.cos(a*1.5))*(7*u*forca+6*(forca-1))*(1 if forca<=1 else .1+.9*acaso('ph',i)),(3.6*(1-u)+.4)*(1.1-abs(a)*.4)*(.75+.4*acaso('pr',i)),c,pt[2]-.3,info)
+        return img
     if u<1:
         for i in range(n): a=(i/(n-1)*2-1); _bola(img,pt[0]+a*(4+16*u**.6)*forca,pt[1]-2-abs(np.cos(a*1.5))*7*u*forca,(3.6*(1-u)+.4)*(1.1-abs(a)*.4)*forca,c,pt[2]-.3,info)
     return img

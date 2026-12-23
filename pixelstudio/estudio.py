@@ -101,7 +101,8 @@ class Balao:
     def __init__(s,texto,alvo,ini=0.,fim=None,dy=-8,dx=0,tipo='fala',cor=None,larg=92): s.__dict__.update(texto=texto,alvo=alvo,ini=ini,fim=fim,dy=dy,dx=dx,tipo=tipo,cor=cor,larg=larg)
 class Texto:
     """Título ou etiqueta em pixels: tam 'p' ou 'g'; (x, y) = centro em pixels; fundo = cor da placa ou None (só contorno escuro;
-    contorno=False tira, para letra escura em fundo claro). entra: 'letras', 'corta' ou 'cai' (desce 40 px: atravessa o que estiver em cima)."""
+    contorno=False tira, para letra escura em fundo claro). entra: 'letras', 'corta', 'cai' (desce 40 px: atravessa o que estiver em cima) ou
+    'cai_livre' (desce só o que cabe sem passar por um rosto; se não couber em cima, sobe; se não couber em baixo, aparece no lugar)."""
     def __init__(s,texto,x=90,y=52,tam='g',cor='#F3ECD6',fundo=None,ini=0.,fim=None,entra='letras',negrito=False,larg=150,contorno=True): s.__dict__.update(contorno=contorno,texto=texto,x=x,y=y,tam=tam,cor=cor,fundo=fundo,ini=ini,fim=fim,entra=entra,negrito=negrito,larg=larg)
 class Efeito:
     """Efeito de efeitos.py: chuva, fumaca, faisca, poeira, linhas, exclama, brilho, coracao, confete, feixe, tremor, clarao...
@@ -118,9 +119,9 @@ class Plano:
     legenda='auto' (ou dict(y='auto', ...)) põe a legenda onde não cobre rosto, mão nem letra, numa linha só para o plano inteiro.
     chave = o instante que o representa na folha de `quadros` (segundos, '50%', 'x-f03+.4'; sem ela o estúdio escolhe).
     corte_ok=True: gente cortada ou coberta neste plano é de propósito; parado_ok=True: nada mexer também. `confere` se cala."""
-    def __init__(s,sala=None,dur=None,falas=(),antes=.12,folga=.3,pausa=.15,camera=None,atores=(),close=None,estado=None,soltos=(),sobre=(),baloes=(),textos=(),efeitos=(),focos=(),entra=None,legenda=True,quadros=None,divisao='v',moldura=None,cor_fundo='#111219',nome=None,parado_ok=False,luz_ator=None,centro=90,chave=None,corte_ok=False):
+    def __init__(s,sala=None,dur=None,falas=(),antes=.12,folga=.3,pausa=.15,camera=None,atores=(),close=None,estado=None,soltos=(),sobre=(),baloes=(),textos=(),efeitos=(),focos=(),entra=None,legenda=True,quadros=None,divisao='v',moldura=None,cor_fundo='#111219',nome=None,parado_ok=False,letra_ok=False,luz_ator=None,centro=90,chave=None,corte_ok=False):
         L=lambda x:list(x) if isinstance(x,(list,tuple)) else [x]
-        s.__dict__.update(sala=sala,dur_pedida=dur,falas=L(falas),antes=antes,folga=folga,pausa=pausa,camera=camera or {},atores=L(atores),close=close if isinstance(close,(list,tuple)) else ([close] if close else []),estado=estado or {},soltos=L(soltos),sobre=L(sobre),baloes=L(baloes),textos=L(textos),efeitos=L(efeitos),focos=L(focos),entra=(entra,.45) if isinstance(entra,str) else entra,legenda=legenda,quadros=quadros,divisao=divisao,moldura=moldura,cor_fundo=cor_fundo,nome=nome,parado_ok=parado_ok,luz_ator=luz_ator,centro=centro,chave=chave,corte_ok=corte_ok)
+        s.__dict__.update(sala=sala,dur_pedida=dur,falas=L(falas),antes=antes,folga=folga,pausa=pausa,camera=camera or {},atores=L(atores),close=close if isinstance(close,(list,tuple)) else ([close] if close else []),estado=estado or {},soltos=L(soltos),sobre=L(sobre),baloes=L(baloes),textos=L(textos),efeitos=L(efeitos),focos=L(focos),entra=(entra,.45) if isinstance(entra,str) else entra,legenda=legenda,quadros=quadros,divisao=divisao,moldura=moldura,cor_fundo=cor_fundo,nome=nome,parado_ok=parado_ok,letra_ok=letra_ok,luz_ator=luz_ator,centro=centro,chave=chave,corte_ok=corte_ok)
         if isinstance(legenda,str): s.legenda=dict(y=legenda)      # 'auto'
         s.dur=dur or 1.; s.ini=0.; s.marcas={}
     def monta(s,tab):
@@ -311,10 +312,10 @@ class Video:
             Q,I=[],[]; C=[valor(q.centro,t,p) for q in p.quadros]
             for q in p.quadros: Q.append(s.cena(q,t)); I.append(s.info)
             s.info=dict(quadros=I,janelas=efeitos.janelas(len(Q),p.divisao,C)); return efeitos.divide(Q,p.divisao,C,_cor(s.estilo['cor']),t,p.dur)
-        info=dict(atores=[],cam=None,prof=None,fora=None,letras=[],tapa=[])
+        info=dict(atores=[],cam=None,prof=None,fora=None,letras=[],tapa=[],placas=[])
         if p.sala is None: img=np.zeros((H,W,3),np.float32)+_cor(valor(p.cor_fundo,t,p))
         else:
-            S=sala(p.sala); cam=s.camera(p,t,S); est=_redondo(valor(p.estado,t,p)); g=s.fundo(S,cam,est); S.ativa(); at=[q for q in (s.resolve_ator(p,a,t,cam) for a in p.atores) if q]; tom=p.luz_ator or getattr(S,'luz_ator',None)
+            S=sala(p.sala); cam=s.camera(p,t,S); est=_redondo(valor(p.estado,t,p)); g=s.fundo(S,cam,est); info['placas']=g['letras']; S.ativa(); at=[q for q in (s.resolve_ator(p,a,t,cam) for a in p.atores) if q]; tom=p.luz_ator or getattr(S,'luz_ator',None)
             for q in at:
                 c=q.pop('cor') or tom
                 if c is not None: q['img']=np.clip(q['img']*np.array(valor(c,t,p),float),0,1)
@@ -351,7 +352,7 @@ class Video:
         for x in p.textos:
             a=p.quando(x.ini); z=p.dur if x.fim is None else p.quando(x.fim)
             antes=img.copy() if s.anota else None
-            if a<=t<z: efeitos.texto(img,x.texto,valor(x.x,t,p),valor(x.y,t,p),x.tam,_cor(x.cor),None if x.fundo is None else _cor(x.fundo),t-a,x.entra,x.negrito,x.larg,x.contorno); s._letra(info,'o texto',x.texto,antes,img)
+            if a<=t<z: efeitos.texto(img,x.texto,valor(x.x,t,p),valor(x.y,t,p),x.tam,_cor(x.cor),None if x.fundo is None else _cor(x.fundo),t-a,x.entra,x.negrito,x.larg,x.contorno,**(dict(queda=s._queda(p,x,a)) if x.entra=='cai_livre' and t-a<.2 else {})); s._letra(info,'o texto',x.texto,antes,img)
         s.info=info; return img
     def _letra(s,info,oque,texto,antes,img):
         """Com `anota` ligado (confere), guarda onde a letra caiu, para saber se cobre um rosto."""
@@ -407,15 +408,28 @@ class Video:
         for F,ta,tb,ini in p.trechos:
             n=max(2,int(np.ceil((tb-ta)/.25))+1)
             for u in np.linspace(ta,tb-1e-3,n): A.append((ini+u-ta,s._pagina(F,u)[0],F))
-        C=[]; nome=11 if k.get('nome') else 0; topo=30+nome
+        C=[]; placas=[]; nome=11 if k.get('nome') else 0; topo=30+nome
         for t,pg,F in A:
-            info=s.onde_estao(p,t); N=caixas.na_tela(info,p.divisao); P=F.texto.split(); x0,_,x1,_=efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',79)),0); C.append((x0,x1,len(pg),[f for _,f,_ in N if f],[m for *_,M in N for m in M],s._letreiros(p,t,info)))
+            info=s.onde_estao(p,t); N=caixas.na_tela(info,p.divisao); P=F.texto.split(); placas=s._placas_em(p,t,info) if len(A)<4 or len(C)%max(1,len(A)//3)==0 else placas; x0,_,x1,_=efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',79)),0); C.append((x0,x1,len(pg),[f for _,f,_ in N if f],[m for *_,M in N for m in M],s._letreiros(p,t,info)+placas))
         def custo(y):
             L=[]
             for x0,x1,n,R,M,T in C:
                 q=(x0-1,y-5-nome,x1+1,y+13+(n-1)*12); L.append(sum(4*caixas.toca(q,r)+20*caixas.parte(q,r)+caixas.toca((q[0],q[1]-6,q[2],q[3]+4),r) for r in R)+sum(3*caixas.parte(q,m)+.8*caixas.toca(q,m) for m in M)+sum(8*caixas.parte(b,q) for b in T))
             return max(L)+np.mean(L)+abs(y-188)*.004+(.3 if y<150 else 0)      # empate: perto da linha de sempre, e embaixo antes de em cima
         return min(range(topo,265-11-12*(max(n for _,_,n,*_ in C)-1)),key=custo) if C else 188
+    def _queda(s,p,x,a):
+        """De quantos pixels o texto 'cai_livre' chega sem passar por um rosto: de 40 a 8 por cima; negativo, por baixo; 0, aparece no lugar.
+        O rosto que ele já cobre parado não conta: disso `confere` avisa."""
+        k=('cai',id(x))
+        if k not in s._linhas:
+            i=np.full((H,W,3),-1.,np.float32); efeitos.texto(i,x.texto,valor(x.x,a,p),valor(x.y,a,p),x.tam,_cor(x.cor),None if x.fundo is None else _cor(x.fundo),9.,'corta',x.negrito,x.larg,x.contorno); l,c=np.where((i>=0).any(-1)); s._linhas[k]=0
+            if len(l):
+                q=(c.min()-1,l.min()-1,c.max()+1,l.max()+1); R=[f for t in (a,a+.1,a+.2) for _,f,_ in caixas.na_tela(s.onde_estao(p,t),p.divisao) if f and not caixas.toca(q,f)]
+                s._linhas[k]=next((d for d in [*range(40,7,-1),*range(-40,-7)] if not any(caixas.toca((q[0],q[1]-max(d,0),q[2],q[3]-min(d,0)),f) for f in R)),0)
+        return s._linhas[k]
+    def _placas_em(s,p,t,info):
+        """Caixas do que está escrito nas peças da sala. Custa montar a geometria, então a legenda só pergunta em poucos instantes."""
+        return [] if p.quadros or p.sala is None or p.close else [q[-1] for q in s.fundo(sala(p.sala),info['cam'],_redondo(valor(p.estado,t,p)))['letras'] if q[4]>.3]
     def _letreiros(s,p,t,info):
         """Caixas do que já está escrito ou colado na tela no instante t: textos, balões e desenhos de Sobre."""
         R=[]

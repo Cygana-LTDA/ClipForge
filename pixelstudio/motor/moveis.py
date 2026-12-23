@@ -26,10 +26,17 @@ def tudo(q): return np.ones(len(q.u),bool)
 def _mascara(q,f,m,p,x,y,cor):
     h,w=m.shape; W,H=float(np.max(q.w)),float(np.max(q.h)); x=W/2 if x is None else x; y=H/2 if y is None else y
     c=np.floor((q.u-x)/p+w/2+1e-6).astype(int); l=np.floor((y-q.v)/p+h/2+1e-6).astype(int); k=f&(c>=0)&(c<w)&(l>=0)&(l<h); k[k]=m[l[k],c[k]]; fx(q,k,*cor)
+def _mede(q,f,texto,linhas,m,p,x,y):
+    """Guarda na face a altura da maiúscula em pixels da letra, quantos pixels da tela cada um deles ganhou, em altura e largura, quanto do texto aparece e a caixa
+    dele na tela: é o que `confere` e a legenda automática leem."""
+    if getattr(q,'letras',None) is None: return
+    h,w=m.shape; W,H=float(np.max(q.w)),float(np.max(q.h)); x=W/2 if x is None else x; y=H/2 if y is None else y; n=len(q.u); fu,fv=(np.broadcast_to(a,n) for a in (q.fu,q.fv))
+    k=np.broadcast_to(f,n)&(abs(q.u-x)<=w*p/2)&(abs(q.v-y)<=h*p/2); k=k if q.proj.all() else k&~q.proj
+    if k.any(): j=q.tela[k[:len(q.tela)]]; l,c=j//180,j%180; q.letras.append((texto,linhas,p/float(np.median(fv[k])),p/float(np.median(fu[k])),float((fu[k]*fv[k]).sum()/(w*h*p*p)),(c.min(),l.min(),c.max()+1,l.max()+1)))
 def letreiro(q,f,texto,cor,alt=.3,x=None,y=None,tam='p'):
     """Escreve numa face: alt = altura da maiúscula em metros; (x, y) = centro do texto (o meio da face se faltar). Lê-se se
     alt*f/z >= 7 pixels (fonte 'p') ou 14 ('g')."""
-    k=2 if tam=='g' else 1; m=fonte.escreve(texto,tam); _mascara(q,f,m,alt/(7*k),x,(float(np.max(q.h))/2 if y is None else y),cor)
+    k=2 if tam=='g' else 1; m=fonte.escreve(texto,tam); _mede(q,f,texto,7*k,m,alt/(7*k),x,y); _mascara(q,f,m,alt/(7*k),x,(float(np.max(q.h))/2 if y is None else y),cor)
 def _nome(marca,nome): return nome or ('LOTUS SQUAD' if marca=='lotus' else marca.upper())
 def simbolo_marca(q,f,marca,cor,larg=.5,x=None,y=None,completo=False,px=44,nome=None):
     """Símbolo oficial (ou o logotipo inteiro) numa face, com larg metros. px = pixels do desenho: use larg*f/z arredondado.
