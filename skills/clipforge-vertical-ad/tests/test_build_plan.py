@@ -14,7 +14,7 @@ import pytest
 import adlib
 import build
 import media_cache
-from test_build_blocks import cli, setup, write_edit  # noqa: F401 (setup is a fixture)
+from test_build_blocks import built, cli, setup, write_edit  # noqa: F401 (built and setup are fixtures)
 
 pytestmark = [pytest.mark.render,
               pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
@@ -128,10 +128,9 @@ def blocks_done(log: str) -> tuple[set, set]:
     return reused, encoded
 
 
-def test_plan_with_blocks_names_the_plates_and_blocks_a_change_touches(setup, monkeypatch, capsys):
-    tmp, calls = setup
-    edit, work = write_edit(tmp), tmp / "build"
-    cli(monkeypatch, capsys, edit, work, tmp / "001.mp4", "--blocks")
+def test_plan_with_blocks_names_the_plates_and_blocks_a_change_touches(built, monkeypatch, capsys):
+    tmp, calls, _ = built
+    edit, work = tmp / "edit.json", tmp / "build"
 
     # Caption fix: base blocks reused; the UI frames are re-rendered (copied by signature where equal),
     # so which compose blocks change depends on the frames.

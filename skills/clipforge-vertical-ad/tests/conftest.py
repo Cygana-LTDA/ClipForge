@@ -33,3 +33,10 @@ def _isolated_machine_state(tmp_path_factory, monkeypatch):
     monkeypatch.delenv("CLIPFORGE_WHISPER_LOCK_HELD", raising=False)   # pytest run inside whisper_lock.py
     monkeypatch.setattr(media_cache, "_override", None)
     monkeypatch.setattr(media_cache, "_ids", {})
+
+
+@pytest.fixture(scope="session")
+def molds(tmp_path_factory):
+    """Work folders built once for the whole session and handed to each test as they were (build_molds.py)."""
+    from build_molds import Molds
+    return Molds(tmp_path_factory.mktemp("molds"))

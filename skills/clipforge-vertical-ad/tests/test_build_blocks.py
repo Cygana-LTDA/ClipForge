@@ -3,7 +3,10 @@ composition by cached blocks. A caption fix in one take re-encodes only that tak
 other frame of the export is copied bit for bit, frame count, timestamps and A/V sync are kept, a
 failure mid-encode leaves the previous outputs alone, and a changed plate re-encodes only its base
 block. Chromium is replaced by a fake frames.js; FFmpeg runs for real on a small synthetic edit."""
+import contextlib
+import io
 import json
+import os
 import shutil
 import subprocess
 import zlib
@@ -14,6 +17,9 @@ import pytest
 
 import adlib
 import build
+import media_cache
+from build_cache import file_stamp
+from build_molds import Molds, fingerprint
 from test_build_compose import write_png
 
 pytestmark = [pytest.mark.render,
@@ -69,14 +75,17 @@ def ui_frame(i: int, timing: dict, caps: list, absolute: bool) -> np.ndarray:
     return px
 
 
-def fake_renderer(monkeypatch, tmp_path: Path, calls: list):
-    skill = tmp_path / "skill"
+def copy_skill(skill: Path) -> None:
     shutil.copytree(adlib.SKILL_DIR / "template", skill / "template")
     shutil.copytree(adlib.SKILL_DIR / "brands" / "pixel", skill / "brands" / "pixel")
     renderer = skill / "renderer"
     (renderer / "node_modules" / "puppeteer-core").mkdir(parents=True)
     for name in ("frames.js", "probe.js", "package-lock.json"):
         shutil.copyfile(adlib.SKILL_DIR / "renderer" / name, renderer / name)
+
+
+def fake_renderer(monkeypatch, skill: Path, calls: list):
+    """The Skill copy at `skill` (copy_skill) and a frames.js that writes ui_frame."""
     monkeypatch.setattr(adlib, "SKILL_DIR", skill)
     real_run = subprocess.run
 
@@ -103,26 +112,72 @@ def fake_words(audio, *a):
     return [{"text": "Oi", "start": 0.05, "end": 0.3}]
 
 
-@pytest.fixture
-def setup(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp_path / "render-lock"))
-    monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp_path / "whisper-lock"))
+def prepare(monkeypatch, tmp: Path, calls: list) -> None:
+    """What a build of the work folder `tmp` needs around it, in a test and while a mold is made."""
+    monkeypatch.setenv("CLIPFORGE_RENDER_LOCK_DIR", str(tmp / "render-lock"))
+    monkeypatch.setenv("CLIPFORGE_WHISPER_LOCK_DIR", str(tmp / "whisper-lock"))
+    monkeypatch.setenv(media_cache.ENV, str(tmp / "va-cache"))      # copied with the folder that links to it
+    monkeypatch.setattr(media_cache, "_ids", {})
     monkeypatch.delenv(build.BLOCKS_ENV, raising=False)
     monkeypatch.setattr(build, "BLOCK_SECONDS", 1)
     monkeypatch.setattr(adlib, "transcribe", fake_words)
+    fake_renderer(monkeypatch, tmp / "skill", calls)
+
+
+def make_source(tmp: Path) -> None:
+    tmp.mkdir()
     adlib.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=3.6",
                "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000:duration=3.6",
                "-c:v", "libx264", "-threads:v", "2", "-pix_fmt", "yuv420p", "-c:a", "aac",
-               "-shortest", str(tmp_path / "raw.mp4")])
+               "-shortest", str(tmp / "raw.mp4")])
+    copy_skill(tmp / "skill")
+
+
+def first_build(molds: Molds, monkeypatch, name: str, *extra) -> tuple[Path, list, str]:
+    """(work folder with the edit already built once into 001.mp4, the calls of frames.js so far, the log of that
+    build). The build is the real one, made once per session."""
+    def make(site: Path):
+        molds.workspace("source", make_source)
+        calls: list = []
+        with pytest.MonkeyPatch.context() as m, contextlib.redirect_stdout(io.StringIO()) as log:
+            prepare(m, site, calls)
+            run_build(m, write_edit(site), site / "build", site / "001.mp4", *extra)
+        return tuple(calls), log.getvalue()
+
+    tmp, (made, log) = molds.workspace(name, make)
+    calls = list(made)
+    prepare(monkeypatch, tmp, calls)
+    return tmp, calls, log
+
+
+@pytest.fixture
+def setup(molds, monkeypatch):
+    tmp, _ = molds.workspace("source", make_source)
     calls = []
-    fake_renderer(monkeypatch, tmp_path, calls)
-    return tmp_path, calls
+    prepare(monkeypatch, tmp, calls)
+    return tmp, calls
 
 
-def cli(monkeypatch, capsys, edit: Path, work: Path, out: Path, *extra) -> str:
+@pytest.fixture
+def built(molds, monkeypatch):
+    """The edit after `build.py --blocks`."""
+    return first_build(molds, monkeypatch, "blocks", "--blocks")
+
+
+@pytest.fixture
+def built_base(molds, monkeypatch):
+    """The edit after `build.py --blocks --stages words,overlay,base`."""
+    return first_build(molds, monkeypatch, "blocks-base", "--blocks", "--stages", "words,overlay,base")
+
+
+def run_build(monkeypatch, edit: Path, work: Path, out: Path, *extra) -> None:
     monkeypatch.setattr(build.sfxlib, "_rng", np.random.default_rng(7))     # one CLI invocation each
     monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(work), "--output", str(out), *extra])
     build.main()
+
+
+def cli(monkeypatch, capsys, edit: Path, work: Path, out: Path, *extra) -> str:
+    run_build(monkeypatch, edit, work, out, *extra)
     return capsys.readouterr().out
 
 
@@ -154,11 +209,9 @@ def frames_of(ed: adlib.Edit, take_id: str) -> range:
     return range(first, int(round(k.out_end * ed.fps)))
 
 
-def test_caption_fix_reencodes_only_that_take(setup, monkeypatch, capsys):
-    tmp, calls = setup
-    edit, work = write_edit(tmp), tmp / "build"
-
-    first = cli(monkeypatch, capsys, edit, work, tmp / "001.mp4", "--blocks")
+def test_caption_fix_reencodes_only_that_take(built, monkeypatch, capsys):
+    tmp, calls, first = built
+    edit, work = tmp / "edit.json", tmp / "build"
     assert "base: 5 blocos; reaproveitados: nenhum" in first
     assert "compose: 7 blocos; reaproveitados 0" in first
     assert build.count_frames(tmp / "001.mp4") == TOTAL
@@ -206,10 +259,9 @@ def test_caption_fix_reencodes_only_that_take(setup, monkeypatch, capsys):
     assert "compose: imagem final reaproveitada, apenas remux" in again
 
 
-def test_cut_that_shifts_later_frames(setup, monkeypatch, capsys):
-    tmp, calls = setup
-    edit, work = write_edit(tmp), tmp / "build"
-    cli(monkeypatch, capsys, edit, work, tmp / "001.mp4", "--blocks")
+def test_cut_that_shifts_later_frames(built, monkeypatch, capsys):
+    tmp, _, _ = built
+    edit, work = tmp / "edit.json", tmp / "build"
 
     # R1 ends 0.2 s earlier: every later frame moves. The UI is anchored to the takes, so R2 and R3
     # keep their plates, their UI frames and their glitch: those blocks are reused where they land.
@@ -228,11 +280,9 @@ def test_cut_that_shifts_later_frames(setup, monkeypatch, capsys):
     assert "reaproveitados 2: abertura, tela final; recodificados 4:" in log      # opaque frames carry no marker
 
 
-def test_failure_mid_encode_keeps_previous_outputs(setup, monkeypatch, capsys):
-    tmp, _ = setup
-    edit, work = write_edit(tmp), tmp / "build"
-    out = tmp / "entrega.mp4"
-    cli(monkeypatch, capsys, edit, work, out, "--blocks")
+def test_failure_mid_encode_keeps_previous_outputs(built, monkeypatch, capsys):
+    tmp, _, _ = built
+    edit, work, out = tmp / "edit.json", tmp / "build", tmp / "001.mp4"
     before = {p: p.read_bytes() for p in (out, work / "stems" / "video.mp4", work / "stems" / "stems.json", work / "base.mp4")}
     receipt = (work / ".build-cache" / "compose.json").read_bytes()
 
@@ -265,10 +315,9 @@ def test_failure_mid_encode_keeps_previous_outputs(setup, monkeypatch, capsys):
     assert build.count_frames(out) == TOTAL
 
 
-def test_base_rebuild_touches_only_the_changed_plate(setup, monkeypatch, capsys):
-    tmp, _ = setup
-    edit, work = write_edit(tmp), tmp / "build"
-    cli(monkeypatch, capsys, edit, work, tmp / "001.mp4", "--blocks", "--stages", "words,overlay,base")
+def test_base_rebuild_touches_only_the_changed_plate(built_base, monkeypatch, capsys):
+    tmp, _, _ = built_base
+    edit, work = tmp / "edit.json", tmp / "build"
     base_a = decode(work / "base.mp4")
     manifest_a = json.loads((work / "base-blocks.json").read_text(encoding="utf-8"))
     # the single pass base of the same edit: same pixels up to encoding noise (same colour handling)
@@ -330,10 +379,9 @@ def test_frames_failure_keeps_the_previous_render(setup, monkeypatch, capsys):
     assert not list(work.glob(".ov-*")) and not list(work.glob(".rects-*"))
 
 
-def test_short_plate_never_reaches_the_base(setup, monkeypatch, capsys):
-    tmp, _ = setup
-    edit, work = write_edit(tmp), tmp / "build"
-    cli(monkeypatch, capsys, edit, work, tmp / "001.mp4", "--blocks", "--stages", "words,overlay,base")
+def test_short_plate_never_reaches_the_base(built_base, monkeypatch, capsys):
+    tmp, _, _ = built_base
+    edit, work = tmp / "edit.json", tmp / "build"
     before = (work / "base.mp4").read_bytes()
     write_edit(tmp, R3={"end": 3.9})                         # the raw file has only 3.6 s
     with pytest.raises(RuntimeError, match="frames, expected"):
@@ -373,3 +421,35 @@ def test_join_ignores_a_short_last_frame_in_a_block(setup):
     assert durations[0] < 10 / 30 - 1e-4                      # the defect is really in the block
     out = tmp / "joined.mp4"
     build.join_blocks(files, metas, 22, out, [], 30)          # check_timeline inside: one step, from 0
+
+
+def test_every_test_gets_the_first_build_untouched_and_a_changed_mold_stops_the_suite(tmp_path):
+    molds = Molds(tmp_path / "molds")
+    made = []
+
+    def make(site: Path):
+        made.append(1)
+        (site / "cache").mkdir(parents=True)
+        (site / "empty").mkdir()
+        (site / "cache" / "plate").write_bytes(b"1")
+        (site / "v_R1").hardlink_to(site / "cache" / "plate")
+        (site / "gone").write_bytes(b"3")
+        (site / "path.txt").write_text(str(site), encoding="utf-8")
+        return "log"
+
+    def state(folder: Path) -> list:
+        return [file_stamp(p) for p in sorted(folder.rglob("*")) if p.is_file()]        # what the receipts compare
+
+    site, log = molds.workspace("m", make)
+    before, stamps = fingerprint(site), state(site)
+    assert log == "log" and (site / "v_R1").samefile(site / "cache" / "plate")          # linked as the build left it
+    assert not any(p.samefile(molds.folder("m") / p.relative_to(site)) for p in site.rglob("*") if p.is_file())
+    (site / "v_R1").write_bytes(b"in place")                                            # through the link, into the cache
+    (site / "gone").unlink()
+    (site / "new").write_bytes(b"x")
+    os.utime(site / "path.txt", ns=(1, 1))
+    again, _ = molds.workspace("m", make)
+    assert made == [1] and again == site and fingerprint(site) == before and state(site) == stamps
+    (molds.folder("m") / "path.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(AssertionError, match="alterado"):
+        molds.workspace("m", make)
