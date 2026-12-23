@@ -11,7 +11,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import blind, coverage, evaluate, importer, prepare, script_gen
+from . import blind, coverage, evaluate, importer, metrics, prepare, script_gen
 from ._paths import VOICES
 
 
@@ -56,7 +56,7 @@ def _evaluate(args) -> int:
     folder = args.resume or args.base / "avaliacao" / f"{dt.datetime.now():%Y%m%d-%H%M%S}-{label}"
     if args.resume is None and folder.exists():
         raise FileExistsError(f"A pasta já existe: {folder}")
-    equivalences = script_gen.load(args.equivalences) if args.equivalences else None
+    equivalences = metrics.load_equivalences(args.equivalences) if args.equivalences else None
     print(f"Execução em {folder} (retome com --resume)", file=sys.stderr)
     report = evaluate.evaluate(evaluate.Api(args.api), args.project, item, sentences, folder,
                                equivalences=equivalences, agent_run_id=args.agent_run_id,

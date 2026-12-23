@@ -225,8 +225,11 @@ different sentence sets are not compared in one table.
 
 ## Direct audition without a production
 
+To just hear a voice, use the voice test of the API (Skill `clipforge-narration-producer`): it is the
+official path and needs no production. This script serves the blind pairs.
+
 Only with the user's explicit ok: the project rule is to generate through the API. It answers «which
-reference sounds better» when no approved test script exists; it is not a product measurement (no
+reference sounds better»; it is not a product measurement (no
 `audio_post.py`, no sentence splitting) and its reports are never compared with `evaluate` reports.
 The references pass the same check as `evaluate` (text reviewed by the user). From the repository root,
 with the project Python:
@@ -246,6 +249,12 @@ gets a private lock file instead of the global measurement lock), prints the fre
 (it refuses below 12,000 MiB of free commit), transcribes through the Whisper queue and
 writes the page in `<output>\audicao\<panel>\ouvir\index.html` (the key stays in `chave\`). It copies no
 voice file. Run it again after a failure: finished takes are kept and failed ones are tried once more.
+
+When Whisper writes a correct take in another spelling, the take counts as a wrong word and leaves the
+pairs. Pass `--equivalences <json>`, the same list as `evaluate`: `{"9h30": "nove e meia"}` (heard
+spelling: expected spelling). It applies to every candidate and goes into the reports. On `--apply` it
+replaces the list of the plan and measures again without generating or transcribing, and it always makes
+a new panel with a new order: never do it while the user is still answering the previous one.
 
 ## Tests
 

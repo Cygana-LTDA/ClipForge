@@ -75,7 +75,8 @@ def _split(value: str) -> tuple[Path, Path | None]:
     return Path(wav), Path(text) if text else None
 
 
-def plan(output: Path, script: Path, base: Path, baseline: str, styles: dict[str, str]) -> dict:
+def plan(output: Path, script: Path, base: Path, baseline: str, styles: dict[str, str],
+         equivalences: dict[str, str] | None = None) -> dict:
     output = Path(output).resolve()
     sentences = [item for item in evaluate.reserved_sentences(script) if item["style"] in styles]
     missing = sorted(set(styles) - {item["style"] for item in sentences})
@@ -90,6 +91,8 @@ def plan(output: Path, script: Path, base: Path, baseline: str, styles: dict[str
         candidates.append({**item, "style": style, "textFile": str(Path(text or item["wav"]).with_suffix(".txt").resolve())})
     request = {"format": FORMAT, "version": 1, "base": str(Path(base).resolve()), "candidates": candidates,
                "sentences": sentences, "seeds": list(common.SEEDS)}
+    if equivalences:        # só quando há: o pedido planejado antes desta opção continua igual a si mesmo
+        request["equivalences"] = equivalences
     target = output / "pedido.json"
     if target.exists() and json.loads(target.read_text(encoding="utf-8")) != request:
         raise ValueError(f"{target} é de outro pedido: use outra --output")
@@ -169,11 +172,15 @@ def supervise(root: Path, output: Path, bench: Path) -> None:
 
 def run(output: Path, *, bench: Path = VOICE_BENCH, generate: Callable[[Path, Path, Path], None] = supervise,
         transcriber: Callable[[list[Path]], dict] = importer.whisper_batch,
-        weights: Callable[[Path], None] = check_weights) -> dict:
+        weights: Callable[[Path], None] = check_weights, equivalences: dict[str, str] | None = None) -> dict:
+    """`equivalences` troca a lista do plano: a grafia que o Whisper usou só aparece depois de transcrever, e
+    remedir não gera nem transcreve de novo."""
     output = Path(output).resolve()
     request = json.loads((output / "pedido.json").read_text(encoding="utf-8"))
     if request.get("format") != FORMAT or request.get("version") != 1:
         raise ValueError("Pedido de formato ou versão desconhecida")
+    # Uma lista só para todas as candidatas: a regra não pode valer para um lado do par e não para o outro.
+    equivalences = request.get("equivalences", {}) if equivalences is None else equivalences
     started = time.monotonic()
     tests = [item["text"] for item in request["sentences"]]
     for item in request["candidates"]:
@@ -222,7 +229,7 @@ def run(output: Path, *, bench: Path = VOICE_BENCH, generate: Callable[[Path, Pa
     reports = {}
     for item in request["candidates"]:
         takes = [{**take, "heard": cache[hashes[take["wav"]]]} for take in found[item["label"]]]
-        measured, summary = evaluate.measure(takes)
+        measured, summary = evaluate.measure(takes, equivalences)
         reports[item["label"]] = {
             "format": evaluate.REPORT_FORMAT, "version": evaluate.REPORT_VERSION,
             "metricsVersion": metrics.METRICS_VERSION,
@@ -230,7 +237,7 @@ def run(output: Path, *, bench: Path = VOICE_BENCH, generate: Callable[[Path, Pa
             # Marca que não veio da API: não se compara com relatório do `evaluate`.
             "generatedBy": "clone_audition (direto no motor, sem pós-processamento)",
             "candidate": item, "profile": {"modelId": "voxcpm2", "modelVersion": None, "voice": VOICE_ID},
-            "transcription": {"model": "small", "language": "pt"}, "seeds": list(common.SEEDS), "equivalences": {},
+            "transcription": {"model": "small", "language": "pt"}, "seeds": list(common.SEEDS), "equivalences": equivalences,
             "summary": summary, "takes": measured}
         manifest.write_json(output / item["label"] / "relatorio.json", reports[item["label"]])
     styles = {item["style"]: reports[item["label"]] for item in request["candidates"] if item["style"]}
@@ -247,17 +254,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", help="voz de hoje: WAV ou WAV::TXT (no plano)")
     parser.add_argument("--style", action="append", default=[], metavar="ESTILO=WAV", help="referência nova (no plano)")
     parser.add_argument("--bench", type=Path, default=VOICE_BENCH, help="pasta dos ambientes e pesos do benchmark")
+    parser.add_argument("--equivalences", type=Path,
+                        help='JSON {"grafia ouvida": "grafia esperada"}, no plano ou no --apply (que troca a do plano)')
     parser.add_argument("--apply", action="store_true", help="gera na GPU, transcreve e monta a página")
     args = parser.parse_args(argv)
     try:
+        equivalences = metrics.load_equivalences(args.equivalences) if args.equivalences else None
         if args.apply:
-            result = run(args.output, bench=args.bench)
+            result = run(args.output, bench=args.bench, equivalences=equivalences)
         else:
             if not (args.script and args.base and args.baseline and args.style):
                 parser.error("o plano precisa de --script, --base, --baseline e --style")
             if any("=" not in item for item in args.style):
                 parser.error("--style é ESTILO=WAV")
-            result = plan(args.output, args.script, args.base, args.baseline, dict(item.split("=", 1) for item in args.style))
+            result = plan(args.output, args.script, args.base, args.baseline, dict(item.split("=", 1) for item in args.style),
+                          equivalences)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.7 (2026-12-23).** `clone_audition.py --equivalences`: spellings of the same speech («9h30» for «nove e meia») no longer discard a good take; the list also works on an audition already transcribed.
+
 - **0.1.6 (2026-12-22).** `measure_lock.py` and its test live in `scheduler/`, at the root of the repository, with the queue they protect; the lock file and its rules are the same.
 
 - **0.1.5 (2026-12-22).** `scripts/voice/clone_audition.py`: blind A/B audition of clone references generated directly, without a production, only with the user's ok; `corpus.py` accepts a corpus marked `subset`.

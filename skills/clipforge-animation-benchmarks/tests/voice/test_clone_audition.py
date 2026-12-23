@@ -43,10 +43,10 @@ def audition(tmp_path):
     return tmp_path, script, references
 
 
-def plan(audition, output="saida"):
+def plan(audition, output="saida", equivalences=None):
     tmp_path, script, references = audition
     return clone_audition.plan(tmp_path / output, script, tmp_path / "base", str(references["atual"]),
-                               {"neutro": str(references["neutro"]), "anuncio": str(references["anuncio"])})
+                               {"neutro": str(references["neutro"]), "anuncio": str(references["anuncio"])}, equivalences)
 
 
 def test_plan_writes_a_loadable_subset_without_loading_any_model(audition):
@@ -78,9 +78,8 @@ def test_plan_keeps_the_review_gate_and_the_first_request(audition):
         plan(audition)
 
 
-def test_apply_generates_once_transcribes_once_and_builds_the_pairs(audition):
-    plan(audition)
-    output = audition[0] / "saida"
+def fakes(spelling=lambda text: text):
+    """Gerador e Whisper falsos: o que se ouve é o texto esperado, na grafia de `spelling`."""
     spoken, generated, heard = {}, [], []
 
     def generate(root, _output, _bench):
@@ -97,7 +96,45 @@ def test_apply_generates_once_transcribes_once_and_builds_the_pairs(audition):
 
     def transcriber(paths):
         heard.append(len(paths))
-        return {str(path): {"words": [{"text": word} for word in spoken[str(path)].split()]} for path in paths}
+        return {str(path): {"words": [{"text": word} for word in spelling(spoken[str(path)]).split()]} for path in paths}
+
+    return generate, transcriber, generated, heard
+
+
+def test_equivalent_spellings_do_not_discard_a_good_take(audition):
+    script = json.loads(json.dumps(SCRIPT))
+    script["sentences"][0]["text"] = "Minha avó chegou às nove e meia."
+    audition[1].write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
+    plan(audition)
+    output = audition[0] / "saida"
+    assert "equivalences" not in json.loads((output / "pedido.json").read_text(encoding="utf-8"))
+    generate, transcriber, generated, heard = fakes(lambda text: text.replace("nove e meia", "9h30"))
+
+    def apply(equivalences=None):
+        return clone_audition.run(output, generate=generate, transcriber=transcriber, weights=lambda _: None,
+                                  equivalences=equivalences)
+
+    before = apply()
+    assert before["pairs"] == 2 and before["discarded"]["atual"]["palavra"] == before["discarded"]["nova-neutro"]["palavra"] == 3
+    # A lista chega depois da transcrição: remede sem gerar nem transcrever de novo.
+    after = apply({"9h30": "nove e meia"})
+    assert after["pairs"] == 3 and all(count["palavra"] == 0 for count in after["discarded"].values())
+    assert len(generated) == 3 and heard == [27]
+    for label in ("atual", "nova-neutro", "nova-anuncio"):
+        report = json.loads((output / label / "relatorio.json").read_text(encoding="utf-8"))
+        assert report["equivalences"] == {"9h30": "nove e meia"}
+
+
+def test_the_plan_can_carry_the_spellings(audition):
+    plan(audition, equivalences={"9h30": "nove e meia"})
+    request = json.loads((audition[0] / "saida" / "pedido.json").read_text(encoding="utf-8"))
+    assert request["equivalences"] == {"9h30": "nove e meia"}
+
+
+def test_apply_generates_once_transcribes_once_and_builds_the_pairs(audition):
+    plan(audition)
+    output = audition[0] / "saida"
+    generate, transcriber, generated, heard = fakes()
 
     def apply():
         return clone_audition.run(output, generate=generate, transcriber=transcriber, weights=lambda _: None)

@@ -25,6 +25,19 @@ def test_wer_accepts_equivalent_spellings_and_reports_the_wrong_words():
     assert metrics.word_errors("o rack", "o hack", {"hack": "rack"})["wer"] == 0
 
 
+def test_equivalences_accept_the_spelling_whisper_writes(tmp_path):
+    expected, heard = "Chegue às nove e meia.", "chegue às 9h30"
+    assert metrics.word_errors(expected, heard)["wordErrors"] > 0
+    assert metrics.word_errors(expected, heard, {"9h30": "nove e meia"})["wordErrors"] == 0
+    path = tmp_path / "grafias.json"
+    path.write_text('{"9h30": "nove e meia"}', encoding="utf-8")
+    assert metrics.load_equivalences(path) == {"9h30": "nove e meia"}
+    for wrong in ('["9h30"]', '{"9h30": 9}', '{"...": "nove"}'):
+        path.write_text(wrong, encoding="utf-8")
+        with pytest.raises(ValueError, match="grafia"):
+            metrics.load_equivalences(path)
+
+
 def test_breath_before_speech_and_pace_come_from_the_signal():
     with_breath = clip(breath(0.3, RATE), silence(0.05, RATE), speech(2.0, RATE))
     clean = clip(silence(0.05, RATE), speech(2.0, RATE))

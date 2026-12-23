@@ -7,8 +7,10 @@ teste, o mesmo modelo de transcrição e a mesma versão destas regras.
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
+from pathlib import Path
 from typing import Callable, Sequence
 
 import numpy as np
@@ -30,11 +32,26 @@ COPIED_ONSET_CORRELATION = 0.9
 
 def tokens(text: str, equivalences: dict[str, str] | None = None) -> list[str]:
     """Forma de pontuação: números por extenso (9 = nove), sem caixa nem pontuação, reduções igualadas."""
-    text = normalize_ptbr.normalize(unicodedata.normalize("NFC", text).replace("…", " "), for_tts=False).lower()
-    joined = " ".join(re.findall(r"\w+", text))
-    for source, target in {**EQUIVALENCES, **(equivalences or {})}.items():
-        joined = re.sub(rf"(?<!\S){re.escape(source.lower())}(?!\S)", target.lower(), joined)
+    joined = _spelled(text)
+    # As da pessoa vêm como se escreve («9h30»), e o texto já está por extenso: a grafia passa pela mesma regra.
+    own = {_spelled(source): _spelled(target) for source, target in (equivalences or {}).items()}
+    for source, target in {**EQUIVALENCES, **own}.items():
+        joined = re.sub(rf"(?<!\S){re.escape(source)}(?!\S)", target, joined)
     return joined.split()
+
+
+def _spelled(text: str) -> str:
+    text = normalize_ptbr.normalize(unicodedata.normalize("NFC", text).replace("…", " "), for_tts=False).lower()
+    return " ".join(re.findall(r"\w+", text))
+
+
+def load_equivalences(path: Path) -> dict[str, str]:
+    """Lista de grafias da mesma fala: JSON {"grafia ouvida": "grafia esperada"}."""
+    found = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(found, dict) or not all(isinstance(target, str) and _spelled(source) and _spelled(target)
+                                              for source, target in found.items()):
+        raise ValueError(f'{path}: esperado um objeto {{"grafia ouvida": "grafia esperada"}}, sem lado vazio')
+    return found
 
 
 def align(reference: list[str], hypothesis: list[str]) -> list[tuple[str | None, str | None]]:
