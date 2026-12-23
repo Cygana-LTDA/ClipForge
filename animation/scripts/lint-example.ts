@@ -14,7 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ExampleError, packageRoot, prepareExample } from './lib/example-input.ts';
+import { ExampleError, runTool } from './lib/example-error.ts';
+import { packageRoot, prepareExample } from './lib/example-input.ts';
 import { acquireHeavyLock } from './lib/heavy-lock.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
 
@@ -102,13 +103,5 @@ async function main(): Promise<number> {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error) => {
-      console.error(error instanceof ExampleError ? error.message : error);
-      process.exitCode = 2;
-    },
-  );
+  runTool(main);
 }

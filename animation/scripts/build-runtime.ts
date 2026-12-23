@@ -9,10 +9,10 @@
 //   timestamps, no absolute paths, minified, LF line endings), so the API can
 //   pin the bundle by SHA-256 (runtime.bundleSha256 in the render input).
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, version as esbuildVersion } from 'esbuild';
+import { build, buildSync, version as esbuildVersion, type BuildOptions, type BuildResult } from 'esbuild';
 import { RUNTIME_CONTRACT_VERSION } from '../src/runtime/contract.ts';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,37 +41,46 @@ export interface RuntimeBuildOutput {
   indexHtml: string;
 }
 
-/** Bundles in memory (used by the build and by the determinism test). */
-export async function bundleRuntime(): Promise<RuntimeBuildOutput> {
-  const result = await build({
-    absWorkingDir: packageRoot,
-    entryPoints: ['src/entry/runtime.tsx'],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    platform: 'browser',
-    target: ['chrome120'],
-    minify: true,
-    sourcemap: false,
-    // Keep the MIT notices of bundled dependencies (React) at the end of the file.
-    legalComments: 'eof',
-    charset: 'utf8',
-    jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    logLevel: 'silent',
-  });
+const OPTIONS = {
+  absWorkingDir: packageRoot,
+  entryPoints: ['src/entry/runtime.tsx'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  target: ['chrome120'],
+  minify: true,
+  sourcemap: false,
+  // Keep the MIT notices of bundled dependencies (React) at the end of the file.
+  legalComments: 'eof',
+  charset: 'utf8',
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'silent',
+} satisfies BuildOptions;
+
+function outputOf(result: BuildResult<typeof OPTIONS>): RuntimeBuildOutput {
   if (result.outputFiles.length !== 1) throw new Error(`esbuild produced ${result.outputFiles.length} files, expected 1`);
   return { runtimeJs: result.outputFiles[0].text, indexHtml: HOST_PAGE };
+}
+
+/** Bundles in memory (used by the build and by the determinism test). */
+export async function bundleRuntime(): Promise<RuntimeBuildOutput> {
+  return outputOf(await build(OPTIONS));
+}
+
+/** The same bytes without waiting, for the dev tools that prepare an example (scripts/lib/example-input.ts). */
+export function bundleRuntimeSync(): RuntimeBuildOutput {
+  return outputOf(buildSync(OPTIONS));
 }
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-async function main(): Promise<void> {
-  const pkg = (await import('../package.json', { with: { type: 'json' } })).default as { name: string; version: string };
-  const { runtimeJs, indexHtml } = await bundleRuntime();
-  const outDir = join(packageRoot, 'dist', 'runtime');
+/** Writes a bundle as the renderer and the API read it, and returns the SHA-256 of each file. */
+export function writeRuntime(outDir: string, { runtimeJs, indexHtml }: RuntimeBuildOutput): Record<'index.html' | 'runtime.js', string> {
+  const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as { name: string; version: string };
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, 'runtime.js'), runtimeJs);
@@ -87,8 +96,14 @@ async function main(): Promise<void> {
     },
   };
   writeFileSync(join(outDir, 'build-info.json'), `${JSON.stringify(info, null, 2)}\n`);
-  console.log(`dist/runtime/runtime.js  ${Buffer.byteLength(runtimeJs)} bytes  sha256 ${info.files['runtime.js']}`);
-  console.log(`dist/runtime/index.html  sha256 ${info.files['index.html']}`);
+  return info.files;
+}
+
+async function main(): Promise<void> {
+  const bundle = await bundleRuntime();
+  const files = writeRuntime(join(packageRoot, 'dist', 'runtime'), bundle);
+  console.log(`dist/runtime/runtime.js  ${Buffer.byteLength(bundle.runtimeJs)} bytes  sha256 ${files['runtime.js']}`);
+  console.log(`dist/runtime/index.html  sha256 ${files['index.html']}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,19 +1,29 @@
 // Renders an example document to MP4 through the real renderer and the machine queue, without the API.
 //
 //   npm run render:example -- examples/<name>.json --out <file.mp4> [--brand <id>] [--software] [--hashes <file.json>]
+//                             [--repeat <n>] [--replace]
 //
 // For looking at a new element or gesture, not for deliveries: profile `draft` (720 x 1280, JPEG capture), no audio,
 // no delivery gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
 // (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
-// every captured frame: two renders of a document with the same file prove that its frames repeat.
+// every captured frame: two renders of a document with the same hashes prove that its frames repeat
+// (`npm run compare:hashes` compares only the frames of two of those files). `--repeat` does it in one go: it renders
+// n times and lists the frames that changed, with the PSNR between the two videos; a repetition that changed is kept
+// next to the first. `--replace` keeps the video that is already there under another name, once the new one is done.
 //
-// The render takes a turn of the machine scheduler (docs/index.html#fila-recursos, kind `animation-render`) through
+// Each render takes a turn of the machine scheduler (docs/index.html#fila-recursos, kind `animation-render`) through
 // the Python module that owns the protocol. CLIPFORGE_PYTHON chooses the interpreter.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ExampleError, packageRoot, prepareExample, repoRoot } from './lib/example-input.ts';
+import { parseArgs } from 'node:util';
+import { ExampleError, runTool } from './lib/example-error.ts';
+import { packageRoot, prepareExample, repoRoot } from './lib/example-input.ts';
+import { compareFrameHashes, formatPsnr, parsePsnr, readFrameHashes } from './lib/frame-hashes.ts';
+import { checkFree, placeResult } from './lib/place-result.ts';
+
+const USAGE = 'uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--software] [--hashes <arquivo.json>] [--repeat <n>] [--replace]';
 
 /** Holds the machine turn while the renderer runs; the renderer's exit code is the program's. */
 const QUEUED = `
@@ -25,62 +35,92 @@ with scheduler.machine_turn("animation-render", sys.argv[2], priority=scheduler.
 sys.exit(code)
 `;
 
-async function main(): Promise<number> {
-  const args = process.argv.slice(2);
-  const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const target = args.find((arg, index) => !arg.startsWith('--') && !['--out', '--brand', '--hashes'].includes(args[index - 1]));
-  const out = option('--out');
-  if (!target || !out) throw new ExampleError('uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--software] [--hashes <arquivo.json>]');
-  const outPath = resolve(process.cwd(), out);
-  // Deliveries and reviews never overwrite: a new render gets a new name.
-  if (existsSync(outPath)) throw new ExampleError(`já existe: ${outPath}`);
-  const brand = option('--brand');
-  const { composition, scratch, workDir, base, perspectiveScenes } = prepareExample(resolve(process.cwd(), target), { software: args.includes('--software'), brand });
+/** PSNR of every frame between two videos of the same render. */
+function psnrBetween(first: string, second: string, folder: string): Map<number, number> {
+  // A bare name inside the working folder: the filter would read the colon of a drive path as an option separator.
+  const run = spawnSync('ffmpeg', ['-v', 'error', '-i', first, '-i', second, '-lavfi', 'psnr=stats_file=psnr.log', '-f', 'null', '-'], { cwd: folder, encoding: 'utf8' });
+  if (run.status !== 0) throw new ExampleError(`o FFmpeg não comparou os vídeos: ${run.stderr ?? run.error}`);
+  return parsePsnr(readFileSync(join(folder, 'psnr.log'), 'utf8'));
+}
+
+runTool(async () => {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      out: { type: 'string' }, brand: { type: 'string' }, software: { type: 'boolean', default: false }, hashes: { type: 'string' },
+      repeat: { type: 'string', default: '1' }, replace: { type: 'boolean', default: false }, help: { type: 'boolean' },
+    },
+  });
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (positionals.length !== 1 || !values.out) throw new ExampleError(USAGE);
+  const repeat = Number(values.repeat);
+  if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) throw new ExampleError('--repeat precisa ser um inteiro de 1 a 20.');
+  const { brand, replace } = values;
+  const target = resolve(positionals[0]);
+  const outPath = resolve(values.out);
+  const hashesPath = values.hashes === undefined ? undefined : resolve(values.hashes);
+  checkFree(outPath, replace);
+  if (hashesPath) checkFree(hashesPath, replace);
+
+  const { composition, scratch, base, perspectiveScenes } = prepareExample(target, { software: values.software, brand });
+  const report = (previous: string | null) => {
+    if (previous) console.log(`o anterior ficou em ${previous}`);
+  };
   try {
     const { expectedPlan, perspectiveCuts } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'plan.mjs')).href);
-    const finalPath = join(scratch, 'animation.mp4');
-    const input = {
-      ...base,
-      profile: 'draft',
-      jobId: 'f6000000-0000-4000-8000-0000000000e2',
-      allowedRoots: base.allowedRoots,
-      capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
-      plan: expectedPlan(composition.durationFrames, { cuts: perspectiveCuts(perspectiveScenes, composition.durationFrames) }),
-      encoder: { preference: ['h264_amf', 'libx264'] },
-      audio: null,
-      output: { partialPath: join(workDir, 'partial.mp4'), finalPath, frameHashesPath: join(workDir, 'frame-hashes.json') },
-    };
-    const inputPath = join(scratch, 'render-input.json');
-    writeFileSync(inputPath, JSON.stringify(input, null, 2));
     const description = `exemplo ${basename(target, '.json')}${brand ? ` (${brand})` : ''}`;
-    const run = spawnSync(
-      process.env.CLIPFORGE_PYTHON ?? 'python',
-      ['-c', QUEUED, join(repoRoot, 'scheduler'), description, process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote'],
-      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } },
-    );
-    if (run.status !== 0 || !existsSync(finalPath)) {
-      console.error(`o render falhou (saída ${run.status}):\n${(run.stdout ?? '').trim().split('\n').pop()}\n${run.stderr ?? run.error}`);
-      return 2;
-    }
-    mkdirSync(dirname(outPath), { recursive: true });
-    copyFileSync(finalPath, outPath);
-    const hashes = option('--hashes');
-    if (hashes) copyFileSync(input.output.frameHashesPath, resolve(process.cwd(), hashes));
-    const result = run.stdout.split('\n').filter((line) => line.includes('"elapsedMs"')).map((line) => JSON.parse(line))[0];
-    const seconds = result ? ` em ${(result.elapsedMs / 1000).toFixed(1)} s (sem a espera da fila)` : '';
+    const videoOf = (turn: number) => join(scratch, `animation-${turn}.mp4`);
+    const hashesOf = (turn: number) => join(scratch, `render-${turn}`, 'frame-hashes.json');
+    const renderOnce = (turn: number) => {
+      const workDir = join(scratch, `render-${turn}`);
+      mkdirSync(workDir);
+      const input = {
+        ...base,
+        workDir,
+        profile: 'draft',
+        jobId: 'f6000000-0000-4000-8000-0000000000e2',
+        capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
+        plan: expectedPlan(composition.durationFrames, { cuts: perspectiveCuts(perspectiveScenes, composition.durationFrames) }),
+        encoder: { preference: ['h264_amf', 'libx264'] },
+        audio: null,
+        output: { partialPath: join(workDir, 'partial.mp4'), finalPath: videoOf(turn), frameHashesPath: hashesOf(turn) },
+      };
+      const inputPath = join(scratch, 'render-input.json');
+      writeFileSync(inputPath, JSON.stringify(input, null, 2));
+      const run = spawnSync(
+        process.env.CLIPFORGE_PYTHON ?? 'python',
+        ['-c', QUEUED, join(repoRoot, 'scheduler'), description, process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote'],
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } },
+      );
+      if (run.status !== 0) throw new ExampleError(`o render falhou (saída ${run.status}):\n${(run.stdout ?? '').trim().split('\n').pop()}\n${run.stderr ?? run.error}`);
+      const result = run.stdout.split('\n').filter((line) => line.includes('"elapsedMs"')).map((line) => JSON.parse(line))[0];
+      return result ? ` em ${(result.elapsedMs / 1000).toFixed(1)} s (sem a espera da fila)` : '';
+    };
+
+    const seconds = renderOnce(1);
+    report(placeResult(videoOf(1), outPath, replace));
+    if (hashesPath) report(placeResult(hashesOf(1), hashesPath, replace));
     console.log(`${composition.durationFrames} quadros${seconds}: ${outPath}`);
-    return 0;
+
+    let changed = 0;
+    for (let turn = 2; turn <= repeat; turn++) {
+      renderOnce(turn);
+      const { different } = compareFrameHashes(readFrameHashes(hashesOf(1)), readFrameHashes(hashesOf(turn)));
+      if (different.length === 0) {
+        console.log(`repetição ${turn}: todos os quadros iguais`);
+        continue;
+      }
+      changed++;
+      const psnr = psnrBetween(videoOf(1), videoOf(turn), scratch);
+      const kept = `${outPath.slice(0, -extname(outPath).length || undefined)}.repeticao-${turn}${extname(outPath)}`;
+      report(placeResult(videoOf(turn), kept, true));
+      console.log(`repetição ${turn}: ${different.length} quadro(s) diferente(s), com o PSNR entre os dois vídeos: ${different.map((frame) => `${frame} (${formatPsnr(psnr.get(frame))})`).join(', ')}\n  guardada em ${kept}`);
+    }
+    return changed === 0 ? 0 : 1;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-}
-
-main().then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error) => {
-    console.error(error instanceof ExampleError ? error.message : error);
-    process.exitCode = 2;
-  },
-);
+});

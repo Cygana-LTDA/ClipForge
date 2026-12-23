@@ -72,7 +72,8 @@
 //
 // Usage (inside animation/):
 //   node tests/golden/run.ts                 check (skips when the browser is not installed)
-//   node tests/golden/run.ts --update        record the hashes of this environment
+//   node tests/golden/run.ts --update        record the hashes of this environment, with a sheet of the frames in
+//                                            artifacts/golden/<suite>.png: what is on screen becomes the right answer, so look first
 //   node tests/golden/run.ts --out <dir>     also write frame-<n>.png for visual review
 //   node tests/golden/run.ts --frames 0,60   other frames (with --out; not compared)
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
@@ -91,6 +92,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
 import { acquireHeavyLock } from '../../scripts/lib/heavy-lock.ts';
+import { writeSheet } from '../../scripts/lib/sheet.ts';
 import { brands } from '../../src/brand/index.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
@@ -298,6 +300,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const decodeOrderHashes: Record<number, Record<string, string>> = {};
   releaseLock = await acquireHeavyLock(LOCK_OWNER);
   let instance: any;
+  let sheet: string | null = null;
   try {
     instance = await puppeteer.launch({
       executablePath: browser.executablePath,
@@ -334,6 +337,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
         mkdirSync(outDir, { recursive: true });
         writeFileSync(join(outDir, `frame-${frame}.png`), png);
       }
+      if (flag('--update')) writeFileSync(join(work, `sheet-${frame}.png`), png);
     }
     for (const frame of [...frames].reverse()) {
       const png = await capture(frame);
@@ -355,6 +359,13 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       } finally {
         await context.close().catch(() => {});
       }
+    }
+    if (flag('--update') && !custom) {
+      const folder = join(repoRoot, 'artifacts', 'golden');
+      mkdirSync(folder, { recursive: true });
+      sheet = join(folder, `${name}.png`);
+      const cells = frames.map((frame) => ({ label: `quadro ${frame}`, image: join(work, `sheet-${frame}.png`) }));
+      await writeSheet(browser.executablePath, cells, sheet, { title: `golden ${name}` });
     }
   } finally {
     await instance?.close().catch(() => {});
@@ -381,7 +392,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   if (flag('--update')) {
     if (custom) throw new Error('--update grava só os quadros dourados padrão do demo');
     writeFileSync(HASHES_FILE, JSON.stringify({ environment, frames: current }, null, 2) + '\n');
-    console.log(`golden ${name}: ${frames.length} hashes gravados em tests/golden/${suite.hashes}`);
+    console.log(`golden ${name}: ${frames.length} hashes gravados em tests/golden/${suite.hashes}\n  olhe a folha antes do commit: ${sheet}`);
   } else if (!custom && existsSync(HASHES_FILE)) {
     const stored = JSON.parse(readFileSync(HASHES_FILE, 'utf8')) as { environment: typeof environment; frames: Record<string, string> };
     if (JSON.stringify(stored.environment) !== JSON.stringify(environment)) {

@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { buildExampleVideo, exampleAssets, exampleImagePath } from '../../tests/helpers/example-assets.ts';
 import { exampleContext } from '../../tests/helpers/example-context.ts';
 import { generateManifestText } from '../build-manifest.ts';
+import { bundleRuntimeSync, writeRuntime, type RuntimeBuildOutput } from '../build-runtime.ts';
+import { ExampleError } from './example-error.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import type { ResolvedComposition } from '../../src/composition/types.ts';
 import { validateDocument } from '../../src/validate/document.ts';
@@ -18,9 +20,6 @@ export const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..'
 export const repoRoot = resolve(packageRoot, '..');
 
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
-
-/** A setup problem (missing build, browser, document): the tools print it and exit with 2. */
-export class ExampleError extends Error {}
 
 function fail(message: string): never {
   throw new ExampleError(message);
@@ -32,21 +31,70 @@ export interface PreparedExample {
   scratch: string;
   workDir: string;
   gpuMode: 'gpu' | 'software';
+  browserPath: string;
   /** The scenes as the chunk plan reads them (`perspectiveCuts` in render/lib/plan.mjs). */
   perspectiveScenes: { startFrame: number; endFrame: number; perspective: boolean }[];
   /** Fields every profile shares; the caller adds profile, capture, plan, encoder, audio and output. */
   base: Record<string, unknown>;
 }
 
-/** The same document with another brand: the acceptance test of the gestures renders one piece in every kit. */
-function brandOf(text: string, brand: string | undefined): string {
-  return brand === undefined ? text : JSON.stringify({ ...JSON.parse(text), brand });
+interface PrepareOptions {
+  software: boolean;
+  /** The same document in another kit: the acceptance test of the gestures renders one piece in every brand. */
+  brand?: string;
+  /** A change made to the parsed document before it is validated. */
+  edit?: (document: any) => any;
+}
+
+function editedText(text: string, { brand, edit }: PrepareOptions): string {
+  if (brand === undefined && !edit) return text;
+  let document;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return text; // the validator says what is wrong with it
+  }
+  if (brand !== undefined) document = { ...document, brand };
+  return JSON.stringify(edit ? edit(document) : document);
+}
+
+let bundled: RuntimeBuildOutput | undefined;
+
+/**
+ * The runtime of this run: bundled from the sources as they are now, into the folder of the run. `dist/` is shared by
+ * everyone who works in the tree, so reading it could draw with an old build, or fail with `render.bundle_mismatch`
+ * when someone builds it again while this run waits in the queue.
+ */
+function ownRuntime(scratch: string): { runtimeDir: string; bundleSha256: string } {
+  try {
+    bundled ??= bundleRuntimeSync();
+  } catch (error) {
+    fail(`o runtime não compila: ${(error as Error).message}`);
+  }
+  const runtimeDir = join(scratch, 'runtime');
+  return { runtimeDir, bundleSha256: writeRuntime(runtimeDir, bundled)['runtime.js'] };
+}
+
+let warnedDist = false;
+
+/** The API and the end-to-end tests do read `dist/`: say when what they would draw is not what this tool draws. */
+function warnStaleDist(bundleSha256: string): void {
+  if (warnedDist) return;
+  warnedDist = true;
+  const buildInfo = join(packageRoot, 'dist', 'runtime', 'build-info.json');
+  let built: string | undefined;
+  try {
+    built = (JSON.parse(readFileSync(buildInfo, 'utf8')) as { files: Record<string, string> }).files['runtime.js'];
+  } catch {
+    // Missing or half written: the same warning.
+  }
+  if (built !== bundleSha256) console.warn('aviso: animation/dist está velho ou ausente. Este comando usa os fontes de agora; a API usa dist/, então rode `npm run build` antes de conferir por ela.');
 }
 
 /** Validates the document and gathers everything the renderer checks (fonts, assets, bundle, browser, GPU). */
-export function prepareExample(documentPath: string, options: { software: boolean; brand?: string }): PreparedExample {
+export function prepareExample(documentPath: string, options: PrepareOptions): PreparedExample {
   if (!existsSync(documentPath)) fail(`documento não encontrado: ${documentPath}`);
-  const documentText = brandOf(readFileSync(documentPath, 'utf8'), options.brand);
+  const documentText = editedText(readFileSync(documentPath, 'utf8'), options);
 
   const manifestText = generateManifestText();
   const manifest = JSON.parse(manifestText) as AnimationManifest;
@@ -61,11 +109,6 @@ export function prepareExample(documentPath: string, options: { software: boolea
     fail(['documento inválido:', ...result.issues.map((issue) => `  ${issue.severity} ${issue.code} ${issue.path}: ${issue.message}`)].join('\n'));
   }
   const composition = result.composition;
-
-  const runtimeDir = join(packageRoot, 'dist', 'runtime');
-  const buildInfoPath = join(runtimeDir, 'build-info.json');
-  if (!existsSync(buildInfoPath)) fail('dist/runtime ausente: rode `npm run build` em animation/ antes.');
-  const bundleSha256 = (JSON.parse(readFileSync(buildInfoPath, 'utf8')) as { files: Record<string, string> }).files['runtime.js'];
 
   const browserInfo = JSON.parse(execFileSync(process.execPath, [join(packageRoot, 'render', 'tools', 'install-browser.mjs'), '--check'], { encoding: 'utf8' }).trim().split('\n').pop() ?? '{}');
   if (browserInfo.status !== 'present') fail('chrome-headless-shell ausente: rode scripts/setup-animation.ps1.');
@@ -82,6 +125,8 @@ export function prepareExample(documentPath: string, options: { software: boolea
   const scratch = mkdtempSync(join(tmpdir(), 'clipforge-example-'));
   const workDir = join(scratch, 'work');
   mkdirSync(workDir);
+  const { runtimeDir, bundleSha256 } = ownRuntime(scratch);
+  warnStaleDist(bundleSha256);
   const assetRoots = new Set<string>();
   const assets: { assetId: string; kind: string; path: string; sha256: string }[] = [];
   for (const asset of exampleAssets()) {
@@ -110,6 +155,7 @@ export function prepareExample(documentPath: string, options: { software: boolea
     scratch,
     workDir,
     gpuMode: gpu.mode,
+    browserPath: browserInfo.executablePath,
     base: {
       contract: 'clipforge.animation-render-input',
       version: 2,

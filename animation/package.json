@@ -25,7 +25,9 @@
     "build:katex-css": "node scripts/build-katex-css.ts",
     "new": "node scripts/new-template.ts",
     "lint:example": "node scripts/lint-example.ts",
-    "render:example": "node scripts/render-example.ts"
+    "render:example": "node scripts/render-example.ts",
+    "compare:hashes": "node scripts/compare-hashes.ts",
+    "sheet": "node scripts/sheet.ts"
   },
   "engines": {
     "node": ">=24"
