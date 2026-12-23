@@ -125,7 +125,6 @@ autorização. VJ por último.
 | S8 | As respirações isoladas ainda não têm uso no motor. | Banco de respirações da VI. | `audio_post.py` | decisão da VI |
 | S9 | Não se sabe se o filtro de ruído do microfone estava ligado nem o quanto ele muda a voz. | Gravar a mesma frase com e sem o filtro e comparar. | nenhum | gravação nova |
 | S12 | As gravações da sessão 1 e a importação só existem em `artifacts/`, fora do Git e fora de `voices/`. | Com a autorização dele, copiar para `voices/pt-BR/`, conferir por SHA-256 e só depois pensar em limpar a origem. | `voices/pt-BR/` (nunca no Git) | autorização |
-| S14 | Um teste de voz não se apaga: os WAVs ficam em `data/production/narration/tests/<id>/`. | `DELETE /api/narration-tests/{id}` e um botão na tela. | `NarrationTests.cs`, `NarrationVoiceTest.tsx` | nenhuma |
 
 ### A conferir com trabalho real
 
