@@ -20,6 +20,9 @@ kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está es
 Os scripts são módulos soltos que se importam pelo nome. O que importa um script de outra pasta (ou da fila, em
 [`scheduler/`](../scheduler/README.md)) começa com as duas linhas do `scripts/adpaths.py`.
 
+Os arquivos em `skills/clipforge-vertical-ad/scripts/` são atalhos para comandos escritos antes de 22/12/2026. Saem
+quando as três máquinas estiverem na versão nova; nada no repositório pode usá-los.
+
 ```powershell
 & .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
 python scripts/run_tests.py vertical-ad -- montagem        # os testes de um assunto

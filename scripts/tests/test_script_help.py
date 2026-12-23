@@ -112,7 +112,8 @@ def script_paths() -> dict[str, list[Path]]:
     for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
-                if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts):
+                if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts) \
+                        and "_movido" not in p.read_text(encoding="utf-8-sig"):          # the old addresses have no options
                     paths.setdefault(p.name, []).append(p)
     return paths
 

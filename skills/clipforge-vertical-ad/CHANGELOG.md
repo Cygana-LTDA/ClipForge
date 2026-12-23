@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.17.1 — o endereço antigo dos comandos continua valendo (22/12/2026).** Um comando escrito antes da mudança (`skills/clipforge-vertical-ad/scripts/build.py …`, `covers/cover.js`, `renderer/site.cjs`) abre o arquivo novo no mesmo processo, com os mesmos argumentos, saída, código e Ctrl+C, e quem importava `adlib` ou `build` de lá recebe o módulo de verdade. Os atalhos saem quando as três máquinas estiverem na versão nova (`scripts/_movido.py`).
+
 - **1.17.0 — o programa saiu da Skill (22/12/2026).** Os scripts, o `renderer/`, o `template/`, o `covers/` e os testes estão em `verticalad/`, na raiz do repositório, separados por assunto (`verticalad/README.md`). A Skill fica com o `SKILL.md`, as references, os kits de marca e os exemplos. Nenhum resultado muda: argumentos, chaves de cache, recibos, vídeo e áudio são os mesmos. O `npm install` do renderer passa a ser em `verticalad/renderer`.
 
 - **1.16.3 — a fila da máquina saiu da Skill (22/12/2026).** `scheduler.py`, `jobqueue.py`, `machine_usage.py`, `render_lock.py`, `whisper_lock.py`, `job-resources.json` e os testes deles estão em `scheduler/`, na raiz do repositório, com o `measure_lock.py` dos benchmarks. O protocolo, as travas e as pastas de estado são os mesmos: um clone com o código no lugar antigo divide a mesma fila. A chamada passa a ser `scheduler/whisper_lock.py`, `scheduler/render_lock.py` e `scheduler/scheduler.py`.
