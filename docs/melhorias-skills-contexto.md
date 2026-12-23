@@ -22,52 +22,24 @@ Sem remover: `ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s
 
 ## Itens em aberto
 
-### Skills que forçam um estilo
+### Escolhas que o programa ainda impõe
 
-Pedido do usuário (22/12/2026), literal: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso. E se alguma
-coisa, por exemplo, for para criar algo, essa criação também não deve fixar um estilo, ela deve coordenar primeiro como esse
-estilo deve ser construído primeiro». O que é da Lotus vai para o repositório dela, que usa o ClipForge como ferramenta: a
-lista está em `docs/skills-video-da-lotus.md` do `lotus-brain`, e nada sai daqui antes de a Skill de lá funcionar.
+As Skills já tratam estilo como opção: o passo comum está em `canais/README.md` e a ficha de cada canal mora fora delas. O que é
+da Lotus virou perfil opcional, até a Skill do `lotus-brain` funcionar (lista em `docs/skills-video-da-lotus.md` de lá). Pedido do
+usuário (22/12/2026), literal: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso. E se alguma coisa, por
+exemplo, for para criar algo, essa criação também não deve fixar um estilo, ela deve coordenar primeiro como esse estilo deve ser
+construído primeiro».
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S24 | Escolhas de um vídeo aprovado viraram regra da Skill ou padrão do programa. | Cada regra vai para um destino: **ferramenta e proteção** (fica fixa: comando, contrato, área segura, leitura, licença, aprovação, segurança, tempo da transcrição), **marca ou canal** (sai para o repositório ou a ficha dele) ou **estilo** (sai da regra; vira opção). Skill que cria ganha um passo antes de produzir: contexto, referências, opções diferentes, escolha, teste pequeno e ficha aprovada. Enquanto a Skill da Lotus não existir, o que é dela vira perfil opcional, lido só quando o pedido for da Lotus: a Skill já fica livre sem perder nada. | `skills/*/`, `skills/README.md`, `scripts/check_skills.py`, padrões no código | nenhuma: indicações aprovadas |
-
-Mapa de 22/12, com as 24 Skills lidas:
-
-- **Só ensinam a ferramenta (10):** `animation-benchmarks`, `candidate-importer`, `end-to-end`, `opportunity-researcher`,
-  `production-manager`, `production-renderer`, `research-dossier`, `timeline-editor`, `video-planner` e `visual-asset-curator`.
-- **Quase só ferramenta, com poucas linhas a tirar (5):** `animation-engine`, `content-radar`, `narration-producer`,
-  `production-end-to-end` e `scene3d`.
-- **Prendem a criação (9):** `vertical-ad` (jeito do IRISAC 003), `animation-composer` (arco único), `motion-composer` (molde de um
-  carrossel), `story-animation` (arco, falas e ritmo dos cinco primeiros vídeos), `clip-producer` (selo, título e barra),
-  `editorial-selection` (o que é um bom clipe), `editorial-editing` (receita de abertura e zoom), `english-scriptwriter`
-  (estrutura fixa) e `publication-packager` (título e capa por fórmula, só em inglês).
-
-Só a `story-animation` tem um passo que constrói o estilo, e ele cobre apenas o visual.
-
-Decisão do usuário (22/12/2026), literal: «As cinco indicações da SKI S24 estão aprovadas.» São elas:
-
-1. O estilo aprovado mora numa ficha por canal, fora das Skills.
-2. A ficha é ponto de partida oferecido, nunca imposto.
-3. Com ficha aprovada, dá para pular a construção do estilo e ir direto à produção.
-4. O que é um «bom clipe» vem do canal ou do pedido, não da Skill.
-5. «Nada de imagem gerada por IA» vira escolha de cada canal; na Lotus continua valendo para anúncios.
-
-Onde o programa impõe, e mudar o texto não basta: selo, título animado e barra do corte simples (`TranscriptService.cs`; S21 de
-`docs/melhorias-producao.md`); roteiro na ordem hook, development, payoff e conclusion (`EnglishScriptValidation.cs`); publicação
-só em inglês (`PublicationEditorial.cs`); `lotus-dark` quando o `edit.json` não diz a cor, e tela final orgânica fora de 1,5 a
-2,5 s recusada (`adlib.py`); rótulo «Tradução:» e entradas fixas (`motion_base.py`); clipe de 15 a 75 s
-(`CandidateParserValidator.cs`). Documento salvo não pode mudar de aparência: padrão novo só vale para documento novo.
+| S24 | O programa ainda obriga escolhas de estilo, e a Skill só pode avisar: cor `lotus-dark` quando o `edit.json` não diz, tela final orgânica só de 1,5 a 2,5 s, legenda em posição, tamanho e grupo fixos, cores da pílula; avisos de ritmo, glitch e trilha com os números da Lotus; três climas no `musicgen.py`; «Tradução:», entradas fixas e pasta de entrega só dos cinco braços no carrossel; roteiro em quatro blocos na ordem fixa; publicação só em inglês, de 1 a 5 títulos; clipe de 15 a 75 s com 8 palavras e 0,35 de fala; `sectionKind` pela posição no `composer.py`. | Cada escolha vira campo opcional, com o padrão atual só para documento que já existe. Limite que protege (área segura, leitura) fica. | `verticalad/scripts/`, `verticalad/template/`, `motion_base.py`, `EnglishScriptValidation.cs`, `PublicationEditorial.cs`, `CandidateParserValidator.cs`, `composer.py` | nenhuma |
 
 ### Contexto e conferência
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S25 | O `AGENTS.md` não diz o papel do ClipForge: ferramenta de produção, com o hub criativo no repositório vizinho Content Creation e os pedidos na pasta «Relatórios do ClipForge» dele. | Dizer isso na abertura, com a regra de que decisão criativa e regra de canal ficam lá. O arquivo está no limite de 200 linhas: enxugar antes. A PRO S25 também precisa de uma linha. | `AGENTS.md` | nenhuma |
 | S26 | As cores dos manuais 2027 não foram conferidas num vídeo montado. | Um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto) e o `scenes-demo` sem âmbar. Os valores antigos no kit da Pixel do motor ficam: documentos antigos podem citá-los. | `skills/clipforge-vertical-ad/brands/`, exemplos | nenhuma |
 | S27 | O `check_skills.py` só roda nos testes: um commit pode entrar com Skill fora do padrão. | Se o usuário quiser, um hook de pre-commit que só roda quando `skills/` ou `AGENTS.md` mudam. | `scripts/` | resposta do usuário |
-| S28 | Duas lições dos agentes não estão nas Skills: o painel do navegador do app mostra de 1 a 18 quadros por segundo numa animação que roda a 56 a 60 no Chrome sem janela; e o `confere` do estúdio num vídeo de 50 s passa dos 2 min que o terminal espera. | Uma linha em cada lugar: medir fluidez no Chrome sem janela; rodar o `confere` em segundo plano. | `skills/clipforge-animation-engine/references/`, `skills/clipforge-story-animation/references/agentes.md` | nenhuma |
 | S29 | O resultado das conferências feitas à mão só existe em registros fora do Git, e a lista de pendências repete números entre seções. | Cada linha de «A conferir com trabalho real» ganha data e resultado quando alguém confere; número único por item novo nas pendências, sem refazer os antigos. | `docs/pendencias.md`, `docs/melhorias-*.md` | nenhuma |
 
 ### Fila e medição

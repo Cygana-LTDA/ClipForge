@@ -209,13 +209,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 O que falta: `docs/melhorias-skills-contexto.md`.
 
-5. **Skills só como ferramenta (prioridade).** As daqui ensinam a usar o sistema; o que cria constrói o estilo antes, em vez de
-   trazê-lo pronto; e o que é da Lotus vai para o `lotus-brain`. O mapa das 24 e as cinco
-   indicações, aprovadas em 22/12, estão no plano. Falta aplicar. (SKI S24)
-6. **Papel do ClipForge no `AGENTS.md`.** Dizer, na abertura, que ele é a ferramenta de produção, que o hub criativo é o
-   repositório vizinho Content Creation e que os pedidos chegam na pasta «Relatórios do ClipForge» dele. Decisão criativa
-   e regra de canal ficam lá. O arquivo está no limite de 200 linhas: enxugar antes. Os repositórios continuam separados.
-   (SKI S25)
+5. **Escolhas de estilo que o programa ainda impõe.** As Skills já ficaram livres; falta o código aceitar a escolha. (SKI S24)
 
 3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
    âmbar). Os valores antigos que restam no kit da Pixel do motor são de propósito: documentos antigos podem
@@ -228,6 +222,10 @@ O que falta: `docs/melhorias-skills-contexto.md`.
    roteador do `AGENTS.md`.
 3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
    um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
+78. **Regras que passaram a valer só para a Lotus.** No máximo 2 glitches, trilha 18 dB abaixo da voz, pílula laranja proibida e
+    zoom só na troca de trecho. Alguma devia valer para todo canal? (SKI S24)
+79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
+    Git ignora. Enquanto não houver resposta, `canais/`.
 4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook? (SKI S27)
 
 ## Organização e biblioteca
@@ -290,8 +288,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     (C3D S7 e S21)
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
     agente contornou do seu jeito. (MOT S53)
-46. O painel do navegador do app engana sobre a fluidez de uma animação: mostra de 1 a 18 quadros por segundo, contra 56 a
-    60 num Chrome sem janela. Medir sempre no Chrome sem janela. (SKI S28)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
     seções. Quem confere depois precisa cruzar tudo de novo. (SKI S29)
 
@@ -319,7 +315,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 64. A mistura de voz não iguala o volume entre gravações de aparelhos diferentes, e só foi testada com som sintético.
     (MOT S60)
 65. O `final` do estúdio não pede vez ao agendador da máquina. (MOT S61)
-66. `confere` num vídeo de 50 s do zero passa dos 2 min que o terminal dos agentes espera: rodar em segundo plano. (SKI S28)
 
 ### Material de teste e ferramentas
 
