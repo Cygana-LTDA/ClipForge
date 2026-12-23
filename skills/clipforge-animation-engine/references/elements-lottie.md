@@ -28,7 +28,9 @@ mude `version` para 2, o resto continua igual.
 | `loop` | `false` | Desligado, segura o último quadro inteiro; ligado, recomeça. |
 
 Exemplo com os dois arquivos escritos à mão em `examples/assets/`:
-`animation/examples/media-lottie-demo.json`.
+`animation/examples/media-lottie-demo.json`. Para salvá-lo num projeto, com os
+arquivos importados e os `assetId` trocados pelos da API:
+`npm run import:example -- examples/media-lottie-demo.json --name "<projeto>"`, em `animation/`.
 
 O texto dentro do Lottie é desenho: o lint de layout **não** mede tamanho, contraste
 nem área segura dele, e avisa isso com `lint.lottie.text_unmeasured`. Prefira pôr o texto num elemento de texto por cima.

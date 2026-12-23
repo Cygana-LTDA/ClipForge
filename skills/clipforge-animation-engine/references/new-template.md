@@ -278,7 +278,9 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
 - Escolha os quadros em `SUITES` (`tests/golden/run.ts`): o primeiro (gancho),
   as entradas, o meio e o último de cada cena, e os instantes em que algo
   muda (carimbo, revelação). O scaffold põe uma lista genérica; ajuste-a ao
-  exemplo real.
+  exemplo real. `npm run moments` lista esses instantes. Com personagem, um
+  quadro por estado e por gesto basta: o quadro que repete os dois não pega
+  nada novo.
 - Os hashes valem para o ambiente em que foram gravados (versão do
   navegador, modo, plataforma); em outro ambiente só o determinismo é conferido.
 - **Grave** ao criar a suíte e quando o visual muda **de propósito**

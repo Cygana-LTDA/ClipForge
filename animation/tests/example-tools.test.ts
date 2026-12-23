@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundleRuntime, bundleRuntimeSync } from '../scripts/build-runtime.ts';
 import { ExampleError } from '../scripts/lib/example-error.ts';
+import { importExample } from '../scripts/lib/import-example.ts';
+import { areasOf, momentsOf } from '../scripts/lib/moments.ts';
 import { compareFrameHashes, formatPsnr, parseFrameHashes, parsePsnr } from '../scripts/lib/frame-hashes.ts';
 import { checkFree, placeResult } from '../scripts/lib/place-result.ts';
 import { checkFrames, clientVariants, parseFrames, spreadFrames } from '../scripts/lib/sheet-frames.ts';
@@ -18,6 +20,84 @@ import { exampleContext } from './helpers/example-context.ts';
 import { packageRoot } from './helpers/fixtures.ts';
 
 const example = (name: string) => JSON.parse(readFileSync(join(packageRoot, 'examples', name), 'utf8'));
+
+describe('moments of a document', () => {
+  const composition = (name: string) => {
+    const text = readFileSync(join(packageRoot, 'examples', name), 'utf8');
+    return validateDocument(text, exampleContext(JSON.parse(generateManifestText()))).composition!;
+  };
+
+  test('phrases, states and gestures come with the frame of the word they are tied to', () => {
+    const piece = composition('support-desk-person-demo.json');
+    const moments = momentsOf(piece);
+    const start = (text: string) => piece.words!.find((word) => word.text === text)!.startFrame;
+    const of = (kind: string) => moments.filter((moment) => moment.kind === kind);
+    assert.deepEqual(of('frase').map(({ text }) => text), ['Ter uma cópia não basta.', 'Conecte o HD, escolha um arquivo e abra.', 'Abriu?', 'Agora sim, é backup.']);
+    assert.deepEqual(of('estado').map(({ frame, text }) => [frame, text]), [
+      [0, 'gecko: worried'], [start('Ter'), 'gecko: talking'], [piece.words!.find((word) => word.text === 'abra.')!.endFrame, 'gecko: listening'],
+      [start('Abriu?'), 'gecko: relieved'], [start('Agora'), 'gecko: talking'], [piece.words!.find((word) => word.text === 'backup.')!.endFrame, 'gecko: relieved'],
+    ]);
+    // The frame the document also has says nothing when the word is there.
+    assert.deepEqual(of('gesto').filter(({ text }) => text.startsWith('scene.support-desk')).map(({ frame, text }) => [frame, text.split(' ')[1]]),
+      [[start('Conecte'), '/plugAtWord'], [start('escolha'), '/filesAtWord'], [start('arquivo'), '/testAtWord'], [start('Abriu?'), '/doneAtWord']]);
+    assert.deepEqual(moments.map(({ frame }) => frame), moments.map(({ frame }) => frame).toSorted((a, b) => a - b));
+  });
+
+  test('without narration the frames of the props count from the start of the scene', () => {
+    const piece = composition('narrative-demo.json');
+    const { startFrame, props } = piece.scenes.find((scene) => scene.kind === 'template' && scene.template.id === 'story.myth-truth') as any;
+    assert.ok(momentsOf(piece).some(({ frame, text }) => text === 'story.myth-truth /stampAt' && frame === startFrame + props.stampAt));
+  });
+
+  test('the area of a thing holds it in every frame it was seen in', () => {
+    const box = (left: number, right: number) => ({ name: 'hd', scene: 0, layer: 2, box: { left, top: 10, right, bottom: 40 } });
+    assert.deepEqual(areasOf([{ frame: 0, boxes: [box(5, 20)] }, { frame: 9, boxes: [box(15, 60), box(70, 80)] }]), [{ name: 'hd', scene: 0, layer: 2, left: 5, top: 10, right: 80, bottom: 40, frames: [0, 9] }]);
+  });
+});
+
+describe('an example saved in a project', () => {
+  const text = readFileSync(join(packageRoot, 'examples', 'media-lottie-demo.json'), 'utf8');
+  const ids = ['f5a00000-0000-4000-8000-000000000005', 'f5a00000-0000-4000-8000-000000000006'];
+  const files = ids.map((assetId, i) => ({ assetId, fileName: `parte ${i}.json`, read: () => new Uint8Array([i]) }));
+  const given = (i: number) => `aaaaaaaa-0000-4000-8000-00000000000${i}`;
+  const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  /** The API, as far as the command goes: new ids for the files, and the routes it was asked for. */
+  function api(refuse?: { status: number; body: unknown }) {
+    const asked: { route: string; body: any }[] = [];
+    const call = (async (url: string, { body }: { body: any }) => {
+      const route = url.replace('http://clip/api/animation', '');
+      asked.push({ route, body });
+      if (route === '/projects') return answer(201, { id: 'p1' });
+      if (route.includes('/assets')) return answer(201, { asset: { assetId: given(body[0]) }, created: true });
+      if (refuse) return answer(refuse.status, refuse.body);
+      return answer(201, { revision: { id: 'r1', number: 1, warnings: [{ severity: 'warning', code: 'x.y', path: '/a', message: 'veja' }] } });
+    }) as unknown as typeof fetch;
+    return { asked, call };
+  }
+
+  test('each file is imported and the revision has the new ids and nothing else changed', async () => {
+    const { asked, call } = api();
+    const saved = await importExample({ api: 'http://clip/', documentText: text, files, project: { name: 'Teste' } }, call);
+    assert.deepEqual(asked.map(({ route }) => route), ['/projects', '/projects/p1/assets?fileName=parte%200.json', '/projects/p1/assets?fileName=parte%201.json', '/projects/p1/revisions']);
+    assert.equal(asked[3].body, text.replaceAll(ids[0], given(0)).replaceAll(ids[1], given(1)));
+    assert.ok(ids.every((id) => text.includes(id) && !asked[3].body.includes(id)));
+    assert.deepEqual([saved.projectId, saved.revisionId, saved.warnings], ['p1', 'r1', ['  warning x.y /a: veja']]);
+  });
+
+  test('an existing project is used, and the message of the API comes out', async () => {
+    const { asked, call } = api({ status: 422, body: { code: 'animation.document_invalid', error: 'inválido', issues: [{ severity: 'error', code: 'props.required', path: '/scenes/0', message: 'falta' }] } });
+    await assert.rejects(importExample({ api: 'http://clip', documentText: text, files, project: { id: 'p9' } }, call), /422 animation\.document_invalid[^]*props\.required \/scenes\/0/);
+    assert.equal(asked[0].route, '/projects/p9/assets?fileName=parte%200.json');
+  });
+
+  test('narration that only the tests have is refused before anything is created', async () => {
+    const { asked, call } = api();
+    const narrated = readFileSync(join(packageRoot, 'examples', 'support-desk-demo.json'), 'utf8');
+    await assert.rejects(importExample({ api: 'http://clip', documentText: narrated, files: [], project: { name: 'x' } }, call), ExampleError);
+    assert.deepEqual(asked, []);
+  });
+});
 
 describe('frames of a sheet', () => {
   test('nine frames spread over the piece, with both ends, and no repeats in a short one', () => {

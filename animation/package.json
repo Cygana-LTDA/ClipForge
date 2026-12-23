@@ -26,7 +26,9 @@
     "new": "node scripts/new-template.ts",
     "lint:example": "node scripts/lint-example.ts",
     "render:example": "node scripts/render-example.ts",
+    "import:example": "node scripts/import-example.ts",
     "compare:hashes": "node scripts/compare-hashes.ts",
+    "moments": "node scripts/moments.ts",
     "sheet": "node scripts/sheet.ts"
   },
   "engines": {
