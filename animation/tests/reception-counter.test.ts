@@ -8,6 +8,7 @@ import { dome, leaned } from '../src/elements/scene/perspective/round.ts';
 import { BELL, BELL_HEIGHT, COUNTER, SIGN } from '../src/elements/scene/objects/reception.ts';
 import { arrivals, beside, isBalloon, layoutOf, PERSON, personReach, receptionBodies, VIEWS, type CounterCues, type Label } from '../src/elements/scene/reception-counter/logic.ts';
 import { COUNTER_VIEWS } from '../src/elements/scene/reception-counter/manifest.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
 import { assertHandOffCaption, assertThingsOffCaption, bodiesOffCaption, captioned, thingsOfBodies } from './helpers/person-caption.ts';
 
@@ -150,7 +151,7 @@ test('reception: beside the example\'s person the caption is off the hand and of
   assertHandOffCaption(example, at);
   // The far edge of the lower top: what is below it is behind the counter.
   const free = bodiesOffCaption(example, at, (frame) => project(cameraAt(frame), [PERSON.x, COUNTER.y - COUNTER.b, COUNTER.low]).y);
-  assert.deepEqual(free, ['pen-sketch', 'pixel-person', 'armadillo', 'multimeter']);
+  assert.deepEqual(free, CLIENTS);
   // The furniture is where the caption goes: the counter is below it on purpose.
   assertThingsOffCaption(example, cameraAt, (frame) => thingsOfBodies(bodiesAt(frame, true)).filter(({ id }) => id !== 'balcão'));
   const [x, y, z] = layout.bell;

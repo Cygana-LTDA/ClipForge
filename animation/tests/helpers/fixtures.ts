@@ -14,6 +14,8 @@ export interface ExpectedIssue {
   severity: 'error' | 'warning';
   code: string;
   path: string;
+  /** Compared when present: the fixtures of withdrawn entries. */
+  message?: string;
 }
 
 export interface ExpectedFixture {

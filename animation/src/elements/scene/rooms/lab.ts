@@ -89,7 +89,6 @@ export const labRoom: Room = {
     enters: ENTERS,
     stands: STANDS,
     via: { x: -700, y: ENTERS.y + 20 },
-    faces: { enters: 82, half: 52, opposite: 106 },
     subject: [PC.x - 40, PC.y, TOP + 20],
     hand: [PC.x - 130, PC.y - 10, TOP + 40],
     shots: SHOTS,

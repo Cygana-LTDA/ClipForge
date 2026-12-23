@@ -1,10 +1,10 @@
-/** What every standing character shares to be cut out: its canvases, its silhouette in one color and its shadow laid on the floor. */
+/** How a character is cut out: its canvases, its silhouette in one color and its shadow laid on the floor. */
 import type { Pt } from '../../diagram/path.ts';
 import { canvas, type Ctx } from './cast/canvas.ts';
 
 export type Sheet = (name: string, width: number, height: number) => Ctx;
 
-/** Canvases that live as long as the page; sized only when the size changes, and always cleared. Each kind of character has its own. */
+/** Canvases that live as long as the page; sized only when the size changes, and always cleared. */
 export function sheets(): { sheet: Sheet; kept: (name: string) => Ctx } {
   const layers = new Map<string, Ctx>();
   const sheet: Sheet = (name, width, height) => {

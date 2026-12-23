@@ -227,6 +227,7 @@ internal sealed partial class AnimationDocumentValidation
     /// <summary>Props of a template or element: the manifest schema, then the rules the schema cannot express.</summary>
     private JsonObject ValidateEntryProps(JsonElement props, AnimationCatalogEntry entry, string path)
     {
+        environment.EntryId = entry.Id;
         var resolved = AnimationPropValidator.ValidateProps(props, entry.Props, path, environment, sink);
         foreach (var hit in AnimationTex.Invalid(entry, resolved))
         {
@@ -424,7 +425,7 @@ internal sealed partial class AnimationDocumentValidation
         if (candidates.Length == 0)
         {
             sink.Error(isTemplate ? AnimationIssueCodes.TemplateNotFound : AnimationIssueCodes.ElementNotFound, path + "/id",
-                $"O {noun} \"{id}\" não existe no manifesto.",
+                AnimationRetired.Entry(id) ?? $"O {noun} \"{id}\" não existe no manifesto.",
                 expected: AnimationFieldReader.Strings(catalog.Select(entry => entry.Id).Distinct().Order(StringComparer.Ordinal)),
                 actual: JsonValue.Create(id),
                 hint: $"Use um {noun} do catálogo (veja expected). As props e a regra de duração só são conferidas depois que o {noun} existir.");

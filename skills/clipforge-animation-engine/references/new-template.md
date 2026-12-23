@@ -227,7 +227,7 @@ antes de dar o exemplo por pronto, em `animation/`:
 |---|---|
 | Qualquer `examples/*.json` | `node --test tests/transitions.test.ts`: valida e desenha **todos** os exemplos da pasta |
 | Uma transcrição em `examples/transcripts/` | O mesmo: todo exemplo carrega a pasta inteira, e um id repetido quebra os outros |
-| Exemplo com personagem numa cena | `node --test tests/character-team.test.ts tests/character-client.test.ts`, e o teste da cena: mão e rosto fora da legenda |
+| Exemplo com personagem numa cena | `node --test tests/character-client.test.ts`, e o teste da cena: mão e rosto fora da legenda |
 
 Monta a mesma entrada que a API monta para `POST …/lint` (perfil `lint` do
 renderer: área segura, estouro, contraste, flash, trecho parado, gancho e as

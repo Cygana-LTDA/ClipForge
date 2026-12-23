@@ -45,25 +45,11 @@
           "endFrame": 264,
           "z": 1,
           "props": {
-            "who": "armadillo",
+            "who": "pixel-person",
             "rim": "fg",
             "mood": "worried",
-            "lines": [
-              {
-                "fromWord": 0,
-                "toWord": 4
-              }
-            ],
-            "moods": [
-              {
-                "atWord": 5,
-                "mood": "listening"
-              },
-              {
-                "atWord": 11,
-                "mood": "relieved"
-              }
-            ]
+            "lines": [{"fromWord": 0, "toWord": 4}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 11, "mood": "relieved"}]
           }
         },
         {

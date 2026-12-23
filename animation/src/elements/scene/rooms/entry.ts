@@ -22,7 +22,7 @@ interface RoomText {
 }
 
 /**
- * A room closed on four sides and filmed at the height of the eyes. A character comes in by the door, walks to its place and
+ * A room closed on four sides and filmed at the height of the eyes. A character comes in by the door, goes to its place and
  * shows a thing whose four parts get done; the shots cut on the words of the narration. All the rooms have the same props.
  *
  * A published version is immutable (references/new-template.md, "Versões").
@@ -39,7 +39,7 @@ const roomEntry = ({ id, name, description, owner, place, thing, part, label }: 
     durationRule: { kind: 'range', minFrames: 120, maxFrames: 900 },
     constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
     props: {
-      person: { type: 'layerRef', required: true, label: 'Personagem', description: 'Id da camada do personagem (character.team), na mesma cena. A sala decide o caminho, o lugar, o tamanho e a sombra.' },
+      person: { type: 'layerRef', required: true, label: 'Personagem', description: 'Id da camada do personagem (character.client), na mesma cena. A sala decide o caminho, o lugar, o tamanho e a sombra.' },
       label: { type: 'text', required: false, default: label[0], maxChars: 14, maxLines: 1, label: 'Nome no objeto' },
       doneLabel: { type: 'text', required: false, default: label[1], maxChars: 14, maxLines: 1, label: 'Nome no objeto no fim' },
       shots: {
@@ -55,7 +55,7 @@ const roomEntry = ({ id, name, description, owner, place, thing, part, label }: 
           },
         },
         label: 'Tomadas',
-        description: 'door: geral, com a porta; walk: de lado, andando; half: meio corpo; opposite: do outro lado da sala; detail: o objeto de perto, sem o personagem. A primeira vale desde o quadro 0.',
+        description: 'door: geral, com a porta; walk: de lado, a caminho; half: meio corpo; opposite: do outro lado da sala; detail: o objeto de perto, sem o personagem. A primeira vale desde o quadro 0.',
       },
       arriveAt: eventAt(events.arrive, 96),
       arriveAtWord: eventWord(events.arrive),
@@ -72,7 +72,7 @@ const roomEntry = ({ id, name, description, owner, place, thing, part, label }: 
 export const teamRoomEntry = roomEntry({
   id: 'scene.team-room',
   name: 'Sala da equipe',
-  description: 'O personagem entra pela porta, anda até a mesa, aponta a pasta do caso e fala com a câmera. Lotus Squad.',
+  description: 'O personagem entra pela porta, vai até a mesa, aponta a pasta do caso e fala com a câmera. Lotus Squad.',
   owner: 'lotus',
   place: 'à mesa',
   thing: 'a pasta, e a folha sai',
@@ -82,7 +82,7 @@ export const teamRoomEntry = roomEntry({
 export const supportRoomEntry = roomEntry({
   id: 'scene.support-room',
   name: 'Sala do suporte',
-  description: 'O personagem entra pela porta, anda até a mesa e mostra o HD de backup ligado ao notebook. Pixel.',
+  description: 'O personagem entra pela porta, vai até a mesa e mostra o HD de backup ligado ao notebook. Pixel.',
   owner: 'pixel',
   place: 'à mesa',
   thing: 'o HD',
@@ -92,7 +92,7 @@ export const supportRoomEntry = roomEntry({
 export const serverRoomEntry = roomEntry({
   id: 'scene.server-room',
   name: 'Sala dos servidores',
-  description: 'O personagem entra pela porta, anda até os racks e mostra o switch, com o cabo que alimenta o ponto da parede. AtomX.',
+  description: 'O personagem entra pela porta, vai até os racks e mostra o switch, com o cabo que alimenta o ponto da parede. AtomX.',
   owner: 'atomx',
   place: 'aos racks',
   thing: 'o switch',
@@ -106,7 +106,7 @@ export const serverRoomEntryV3 = defineEntry({ ...serverRoomEntryV2, version: 3 
 export const labRoomEntry = roomEntry({
   id: 'scene.lab-room',
   name: 'Sala do laboratório',
-  description: 'O personagem entra pela porta, anda até a bancada e mostra o notebook aberto, com a peça que falta. Shiva Labs.',
+  description: 'O personagem entra pela porta, vai até a bancada e mostra o notebook aberto, com a peça que falta. Shiva Labs.',
   owner: 'shiva-labs',
   place: 'à bancada',
   thing: 'o notebook aberto',
@@ -116,7 +116,7 @@ export const labRoomEntry = roomEntry({
 export const receptionRoomEntry = roomEntry({
   id: 'scene.reception-room',
   name: 'Sala da recepção',
-  description: 'O personagem entra pela porta, anda até o balcão, toca a campainha e mostra a agenda. IRISAC.',
+  description: 'O personagem entra pela porta, vai até o balcão, toca a campainha e mostra a agenda. IRISAC.',
   owner: 'irisac',
   place: 'ao balcão',
   thing: 'a campainha',

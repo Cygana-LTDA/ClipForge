@@ -48,7 +48,7 @@ chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadro
 - A chave chega ao primeiro parafuso na palavra e leva 34 quadros nos três; dê uns 45 até o passo seguinte.
 - Título de até duas linhas, com tamanho 94 ou menor: abaixo de y 476 já é cena.
 - Na v2, `person` recebe a camada de um personagem, que fica à esquerda, na frente do notebook. A mão vai à etiqueta quando
-  ela cai e aponta a bateria na palavra dela; só a lagartixa tem braço para chegar perto da bateria.
+  ela cai e aponta a bateria na palavra dela (aponta de longe, sem encostar).
 - Com `person`, a etiqueta cai ao lado da mão, a manta e as peças descem para dar lugar à legenda (`x` 676, `y` 1400,
   `size` 46) e a câmera gira menos.
 
@@ -68,8 +68,7 @@ tomada; o switch acende, o sinal corre pelo cabo e chega no ponto, que ganha a e
 
 - Ponha por baixo um `texture.brand-ground` com `surface: gray` e `pattern: none`.
 - Com `person`, não sobra lugar ao lado da cintura: a legenda fica na parede, entre a etiqueta e o rack (`x` 330, `y` 1145,
-  `size` 46), sem tocar no corpo, no cabo nem no rack. Use um cliente estreito, como o `pen-sketch`; o multímetro cobre
-  parte do rack, e a ponta dele chega à legenda.
+  `size` 46), sem tocar no corpo, no cabo nem no rack.
 - O sinal anda do quadro `signalAt` ao `doneAt`: dê de 25 a 50 quadros. A etiqueta começa a sair 10 quadros antes da palavra.
 - Sem personagem, o cabo contorna a legenda pela direita (x acima de 780). Só ele é vermelho; o cabo curto do rack acende em branco.
 
@@ -86,16 +85,15 @@ com personagem, `animation/examples/light-studio-person-demo.json`.
 | `cameraFrom`, `cameraTo` | `wide`, `near`, `left` ou `right`; `left` → `near` é o padrão. |
 | `drawAt`, `readyAt`, `phoneAt`, `clickAt`, `noteAt` | Quadro de cada passo, nesta ordem. |
 | `drawAtWord`, `readyAtWord`, `phoneAtWord`, `clickAtWord`, `noteAtWord` | O mesmo passo, na palavra da narração. |
-| `person` (v2) | Camada `character.eye` da mesma cena. O olho flutua na frente da janela, pega o recado num bloco no chão e cola. |
+| `person` (v2) | Camada `character.client` da mesma cena. O personagem fica na frente da janela, pega o recado num bloco no chão e cola. |
 
 - Ponha por baixo um `texture.brand-ground` com `surface: dark` e `pattern: none`.
 - O rascunho leva 35 quadros para se desenhar: dê isso entre `draw` e `ready`.
 - A janela fica toda pronta até 12 quadros depois de `ready`, e o celular até 12 depois de `phone`.
 - Com 70 quadros ou mais entre `click` e `note`, o cursor procura o que falta na imagem antes do recado.
-- Com `person`, a legenda vai embaixo do olho, em `x` 475, `y` 1400, `size` 46, e a folha desce para depois dela. O olho é
-  mais largo que alto: não sobra lugar ao lado da cintura.
+- Com `person`, a legenda vai embaixo do personagem, em `x` 475, `y` 1400, `size` 46, e a folha desce para depois dela.
 - Com `person`, a mão sai para o bloco 26 quadros antes de `note`: não ponha outro gesto da mão direita ali.
-- Use a v3: o bloco de recados fica mais perto do olho, e o texto dele nunca passa da margem dos botões dos aplicativos.
+- Use a v3: o bloco de recados fica mais perto do personagem, e o texto dele nunca passa da margem dos botões dos aplicativos.
 
 ## `scene.reception-counter` (IRISAC)
 
@@ -118,7 +116,7 @@ e descem juntos para a campainha; a senha sai do tampo, a placa vira e o cliente
 - A primeira conversa chega à campainha em `gatherAt`; as outras, a cada 6 quadros. Dê uns 20 quadros até a senha.
 - Com `person`, o personagem pede `faces: left` e a legenda fica no tampo, à direita da campainha (`x` 671, `y` 1420, `size` 46).
   O bloco tem até 416 px: «E a equipe responde» não cabe, e no exemplo uma camada nova começa em «responde». Confira a
-  mão com `assertHandOffCaption` ao trocar de personagem: a da `pixel-person` cabe, a da lagartixa não.
+  mão com `assertHandOffCaption` ao mudar a legenda.
 
 ## `scene.meeting-table` (Lotus Squad)
 
@@ -141,13 +139,12 @@ caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a fo
   contorno branco.
 - Dê 18 quadros ou mais entre uma aba e outra, e entre `case` e `owner`. Os quatro itens são marcados de `start` a `end`.
 - O IRISAC não tem aba: citado, entra pelo nome.
-- Com `person`, a mesa sobe e a legenda vai em `x` 661, `y` 1400, `size` 46. Os oito clientes cabem sem cobrir as abas; em
-  chão preto, o tamanduá pede `rim`.
+- Com `person`, a mesa sobe e a legenda vai em `x` 661, `y` 1400, `size` 46, sem cobrir as abas.
 
 ## Salas fechadas
 
-Cinco salas com quatro paredes, filmadas na altura dos olhos e de vários lados. Um personagem principal (`character.team`)
-entra pela porta, anda até o lugar dele, mostra um objeto cujas quatro partes ficam prontas e fala com a câmera.
+Cinco salas com quatro paredes, filmadas na altura dos olhos e de vários lados. Um personagem (`character.client`)
+entra pela porta, vai até o lugar dele, mostra um objeto cujas quatro partes ficam prontas e fala com a câmera.
 
 | Cena | Marca | Aonde vai e o que mostra | Exemplo (`animation/examples/`) |
 |---|---|---|---|
@@ -161,7 +158,7 @@ As props são as mesmas nas cinco:
 
 | Prop | O que faz |
 |---|---|
-| `person` | Camada `character.team` da mesma cena. A sala decide o caminho, o lugar, o lado, o tamanho e a sombra. |
+| `person` | Camada `character.client` da mesma cena. A sala decide o caminho, o lugar, o lado, o tamanho e a sombra. |
 | `label`, `doneLabel` | Nome no objeto e o que entra no lugar dele no fim, até 14 letras cada. |
 | `shots` | De 1 a 8 tomadas, cada uma com `atWord` e `shot`. A primeira vale desde o quadro 0. |
 | `arriveAt`, `showAt`, `startAt`, `endAt` | Quadro em que ele chega, mostra o objeto, a primeira parte fica pronta e a última. |
@@ -170,17 +167,19 @@ As props são as mesmas nas cinco:
 | `shot` | O que se vê |
 |---|---|
 | `door` | A sala com a porta: a entrada. |
-| `walk` | De lado, andando. |
+| `walk` | De lado, a caminho. |
 | `half` | Meio corpo, com o objeto. |
 | `opposite` | Do outro lado da sala. |
 | `detail` | O objeto de perto, sem o personagem. |
 
 - As tomadas são livres: qualquer ordem, repetidas ou só uma. O exemplo mostra uma de cada para servir de prova.
-- O andar sai do caminho e do tempo até `arriveAt`: o pé fica preso ao chão até o passo seguinte e, num caminho longo, os
-  passos ficam mais rápidos, não mais compridos. Mais tempo até a chegada dá um passo mais calmo (o padrão é 96 quadros).
+- O ritmo sai do caminho e do tempo até `arriveAt`: mais tempo até a chegada dá uma entrada mais calma (o padrão é 96
+  quadros). Quem entra desliza pelo caminho, como a `pixel-person` na cadeira; não há passada de pernas.
+- O personagem está sempre de frente para a câmera. Escolha em `faces` o lado em que está o objeto na maioria das tomadas:
+  na `support-room` é `left`.
 - A legenda dos exemplos fica embaixo (`y` 1540) e passa pelas pernas nas tomadas de corpo inteiro.
 - O personagem não senta, não se apoia nem carrega objeto.
-- O código comum está em `rooms/visit.ts` (tomadas e gestos) e `perspective/walk.ts` (andar); cada sala é um arquivo em
+- O código comum está em `rooms/visit.ts` (tomadas e gestos) e `perspective/walk.ts` (o caminho); cada sala é um arquivo em
   `rooms/`. Uma sala nova usa as mesmas peças e móveis de `objects/furniture.ts` e `objects/devices.ts`.
 
 ## Montar outra cena
@@ -237,7 +236,7 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 |---|---|
 | `layer` | Id da camada, de uma prop `layerRef`. O componente também a devolve em `hosts`. |
 | `x`, `y`, `z` | Ponto entre os pés, no mundo. `z` é o que está sob eles, de 0 (tampo) para cima. |
-| `height` | Altura do mais alto da turma, em px do mundo; os outros guardam a proporção. |
+| `height` | Altura do lugar do personagem, em px do mundo. |
 | `room` | O máximo dos pés ao topo da cabeça, em px do mundo. O personagem mais alto que isso diminui, em vez de cobrir o objeto acima dele. |
 | `reach` | `{ at, amount }`: ponto do mundo aonde a mão da frente vai e quanto do caminho já andou (0 a 1). Longe demais, ela aponta. |
 
@@ -252,16 +251,12 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
 - `text.caption` v3 ao lado da cintura: `y` 1400 e `size` 46 (`CAPTION_AT_WAIST`), com cada pílula entre x 70 e 880.
 - O `x` é o centro. Meça a pílula mais longa do trecho: ela começa a 24 px do corpo e termina em x 880. Frase curta pode ir
   mais para a direita, longe da mão que gesticula.
-- Com o multímetro, que é largo, e o tamanduá, de garras compridas, use `size` 42 e some 20 px ao `x`.
 - Nada da cena passa por baixo da pílula: desça o objeto que estiver ali. Na mesa da Pixel use `y` 1380; em 1400 ela encosta
-  na espiral do bloco no começo da cena.
+  na espiral do bloco no começo da cena. O exemplo usa `size` 44, para a frase mais longa não tocar no braço.
 - A mão fica a 36 px ou mais da pílula em todo quadro. Teste com `captioned` e `assertHandOffCaption`
-  (`animation/tests/helpers/person-caption.ts`), como a mesa da Pixel faz com os oito clientes.
-- O corpo e o braço também não tocam a pílula: `bodiesOffCaption` diz com quais clientes a legenda do exemplo serve. Na mesa
-  da Pixel, só a lagartixa e o rabisco; na da Lotus, todos menos o `fuzzy`, o tamanduá e o pinguim; na sala da AtomX, todos
-  menos o multímetro e o tamanduá; no balcão, o rabisco, a `pixel-person`, o tatu e o multímetro. Com outro, afaste a
-  legenda e confira com `npm run sheet`. A medida pega o momento mais largo de cada estado: quem ficou de fora pode só
-  passar muito perto.
+  (`animation/tests/helpers/person-caption.ts`), como no teste da mesa da Pixel.
+- O corpo e o braço também não tocam a pílula: `bodiesOffCaption` devolve os personagens com quem a legenda serve. Se
+  faltar o seu, afaste a legenda e confira com `npm run sheet`. A medida pega o momento mais largo de cada estado.
 - Nenhum objeto fica sob a legenda: `assertThingsOffCaption`, com `thingsOfSolids` ou `thingsOfBodies`.
 - **Não serve para anúncio**, que tem outro formato:
 
@@ -272,8 +267,8 @@ O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248 (
 - Título `text.scene-title` v2 com `area: ad`, `top` 288 e `size` em torno de 74.
 - Legenda `text.caption` v4 logo abaixo dele, com `align: left`, sem `x`: as duas começam em x 120. Na mesa da Pixel, `y` 564 e
   `size` 48; na bancada da Shiva Labs, título 64 e legenda em `y` 516 e `size` 44, acima da chave de fenda.
-- O rosto precisa acabar acima de y 1248. A mesa da Pixel v4, com `area: ad`, serve aos oito clientes. Na v3, use
-  `cameraTo: screen` e a lagartixa, o rabisco, a `pixel-person` ou o tamanduá. Na bancada, só o `fuzzy` não cabe.
+- O rosto precisa acabar acima de y 1248. Na mesa da Pixel, use a v4 com `area: ad` ou a v3 com
+  `cameraTo: screen`.
 - Pernas e mesa ficam fora, e na v3 da mesa da Pixel também parte do notebook: nada que a peça precise dizer pode estar só ali.
 - Teste com `assertInAdArea` e `facesInAd` (`animation/tests/helpers/person-caption.ts`). Exemplos:
   `animation/examples/support-desk-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.

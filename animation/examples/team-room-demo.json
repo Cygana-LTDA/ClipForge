@@ -38,36 +38,18 @@
         {
           "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4102",
           "element": {
-            "id": "character.team",
+            "id": "character.client",
             "version": 1
           },
           "startFrame": 0,
           "endFrame": 372,
           "z": 1,
           "props": {
-            "who": "lotus",
-            "mood": "neutral",
+            "who": "pixel-person",
+            "mood": "listening",
             "rim": "#A8A8B0",
-            "lines": [
-              {
-                "fromWord": 0,
-                "toWord": 11
-              },
-              {
-                "fromWord": 12,
-                "toWord": 21
-              },
-              {
-                "fromWord": 28,
-                "toWord": 32
-              }
-            ],
-            "moods": [
-              {
-                "atWord": 32,
-                "mood": "smile"
-              }
-            ]
+            "lines": [{"fromWord": 0, "toWord": 11}, {"fromWord": 12, "toWord": 21}, {"fromWord": 28, "toWord": 32}],
+            "moods": [{"atWord": 32, "mood": "relieved"}]
           }
         },
         {

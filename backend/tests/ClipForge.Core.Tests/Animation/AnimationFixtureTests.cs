@@ -185,6 +185,13 @@ public sealed class AnimationFixtureTests
             string.Join("; ", actual.Where(issue => extra.Contains((issue.Severity, issue.Code, issue.Path)))
                 .Select(issue => $"{issue.Severity} {issue.Code} {issue.Path}: {issue.Message}")));
 
+        // Only the fixtures of withdrawn entries carry it: the text is what tells the author what to use instead.
+        foreach (var issue in expectedRoot.GetProperty("issues").EnumerateArray())
+        {
+            if (issue.TryGetProperty("message", out var message))
+                Assert.Equal(message.GetString(), actual.Single(item => item.Path == issue.GetProperty("path").GetString()).Message);
+        }
+
         foreach (var issue in actual)
         {
             Assert.False(string.IsNullOrWhiteSpace(issue.Message), $"{issue.Code} {issue.Path} sem mensagem.");

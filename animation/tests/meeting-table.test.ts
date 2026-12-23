@@ -184,10 +184,10 @@ test('table: the hand goes to the folder and to the list on their words, one at 
   }
 });
 
-test('table: the caption is free and off the hand, with any of the eight clients', () => {
+test('table: the caption is free and off the hand, with every client', () => {
   const camera = (frame: number) => cameraWith('left', 'right', frame);
   const at = (frame: number) => ({ camera: camera(frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } });
   for (const who of CLIENTS) assertHandOffCaption(demo, at, who);
-  assert.deepEqual(bodiesOffCaption(demo, at), ['gecko', 'pen-sketch', 'pixel-person', 'armadillo', 'multimeter']);
+  assert.deepEqual(bodiesOffCaption(demo, at), CLIENTS);
   assertThingsOffCaption(demo, camera, (frame) => thingsOfBodies(bodiesAt(frame, camera(frame), CUES, LAYOUTS.person)));
 });

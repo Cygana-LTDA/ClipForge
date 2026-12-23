@@ -30,8 +30,7 @@
 //   support-desk-person-ad examples/support-desk-person-ad-demo.json (the same desk in an ad: title and caption lined up in the free area)
 //   repair-bench-person examples/repair-bench-person-demo.json (a client on the bench: its place, shadow and hand)
 //   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
-//   light-studio-person  examples/light-studio-person-demo.json (the same studio with the eye of Cygana)
-//   eye            examples/eye-demo.json (the eye of Cygana, on dark and on light)
+//   light-studio-person  examples/light-studio-person-demo.json (the same studio with a character who takes the note)
 //   meeting-table  examples/meeting-table-demo.json (the meeting table in perspective, with a synthetic narration)
 //   meeting-table-person  examples/meeting-table-person-demo.json (the same table with a client in front of it)
 //   particles      examples/particles-demo.json (dust from a point, cleared)
@@ -39,24 +38,18 @@
 //   network-room   examples/network-room-demo.json (the server room in perspective, with a synthetic narration)
 //   network-room-person examples/network-room-person-demo.json (a client in the server room: its place, shadow and hand)
 //   support-desk-person examples/support-desk-person-demo.json (a client on the support desk: its place, shadow and hand)
-//   clients        examples/clients-demo.json (the eight clients of character.client, one state per frame)
-//   team           examples/team-demo.json (the five main characters of character.team, both sides, with and without the tool)
-//   support-desk-team   examples/support-desk-team-demo.json (the main character of Pixel on its desk)
-//   repair-bench-team  examples/repair-bench-team-demo.json (the main character of Shiva Labs on its bench)
-//   reception-counter-team  examples/reception-counter-team-demo.json (the main character of IRISAC behind its counter)
-//   network-room-team  examples/network-room-team-demo.json (the main character of AtomX in its server room)
-//   meeting-table-team  examples/meeting-table-team-demo.json (the main character of Lotus Squad by its table)
+//   clients        examples/clients-demo.json (character.client on both sides, one state per frame)
 //   reception-counter   examples/reception-counter-demo.json (the reception in perspective, with a synthetic narration)
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 //   caption-blocks examples/caption-blocks-demo.json (text.caption v5: blocks of the author, highlight in the brand color)
 //   brand-color    examples/brand-color-demo.json (title band, badge, CTA, spec table and mascot v2: no yellow by default)
 //   surfaces-<brand> examples/surface-demo.json (the same title on every surface of each kit: a new surface is in at once)
 //   team-room, support-room, server-room, lab-room, reception-room  examples/<suite>-demo.json (the closed rooms, one frame
-//                  or more for each shot; the walk is in the first two)
+//                  or more for each shot; the way in is in the first two)
 //   support-desk-ad examples/support-desk-ad-demo.json (scene.support-desk v4 in an ad: label across the drive, all in the free area)
 //   light-studio-v3 examples/light-studio-person-demo.json with the scene in v3 (the pad of notes inside the strict margin)
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
-//   english-speech examples/english-speech-demo.json (character.client v3 and character.team v2: one opening of the mouth in «fine» or «note»)
+//   english-speech examples/english-speech-demo.json (character.client v3: one opening of the mouth in «fine» or «note»)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -156,7 +149,6 @@ const SUITES: Record<string, Suite> = {
   'repair-bench-person': { frames: [0, 25, 34, 48, 62, 110, 159, 168, 180, 205, 240, 254], hashes: 'repair-bench-person.hashes.json', doc: 'repair-bench-person-demo.json' },
   'light-studio': { frames: [0, 20, 36, 48, 60, 70, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'light-studio-person': { frames: [0, 20, 58, 84, 112, 152, 176, 205, 216, 227, 233, 255], hashes: 'light-studio-person.hashes.json', doc: 'light-studio-person-demo.json' },
-  'eye': { frames: [0, 28, 50, 72, 95, 112, 160, 176, 215], hashes: 'eye.hashes.json', doc: 'eye-demo.json' },
   'meeting-table': { frames: [0, 5, 9, 26, 34, 48, 58, 76, 82, 106, 118, 123, 150, 156, 160, 172, 204, 212, 221, 263], hashes: 'meeting-table.hashes.json', doc: 'meeting-table-demo.json' },
   'meeting-table-person': { frames: [0, 20, 45, 80, 98, 132, 170, 212, 250], hashes: 'meeting-table-person.hashes.json', doc: 'meeting-table-person-demo.json' },
   'particles': { frames: [0, 20, 54, 56, 60, 66, 67, 89], hashes: 'particles.hashes.json', doc: 'particles-demo.json' },
@@ -165,12 +157,6 @@ const SUITES: Record<string, Suite> = {
   'network-room-person': { frames: [0, 20, 45, 90, 125, 150, 171, 176, 195, 208, 240, 266], hashes: 'network-room-person.hashes.json', doc: 'network-room-person-demo.json' },
   'support-desk-person': { frames: [0, 25, 62, 85, 108, 112, 140, 166, 185, 215, 261], hashes: 'support-desk-person.hashes.json', doc: 'support-desk-person-demo.json' },
   'clients': { frames: [0, 40, 86, 118], hashes: 'clients.hashes.json', doc: 'clients-demo.json' },
-  'team': { frames: [0, 40, 62, 72, 100, 126, 160], hashes: 'team.hashes.json', doc: 'team-demo.json' },
-  'support-desk-team': { frames: [0, 20, 62, 107, 150, 172, 200, 261], hashes: 'support-desk-team.hashes.json', doc: 'support-desk-team-demo.json' },
-  'repair-bench-team': { frames: [0, 48, 110, 159, 205, 254], hashes: 'repair-bench-team.hashes.json', doc: 'repair-bench-team-demo.json' },
-  'reception-counter-team': { frames: [0, 30, 105, 176, 215, 275], hashes: 'reception-counter-team.hashes.json', doc: 'reception-counter-team-demo.json' },
-  'network-room-team': { frames: [0, 20, 90, 176, 215, 266], hashes: 'network-room-team.hashes.json', doc: 'network-room-team-demo.json' },
-  'meeting-table-team': { frames: [0, 20, 80, 134, 215, 263], hashes: 'meeting-table-team.hashes.json', doc: 'meeting-table-team-demo.json' },
   'reception-counter': { frames: [0, 8, 30, 81, 100, 123, 140, 168, 176, 182, 190, 198, 219, 228, 240, 275], hashes: 'reception-counter.hashes.json', doc: 'reception-counter-demo.json' },
   'reception-counter-person': { frames: [0, 20, 60, 81, 100, 123, 165, 176, 188, 206, 226, 237, 275], hashes: 'reception-counter-person.hashes.json', doc: 'reception-counter-person-demo.json' },
   'caption-blocks': { frames: [5, 14, 25, 55, 65, 125, 145, 170], hashes: 'caption-blocks.hashes.json', doc: 'caption-blocks-demo.json' },

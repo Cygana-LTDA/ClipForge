@@ -19,12 +19,12 @@ export interface Line {
 const HANDS_REST = 5;
 
 /** The moods the document asks for, with every line of speech on top: after it, back to the mood of that moment. */
-export function moodTimeline<M extends string>(moods: readonly { at: number; mood: M }[], lines: readonly { start: number; end: number }[]): { at: number; mood: M | 'talking' }[] {
+export function moodTimeline(moods: readonly MoodChange[], lines: readonly { start: number; end: number }[]): MoodChange[] {
   const base = [...moods].sort((a, b) => a.at - b.at);
   const moodAt = (frame: number) => [...base].reverse().find((change) => change.at <= frame)?.mood ?? base[0].mood;
   const talking = (frame: number) => lines.some((line) => frame >= line.start && frame < line.end);
   const frames = [...new Set([0, ...base.map((change) => change.at), ...lines.flatMap((line) => [line.start, line.end])])].filter((at) => at >= 0).sort((a, b) => a - b);
-  const out: { at: number; mood: M | 'talking' }[] = [];
+  const out: MoodChange[] = [];
   for (const at of frames) {
     const mood = talking(at) ? 'talking' : moodAt(at);
     if (out[out.length - 1]?.mood !== mood) out.push({ at, mood });
@@ -42,7 +42,7 @@ export type SpeechLang = (typeof SPEECH_LANGS)[number];
 
 /**
  * Opening of the mouth, 0 to 1: once per syllable inside the word being said, shut between two words. `lang` came with
- * character.client v3 and character.team v2; the versions before it have none and count English words as Portuguese ones.
+ * character.client v3; the versions before it have none and count English words as Portuguese ones.
  */
 export function mouthAt(words: readonly ResolvedWord[], line: readonly Line[], frame: number, lang: SpeechLang = 'pt-BR'): number {
   const word = words.find((w) => frame >= w.startFrame && frame < w.endFrame && line.some(({ from, to }) => w.index >= from && w.index <= to));
@@ -51,13 +51,6 @@ export function mouthAt(words: readonly ResolvedWord[], line: readonly Line[], f
   const along = ((frame - word.startFrame + 0.5) / (word.endFrame - word.startFrame)) * count;
   const strength = 0.7 + 0.3 * Math.abs(Math.sin(word.index * 2.4 + Math.floor(along)));
   return Math.sin((along % 1) * Math.PI) ** 0.7 * strength;
-}
-
-/** Frames of the video where a sentence it says begins. A capital after the full stop tells it from an abbreviation. */
-export function sentenceStarts(words: readonly ResolvedWord[], line: readonly Line[]): number[] {
-  return words
-    .filter((word, i) => i > 0 && /[.?!…]["”»)]*$/u.test(words[i - 1].text) && /^\P{L}*\p{Lu}/u.test(word.text) && line.some(({ from, to }) => word.index >= from && word.index <= to))
-    .map(({ startFrame }) => startFrame);
 }
 
 /** The hand marks the start of each word it says: 1 there, gone in a few frames. */

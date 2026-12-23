@@ -46,29 +46,10 @@
           "endFrame": 262,
           "z": 1,
           "props": {
-            "who": "gecko",
-            "graphite": true,
+            "who": "pixel-person",
             "rim": "fg",
-            "lines": [
-              {
-                "fromWord": 0,
-                "toWord": 12
-              },
-              {
-                "fromWord": 14,
-                "toWord": 17
-              }
-            ],
-            "moods": [
-              {
-                "atWord": 5,
-                "mood": "listening"
-              },
-              {
-                "atWord": 13,
-                "mood": "relieved"
-              }
-            ]
+            "lines": [{"fromWord": 0, "toWord": 12}, {"fromWord": 14, "toWord": 17}],
+            "moods": [{"atWord": 5, "mood": "listening"}, {"atWord": 13, "mood": "relieved"}]
           }
         },
         {

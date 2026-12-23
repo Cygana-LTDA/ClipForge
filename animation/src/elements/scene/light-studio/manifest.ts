@@ -45,7 +45,7 @@ export const lightStudioEntry = defineEntry({
 });
 
 /**
- * `scene.light-studio` v2: v1 with a character over the floor (`person`), made for the eye of Cygana (`character.eye`).
+ * `scene.light-studio` v2: v1 with a character over the floor (`person`).
  * Its hand takes the note from a pad on the floor and sticks it on the window. The plan goes below the caption. Without a
  * person it draws the same pixels as v1.
  */
@@ -55,7 +55,7 @@ export const lightStudioEntryV2 = defineEntry({
   description: 'Palco escuro em perspectiva com uma janela e um celular tracejados. Um círculo de luz de borda dura mostra a tela pronta por cima, o cursor aperta o botão e um recado cola na janela. Com personagem, é ele que pega o recado e cola.',
   props: {
     ...lightStudioEntry.props,
-    person: { type: 'layerRef', required: false, label: 'Personagem', description: 'Id da camada do personagem (character.eye), na mesma cena. O estúdio decide o lugar, o tamanho e a sombra.' },
+    person: { type: 'layerRef', required: false, label: 'Personagem', description: 'Id da camada do personagem (character.client), na mesma cena. O estúdio decide o lugar, o tamanho e a sombra.' },
   },
 });
 

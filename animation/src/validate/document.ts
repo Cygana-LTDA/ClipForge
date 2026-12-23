@@ -12,6 +12,7 @@
  * - all timing math is integer (microseconds, then frames), identical in C#.
  */
 
+import { retiredEntry } from '../catalog/retired.ts';
 import type { AnimationManifest, CatalogEntry, DurationRule } from '../manifest/types.ts';
 import { entryKey } from '../manifest/types.ts';
 import {
@@ -866,7 +867,7 @@ class DocumentValidator {
     if (id === undefined || version === undefined) return null;
     const candidates = registry.get(id);
     if (!candidates) {
-      this.issues.error(`${field}.not_found`, `${refPath}/id`, `${field === 'template' ? 'O template' : 'O elemento'} "${id}" não existe no manifesto.`, {
+      this.issues.error(`${field}.not_found`, `${refPath}/id`, retiredEntry(id) ?? `${field === 'template' ? 'O template' : 'O elemento'} "${id}" não existe no manifesto.`, {
         actual: id,
       });
       return null;
@@ -888,8 +889,9 @@ class DocumentValidator {
     return entry;
   }
 
-  private propContext(siblingLayerIds: ReadonlySet<string> | null, layerRefs?: LayerRefUse[]): PropContext {
+  private propContext(entryId: string, siblingLayerIds: ReadonlySet<string> | null, layerRefs?: LayerRefUse[]): PropContext {
     return {
+      entryId,
       documentVersion: this.version,
       brandColors: this.brandColors,
       brandSurfaces: this.brandSurfaces,
@@ -905,7 +907,7 @@ class DocumentValidator {
   /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
   private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
     if (propsNode === undefined) return;
-    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(siblingLayerIds, layerRefs), this.issues);
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs), this.issues);
     if (propsNode.kind !== 'object') return;
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {

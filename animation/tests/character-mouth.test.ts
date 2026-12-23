@@ -6,7 +6,6 @@ import type { ResolvedWord } from '../src/composition/types.ts';
 import { englishSyllables } from '../src/elements/character/client/english.ts';
 import { clientEntryV2, clientEntryV3 } from '../src/elements/character/client/manifest.ts';
 import { mouthAt } from '../src/elements/character/client/timeline.ts';
-import { teamEntry, teamEntryV2 } from '../src/elements/character/team/manifest.ts';
 
 const FPS = 30;
 const RATE = 12_000;
@@ -96,7 +95,7 @@ test('the mouth opens once per syllable that sounds; the silent e of English is 
     assert.ok(more === 0 || more === 1, `${text}: ${openings[i]} aberturas`);
     return more === 1 ? [text] : [];
   });
-  // Without a language (character.client v1 and v2, character.team v1) the letters are counted as Portuguese, where that e
+  // Without a language (character.client v1 and v2) the letters are counted as Portuguese, where that e
   // is said. Published documents keep this count.
   assert.deepEqual(extra, ['fine', 'one', 'file', 'make', 'sure']);
 });
@@ -120,12 +119,9 @@ test('english syllables: silent e, plurals, past, contractions and vowels that d
   }
 });
 
-test('the language is asked for in the new versions only', () => {
-  for (const [before, after] of [[clientEntryV2, clientEntryV3], [teamEntry, teamEntryV2]] as const) {
-    assert.equal('lang' in before.props, false);
-    assert.equal(after.version, before.version + 1);
-    const { lang, ...others } = after.props;
-    assert.equal(lang.required, true);
-    assert.deepEqual(others, before.props);
-  }
+test('the language is asked for from v3 on', () => {
+  assert.equal('lang' in clientEntryV2.props, false);
+  const { lang, ...others } = clientEntryV3.props;
+  assert.equal(lang.required, true);
+  assert.deepEqual(others, clientEntryV2.props);
 });

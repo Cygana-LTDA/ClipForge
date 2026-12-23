@@ -38,36 +38,18 @@
         {
           "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4402",
           "element": {
-            "id": "character.team",
+            "id": "character.client",
             "version": 1
           },
           "startFrame": 0,
           "endFrame": 416,
           "z": 1,
           "props": {
-            "who": "shiva-chemist",
-            "mood": "neutral",
+            "who": "pixel-person",
+            "mood": "listening",
             "rim": "#3A3A3A",
-            "lines": [
-              {
-                "fromWord": 0,
-                "toWord": 5
-              },
-              {
-                "fromWord": 6,
-                "toWord": 14
-              },
-              {
-                "fromWord": 24,
-                "toWord": 30
-              }
-            ],
-            "moods": [
-              {
-                "atWord": 30,
-                "mood": "smile"
-              }
-            ]
+            "lines": [{"fromWord": 0, "toWord": 5}, {"fromWord": 6, "toWord": 14}, {"fromWord": 24, "toWord": 30}],
+            "moods": [{"atWord": 30, "mood": "relieved"}]
           }
         },
         {

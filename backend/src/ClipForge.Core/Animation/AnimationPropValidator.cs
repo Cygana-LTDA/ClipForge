@@ -17,6 +17,9 @@ internal sealed class AnimationPropEnvironment
 
     public bool IsManifestDefault { get; private init; }
 
+    /// <summary>Entry whose props are being read, for the message about a withdrawn value (<see cref="AnimationRetired"/>). Set by the document validator.</summary>
+    public string? EntryId { get; set; }
+
     /// <summary>Colors of the document brand; null when the brand is unknown (token membership is then not checked).</summary>
     public IReadOnlyDictionary<string, string>? BrandColors { get; init; }
 
@@ -140,7 +143,7 @@ internal static class AnimationPropValidator
                 if (!prop.Values!.Contains(option, StringComparer.Ordinal))
                 {
                     sink.Error(AnimationIssueCodes.PropsEnumInvalid, path,
-                        $"\"{option}\" não é um valor aceito.",
+                        AnimationRetired.Value(environment.EntryId, option) ?? $"\"{option}\" não é um valor aceito.",
                         expected: AnimationFieldReader.Strings(prop.Values!), actual: JsonValue.Create(option),
                         hint: "Use exatamente um destes valores: " + string.Join(", ", prop.Values!) + ".");
                 }

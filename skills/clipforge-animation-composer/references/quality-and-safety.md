@@ -31,8 +31,6 @@
   primeiro quadro vazio são avisos: se o estilo aprovado é esse, diga e siga.
 - Antes do primeiro render, veja a folha: `npm run sheet -- <doc>.json --out
   <folha>.jpg`, em `animation/`.
-- Se o lint trouxer `lint.credit.required`, a entrega leva o texto pronto na
-  descrição de cada rede. Para o pinguim: «Tux, por Larry Ewing e The GIMP».
 - Prévia de **todas** as cenas vista por você; no MP4, alguns quadros e o
   áudio (duração e loudness da API, −14 LUFS) conferidos.
 

@@ -34,15 +34,12 @@
           "endFrame": 267,
           "z": 1,
           "props": {
-            "who": "pen-sketch",
+            "who": "pixel-person",
             "mood": "listening",
+            "rim": "fg",
             "faces": "left",
             "lines": [{"fromWord": 0, "toWord": 2}],
-            "moods": [
-              {"atWord": 3, "mood": "worried"},
-              {"atWord": 8, "mood": "listening"},
-              {"atWord": 18, "mood": "relieved"}
-            ]
+            "moods": [{"atWord": 3, "mood": "worried"}, {"atWord": 8, "mood": "listening"}, {"atWord": 18, "mood": "relieved"}]
           }
         },
         {

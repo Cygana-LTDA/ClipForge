@@ -1,4 +1,4 @@
-// Someone who walks in a closed room (perspective/walk.ts, perspective/room.ts) and the five rooms of the family
+// Someone who goes through a closed room (perspective/walk.ts, perspective/room.ts) and the five rooms of the family
 // (scene/rooms): every frame of the example of each one, in code and without a browser.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,17 +8,15 @@ import { irisac } from '../src/brand/irisac.ts';
 import { lotus } from '../src/brand/lotus.ts';
 import { pixel } from '../src/brand/pixel.ts';
 import { shivaLabs } from '../src/brand/shiva-labs.ts';
-import { TALLEST, TEAM } from '../src/elements/character/team/paint.ts';
-import { stanceOf } from '../src/elements/character/team/pose.ts';
 import { bodyOrder, box, facing, join, swung } from '../src/elements/scene/perspective/body.ts';
 import { eye, project } from '../src/elements/scene/perspective/camera.ts';
-import { bodyAt, feetAt, stagedAt, type Mark } from '../src/elements/scene/perspective/walk.ts';
+import { bodyAt } from '../src/elements/scene/perspective/walk.ts';
 import { labRoom } from '../src/elements/scene/rooms/lab.ts';
 import { receptionRoomV2 as receptionRoom } from '../src/elements/scene/rooms/reception.ts';
 import { serverRoomV2 as serverRoom } from '../src/elements/scene/rooms/servers.ts';
 import { supportRoom } from '../src/elements/scene/rooms/support.ts';
 import { teamRoom } from '../src/elements/scene/rooms/team.ts';
-import { reachOf, shotAt, walkerOf, type RoomCues } from '../src/elements/scene/rooms/visit.ts';
+import { reachOf, shotAt, wayOf, widthAt, type RoomCues } from '../src/elements/scene/rooms/visit.ts';
 
 const read = (file: string) => JSON.parse(readFileSync(new URL(`../examples/${file}`, import.meta.url), 'utf8'));
 
@@ -43,11 +41,12 @@ for (const { name, visit, cues, frames, drawn } of rooms) {
     const { height, size: { floor } } = visit;
     for (const frame of frames) {
       const { camera, person, bodies } = drawn(frame);
-      const { x, y } = bodyAt(walkerOf(visit, cues, frame).marks, frame);
+      const { x, y } = bodyAt(wayOf(visit, cues), frame);
+      const w = widthAt(visit, { x, y });
       const from = eye(camera);
       const yaw = Math.atan2(from[0] - x, from[1] - y);
       const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-      const figure = join('pessoa', box(swung(facing([x - 60 * c - 12 * s, y + 60 * s - 12 * c, floor + height]), (-yaw * 180) / Math.PI), { x: 0, y: 0, w: 120, h: height }, 24, none));
+      const figure = join('pessoa', box(swung(facing([x - (w / 2) * c - 12 * s, y + (w / 2) * s - 12 * c, floor + height]), (-yaw * 180) / Math.PI), { x: 0, y: 0, w, h: height }, 24, none));
       bodyOrder(person ? [...bodies, figure] : bodies, camera);
     }
   });
@@ -65,48 +64,12 @@ for (const { name, visit, cues, frames, drawn } of rooms) {
     }
   });
 
-  test(`${name}: a foot that is down does not slide, and the body never leaves its feet behind`, () => {
-    const { marks } = walkerOf(visit, cues, 0);
-    let slides = 0;
-    for (const frame of frames.slice(1)) {
-      const [before, now] = [feetAt(marks, frame - 1, 1), feetAt(marks, frame, 1)];
-      const body = bodyAt(marks, frame);
-      now.forEach((foot, i) => {
-        if (foot.step === 0 && before[i].step === 0 && Math.hypot(foot.at.x - before[i].at.x, foot.at.y - before[i].at.y) > 0.5) slides += 1;
-        assert.ok(Math.hypot(foot.at.x - body.x, foot.at.y - body.y) < 230, `quadro ${frame}`);
-      });
-      assert.ok(now.some(({ step }) => step === 0), `quadro ${frame}: os dois pés no ar`);
-    }
-    assert.equal(slides, 0);
-  });
-
-  test(`${name}: every main character walks, turns all around and reaches the thing, on legs that never stretch`, () => {
-    for (const [who, look] of Object.entries(TEAM)) {
-      for (const frame of frames.filter((f) => f % 3 === 0)) {
-        const { camera, person } = drawn(frame);
-        if (!person) continue;
-        const { x, y, ...staged } = stagedAt(walkerOf(visit, cues, frame), camera, frame, TALLEST);
-        const { at: goal, amount } = reachOf(visit, cues, frame);
-        const [feet, hand] = [project(camera, [x, y, visit.size.floor]), project(camera, goal)];
-        const stance = stanceOf(look, { moods: [{ at: 0, mood: 'neutral' }], frame, fps: 30, mouth: 0, beat: 0, left: false, tool: false, staged, reach: { x: (hand.x - feet.x) / 2, y: (hand.y - feet.y) / 2, amount, near: 0 } });
-        for (const value of [...stance.left.hand, ...stance.right.hand, stance.look, stance.tilt]) assert.ok(Number.isFinite(value), `${who} ${frame}`);
-        const own = look.legs.right;
-        const long = (Math.abs(own.hip[1] - own.foot[1] + 12) * 1.03 * (150 + look.taller)) / 150;
-        for (const { hip, foot, up = 0, heel = 0 } of stance.steps!.legs) assert.ok(Math.hypot(hip[0] - foot[0], hip[1] - (foot[1] - 12 - up - heel), hip[2] - foot[2]) <= long + 6, `${who} ${frame}`);
-      }
-    }
+  test(`${name}: it comes in on frame 0, gets to its place on the word without a jump, and the hand goes to the thing and back`, () => {
+    const way = wayOf(visit, cues);
+    const step = (frame: number) => Math.hypot(bodyAt(way, frame).x - bodyAt(way, frame - 1).x, bodyAt(way, frame).y - bodyAt(way, frame - 1).y);
+    assert.ok(step(1) > 1, 'parado no quadro 0');
+    for (const frame of frames.slice(1)) assert.ok(step(frame) < 40, `quadro ${frame}: ${step(frame).toFixed(0)} px`);
+    for (const frame of [cues.arrive, frames.length - 1]) assert.ok(Math.hypot(bodyAt(way, frame).x - visit.stands.x, bodyAt(way, frame).y - visit.stands.y) < 1e-6);
+    assert.deepEqual([cues.arrive, cues.show, cues.show + 34].map((frame) => reachOf(visit, cues, frame).amount), [0, 1, 0]);
   });
 }
-
-test('turning on the spot steps too; the eyes go first, then the head, then the body', () => {
-  const marks: Mark[] = [{ arrives: -60, leaves: 40, x: 0, y: 0, faces: 0 }, { arrives: 56, leaves: 9999, x: 0, y: 0, faces: 90 }];
-  assert.ok([42, 46, 50, 54, 58].some((frame) => feetAt(marks, frame, 1).some(({ step }) => step > 0)));
-  assert.deepEqual([bodyAt(marks, 0).faces, bodyAt(marks, 80).faces], [0, 90]);
-  const camera = rooms[0].drawn(0).camera;
-  const seen = (frame: number) => stagedAt({ marks, attention: [{ at: -60, to: 'ahead' }, { at: 34, to: [2000, 0, 0] }], height: 900, floor: -620 }, camera, frame, TALLEST);
-  const start = seen(20);
-  const early = seen(37);
-  assert.ok(Math.abs(early.gaze - start.gaze) > 1 && Math.abs(early.look - start.look) < 3);
-  const later = seen(40);
-  assert.ok(Math.abs(later.look - start.look) > 8 && Math.abs(later.turn - start.turn) < 8);
-});

@@ -7,6 +7,7 @@
  * pass the validation of its own prop).
  */
 
+import { retiredValue } from '../catalog/retired.ts';
 import type { ItemSchema, PropSchema } from '../manifest/types.ts';
 import { BASE_COLOR_TOKENS } from '../manifest/types.ts';
 import { childPointer, type JsonNode } from './json.ts';
@@ -21,6 +22,8 @@ import {
 } from './issues.ts';
 
 export interface PropContext {
+  /** Entry the props are of, for the message about a value that was withdrawn (catalog/retired.ts). */
+  entryId?: string;
   /** Version of the document, or null for a manifest default. Assets of kind `lottie` came with v2. */
   documentVersion: number | null;
   /** Color tokens of the document's brand; null when the brand is unknown (token check suppressed). */
@@ -210,7 +213,7 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
     case 'enum': {
       if (node.kind !== 'string') return typeError('string');
       if (!schema.values.includes(node.value)) {
-        issues.error('props.enum.invalid', path, `"${node.value}" não está entre os valores aceitos.`, {
+        issues.error('props.enum.invalid', path, retiredValue(ctx.entryId ?? '', node.value) ?? `"${node.value}" não está entre os valores aceitos.`, {
           expected: schema.values,
           actual: node.value,
         });

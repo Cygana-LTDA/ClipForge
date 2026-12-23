@@ -18,7 +18,7 @@ e atualize as fixtures e os dois validadores juntos.
 | `manifest/animation.manifest.json` | Manifesto de teste: marcas `pixel` e `test-missing-font`, o template trivial `basic.title-card` v1, entradas `test.*` que exercitam cada tipo de prop e cada `durationRule`, e os elementos `basic.solid`, `basic.text`, `test.image` e `test.square-only`. |
 | `manifest/invalid/` | Manifestos inválidos, cada um com `*.expected.json`. |
 | `context/default.context.json` | Contexto de validação usado pelas fixtures de documento (exceto as de regra por template). |
-| `manifest/templates.manifest.json` e `context/templates.context.json` | Manifesto com versões mínimas de templates reais (`story.hook-reveal`, `story.myth-truth`, `curiosity.scene` e `dev-board.scene` v1, só com as props que a regra lê, mais `text.formula-block`, `media.lottie` e `layout.split-screen` v1) e o contexto que aponta para ele; usados pelas fixtures `documents/*/scene-frame*` da regra `template.frame_beyond_scene` (F5), cuja lista de props é por id e versão de template, e pelas `documents/*/tex-*` da regra `props.tex.invalid`, e pelas `documents/*/layer-ref*` da regra `props.layer_ref.not_found`. |
+| `manifest/templates.manifest.json` e `context/templates.context.json` | Manifesto com versões mínimas de templates reais (`story.hook-reveal`, `story.myth-truth`, `curiosity.scene` e `dev-board.scene` v1, só com as props que a regra lê, mais `text.formula-block`, `media.lottie`, `layout.split-screen` e `character.client` v1) e o contexto que aponta para ele; usados pelas fixtures `documents/*/scene-frame*` da regra `template.frame_beyond_scene` (F5), cuja lista de props é por id e versão de template, e pelas `documents/*/tex-*` da regra `props.tex.invalid`, pelas `documents/*/layer-ref*` da regra `props.layer_ref.not_found` e pela `documents/invalid/retired-clients` (personagens retirados). |
 | `transcripts/` | Revisão de transcrição de teste: o JSON bruto do worker (`narration-short.whisper.json`), o snapshot que o Core recebe (`narration-short.snapshot.json`) e um snapshot legado sem palavras. |
 | `documents/valid/` | Documentos válidos. O `*.expected.json` traz os avisos e a resolução esperada. |
 | `documents/invalid/` | Documentos inválidos. O `*.expected.json` traz os erros esperados. |
@@ -46,7 +46,8 @@ e atualize as fixtures e os dois validadores juntos.
    recusa; os dois precisam devolver `number.not_finite`).
 4. Compare `issues` como **conjunto** de trios `(severity, code, path)`. A ordem
    não é comparada. `message`, `expected`, `actual` e `hint` também não, mas
-   precisam existir quando a especificação pede. Erro ou aviso a mais é falha.
+   precisam existir quando a especificação pede. A exceção é a `message` escrita
+   na fixture (entradas retiradas do catálogo): essa é comparada letra por letra. Erro ou aviso a mais é falha.
 5. `valid` precisa ser igual a "nenhuma issue com `severity: "error"`".
 6. Nos documentos válidos, `resolved` é uma projeção da composição resolvida:
    `durationFrames` e, por cena, `id`, `startFrame`, `endFrame` e as `props`

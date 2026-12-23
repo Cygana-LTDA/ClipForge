@@ -184,7 +184,6 @@ test('room: the hand of the person of the example, every client and what is on t
   const camera = (frame: number) => slowCamera(beside(VIEWS.side), beside(VIEWS.outlet), frame, example.frames);
   const at = (frame: number) => ({ camera: camera(frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } });
   assertHandOffCaption(example, at);
-  // The tips of the wide ones come to the wall beside the rack.
-  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS.filter((who) => who !== 'multimeter' && who !== 'anteater'));
+  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS);
   assertThingsOffCaption(example, camera, (frame) => thingsOfBodies(bodiesAt(frame, true)));
 });

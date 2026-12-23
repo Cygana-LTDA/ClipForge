@@ -176,11 +176,7 @@ import { Particles } from '../elements/texture/particles/Particles.tsx';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3, supportDeskEntryV4 } from '../elements/scene/support-desk/manifest.ts';
 import { SupportDesk, SupportDeskV3, SupportDeskV4 } from '../elements/scene/support-desk/SupportDesk.tsx';
 import { clientEntry, clientEntryV2, clientEntryV3 } from '../elements/character/client/manifest.ts';
-import { eyeEntry } from '../elements/character/eye/manifest.ts';
-import { Eye } from '../elements/character/eye/Eye.tsx';
 import { Client } from '../elements/character/client/Client.tsx';
-import { teamEntry, teamEntryV2 } from '../elements/character/team/manifest.ts';
-import { Team } from '../elements/character/team/Team.tsx';
 import { networkRoomEntry } from '../elements/scene/network-room/manifest.ts';
 import { NetworkRoom } from '../elements/scene/network-room/NetworkRoom.tsx';
 import { receptionCounterEntry } from '../elements/scene/reception-counter/manifest.ts';
@@ -327,9 +323,6 @@ export const components: ComponentRegistry = {
     [clientEntry, Client],
     [clientEntryV2, Client],
     [clientEntryV3, Client],
-    [teamEntry, Team],
-    [teamEntryV2, Team],
-    [eyeEntry, Eye],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],
     // scaffold:elements

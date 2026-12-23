@@ -7,12 +7,14 @@
     {
       "severity": "error",
       "code": "template.not_found",
-      "path": "/scenes/1/template/id"
+      "path": "/scenes/1/template/id",
+      "message": "\"cast.counter\" foi retirado do catálogo em 21/12/2026 e não volta com outro desenho. Use scene.reception-counter."
     },
     {
       "severity": "error",
       "code": "element.not_found",
-      "path": "/scenes/2/layers/0/element/id"
+      "path": "/scenes/2/layers/0/element/id",
+      "message": "\"character.person\" foi retirado do catálogo em 21/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
     },
     {
       "severity": "error",

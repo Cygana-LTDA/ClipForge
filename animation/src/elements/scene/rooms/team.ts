@@ -126,7 +126,6 @@ export const teamRoom: Room = {
     enters: ENTERS,
     stands: STANDS,
     via: { x: ENTERS.x + 60, y: -160 },
-    faces: { enters: 8, half: 50, opposite: 108 },
     subject: [CASE.x - 40, CASE.y, CASE_TOP],
     hand: [CASE.x - 120, CASE.y + 20, CASE_TOP + 10],
     shots: SHOTS,

@@ -1,17 +1,10 @@
 // Client characters (character.client): state, mouth and hand from the words, and the pose of each frame.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { generateManifestText } from '../scripts/build-manifest.ts';
 import type { ResolvedWord } from '../src/composition/types.ts';
-import { CLIENTS, clientEntry, clientEntryV2 } from '../src/elements/character/client/manifest.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { CAST, poseOf, type Moment } from '../src/elements/character/client/paint.ts';
 import { beatAt, moodTimeline, mouthAt, syllables, type Line } from '../src/elements/character/client/timeline.ts';
-import type { AnimationManifest } from '../src/manifest/types.ts';
-import { validateDocument } from '../src/validate/document.ts';
-import { exampleContext } from './helpers/example-context.ts';
-import { packageRoot } from './helpers/fixtures.ts';
 
 const word = (index: number, text: string, startFrame: number, endFrame: number) => ({ index, text, startFrame, endFrame }) as ResolvedWord;
 const words = [word(0, 'Ligue', 10, 20), word(1, 'o', 20, 22), word(2, 'computador', 26, 50), word(3, 'agora', 60, 72)];
@@ -45,7 +38,7 @@ test('the hand marks the start of its words only', () => {
   assert.equal(beatAt(words, line, 60), 0);
 });
 
-const moment = (frame: number, extra: Partial<Moment> = {}): Moment => ({ moods: [{ at: 0, mood: 'worried' }, { at: 30, mood: 'relieved' }], frame, fps: 30, mouth: 0, beat: 0, graphite: false, ...extra });
+const moment = (frame: number, extra: Partial<Moment> = {}): Moment => ({ moods: [{ at: 0, mood: 'worried' }, { at: 30, mood: 'relieved' }], frame, fps: 30, mouth: 0, beat: 0, ...extra });
 
 for (const who of CLIENTS) {
   const { look } = CAST[who];
@@ -66,24 +59,9 @@ for (const who of CLIENTS) {
     const close = poseOf(look, moment(0, { reach: { x: (x + length / 2) * cell, y: y * cell, amount: 1 } }));
     assert.ok(Math.abs(close.mx - (x + length / 2)) < 1e-9 && Math.abs(close.my - y) < 1e-9);
     const still = poseOf(look, moment(0));
-    const arm = ['mx', 'my', 'ma', 'reach', ...(look.arm!.elbow ? ['cx', 'cy'] : [])];
+    const arm = ['mx', 'my'];
     for (const key of Object.keys(still)) if (!arm.includes(key)) assert.equal(close[key], still[key], `a mão mexeu em ${key}`);
     const far = poseOf(look, moment(0, { reach: { x: (x + length * 9) * cell, y: y * cell, amount: 1 } }));
     assert.ok(Math.abs(far.mx - (x + length)) < 1e-9);
   });
 }
-
-test('v1 no longer offers the armadillo that looked like Fuleco, and v2 has the eight', () => {
-  // The user had it replaced on 22/12/2026. A saved document with it is refused, never redrawn as another figure.
-  const offered = (entry: typeof clientEntry) => (entry.props.who as { values: readonly string[] }).values;
-  assert.deepEqual(offered(clientEntry), CLIENTS.filter((who) => who !== 'armadillo'));
-  assert.deepEqual(offered(clientEntryV2 as unknown as typeof clientEntry), [...CLIENTS]);
-  const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
-  const doc = JSON.parse(readFileSync(join(packageRoot, 'examples', 'clients-demo.json'), 'utf8'));
-  const layer = doc.scenes[0].layers.find((item: { props: { who?: string } }) => item.props.who === 'armadillo');
-  assert.equal(layer.element.version, 2);
-  layer.element.version = 1;
-  const { composition, issues } = validateDocument(JSON.stringify(doc), exampleContext(manifest));
-  assert.equal(composition, undefined);
-  assert.ok(issues.some((issue) => issue.severity === 'error' && issue.path.endsWith('/props/who')), JSON.stringify(issues));
-});

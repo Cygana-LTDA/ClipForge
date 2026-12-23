@@ -41,17 +41,17 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, math, motion, templates, lottie, transition, objects, tone, credits, place] = await Promise.all([
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, place] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
       import('../../src/lint/lottie-text.ts'),
       import('../../src/lint/transition.ts'),
-      import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'), import('../../src/lint/credits.ts'),
+      import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'),
       import('../../src/lint/horizontal-place.ts'),
     ]);
     return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, creditIssues: credits.creditIssues, horizontalPlace: place.horizontalPlace };
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -200,7 +200,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
 
   const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
     ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
-    ...captions.issues(), ...analyzers.captionToneIssues(composition), ...analyzers.creditIssues(composition)]);
+    ...captions.issues(), ...analyzers.captionToneIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
   const document = {

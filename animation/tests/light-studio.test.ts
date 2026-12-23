@@ -1,7 +1,5 @@
 // The lamp with a hard edge (perspective/spotlight.ts) and the light studio of Cygana (scene.light-studio).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { cygana } from '../src/brand/cygana.ts';
 import type { Pt } from '../src/elements/diagram/path.ts';
@@ -15,12 +13,8 @@ import { DRAG, HANDSET, NOTE, SHEET, WINDOW } from '../src/elements/scene/object
 import { beside, cursorAt, lampAt, LAYOUTS, notePlane, PERSON, personReach, PHONE_AT, SHEET_AT, studioBodies, studioFloor, VIEWS, WINDOW_AT } from '../src/elements/scene/light-studio/logic.ts';
 import { STUDIO_VIEWS } from '../src/elements/scene/light-studio/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
-import { bodyOf, TALL } from '../src/elements/character/eye/drawing.ts';
-import type { EyeProps } from '../src/elements/character/eye/manifest.ts';
-import { eyeAt, poseTimeline } from '../src/elements/character/eye/timeline.ts';
-import { CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS } from '../src/lint/math.ts';
-import { packageRoot } from './helpers/fixtures.ts';
-import { assertThingsOffCaption, captioned, thingsOfBodies } from './helpers/person-caption.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
+import { assertHandOffCaption, assertThingsOffCaption, bodiesOffCaption, captioned, thingsOfBodies } from './helpers/person-caption.ts';
 
 const near = (a: number, b: number, by: number) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
 const lamp: Lamp = { at: [0, 1000, 0], to: [0, 0, 0], half: 10 };
@@ -141,7 +135,7 @@ test('studio: the screens are whole between the title and the caption, and the s
   }
 });
 
-// The studio with the eye of Cygana.
+// The studio with a character.
 const demo = captioned('light-studio-person-demo', 'light-studio');
 const cameraWith = (from: keyof typeof VIEWS, to: keyof typeof VIEWS, frame: number) => beside(slowCamera(VIEWS[from], VIEWS[to], frame, FRAMES));
 const seen = (camera: Camera, { hulls }: Body) => {
@@ -179,7 +173,7 @@ for (const [version, layout] of [[2, LAYOUTS.person], [3, LAYOUTS.personV3]] as 
           assert.ok(bottom < PILL.top || top > PILL.bottom, `${where}: ${id} passa por baixo da legenda`);
         }
         const { feet, scale } = standing(camera, { layer: 'p', ...PERSON });
-        assert.ok(feet.y + 9 * (PERSON.height * scale) / TALL < PILL.top && feet.y - PERSON.height * scale > 800, `${where}: chão em ${feet.y.toFixed(0)}`);
+        assert.ok(feet.y < PILL.top && feet.y - PERSON.height * scale > 800, `${where}: chão em ${feet.y.toFixed(0)}`);
       }
     }
   });
@@ -199,26 +193,10 @@ for (const [version, layout] of [[2, LAYOUTS.person], [3, LAYOUTS.personV3]] as 
     assert.equal(personReach(FRAMES, CUES, PAD_AT).amount, 0);
   });
 
-  test(`studio with a character (v${version}): both hands stay off the caption and on the frame`, () => {
-    const { left: from, right: to } = CONSERVATIVE_MARGINS;
-    assertThingsOffCaption(demo, (frame) => cameraWith('left', 'near', frame), (frame) => thingsOfBodies(studioBodies(cygana, frame, CUES, LABEL, colors, LAYOUTS.personV3)));
-  for (const pill of demo.pills) assert.ok(pill.left >= from && pill.right <= 1080 - to && pill.bottom <= CAPTION_LIMIT_Y, pill.text);
-    const eye = JSON.parse(readFileSync(join(packageRoot, 'examples', 'light-studio-person-demo.json'), 'utf8')).scenes[0].layers.find((layer: { element: { id: string } }) => layer.element.id === 'character.eye').props as EyeProps;
-    const start = (index: number) => demo.words.find((word) => word.index === index)!.startFrame;
-    const timeline = poseTimeline([{ at: 0, pose: eye.pose }, ...eye.poses!.map(({ atWord, pose }) => ({ at: start(atWord), pose }))], []);
-    const lines = eye.lines!.map(({ fromWord, toWord }) => ({ from: fromWord, to: toWord }));
-    for (let frame = 0; frame < FRAMES; frame += 1) {
-      const camera = cameraWith('left', 'near', frame);
-      const { feet, scale } = standing(camera, { layer: 'p', ...PERSON });
-      const k = (PERSON.height * scale) / TALL;
-      const { at, amount } = personReach(frame, CUES, PAD_AT);
-      const goal = project(camera, at);
-      const { hands, tip } = bodyOf({ ...eyeAt(timeline, frame, 30, { words: demo.words, lines, absolute: frame }), reach: { x: (goal.x - feet.x) / k, y: (goal.y - feet.y) / k, amount } });
-      for (const [x, y] of [[hands[0].x, hands[0].y], [hands[1].x, hands[1].y], tip].map(([hx, hy]) => [feet.x + hx * k, feet.y + hy * k])) {
-        assert.ok(x > 30 && x < 1050, `quadro ${frame}: mão em x ${x.toFixed(0)}`);
-        // The whole hand is 40 units around the wrist.
-        assert.ok(y + 40 < PILL.top - 20, `quadro ${frame}: mão em y ${y.toFixed(0)}, sobre a legenda`);
-      }
-    }
+  test(`studio with a character (v${version}): it stays off the caption, and so does everything on the floor`, () => {
+    const at = (frame: number) => ({ camera: cameraWith('left', 'near', frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES, PAD_AT) } });
+    for (const who of CLIENTS) assertHandOffCaption(demo, at, who);
+    assert.deepEqual(bodiesOffCaption(demo, at), CLIENTS);
+    assertThingsOffCaption(demo, (frame) => at(frame).camera, (frame) => thingsOfBodies(withPerson(frame)));
   });
 }

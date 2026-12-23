@@ -187,8 +187,7 @@ test('bench with a person, in an ad: title, caption, face and cooler are where n
   };
   for (const who of CLIENTS) assertHandOffCaption(example, at, who);
   assertInAdArea(example, at, cooler);
-  // Only the fuzzy one has the face too low for an ad (references/elements-perspective.md).
-  assert.deepEqual(facesInAd(example, at), CLIENTS.filter((who) => who !== 'fuzzy'));
+  assert.deepEqual(facesInAd(example, at), CLIENTS);
 });
 
 test('bench with a person: the hand never jumps and does one thing at a time', () => {

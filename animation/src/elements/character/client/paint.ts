@@ -1,32 +1,15 @@
 /** The figure of a client at a moment, cut out on its own canvas (docs/identidade-animacao-lotus.md, «Lugar do personagem»). */
-import { anteater } from './cast/anteater.ts';
-import { armadillo } from './cast/armadillo.ts';
 import { clamp, lerp, type Ctx } from './cast/canvas.ts';
-import { fuzzy } from './cast/fuzzy.ts';
-import { gecko } from './cast/gecko.ts';
 import type { Look, Pose } from './cast/look.ts';
-import { multimeter } from './cast/multimeter.ts';
-import { penSketch } from './cast/pen-sketch.ts';
-import { penguin } from './cast/penguin.ts';
 import { pixelPerson } from './cast/pixel-person.ts';
 import type { Pt } from '../../diagram/path.ts';
 import { laidFrame, paintLaid, sheets, silhouette, type Laid } from './cutout.ts';
 import type { ClientName } from './manifest.ts';
 import type { ClientMood, MoodChange } from './timeline.ts';
 
-/**
- * `size`: how tall each one is beside the others; the person drawn with a pen is the tallest. `tall`: from the feet to the
- * top of the head, units of its drawing, measured on its tallest state.
- */
+/** `size`: how much of its place it takes. `tall`: from the feet to the top of the head, units of its drawing, measured on its tallest state. */
 export const CAST: Record<ClientName, { look: Look<any>; size: number; tall: number }> = {
-  gecko: { look: gecko, size: 0.86, tall: 330 },
-  'pen-sketch': { look: penSketch, size: 1, tall: 376 },
   'pixel-person': { look: pixelPerson, size: 0.98, tall: 303 },
-  armadillo: { look: armadillo, size: 0.86, tall: 300 },
-  multimeter: { look: multimeter, size: 0.94, tall: 289 },
-  fuzzy: { look: fuzzy, size: 0.86, tall: 300 },
-  anteater: { look: anteater, size: 1, tall: 330 },
-  penguin: { look: penguin, size: 0.86, tall: 322 },
 };
 
 /** Units of the drawing: the floor, the middle of the body and the part of the stage a figure may use. */
@@ -40,7 +23,6 @@ export function scaleOf(who: ClientName, height: number, room = Number.POSITIVE_
 const MARGIN = 14;
 /** The rim is the figure once more behind itself, moved to the light (left and up, as in the scenes in perspective). */
 const RIM = [-3, -2] as const;
-const PAPER = { color: '#FFFFFF', width: 5, steps: 28 } as const;
 
 export interface Moment {
   moods: readonly MoodChange[];
@@ -51,12 +33,11 @@ export interface Moment {
   beat: number;
   /** Where the front hand goes, in units of the drawing, and how much of the way it has gone. */
   reach?: Pt & { amount: number };
-  graphite: boolean;
 }
 
-/** The pose at a moment, `lag` seconds before it (pure). */
-export function poseOf(look: Look<any>, { moods, frame, fps, mouth, beat, reach, graphite }: Moment, lag = 0): Pose<any> {
-  let t = Math.max(0, frame / fps - lag);
+/** The pose at a moment (pure). */
+export function poseOf(look: Look<any>, { moods, frame, fps, mouth, beat, reach }: Moment): Pose<any> {
+  let t = Math.max(0, frame / fps);
   if (look.fps) t = Math.floor(t * look.fps + 1e-6) / look.fps;
   // The same tolerance both ways: a state that begins on this frame has begun.
   const now = t * fps + 1e-3;
@@ -79,14 +60,8 @@ export function poseOf(look: Look<any>, { moods, frame, fps, mouth, beat, reach,
     const far = Math.min(1, length / Math.max(1, Math.hypot(dx, dy)));
     numbers.mx = lerp(numbers.mx, x + dx * far, reach.amount);
     numbers.my = lerp(numbers.my, y + dy * far, reach.amount);
-    if ('ma' in numbers) numbers.ma = lerp(numbers.ma, Math.atan2(dy, dx), reach.amount);
-    if (look.arm.elbow) {
-      // On the line of the arm, a little below it.
-      numbers.cx = lerp(numbers.cx, x + (dx * far) / 2, reach.amount);
-      numbers.cy = lerp(numbers.cy, y + (dy * far) / 2 + 14, reach.amount);
-    }
   }
-  return { ...numbers, face: way >= 0.35 ? mood : before, state: mood, local, k, t, mouth: mood === 'talking' ? mouth : 0, reach: look.arm ? (reach?.amount ?? 0) : 0, graphite } as Pose<any>;
+  return { ...numbers, face: way >= 0.35 ? mood : before, t, mouth: mood === 'talking' ? mouth : 0 } as Pose<any>;
 }
 /** How far the hand goes up at the start of a word, units. */
 const HAND_BEAT = 9;
@@ -135,7 +110,7 @@ function drawFigure(who: ClientName, moment: Moment, place: Place): Ctx {
   const figure = sheet('figure', box.width, box.height);
   // The stage drawing faces right; the fraction of a pixel of the place stays inside the drawing.
   figure.setTransform(left ? -scale : scale, 0, 0, scale, x - box.left + (left ? 1 : -1) * STAGE.middle * scale, y - box.top - STAGE.floor * scale);
-  look.draw(figure, poseOf(look, moment), { before: poseOf(look, moment, look.lag ?? 0), scale });
+  look.draw(figure, poseOf(look, moment));
   drawn = { who, key };
   return figure;
 }
@@ -147,21 +122,12 @@ export function paintShadow(target: Ctx, who: ClientName, moment: Moment, place:
 }
 
 export function paint(target: Ctx, who: ClientName, moment: Moment, place: Place) {
-  const { look } = CAST[who];
   const { scale, rim } = place;
   const box = frameOf(place);
   const figure = drawFigure(who, moment, place);
 
-  const behind = (color: string, offsets: readonly (readonly [number, number])[]) => {
-    const flat = silhouette(sheet('behind', box.width, box.height), figure, color, offsets.map(([dx, dy]) => [dx * scale, dy * scale] as const));
-    target.drawImage(flat.canvas, 0, 0);
-  };
   target.setTransform(1, 0, 0, 1, 0, 0);
   target.clearRect(0, 0, box.width, box.height);
-  const paper = look.paper ? PAPER.width : 0;
-  if (rim) behind(rim, look.paper ? around(paper).map(([x, y]) => [x + RIM[0], y + RIM[1]] as const) : [RIM]);
-  if (look.paper) behind(PAPER.color, around(paper));
+  if (rim) target.drawImage(silhouette(sheet('behind', box.width, box.height), figure, rim, [[RIM[0] * scale, RIM[1] * scale]]).canvas, 0, 0);
   target.drawImage(figure.canvas, 0, 0);
 }
-
-const around = (width: number) => Array.from({ length: PAPER.steps }, (_, i) => [Math.cos((i / PAPER.steps) * Math.PI * 2) * width, Math.sin((i / PAPER.steps) * Math.PI * 2) * width] as const);

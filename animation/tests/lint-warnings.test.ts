@@ -1,4 +1,4 @@
-/** The warnings that only advise (docs/index.html#animacao-lint): caption over things, tone inside a sentence, credits; and the prop of a side overrun. */
+/** The warnings that only advise (docs/index.html#animacao-lint): caption over things, tone inside a sentence; and the prop of a side overrun. */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { elementEntries } from '../src/catalog/entries.ts';
@@ -6,7 +6,6 @@ import type { ResolvedComposition } from '../src/composition/types.ts';
 import { LayoutLint } from '../src/lint/analyze.ts';
 import { CaptionObjectsLint } from '../src/lint/caption-objects.ts';
 import { captionToneIssues } from '../src/lint/caption-tone.ts';
-import { creditIssues } from '../src/lint/credits.ts';
 import { horizontalPlace } from '../src/lint/horizontal-place.ts';
 import type { MeasuredObject, MeasuredText, Rect } from '../src/lint/types.ts';
 import { headMark, objectMark } from '../src/runtime/object-marks.ts';
@@ -93,15 +92,6 @@ describe('caption tone', () => {
     assert.deepEqual(captionToneIssues(composition(said, [layer(undefined, 0, 20), layer('solution', 20, 40)])), []);
     assert.deepEqual(captionToneIssues(composition(['O', 'cabo', 'solta', 'sempre'], [layer('problem', 0, 20), layer('solution', 20, 40)])), []);
   });
-});
-
-test('the penguin asks for its credit once for the piece, with the text ready', () => {
-  const client = (who: string) => ({ id: who, element: { id: 'character.client', version: 2 }, startFrame: 5, endFrame: 60, props: { who } });
-  const scene = (startFrame: number, ...who: string[]) => ({ kind: 'layers', startFrame, layers: who.map(client) });
-  const issues = creditIssues({ scenes: [scene(0, 'gecko'), scene(60, 'gecko', 'penguin'), scene(120, 'penguin')] } as unknown as ResolvedComposition);
-  assert.deepEqual(issues.map(({ severity, code, path, frame }) => [severity, code, path, frame]), [['warning', 'lint.credit.required', '/scenes/1/layers/1/props/who', 65]]);
-  assert.match(issues[0].message, /«Tux, por Larry Ewing e The GIMP»/);
-  assert.deepEqual(creditIssues({ scenes: [scene(0, 'gecko')] } as unknown as ResolvedComposition), []);
 });
 
 describe('prop of a side overrun', () => {

@@ -1,0 +1,67 @@
+{
+  "document": "retired-clients.json",
+  "context": "../../context/templates.context.json",
+  "note": "Personagens que não são pixel art, retirados por ordem do usuário (23/12/2026): a mensagem diz o que saiu e o que usar. Um nome que nunca existiu tem a mensagem comum.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/0/props/who",
+      "message": "O personagem \"gecko\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/1/props/who",
+      "message": "O personagem \"pen-sketch\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/2/props/who",
+      "message": "O personagem \"armadillo\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/3/props/who",
+      "message": "O personagem \"multimeter\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/4/props/who",
+      "message": "O personagem \"fuzzy\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/5/props/who",
+      "message": "O personagem \"anteater\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/6/props/who",
+      "message": "O personagem \"penguin\" foi retirado de character.client em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "element.not_found",
+      "path": "/scenes/0/layers/7/element/id",
+      "message": "\"character.team\" foi retirado do catálogo em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "element.not_found",
+      "path": "/scenes/0/layers/8/element/id",
+      "message": "\"character.eye\" foi retirado do catálogo em 23/12/2026 e não volta com outro desenho. Use character.client com who \"pixel-person\"."
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/9/props/who"
+    }
+  ]
+}

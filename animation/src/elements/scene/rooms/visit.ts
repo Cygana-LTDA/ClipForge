@@ -1,5 +1,5 @@
 /**
- * What every room of the family does the same (pure): someone comes in by the door, walks to a place, shows a thing and
+ * What every room of the family does the same (pure): someone comes in by the door, goes to a place, shows a thing and
  * says the rest to the camera, and the shots cut on the words. A room gives its places and its cameras.
  */
 import { Easing } from '../../../time/easing.ts';
@@ -10,7 +10,7 @@ import { between, type Camera, type V3 } from '../perspective/camera.ts';
 import { rect, times, type Mark } from '../perspective/marks.ts';
 import type { Furnished, RoomSize } from '../perspective/room.ts';
 import type { Place } from '../perspective/RoomStage.tsx';
-import type { Attention, Mark as Stop, Walker } from '../perspective/walk.ts';
+import type { Mark as Stop } from '../perspective/walk.ts';
 import type { Pt } from '../../diagram/path.ts';
 import type { RoomShot } from './entry.ts';
 
@@ -27,19 +27,17 @@ export type Shots = Record<RoomShot, readonly [Camera, Camera]>;
 
 export interface Visit {
   size: RoomSize;
-  /** Height of the tallest character, px of the room: 500 to the metre, as the furniture. */
+  /** Height of the place of the character, px of the room: 500 to the metre, as the furniture. */
   height: number;
   /** The middle of the door, where it stops and the bend of the way. */
   enters: Pt;
   stands: Pt;
   via: Pt;
-  /** Where the body faces coming in and, there, between the thing and the camera of each shot, degrees. */
-  faces: { enters: number; half: number; opposite: number };
-  /** What it looks at, and where the hand goes. */
+  /** The thing: its middle, which every shot has to show, and where the hand goes. */
   subject: V3;
   hand: V3;
   shots: Shots;
-  /** Room the arms take there, px across: more than the usual when a thing goes around the person. */
+  /** Room the figure takes, px across: more than the usual when a thing goes around the person. */
   wide?: number;
 }
 
@@ -57,34 +55,17 @@ export function shotAt({ shots: cameras }: Pick<Visit, 'shots'>, { shots }: Room
   return { shot, camera: between(a, b, Math.min(1, Math.max(0, (frame - from) / Math.max(1, to - from)))), person: withPerson(shot) };
 }
 
-/** Frames before the first one in which the walk began: on frame 0 it is already coming in. */
+/** Frames before the first one in which the way began: on frame 0 it is already coming in. */
 const COMING = 9;
-const EYES_BACK = 22;
-const LONG = 100000;
 
-export function walkerOf(visit: Visit, cues: RoomCues, frame: number): Walker {
-  const { enters, stands, via, faces, subject, height, size } = visit;
-  // There it turns to who watches: the feet step to it as the shot begins.
-  const turns = cues.shots.filter(({ shot, at }) => at > cues.arrive && (shot === 'opposite' || shot === 'half')).map(({ shot, at }) => ({ at: Math.max(cues.arrive + 20, at - 4), faces: faces[shot as 'opposite' | 'half'] }));
-  const marks: Stop[] = [
-    { arrives: -60, leaves: -COMING, ...enters, faces: faces.enters },
-    { arrives: cues.arrive, leaves: turns[0]?.at ?? LONG, ...stands, faces: faces.half, via },
-    ...turns.map(({ at, faces: to }, i): Stop => ({ arrives: at + 16, leaves: turns[i + 1]?.at ?? LONG, ...stands, faces: to })),
-  ];
-  // It greets when it comes in, looks at the thing when it gets there, and at who watches when it speaks to them.
-  const attention: Attention[] = [
-    { at: -60, to: 'ahead' },
-    { at: 8, to: 'camera' },
-    ...cues.shots.slice(1).flatMap(({ at, shot }): Attention[] => (shot === 'walk' ? [{ at: at - 3, to: 'ahead' }] : shot === 'detail' ? [] : [{ at: at - 12, to: subject }, { at: at + 7, to: 'camera' }])),
-    // It gets there, sees the thing and says the rest over the shoulder.
-    { at: cues.arrive - 16, to: subject },
-    { at: cues.arrive + 9, to: 'camera' },
-    { at: cues.show - 14, to: subject },
-    { at: cues.show + EYES_BACK, to: 'camera' },
-  ];
-  attention.sort((a, b) => a.at - b.at);
-  return { marks, attention, height, floor: size.floor, bend: 7 * reachOf(visit, cues, frame).amount };
-}
+/** From the door to its place, where it stays. */
+export const wayOf = ({ enters, stands, via }: Pick<Visit, 'enters' | 'stands' | 'via'>, { arrive }: RoomCues): Stop[] => [
+  { arrives: -60, leaves: -COMING, ...enters },
+  { arrives: arrive, leaves: Number.POSITIVE_INFINITY, ...stands, via },
+];
+
+/** What the figure takes of the floor, px across, for the order of the pieces. A door is narrower than `wide`. */
+export const widthAt = ({ enters, wide = 120 }: Pick<Visit, 'enters' | 'wide'>, { x, y }: Pt): number => (Math.hypot(x - enters.x, y - enters.y) > wide ? wide : 120);
 
 const smooth = Easing.inOut(Easing.sine);
 /** The hand goes to the thing on its word, stays a little and comes back. */

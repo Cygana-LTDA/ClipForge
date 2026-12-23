@@ -38,59 +38,18 @@
         {
           "id": "8a4fdbc7-e4a4-56b2-959f-6bb9409c3248",
           "element": {
-            "id": "character.eye",
+            "id": "character.client",
             "version": 1
           },
           "startFrame": 0,
           "endFrame": 261,
           "z": 1,
           "props": {
-            "pose": "listening",
-            "rim": "accentHi",
-            "lines": [
-              {
-                "fromWord": 0,
-                "toWord": 19
-              }
-            ],
-            "poses": [
-              {
-                "atWord": 0,
-                "pose": "explaining"
-              },
-              {
-                "atWord": 3,
-                "pose": "doubt"
-              },
-              {
-                "atWord": 4,
-                "pose": "drawing"
-              },
-              {
-                "atWord": 8,
-                "pose": "discovery"
-              },
-              {
-                "atWord": 10,
-                "pose": "pointing"
-              },
-              {
-                "atWord": 13,
-                "pose": "listening"
-              },
-              {
-                "atWord": 14,
-                "pose": "satisfied"
-              },
-              {
-                "atWord": 15,
-                "pose": "doubt"
-              },
-              {
-                "atWord": 17,
-                "pose": "neutral"
-              }
-            ]
+            "who": "pixel-person",
+            "mood": "worried",
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 3}],
+            "moods": [{"atWord": 4, "mood": "listening"}, {"atWord": 14, "mood": "relieved"}, {"atWord": 15, "mood": "worried"}, {"atWord": 17, "mood": "relieved"}]
           }
         },
         {

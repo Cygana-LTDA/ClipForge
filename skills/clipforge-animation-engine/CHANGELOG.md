@@ -1,7 +1,11 @@
 # Changelog
 
+- **0.43.0 (2026-12-23, só personagem em pixel art).** O usuário mandou apagar os personagens do motor que não são pixel art. Fica a `pixel-person`, com o mesmo desenho.
+  - Saem `character.team`, `character.eye` e, de `character.client`, `gecko`, `pen-sketch`, `armadillo`, `multimeter`, `fuzzy`, `anteater` e `penguin`, com o aviso `lint.credit.required` e a opção `--clients` de `sheet`. Documento que cite um deles é recusado com uma mensagem que diz o que usar (`references/elements-characters.md`).
+  - As salas fechadas e o `scene.light-studio` recebem `character.client`. No balcão da `scene.reception-room`, quem entra dá a volta por trás.
+
 - **0.42.0 (2026-12-23, boca em inglês, avisos de legenda, cenas e tinta).** Documento existente fica na versão dele, com os mesmos pixels.
-  - `character.client` v3 e `character.team` v2: `lang` diz o idioma da fala, e a boca abre uma vez em *fine* ou *make* (`references/elements-characters.md`). Exemplo: `animation/examples/english-speech-demo.json`.
+  - `character.client` v3: `lang` diz o idioma da fala, e a boca abre uma vez em *fine* ou *make* (`references/elements-characters.md`). Exemplo: `animation/examples/english-speech-demo.json`.
 
 - **0.41.0 (2026-12-23, destino da peça e comandos de conferência).** Nenhum desenho muda.
   - `destination` opcional no documento v2 (`organic` ou `ad`): em anúncio o lint usa a área livre do anúncio e avisa com `lint.safe_area.ad` (`references/lint.md`). Sem o campo, nada muda.

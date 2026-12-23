@@ -138,7 +138,7 @@ test('desk with a person: the hand of every client stays off the caption beside 
   const { views: { left, right }, person } = BESIDE_PERSON[3];
   const at = (frame: number) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } });
   for (const who of CLIENTS) assertHandOffCaption(example, at, who);
-  assert.deepEqual(bodiesOffCaption(example, at), ['gecko', 'pen-sketch']);
+  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS);
 });
 
 test('desk with a person: nothing on the desk is under the caption, beside its waist or in an ad', () => {
@@ -159,8 +159,7 @@ test('desk with a person, in an ad: title, caption, face and the label of the dr
   };
   for (const who of CLIENTS) assertHandOffCaption(example, at, who);
   assertInAdArea(example, at, label);
-  // The others have the face too low for an ad (references/elements-perspective.md).
-  assert.deepEqual(facesInAd(example, at), ['gecko', 'pen-sketch', 'pixel-person', 'anteater']);
+  assert.deepEqual(facesInAd(example, at), CLIENTS);
 });
 
 test('desk v4 in an ad: the drive and the notebook are whole in the free area, and so is every face', () => {

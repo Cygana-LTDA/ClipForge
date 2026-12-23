@@ -164,8 +164,6 @@ export const LintCodes = {
   // sentence (lint/caption-tone.ts) (warnings).
   captionObjectOverlap: 'lint.caption.object_overlap',
   captionToneMidSentence: 'lint.caption.tone_mid_sentence',
-  // Credit a drawing asks for in the description (lint/credits.ts) (warning).
-  creditRequired: 'lint.credit.required',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',

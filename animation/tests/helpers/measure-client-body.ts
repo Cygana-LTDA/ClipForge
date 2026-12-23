@@ -30,7 +30,7 @@ window.measure = (who, band) => {
     const rows = [];
     for (const mood of states) for (const from of MOODS) for (let frame = 20; frame <= 80; frame += from === mood ? 4 : 3) {
       const moods = from === mood ? [{ at: 0, mood }] : [{ at: 0, mood: from }, { at: 20, mood }];
-      paint(context, who, { moods, frame, fps: 30, mouth: mood === 'talking' ? 0.8 : 0, beat: mood === 'talking' ? 1 : 0, graphite: false, reach }, place);
+      paint(context, who, { moods, frame, fps: 30, mouth: mood === 'talking' ? 0.8 : 0, beat: mood === 'talking' ? 1 : 0, reach }, place);
       const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
       for (let y = 0; y < canvas.height; y++) {
         const row = Math.floor((place.y - y - box.top) / band);

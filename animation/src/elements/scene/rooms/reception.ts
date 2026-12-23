@@ -14,7 +14,7 @@ const ENTERS = { x: ROOM.left + DOOR.x + DOOR.w / 2, y: ROOM.back + 24 } as cons
 /** The person goes round the end of the counter and stands inside of its curve. */
 const CENTER = { x: 40, y: -420 } as const;
 const COUNTER: Arc = { r: 330, thick: 170, from: -76, to: 76, h: 390 };
-const STANDS = { x: -20, y: -216 } as const;
+const STANDS = { x: -20, y: -280 } as const;
 const TOP = ROOM.floor + COUNTER.h;
 const RING = COUNTER.r + COUNTER.thick / 2;
 const BELL_AT = onArc(CENTER, RING - 30, 15);
@@ -89,12 +89,11 @@ const SHOTS_V2: Shots = {
 export const receptionRoom: Room = {
   visit: {
     size: ROOM,
-    wide: 280,
+    wide: 320,
     height: 900,
     enters: ENTERS,
     stands: STANDS,
-    via: { x: -330, y: -760 },
-    faces: { enters: 10, half: 24, opposite: 118 },
+    via: { x: 40, y: -900 },
     subject: [BELL_AT.x, BELL_AT.y, TOP + 40],
     hand: [BELL_AT.x, BELL_AT.y, TOP + BELL.top + 6],
     shots: SHOTS,

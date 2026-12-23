@@ -35,9 +35,9 @@ public static partial class AnimationLint
         "lint.lottie.text_unmeasured",
         // What a scene transition hides (animation/src/lint/transition.ts), computed from the composition.
         "lint.transition.event_covered", "lint.transition.reading_time",
-        // Caption over a face, a text or something that moves, and its change of tone inside a sentence; credit a drawing asks
-        // for in the description (animation/src/lint/caption-objects.ts, caption-tone.ts and credits.ts).
-        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence", "lint.credit.required",
+        // Caption over a face, a text or something that moves, and its change of tone inside a sentence
+        // (animation/src/lint/caption-objects.ts and caption-tone.ts).
+        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence",
     ];
 
     /// <summary>
@@ -128,7 +128,7 @@ public static partial class AnimationLint
         "lint.safe_area.conservative" or "lint.safe_area.ad" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
-            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" or "lint.credit.required" => AnimationIssue.WarningSeverity,
+            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

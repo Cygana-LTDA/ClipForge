@@ -672,6 +672,37 @@
           "brandSurface": true
         }
       }
+    },
+    {
+      "id": "character.client",
+      "version": 1,
+      "name": "Cliente",
+      "description": "Só a prop que diz quem é, para a mensagem dos personagens retirados.",
+      "category": "character",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "who": {
+          "type": "enum",
+          "required": true,
+          "values": [
+            "pixel-person"
+          ]
+        }
+      }
     }
   ]
 }

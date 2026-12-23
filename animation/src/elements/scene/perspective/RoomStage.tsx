@@ -70,30 +70,28 @@ export interface Guest extends Person {
   shadow: string;
   /** px across it takes for the order of the pieces; the arms of 120 px stay close to the body. */
   wide?: number;
+  /** The room is filmed from any side: what it takes of the floor turns to the camera, as the figure does. */
+  turns?: boolean;
 }
 
 const NONE = '#000000';
-/** What a person takes of the floor: a thin box, only to find what is in front of it and what is behind. Who is filmed from any side has it turned to the camera. */
-const place = (camera: Camera, { layer, x, y, z = 0, height, staged, wide = 120 }: Guest): Body => {
+/** What a person takes of the floor: a thin box, only to find what is in front of it and what is behind. */
+const place = (camera: Camera, { layer, x, y, z = 0, height, turns, wide = 120 }: Guest): Body => {
   const from = eye(camera);
-  const yaw = staged ? Math.atan2(from[0] - x, from[1] - y) : 0;
+  const yaw = turns ? Math.atan2(from[0] - x, from[1] - y) : 0;
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
   const corner = facing([x - (wide / 2) * c - 12 * s, y + (wide / 2) * s - 12 * c, z + height]);
-  return join(`personagem ${layer}`, box(staged ? swung(corner, (-yaw * 180) / Math.PI) : corner, { x: 0, y: 0, w: wide, h: height }, 24, { front: NONE, up: NONE, left: NONE, right: NONE, down: NONE }));
+  return join(`personagem ${layer}`, box(turns ? swung(corner, (-yaw * 180) / Math.PI) : corner, { x: 0, y: 0, w: wide, h: height }, 24, { front: NONE, up: NONE, left: NONE, right: NONE, down: NONE }));
 };
 
 function GuestLayer({ camera, guest, pass }: { camera: Camera; guest: Guest; pass: StandingPlace['pass'] }) {
-  const { x, y, z = 0, height, room, light, reach, staged } = guest;
+  const { x, y, z = 0, height, room, light, reach } = guest;
   const { feet, scale, shadow } = standing(camera, guest);
   // One px of height lies on the floor this far from the feet.
   const [a, b] = [-1, 1].map((side) => project(camera, [x + (side * light[0]) / -light[2], y + (side * light[1]) / -light[2], z]));
-  // How far the target is ahead of the feet, on the way to the camera.
-  const from = eye(camera);
-  const flat = Math.hypot(from[0] - x, from[1] - y);
-  const near = reach ? (((reach.at[0] - x) * (from[0] - x) + (reach.at[1] - y) * (from[1] - y)) / flat) * scale : 0;
   const up = { x: (b.x - a.x) / 2 / scale, y: (b.y - a.y) / 2 / scale };
   return (
-    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, ...(room ? { room: room * scale } : {}), shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount, ...(staged ? { near } : {}) } } : {}), ...(staged ? { staged } : {}) }}>
+    <StandingPlaceContext.Provider value={{ pass, feet, height: height * scale, ...(room ? { room: room * scale } : {}), shadow: { right: shadow.right, up, color: guest.shadow }, ...(reach ? { reach: { ...project(camera, reach.at), amount: reach.amount } } : {}) }}>
       <HostedLayer id={guest.layer} />
     </StandingPlaceContext.Provider>
   );

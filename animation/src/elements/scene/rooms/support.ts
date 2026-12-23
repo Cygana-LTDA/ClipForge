@@ -96,7 +96,6 @@ export const supportRoom: Room = {
     enters: ENTERS,
     stands: STANDS,
     via: { x: ENTERS.x - 30, y: -160 },
-    faces: { enters: -8, half: -50, opposite: -108 },
     subject: [HD.x, HD.y, TOP + 130],
     hand: [HD.x + DRIVE.w / 2 + 14, HD.y + 30, TOP + 170],
     shots: SHOTS,

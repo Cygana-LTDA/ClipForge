@@ -15,7 +15,7 @@
   "scenes": [
     {
       "id": "0f79e51a-7000-4000-8000-000000000001",
-      "name": "English speech: a client and a main character",
+      "name": "English speech",
       "kind": "layers",
       "timing": {"durationFrames": 184},
       "layers": [
@@ -34,32 +34,13 @@
           "endFrame": 184,
           "z": 1,
           "props": {
-            "who": "gecko",
+            "who": "pixel-person",
             "lang": "en",
-            "x": 300,
+            "x": 520,
             "y": 1240,
-            "height": 900,
+            "height": 1100,
             "rim": "fg",
-            "lines": [{"fromWord": 0, "toWord": 7}],
-            "moods": [{"atWord": 8, "mood": "relieved"}]
-          }
-        },
-        {
-          "id": "0f79e51a-7000-4000-8000-000000000004",
-          "element": {"id": "character.team", "version": 2},
-          "startFrame": 0,
-          "endFrame": 184,
-          "z": 2,
-          "props": {
-            "who": "pixel",
-            "lang": "en",
-            "x": 740,
-            "y": 1240,
-            "height": 900,
-            "rim": "fg",
-            "faces": "left",
-            "mood": "listening",
-            "lines": [{"fromWord": 8, "toWord": 15}]
+            "lines": [{"fromWord": 0, "toWord": 15}]
           }
         },
         {

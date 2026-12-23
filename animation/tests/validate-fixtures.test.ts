@@ -17,6 +17,7 @@ function assertIssues(actual: { severity: string; code: string; path: string; me
   // Same trio twice would collapse in a set comparison; keep the output exact.
   assert.equal(actual.length, actualSet.length, `duplicated issue in ${fixture.name}`);
   assert.ok(actual.every(MESSAGE_REQUIRED), 'every issue has a message');
+  for (const { path, message } of fixture.issues) if (message !== undefined) assert.equal(actual.find((issue) => issue.path === path)?.message, message);
 }
 
 describe('document fixtures', () => {

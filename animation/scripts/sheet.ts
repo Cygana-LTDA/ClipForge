@@ -1,33 +1,30 @@
 // Frames of a document side by side in one picture, before any video render.
 //
 //   npm run sheet -- <documento.json> --out <folha.png> [--frames 0,30,60] [--brand <id>]
-//   npm run sheet -- <documento.json> --out <folha.png> --clients [--layer <id>] [--frames 90]
 //
-//   --frames    frames to show (default: nine spread over the piece; with --clients, the middle of the client's layer)
-//   --clients   the same scene once per client of character.client, one row of frames each
-//   --layer     which character.client layer changes, when the document has more than one
+//   --frames    frames to show (default: nine spread over the piece)
 //   --columns   pictures per row (default 3; 2 for up to four pictures)
 //   --keep      folder that also gets the full-size frames
 //   --replace   keeps the sheet that is already there under another name
 //
 // It draws with the real renderer (profile `frame`), on the CPU: no GPU, no lock and no turn in the machine queue.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { captureFrames } from './lib/capture-frames.ts';
-import { prepareExample, type PreparedExample } from './lib/example-input.ts';
+import { prepareExample } from './lib/example-input.ts';
 import { ExampleError, runTool } from './lib/example-error.ts';
 import { checkFree, placeResult } from './lib/place-result.ts';
-import { checkFrames, clientVariants, parseFrames, spreadFrames } from './lib/sheet-frames.ts';
-import { writeSheet, type SheetCell } from './lib/sheet.ts';
+import { checkFrames, parseFrames, spreadFrames } from './lib/sheet-frames.ts';
+import { writeSheet } from './lib/sheet.ts';
 
-const USAGE = 'uso: npm run sheet -- <documento.json> --out <folha.png|.jpg> [--frames 0,30,60] [--clients] [--layer <id>] [--brand <id>] [--columns <n>] [--keep <pasta>] [--replace]';
+const USAGE = 'uso: npm run sheet -- <documento.json> --out <folha.png|.jpg> [--frames 0,30,60] [--brand <id>] [--columns <n>] [--keep <pasta>] [--replace]';
 
 runTool(async () => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      out: { type: 'string' }, frames: { type: 'string' }, brand: { type: 'string' }, clients: { type: 'boolean' }, layer: { type: 'string' },
+      out: { type: 'string' }, frames: { type: 'string' }, brand: { type: 'string' },
       columns: { type: 'string' }, keep: { type: 'string' }, replace: { type: 'boolean', default: false }, help: { type: 'boolean' },
     },
   });
@@ -43,43 +40,27 @@ runTool(async () => {
   const asked = values.frames === undefined ? null : parseFrames(values.frames);
   const columns = values.columns === undefined ? undefined : Number(values.columns);
   if (columns !== undefined && !(Number.isInteger(columns) && columns >= 1 && columns <= 6)) throw new ExampleError('--columns precisa ser um inteiro de 1 a 6.');
-  if (values.layer !== undefined && !values.clients) throw new ExampleError('--layer só vale com --clients.');
   if (!existsSync(target)) throw new ExampleError(`documento não encontrado: ${target}`);
 
-  const clients = values.clients ? clientVariants(JSON.parse(readFileSync(target, 'utf8')), values.layer) : null;
-  const versions = clients ? clients.variants.map(({ who, edit }) => ({ name: who, edit })) : [{ name: '', edit: undefined }];
-  const cells: SheetCell[] = [];
-  const kept: PreparedExample[] = [];
-  let shown: number[] = [];
+  const prepared = prepareExample(target, { software: true, brand: values.brand });
   try {
-    for (const { name, edit } of versions) {
-      const prepared = prepareExample(target, { software: true, brand: values.brand, edit });
-      kept.push(prepared);
-      const { durationFrames, fps, scenes } = prepared.composition;
-      const middle = () => {
-        const scene = scenes[clients!.scene];
-        const layer = scene.kind === 'layers' ? scene.layers[clients!.layer] : { startFrame: 0, endFrame: scene.durationFrames };
-        return scene.startFrame + Math.floor((layer.startFrame + Math.min(layer.endFrame, scene.durationFrames) - 1) / 2);
-      };
-      const frames = (shown = asked ?? (clients ? [middle()] : spreadFrames(durationFrames)));
-      checkFrames(frames, durationFrames);
-      const file = captureFrames(prepared, frames);
-      for (const frame of frames) {
-        const label = `quadro ${frame} · ${(frame / fps).toFixed(1).replace('.', ',')} s`;
-        cells.push({ image: file(frame), label: name === '' ? label : frames.length === 1 ? name : `${name} · ${frame}` });
-        if (values.keep) {
-          mkdirSync(resolve(values.keep), { recursive: true });
-          copyFileSync(file(frame), join(resolve(values.keep), `${name === '' ? '' : `${name}-`}frame-${frame}.png`));
-        }
-      }
+    const { durationFrames, fps } = prepared.composition;
+    const frames = asked ?? spreadFrames(durationFrames);
+    checkFrames(frames, durationFrames);
+    const file = captureFrames(prepared, frames);
+    if (values.keep) {
+      const folder = resolve(values.keep);
+      mkdirSync(folder, { recursive: true });
+      for (const frame of frames) copyFileSync(file(frame), join(folder, `frame-${frame}.png`));
     }
-    const title = `${basename(target, '.json')}${values.brand ? ` (${values.brand})` : ''}${clients && shown.length === 1 ? ` · quadro ${shown[0]}` : ''}`;
-    const drawn = join(kept[0].scratch, `sheet${extname(out)}`);
-    await writeSheet(kept[0].browserPath, cells, drawn, { title, columns: columns ?? (clients && shown.length > 1 ? Math.min(shown.length, 6) : undefined) });
+    const cells = frames.map((frame) => ({ image: file(frame), label: `quadro ${frame} · ${(frame / fps).toFixed(1).replace('.', ',')} s` }));
+    const title = `${basename(target, '.json')}${values.brand ? ` (${values.brand})` : ''}`;
+    const drawn = join(prepared.scratch, `sheet${extname(out)}`);
+    await writeSheet(prepared.browserPath, cells, drawn, { title, columns });
     const previous = placeResult(drawn, out, values.replace);
     console.log(`${cells.length} quadros em ${out}${previous ? `\no anterior ficou em ${previous}` : ''}`);
     return 0;
   } finally {
-    for (const { scratch } of kept) rmSync(scratch, { recursive: true, force: true });
+    rmSync(prepared.scratch, { recursive: true, force: true });
   }
 });

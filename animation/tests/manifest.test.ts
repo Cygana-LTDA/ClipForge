@@ -71,9 +71,9 @@ describe('manifest generation', () => {
   });
 
   test('the entries the user retired stay out, and nothing takes their ids', () => {
-    // docs/index.html#animacao-catalogo; the shared fixture documents/invalid/retired-character-entries shows what an old document gets.
+    // docs/index.html#animacao-catalogo; the shared fixtures documents/invalid/retired-* show what an old document gets.
     const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
-    assert.deepEqual([...manifest.templates, ...manifest.elements].filter((entry) => ['cast.counter', 'character.person'].includes(entry.id)), []);
+    assert.deepEqual([...manifest.templates, ...manifest.elements].filter((entry) => ['cast.counter', 'character.person', 'character.team', 'character.eye'].includes(entry.id)), []);
   });
 
   test('every kit has the token of a highlighted word (text.caption v5, story.hook-reveal v2, curiosity.scene v2)', () => {

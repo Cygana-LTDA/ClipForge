@@ -84,7 +84,6 @@ export const serverRoom: Room = {
     enters: ENTERS,
     stands: STANDS,
     via: { x: ENTERS.x + 20, y: 40 },
-    faces: { enters: 6, half: 62, opposite: 74 },
     subject: [RACKS.x - 60, FACE, SWITCH_Z],
     hand: [RACKS.x - RACK.w / 2 + 30, FACE + 14, SWITCH_Z],
     shots: SHOTS,

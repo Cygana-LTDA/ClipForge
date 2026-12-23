@@ -5,7 +5,6 @@
  * is the one of that point, objects pass in front of it and behind it, and its shadow is the one of its silhouette
  * under the light of the scene, so it turns with the table.
  */
-import type { Staged } from '../../character/client/place.ts';
 import type { Pt } from '../../diagram/path.ts';
 import { project, scaleAt, type Camera, type V3 } from './camera.ts';
 import { roundedRect } from './marks.ts';
@@ -19,14 +18,12 @@ export interface Person {
   y: number;
   /** What the feet are on: 0 is the top of the table, more is the top of something on it. */
   z?: number;
-  /** Height of the tallest character, px of the world; the others keep their size beside it. */
+  /** Height of the place of the character, px of the world. */
   height: number;
   /** The most a figure may take from its feet to the top of its head, px of the world: a taller one gets smaller instead of covering what is above. */
   room?: number;
   /** Point of the world the front hand goes to, and how much of the way it has gone (0 to 1). */
   reach?: { at: V3; amount: number };
-  /** Where it faces, looks and steps, when the scene moves it (`walk.ts`). */
-  staged?: Staged;
 }
 
 export interface Standing {

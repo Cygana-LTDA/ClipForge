@@ -3,7 +3,6 @@
 import type { EntryRef, ResolvedComposition, ResolvedWord } from '../../src/composition/types.ts';
 import type { Rect } from '../../src/lint/types.ts';
 import { moodTimeline } from '../../src/elements/character/client/timeline.ts';
-import { poseTimeline, type PoseChange } from '../../src/elements/character/eye/timeline.ts';
 
 export interface Moment {
   /** Absolute frame. */
@@ -56,16 +55,12 @@ function cues(props: unknown, start: number, wordAt: ReadonlyMap<number, Resolve
 
 /** Changes of state of a character, as the layer works them out. */
 function states({ id }: EntryRef, props: Record<string, any>, start: number, wordAt: ReadonlyMap<number, ResolvedWord>): { frame: number; text: string }[] {
-  if (!['character.client', 'character.team', 'character.eye'].includes(id)) return [];
+  if (id !== 'character.client') return [];
   const from = (index: number) => Math.max(0, (wordAt.get(index)?.startFrame ?? start) - start);
   const spoken = (props.lines ?? []).map((line: any) => {
     const last = wordAt.get(line.toWord);
-    return { start: from(line.fromWord), end: from(line.toWord) + (last ? last.endFrame - last.startFrame : 0), pose: line.pose };
+    return { start: from(line.fromWord), end: from(line.toWord) + (last ? last.endFrame - last.startFrame : 0) };
   });
-  if (id === 'character.eye') {
-    const changes: PoseChange[] = [{ at: 0, pose: props.pose }, ...(props.poses ?? []).map((change: any) => ({ at: from(change.atWord), pose: change.pose }))];
-    return poseTimeline(changes, spoken).map(({ at, pose }) => ({ frame: start + at, text: pose }));
-  }
   const changes = [{ at: 0, mood: props.mood }, ...(props.moods ?? []).map((change: any) => ({ at: from(change.atWord), mood: change.mood }))];
   return moodTimeline(changes, spoken).map(({ at, mood }) => ({ frame: start + at, text: `${props.who}: ${mood}` }));
 }

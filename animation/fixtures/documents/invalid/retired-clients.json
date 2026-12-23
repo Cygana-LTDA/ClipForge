@@ -1,0 +1,161 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Personagens retirados",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a0000000-0000-4000-8000-000000000100",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "who": "gecko"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000101",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "who": "pen-sketch"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000102",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "who": "armadillo"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000103",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "who": "multimeter"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000104",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "who": "fuzzy"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000105",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "who": "anteater"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000106",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "who": "penguin"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000107",
+          "element": {
+            "id": "character.team",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {
+            "who": "lotus"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000108",
+          "element": {
+            "id": "character.eye",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 8,
+          "props": {}
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000109",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 9,
+          "props": {
+            "who": "nada"
+          }
+        },
+        {
+          "id": "a0000000-0000-4000-8000-000000000110",
+          "element": {
+            "id": "character.client",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 10,
+          "props": {
+            "who": "pixel-person"
+          }
+        }
+      ]
+    }
+  ]
+}

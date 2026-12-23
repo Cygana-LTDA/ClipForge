@@ -12,10 +12,9 @@ import { areasOf, momentsOf } from '../scripts/lib/moments.ts';
 import { FIGURES, NARRATED, posesOf } from '../scripts/lib/poses.ts';
 import { compareFrameHashes, formatPsnr, parseFrameHashes, parsePsnr } from '../scripts/lib/frame-hashes.ts';
 import { checkFree, placeResult } from '../scripts/lib/place-result.ts';
-import { checkFrames, clientVariants, parseFrames, spreadFrames } from '../scripts/lib/sheet-frames.ts';
+import { checkFrames, parseFrames, spreadFrames } from '../scripts/lib/sheet-frames.ts';
 import { sheetHtml } from '../scripts/lib/sheet.ts';
 import { generateManifestText } from '../scripts/build-manifest.ts';
-import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { validateDocument } from '../src/validate/document.ts';
 import { exampleContext } from './helpers/example-context.ts';
 import { packageRoot } from './helpers/fixtures.ts';
@@ -50,8 +49,8 @@ describe('moments of a document', () => {
     const of = (kind: string) => moments.filter((moment) => moment.kind === kind);
     assert.deepEqual(of('frase').map(({ text }) => text), ['Ter uma cópia não basta.', 'Conecte o HD, escolha um arquivo e abra.', 'Abriu?', 'Agora sim, é backup.']);
     assert.deepEqual(of('estado').map(({ frame, text }) => [frame, text]), [
-      [0, 'gecko: worried'], [start('Ter'), 'gecko: talking'], [piece.words!.find((word) => word.text === 'abra.')!.endFrame, 'gecko: listening'],
-      [start('Abriu?'), 'gecko: relieved'], [start('Agora'), 'gecko: talking'], [piece.words!.find((word) => word.text === 'backup.')!.endFrame, 'gecko: relieved'],
+      [0, 'pixel-person: worried'], [start('Ter'), 'pixel-person: talking'], [piece.words!.find((word) => word.text === 'abra.')!.endFrame, 'pixel-person: listening'],
+      [start('Abriu?'), 'pixel-person: relieved'], [start('Agora'), 'pixel-person: talking'], [piece.words!.find((word) => word.text === 'backup.')!.endFrame, 'pixel-person: relieved'],
     ]);
     // The frame the document also has says nothing when the word is there.
     assert.deepEqual(of('gesto').filter(({ text }) => text.startsWith('scene.support-desk')).map(({ frame, text }) => [frame, text.split(' ')[1]]),
@@ -126,29 +125,6 @@ describe('frames of a sheet', () => {
     assert.deepEqual(parseFrames('60, 0,30,30'), [0, 30, 60]);
     for (const text of ['', '1,', 'a', '-1', '1.5']) assert.throws(() => parseFrames(text), ExampleError, text);
     assert.throws(() => checkFrames([10, 90], 90), /quadro\(s\) 90 fora do documento, que vai do 0 ao 89/);
-  });
-
-  test('one document per client, all valid, changing only who stands there', () => {
-    const document = example('support-desk-person-demo.json');
-    const { scene, layer, variants } = clientVariants(document);
-    assert.deepEqual(variants.map(({ who }) => who), [...CLIENTS]);
-    const context = exampleContext(JSON.parse(generateManifestText()));
-    for (const { who, edit } of variants) {
-      const copy = edit(document);
-      assert.equal(copy.scenes[scene].layers[layer].props.who, who);
-      assert.deepEqual(validateDocument(JSON.stringify(copy), context).issues.filter(({ severity }) => severity === 'error'), [], who);
-      Object.assign(copy.scenes[scene].layers[layer], structuredClone(document.scenes[scene].layers[layer]));
-      assert.deepEqual(copy, document);
-    }
-  });
-
-  test('no client is an error, and several ask which one', () => {
-    assert.throws(() => clientVariants(example('gesture-demo.json')), /character\.client/);
-    const crowd = example('clients-demo.json');
-    assert.throws(() => clientVariants(crowd), /8 camadas/);
-    const id = crowd.scenes[0].layers[3].id;
-    assert.equal(clientVariants(crowd, id).layer, 3);
-    assert.throws(() => clientVariants(crowd, 'x'), ExampleError);
   });
 
   test('labels are text, not markup', () => {
