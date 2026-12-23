@@ -67,9 +67,10 @@ export function newScene(name: string, durationFrames: number, preset: ScenePres
   return scene
 }
 
+// Every new document asks for faithful colors in the MP4. An opened one keeps what it has: the editor never adds the field.
 export const blankComposition = (format: FrameFormat = '9:16'): Carousel => withFormat({
   contract: 'clipforge.motion-document', version: 2, durationFrames: 180, background: '#11182b', layers: [],
-  scenes: [newScene('Cena 1', 180)],
+  color: 'bt709', scenes: [newScene('Cena 1', 180)],
 }, format)
 
 export function exampleComposition(format: FrameFormat = '9:16'): Carousel {

@@ -13,12 +13,17 @@ public sealed record MotionDocument(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MotionScene[]? Scenes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MotionAudio? Audio = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Width = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Height = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Height = null,
+    // Added on 23/12/2026: how the MP4 stores the colors the document asks for, whatever they are. Null keeps the
+    // earlier conversion (BT.601, untagged), so a revision saved before the field never changes its look by itself.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null)
 {
     public const string ContractName = "clipforge.motion-document";
     // Documents written before the frame size became configurable omit width/height and stay 9:16.
     public const int DefaultWidth = 1080;
     public const int DefaultHeight = 1920;
+    /// <summary>The only value of <c>color</c>: the MP4 is converted and tagged as BT.709.</summary>
+    public const string Bt709 = "bt709";
     public const int Fps = 30;
     public const int MaxFrames = 30 * Fps;
     public const int MaxLayers = 24;
@@ -111,6 +116,8 @@ public static partial class MotionValidation
         if ((document.Width is null) != (document.Height is null) ||
             (document.Width is not null && !MotionDocument.FrameSizes.Contains((document.FrameWidth, document.FrameHeight))))
             throw new ArgumentException("Use um quadro de 1080 × 1920, 1080 × 1350 ou 1080 × 1080.");
+        if (document.Color is not (null or MotionDocument.Bt709))
+            throw new ArgumentException("Em “color”, na raiz do documento, use \"bt709\" ou deixe o campo de fora.");
 
         var ids = new HashSet<Guid>();
         if (document.Version == 1)

@@ -39,6 +39,7 @@ O primeiro exemplo cria um cartão que entra suavemente. As posições usam pixe
     "contract": "clipforge.motion-document",
     "version": 1,
     "durationFrames": 180,
+    "color": "bt709",
     "background": "#11182b",
     "layers": [{
       "id": "494c5660-83a0-4fa9-8944-4cc52b724204",
@@ -94,6 +95,7 @@ Estes campos são opcionais nos documentos v1 e v2. Sem eles, o render é idênt
 | Campo | Onde | Valores | Sem o campo |
 | --- | --- | --- | --- |
 | `width` e `height` | raiz | `1080 × 1350` (feed 4:5), `1080 × 1080` (1:1) ou `1080 × 1920` (9:16). Envie os dois juntos. | 1080 × 1920 |
+| `color` | raiz | `bt709`: o MP4 e os cards guardam a cor que o documento pediu, qualquer que seja | conversão anterior, em que a cor muda ao tocar |
 | `anchorX` e `anchorY` | camada | de 0 a 1, em fração da largura e da altura da camada | 0 e 0: canto superior esquerdo |
 | `fontFamily` | `text` e `pill` | `Arial`, `Exo 2` ou `Urbanist` | Arial |
 | `fontWeight` | `text` e `pill` | de 100 a 900, de 100 em 100 | 700 |
@@ -102,6 +104,8 @@ Estes campos são opcionais nos documentos v1 e v2. Sem eles, o render é idênt
 | `padding` | `pill` | margem lateral de 0 a 400. A vertical é a metade. | 0,6 × `fontSize` |
 | `strokeColor` e `strokeWidth` | `shape` e `pill` | contorno por dentro da caixa: cor em `#rrggbb` ou `#rrggbbaa` e largura de 0 a 40 px. Envie os dois juntos. | sem contorno |
 | `letterSpacing` | `text` e `pill` | espaço extra entre as letras, de −20 a 100 px | espaçamento da fonte |
+
+Ponha `color: "bt709"` na raiz de todo documento novo. A tela e os scripts já fazem isso; a API grava o que recebe. O campo continua opcional, e um documento sem ele é válido. Num carrossel que já existe, não o acrescente por conta própria: o MP4 mudaria de cor em relação ao que foi aprovado. A prévia e os PNGs mostram a cor pedida com ou sem o campo; os MP4 ficam a até 3 níveis dela por canal com o campo.
 
 O quadro vale para a prévia, o MP4, os cards e os PNGs de quadro. Desenhe direto nele. Os limites de posição e de tamanho das camadas não mudam com o formato.
 

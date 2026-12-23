@@ -57,6 +57,7 @@ Em fundo claro, troque também `cinza` (rótulo e rodapé) e `branco` (a cor que
 
    Aponte `TRILHA` (ou a variável `CARROSSEL_TRILHA` do exemplo) para o WAV gerado. A faixa entra no catálogo como não aprovada, e o usuário precisa ouvi-la antes da entrega.
 5. **Projetos e quadros.** `python <carrossel>.py` (ou `create`) cria um projeto por formato, sobe o fundo, as mídias e a trilha, salva a revisão e tira os quadros de conferência (`trabalho\conferencia\<fmt>\`, prancha `trabalho\prancha-<fmt>-rev1.png` e relatório de área segura). Depois de cada ajuste, rode `revise <tag>`. Para só refazer os quadros, rode `frames <tag>`.
+   **Cor do MP4.** O `create` faz o projeto com `color: "bt709"`, e o MP4 sai com a cor pedida. O `revise` segue o projeto: um carrossel antigo, sem o campo, continua sem ele. Para ligá-lo num antigo, a pedido do usuário, ponha `doc["color"] = "bt709"` no `build()`.
 6. **Render.** `python <carrossel>.py render` baixa o MP4 9:16 para o topo da pasta e a capa (quadro 0) para `capa.jpg`, além dos cards do 4:5 para `feed-4x5\`. O MP4 da versão anterior vai para `trabalho\anteriores\`.
 7. **Conferência.** `python scripts/verificar.py "<pasta de entrega>"` confere a área segura quadro a quadro contra o PNG do fundo (fora os quadros de transição do vídeo único), a tinta no quadro 0, a duração de cada card, o LUFS integrado (alvo −14 ± 1) e o pico real (no máximo −1 dBTP). O resultado fica em `trabalho\conferencia\verificacao-v<N>.txt`, e o comando sai com 1 se algo falhar.
 

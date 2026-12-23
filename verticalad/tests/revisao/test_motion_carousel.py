@@ -208,3 +208,73 @@ def test_svg_logo_rasterizes_with_transparency(tmp_path):
     result = subprocess.run(["node", str(MODULE / "renderer" / "svg.cjs"), str(broken), str(tmp_path / "x.png")],
                             capture_output=True, text=True, timeout=60)
     assert result.returncode != 0 and "viewBox" in result.stderr
+
+
+# ---------------------------------------------------------------- color of the document (2026-12-23)
+ASKED = ("#be1622", "#eb7b88", "#0078d7", "#2c6e91")       # flat colors, only as something to measure
+
+
+def rgb(color):
+    return np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)])
+
+
+def seen(path, x, y=540):
+    """What a player that reads BT.709 shows at one point of the first frame, tagged file or not."""
+    source = "" if path.suffix == ".png" else "scale=in_color_matrix=bt709:in_range=tv,format=gbrp,"
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf",
+                                   f"{source}format=rgb24,crop=1:1:{x}:{y}", "-f", "rawvideo", "pipe:1"], timeout=15)
+    return np.frombuffer(raw, np.uint8)[:3].astype(int)
+
+
+def encoder_args(color):
+    script = f"console.log(JSON.stringify(require({json.dumps(str(RENDERER))}).encoderArgs(30, ['-an'], 'o.mp4', {json.dumps(color)})))"
+    return json.loads(subprocess.check_output(["node", "-e", script], text=True, timeout=30))
+
+
+def test_without_color_the_encoder_command_is_the_earlier_one():
+    earlier = ["-y", "-nostdin", "-v", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "png", "-i", "pipe:0", "-an",
+               "-c:v", "libx264", "-threads", "2", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+               "-movflags", "+faststart", "o.mp4"]
+    assert encoder_args(None) == earlier
+    assert [a for a in encoder_args("bt709") if a in earlier] == earlier and "bt709" in encoder_args("bt709")
+
+
+def test_unknown_color_is_refused(tmp_path):
+    result = run(tmp_path, document(1, 1) | {"color": "bt601"}, [], [], str(tmp_path / "out"), "--frames", "0")
+    assert result.returncode != 0 and '"bt709"' in result.stderr
+
+
+def test_with_color_the_video_and_the_cards_show_the_requested_colors(tmp_path):
+    # Four stripes: drawn by the document, in an image and in a video tagged BT.709, which must arrive no worse than before.
+    stripes = ";".join(f"color=c=0x{c[1:]}:s=270x1080:r=30:d=0.2,format=gbrp[c{i}]" for i, c in enumerate(ASKED))
+    stripes += ";" + "".join(f"[c{i}]" for i in range(4)) + "hstack=4"
+    image, clip = tmp_path / "stripes.png", tmp_path / "stripes.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-filter_complex", stripes, "-frames:v", "1", str(image)], check=True, timeout=30)
+    tags = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
+    subprocess.run(["ffmpeg", "-v", "error", "-filter_complex", f"{stripes},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,{tags}",
+                    "-c:v", "libx264", "-qp", "4", str(clip)], check=True, timeout=30)
+    still = [{"frame": 0, "x": 0, "y": 0, "scale": 1, "opacity": 1, "easing": "linear"}]
+    ids = {"image": "9b5190f0-3a19-49d9-bfb0-f28e395f8c11", "video": "9b5190f0-3a19-49d9-bfb0-f28e395f8c12"}
+    drawn = [layer(f"Faixa {i}", "shape", 2, 270, 1080, [still[0] | {"x": 270 * i}], fill=c) for i, c in enumerate(ASKED)]
+    media = {kind: [layer(kind, kind, 2, 1080, 1080, still, assetId=ids[kind])] for kind in ids}
+    scenes = [{"id": f"a774c055-614f-4c61-ab40-939ef6eb296{i}", "name": name, "durationFrames": 2, "background": "#111111",
+               "layers": layers, "transition": "cut", "transitionFrames": 0}
+              for i, (name, layers) in enumerate({"drawn": drawn, **media}.items())]
+    feed = document(2, 6) | {"width": 1080, "height": 1080, "scenes": scenes}
+    assets = [{"id": ids["image"], "kind": "image", "path": str(image)}, {"id": ids["video"], "kind": "video", "path": str(clip)}]
+    off = {}
+    for name, extra in (("old", {}), ("new", {"color": "bt709"})):
+        cards = tmp_path / name
+        result = run(tmp_path, feed | extra, assets, [], str(tmp_path / f"{name}.mp4"), "--cards", str(cards))
+        assert result.returncode == 0, result.stderr
+        files = [tmp_path / f"{name}.mp4", *sorted(cards.iterdir())]
+        off[name] = {file.name.removeprefix(f"{name}."): max(abs(seen(file, 135 + 270 * i) - rgb(c)).max() for i, c in enumerate(ASKED))
+                     for file in files}
+        for file in files:
+            if file.suffix == ".mp4":
+                video = size(file)["video"]
+                assert [video.get(key) for key in ("color_space", "color_primaries", "color_transfer", "color_range")] == \
+                    (["bt709"] * 3 + ["tv"] if extra else [None] * 4)
+    assert off["old"]["mp4"] > 10                               # the deviation the field exists for
+    assert max(off["new"][f] for f in ("mp4", "card-01.mp4", "card-01.png", "card-02.mp4", "card-02.png")) <= 3
+    assert off["new"]["card-03.mp4"] < off["old"]["card-03.mp4"] and off["new"]["card-03.png"] == off["old"]["card-03.png"]

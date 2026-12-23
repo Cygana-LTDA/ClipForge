@@ -74,6 +74,19 @@ def test_tudo_dentro_da_area_e_som_largo_passa(tmp_path):
     assert linhas[0].endswith("(versão 1)")
 
 
+@pytest.mark.parametrize("cor", [None, "bt709"])
+def test_a_leitura_da_cor_vale_com_e_sem_marca_no_mp4(tmp_path, cor):
+    """A conferência compara o MP4 com o PNG do fundo: sem marca (BT.601) e marcado BT.709, a cor lida é a do PNG."""
+    pedida = np.full((H, W, 3), (190, 22, 34), np.uint8)
+    png, mp4 = mb.salvar_png(tmp_path / "fundo.png", pedida), tmp_path / "v.mp4"
+    conversao = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+                        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"] if cor else []
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(png), *conversao, "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
+                    str(mp4)], check=True)
+    assert np.abs(next(mb.quadros_do_video(mp4, W, H)) - pedida).max() <= 3
+    assert mb.varrer_video(mp4, png, [], limiar=6) == {"quadros": 1, "pior": (0, -1), "quadro0": None}
+
+
 def test_falhas_de_area_quadro0_e_loudness(tmp_path):
     p = montar(tmp_path, fora_no_9x16=True, card_sem_tinta=True)
     linhas, falhas = verificar.verificar(p.raiz)

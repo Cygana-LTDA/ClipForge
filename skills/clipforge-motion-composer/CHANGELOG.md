@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Campo opcional `color` na raiz do documento (23/12/2026).** `"bt709"` faz o MP4 e os cards guardarem a cor pedida, qualquer que seja: antes, `#BE1622`, por exemplo, aparecia como `#CB261E`. O `create` já faz o projeto novo com o campo, e `salvar_revisao` segue o projeto: revisar um carrossel antigo não o acrescenta. Sem o campo, o comando e o arquivo são os de antes.
+
 ## 1.9.1 (2026-12-23)
 
 - `scripts/trilha_clima.py` vira um atalho para `musicgen.py --mood-file`: mesma faixa, amostra por amostra, e o arquivo de clima aceita `family`. O reajuste (`--from-track`) de uma faixa de clima próprio, que o gerador passou a recusar por aqui, volta a funcionar.

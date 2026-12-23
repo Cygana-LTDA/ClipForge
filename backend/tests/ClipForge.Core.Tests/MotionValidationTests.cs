@@ -47,6 +47,22 @@ public sealed class MotionValidationTests
         new(Guid.NewGuid(), 15, 60, 6, 0.8, 3, 6));
 
     [Fact]
+    public void Color_is_bt709_or_absent_and_absence_is_not_written()
+    {
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        foreach (var document in new[] { Example() with { Layers = [] }, Carousel() })
+        {
+            Assert.DoesNotContain("color", System.Text.Json.JsonSerializer.Serialize(document, web));
+            var faithful = document with { Color = "bt709" };
+            MotionValidation.Validate(document);
+            MotionValidation.Validate(faithful);
+            Assert.Contains("\"color\":\"bt709\"", System.Text.Json.JsonSerializer.Serialize(faithful, web));
+            foreach (var unknown in new[] { "", "BT709", "bt601" })
+                Assert.Contains("bt709", Assert.Throws<ArgumentException>(() => MotionValidation.Validate(document with { Color = unknown })).Message);
+        }
+    }
+
+    [Fact]
     public void Accepts_scoped_scenes_and_a_trimmed_audio_track()
     {
         MotionValidation.Validate(Carousel());

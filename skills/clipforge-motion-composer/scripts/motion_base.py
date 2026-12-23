@@ -64,6 +64,7 @@ SEC_AT, STAGGER = 10, 4 # entrada dos elementos secundários e escalonamento ent
 RISE_F, RISE_DY = 9, 24 # subida: duração em quadros e deslocamento em px
 PULSE_F = 12            # pulso de 1,05 na pílula
 LIMITE_CAMADAS, LIMITE_CENAS, LIMITE_QUADROS = 24, 12, 900
+COR_FIEL = "bt709"      # `color` do documento: o MP4 guarda a cor pedida; sem o campo, a conversão antiga
 
 # Zonas seguras do padrão por formato (x0, y0, x1, y1).
 ZONAS_9X16 = [(120, 288, 960, 840), (120, 840, 780, 1248)]
@@ -626,8 +627,9 @@ def documento(f: dict, cenas: list[dict], trilha: str | None = None, fundo: str 
 
 
 def documento_semente(f: dict) -> dict:
-    """Documento mínimo para criar o projeto antes de subir a mídia."""
-    return documento(f, [cena("Cena 1", 30, "cut", [])])
+    """Documento mínimo para criar o projeto antes de subir a mídia. Projeto novo nasce com `color`: o MP4 sai
+    com a cor pedida (`salvar_revisao` mantém o campo nas revisões seguintes)."""
+    return documento(f, [cena("Cena 1", 30, "cut", [])]) | {"color": COR_FIEL}
 
 
 # ---------------------------------------------------------------- tempos
@@ -984,7 +986,14 @@ def render(pastas: Pastas, nome_fmt: str, f: dict, pid: str, rev: str) -> dict:
     return plano
 
 
-def salvar_revisao(pastas: Pastas, nome_fmt: str, pid: str, esperado: str, doc: dict) -> str:
+def salvar_revisao(pastas: Pastas, nome_fmt: str, pid: str, esperado: str, doc: dict,
+                   atual: dict | None = None) -> str:
+    """Salva `doc` como nova revisão. `color` acompanha o projeto, e não o script: um carrossel que nasceu com o
+    campo continua com ele, e um antigo não o ganha ao ser revisado (peça aprovada não muda de aparência). Um
+    `color` posto pelo próprio `build()` vale. `atual` é o documento vigente; sem ele, a API é consultada."""
+    if "color" not in doc:
+        cor = (revisao_atual(pid)[1] if atual is None else atual).get("color")
+        doc = doc | ({"color": cor} if cor else {})
     pastas.documento(nome_fmt).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     saved = req("PUT", f"/motion/projects/{pid}", {"expectedRevisionId": esperado, "document": doc})
     rev = saved["project"]["revisionId"]
@@ -1079,8 +1088,8 @@ def executar(*, braco: "str | Canal", titulo: str, cards: list, fmt: dict, build
                     continue
                 fundo = garantir_fundo(pastas, nome_fmt, f, cor_brilho, (fundos or {}).get(nome_fmt))
                 label = {"9x16": "9:16", "4x5": "feed 4:5"}.get(nome_fmt, nome_fmt)
-                created = req("POST", "/motion/projects", {"name": f"{pastas.slug} ({label})",
-                                                           "document": documento_semente(f)})
+                semente = documento_semente(f)
+                created = req("POST", "/motion/projects", {"name": f"{pastas.slug} ({label})", "document": semente})
                 pid = created["project"]["id"]
                 a = {"project": pid, "fundo": upload(pid, fundo)}
                 for nome, caminho in (midias or {}).items():
@@ -1090,7 +1099,7 @@ def executar(*, braco: "str | Canal", titulo: str, cards: list, fmt: dict, build
                 st[nome_fmt] = a
                 salvar_estado(pastas, st)
                 doc = build(nome_fmt, a | {"W": f["W"], "H": f["H"]})
-                rev = salvar_revisao(pastas, nome_fmt, pid, created["project"]["revisionId"], doc)
+                rev = salvar_revisao(pastas, nome_fmt, pid, created["project"]["revisionId"], doc, semente)
                 frames(pastas, nome_fmt, f, pid, rev, doc, "rev1")
             return 0
         for nome_fmt, f in fmt.items():
@@ -1099,9 +1108,9 @@ def executar(*, braco: "str | Canal", titulo: str, cards: list, fmt: dict, build
                 return 2
             pid = st[nome_fmt]["project"]
             if cmd == "revise":
-                esperado, _ = revisao_atual(pid)
+                esperado, atual = revisao_atual(pid)
                 doc = build(nome_fmt, st[nome_fmt] | {"W": f["W"], "H": f["H"]})
-                rev = salvar_revisao(pastas, nome_fmt, pid, esperado, doc)
+                rev = salvar_revisao(pastas, nome_fmt, pid, esperado, doc, atual)
                 frames(pastas, nome_fmt, f, pid, rev, doc, tag)
             elif cmd == "frames":
                 rev, doc = revisao_atual(pid)

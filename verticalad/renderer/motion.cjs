@@ -62,11 +62,26 @@ function parseOptions(args) {
   return options;
 }
 
+// `color` of the document. Without it FFmpeg converts the RGB frames with BT.601 and leaves the file untagged, so a
+// player that assumes BT.709 shows other colors; that command stays as it was because earlier exports look like that.
+// "bt709" converts and tags with the same matrix. setparams stamps the frames: FFmpeg takes the tags from them.
+function colorArgs(color) {
+  if (color === undefined || color === null) return [];
+  if (color !== 'bt709') throw new Error('Em "color", na raiz do documento, use "bt709" ou deixe o campo de fora.');
+  return ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,' +
+    'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
+  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
+}
+
+function encoderArgs(fps, extra, output, color) {
+  return ['-y', '-nostdin', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png',
+    '-i', 'pipe:0', ...extra, ...colorArgs(color), '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', '20',
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output];
+}
+
 // One FFmpeg process per output. Frames arrive as PNG on stdin; a write waits for the pipe.
-function startEncoder(fps, extra, output) {
-  const child = spawn('ffmpeg', ['-y', '-nostdin', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png',
-    '-i', 'pipe:0', ...extra, '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', '20',
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
+function startEncoder(fps, extra, output, color) {
+  const child = spawn('ffmpeg', encoderArgs(fps, extra, output, color), { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
   const closed = once(child, 'close');
   // Keep an early process error from going unhandled while Chromium is drawing.
   closed.catch(() => {});
@@ -88,6 +103,7 @@ function startEncoder(fps, extra, output) {
 async function main(args) {
   const options = parseOptions(args);
   const { document: composition, assets, fonts = [] } = JSON.parse(await fs.readFile(options.input, 'utf8'));
+  colorArgs(composition.color); // refuses an unknown value before Chromium opens
   const painterUrl = pathToFileURL(options.compositor).href;
   const { audioPlan, frameSize, AUDIO_RATE, FPS } = await import(painterUrl);
   const size = frameSize(composition);
@@ -139,7 +155,7 @@ async function main(args) {
       return;
     }
 
-    const full = startEncoder(FPS, audioArgs(track, AUDIO_RATE, audio?.path), options.output);
+    const full = startEncoder(FPS, audioArgs(track, AUDIO_RATE, audio?.path), options.output, composition.color);
     encoders.push(full);
     const scenes = options.cards ? composition.scenes ?? [] : [];
     if (options.cards) await fs.mkdir(options.cards, { recursive: true });
@@ -149,7 +165,7 @@ async function main(args) {
       const scene = scenes[index];
       const length = scene ? scene.durationFrames : composition.durationFrames;
       const name = 'card-' + String(index + 1).padStart(2, '0');
-      const card = scene && startEncoder(FPS, ['-an'], path.join(options.cards, name + '.mp4'));
+      const card = scene && startEncoder(FPS, ['-an'], path.join(options.cards, name + '.mp4'), composition.color);
       if (card) encoders.push(card);
       let last;
       for (let relative = 0; relative < length; relative++, frame++) {
@@ -176,7 +192,11 @@ async function main(args) {
   }
 }
 
-main(process.argv.slice(2)).catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main(process.argv.slice(2)).catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { encoderArgs };

@@ -430,9 +430,11 @@ def test_executar_create_grava_estado_formatos_e_documento(monkeypatch, tmp_path
     def fake_req(method, path, body=None, headers=None, raw=False, timeout=600):
         chamadas.append((method, path))
         if (method, path) == ("POST", "/motion/projects"):
+            assert body["document"]["color"] == "bt709"
             return {"project": {"id": f"p{len(chamadas)}", "revisionId": "r0"}}
         if method == "PUT":
             assert body["expectedRevisionId"] == "r0" and body["document"]["version"] == 2
+            assert body["document"]["color"] == "bt709"           # carrossel novo nasce com a cor pedida
             return {"project": {"revisionId": "r1"}}
         raise AssertionError(path)
 
@@ -472,6 +474,28 @@ def test_executar_create_grava_estado_formatos_e_documento(monkeypatch, tmp_path
     assert mb.executar(braco="Pixel", titulo="Teste do fluxo", cards=cards, fmt=fmt, build=build, argv=["create"],
                        script=Path(__file__)) == 0
     assert len(chamadas) == n
+
+
+@pytest.mark.parametrize("vigente, do_script, esperada", [
+    (None, None, None), ("bt709", None, "bt709"), (None, "bt709", "bt709")],
+    ids=["antigo não ganha", "novo mantém", "pedido no script"])
+def test_revisao_segue_a_cor_do_projeto(monkeypatch, tmp_path, vigente, do_script, esperada):
+    enviados = []
+
+    def fake_req(method, path, body=None, **k):
+        if method == "PUT":
+            enviados.append(body["document"])
+            return {"project": {"revisionId": "r2"}}
+        return {"project": {"revisionId": "r1"}, "document": {"color": vigente} if vigente else {}}
+
+    monkeypatch.setattr(mb, "req", fake_req)
+    p = mb.Pastas(tmp_path).criar()
+    doc = mb.documento(F, [mb.cena("A", 60, "cut", [])])
+    assert "color" not in doc                                   # o documento do script é o de sempre
+    doc |= {"color": do_script} if do_script else {}
+    assert mb.salvar_revisao(p, "9x16", "p1", "r1", doc) == "r2"
+    assert enviados[0].get("color") == esperada and ("color" in enviados[0]) == bool(esperada)
+    assert json.loads(p.documento("9x16").read_text(encoding="utf-8")) == enviados[0]
 
 
 def test_executar_recusa_card_curto_e_comando_invalido(monkeypatch):

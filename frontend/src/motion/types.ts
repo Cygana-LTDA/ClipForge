@@ -28,6 +28,8 @@ type BaseComposition = {
   contract: 'clipforge.motion-document'; durationFrames: number; background: string; layers: Layer[]
   // Absent means the original 1080 × 1920 frame.
   width?: number; height?: number
+  // How the MP4 stores the requested colors. Absent keeps the conversion of documents saved before 23/12/2026.
+  color?: 'bt709'
 }
 export type Carousel = BaseComposition & { version: 2; scenes: Scene[]; audio?: AudioTrack | null }
 export type Composition = Carousel | (BaseComposition & { version: 1; scenes?: never; audio?: never })

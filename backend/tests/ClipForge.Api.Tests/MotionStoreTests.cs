@@ -26,6 +26,11 @@ public sealed class MotionStoreTests
                 store.SaveAsync(initial.Project.Id, initial.Project.RevisionId, source with { Background = "#333333" }, default));
             Assert.Contains("outra janela", conflict.Message);
             Assert.Equal("#222222", (await store.GetAsync(initial.Project.Id, default)).Document.Background);
+
+            // The store writes what it receives: a document without color stays without it, one with color keeps it.
+            Assert.Null((await store.GetAsync(initial.Project.Id, default)).Document.Color);
+            var faithful = await store.CreateAsync("Com cor", source with { Color = "bt709" }, default);
+            Assert.Equal("bt709", (await store.GetAsync(faithful.Project.Id, default)).Document.Color);
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
