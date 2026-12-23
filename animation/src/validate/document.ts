@@ -15,6 +15,7 @@
 import type { AnimationManifest, CatalogEntry, DurationRule } from '../manifest/types.ts';
 import { entryKey } from '../manifest/types.ts';
 import {
+  DESTINATIONS,
   DOCUMENT_CONTRACT,
   DOCUMENT_FPS,
   DOCUMENT_HEIGHT,
@@ -39,6 +40,7 @@ import {
   microsecondsToFrameFloor,
   secondsToMicroseconds,
   wordFrames,
+  type Destination,
   type DocumentVersion,
   type EntryRef,
   type NarrationRef,
@@ -181,7 +183,7 @@ interface SceneOutcome {
 
 const CUT: Transition = { kind: 'cut' };
 
-const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'audio', 'data', 'scenes'] as const;
+const ROOT_KEYS = ['contract', 'version', 'width', 'height', 'fps', 'brand', 'destination', 'audio', 'data', 'scenes'] as const;
 const SCENE_KEYS = ['id', 'name', 'kind', 'template', 'timing', 'props', 'layers', 'transition'] as const;
 const LAYER_KEYS = ['id', 'element', 'startFrame', 'endFrame', 'z', 'props'] as const;
 const TIMING_KEYS = ['durationFrames', 'wordStart', 'wordEnd'] as const;
@@ -270,7 +272,7 @@ class DocumentValidator {
     const stop = this.checkContract(root);
     if (stop) return stop;
 
-    this.read.closed(root, '', ROOT_KEYS);
+    this.read.closed(root, '', this.version === 1 ? ROOT_KEYS.filter((key) => key !== 'destination') : ROOT_KEYS);
 
     const width = this.read.integer(root, 'width', '', { required: true });
     const height = this.read.integer(root, 'height', '', { required: true });
@@ -280,6 +282,7 @@ class DocumentValidator {
     this.checkFormat('fps', fps, DOCUMENT_FPS);
 
     const brand = this.checkBrand(root);
+    const destination = this.version === 1 ? undefined : this.read.enumeration(root, 'destination', '', DESTINATIONS);
     this.checkAudio(root);
     const data = this.checkData(root);
     const scenes = this.checkScenes(root);
@@ -294,7 +297,7 @@ class DocumentValidator {
     const valid = this.issues.errorCount === 0;
     const result: ValidationResult = { valid, issues: this.issues.items };
     if (valid && total !== null && scenes && brand !== undefined) {
-      result.composition = this.buildComposition(total, brand, data.series, scenes);
+      result.composition = this.buildComposition(total, brand, destination, data.series, scenes);
     }
     return result;
   }
@@ -1219,7 +1222,7 @@ class DocumentValidator {
     return registry.get(ref.id)?.find((e) => e.version === ref.version);
   }
 
-  private buildComposition(total: number, brand: string, data: ResolvedDataSeries[], outcomes: SceneOutcome[]): ResolvedComposition {
+  private buildComposition(total: number, brand: string, destination: Destination | undefined, data: ResolvedDataSeries[], outcomes: SceneOutcome[]): ResolvedComposition {
     let cursor = 0;
     const scenes: ResolvedScene[] = outcomes.map((outcome) => {
       const duration = outcome.duration as number;
@@ -1252,6 +1255,7 @@ class DocumentValidator {
       fps: DOCUMENT_FPS,
       durationFrames: total,
       brand,
+      ...(destination ? { destination } : {}),
       narration: narration ? narration.ref : null,
       words: narration ? narration.words : null,
       // v2 keys only in a v2 composition, in the C# canonical order; a v1

@@ -5,6 +5,7 @@
   "height": 1920,
   "fps": 30,
   "brand": "shiva-labs",
+  "destination": "ad",
   "audio": {
     "narration": {
       "narrationRevisionId": "c2000000-0000-4000-8000-000000000011",

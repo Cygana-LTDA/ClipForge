@@ -108,6 +108,11 @@ public static class AnimationCanonicalJson
         w.Name("fps").Int(c.Fps);
         w.Name("durationFrames").Int(c.DurationFrames);
         w.Name("brand").String(c.Brand);
+        // Only when the document has it: every composition from before the field keeps its bytes.
+        if (c.Destination is { } destination)
+        {
+            w.Name("destination").String(destination);
+        }
 
         w.Name("narration");
         if (c.Narration is { } narration)

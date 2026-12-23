@@ -1,0 +1,13 @@
+{
+  "document": "destination-not-in-v1.json",
+  "context": "../../context/default.context.json",
+  "note": "destination só existe a partir da v2.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/destination"
+    }
+  ]
+}

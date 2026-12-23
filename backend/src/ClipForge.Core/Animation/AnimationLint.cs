@@ -24,7 +24,7 @@ public static partial class AnimationLint
 
     public static readonly IReadOnlyList<string> Codes =
     [
-        "lint.safe_area.minimum", "lint.safe_area.conservative", "lint.text.too_small", "lint.stroke.too_thin", "lint.flash",
+        "lint.safe_area.minimum", "lint.safe_area.conservative", "lint.safe_area.ad", "lint.text.too_small", "lint.stroke.too_thin", "lint.flash",
         "lint.contrast.low", "lint.contrast.near", "lint.text.overflow", "lint.static_segment", "lint.hook.empty_first_frame",
         // Static template check (F5, animation/src/templates/static-checks.ts): computed by the renderer from the props,
         // written to the same lint.json; a warning, so it never blocks the delivery.
@@ -125,7 +125,7 @@ public static partial class AnimationLint
     /// <summary>Errors block (minimum safe area, size, stroke, flash, low contrast, overflow); the rest only warn.</summary>
     public static string SeverityOf(string code) => code switch
     {
-        "lint.safe_area.conservative" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
+        "lint.safe_area.conservative" or "lint.safe_area.ad" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
             or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" or "lint.credit.required" => AnimationIssue.WarningSeverity,

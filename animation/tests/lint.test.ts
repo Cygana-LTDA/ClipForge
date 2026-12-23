@@ -34,6 +34,7 @@ import {
   contentFraction,
   type BlockGrid,
 } from '../src/lint/motion.ts';
+import type { Destination } from '../src/composition/types.ts';
 import type { FrameMeasurement, LintIssue, MeasuredStroke, MeasuredText, PixelImage, Rect } from '../src/lint/types.ts';
 import { joinPointer, textMark } from '../src/runtime/text-marks.ts';
 
@@ -77,8 +78,8 @@ function frame(frameNumber: number, texts: MeasuredText[], strokes: MeasuredStro
   return { frame: frameNumber, texts, strokes };
 }
 
-function lint(frames: FrameMeasurement[], background: PixelImage | null = solid(1080, 1920, '#000000')): LintIssue[] {
-  const layout = new LayoutLint();
+function lint(frames: FrameMeasurement[], background: PixelImage | null = solid(1080, 1920, '#000000'), destination?: Destination): LintIssue[] {
+  const layout = new LayoutLint(undefined, destination);
   for (const item of frames) layout.add(item, background);
   return layout.issues();
 }
@@ -173,6 +174,18 @@ describe('layout analyzer', () => {
   test('critical text above y 1380 passes; the old ad zone (y 1240, top 290) no longer warns', () => {
     assert.deepEqual(lint([frame(0, [text({ lines: [box(100, 205, 880, 260)] }), text({ prop: '/b', lines: [box(100, 1300, 880, 1378)] })])]), []);
     assert.deepEqual(codes(lint([frame(0, [text({ lines: [box(100, 190, 880, 260)] })])])), ['warning lint.safe_area.conservative /scenes/0/props/title']);
+  });
+
+  test('in an ad the warning uses the area no interface covers, for text and caption alike', () => {
+    const at = (role: MeasuredText['role'], ...rect: Parameters<typeof box>) => lint([frame(0, [text({ role, lines: [box(...rect)] })])], undefined, 'ad').map(({ code, severity }) => `${severity} ${code}`);
+    for (const role of ['critical', 'caption'] as const) {
+      assert.deepEqual(at(role, 120, 288, 780, 1248), []);
+      for (const rect of [[120, 270, 780, 340], [120, 1200, 780, 1260], [100, 300, 780, 360], [120, 300, 800, 360]] as const) assert.deepEqual(at(role, ...rect), ['warning lint.safe_area.ad'], String(rect));
+    }
+    assert.deepEqual(at('secondary', 100, 300, 800, 360), []);
+    assert.deepEqual(at('critical', 40, 300, 780, 360), ['error lint.safe_area.minimum']);
+    // Without the field, nothing here is said about ads.
+    assert.deepEqual(lint([frame(0, [text({ lines: [box(100, 270, 800, 1260)] })])]), []);
   });
 
   test('captions go down to y 1460, secondary text has no conservative warning, decorative text no contrast', () => {

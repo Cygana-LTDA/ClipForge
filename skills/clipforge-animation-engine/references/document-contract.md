@@ -63,6 +63,7 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | `contract`, `version` | `"clipforge.animation-document"` e `1`. Valor diferente encerra a validação com um único erro. |
 | `width`, `height`, `fps` | Sempre `1080`, `1920` e `30`. O rascunho 720 × 1280 é escala do render, não do documento. |
 | `brand` | Slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 64) de uma marca do manifesto. As fontes da marca precisam existir no disco com o hash do manifesto; não há fonte substituta. |
+| `destination` | Opcional, só na v2: `organic` (post) ou `ad` (anúncio). Não muda o desenho nem a duração; em `ad`, o lint confere texto e legenda contra a área que nenhuma interface de anúncio cobre ([`lint.md`](lint.md)). Sem o campo, vale a régua do post. |
 | `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
 | `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |

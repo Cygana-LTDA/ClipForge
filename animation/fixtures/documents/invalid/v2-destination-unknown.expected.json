@@ -1,0 +1,13 @@
+{
+  "document": "v2-destination-unknown.json",
+  "context": "../../context/default.context.json",
+  "note": "Destino que não existe: só organic e ad.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.enum",
+      "path": "/destination"
+    }
+  ]
+}

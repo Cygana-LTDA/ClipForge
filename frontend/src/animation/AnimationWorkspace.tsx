@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
+  AD_FREE_AREA, CONSERVATIVE_MARGINS, DESTINATIONS, MINIMUM_MARGINS, RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
@@ -29,6 +29,9 @@ import RenderPanel from './RenderPanel'
 import SceneEditor from './SceneEditor'
 import ValidationPanel from './ValidationPanel'
 import type { ServerCheck } from './ValidationPanel'
+
+/** Text of a safe area, from the numbers the lint judges with. */
+const margins = (area: typeof MINIMUM_MARGINS) => 'topo ' + area.top + ', base ' + area.bottom + ', esquerda ' + area.left + ', direita ' + area.right
 
 type Catalog = { manifest: AnimationManifest; matches: boolean; missing: string[] }
 type Tab = 'scene' | 'data' | 'document' | 'json' | 'exchange' | 'guide'
@@ -190,16 +193,18 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     return list
   }, [drawingIssues, local, serverCheck, text])
   const { list: assetList, error: assetError, importFile } = projectAssets
+  const documentBrand = catalog?.manifest.brands.find(item => item.id === doc?.brand)
   const fieldContext = useMemo<FieldContext>(() => ({
     dataIds: doc ? dataIds(doc) : [],
     assets: { list: assetList, error: assetError, importFile },
-    brandColors: catalog?.manifest.brands.find(item => item.id === doc?.brand)?.colors ?? {},
+    brandColors: documentBrand?.colors ?? {},
+    brandSurfaces: documentBrand?.surfaces,
     issuesAt: pointer => {
       // Server and local issues may repeat the same (code, path): show each once.
       const seen = new Set<string>()
       return issues.filter(issue => issue.path === pointer && !seen.has(issue.code) && seen.add(issue.code))
     },
-  }), [catalog, doc, issues, assetList, assetError, importFile])
+  }), [documentBrand, doc, issues, assetList, assetError, importFile])
 
   const edit = useCallback((change: (doc: Obj) => void) => setText(current => {
     const next = parseDocument(current)
@@ -243,7 +248,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       setSceneIndex(Number(segments[1]))
       setTab('scene')
     } else if (segments[0] === 'data') setTab('data')
-    else if (segments[0] === 'brand' || segments[0] === 'audio') setTab('document')
+    else if (segments[0] === 'brand' || segments[0] === 'destination' || segments[0] === 'audio') setTab('document')
     else setTab('json')
     setPendingFocus({ pointer: issue.path })
   }
@@ -332,7 +337,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     if (!catalog) return
     edit(next => {
       const list = asArr(next.scenes)
-      const context = { dataIds: dataIds(next) }
+      const context = { dataIds: dataIds(next), brandSurfaces: documentBrand?.surfaces }
       if (value === 'layers') {
         const element = catalog.manifest.elements.find(item => item.id === 'basic.solid') ?? catalog.manifest.elements[0]
         if (element) list.push(layersScene(element, uniqueSceneName(next, 'Cena livre'), context))
@@ -530,6 +535,17 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
               </select>
               <span className="animation-muted">Cores e fontes vêm da marca; as fontes são os arquivos locais do kit, sem fonte substituta.</span>
             </label>
+            {doc.version === 2 && <label className="animation-field">
+              <span className="animation-field-label">Destino</span>
+              <select data-pointer="/destination" value={typeof doc.destination === 'string' ? doc.destination : ''}
+                onChange={event => edit(target => { if (event.target.value === '') delete target.destination; else target.destination = event.target.value })}>
+                <option value="">(não informado: vale a régua do post)</option>
+                <option value="organic">Post</option>
+                <option value="ad">Anúncio</option>
+                {typeof doc.destination === 'string' && !(DESTINATIONS as readonly string[]).includes(doc.destination) && <option value={doc.destination}>{doc.destination} (inválido)</option>}
+              </select>
+              <span className="animation-muted">Não muda o desenho. Em anúncio, o lint avisa texto e legenda que a interface dos anúncios pode cobrir.</span>
+            </label>}
             <p className="animation-muted">Formato fixo da v1: {String(doc.width)} × {String(doc.height)}, {String(doc.fps)} fps. O rascunho sai em 720 × 1280 com o mesmo layout.</p>
             <div className="animation-field" data-pointer="/audio" tabIndex={-1}>
               <span className="animation-field-label">Áudio</span>
@@ -571,8 +587,8 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         </div>
         <fieldset className="animation-guides-toggle">
           <legend>Guias de área segura (só na prévia)</legend>
-          <label><input type="checkbox" checked={guides.minimum} onChange={event => setGuides({ ...guides, minimum: event.target.checked })} /> Mínima: topo 120, base 340, esquerda 48, direita 130</label>
-          <label><input type="checkbox" checked={guides.conservative} onChange={event => setGuides({ ...guides, conservative: event.target.checked })} /> Conservadora: topo 290, base 680, esquerda 70, direita 200</label>
+          <label><input type="checkbox" checked={guides.minimum} onChange={event => setGuides({ ...guides, minimum: event.target.checked })} /> Mínima: {margins(MINIMUM_MARGINS)}</label>
+          <label><input type="checkbox" checked={guides.conservative} onChange={event => setGuides({ ...guides, conservative: event.target.checked })} /> {doc?.destination === 'ad' ? 'Livre no anúncio: x ' + AD_FREE_AREA.left + ' a ' + AD_FREE_AREA.right + ', y ' + AD_FREE_AREA.top + ' a ' + AD_FREE_AREA.bottom : 'Conservadora: ' + margins(CONSERVATIVE_MARGINS)}</label>
         </fieldset>
         <ParityCheck projectId={projectId} revisionId={loaded?.revisionId ?? null} revisionNumber={loadedRevision?.number ?? null} frame={frame}
           blockedReason={parityBlocked} shot={shot} onShot={setShot} mode={parityMode} onMode={setParityMode} opacity={parityOpacity} onOpacity={setParityOpacity}

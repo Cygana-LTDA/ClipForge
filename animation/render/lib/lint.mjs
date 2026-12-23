@@ -118,7 +118,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
-  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition));
+  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination);
   const captions = new analyzers.CaptionObjectsLint();
   const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);

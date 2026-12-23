@@ -18,6 +18,8 @@
  */
 
 import {
+  AD_FREE_AREA,
+  AD_MARGINS,
   CAPTION_CONSERVATIVE_MARGINS,
   CAPTION_LIMIT_Y,
   CONSERVATIVE_LIMIT_Y,
@@ -43,6 +45,8 @@ import {
   worstOverrun,
   type Margins,
 } from './math.ts';
+import type { Destination } from '../composition/types.ts';
+import type { TextRole } from '../runtime/text-marks.ts';
 import { LintCodes, type FrameMeasurement, type LintIssue, type MeasuredStroke, type MeasuredText, type PixelImage } from './types.ts';
 
 /** A text counts as visible from this effective alpha (color alpha × opacity). */
@@ -99,7 +103,7 @@ interface Placement {
   fontSize: number;
   /** Overrun of the minimum area (0 when inside, within the tolerance). */
   minimum: number;
-  /** Overrun of the conservative area, only for critical/caption text inside the minimum area. */
+  /** Overrun of the conservative area (in an ad, of the area no interface covers), only for critical/caption text inside the minimum area. */
   conservative: number;
   detail: string;
   sideways: boolean;
@@ -188,10 +192,19 @@ export class LayoutLint {
   private firstFrameText = false;
   private firstFrameMeasured = false;
   private readonly sidePlace: SidePlace;
+  private readonly destination: Destination;
 
-  /** `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names. */
-  constructor(sidePlace: SidePlace = () => null) {
+  /**
+   * `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names.
+   * `destination`: the one of the document, which picks the ruler of the warning.
+   */
+  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic') {
     this.sidePlace = sidePlace;
+    this.destination = destination;
+  }
+
+  private margins(role: TextRole): Margins {
+    return this.destination === 'ad' ? AD_MARGINS : role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
   }
 
   /**
@@ -249,8 +262,7 @@ export class LayoutLint {
     const minimum = worstOverrun(overrun);
     let conservative = 0;
     if (minimum <= SAFE_AREA_TOLERANCE && (text.role === 'critical' || text.role === 'caption')) {
-      const margins = text.role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
-      overrun = marginOverrun(visible, margins);
+      overrun = marginOverrun(visible, this.margins(text.role));
       conservative = worstOverrun(overrun);
     }
     record.placements.push({
@@ -322,16 +334,18 @@ export class LayoutLint {
     }
     for (const record of byWorst((r) => r.conservative)) {
       const worst = record.conservative!;
-      const margins = record.role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
+      const ad = this.destination === 'ad';
       push({
         severity: 'warning',
-        code: LintCodes.safeAreaConservative,
+        code: ad ? LintCodes.safeAreaAd : LintCodes.safeAreaConservative,
         path: worst.sideways ? record.sidePath : record.placePath,
         frame: worst.frame,
-        message: `Texto ${record.label} fora da área segura conservadora: passa ${round2(worst.value)} px da margem.`,
-        expected: describeMargins(margins) + ' ou mais',
+        message: `Texto ${record.label} fora da área ${ad ? 'livre do anúncio' : 'segura conservadora'}: passa ${round2(worst.value)} px da margem.`,
+        expected: describeMargins(this.margins(record.role)) + ' ou mais',
         actual: worst.detail,
-        hint: `Aviso: a área conservadora é a zona orgânica de Reels, TikTok e Shorts (texto crítico até y ${CONSERVATIVE_LIMIT_Y}; legendas até y ${CAPTION_LIMIT_Y}). Texto de apoio pode ser marcado com o papel secondary no elemento.`,
+        hint: ad
+          ? `Aviso: o documento tem destination "ad". Fora de x ${AD_FREE_AREA.left} a ${AD_FREE_AREA.right} e y ${AD_FREE_AREA.top} a ${AD_FREE_AREA.bottom}, a interface de anúncio de Reels, Meta Ads, TikTok ou Shorts pode cobrir o texto.`
+          : `Aviso: a área conservadora é a zona orgânica de Reels, TikTok e Shorts (texto crítico até y ${CONSERVATIVE_LIMIT_Y}; legendas até y ${CAPTION_LIMIT_Y}). Texto de apoio pode ser marcado com o papel secondary no elemento.`,
       });
     }
     for (const record of byWorst((r) => r.clipped)) {

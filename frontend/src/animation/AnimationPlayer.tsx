@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIMUM_MARGINS, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
+import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIMUM_MARGINS, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
 import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animation'
 
 /**
@@ -45,7 +45,7 @@ function guideRect(margins: typeof MINIMUM) {
   return { x: margins.left, y: margins.top, width: STAGE_WIDTH - margins.left - margins.right, height: STAGE_HEIGHT - margins.top - margins.bottom }
 }
 
-function SafeAreaGuides({ guides }: { guides: Guides }) {
+function SafeAreaGuides({ guides, ad }: { guides: Guides; ad: boolean }) {
   if (!guides.minimum && !guides.conservative) return null
   const minimum = guideRect(MINIMUM)
   const conservative = guideRect(CONSERVATIVE)
@@ -57,7 +57,12 @@ function SafeAreaGuides({ guides }: { guides: Guides }) {
       <rect {...minimum} fill="none" stroke="#ff5c5c" strokeWidth="4" />
       <text x={minimum.x + 10} y={minimum.y - 14} fill="#ff8a8a" fontSize="34">área mínima (bloqueia)</text>
     </g>}
-    {guides.conservative && <g>
+    {guides.conservative && ad && <g>
+      <rect x={AD_FREE_AREA.left} y={AD_FREE_AREA.top} width={AD_FREE_AREA.right - AD_FREE_AREA.left} height={AD_FREE_AREA.bottom - AD_FREE_AREA.top}
+        fill="none" stroke="#ffc94d" strokeWidth="4" strokeDasharray="22 14" />
+      <text x={AD_FREE_AREA.left + 10} y={AD_FREE_AREA.bottom + 40} fill="#ffd77a" fontSize="34">área livre do anúncio (aviso)</text>
+    </g>}
+    {guides.conservative && !ad && <g>
       <rect {...conservative} fill="none" stroke="#ffc94d" strokeWidth="4" strokeDasharray="22 14" />
       <text x={conservative.x + 10} y={conservative.y - 14} fill="#ffd77a" fontSize="34">área conservadora (aviso)</text>
       <line x1={CONSERVATIVE.left} x2={STAGE_WIDTH - CONSERVATIVE.right} y1={CAPTION_LIMIT_Y} y2={CAPTION_LIMIT_Y} stroke="#ffc94d" strokeWidth="3" strokeDasharray="6 10" />
@@ -175,7 +180,7 @@ export default function AnimationPlayer({ composition, environment, blocked, fra
         </StageBoundary>
         : <div className="animation-stage-blocked">{blocked ?? 'Sem composição para desenhar.'}</div>}
       {overlay}
-      <SafeAreaGuides guides={guides} />
+      <SafeAreaGuides guides={guides} ad={composition?.destination === 'ad'} />
     </ScaledStage>
     {note}
     <div className="animation-transport">

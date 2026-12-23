@@ -204,6 +204,10 @@ public sealed class AnimationFixtureTests
             Assert.Equal(version.GetInt32(), composition.Version);
         }
 
+        // Only when the document has it, so a composition from before the field keeps its bytes.
+        Assert.Equal(resolved.TryGetProperty("destination", out var expectedDestination) ? expectedDestination.GetString() : null,
+            serialized.RootElement.TryGetProperty("destination", out var destination) ? destination.GetString() : null);
+
         foreach (var key in new[] { "music", "sonify" })
         {
             if (resolved.TryGetProperty(key, out var expectedAudio))

@@ -35,13 +35,22 @@ public sealed record AnimationComposition(
     IReadOnlyList<AnimationDataSeries> Data,
     IReadOnlyList<AnimationCompositionScene> Scenes,
     AnimationCompositionMusic? Music = null,
-    AnimationCompositionSonify? Sonify = null)
+    AnimationCompositionSonify? Sonify = null,
+    string? Destination = null)
 {
     public const string ContractName = "clipforge.animation-document";
     /// <summary>The version new documents use (v2 adds <c>audio.music</c> and <c>audio.sonify</c>).</summary>
     public const int CurrentVersion = 2;
     /// <summary>The first version; still read, validated and rendered unchanged.</summary>
     public const int FirstVersion = 1;
+
+    /// <summary>
+    /// Where the piece runs (v2, optional). It only picks the ruler of the layout lint: in <see cref="Ad"/>, the area no
+    /// interface covers in an ad (<c>animation/src/lint/math.ts</c>). Null when the document does not say it.
+    /// </summary>
+    public const string Organic = "organic";
+    public const string Ad = "ad";
+    public static readonly IReadOnlyList<string> Destinations = [Organic, Ad];
 
     public static bool IsSupportedVersion(double version) => version is FirstVersion or CurrentVersion;
     public const int RequiredWidth = 1080;

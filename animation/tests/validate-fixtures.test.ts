@@ -42,6 +42,8 @@ describe('document fixtures', () => {
         if (resolved.version !== undefined) assert.equal(composition.version, resolved.version);
         if ('music' in resolved) assert.deepEqual(composition.music, resolved.music);
         if ('sonify' in resolved) assert.deepEqual(composition.sonify, resolved.sonify);
+        assert.equal(composition.destination, resolved.destination);
+        assert.equal('destination' in composition, 'destination' in resolved);
         // A v1 composition keeps its exact v1 shape (no audio keys).
         if (composition.version === 1) assert.ok(!('music' in composition) && !('sonify' in composition));
         assert.equal(composition.scenes.length, fixture.resolved!.scenes.length);

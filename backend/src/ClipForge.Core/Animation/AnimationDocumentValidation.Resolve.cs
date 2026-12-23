@@ -226,7 +226,8 @@ internal sealed partial class AnimationDocumentValidation
             dataSeries.Select(item => item.Series!).ToArray(),
             compositionScenes,
             music,
-            sonify);
+            sonify,
+            destination);
     }
 
     private static string Seconds(int frames) =>

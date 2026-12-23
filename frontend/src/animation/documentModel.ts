@@ -1,4 +1,4 @@
-import type { AnimationManifest, CatalogEntry, DurationRule, ItemSchema, PropSchema } from '@clipforge/animation'
+import type { AnimationManifest, CatalogEntry, DurationRule, EnumPropSchema, ItemSchema, PropSchema } from '@clipforge/animation'
 
 /**
  * Editing helpers for `clipforge.animation-document` v1 in the Studio.
@@ -43,7 +43,16 @@ export function findEntry(entries: readonly CatalogEntry[], ref: unknown): Catal
   return entries.find(entry => entry.id === value.id && entry.version === value.version)
 }
 
-export type BlankContext = { dataIds: string[] }
+export type BlankContext = {
+  dataIds: string[]
+  /** Surfaces of the document's brand; absent when the brand is unknown or its manifest does not list them. */
+  brandSurfaces?: readonly string[]
+}
+
+/** What an enum may take in this document: a field that names a surface has only the ones of its brand, as in the validator. */
+export function enumValues(schema: EnumPropSchema, { brandSurfaces }: BlankContext): readonly string[] {
+  return schema.brandSurface && brandSurfaces ? schema.values.filter(value => brandSurfaces.includes(value)) : schema.values
+}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -60,7 +69,7 @@ export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
     case 'number': return clamp(0, schema.min, schema.max)
     case 'integer': return Math.ceil(clamp(0, schema.min, schema.max))
     case 'boolean': return false
-    case 'enum': return schema.values[0] ?? ''
+    case 'enum': return enumValues(schema, context)[0] ?? ''
     case 'color': return 'accent'
     case 'asset': return ''
     case 'dataRef': return context.dataIds[0] ?? ''
@@ -139,7 +148,7 @@ export function layersScene(entry: CatalogEntry, name: string, context: BlankCon
 /** First document of a new project: one scene of the simplest template. */
 export function starterDocument(manifest: AnimationManifest): string {
   const template = manifest.templates.find(entry => entry.id === 'basic.title-card') ?? manifest.templates[0]
-  const scenes = template ? [templateScene(template, 'Abertura', { dataIds: [] })] : []
+  const scenes = template ? [templateScene(template, 'Abertura', { dataIds: [], brandSurfaces: manifest.brands[0]?.surfaces })] : []
   return serializeDocument({
     contract: 'clipforge.animation-document',
     // v2 = v1 plus optional audio.music and audio.sonify; new projects start on the current version.

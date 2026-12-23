@@ -68,7 +68,8 @@ public static class AnimationDocumentValidator
 /// <summary>One validation run. Fields hold what later checks depend on, so dependent checks can be suppressed.</summary>
 internal sealed partial class AnimationDocumentValidation
 {
-    private static readonly string[] RootFields = ["contract", "version", "width", "height", "fps", "brand", "audio", "data", "scenes"];
+    private static readonly string[] RootFields = ["contract", "version", "width", "height", "fps", "brand", "destination", "audio", "data", "scenes"];
+    private static readonly string[] FirstVersionRootFields = [.. RootFields.Where(field => field != "destination")];
     private static readonly string[] AudioFields = ["narration", "music", "sonify"];
     private static readonly string[] NarrationFields = ["narrationRevisionId", "transcriptRevisionId", "transcriptContentHash"];
     private static readonly string[] SeriesFields = ["id", "label", "unit", "curve", "points", "source"];
@@ -84,6 +85,7 @@ internal sealed partial class AnimationDocumentValidation
     private int documentVersion = AnimationComposition.CurrentVersion;
     private string? brandId;
     private AnimationBrand? brand;
+    private string? destination;
 
     private NarrationState narrationState = NarrationState.Absent;
     private AnimationNarrationReference? narrationReference;
@@ -125,10 +127,15 @@ internal sealed partial class AnimationDocumentValidation
             return null;
         }
 
-        reader.CheckUnknown(root, "", RootFields,
+        reader.CheckUnknown(root, "", documentVersion == AnimationComposition.FirstVersion ? FirstVersionRootFields : RootFields,
             "Remova a propriedade. A API atribui revisionId e a data de criação; o documento não os declara.");
         ReadFormat(root);
         ReadBrand(root);
+        if (documentVersion != AnimationComposition.FirstVersion)
+        {
+            destination = ReadOptionalEnum(root, "destination", "", AnimationComposition.Destinations);
+        }
+
         ReadAudio(root);
         ReadData(root);
 

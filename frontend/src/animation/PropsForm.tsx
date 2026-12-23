@@ -3,7 +3,7 @@ import { parseRichText } from '@clipforge/animation'
 import type { ItemSchema, PropSchema, ValidationIssue } from '@clipforge/animation'
 import { AnimationApiError, errorText, isAbort } from './animationApi'
 import type { AnimationAsset } from './animationApi'
-import { asArr, asObj, blankValue } from './documentModel'
+import { asArr, asObj, blankValue, enumValues } from './documentModel'
 import type { BlankContext, Obj } from './documentModel'
 import { describeAsset, refusalReasons } from './playerAssets'
 import type { RefusalReason } from './playerAssets'
@@ -236,12 +236,14 @@ function ValueControl(props: ValueProps) {
         <option value="true">Sim</option>
         <option value="false">Não</option>
       </select>
-    case 'enum':
+    case 'enum': {
+      const options = enumValues(schema, context)
       return <select {...common} value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value === '' ? undefined : event.target.value)}>
         {(!required || value === undefined) && <option value="">{required ? '— escolha —' : '(padrão: ' + describeDefault(fallback) + ')'}</option>}
-        {typeof value === 'string' && !schema.values.includes(value) && <option value={value}>{value} (inválido)</option>}
-        {schema.values.map(option => <option key={option} value={option}>{option}</option>)}
+        {typeof value === 'string' && !options.includes(value) && <option value={value}>{value} ({schema.values.includes(value) ? 'de outra marca' : 'inválido'})</option>}
+        {options.map(option => <option key={option} value={option}>{option}</option>)}
       </select>
+    }
     case 'color':
       return <ColorControl {...props} invalid={invalid} />
     case 'asset':

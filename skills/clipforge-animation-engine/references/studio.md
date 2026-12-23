@@ -23,12 +23,12 @@ Código: `frontend/src/animation/`. Rota registrada em
 | Lista de animações | Cria um projeto (`POST /projects`) e lista os existentes. |
 | Revisões | Histórico imutável (número, data, cenas, duração, avisos, SHA-256). "Abrir" carrega os bytes gravados no editor; "Tornar atual" só move o ponteiro (`PUT /projects/{id}/current`). |
 | Cenas | Lista com ordem, template ou número de camadas, duração escrita (quadros ou palavras) e quadros resolvidos. Subir, descer, duplicar (IDs novos), remover e adicionar cena de template ou de camadas. Clicar numa cena leva o Player ao primeiro quadro dela. |
-| Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`). Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
+| Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`); o campo de superfície lista só as da marca do documento. Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
 | Aba Dados | Editor mínimo de `data[]`: ID, rótulo, unidade, curva, pontos (`x, y` por linha) e fonte (publicador, título, URL, data de acesso). |
-| Aba Documento | Marca, formato fixo e o bloco `audio` (somente leitura). |
+| Aba Documento | Marca, destino (post ou anúncio), formato fixo e o bloco `audio` (somente leitura). |
 | Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
 | Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. |
-| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). |
+| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
 | Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
 | Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. Se a entrega voltar 422 `animation.lint_blocking`, o cartão lista as issues do lint (código, path, mensagem, dica, quadro). |

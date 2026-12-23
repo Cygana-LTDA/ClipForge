@@ -17,6 +17,10 @@ export const DOCUMENT_WIDTH = 1080;
 export const DOCUMENT_HEIGHT = 1920;
 export const DOCUMENT_FPS = 30;
 
+/** Where the piece runs. It changes no pixel: it picks the ruler of the layout lint (lint/math.ts). */
+export const DESTINATIONS = ['organic', 'ad'] as const;
+export type Destination = (typeof DESTINATIONS)[number];
+
 export interface EntryRef {
   id: string;
   version: number;
@@ -169,6 +173,8 @@ export interface ResolvedComposition {
   fps: number;
   durationFrames: number;
   brand: string;
+  /** v2 only, and only when the document has it: compositions from before the field keep their shape. */
+  destination?: Destination;
   narration: NarrationRef | null;
   words: ResolvedWord[] | null;
   /** v2 only (absent from a v1 composition, null when the v2 document has none). */
