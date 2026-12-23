@@ -7,6 +7,9 @@ FICHAS=[
  {'id': 'copiadora', 'resumo': 'impressora grande que cospe folhas', 'canal': 'livre', 'cores': 'escritorio.cores', 'exemplo': {'args': [0, 3]}},
  {'id': 'mesa_dupla', 'resumo': 'estação de trabalho completa, com biombo e cadeira', 'canal': 'livre', 'cores': 'escritorio.cores', 'exemplo': {'args': [0, 3, 0, 3, 'm']}},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'papel_impresso': {'kw': {'x': 0, 'y': 0.8, 'z': 3, 'frente': True}, 'funcao': {'arte': 'folha'}},
+}
 
 FLW=.45; FLH=FLW*FH/FW      # a folha: 45 x 47 cm
 def _k(q,m): return float(np.clip(round(FLW/FW/max(float(np.median(q.fu[m])),1e-5)*4)/4,.5,3.5)) if m.any() else 1.

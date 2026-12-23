@@ -18,6 +18,11 @@ FICHAS=[
  {'id': 'parede_frente', 'resumo': 'parede da rua vista de dentro, com vitrine e porta', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'sem_imagem': True}},
  {'id': 'caixilho', 'resumo': 'moldura de madeira da vitrine', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [4.9]}},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'saco': {'args': [0, 3]}, 'cesto': {'args': [0, 3]}, 'mesa_massa': {'args': [0, 3]}, 'assadeira': {'args': [0, 3, 0.0]},
+ 'lousa': {'args': [3.0], 'camera': {'x': 0.4, 'z': 1.6, 'giro': 55}},
+ 'parede_frente': {'args': [1.0], 'sala': [], 'camera': {'x': 0.2, 'z': 5.5, 'giro': 180}},
+}
 
 ESQ,DIR,FUNDO,TETO,FRENTE=-2.2,2.2,7.0,3.3,-2.4
 PORTA=(.35,1.45,2.3); VITRINE=(-1.85,.75,.0,2.35)        # x0, x1, altura | x0, y0, x1, y1 na parede da frente

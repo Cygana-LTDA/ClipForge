@@ -8,6 +8,9 @@ FICHAS=[
  {'id': 'luminaria_tubo', 'resumo': 'luminária de tubo no teto', 'canal': 'livre', 'exemplo': {'args': [0, 3], 'kw': {'y': 2.6}}},
  {'id': 'luminaria_pe', 'resumo': 'abajur de pé', 'canal': 'livre'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'luminaria_pe': {'args': [0, 3]},
+}
 
 def anel_luz(S,x,y,z,r=.6,l=.08,h=.06,teto=None):
     teto=teto or S.teto

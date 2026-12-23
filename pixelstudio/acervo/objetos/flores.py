@@ -17,6 +17,9 @@ FICHAS=[
  {'id': 'desenho_convite', 'resumo': 'convite de festa pequeno', 'canal': 'livre', 'exemplo': {'chama': []}, 'codigo': 'convite'},
  {'id': 'desenho_celular', 'resumo': 'celular de frente, tocando', 'canal': 'livre', 'exemplo': {'chama': []}, 'codigo': 'celular'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'desenho_em': {'kw': {'x': 0, 'y': 0, 'z': 3}, 'funcao': {'fz': 'ramalhete_rosa'}},
+}
 
 def hx(*h): return np.array([[int(x[i:i+2],16) for i in (1,3,5)] for x in h],np.float32)/255
 R_={'rosa':hx('#33122A','#66203F','#A02F4C','#DA4A61','#EA7580','#F6A9A2'),'creme':hx('#6A5548','#A58A6C','#CDB48C','#E8D7AE','#F7EDCF','#FFFAE8'),
@@ -204,6 +207,7 @@ def _fita(e,L,cor,sem=0,larg=.06):
     k=m&(F.Y>L*e-w*1.6)&(np.abs(F.X-x)<(F.Y-(L*e-w*1.6))*.7); F.m&=~k; return F.i,F.m,(c,0)
 def fita(S,x,y,z,L,cor,sem=0,larg=.06):
     e=moveis._escala(S,x,y,z); f=lambda k:_fita(e*k,L,cor,sem,larg); i,m,a=f(1.); S.recorte(i,m,x,y,z,a,sombra=False,refaz=f)
+def ramalhete_rosa(e): return ramalhete(e,'rosa','rosa')
 def desenho_em(S,fz,x,y,z,sombra=False):
     """Recorte feito por fz(escala em px por metro) -> (img, m, ancora)."""
     e=moveis._escala(S,x,y,z); i,m,a=fz(e); S.recorte(i,m,x,y,z,a,sombra=sombra,refaz=lambda k:fz(e*k))

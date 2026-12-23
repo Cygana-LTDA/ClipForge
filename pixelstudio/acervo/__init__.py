@@ -6,6 +6,14 @@ import estudio      # abre motor/ e gente/, de onde quer que o acervo seja chama
 TIPOS={'personagem':'personagens','lugar':'lugares','objeto':'objetos','acao':'acoes','efeito':'efeitos'}      # tipo do item -> pasta
 _A=os.path.dirname(os.path.abspath(__file__))
 def arquivos(pasta): return sorted(f[:-3] for f in os.listdir(os.path.join(_A,pasta)) if f.endswith('.py') and f!='__init__.py')
+def _escrito(a,nome):
+    """O valor de NOME={...} ou [...] num arquivo, lido como texto, sem importar nada."""
+    with open(os.path.join(os.path.dirname(_A),*a.split('/')),encoding='utf-8') as f: return [ast.literal_eval(x.value) for x in ast.parse(f.read()).body if isinstance(x,ast.Assign) and getattr(x.targets[0],'id','')==nome]
+def exemplos():
+    """{(tipo, id): exemplo}: uma chamada que funciona para cada item. Vem de EXEMPLOS={id: {...}}, ao lado de FICHAS, ou do `exemplo` da ficha:
+    args e kw = o que a função recebe depois de S; funcao={parâmetro: nome} = função do próprio arquivo; camera, sala (o cômodo em volta; [] = nenhum) e lugar = só para a imagem do item."""
+    E={(t,i):e for t,p in TIPOS.items() for n in arquivos(p) for x in _escrito(f'acervo/{p}/{n}.py','EXEMPLOS') for i,e in x.items()}
+    return {**{(d['tipo'],d['id']):d['exemplo'] for d in fichas() if 'exemplo' in d},**E}
 def fichas():
     """Todas as fichas, por tipo e arquivo. FICHAS é lida como texto, sem importar nada: por isso ela só pode ter valores escritos por extenso."""
     R=[]

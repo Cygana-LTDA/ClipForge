@@ -19,6 +19,10 @@ FICHAS=[
  {'id': 'palete', 'resumo': 'palete com caixas', 'canal': 'livre'},
  {'id': 'exterior', 'resumo': 'chão, rua e céu para uma cena ao ar livre', 'canal': 'livre', 'exemplo': {'args': []}},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'poca': {'args': [0, 3]}, 'poste': {'args': [0, 3]}, 'arvore': {'args': [0, 3]}, 'banco_praca': {'args': [0, 3]}, 'caixa_dagua': {'args': [0, 3]},
+ 'antena': {'args': [0, 3]}, 'palete': {'args': [0, 3]},
+}
 
 def poca(S,x,z,rx=.7,rz=.4,semente=1):
     """Poça que espelha as peças, o céu e os personagens."""

@@ -12,6 +12,9 @@ FICHAS=[
  {'id': 'ponto_wifi', 'resumo': 'ponto de Wi-Fi preso no alto, com luz', 'canal': 'livre', 'cores': 'galpao.cores', 'exemplo': {'args': [0, 3, 1.4, 'ap']}},
  {'id': 'cacto', 'resumo': 'cacto de faroeste em vaso', 'canal': 'livre', 'cores': 'galpao.cores'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'empilhadeira': {'args': [0, 3]}, 'palete_filme': {'args': [0, 3]}, 'placa_balde': {'args': [0, 3]}, 'cacto': {'args': [0, 3]},
+}
 
 def cores():
     rampa('cimento','#1B1A24','#312F39','#4A4850','#66625F','#877E72','#E2C08A')      # o nível de cima é o sol cor de areia

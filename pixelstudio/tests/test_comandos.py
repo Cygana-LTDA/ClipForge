@@ -69,6 +69,21 @@ def test_acervo_objetos():
         assert tem==_moveis(m),a
     for d in acervo.itens():
         if d['tipo']=='objeto' and not d['id'].startswith('mao_'): assert callable(getattr(acervo.modulo(d),acervo.codigo(d))),d
+def test_todo_movel_tem_exemplo_que_serve(capsys):
+    """O exemplo de cada móvel cabe na função dele, e todo item tem imagem e chamada para copiar."""
+    E=pacote.exemplos(); ids={(d['tipo'],d['id']) for d in acervo.itens()}; soltos=[k for t,p in pacote.TIPOS.items() for n in pacote.arquivos(p) for x in pacote._escrito(f'acervo/{p}/{n}.py','EXEMPLOS') for k in [(t,i) for i in x]]
+    assert set(soltos)<=ids and len(soltos)==len(set(soltos)); pacote.todas()
+    for d in acervo.itens():
+        assert acervo.chamada(d),d
+        if d['tipo']!='objeto' or d['id'].startswith(('mao_','desenho_')) and d['id']!='desenho_em': continue
+        assert (d['tipo'],d['id']) in E,f"{d['id']}: falta o exemplo em EXEMPLOS, ao lado de FICHAS"
+        a,k,e=acervo._args(d); inspect.signature(getattr(acervo.modulo(d),acervo.codigo(d))).bind(None,*([None] if e.get('folha') else []),*a,**k)
+    assert acervo.main(['exemplo','notebook','quadro'])==0; s=capsys.readouterr().out; assert 'notebook(S, x=0, z=3)' in s and "quadro(S, x=0, y=1.4, z=4.98, texto='AVISO')" in s
+    assert acervo.main(['exemplo','notbook'])==1 and 'Parecidos: notebook' in capsys.readouterr().out
+def test_cela_do_que_vai_na_mao_so_tem_o_objeto():
+    import gente; f=gente.go.na_mao; d={x['id']:x for x in acervo.itens()}; I=acervo.desenho(d['mao_chave_fenda'],96,90); m=(I!=acervo.CELA).any(-1); l,c=np.where(m)
+    assert l.max()-l.min()>60 and c.max()-c.min()<30      # a chave inteira, em pé: com a pessoa junto, a cela enchia
+    pele=gente.desenha('zelador','frente','em_pe',0.); assert gente.go.na_mao is f and pele['m'].any()
 def test_acervo_efeitos():
     import efeitos,cartelas; pacote.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
     assert E==set(efeitos.EFEITOS); assert _ids('efeito',pref='transicao_')==set(efeitos.TRANSICOES); assert _ids('efeito',pref='moldura_')==set(efeitos.MOLDURAS)
@@ -147,6 +162,17 @@ def test_mixar(pronto):
     assert forca(x,400,1.2,2.3)>20*forca(x,400,.1,.9) and forca(x,700,5.2,5.9)>20*forca(x,700,3,4.8) and forca(x,2000,7.5,7.7)>20*forca(x,2000,6.5,7.3)
     livre,baixa,some=[forca(x,150,*q) for q in ((3.1,3.3),(1.3,2.3),(3.8,4.2))]; assert 3<livre/baixa<5.5 and some<livre*.03      # 12 dB embaixo da voz
     assert [a.name for a in d.glob('*.parcial*')]==[]
+def test_mixar_ajusta_uma_fala_e_nao_mexe_no_sussurro(pronto):
+    d=pronto; T=json.loads((d/'t.json').read_text()); f=T['falas']; f[0].update(ini=.5,dur=1.); f[1]['ini']=2.; f.append(dict(f[1],id='c-f03',ini=4.)); f.append(dict(f[1],id='c-f04',ini=6.)); T['falas']=f; (d/'t.json').write_text(json.dumps(T))
+    for i,(hz,a) in enumerate(((400,.3),(700,.3),(900,.03),(1100,.15)),1): grava(d/'a'/f'c-f0{i}.wav',tom(1.,hz,a))      # a 3 é o sussurro, 20 dB abaixo
+    def mede(nome,*L):
+        (d/'l.json').write_text(json.dumps(L)); r=voz.mixar(str(d/'v.mp4'),str(d/'t.json'),str(d/'a'),str(d/nome),efeitos=str(d/'l.json')); x=voz.le_som(str(d/nome),2); return r,[20*np.log10(forca(x,hz,t+.2,t+.8)) for hz,t in ((400,.5),(700,2.),(900,4.),(1100,6.))]
+    r,a=mede('a.mp4'); assert abs(a[0]-a[2]-20)<1 and abs(a[0]-a[3]-6)<1      # sai como foi gravado
+    s=[x for x in r if 'c-f03' in x]; assert len(s)==1 and 'sussurro' in s[0] and '{"fala": "c-f03", "volume_db": ' in s[0]
+    r,b=mede('b.mp4',dict(fala='c-f04',volume_db=6)); assert abs(b[0]-b[3])<1 and abs(b[0]-b[2]-20)<1 and abs(b[0]-b[1])<1      # só a fala pedida sobe
+    for ruim in (dict(fala='c-f09',volume_db=1),dict(fala='c-f01'),dict(fala='c-f01',volume_db='alto'),dict(fala='c-f01',volume_db=1,em=2)):
+        with pytest.raises(voz.Erro,match='fala'): mede('c.mp4',ruim)
+    with pytest.raises(voz.Erro,match='dois ajustes'): mede('c.mp4',dict(fala='c-f01',volume_db=1),dict(fala='c-f01',volume_db=2))
 def test_mixar_recusa(pronto,capsys):
     d=pronto; base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]; s=d/'s.mp4'; s.write_bytes(b'meu'); assert voz.main(base+[str(s)])==2 and s.read_bytes()==b'meu'
     (d/'l.json').write_text('[{"arquivo":"../sumiu.wav","em":1}]'); assert voz.main(base+[str(d/'n.mp4'),'--efeitos',str(d/'l.json')])==2

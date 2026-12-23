@@ -27,7 +27,8 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | Comando | `comandos/`, com o nome no quadro acima |
 
 Cada arquivo do acervo traz a lista `FICHAS` ao lado dos desenhos: `{'id','resumo','canal'}` e, se preciso, `vistas`, `codigo`, `cores` e `exemplo`. O tipo sai da
-pasta. Ela é lida como texto, então só aceita valores escritos por extenso. Não há índice para editar: o arquivo novo aparece sozinho em
+pasta. Móvel também precisa de um exemplo em `EXEMPLOS={'id': {'args': [0, 3], 'kw': {...}}}`, logo abaixo: é a chamada que `acervo.py exemplo ID` mostra e que a folha
+desenha. As duas são lidas como texto, então só aceitam valores escritos por extenso. Não há índice para editar: o arquivo novo aparece sozinho em
 `comandos/acervo.py listar`, e dois agentes criam ao mesmo tempo sem mexer no mesmo arquivo de desenho. Depois de criar:
 `python pixelstudio/tests/test_comandos.py grava` (na raiz) põe as fichas novas em `tests/fichas.json`, uma linha cada, e recusa mudar as antigas.
 
@@ -38,13 +39,15 @@ pasta. Ela é lida como texto, então só aceita valores escritos por extenso. N
 
 O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
 o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/acervo.py` mostra o que já existe para reusar e `comandos/voz.py` mede e mistura as vozes.
+`comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
+Na mistura, `{"fala": "x-f03", "volume_db": 4}` na lista de efeitos ajusta uma gravação só; nada é igualado sozinho, para não achatar sussurro.
 
 ## Comandos
 
 Rode com o Python do `.venv` da raiz e `-X utf8`, na pasta do vídeo:
 
 ```bash
-python video.py planos                   # onde cada plano começa e as falas dele; avisos que não dependem de desenho
+python video.py planos                   # onde cada plano começa e as falas dele; avisos que não dependem de desenho; recusa nome errado
 python video.py quadros                  # um quadro por plano, para aprovar antes de animar
 python video.py folha 3 8 n=24           # folha de 3 s a 8 s; passo=1 mostra todos os desenhos; zoom=2
 python video.py quadro 4.2               # um desenho grande
@@ -53,6 +56,7 @@ python video.py confere                  # avisos
 python video.py final                    # mp4 1080×1920; também grava <nome>-tempos.json para a voz
 ```
 
+- `planos` termina em erro se houver nome que não existe em efeito, transição, moldura, câmera, curva ou `estado` (também parâmetro e chave), e diz o parecido: `'poera' não existe. Quis dizer 'poeira'?`. Rode-o antes de desenhar.
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
 - Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária).
@@ -72,7 +76,7 @@ O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser se
 - `Efeito(..., rosto_ok=True)`: é para tapar o rosto;
 - `Plano(..., letra_ok=True)`: a placa é só cenário, ninguém precisa ler.
 
-Ele não vê feiura, ritmo nem efeito próprio sobre rosto: olhe as folhas.
+Ele não vê feiura nem ritmo: olhe as folhas.
 
 ## O arquivo do vídeo
 

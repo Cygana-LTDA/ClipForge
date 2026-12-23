@@ -93,7 +93,7 @@ def _codigo():
     """O que todo vídeo usa: estudio.py, motor/ e gente/ inteiros e as salas aprovadas, que só são importadas na hora de desenhar."""
     global _COD
     if _COD is None:
-        h=hashlib.sha1(); F=[os.path.join(A,'estudio.py')]+[os.path.join(d,f) for p in ('motor','gente') for d,_,L in os.walk(os.path.join(A,p)) for f in L if f.endswith('.py') and f!='render_.py']
+        h=hashlib.sha1(); F=[os.path.join(A,'estudio.py')]+[os.path.join(d,f) for p in ('motor','gente') for d,_,L in os.walk(os.path.join(A,p)) for f in L if f.endswith('.py') and f not in ('render_.py','nomes.py')]
         d=os.path.join(A,'acervo','lugares'); F+=[os.path.join(d,f) for f in os.listdir(d) if f.startswith('sala_') and f.endswith('.py')]
         for f in sorted(F): h.update(os.path.relpath(f,A).replace(os.sep,'/').encode()+b'\0'); h.update(open(f,'rb').read())
         _COD=h.digest()
@@ -335,8 +335,8 @@ def desliza(v,p):
 def confere(v,procs=2):
     """Acusa o que costuma dar errado e devolve a lista. O que é de propósito se cala com Plano(corte_ok=True), Plano(parado_ok=True), Ator(entra_em_cena=True),
     Ator(desliza_ok=True), Efeito(rosto_ok=True) e Plano(letra_ok=True)."""
-    v.monta(); print(f'duração total: {v.dur:.1f}s em {len(v.planos)} planos'); av=revisa(v); [print('- '+a) for a in av]; sys.stdout.flush()
-    chaves(v); v.anota=True
+    v.monta(); print(f'duração total: {v.dur:.1f}s em {len(v.planos)} planos'); chaves(v)      # antes de montar qualquer sala, senão a chave do cache sai outra
+    import nomes; av=revisa(v)+nomes.erros(v); [print('- '+a) for a in av]; sys.stdout.flush(); v.anota=True
     try:
         for p in v.planos:
             T={.05,p.dur/2,p.dur-.05}; achou={}; letra={}
@@ -370,5 +370,7 @@ def main(v,argv=None):
     elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=3,trancar=False,**t)
     elif c=='final': mp4(v,_livre(op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4')),procs=procs)
     elif c=='confere': confere(v,procs)
-    elif c=='planos': v.monta(); [print(f'p{p.i+1:<2} {p.ini:6.2f} +{p.dur:5.2f}  {p.sala or "-":<14} {",".join(p.falas)}') for p in v.planos]; print(f'total {v.dur:.2f}s'); [print('- '+x) for x in revisa(v)]
+    elif c=='planos':
+        import nomes; v.monta(); [print(f'p{p.i+1:<2} {p.ini:6.2f} +{p.dur:5.2f}  {p.sala or "-":<14} {",".join(p.falas)}') for p in v.planos]; print(f'total {v.dur:.2f}s'); [print('- '+x) for x in revisa(v)]; E=nomes.erros(v); [print('ERRO '+x) for x in E]
+        if E: sys.exit(f'{len(E)} erro{"s" if len(E)>1 else ""} de nome: corrija antes de desenhar')
     else: print(__doc__)

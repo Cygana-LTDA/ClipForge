@@ -15,6 +15,10 @@ FICHAS=[
  {'id': 'planta', 'resumo': 'planta de folhas compridas em vaso', 'canal': 'livre'},
  {'id': 'caneca', 'resumo': 'caneca', 'canal': 'livre', 'exemplo': {'args': [0, 0, 3]}},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'cadeira': {'args': [0, 3]}, 'estante': {'args': [0, 3]}, 'vaso': {'args': [0, 3]}, 'planta': {'args': [0, 3]},
+ 'janela_esq': {'args': [[2.2, 0.9, 3.8, 2.3]], 'sala': {'esq': -1.6, 'dir': 4, 'vaos_esq': [[2.2, 0.9, 3.8, 2.3]]}, 'camera': {'x': 0.6, 'z': 1.2, 'giro': -50}},
+}
 
 def mesa(S,x,z,w,d,h=.75,mat='preto',filete='vermelho',pe='preto',esp=.055,giro=0,tex=None,brilho=.45,tom=-.16):
     """Mesa reta: tampo com filete de cor na borda e dois pés de painel."""

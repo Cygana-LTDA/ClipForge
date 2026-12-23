@@ -7,6 +7,9 @@ FICHAS=[
  {'id': 'vaso_redondo', 'resumo': 'vaso bojudo vazio', 'canal': 'livre'},
  {'id': 'planta_redonda', 'resumo': 'planta de folhas redondas em vaso', 'canal': 'livre'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'vaso_redondo': {'args': [0, 3]}, 'planta_redonda': {'args': [0, 3]},
+}
 
 def torno(S,x,y,z,perfil,mat,tom=0.,tex=None,sombra=True):
     """Peça de torno: perfil = [(altura, raio), ...] de baixo para cima."""

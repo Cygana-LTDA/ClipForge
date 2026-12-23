@@ -159,3 +159,43 @@ def test_poeira_cheia_tem_mais_bolas_e_nao_maiores(monkeypatch):
     normal, forte, cheia = bolas(), bolas(forca=2.0), bolas(forca=2.0, cheia=True)
     assert len(normal) == len(forte) == 8 and len(cheia) > 2 * len(normal)
     assert max(forte) > 1.8 * max(normal) and max(cheia) < 1.25 * max(normal)
+
+
+# nomes errados ---------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("k, espera", [
+    (dict(efeitos=[Efeito("poera")]), "'poera' não existe. Quis dizer 'poeira'?"),
+    (dict(efeitos=[Efeito("poeira", força=2)]), "não tem o parâmetro 'força'. Quis dizer 'forca'?"),
+    (dict(efeitos=[Efeito("raio_ceu", forca=1)]), "não tem o parâmetro 'forca'"),      # o ** do acervo só engole o que o motor passa
+    (dict(efeitos=[Efeito("exclama", "zelado_r")]), "que não está no plano. Quis dizer 'zelador'?"),
+    (dict(estado={"notbook": dict(tela="erro")}), "não existe nesta sala. Quis dizer 'notebook'?"),
+    (dict(estado={"notebook": dict(tla="erro")}), "não usa 'tla'. Quis dizer 'tela'?"),
+    (dict(estado={"notebook": 1}), "recebe um dict"),
+    (dict(estado={"notebook": dict(x=[(0, 0), (1, 1, "suvae")])}), "curva 'suvae'. Quis dizer 'suave'?"),
+    (dict(camera=dict(zoom=2)), "a câmera não tem 'zoom'"),
+    (dict(moldura="lembrança"), "Quis dizer 'lembranca'?"),
+    (dict(entra=("íris", 0.5)), "Quis dizer 'iris'?"),
+    (dict(entra=("iris", 0.5, dict(centro=(9, 9)))), "não tem o parâmetro 'centro'"),
+])
+def test_planos_recusa_nome_errado_e_diz_o_certo(tmp_path, capsys, k, espera):
+    import acervo.efeitos.extras  # noqa: F401  raio_ceu
+
+    v = video(tmp_path, Plano("pixel", dur=1.0, atores=Ator("zelador", pos=(0, 3.6))), Plano("pixel", dur=1.0, atores=Ator("zelador", pos=(0, 3.6)), **k))
+    with pytest.raises(SystemExit, match="erro"):
+        render_.main(v, ["planos"])
+    s = capsys.readouterr().out
+    assert "ERRO plano 2: " in s and espera in s and "total 2.00s" in s
+
+
+def test_planos_aceita_o_que_existe_e_a_funcao_do_video(tmp_path, monkeypatch, capsys):
+    monkeypatch.setitem(efeitos.EFEITOS, "livre_t", lambda img, t, d, pt, info, **k: img)
+    monkeypatch.setitem(efeitos.EFEITOS, "certo_t", lambda img, t, d, pt, info, cor="#FFFFFF": img)
+    q = Plano("pixel", atores=Ator("zelador"), efeitos=[Efeito("certo_t", core=1)])
+    a = Ator("zelador", pos=(0, 3.6))
+    ok = Plano("pixel", dur=1.0, atores=a, efeitos=[Efeito("livre_t", qualquer=1), Efeito("certo_t", cor="#000000"), Efeito("poeira", forca=[(0, 1), (1, 2, "sai")], cheia=True)], entra=("iris", 0.5, dict(em=(90, 90))),
+               estado={"porta": [(0, 0), (0.6, 1)], "notebook": dict(tela="erro", v=0.5, x=lambda t: t), "luz": 0.4, "sol": 0}, camera=dict(mira="zelador", na_tela=(90, 100), treme=1, x=[(0, 0), (-0.1, 0.2)]))
+    render_.main(video(tmp_path, ok), ["planos"])
+    assert "ERRO" not in capsys.readouterr().out
+    import nomes
+
+    r = nomes.erros(video(tmp_path, Plano(dur=1.0, quadros=[q])))
+    assert len(r) == 1 and "'core'" in r[0] and "'cor'" in r[0]      # também dentro da tela dividida

@@ -15,6 +15,9 @@ FICHAS=[
  {'id': 'quadro', 'resumo': 'quadro, cartaz ou lousa, com texto ou desenho', 'canal': 'livre', 'exemplo': {'args': [0, 1.4, 4.98], 'kw': {'texto': 'AVISO'}}},
  {'id': 'placa_marca', 'resumo': 'placa com o logotipo de uma das cinco marcas', 'canal': ['lotus', 'pixel', 'atomx', 'shiva', 'irisac'], 'exemplo': {'args': [0, 1.6, 4.98, 'lotus']}},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'papeis': {'args': [0, 3]}, 'caixa_papelao': {'args': [0, 3]}, 'bebedouro': {'args': [0, 3]}, 'lixeira': {'args': [0, 3]}, 'extintor': {'args': [0, 3]},
+}
 
 def papeis(S,x,z,y=.74,giro=8,n=3):
     with S.em(x,z,y):

@@ -3,8 +3,11 @@
   python comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json]
 medir grava uma versão nova das falas (<nome>.falas-v2.json, -v3...), com dur_s e, se houver <id>.palavras.json ([[ini, fim], ...] em segundos do áudio), as
 palavras. O vídeo passa a usá-la: rode `video.py final` de novo antes de mixar. mixar usa o arquivo de tempos que o final grava ao lado do mp4.
-lista.json: [{"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"arquivo": "passo.wav", "plano": 4, "em": 0.3}, {"trilha_some": [20.1, 21.4]}]
-  arquivo é relativo à própria lista; com plano, em conta do começo do plano; trilha_some cala a música naquele trecho.
+lista.json: [{"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"arquivo": "passo.wav", "plano": 4, "em": 0.3}, {"trilha_some": [20.1, 21.4]},
+  {"fala": "x-f03", "volume_db": 4}]
+  arquivo é relativo à própria lista; com plano, em conta do começo do plano; trilha_some cala a música naquele trecho;
+  fala sobe ou desce só aquela gravação. Nada é igualado sozinho: uma fala bem mais alta ou mais baixa que as outras vira aviso, com a linha pronta, e quem decide é quem ouve,
+  porque sussurro e grito são assim de propósito.
 Nada é sobrescrito."""
 import os,sys,re,json,argparse,subprocess,tempfile,math
 import numpy as np
@@ -132,20 +135,31 @@ def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None):
     if abs(dv-T['dur'])>.15: raise Erro(f'o vídeo tem {_s(dv)} s e os tempos são de um de {_s(T["dur"])} s; use o arquivo gravado junto com este mp4')
     falta=[f['id'] for f in T['falas'] if not _voz(audios,f['id'])]
     if falta: raise Erro('falta o áudio de: '+', '.join(falta))
+    E=_json(efeitos) if efeitos else []; ganho={}; niveis={}
+    if not isinstance(E,list): raise Erro(f'{efeitos}: precisa ser uma lista')
+    for e in [e for e in E if isinstance(e,dict) and 'fala' in e]:
+        if set(e)!={'fala','volume_db'} or not isinstance(e['fala'],str) or not _num(e['volume_db']): raise Erro(f'ajuste de fala que não entendi: {json.dumps(e,ensure_ascii=False)}; use {{"fala": id, "volume_db": número}}')
+        if e['fala'] not in {f['id'] for f in T['falas']}: raise Erro(f'o ajuste é da fala {e["fala"]!r}, que não está no vídeo; há {", ".join(f["id"] for f in T["falas"])}')
+        if e['fala'] in ganho: raise Erro(f'há dois ajustes para a fala {e["fala"]!r}')
+        ganho[e['fala']]=e['volume_db']
     som=np.zeros((N,2),np.float32); fala=np.zeros(N//(TAXA//100)+1,bool); F=sorted(T['falas'],key=lambda f:f['ini'])
     def poe(x,ini):
         a=int(round(ini*TAXA)); x=x[:max(0,N-a)]; som[a:a+len(x)]+=x; return len(x)
     for i,f in enumerate(F):
         x=le_som(_voz(audios,f['id'])); u=util(x)
         if u is None: raise Erro(f'{f["id"]}: o áudio está em silêncio')
-        x=x[u[0]:u[1]].copy(); k=min(240,len(x)//2); r=np.linspace(0,1,k)[:,None]; x[:k]*=r; x[len(x)-k:]*=r[::-1]; d=len(x)/TAXA      # 5 ms nas pontas: sem estalo
+        x=x[u[0]:u[1]].copy(); k=min(240,len(x)//2); r=np.linspace(0,1,k)[:,None]; x[:k]*=r; x[len(x)-k:]*=r[::-1]; d=len(x)/TAXA; x*=_db(ganho.get(f['id'],0)); niveis[f['id']]=_rms(x)      # 5 ms nas pontas: sem estalo
         if abs(d-f['dur'])>.08: avisos.append(f'{f["id"]} dura {_s(d)} s e o vídeo foi feito com {_s(f["dur"])} s: rode medir e final de novo, ou a boca e a legenda ficam fora do tempo')
         if f['ini']+d>dv+.02: avisos.append(f'{f["id"]} passa do fim do vídeo e foi cortada')
         if i+1<len(F) and f['ini']+d>F[i+1]['ini']+.05: avisos.append(f'{f["id"]} entra por cima de {F[i+1]["id"]}')
         poe(np.repeat(x,2,1),f['ini']); fala[int(f['ini']*100):int((f['ini']+d)*100)+1]=True
-    voz=_rms(som); E=_json(efeitos) if efeitos else []; cala=np.zeros(len(fala),bool); P={p.get('plano'):p for p in T.get('planos',[]) if isinstance(p,dict)}
-    if not isinstance(E,list): raise Erro(f'{efeitos}: precisa ser uma lista')
+    meio=float(np.median(list(niveis.values()))) if len(niveis)>2 else 0.
+    for i,q in niveis.items() if meio else ():
+        d=20*math.log10(q/meio)
+        if abs(d)>6: avisos.append(f'{i} está {abs(d):.0f} dB mais {"alta" if d>0 else "baixa"} que o meio das falas; se não é {"grito" if d>0 else "sussurro"}, ponha na lista {{"fala": "{i}", "volume_db": {round(ganho.get(i,0)-d)}}}')
+    voz=_rms(som); cala=np.zeros(len(fala),bool); P={p.get('plano'):p for p in T.get('planos',[]) if isinstance(p,dict)}
     for e in E:
+        if isinstance(e,dict) and 'fala' in e: continue
         if isinstance(e,dict) and set(e)=={'trilha_some'} and isinstance(e['trilha_some'],list) and len(e['trilha_some'])==2 and all(map(_num,e['trilha_some'])) and 0<=e['trilha_some'][0]<e['trilha_some'][1]: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True; continue
         if not isinstance(e,dict) or set(e)-{'arquivo','em','volume_db','plano'} or not isinstance(e.get('arquivo'),str) or not _num(e.get('em')) or not _num(e.get('volume_db',0)) or ('plano' in e and e['plano'] not in P): raise Erro(f'efeito que não entendi: {json.dumps(e,ensure_ascii=False)}')
         em=e['em']+(P[e['plano']]['ini'] if 'plano' in e else 0.); a=os.path.join(os.path.dirname(os.path.abspath(efeitos)),e['arquivo'])

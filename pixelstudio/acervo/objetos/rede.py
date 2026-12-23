@@ -14,6 +14,10 @@ FICHAS=[
  {'id': 'wifi_teto', 'resumo': 'ponto de Wi-Fi redondo no teto', 'canal': 'livre', 'exemplo': {'kw': {'teto': 2.4}}},
  {'id': 'cone', 'resumo': 'cone de obra', 'canal': 'livre'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'rack': {'args': [0, 3]}, 'bobina': {'args': [0, 3]}, 'escada': {'args': [0, 3]}, 'caixa_ferramentas': {'args': [0, 3]}, 'multimetro': {'args': [0, 3]},
+ 'frasco': {'args': [0, 3]}, 'roteador': {'args': [0, 3]}, 'cone': {'args': [0, 3]},
+}
 
 def cabo(S,pts,larg=.03,mat='preto',nivel=None,tex=None,sombra=False):
     """Cabo por uma linha quebrada de pontos (x, y, z). nivel fixa a cor; larg em metros no meio do caminho.

@@ -27,6 +27,7 @@ FICHAS=[
  {'id': 'moldura_faixa', 'resumo': 'só a faixa dos olhos aparece', 'canal': 'livre', 'codigo': 'faixa'},
  {'id': 'moldura_faixa_fecha', 'resumo': 'as faixas se fecham até sobrar os olhos', 'canal': 'livre', 'codigo': 'faixa_fecha'},
 ]
+EXEMPLOS={'raio_ceu': {'kw': {'v': 1.0}, 'lugar': 'terraco'}}
 def _mascara_de(quem,info):
     """Pixels visíveis de um ator ou close, já com o que está na frente descontado."""
     m=np.zeros((H,W),bool)

@@ -2,6 +2,7 @@
   python comandos/acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
   python comandos/acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
   python comandos/acervo.py json saida.json
+  python comandos/acervo.py exemplo ID...            uma chamada que funciona, com o nome de cada argumento, para copiar
 T: personagem, lugar, objeto, acao, efeito. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
 A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio.
 O json é a lista inteira num arquivo só, para outro programa ler; também não sobrescreve."""
@@ -9,12 +10,16 @@ import os,sys,json,argparse,importlib,unicodedata,textwrap
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
 import numpy as np, estudio
-from acervo import TIPOS,fichas
+from acervo import TIPOS,fichas,exemplos
 FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
 
 _I=[]
 def itens():
     _I or _I.extend(fichas()); return _I
+_E={}
+def exemplo(d):
+    """O exemplo do item (args, kw, funcao...), de EXEMPLOS ou da ficha; {} se não houver."""
+    _E or _E.update(exemplos()); return _E.get((d['tipo'],d['id']),{})
 def donos(d): return d['canal'] if isinstance(d['canal'],list) else [d['canal']]
 def _liso(s): return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if not unicodedata.combining(c))
 def filtra(tipo=None,canal=None,busca=None):
@@ -47,18 +52,18 @@ class Cenario:
         s.salas.rampa('nev','#2E3346','#454C61','#5B6478','#727B8E','#8C95A4','#AAB1BA'); S=Sala(cx=90,horiz=130); S.amb,S.forca=.33,.42; return S
     def fundo(s,S): S.comodo(esq=-4,dir=4,fundo=5,teto=5,mat='nev',mat_piso='nev',mat_teto='nev')
 def _args(d):
-    e=d.get('exemplo',{}); return e.get('args',[0,3]),e.get('kw',{}),e
+    e=exemplo(d); return e.get('args',[] if e.get('funcao') else [0,3]),{**e.get('kw',{}),**{k:getattr(modulo(d),n) for k,n in e.get('funcao',{}).items()}},e
 def _tupla(x): return tuple(_tupla(a) for a in x) if isinstance(x,list) else x
 def _objeto(d,larg,alt,C=[]):
     """O móvel sozinho: mede o tamanho dele na tela, duas vezes, e aproxima a câmera até caber na cela."""
     import inspect
     a,k,e=_args(d); C or C.append(Cenario()); f=getattr(modulo(d),codigo(d))
-    if e.get('sem_imagem'): return None
     G=inspect.signature(f); y=G.parameters.get('y'); dado=G.bind_partial(None,*(a if not e.get('folha') else [None,*a]),**k).arguments
     if y is not None and 'y' not in dado and isinstance(y.default,float) and 0<y.default<1.2: k={**k,'y':0.}      # o que vive em cima da mesa aparece no chão
     def monta(sala=False,peca=True):
         S=C[0].nova(d); S.teto=S.fundo=5.
-        if sala: C[0].fundo(S)
+        if sala and e.get('sala')!=[]: S.comodo(**{**dict(esq=-4,dir=4,fundo=5,teto=5,mat='nev',mat_piso='nev',mat_teto='nev'),**{a:_tupla(b) for a,b in (e.get('sala') or {}).items()}})
+        elif e.get('sala'): S.esq,S.dir=e['sala']['esq'],e['sala']['dir']
         if peca: f(S,*([_exemplo_folha()] if e.get('folha') else []),*_tupla(a),**k)
         S.guarda_paleta(); return S
     c=e.get('camera',{}); S=monta(); cam=S.cam0.com(**{**c,**({'hz':160} if 'y' in c else {})})
@@ -81,31 +86,39 @@ def _pessoa(d,larg,alt,**k): import gente; r=gente.desenha(codigo(d),**k); retur
 def _acao(d,larg,alt):
     import gente; n=codigo(d); modulo(d); a=gente.ACOES[n]; t=(a.get('dur') or 1.)*(.45 if a.get('repete') else .8); r=gente.desenha('florista',(d.get('vistas') or ['frente'])[0],n,t); return _solto(r['img'],r['m'],larg,alt)
 def _na_mao(d,larg,alt):
-    """O objeto na mão, de perto."""
-    import gente; r=gente.desenha('zelador','frente','segurar',.3,objeto=codigo(d),escala=1.6); M=list((r.get('maos') or {}).values()); x,y=(np.mean([p[0] for p in M]),np.mean([p[1] for p in M])) if M else (r['m'].shape[1]/2,r['m'].shape[0]/2)
-    o=np.zeros((alt,larg,3),np.float32)+CELA; h,w=r['m'].shape; Y,X=np.mgrid[0:alt,0:larg]; Y=Y+int(y)-alt//2-6; X=X+int(x)-larg//2; k=(Y>=0)&(Y<h)&(X>=0)&(X<w); k[k]=r['m'][Y[k],X[k]]; o[k]=r['img'][Y[k],X[k]]; return o
+    """Só o objeto, do tamanho da cela: a pessoa é desenhada para dar a pose, e o objeto vai para uma folha à parte."""
+    import gente; go=gente.go; T=[]; antes={n:getattr(go,n) for n in ('na_mao','nas_duas','escada_ombro')}
+    def so(f):
+        def g(t,*a,**k): T or T.append(type(t)(t.E)); f(T[0],*a,**k)
+        return g
+    def desenha(E): T.clear(); gente._desenha('zelador','frente','segurar',.3,0,(0,0),False,'neutro',codigo(d),E,False,{}); l,c=np.where(T[0].m); return l.min(),l.max()+1,c.min(),c.max()+1
+    try:
+        for n,f in antes.items(): setattr(go,n,so(f))
+        a,b,c,e=desenha(1.); E=min((alt-14)/(b-a),(larg-14)/(e-c),6.); desenha(E)
+    finally: [setattr(go,n,f) for n,f in antes.items()]
+    return _solto(T[0].img,T[0].m,larg,alt)
 def _chama(d,larg,alt):
-    f=getattr(modulo(d),codigo(d)); r=f(*_tupla(d['exemplo'].get('chama',[])))
+    f=getattr(modulo(d),codigo(d)); r=f(*_tupla(exemplo(d).get('chama',[])))
     if callable(r): r=r(3.)
     if isinstance(r,tuple): return _solto(r[0],r[1],larg,alt)
     return _reduz(r,larg-2,alt-2)
 def _lugar(d,larg,alt):
     import salas
     if '/sala_' not in d['arquivo']: modulo(d)      # as cinco aprovadas entram pelo nome (motor/salas_.py)
-    e=d.get('exemplo',{}); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
+    e=exemplo(d); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
 _V=[]
 def _filme():
     """Um plano neutro, de um ator, para mostrar os efeitos do jeito que o vídeo os desenha."""
     _V or _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A)); return _V[0]
 def _efeito(d,larg,alt):
     import efeitos,salas
-    e=d.get('exemplo',{}); n=codigo(d); 
-    if e.get('sem_imagem'): return None
+    e=exemplo(d); n=codigo(d)
     if d['id'].startswith('cartela_'): return _chama(d,larg,alt)
     modulo(d)
     if '_acervo' not in salas.AMBIENTES:
         def monta(): C=Cenario(); S=C.nova(); C.fundo(S); return S
         salas.AMBIENTES['_acervo']=monta
+    if e.get('lugar'): import acervo; acervo.todas('lugares'); return _reduz(_cena(_filme(),estudio.Plano(e['lugar'],dur=1.5,legenda=False,camera=e.get('camera'),efeitos=[estudio.Efeito(n,**e.get('kw',{}))])),larg,alt)
     v=_filme(); P=lambda quem,**k:estudio.Plano('_acervo',dur=1.5,atores=[estudio.Ator(quem,pos=(0,3.4),acao='segurar',objeto='lanterna')],camera=dict(z=1.1,y=1.35,hz=138),legenda=False,**k)
     if d['id'].startswith('transicao_'): I=efeitos.TRANSICOES[n](_cena(v,P('florista')),_cena(v,P('padeira'),1.)*np.array([1.,.72,.6],np.float32),.4,np.array([.79,.19,.23],np.float32),5)
     elif d['id'].startswith('moldura_'): I=_cena(v,P('florista',moldura=n))
@@ -176,6 +189,22 @@ def lista(tipo=None,canal=None,busca=None):
             if isinstance(ac,list): x+=' · ações: '+', '.join(ac)
             if d.get('vistas') and tp!='personagem' or d['id']=='gato': x+=' · só de '+', '.join(d['vistas'])
             print(f"  {d['id']:<{n}}  {'/'.join(donos(d)):<7} {d['resumo']} [{d['arquivo']}]{x}")
+def chamada(d):
+    """O texto de um exemplo: o import e a chamada com o nome de cada argumento, porque a ordem deles muda de um móvel para outro."""
+    import inspect
+    n=codigo(d); m=d['arquivo'][:-3].replace('/','.')
+    if d['tipo']=='personagem': return f"Ator({n!r}, pos=(0, 3.6), acao={'sentado' if n=='gato' else 'em_pe'!r})"
+    if d['tipo']=='lugar': return f"from {m[:m.rindex('.')]} import {m.split('.')[-1]}\nv.plano({n!r}, ...)" if '/sala_' not in d['arquivo'] else f"v.plano({n!r}, ...)"
+    if d['tipo']=='acao': return f"Ator('florista', pos=(0, 3.6), acao={n!r}{'' if not d.get('vistas') else ', vista='+repr(d['vistas'][0])})"
+    if d['id'].startswith('mao_'): return f"Ator('zelador', pos=(0, 3.6), acao='segurar', objeto={n!r})"
+    if d['id'].startswith('transicao_'): return f"v.plano(..., entra=({n!r}, .5))"
+    if d['id'].startswith('moldura_'): return f"v.plano(..., moldura={n!r})"
+    a,k,e=_args(d)
+    if 'chama' in e: return f"from {m} import {n}\n{n}({', '.join(map(repr,_tupla(e['chama'])))})"
+    if d['tipo']=='efeito' and not d['id'].startswith('cartela_'): return (f"import {m}\n" if d['arquivo'].endswith('extras.py') else '')+f"Efeito({', '.join([repr(n)]+[f'{x}={y!r}' for x,y in k.items()])})"
+    if e.get('folha'): return f"from {m} import {n}\n{n}(S, imagem, x=0, z=3)"
+    N=list(inspect.signature(getattr(modulo(d),n)).parameters)[1:]; nomes={**dict(zip(N,map(repr,_tupla(a)))),**{x:e['funcao'][x] if x in e.get('funcao',{}) else repr(_tupla(y)) for x,y in k.items()}}
+    return f"from {m} import {', '.join([n,*e.get('funcao',{}).values()])}\n{n}({', '.join(['S']+[f'{x}={y}' for x,y in nomes.items()])})"
 def main(argv=None):
     for f in (sys.stdout,sys.stderr):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento
@@ -186,8 +215,16 @@ def main(argv=None):
         if n=='json': continue
         q.add_argument('--tipo',choices=TIPOS); q.add_argument('--canal',help='dono: mostra os itens dele e os livres; «livre» mostra só os livres'); q.add_argument('--busca',help='palavras no nome, no resumo ou no arquivo')
         if n=='folha': q.add_argument('--zoom',type=int,help='1 a 4; sem ele, escolhe pelo tamanho')
+    q=s.add_parser('exemplo',help='uma chamada que funciona, para copiar',description='uma chamada que funciona, para copiar'); q.add_argument('ids',nargs='+',help='nome do item, como em listar')
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     if a.comando=='listar': lista(a.tipo,a.canal,a.busca); return 0
+    if a.comando=='exemplo':
+        import difflib; ruim=0
+        for i in a.ids:
+            L=[d for d in itens() if d['id']==i] or [d for d in itens() if codigo(d)==i]
+            if not L: print(f"{i}: não existe no acervo. Parecidos: {', '.join(difflib.get_close_matches(i,[d['id'] for d in itens()],4,.5)) or 'nenhum'}"); ruim=1
+            for d in L: print(f"# {d['id']} ({d['tipo']}): {d['resumo']}\n{chamada(d)}")
+        return ruim
     if a.comando=='json': exporta(a.saida); return 0
     return 1 if folha(a.saida,a.tipo,a.canal,a.busca,a.zoom) else 0
 if __name__=='__main__': sys.exit(main())

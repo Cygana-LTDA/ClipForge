@@ -13,6 +13,10 @@ FICHAS=[
  {'id': 'sofa', 'resumo': 'sofá de dois lugares', 'canal': 'livre'},
  {'id': 'balcao', 'resumo': 'balcão de atendimento', 'canal': 'livre'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'mesa_escritorio': {'args': [0, 3]}, 'mesa_redonda': {'args': [0, 3]}, 'cadeira_giratoria': {'args': [0, 3]}, 'estante_caixas': {'args': [0, 3]},
+ 'gaveteiro': {'args': [0, 3]}, 'banco': {'args': [0, 3]}, 'poltrona': {'args': [0, 3]}, 'sofa': {'args': [0, 3]}, 'balcao': {'args': [0, 3]},
+}
 
 def mesa_escritorio(S,x,z,giro=0,w=1.4,d=.7,h=.74,mat='alvo',gaveta=1):
     """Painéis laterais e gaveteiro (gaveta: 1 à direita, -1 à esquerda, 0 sem). A frente é o lado de quem senta."""

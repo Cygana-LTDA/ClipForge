@@ -3,6 +3,9 @@ from salas import *
 FICHAS=[
  {'id': 'cadeira_espera', 'resumo': 'cadeira de sala de espera', 'canal': 'livre', 'cores': 'recepcao.cores'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'cadeira_espera': {'args': [0, 3]},
+}
 
 def cores():
     """Neutros claros, de consultório: casa (parede), casa2 (barrado), piso_casa, tampo e gaveta."""

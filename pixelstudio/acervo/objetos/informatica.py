@@ -12,6 +12,10 @@ FICHAS=[
  {'id': 'celular', 'resumo': 'celular deitado ou em pé na mesa', 'canal': 'livre'},
  {'id': 'impressora', 'resumo': 'impressora de mesa', 'canal': 'livre'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'notebook': {'args': [0, 3]}, 'monitor': {'args': [0, 3]}, 'gabinete': {'args': [0, 3]}, 'teclado': {'args': [0, 3]}, 'hd': {'args': [0, 3]},
+ 'telefone_fixo': {'args': [0, 3]}, 'celular': {'args': [0, 3]}, 'impressora': {'args': [0, 3]},
+}
 
 def notebook(S,x,z,y=.74,giro=0,w=.38,h=.25,incl=-12,tela='ligada'):
     """Notebook com a TELA virada para a câmera (giro 0). estado={nome: dict(tela='erro', v=0)}; telas em telas.py. Giro 180 mostra a tampa."""

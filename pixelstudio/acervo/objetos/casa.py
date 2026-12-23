@@ -9,6 +9,9 @@ FICHAS=[
  {'id': 'caixa_do_gato', 'resumo': 'caixa de papelão com abas que abrem', 'canal': 'livre', 'cores': 'casa.cores', 'exemplo': {'args': [0, 3], 'kw': {'y': 0}}},
  {'id': 'arranhador', 'resumo': 'arranhador de gato', 'canal': 'livre', 'cores': 'casa.cores'},
 ]
+EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
+ 'arranhador': {'args': [0, 3]},
+}
 
 def tela_lista(q,f):
     """Lista de duas linhas, com uma marcada. est: titulo, opcoes=(a, b), linha = 0..1 (a marcada), certo = 1 mostra o visto."""
