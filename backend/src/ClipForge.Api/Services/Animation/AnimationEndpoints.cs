@@ -42,6 +42,13 @@ public static class AnimationEndpoints
             return Task.FromResult(Results.Bytes(manifest.Bytes, "application/json"));
         }));
 
+        // Tracks audio.music.trackId may name. Always 200: without the catalog the list is empty and `notice` says where it was looked for.
+        routes.MapGet("/tracks", (IAnimationTrackSource tracks, CancellationToken ct) => Handle(async () =>
+        {
+            var listing = await tracks.ListAsync(ct);
+            return Results.Ok(new { Tracks = listing.Tracks.Select(item => item.Track), listing.Searched, listing.Notice });
+        }));
+
         // Brand and motion guide of a kit (clipforge.animation-brand-guide v1), checked against the current manifest.
         routes.MapGet("/brands/{brand}/guide", (string brand, AnimationTools tools, HttpResponse response) => Handle(() =>
         {

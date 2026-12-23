@@ -149,14 +149,17 @@ public sealed class AnimationContextBuilder(AnimationTools tools, IAnimationNarr
                 transcripts.Add(snapshot);
         }
         // The catalog is read only for documents that name a track (v1 documents never do).
-        IReadOnlyList<AnimationTrackFile> catalog = [];
+        var listing = new AnimationTrackListing([], [], null);
         if (references?.Track is not null && tracks is not null)
-            catalog = await tracks.ListAsync(ct);
-        var musicFile = catalog.FirstOrDefault(item => item.Track.Available && item.Track.TrackId == references?.Track)?.Path;
+            listing = await tracks.ListAsync(ct);
+        var musicFile = listing.Tracks.FirstOrDefault(item => item.Track.Available && item.Track.TrackId == references?.Track)?.Path;
         IReadOnlyList<AnimationAssetFile> projectAssets = projectId is { } project && assets is not null ? await assets.FilesAsync(project, ct) : [];
         var context = new AnimationValidationContext(manifest.Manifest, transcripts, narrationRevisions,
             projectAssets.Select(file => new AnimationProjectAsset(file.Asset.AssetId, file.Asset.Kind)).ToArray(), tools.FontFiles(manifest.Manifest),
-            revisionId, sha, manifest.Sha256, catalog.Select(item => item.Track).ToArray());
+            revisionId, sha, manifest.Sha256, listing.Tracks.Select(item => item.Track).ToArray())
+        {
+            MusicCatalogNotice = listing.Notice,
+        };
         return new(context, manifest, sha, audio, musicFile)
         {
             ProjectAssets = projectAssets,

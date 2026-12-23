@@ -57,7 +57,7 @@ internal sealed partial class AnimationDocumentValidation
             sink.Error(AnimationIssueCodes.MusicTrackNotFound, path + "/trackId", $"A faixa \"{trackId}\" não existe no catálogo de trilhas.",
                 expected: AnimationFieldReader.Strings(context.MusicTracks.Where(item => item.Available).Select(item => item.TrackId)),
                 actual: JsonValue.Create(trackId),
-                hint: "Use um id de expected. O catálogo é o clipforge.track-catalog mantido por music.py scan.");
+                hint: context.MusicCatalogNotice ?? "Use um id de expected. O catálogo é o clipforge.track-catalog mantido por music.py scan.");
             return;
         }
 

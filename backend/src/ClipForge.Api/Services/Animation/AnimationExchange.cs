@@ -340,7 +340,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     private async Task<JsonArray> TracksAsync(CancellationToken ct)
     {
         if (tracks is null) return [];
-        return new JsonArray((await tracks.ListAsync(ct)).OrderBy(item => item.Track.TrackId, StringComparer.Ordinal)
+        return new JsonArray((await tracks.ListAsync(ct)).Tracks.OrderBy(item => item.Track.TrackId, StringComparer.Ordinal)
             .Select(item => (JsonNode?)new JsonObject
             {
                 ["trackId"] = item.Track.TrackId, ["available"] = item.Track.Available, ["durationSeconds"] = item.Track.DurationSeconds,

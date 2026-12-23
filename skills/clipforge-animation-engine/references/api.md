@@ -73,6 +73,11 @@ força `libx264`).
   `ok`, `code`, `message`, `hint` e `detail`.
 - `GET /manifest` → o `animation.manifest.json` byte a byte, com `ETag` igual
   ao SHA-256. É o catálogo de marcas, templates, elementos e schemas de props.
+- `GET /tracks` → `{ tracks[], searched[], notice }`: as trilhas que `audio.music.trackId`
+  aceita (`trackId`, `available`, `durationSeconds`). Sem o catálogo na máquina
+  a resposta continua 200, com a lista vazia, os caminhos procurados em
+  `searched` e o motivo em `notice`; o mesmo texto vira o `hint` de
+  `audio.music.track_not_found`.
 - `GET /brands/{marca}/guide` → o guia de marca e movimento do kit
   (`clipforge.animation-brand-guide` v1), com `ETag` igual ao SHA-256 do arquivo:
   `summary`, `tone`, `do`, `dont`, `pacing`, `colors[]` e `fonts[]` (token, valor

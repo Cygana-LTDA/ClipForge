@@ -27,6 +27,12 @@ public sealed record AnimationValidationContext(
 {
     /// <summary>Tracks of the track catalog; empty when the catalog is absent or unreadable.</summary>
     public IReadOnlyList<AnimationMusicTrack> MusicTracks => Tracks ?? [];
+
+    /// <summary>
+    /// Why the catalog has no track to offer (not on this machine, or invalid), already in words for the user. It becomes
+    /// the hint of <c>audio.music.track_not_found</c>; null when the catalog was read.
+    /// </summary>
+    public string? MusicCatalogNotice { get; init; }
 }
 
 /// <summary>

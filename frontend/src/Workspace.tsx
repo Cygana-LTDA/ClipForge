@@ -14,10 +14,12 @@ const Opportunities = lazy(() => import('./OpportunityStudio'))
 const Planning = lazy(() => import('./VideoPlanningStudio'))
 const Motion = lazy(() => import('./motion/MotionStudio'))
 const Animation = lazy(() => import('./animation/AnimationStudio'))
+const AssetLibrary = lazy(() => import('./AssetLibrary'))
 
 const labels: Record<WorkspaceSection, string> = {
   projects: 'Projetos',
   editing: 'Edição',
+  library: 'Acervo',
   overview: 'Visão geral',
   radar: 'Radar de Conteúdo',
   narrative: 'Produção narrativa',
@@ -29,7 +31,7 @@ const labels: Record<WorkspaceSection, string> = {
 }
 
 const groups: { label: string; sections: WorkspaceSection[] }[] = [
-  { label: 'Biblioteca', sections: ['projects', 'overview'] },
+  { label: 'Biblioteca', sections: ['projects', 'library', 'overview'] },
   { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'ads', 'motion', 'animation'] },
 ]
 
@@ -38,6 +40,7 @@ type IconName = WorkspaceSection | 'brand' | 'menu' | 'storage'
 const iconPaths: Record<IconName, string> = {
   projects: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   editing: 'M3 5h18v14H3zM3 9h18M7 5v4m10-4v4M6 13h5m-5 3h9',
+  library: 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1zM4 8h4m2 8h4',
   overview: 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',
   radar: 'M12 12l8-8M20.7 9A9 9 0 1 1 15 3.5M16.3 9A5 5 0 1 1 15 16',
   narrative: 'M4 5h16v14H4zM4 9h16M8 12h8M8 15h5',
@@ -65,6 +68,8 @@ function Screen({ route, entry }: { route: WorkspaceRoute; entry: string }) {
       return <Editing projectId={route.detail} />
     case 'overview':
       return <App view="dashboard" />
+    case 'library':
+      return <AssetLibrary />
     case 'radar':
       return <Radar />
     case 'narrative':

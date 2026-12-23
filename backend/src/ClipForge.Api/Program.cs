@@ -14,6 +14,7 @@ using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Api.Services.Library;
 using ClipForge.Api.Services.Scheduling;
 using ClipForge.Api.Services.Sources;
 using ClipForge.Api.Services.VisualAssets;
@@ -95,6 +96,7 @@ builder.Services.AddProductionPublication();
 builder.Services.AddVerticalAds(builder.Configuration);
 builder.Services.AddMotion();
 builder.Services.AddAnimation();
+builder.Services.AddLibrary();
 builder.Services.AddSingleton(TimeProvider.System);
 // Machine scheduler (docs/index.html#agendador-regras): the API's heavy jobs take the CPU and GPU slots of this computer
 // through the same files as the ClipForge scripts. An invalid machine.json or job-resources.json throws here, when the
@@ -145,6 +147,7 @@ app.MapProductionPublication();
 app.MapVerticalAdEndpoints();
 app.MapMotion();
 app.MapAnimation();
+app.MapLibrary();
 app.MapDownloadBatchEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (
