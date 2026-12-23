@@ -21,7 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../../../worker/reframing/detect.py;../../../verticalad/scripts/comum/face.py;../../../verticalad/scripts/comum/adlib.py"
+    <!-- detect.py and everything it imports (face, adlib, capstyle); the same list is SequenceReviewRenderer.DetectorFiles. -->
+    <Content Include="../../../worker/reframing/detect.py;../../../verticalad/scripts/comum/face.py;../../../verticalad/scripts/comum/adlib.py;../../../verticalad/scripts/comum/capstyle.py"
       Link="reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Declarations of the machine scheduler (contract clipforge.job-resources v1), shared with the scripts. -->
     <Content Include="../../../scheduler/job-resources.json"

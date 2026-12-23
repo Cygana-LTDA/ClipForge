@@ -10,6 +10,8 @@ internal sealed record ReframeDetector(string Python, string Directory, string I
 public sealed partial class SequenceReviewRenderer
 {
     internal const string ReframingRecipe = Recipe + "/reframing-v1.1";
+    /// <summary>Every script the detector loads. Their hashes are part of the review cache identity.</summary>
+    internal static readonly string[] DetectorFiles = ["detect.py", "face.py", "adlib.py", "capstyle.py"];
     private const double CutScore = .30;
     private sealed record Candidate(SequenceTrack Track, SequenceItem Item, SequenceSegment Segment);
     private sealed record Detection(SequenceReframeRegion? Region, double? Confidence, string? Gap);
@@ -21,11 +23,10 @@ public sealed partial class SequenceReviewRenderer
         var configured = configuration?["Worker:PythonExecutable"] ?? "python";
         var python = Path.IsPathFullyQualified(configured) || configured == "python" ? configured :
             Path.GetFullPath(configured, Path.GetFullPath(Path.Combine(environment?.ContentRootPath ?? ".", "../../..")));
-        string[] files = ["detect.py", "face.py", "adlib.py"];
-        if (files.Any(file => !File.Exists(Path.Combine(directory, file))))
+        if (DetectorFiles.Any(file => !File.Exists(Path.Combine(directory, file))))
             return new(python, directory, "detector-scripts-unavailable", false);
         var hashes = new List<string>();
-        foreach (var name in files)
+        foreach (var name in DetectorFiles)
         {
             await using var file = File.OpenRead(Path.Combine(directory, name));
             hashes.Add(Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct)));
