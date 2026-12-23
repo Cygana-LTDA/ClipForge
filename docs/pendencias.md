@@ -44,7 +44,7 @@ mudou. Vídeo pronto não muda.
 ## Voz clonada
 
 O que falta, causas medidas e correções A1 a A7: `docs/melhorias-voz-clonada.md`. O que gravar:
-`docs/roteiro-gravacao-voz.md`. As ferramentas:
+`docs/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 **Decisão do usuário (19/12):** gravar uma base de referência boa antes de otimizar mais o código da
@@ -120,10 +120,6 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
     desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
 74. **Onde cai o vídeo quando o caminho de saída é relativo.** Hoje parte da raiz do projeto. Passar para a pasta da peça, com
     aviso? Indicação: sim. (PRO S16)
-93. **Cor da interface nos anúncios novos.** Desde 30/11 o vermelho `#BE1622` sai `#CB261E`, mais alaranjado. O conserto está
-    pronto, desligado: `overlay.color: "bt709"` no `edit.json`. Vira o padrão dos vídeos novos? Indicação: sim. Os aprovados
-    não mudam. A imagem da câmera desvia bem menos (3 níveis na pele) e fica como está, salvo se ele quiser. Comparação:
-    `artifacts/melhorias-ondas/medidas-4/cores/vermelho-hoje-e-manual.png`.
 94. **Marrom sobre o rosa.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) escrevem em marrom `#1B1200`, e o resto da
     peça usa o preto do kit. Nos vídeos novos, trocar pelo preto? Indicação: sim.
 19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
@@ -132,6 +128,10 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
 intervalo e arrastar a janela no celular. (PRO S37)
+
+96. **Duas ideias dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
+    inteira (PRO S38), e pôr música no clipe dentro do ClipForge (PRO S39). Fazer alguma?
+97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
 
 ## Motor de animação
 
@@ -170,18 +170,14 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 15. **IRISAC na mesa da Lotus.** A mesa tem quatro abas, sem o IRISAC, por proposta do documento de identidade. Confirmar.
     (MOT S65)
 
-### Carrossel em vídeo
-
-95. **Cor do carrossel exportado.** Tem o mesmo desvio dos anúncios: `#BE1622` sai `#CB261E`, e o arquivo não diz qual tabela de
-    cor usa. Consertar nos próximos? Indicação: sim, junto com a 93.
-
 ### Personagens
 
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
     personagem. Com os nomes, falta a busca de marca registrada. (MOT S67)
-84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
-    serve? São opções: nenhum vídeo antigo os usa.
+84. **Desenhos novos em pixel art.** Em 23/12: «A arte em si esta legal, mas o posicionamento das mãos está bem esquisito.
+    Tipo, o braço fica grandao do nada». Os braços estão sendo refeitos; falta ele ver e aprovar o vídeo novo. Nenhum vídeo
+    antigo usa esses desenhos.
 90. **Abraço e rosto na vista de cima.** Duas opções novas do estúdio em pixel art, em `artifacts/melhorias-ondas/motor-3/`:
     `s57-abraco-em-cima-antes-embaixo-novo.png` e `s57-rosto-na-vista-de-cima.png`. Estão boas? Nenhum vídeo antigo as usa.
 89. **Cor das legendas e dos títulos dos clipes.** O amarelo pedido (`#FFD400`) sai um pouco alaranjado (255, 202, 0). Na legenda por
@@ -201,7 +197,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 ## Skills e contexto dos agentes
 
 O que falta: `docs/melhorias-skills-contexto.md`.
-
 
 ### Decisões do usuário
 
@@ -247,12 +242,10 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. A prévia de celular já existe
-    (`previa`, em 720 × 1280); falta alguém ver uma.
+60. Os vídeos foram conferidos só por folhas de quadros. Em 23/12 ele abriu o da AtomX no celular («Deu boa»). Falta ver os
+    outros quatro tocando.
 64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
 
 ### Material de teste e ferramentas
 
-25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
-    (PRO S16)
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
