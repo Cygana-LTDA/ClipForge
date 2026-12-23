@@ -37,6 +37,7 @@ As perguntas estão em `docs/pendencias.md`.
 | S33 | A duração prevista do roteiro em português usa o ritmo de uma voz só. | Ritmo por voz. | `EnglishScriptValidation.cs` | nenhuma |
 | S34 | O `musicgen.py` do anúncio tem três climas; o carrossel já aceita clima próprio por arquivo (`trilha_clima.py`). | `--mood-file`, com uma chave de família no lugar das comparações com o nome do clima; os três de fábrica saem iguais. | `verticalad/scripts/trilha/musicgen.py` | nenhuma |
 | S35 | Os últimos 0,08 s do `mix.wav` do anúncio às vezes saem em silêncio entre dois builds iguais. Já era assim antes de 23/12; a causa não foi procurada. | Achar a causa e repetir o build com a cauda igual. | `verticalad/scripts/montagem/build.py` | nenhuma |
+| S36 | Pacote de publicação com narração sintética e sem o aviso ao público (`disclosure`) não acusa nada. | Um item em `warnings`; quem decide continua sendo o usuário. | `PublicationService.cs` | nenhuma |
 | S11 | Constantes escolhidas sem material real: janela de 0,6 s, contraste de 10 dB, `nearThreshold` de 3 dB e giros de olho de 30° e 25°. | Conferir com os brutos e ajustar. | `speakers.py`, `gaze.py` | S5 |
 | S16 | Um `output` relativo no `edit.json` parte da raiz do repositório, não da pasta do `edit.json`, e o vídeo pode cair onde ninguém espera. Está documentado, mas surpreende. | Resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. Muda o comportamento: decidir antes. | `verticalad/scripts/montagem/build.py` | resposta do usuário |
 
