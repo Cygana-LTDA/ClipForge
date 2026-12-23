@@ -566,6 +566,8 @@ def validate_optional_fields(d: dict) -> None:
         validate_overlay_data(ov["data"])
     if ov and "browser" in ov and ov["browser"] not in BROWSER_MODES:
         raise ValueError(f"edit.json overlay.browser must be one of {', '.join(BROWSER_MODES)}, got {ov['browser']!r}")
+    if ov and "color" in ov and ov["color"] not in OVERLAY_COLORS:
+        raise ValueError(f"edit.json overlay.color must be \"{OVERLAY_COLORS[0]}\" when present, got {ov['color']!r}")
     if "grade" in d:
         validate_grade(d["grade"])
     m = d.get("music")
@@ -608,6 +610,16 @@ def browser_args(ed) -> list[str]:
     """The frames.js option of the edit's mode; empty for gpu, so commands and receipts stay as before the field."""
     mode = (ed.data.get("overlay") or {}).get("browser", "gpu")
     return [] if mode == "gpu" else ["--browser", mode]
+
+
+# How the interface colours become video (overlay.color, 2026-12-23). Without the field FFmpeg converts them with the
+# BT.601 matrix while the file says BT.709: the brand red #BE1622 plays as #CB261E. That never changes by itself, because
+# every video approved before the field looks like that. "bt709" converts with the matrix the file declares.
+OVERLAY_COLORS = ("bt709",)
+
+
+def overlay_color(ed) -> str | None:
+    return (ed.data.get("overlay") or {}).get("color")
 
 
 # edit.json `review` (2026-12-23, v1 and v2): what the approved style asks of the warnings of review.py. The numbers

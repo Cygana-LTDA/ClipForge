@@ -1,0 +1,13 @@
+{
+  "about": "Values of `overlay.color` in edit.json, read by tests/montagem/test_overlay_color.py (adlib) and by VerticalAdEditOverlayBrowserTests.cs (Core). `value` missing = field absent, which keeps the conversion of before the field.",
+  "cases": [
+    { "name": "absent", "valid": true },
+    { "name": "bt709", "value": "bt709", "valid": true },
+    { "name": "other matrix", "value": "bt601", "valid": false },
+    { "name": "upper case", "value": "BT709", "valid": false },
+    { "name": "empty", "value": "", "valid": false },
+    { "name": "null", "value": null, "valid": false },
+    { "name": "boolean", "value": true, "valid": false },
+    { "name": "list", "value": ["bt709"], "valid": false }
+  ]
+}

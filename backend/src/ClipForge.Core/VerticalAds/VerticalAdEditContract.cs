@@ -152,9 +152,11 @@ public sealed record VerticalAdMusic(string File, string License, double? Bpm, d
 /// <c>renderer/site.cjs</c> scroll.json is the page that source shows (<c>adlib.validate_overlay_data</c>). Null without the field.
 /// <see cref="Browser"/> (<c>overlay.browser</c>, 2026-12-22): how the browser paints the interface frames, <c>gpu</c> or
 /// <c>software</c>. Null without the field, which means gpu forever, so an approved video never changes mode by itself.
+/// <see cref="Color"/> (<c>overlay.color</c>, 2026-12-23): <c>bt709</c> converts the interface colours with the matrix the file
+/// declares. Null without the field, which keeps the conversion of every video made before it.
 /// </summary>
 public sealed record VerticalAdOverlay(string Timeline, string? Html, string? Css, IReadOnlyDictionary<string, string>? Data = null,
-    string? Browser = null);
+    string? Browser = null, string? Color = null);
 
 public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 
@@ -1479,7 +1481,14 @@ public static class VerticalAdEditContract
             if (browser is not ("gpu" or "software"))
                 reader.Error("invalid_overlay_browser", "$.overlay.browser", "overlay.browser deve ser \"gpu\" ou \"software\".");
         }
-        return timeline is null ? null : new(timeline, html, css, data, browser);
+        string? color = null;
+        if (overlay.TryGetProperty("color", out var matrix))
+        {
+            color = matrix.ValueKind == JsonValueKind.String ? matrix.GetString() : null;
+            if (color is not "bt709")
+                reader.Error("invalid_overlay_color", "$.overlay.color", "overlay.color, quando existe, deve ser \"bt709\".");
+        }
+        return timeline is null ? null : new(timeline, html, css, data, browser, color);
     }
 
     /// <summary><c>adlib.OVERLAY_DATA_MAX</c>.</summary>

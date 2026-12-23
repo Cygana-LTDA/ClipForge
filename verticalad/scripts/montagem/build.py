@@ -2625,7 +2625,22 @@ def _temp_sibling(path: Path) -> Path:
     return Path(tmp)
 
 
-def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, start_number: int = 0) -> Path:
+def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
+    """The one graph that puts the UI layer ([1]) over the plate ([0]), for the single pass, the range preview and the
+    blocks. `head`: filters of the plate before the glitch; `glitch`: when it is on. `color` (overlay.color) None keeps the
+    text, and so the bytes and the cache keys, of every video made before the field. With "bt709" the plate, whose matrix is
+    untagged, is declared BT.709 on the way into RGB and everything comes back with the same matrix: the plate keeps its
+    values and the UI gets the colours of the kit."""
+    tag, back = "", ""
+    if color == "bt709":
+        tag = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
+        back = "scale=out_color_matrix=bt709:out_range=tv,"
+    return (f"[0]{head}{tag}rgbashift=rh=-14:bh=14:rv=4:enable='{glitch}',noise=alls=18:allf=t:enable='{glitch}'[b];"
+            f"[b][1]overlay=format=auto:eof_action=pass,{back}format=yuv420p[v]")
+
+
+def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, start_number: int = 0,
+                 color: str | None = None) -> Path:
     """base plate + glitch windows + UI layer -> H.264 video WITHOUT audio, BT.709 tagged.
     `ov_dir` must hold a single-format sequence (see normalize_overlay_frames). `start_number` is
     the first o_NNNN.png (the range preview keeps the absolute frame numbers of the full video;
@@ -2635,7 +2650,7 @@ def encode_video(base: Path, ov_dir: Path, fps: int, glitch: list, out: Path, st
     tmp = out.with_name(out.stem + "_untagged.mp4")
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(base), "-framerate", str(fps), "-start_number", str(start_number),
                "-i", str(ov_dir / "o_%04d.png"), "-filter_complex",
-               f"[0]rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}'[b];[b][1]overlay=format=auto:eof_action=pass,format=yuv420p[v]",
+               compose_graph(gl, color),
                "-map", "[v]", "-r", str(fps), *X264_FINAL, "-an", str(tmp)])
     adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-c", "copy", "-bsf:v", BT709_BSF, "-movflags", "+faststart", str(out)])
     tmp.unlink()
@@ -2697,7 +2712,8 @@ def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] |
     else:
         key = input_key("compose-v1", tool_stamp("ffmpeg"), ed.fps, ed.total_frames, timing["glitch"],
                         X264_FINAL, BT709_BSF, file_stamp(work / "base.mp4"),
-                        [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))])
+                        [file_stamp(p) for p in sorted((work / "ov").glob("o_*.png"))],
+                        *filter(None, [adlib.overlay_color(ed)]))      # absent: the key of before the field
     return StageReceipt(work, "compose", key, [work / "stems" / "video.mp4"])
 
 
@@ -2732,7 +2748,7 @@ def stage_compose(ed: adlib.Edit, work: Path, overwrite: bool, output: str | Non
         else:
             adlib.log("compose: codificando imagem final")
             ov = normalize_overlay_frames(ov_dir, work / "ov_rgba")
-            encode_video(base, ov, ed.fps, t["glitch"], tmp_video)
+            encode_video(base, ov, ed.fps, t["glitch"], tmp_video, color=adlib.overlay_color(ed))
             n = count_frames(tmp_video)
         if n != ed.total_frames:
             raise RuntimeError(f"stems/video.mp4 has {n} frames, expected {ed.total_frames}")
@@ -2996,14 +3012,12 @@ def _frame_ranges(frames: list[int]) -> list[tuple[int, int]]:
     return ranges
 
 
-def compose_block_filter(lo: int, hi: int, glitched: list[int]) -> str:
+def compose_block_filter(lo: int, hi: int, glitched: list[int], color: str | None = None) -> str:
     """encode_video's graph for frames [lo, hi) of one base block. The glitch is enabled by the
     block-local frame number `n` instead of the time: exact, and the same for a block wherever it
     lands in the timeline."""
     gl = "+".join(f"between(n,{a},{b})" for a, b in _frame_ranges(glitched)) or "0"
-    return (f"[0]trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS,"
-            f"rgbashift=rh=-14:bh=14:rv=4:enable='{gl}',noise=alls=18:allf=t:enable='{gl}'[b];"
-            f"[b][1]overlay=format=auto:eof_action=pass,format=yuv420p[v]")
+    return compose_graph(gl, color, f"trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS,")
 
 
 def compose_block_plan(ed: adlib.Edit, work: Path, timing: dict, cache: Path | None) -> list[dict] | None:
@@ -3037,7 +3051,7 @@ def compose_blocks(ed: adlib.Edit, segments: list[dict], digests: list[str] | No
         for j, lo in enumerate(parts):
             hi = min(s["frames"], lo + cap)
             f0, f1 = s["start"] + lo, s["start"] + hi
-            filt = compose_block_filter(lo, hi, [f - f0 for f in range(f0, f1) if f in glitched])
+            filt = compose_block_filter(lo, hi, [f - f0 for f in range(f0, f1) if f in glitched], adlib.overlay_color(ed))
             key = None
             if s["key"] is not None and digests is not None:
                 key = input_key("compose-block-v1", tool_stamp("ffmpeg"), ed.fps, X264_FINAL, filt, s["key"], digests[f0:f1])
@@ -3241,7 +3255,7 @@ def render_range(ed: adlib.Edit, work: Path, cache: Path | None, spec: str, work
         ov = normalize_overlay_frames(range_ui_frames(ed, work, workers, f0, f1, folder), folder / "ov_rgba")
         t0 = f0 / ed.fps
         glitch = [[round(x - t0, 4), round(y - t0, 4)] for x, y in t["glitch"] if y > t0 and x < f1 / ed.fps]
-        video = encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0)
+        video = encode_video(base, ov, ed.fps, glitch, folder / "video.mp4", start_number=f0, color=adlib.overlay_color(ed))
         wav = folder / "mix.wav"
         adlib.run(["ffmpeg", "-v", "error", "-y", "-i", str(mix), "-af",
                    f"atrim=start={t0:.6f}:end={f1 / ed.fps:.6f},asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", str(wav)])

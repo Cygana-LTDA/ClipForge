@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Campo opcional `overlay.color` no `edit.json` (23/12/2026).** `"bt709"` põe no MP4 as cores do kit na interface: antes, `#BE1622` aparecia como `#CB261E`, porque a conversão usava a matriz BT.601 num arquivo marcado BT.709. Sem o campo nada muda: mesmos bytes e mesmas chaves de cache. A imagem da câmera não muda. Lido também pelo Core, com a fixture `verticalad/tests/fixtures/overlay/color.json`.
+
 - **1.22.0 — fila, commit e testes com vários agentes (23/12/2026).**
   - **Commit com outros agentes por perto (23/12/2026).** `references/fila-da-maquina.md`: arquivo de todos só por trecho (`--take`, `--take-lines`), aviso de linha alheia, e testes no commit (`run_tests.py --commit`) ou só com os seus arquivos (`--changed --alone`).
   - **O atraso aparece no `--status` (23/12/2026).** `references/fila-da-maquina.md` diz como ler o sinal de CPU e de GPU de um trabalho que passou da estimativa.
