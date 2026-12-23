@@ -81,7 +81,7 @@ internal static partial class SequenceTextLegibility
         string work, Func<int, Task> progress, CancellationToken ct)
     {
         var profile = spec.TextProfile!;
-        var document = plan.Text(spec);
+        var document = plan.Text(spec, measuring: true);
         var captions = document.Events.Where(item => item.Layer == 0).ToArray();
         var titles = document.Events.Where(item => item.Layer == 1).ToArray();
         var titleProbe = new Probe(document.Header);

@@ -13,7 +13,7 @@ const captionStyleLabels: Record<CaptionStyle, string> = { karaoke: 'Karaoke', m
 const defaultCaptionOptions: CaptionStyleOptions = { fontName: 'Arial', textColor: '#FFFFFF', highlightColor: '#FFE800', fontSize: 68, position: 'bottom' }
 type EditRevision = {
   id?: string; clipId: string; parentRevisionId?: string; revisionNumber: number; isCurrent: boolean
-  document: EditDocument; createdAt?: string
+  document: EditDocument; createdAt?: string; warnings?: string[]
 }
 
 type TranscriptSegment = { start: number; end: number; text: string }
@@ -269,6 +269,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
     </header>
     {error && <div className="notice error" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
+    {current?.warnings?.map(warning => <div className="notice" role="status" key={warning}>{warning}</div>)}
     <div className="studio-workspace" inert={busy}>
       <aside className="studio-panel studio-transcript" aria-label="Transcrição do corte">
         <h4 className="studio-heading">Transcrição</h4>
@@ -360,7 +361,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
                 const cue = document.captions.cues.find(item => item.id === event.target.value)
                 if (cue) pickCue(cue)
               }}>{document.captions.cues.map((cue, index) => <option value={cue.id} key={cue.id}>{index + 1} · {timecode(cue.startSeconds, true)} · {cue.text.slice(0, 45)}</option>)}</select></label>
-              <label>Texto do trecho<textarea rows={3} value={selectedCue.text} maxLength={500} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { text: event.target.value })}/></label>
+              <label>Texto do trecho<textarea rows={3} value={selectedCue.text} maxLength={500} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { text: event.target.value, wordTimes: true })}/></label>
               <div className="studio-fields">
                 <label>Início no corte (s)<input type="number" min={0} max={duration} step="any" value={selectedCue.startSeconds} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { startSeconds: Number(event.target.value) })}/></label>
                 <label>Fim no corte (s)<input type="number" min={0} max={duration} step="any" value={selectedCue.endSeconds} onFocus={() => { videoRef.current?.pause(); setSelectedCueId(selectedCue.id) }} onChange={event => changeCue(selectedCue.id, { endSeconds: Number(event.target.value) })}/></label>

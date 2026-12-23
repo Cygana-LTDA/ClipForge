@@ -11,10 +11,11 @@ internal sealed record SequenceAssDocument(string Header, IReadOnlyList<Sequence
 
 /// <summary>The same formatted event feeds the media composition and the alpha-mask probes.</summary>
 internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start, long End, string Style,
-    CaptionPosition? Position, bool Uppercase, string Align, double Opacity, string[]? LineColors = null)
+    CaptionPosition? Position, bool Uppercase, string Align, double Opacity, string[]? LineColors = null, SequenceWordLayer? Words = null)
 {
     internal string Dialogue(long start, long end, bool masked = false)
     {
+        if (Words is not null) return WordDialogue(Words, start, end, masked);
         var text = Uppercase ? Item.Text!.ToUpperInvariant() : Item.Text!;
         var position = Position is { } pos ? TextPosition(pos.X, pos.Y, Opacity) : "";
         var mask = masked ? @"{\alpha&HFF&}" : "";
@@ -25,12 +26,61 @@ internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start
     private string Colored(string text) => LineColors is null ? EscapeText(text) : string.Join("\\N", SequenceTitles.Lines(text)
         .Select((line, index) => $"{{\\1c{CaptionStyles.ToAssColor(LineColors[index])}&}}{EscapeText(line)}"));
 
+    // The block is laid out once and keeps its line breaks and every other word in place: the lit word is hidden in the
+    // block and drawn again, centred on its own spot, so growing it never pushes the neighbours.
+    private string WordDialogue(SequenceWordLayer layer, long start, long end, bool masked)
+    {
+        var text = Uppercase ? Item.Text!.ToUpperInvariant() : Item.Text!;
+        var lines = layer.Lines(text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n').Select(SequenceWordCaptions.Pieces)
+            .Where(line => line.Length != 0).Select(line => line.Select(EscapeText).ToArray()));
+        var lit = layer.Words.Where((_, index) => layer.Measuring || index == layer.Active).ToArray();
+        var color = CaptionStyles.ToAssColor(layer.Color);
+        var overlays = new StringBuilder();
+        var body = new List<string>();
+        var first = 0;
+        for (var index = 0; index < lines.Count; index++)
+        {
+            var line = lines[index];
+            var shown = line.ToArray();
+            foreach (var word in lit)
+            {
+                var from = Math.Max(0, word.FirstPiece - first);
+                var to = Math.Min(line.Length, word.FirstPiece + word.Pieces - first);
+                if (from >= to) continue;
+                if (!layer.Measurable)
+                {
+                    shown[from] = $"{{\\1c{color}&}}{shown[from]}";
+                    shown[to - 1] += "{\\1c}";
+                    continue;
+                }
+                if (!layer.Measuring)
+                {
+                    // A box belongs to the block: only the letters leave it.
+                    shown[from] = (layer.Box ? @"{\1a&HFF&}" : @"{\alpha&HFF&}") + shown[from];
+                    shown[to - 1] += layer.Box ? @"{\1a}" : @"{\alpha}";
+                }
+                var run = string.Join(' ', line[from..to]);
+                var left = Position!.X - layer.Width(string.Join(' ', line)) * (Align switch { "left" => 0, "right" => 1, _ => .5 });
+                var before = from == 0 ? 0 : layer.Width(string.Join(' ', line[..from]) + " ");
+                var scale = Number(layer.Scale * 100);
+                overlays.Append($"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style}{SequenceWordLayer.StyleSuffix},,0,0,0,,")
+                    .Append($"{{\\pos({Number(left + before + layer.Width(run) / 2)},{Number(Position.Y - (lines.Count - index - .5) * layer.Size)})")
+                    .Append($"\\fscx{scale}\\fscy{scale}\\1c{color}&}}{(masked ? @"{\alpha&HFF&}" : "")}{run}\n");
+            }
+            body.Add(string.Join(' ', shown));
+            first += line.Length;
+        }
+        // A hidden peer keeps its place, so its own overrides must not bring any letter back.
+        var content = masked ? @"{\alpha&HFF&}" + string.Join("\\N", lines.Select(line => string.Join(' ', line))) : string.Join("\\N", body);
+        return $"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style},,0,0,0,,{{\\q2\\pos({Number(Position!.X)},{Number(Position.Y)})}}{content}\n{overlays}";
+    }
+
     private static string Number(double value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
     private static string TextPosition(double x, double y, double opacity) =>
         $"{{\\pos({Number(x)},{Number(y)})\\alpha&H{(int)Math.Round((1 - opacity) * 255):X2}&}}";
 
     // ASS overrides are code. Substitute literal lookalikes before including user text.
-    private static string EscapeText(string text) => text.Replace('\\', '＼').Replace('{', '｛').Replace('}', '｝')
+    internal static string EscapeText(string text) => text.Replace('\\', '＼').Replace('{', '｛').Replace('}', '｝')
         .Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Replace("\n", "\\N", StringComparison.Ordinal);
 
     private static string AssTime(long frame)
@@ -46,7 +96,10 @@ internal sealed partial record SequenceRenderPlan
 {
     internal string Captions(SequenceReviewSpec spec) => Text(spec).Render();
 
-    internal SequenceAssDocument Text(SequenceReviewSpec spec)
+    /// <param name="spec">The window being rendered.</param>
+    /// <param name="measuring">One event for each caption with every word enlarged at once: the largest area the block can
+    /// take, which is what legibility has to measure.</param>
+    internal SequenceAssDocument Text(SequenceReviewSpec spec, bool measuring = false)
     {
         var tracks = Tracks(spec.TrackId, spec.ItemId).ToArray();
         var captions = tracks.Where(t => t.Kind == "captions").SelectMany(t => t.Items)
@@ -62,12 +115,22 @@ internal sealed partial record SequenceRenderPlan
             .ToDictionary(item => item.id);
         var ass = new StringBuilder("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\n")
             .AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
+        var spoken = (Document.Assembly?.Segments ?? []).Where(s => s.TextFinish?.Settings.Highlight is not null)
+            .SelectMany(s => s.Input.Captions.Where(cue => cue.Words is not null)
+                .Select(cue => (Id: $"{s.Input.Id:N}:caption:{cue.Id}", Cue: cue))).ToDictionary(item => item.Id, item => item.Cue, StringComparer.Ordinal);
         foreach (var (id, name, style) in styles.Values)
         {
             if (finishing?.GetValueOrDefault(id)?.Settings.CaptionStyle is { } custom)
                 ass.AppendLine(FinishStyle(name, custom, title: false));
             else
                 ass.AppendLine($"Style: {name},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,{Math.Max(1, style.BorderStyle)},{style.Outline},1,2,70,70,{Height - style.PositionY},1");
+            if (!captions.Any(cue => cue.SegmentId == id && spoken.ContainsKey(cue.Id))) continue;
+            // The lit word is drawn from its centre and never carries a second box over the block.
+            if (finishing![id].Settings.CaptionStyle is { } type)
+                ass.AppendLine(FinishStyle(name + SequenceWordLayer.StyleSuffix, type with { Box = false, Outline = type.Box ? 0 : type.Outline,
+                    Shadow = type.Box ? 0 : type.Shadow, Align = "center" }, title: true));
+            else
+                ass.AppendLine($"Style: {name}{SequenceWordLayer.StyleSuffix},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,{(style.BorderStyle == 3 ? 0 : style.Outline)},{(style.BorderStyle == 3 ? 0 : 1)},5,70,70,0,1");
         }
         foreach (var title in titles)
             ass.AppendLine(FinishStyle(TitleStyle(title), TypeFor(title), title: true));
@@ -78,8 +141,12 @@ internal sealed partial record SequenceRenderPlan
             var (_, name, style) = styles[cue.SegmentId];
             var custom = finishing?.GetValueOrDefault(cue.SegmentId)?.Settings.CaptionStyle;
             var position = cue.Position ?? (custom is null ? null : new CaptionPosition(custom.X, custom.Y));
-            events.Add(new(cue, 0, cue.Start, cue.End, name, position,
-                custom is null && style.Uppercase, custom?.Align ?? "center", 1));
+            var caption = new SequenceAssEvent(cue, 0, cue.Start, cue.End, name, position,
+                custom is null && style.Uppercase, custom?.Align ?? "center", 1);
+            if (spoken.TryGetValue(cue.Id, out var words))
+                events.AddRange(Lit(caption with { Position = position ?? new(Width / 2d, style.PositionY) }, words,
+                    segments[cue.SegmentId].StartFrame, custom, style, finishing![cue.SegmentId].Settings.Highlight!, measuring));
+            else events.Add(caption);
         }
         foreach (var title in titles)
         {
@@ -129,13 +196,80 @@ internal sealed partial record SequenceRenderPlan
             finishing![title.SegmentId].Settings.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
     }
 
+    // One event for each lit word and one for each stretch between them, all with the same block underneath.
+    private IEnumerable<SequenceAssEvent> Lit(SequenceAssEvent caption, SequenceCaption cue, long origin, FinishType? custom,
+        CaptionVisualStyle style, CaptionHighlight highlight, bool measuring)
+    {
+        var file = custom is null ? InstalledFonts.BoldFile(style.FontName) : (Fonts ?? new SequenceFonts()).Resolve(custom).File;
+        var words = SequenceWordCaptions.Highlights(cue, caption.Start - origin, caption.End - origin);
+        var layer = new SequenceWordLayer(words, highlight.Color, highlight.Scale, FontMetrics.Load(file), custom?.Size ?? style.FontSize,
+            custom?.Tracking ?? 0, custom?.Box ?? style.BorderStyle == 3, null, measuring);
+        layer = layer.For(SequenceAssEvent.EscapeText(caption.Uppercase ? cue.Text.ToUpperInvariant() : cue.Text).Replace("\\N", " ", StringComparison.Ordinal));
+        if (measuring)
+        {
+            yield return caption with { Words = layer };
+            yield break;
+        }
+        var at = caption.Start;
+        for (var index = 0; index < words.Count; index++)
+        {
+            var (from, to) = (words[index].From + origin, words[index].To + origin);
+            if (from > at) yield return caption with { Start = at, End = from, Words = layer };
+            yield return caption with { Start = from, End = to, Words = layer with { Active = index } };
+            at = to;
+        }
+        if (at < caption.End) yield return caption with { Start = at, Words = layer };
+    }
+
     private string FinishStyle(string name, FinishType style, bool title)
     {
-        var font = (Fonts ?? new SequenceFonts()).Resolve(style.Font, style.Bold);
+        var font = (Fonts ?? new SequenceFonts()).Resolve(style);
         var align = (style.Align switch { "left" => 1, "right" => 3, _ => 2 }) + (title ? 3 : 0);
         var color = CaptionStyles.ToAssColor(style.Color);
-        return $"Style: {name},{font},{style.Size},{color},{color},&H30000000,&H78000000," +
-            $"{(style.Bold ? -1 : 0)},0,0,0,100,100,{Num(style.Tracking)},0,{(style.Box ? 3 : 1)}," +
+        return $"Style: {name},{font.Family},{style.Size},{color},{color},&H30000000,&H78000000," +
+            $"{(font.Bold ? -1 : 0)},0,0,0,100,100,{Num(style.Tracking)},0,{(style.Box ? 3 : 1)}," +
             $"{Num(style.Outline)},{Num(style.Shadow)},{align},70,70,0,1";
+    }
+}
+
+/// <summary>What a block of words needs to light one of them without moving the others.</summary>
+internal sealed record SequenceWordLayer(IReadOnlyList<WordHighlight> Words, string Color, double Scale, FontMetrics? Metrics,
+    int Size, double Tracking, bool Box, int? Active, bool Measuring, bool Measurable = false)
+{
+    internal const string StyleSuffix = "Word";
+    // The margins of every caption style: 70 pixels on each side.
+    private const double MaxWidth = SequenceRenderPlan.Width - 140;
+
+    /// <summary>Without exact widths (a font that cannot be read, or letters it does not have) the word only changes
+    /// colour, inside the block: scaling it there would push the rest of the line on every word.</summary>
+    internal SequenceWordLayer For(string text) => this with { Measurable = Metrics is not null &&
+        SequenceWordCaptions.Pieces(text).All(piece => Metrics.Width(piece, Size, Tracking) is not null) };
+
+    internal double Width(string text) => Metrics!.Width(text, Size, Tracking) ?? 0;
+
+    /// <summary>Explicit lines stay; a line too wide is divided into the fewest lines, as even as possible.</summary>
+    internal List<string[]> Lines(IEnumerable<string[]> lines)
+    {
+        if (!Measurable) return lines.ToList();
+        var result = new List<string[]>();
+        foreach (var line in lines)
+        {
+            var count = line.Length;
+            // best[i]: fewest lines, then least uneven, for the pieces from i on.
+            var best = new (int Lines, double Slack, int Next)[count + 1];
+            for (var from = count - 1; from >= 0; from--)
+            {
+                best[from] = (int.MaxValue, 0, from + 1);
+                for (var next = from + 1; next <= count; next++)
+                {
+                    var width = Width(string.Join(' ', line[from..next]));
+                    if (width > MaxWidth && next > from + 1) break;
+                    var option = (Lines: best[next].Lines + 1, Slack: best[next].Slack + Math.Pow(MaxWidth - width, 2), Next: next);
+                    if (option.Lines < best[from].Lines || option.Lines == best[from].Lines && option.Slack < best[from].Slack) best[from] = option;
+                }
+            }
+            for (var from = 0; from < count; from = best[from].Next) result.Add(line[from..best[from].Next]);
+        }
+        return result;
     }
 }

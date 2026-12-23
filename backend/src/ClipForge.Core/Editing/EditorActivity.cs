@@ -43,7 +43,8 @@ public static class EditorActivity
     {
         [Sequence] = Table(["split", "trim", "move", "insert", "delete", "add-track", "route", "fade", "captions", "put-caption",
             "layout-caption", "delete-caption", "finish-video", "zoom", "finish-audio", "finish-text", "mix-track", "put-broll",
-            "delete-broll", "put-graphics", "delete-graphics", "put-title", "delete-title", Undo, "save-version", "select-version"], ["preview-batch", "apply-batch"]),
+            "delete-broll", "put-graphics", "delete-graphics", "put-title", "delete-title", "word-captions",
+            Undo, "save-version", "select-version"], ["preview-batch", "apply-batch"]),
         [Timeline] = Table(["scene-source-in", "scene-motion", "scene-transition", "scene-crop", "scene-keyframes", "load-selections"],
             ["save-revision", "discard-draft", "render-preview", "render-final", "approve-output", "reject-output"]),
         // The clip editor saves the whole document at once: the browser names the parts that changed, and a save that

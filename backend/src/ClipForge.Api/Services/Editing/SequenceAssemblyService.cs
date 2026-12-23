@@ -28,7 +28,8 @@ public sealed partial class SequenceService
                     throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
                 var prior = ToRevision(await FindRevisionAsync(db, projectId, request.ExpectedCurrentRevisionId, ct));
                 var saved = ToRevision(replay);
-                return new(saved.Revision, saved.Document, Compare(prior.Document, saved.Document));
+                return new(saved.Revision, saved.Document, Compare(prior.Document, saved.Document),
+                    Warnings: await TextWarningsAsync(db, saved.Document, ct));
             }
         }
 
@@ -55,13 +56,24 @@ public sealed partial class SequenceService
         else proposed = await CompileAsync(db, basis.Document, request, zooms, ct);
 
         var diff = Compare(basis.Document, proposed);
+        var warnings = await TextWarningsAsync(db, proposed, ct);
         if (transaction is null)
             return new(null, proposed, diff,
                 zooms?.Select(trace => trace.Project(request.Operations, proposed)).OfType<AssemblyZoomPreview>().ToArray(),
-                CaptionPreviews(request, basis.Document, proposed));
+                CaptionPreviews(request, basis.Document, proposed), warnings);
         var result = await AppendAsync(db, sequence!, request.RequestId, basis.Revision.Id, proposed, client, ct, requestHash, restored);
         await transaction.CommitAsync(ct);
-        return new(result.Revision, result.Document, diff);
+        return new(result.Revision, result.Document, diff, Warnings: warnings);
+    }
+
+    // Null when there is nothing to say, so a client written before the field sees the same answer.
+    private static async Task<SequenceTextWarning[]?> TextWarningsAsync(AppDbContext db, SequenceDocument document, CancellationToken ct)
+    {
+        var ids = document.Segments.Select(segment => segment.EditRevisionId).OfType<Guid>().Distinct().ToArray();
+        var edits = await db.EditRevisions.AsNoTracking().Where(row => row.Clip.ProjectId == document.Source.ProjectId && ids.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, ct);
+        var warnings = SequenceTextWarnings.Find(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)));
+        return warnings.Length == 0 ? null : warnings;
     }
 
     private static AssemblyCaptionPreview[]? CaptionPreviews(AssemblyRequest request, SequenceDocument basis, SequenceDocument proposed)
@@ -142,6 +154,7 @@ public sealed partial class SequenceService
                     InsertSegment insertion => insertion.Words?.TranscriptRevisionId,
                     TrimSegment trim => trim.Words?.TranscriptRevisionId,
                     ZoomSegment zoom => zoom.Word?.TranscriptRevisionId,
+                    WordCaptions words => words.TranscriptRevisionId,
                     _ => null
                 };
                 if (transcriptId is not Guid id) continue;

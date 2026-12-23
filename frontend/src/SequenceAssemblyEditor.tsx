@@ -5,9 +5,9 @@ import { isRefusal, request } from './projectMedia'
 import type { Clip } from './projectMedia'
 import { editorClientHeader } from './editorActivity'
 import type { RecordActivity } from './editorActivity'
-import { readCaptionLayout, trackName, zoomNames } from './sequenceAssembly'
+import { readCaptionLayout, readWordCaptions, trackName, zoomNames } from './sequenceAssembly'
 import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDocument, SequenceRevision, WordRange,
-  CaptionLayout, ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
+  CaptionLayout, TranscriptPin, ZoomCapabilities, ZoomOperation, ZoomPreset } from './sequenceAssembly'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
@@ -30,13 +30,14 @@ const labels: Record<Operation['op'], string> = {
   'layout-caption': 'Ajustar quebra ou posição da legenda', undo: 'Desfazer última montagem',
   'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
   'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
-  zoom: 'Aplicar preset de zoom',
+  zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
   'put-title': 'Inserir ou editar título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
   op !== 'put-title' && op !== 'delete-title'
+const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
 const maxFrame = Math.floor(Number.MAX_SAFE_INTEGER / 1600)
@@ -88,6 +89,7 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
       ...(value(data, 'editTiming') === 'on' && { fromFrame: number(data, 'fromFrame'), toFrame: number(data, 'toFrame') }) }
     case 'layout-caption': return readCaptionLayout(data, segmentId, cueId)
     case 'delete-caption': return { op, segmentId, cueId }
+    case 'word-captions': return readWordCaptions(data, segmentId, usesWords)
     case 'zoom': return readZoom(segmentId, data, usesWords)
     case 'put-title': return readTitle(data)
     case 'delete-title': return { op, id: value(data, 'titleId') }
@@ -207,6 +209,8 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-graphics' && ` · animação ${operation.fromFrame}–${operation.toFrame} no quadro ${operation.startFrame}`}
+            {operation.op === 'word-captions' && ` · até ${operation.maxWords} palavra(s) por bloco${operation.startWordIndex === undefined ? ''
+              : ` · palavras ${operation.startWordIndex}–${operation.endWordIndex}`}`}
             {'word' in operation && ` · palavra ${operation.word.index}`}
             {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
             {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
@@ -231,6 +235,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
           {' '}{preview.result.diff.segments.added.length} trecho(s) incluído(s), {preview.result.diff.segments.changed.length} alterado(s)
           e {preview.result.diff.segments.removed.length} removido(s).
           {!!preview.result.diff.tracks.changed.length && ` ${preview.result.diff.tracks.changed.length} faixa(s) alterada(s).`}</p>
+        {!!preview.result.warnings?.length && <ul className="sequence-draft" aria-label="Avisos do texto">
+          {preview.result.warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}
+        </ul>}
         {preview.result.zoomPreviews && <SequenceZoomPreview key={preview.body} path={path} body={preview.body}
           previews={preview.result.zoomPreviews} />}
         {preview.result.captionPreviews && <SequenceCaptionPreview key={preview.body} path={path} body={preview.body}
@@ -271,7 +278,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const titles = document.assembly?.titles ?? []
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
-    ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!(isFinishing(op) || op === 'put-title') || Boolean(finishing)) &&
+    ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!needsFinishing(op) || Boolean(finishing)) &&
     (op !== 'delete-title' || titles.length > 0) &&
     (op !== 'zoom' || Boolean(zoom && (entry ? entry.video : selected)))
 
@@ -292,7 +299,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
           type !== 'put-graphics' && type !== 'delete-graphics').map(type =>
           (type !== 'undo' || canUndo) && <option value={type} key={type}
-            disabled={(withSegment(type) && !document.segments.length) || ((isFinishing(type) || type === 'put-title') && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
+            disabled={(withSegment(type) && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
             {labels[type]}</option>)}
       </select></label>
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
@@ -339,6 +346,8 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           Exibir legendas deste trecho</label>}
         {op === 'layout-caption' && <ManualCaptionLayout cues={cues} />}
         {op === 'put-caption' && <CaptionFields cues={cues} length={length} />}
+        {op === 'word-captions' && finishing && <WordCaptionFields limit={finishing.wordCaptions.maxWordsPerBlock} path={path}
+          pin={selected?.transcript} range={usesWords} onRange={setUsesWords} />}
         {op === 'delete-caption' && <label>Legenda para apagar<select name="cueId" required>
           {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
         </select></label>}
@@ -389,6 +398,26 @@ function TrackFields({ operation, document, hasAudio, length, entry }: {
     {operation === 'fade' && <div className="assembly-pair" key={kind}>
       <Frame label="Fade de entrada em quadros" name="inFrames" initial={track?.fade?.inFrames ?? 0} max={length} />
       <Frame label="Fade de saída em quadros" name="outFrames" initial={track?.fade?.outFrames ?? 0} max={length} />
+    </div>}
+  </>
+}
+
+function WordCaptionFields({ limit, path, pin, range, onRange }: {
+  limit: number; path: string; pin?: TranscriptPin | null; range: boolean; onRange: (range: boolean) => void
+}) {
+  const [placed, setPlaced] = useState(false)
+  return <>
+    <p>As legendas deste intervalo são refeitas com o tempo de cada palavra da transcrição. O texto que você já corrigiu continua.</p>
+    <label>Máximo de palavras por bloco<input type="number" name="maxWords" min={1} max={limit} step={1} required /></label>
+    <label>Palavras para legendar<select value={range ? 'range' : 'all'} onChange={event => onRange(event.target.value === 'range')}>
+      <option value="all">Todas as do trecho</option><option value="range">Um intervalo de palavras</option>
+    </select></label>
+    <SequenceWordPicker path={path} pin={pin} range={range} />
+    <label className="assembly-check"><input type="checkbox" name="wordPlacement" checked={placed}
+      onChange={event => setPlaced(event.target.checked)} /> Escolher a posição destas legendas</label>
+    {placed && <div className="assembly-pair">
+      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={1080} step="any" required /></label>
+      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={1920} step="any" required /></label>
     </div>}
   </>
 }

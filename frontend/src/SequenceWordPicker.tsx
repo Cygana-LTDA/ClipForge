@@ -6,7 +6,9 @@ type Transcript = { id: string; contentHash: string; wordCount: number; isCurren
 type Words = { words: { index: number; startSeconds: number; endSeconds: number; text: string }[] }
 const pageSize = 20
 
-export default function SequenceWordPicker({ path, pin, single = false }: { path: string; pin?: TranscriptPin | null; single?: boolean }) {
+export default function SequenceWordPicker({ path, pin, single = false, range = true }: {
+  path: string; pin?: TranscriptPin | null; single?: boolean; range?: boolean
+}) {
   const [revisions, setRevisions] = useState<Transcript[] | null>(null)
   const [choice, setChoice] = useState('')
   const [startIndex, setStartIndex] = useState(0)
@@ -53,11 +55,11 @@ export default function SequenceWordPicker({ path, pin, single = false }: { path
       </select></label>
       <input type="hidden" name="transcriptRevisionId" value={selected.id} />
       <input type="hidden" name="contentHash" value={selected.contentHash} />
-      <div className="assembly-pair" key={selected.id}>
+      {range && <div className="assembly-pair" key={selected.id}>
         <label>{single ? 'Índice da palavra' : 'Índice da primeira palavra'}
           <input type="number" min={0} max={selected.wordCount - 1} name="startWordIndex" required /></label>
         {!single && <label>Índice da última palavra<input type="number" min={0} max={selected.wordCount - 1} name="endWordIndex" required /></label>}
-      </div>
+      </div>}
       {!list && <button type="button" className="secondary" disabled={loading} onClick={() => void show(0)}>Consultar palavras</button>}
       {loading && <p role="status">Carregando palavras…</p>}
       {list && <div>

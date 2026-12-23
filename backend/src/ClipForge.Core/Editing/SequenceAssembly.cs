@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -44,6 +45,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(PutCaption), "put-caption")]
 [JsonDerivedType(typeof(LayoutCaption), "layout-caption")]
 [JsonDerivedType(typeof(DeleteCaption), "delete-caption")]
+[JsonDerivedType(typeof(WordCaptions), "word-captions")]
 [JsonDerivedType(typeof(SetVideoFinish), "finish-video")]
 [JsonDerivedType(typeof(ZoomSegment), "zoom")]
 [JsonDerivedType(typeof(SetAudioFinish), "finish-audio")]
@@ -185,6 +187,17 @@ public static class SequenceAssembler
                         Replace(segments, captioned with { Input = captioned.Input with
                             { Captions = captioned.Input.Captions.Where(c => c.Id != cue.CueId).ToArray() } });
                         break;
+                    case WordCaptions request:
+                        var spoken = Find(segments, request.SegmentId);
+                        if (request.StartWordIndex.HasValue != request.EndWordIndex.HasValue)
+                            throw Invalid("Informe as duas palavras do intervalo ou nenhuma, para legendar o trecho inteiro.");
+                        RequirePosition(request.Position);
+                        var spokenRange = new WordRange(request.TranscriptRevisionId, request.ContentHash,
+                            request.StartWordIndex ?? 0, request.EndWordIndex ?? 0);
+                        if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
+                        else ResolveWords(spoken, spokenRange, transcript);
+                        Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!), spokenRange));
+                        break;
                     case SetVideoFinish finish:
                         var visual = Find(segments, finish.SegmentId);
                         var clock = finish.PreserveClock ? visual.VideoFinish : null;
@@ -271,10 +284,15 @@ public static class SequenceAssembler
                 if (item is not null) items[route.TrackId].Add(item);
             }
             if (!entry.CaptionsEnabled) continue;
+            // The next block of words takes the frame both would touch, so two blocks are never on screen together.
+            var starts = input.Captions.Where(cue => cue.Words is not null)
+                .Select(cue => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true))
+                .Order().ToArray();
             foreach (var cue in input.Captions)
             {
                 var from = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true);
                 var to = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.EndSeconds);
+                if (cue.Words is not null && Array.Find(starts, start => start > from) is var next && next > 0) to = Math.Min(to, next);
                 if (from < to) captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id,
                     entry.StartFrame + from, entry.StartFrame + to, null, cue.Text, cue.Position));
             }
@@ -286,7 +304,7 @@ public static class SequenceAssembler
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
         var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
-                s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null));
+                s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.
         var under = SequenceGraphics.Strip(basis);
         return SequenceGraphics.Project(SequenceBroll.Project(under with
@@ -352,25 +370,35 @@ public static class SequenceAssembler
         return duration;
     }
 
-    private static AssemblySegment PinWords(AssemblySegment entry, WordRange selection) => entry with
+    private static AssemblySegment PinWords(AssemblySegment entry, WordRange selection) =>
+        PinTranscript(entry, selection) with { WordSelection = selection };
+
+    private static AssemblySegment PinTranscript(AssemblySegment entry, WordRange selection) => entry with
     {
-        WordSelection = selection,
         Input = entry.Input with { Transcript = entry.Input.Transcript ??
             new(selection.TranscriptRevisionId, selection.ContentHash, null, null, null) }
     };
 
     private static (decimal Start, decimal End) ResolveWords(AssemblySegment entry, WordRange range, AssemblyTranscript? transcript)
     {
-        if (transcript is null || range.TranscriptRevisionId != transcript.RevisionId || range.ContentHash != transcript.ContentHash ||
-            range.StartWordIndex < 0 || range.EndWordIndex < range.StartWordIndex || range.EndWordIndex >= transcript.Words.Count)
-            throw Invalid("Informe índices existentes e o ID e hash da revisão de transcrição.");
-        if (entry.Input.Transcript is { } pinned && (pinned.RevisionId != transcript.RevisionId || pinned.ContentHash != transcript.ContentHash))
-            throw Invalid("A revisão informada é diferente da transcrição já vinculada ao segmento.");
+        RequireTranscript(entry, range, transcript);
+        if (range.StartWordIndex < 0 || range.EndWordIndex < range.StartWordIndex || range.EndWordIndex >= transcript.Words.Count)
+            throw Invalid(MissingWords);
         var start = transcript.Words[range.StartWordIndex].StartSeconds;
         var end = transcript.Words[range.EndWordIndex].EndSeconds;
         if (start < entry.Input.StartSeconds || end > entry.Input.EndSeconds || start >= end)
             throw Invalid("O intervalo das palavras precisa estar dentro do trecho de origem e ter duração positiva.");
         return (start, end);
+    }
+
+    private const string MissingWords = "Informe índices existentes e o ID e hash da revisão de transcrição.";
+
+    private static void RequireTranscript(AssemblySegment entry, WordRange range, [NotNull] AssemblyTranscript? transcript)
+    {
+        if (transcript is null || range.TranscriptRevisionId != transcript.RevisionId || range.ContentHash != transcript.ContentHash)
+            throw Invalid(MissingWords);
+        if (entry.Input.Transcript is { } pinned && (pinned.RevisionId != transcript.RevisionId || pinned.ContentHash != transcript.ContentHash))
+            throw Invalid("A revisão informada é diferente da transcrição já vinculada ao segmento.");
     }
 
     private static long ResolveZoomAnchor(AssemblySegment entry, ZoomSegment zoom, AssemblyTranscript? transcript)
@@ -427,8 +455,7 @@ public static class SequenceAssembler
 
     private static SequenceCaption[] IntersectCues(IReadOnlyList<SequenceCaption> captions, decimal start, decimal end) =>
         captions.Where(c => c.StartSeconds < end && c.EndSeconds > start)
-            .Select(c => c with { StartSeconds = Math.Max(c.StartSeconds, start) - start,
-                EndSeconds = Math.Min(c.EndSeconds, end) - start }).ToArray();
+            .Select(c => SequenceWordCaptions.Intersect(c, start, end)).OfType<SequenceCaption>().ToArray();
 
     private static AssemblyRoute? SliceFade(AssemblyRoute? route, bool keepIn, bool keepOut, long length)
     {
@@ -450,10 +477,18 @@ public static class SequenceAssembler
         var index = cues.FindIndex(c => c.Id == cue.CueId);
         if (index < 0 && cue.CueId.Length > 120) throw Invalid("O ID de um cue novo deve ter até 120 caracteres.");
         SequenceCaption changed;
-        if (cue.FromFrame is null && cue.ToFrame is null && index >= 0) changed = cues[index] with { Text = cue.Text };
+        if (cue.FromFrame is null && cue.ToFrame is null && index >= 0) 
+            changed = SequenceWordCaptions.Retext(cues[index], cue.Text);
         else if (cue.FromFrame is long from && cue.ToFrame is long to && from >= 0 && from < to && to <= entry.Length)
+        {
             changed = new(cue.CueId, SourceAt(entry, from) - entry.Input.StartSeconds,
                 SourceAt(entry, to) - entry.Input.StartSeconds, cue.Text, index >= 0 ? cues[index].Position : null);
+            if (index >= 0 && cues[index].Words is not null)
+            {
+                SequenceWordCaptions.RequireWordsInside(cues[index], from, to);
+                changed = SequenceWordCaptions.Retext(cues[index], cue.Text) with { StartSeconds = changed.StartSeconds, EndSeconds = changed.EndSeconds };
+            }
+        }
         else throw Invalid("Informe as duas bordas relativas em quadros dentro do segmento.");
         if (index >= 0) cues[index] = changed;
         else if (cues.Count < MaxCues) cues.Add(changed);
@@ -467,10 +502,8 @@ public static class SequenceAssembler
         var cues = entry.Input.Captions.ToArray();
         var index = Array.FindIndex(cues, cue => cue.Id == layout.CueId);
         if (index < 0) throw Invalid("Cue não encontrado.");
-        if (layout.Position is { } position &&
-            (layout.ClearPosition || !double.IsFinite(position.X) || !double.IsFinite(position.Y) ||
-                position.X is < 0 or > 1080 || position.Y is < 0 or > 1920))
-            throw Invalid("A posição deve estar no quadro de 1080 × 1920.");
+        if (layout is { Position: not null, ClearPosition: true }) throw Invalid(OutsideFrame);
+        RequirePosition(layout.Position);
         if (layout.Text is null && layout.Position is null && !layout.ClearPosition)
             throw Invalid("Informe uma quebra de texto ou posição para o cue.");
 
@@ -486,6 +519,14 @@ public static class SequenceAssembler
             Position = layout.ClearPosition ? null : layout.Position ?? previous.Position
         };
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
+    }
+
+    private const string OutsideFrame = "A posição deve estar no quadro de 1080 × 1920.";
+
+    private static void RequirePosition(CaptionPosition? position)
+    {
+        if (position is not null && (!double.IsFinite(position.X) || !double.IsFinite(position.Y) ||
+            position.X is < 0 or > 1080 || position.Y is < 0 or > 1920)) throw Invalid(OutsideFrame);
     }
 
     private static void SetFades(List<AssemblySegment> segments, SetFade fade)

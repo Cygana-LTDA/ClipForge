@@ -17,7 +17,10 @@ public sealed record EditLayout(
     double CropWidth = 1,
     double CropHeight = 1);
 public sealed record EditAudio(double Volume = 1, double FadeInSeconds = 0, double FadeOutSeconds = 0);
-public sealed record EditCaptionCue(string Id, double StartSeconds, double EndSeconds, string Text);
+/// <param name="WordTimes">The person changed the text and wants each word to keep the time it was spoken at. Without it, a
+/// changed cue is lit as a whole, which is how every cue saved before this field renders.</param>
+public sealed record EditCaptionCue(string Id, double StartSeconds, double EndSeconds, string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? WordTimes = null);
 public sealed record EditCaptions(bool Enabled, IReadOnlyList<EditCaptionCue> Cues,
     string Style = CaptionStyles.Karaoke, CaptionStyleOptions? StyleOptions = null);
 public sealed record EditDocument(
@@ -35,7 +38,8 @@ public sealed record EditRevisionDto(
     int RevisionNumber,
     bool IsCurrent,
     EditDocument Document,
-    DateTimeOffset? CreatedAt);
+    DateTimeOffset? CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Warnings = null);
 public sealed record CreateEditRevisionRequest(Guid? ExpectedCurrentRevisionId, EditDocument Document);
 public sealed record SelectEditRevisionRequest(Guid RevisionId, Guid? ExpectedCurrentRevisionId);
 
@@ -54,7 +58,8 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
             ?? throw new KeyNotFoundException("Corte não encontrado.");
         if (clip.CurrentEditRevision is not null)
             return ToDto(clip.CurrentEditRevision, true);
-        return new(null, clip.Id, null, 0, true, await BuildDefaultDocumentAsync(clip, ct), null);
+        var initial = await BuildDefaultDocumentAsync(clip, ct);
+        return new(null, clip.Id, null, 0, true, initial, null, Warnings(initial));
     }
 
     public async Task<IReadOnlyList<EditRevisionDto>> GetHistoryAsync(Guid clipId, CancellationToken ct)
@@ -186,7 +191,10 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         revision.RevisionNumber,
         current,
         Parse(revision),
-        revision.CreatedAt);
+        revision.CreatedAt,
+        Warnings(Parse(revision)));
+
+    private static string[]? Warnings(EditDocument document) => SequenceTextWarnings.MissingFont(document) is { } missing ? [missing] : null;
 
     private static void InvalidateRender(Clip clip)
     {

@@ -143,6 +143,12 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
             },
             line => Assert.Contains("linha nova\\Ncontinuação", line));
 
+        // With the flag the changed text keeps the spoken times; the field is not written by cues that never asked for it.
+        Assert.True(await TranscriptService.CreateAnimatedClipAssAsync(transcript, ass, 2, 8, 1, "Corte", default,
+            editedCues: [new("original", 1, 1.42, "as palavras OFICIAIS", WordTimes: true)]));
+        Assert.Contains("{\\kf20}as palavras {\\kf22}OFICIAIS", await File.ReadAllTextAsync(ass));
+        Assert.DoesNotContain("wordTimes", System.Text.Json.JsonSerializer.Serialize(cues[0], System.Text.Json.JsonSerializerOptions.Web));
+
         var automatic = Path.Combine(_root, "automatic.ass");
         Assert.True(await TranscriptService.CreateAnimatedClipAssAsync(transcript, automatic, 2, 8, 1, "Corte", default));
         var generated = await File.ReadAllTextAsync(automatic);

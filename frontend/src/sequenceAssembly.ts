@@ -21,7 +21,9 @@ type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: Tra
 type Fade = { inFrames: number; outFrames: number }
 type Route = { trackId: string; fade: Fade | null }
 export type CaptionPosition = { x: number; y: number }
-export type Cue = { id: string; startSeconds: number; endSeconds: number; text: string; position?: CaptionPosition }
+/** A transcribed word inside a caption: `text` is what was heard, `shown` how many pieces of the displayed text it owns (1 when absent). */
+export type CueWord = { index: number; startSeconds: number; endSeconds: number; text: string; shown?: number }
+export type Cue = { id: string; startSeconds: number; endSeconds: number; text: string; position?: CaptionPosition; words?: CueWord[] }
 export type CaptionLayout = { op: 'layout-caption'; segmentId: string; cueId: string; text?: string; position?: CaptionPosition; clearPosition?: boolean }
 export type CaptionPreview = { operationIndex: number; startFrame: number; endFrame: number }
 export type FinishKey = { frame: number; value: number; curve: string }
@@ -35,10 +37,11 @@ export type VideoFinish = {
 }
 export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number
-  shadow: number; box: boolean; tracking: number; x: number; y: number
+  shadow: number; box: boolean; tracking: number; x: number; y: number; weight?: 'heavy'
 }
 export type TrackMix = { gain: number; pan: number; muted: boolean }
-export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys }
+export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys
+  highlight?: { color: string; scale: number } }
 /** Title that owns frames [startFrame, endFrame) of the sequence and crosses cuts. */
 export type TimedTitle = {
   id: string; text: string; startFrame: number; endFrame: number; style: FinishType
@@ -47,8 +50,8 @@ export type TimedTitle = {
 export type FinishParameter = { default: number; min: number; max: number; unit: string }
 export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
-  curves: string[]; transitions: string[]; fonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
-  maxTimedTitles: number; maxTitleFade: number
+  curves: string[]; transitions: string[]; fonts: string[]; heavyFonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
+  maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number }
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
   framing: FramingCapabilities
 }
@@ -101,6 +104,12 @@ export type ZoomOperation = {
 } & ({ atFrame: number } | { word: ZoomWord })
 export type ZoomPreview = { operationIndex: number; frames: { before: number | null; during: number; after: number | null } }
 
+/** Captions built from the words of a transcript revision; without the two indexes, the whole segment. */
+export type WordCaptions = {
+  op: 'word-captions'; segmentId: string; transcriptRevisionId: string; contentHash: string; maxWords: number
+  startWordIndex?: number; endWordIndex?: number; position?: CaptionPosition
+}
+
 type Gap = 'keep' | 'close'
 export type Operation =
   | { op: 'split'; segmentId: string; newSegmentId: string; atFrame: number }
@@ -115,6 +124,7 @@ export type Operation =
   | { op: 'put-caption'; segmentId: string; cueId: string; text: string; fromFrame?: number; toFrame?: number }
   | CaptionLayout
   | { op: 'delete-caption'; segmentId: string; cueId: string }
+  | WordCaptions
   | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null; preserveClock?: boolean }
   | ZoomOperation
   | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
@@ -132,6 +142,8 @@ export type AssemblyResult = {
   diff: { beforeFrames: number; afterFrames: number; segments: Changes; tracks: Changes }
   zoomPreviews?: ZoomPreview[]
   captionPreviews?: CaptionPreview[]
+  /** What the text asks for and will not get, such as a font this machine does not have. Never blocks the batch. */
+  warnings?: { code: string; message: string }[]
 }
 
 export const trackLabels: Record<TrackKind, string> = {
@@ -146,5 +158,16 @@ export function readCaptionLayout(data: FormData, segmentId: string, cueId: stri
     op: 'layout-caption', segmentId, cueId, text: String(data.get('layoutText') ?? ''),
     ...(placement === 'set' && { position: { x: Number(data.get('layoutX')), y: Number(data.get('layoutY')) } }),
     ...(placement === 'clear' && { clearPosition: true }),
+  }
+}
+
+export function readWordCaptions(data: FormData, segmentId: string, range: boolean): WordCaptions {
+  const transcriptRevisionId = String(data.get('transcriptRevisionId') ?? '')
+  if (!transcriptRevisionId) throw new Error('Escolha uma revisão de transcrição disponível.')
+  return {
+    op: 'word-captions', segmentId, transcriptRevisionId, contentHash: String(data.get('contentHash') ?? ''),
+    maxWords: Number(data.get('maxWords')),
+    ...(range && { startWordIndex: Number(data.get('startWordIndex')), endWordIndex: Number(data.get('endWordIndex')) }),
+    ...(data.has('wordPlacement') && { position: { x: Number(data.get('wordX')), y: Number(data.get('wordY')) } }),
   }
 }

@@ -31,6 +31,7 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
       return { op, segmentId, settings: clear ? null : {
         ...(title && { title, titleStyle: readType(data, 'title'), keys }),
         ...(checked(data, 'customCaptions') && { captionStyle: readType(data, 'caption') }),
+        ...(checked(data, 'highlight') && { highlight: { color: string(data, 'highlightColor'), scale: number(data, 'highlightScale') / 100 } }),
       } }
     }
   }
@@ -56,6 +57,6 @@ function readType(data: FormData, prefix: string): FinishType {
     font: string(data, prefix + 'Font'), size: number(data, prefix + 'Size'), bold: checked(data, prefix + 'Bold'),
     color: string(data, prefix + 'Color'), align: string(data, prefix + 'Align'), outline: number(data, prefix + 'Outline'),
     shadow: number(data, prefix + 'Shadow'), box: checked(data, prefix + 'Box'), tracking: number(data, prefix + 'Tracking'),
-    x: number(data, prefix + 'X'), y: number(data, prefix + 'Y'),
+    x: number(data, prefix + 'X'), y: number(data, prefix + 'Y'), ...(checked(data, prefix + 'Heavy') && { weight: 'heavy' as const }),
   }
 }

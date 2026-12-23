@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services;
 
@@ -343,9 +344,31 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
                 Math.Abs(words[0].Start - cue.StartSeconds) <= timestampTolerance &&
                 Math.Abs(words[^1].End - cue.EndSeconds) <= timestampTolerance &&
                 string.Join(' ', words.Select(word => word.Text.Trim())) == cue.Text.Trim();
+            if (!matchesTranscript && cue.WordTimes == true && words.Length > 0)
+            {
+                yield return new(cue.StartSeconds, cue.EndSeconds, Retimed(cue, words));
+                continue;
+            }
             yield return new(cue.StartSeconds, cue.EndSeconds,
                 matchesTranscript ? words : [new(cue.StartSeconds, cue.EndSeconds, cue.Text)]);
         }
+    }
+
+    // The changed text over the times of the words that were spoken. Karaoke counts from the start of the cue, so each word
+    // lasts until the next one starts; a word that is no longer written gives its time to the one before it.
+    private static TranscriptWord[] Retimed(EditCaptionCue cue, TranscriptWord[] words)
+    {
+        var pieces = SequenceWordCaptions.Pieces(cue.Text);
+        var shown = SequenceWordCaptions.Align(words.Select(word => word.Text.Trim()).ToArray(), pieces);
+        var written = words.Select((word, index) => (word.Start, Shown: shown[index])).Where(word => word.Shown != 0).ToArray();
+        var result = new TranscriptWord[written.Length];
+        for (int index = 0, at = 0; index < written.Length; at += written[index++].Shown)
+        {
+            var start = index == 0 ? cue.StartSeconds : written[index].Start;
+            var end = index + 1 < written.Length ? written[index + 1].Start : cue.EndSeconds;
+            result[index] = new(start, Math.Max(start, end), string.Join(' ', pieces.Skip(at).Take(written[index].Shown)));
+        }
+        return result;
     }
 
     private static string BuildTitle(string excerpt)

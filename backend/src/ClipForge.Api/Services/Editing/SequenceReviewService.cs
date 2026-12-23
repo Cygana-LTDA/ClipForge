@@ -173,15 +173,11 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
         {
             var text = entry.TextFinish?.Settings;
-            if (text?.CaptionStyle is { } caption) fonts.Resolve(caption.Font, caption.Bold);
-            if (text?.Title is not null)
-            {
-                var title = text.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
-                fonts.Resolve(title.Font, title.Bold);
-            }
+            if (text?.CaptionStyle is { } caption) fonts.Resolve(caption);
+            if (text?.Title is not null) fonts.Resolve(text.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"]);
         }
         foreach (var title in (document.Assembly?.Titles ?? []).Concat(reference?.Document.Assembly?.Titles ?? []))
-            fonts.Resolve(title.Style.Font, title.Style.Bold);
+            fonts.Resolve(title.Style);
         var recipe = spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,

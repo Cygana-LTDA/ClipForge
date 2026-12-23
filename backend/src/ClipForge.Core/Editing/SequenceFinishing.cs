@@ -18,9 +18,11 @@ public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys 
 public sealed record TrackMix(double Gain = 0, double Pan = 0, bool Muted = false);
 public sealed record FinishType(string Font = "sans", int Size = 64, bool Bold = true, string Color = "#FFFFFF",
     string Align = "center", double Outline = 4, double Shadow = 1, bool Box = false, double Tracking = 0,
-    double X = 540, double Y = 1500);
+    double X = 540, double Y = 1500,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Weight = null);
 public sealed record TextFinish(string? Title = null, FinishType? TitleStyle = null, FinishType? CaptionStyle = null,
-    IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
+    IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionHighlight? Highlight = null);
 
 public static partial class SequenceFinishing
 {
@@ -30,6 +32,8 @@ public static partial class SequenceFinishing
     public static IReadOnlyList<string> Curves { get; } = Array.AsReadOnly(new[] { "hold", "linear", "ease-in", "ease-out", "ease-in-out" });
     public static IReadOnlyList<string> Transitions { get; } = Array.AsReadOnly(new[] { "dissolve", "slide-left", "slide-right", "dip-black", "dip-white" });
     public static IReadOnlyList<string> Fonts { get; } = Array.AsReadOnly(new[] { "sans", "serif", "mono" });
+    /// <summary>The weight above bold. Optional: without it a style keeps the regular or bold face it always had.</summary>
+    public const string HeavyWeight = "heavy";
     public static IReadOnlyDictionary<string, FinishParameter> Video { get; } = Parameters(new()
     {
         ["x"] = new(0, -1080, 1080, "px"), ["y"] = new(0, -1920, 1920, "px"),
@@ -112,6 +116,7 @@ public static partial class SequenceFinishing
             throw new ArgumentException($"Um título animado pode ocupar até {MaxAnimatedTitle} quadros. Divida o trecho.");
         if (finish.TitleStyle is { } titleStyle) Validate(titleStyle);
         if (finish.CaptionStyle is { } captionStyle) Validate(captionStyle);
+        if (finish.Highlight is { } highlight) SequenceWordCaptions.Validate(highlight);
         Validate(finish.Keys, Title, length);
     }
 
@@ -134,8 +139,9 @@ public static partial class SequenceFinishing
     internal static void Validate(FinishType style)
     {
         if (style.Font is not { Length: >= 1 and <= 60 } || !FontName().IsMatch(style.Font) ||
-            !IsColor(style.Color) || style.Align is not ("left" or "center" or "right"))
-            throw new ArgumentException("Fonte, cor RGB ou alinhamento inválido.");
+            !IsColor(style.Color) || style.Align is not ("left" or "center" or "right") ||
+            style.Weight is not (null or HeavyWeight))
+            throw new ArgumentException("Fonte, peso, cor RGB ou alinhamento inválido.");
         Range(style.Size, 24, 140, "Tamanho em pixels");
         Range(style.Outline, 0, 12, "Contorno em pixels");
         Range(style.Shadow, 0, 12, "Sombra em pixels");

@@ -138,26 +138,39 @@ function TextFields({ entry, capabilities, initialKeys, length }: {
   const text = entry?.textFinish?.settings
   const [title, setTitle] = useState(text?.title ?? '')
   const [captions, setCaptions] = useState(Boolean(text?.captionStyle))
+  const [highlight, setHighlight] = useState(Boolean(text?.highlight))
   return <>
     <label>Título do trecho<textarea name="title" value={title} maxLength={200} onChange={event => setTitle(event.target.value)} /></label>
     {title.trim() && <>
-      <Typography prefix="title" label="Tipografia do título" fonts={capabilities.fonts}
+      <Typography prefix="title" label="Tipografia do título" capabilities={capabilities}
         initial={text?.titleStyle ?? capabilities.textPresets['safe-title']} />
       <Keyframes parameters={capabilities.title} initial={initialKeys} capabilities={capabilities} length={length}
         single={length > capabilities.maxAnimatedTitle} />
     </>}
     <label className="assembly-check"><input type="checkbox" name="customCaptions" checked={captions}
       onChange={event => setCaptions(event.target.checked)} /> Personalizar tipografia das legendas</label>
-    {captions && <Typography prefix="caption" label="Tipografia das legendas" fonts={capabilities.fonts}
+    {captions && <Typography prefix="caption" label="Tipografia das legendas" capabilities={capabilities}
       initial={text?.captionStyle ?? capabilities.textPresets['clean-caption']} />}
+    <label className="assembly-check"><input type="checkbox" name="highlight" checked={highlight}
+      onChange={event => setHighlight(event.target.checked)} /> Destacar a palavra que está sendo falada</label>
+    {highlight && <>
+      {!entry?.input.captions.some(cue => cue.words) && <p>O destaque só aparece em legendas com o tempo de cada palavra. Use «Legendar por palavra» neste trecho.</p>}
+      <div className="assembly-pair">
+        <label>Cor da palavra falada<input name="highlightColor" type="color" defaultValue={text?.highlight?.color ?? '#ffffff'} /></label>
+        <NumberField label="Tamanho da palavra falada (%)" name="highlightScale" initial={Math.round((text?.highlight?.scale ?? 1) * 100)}
+          min={100} max={capabilities.wordCaptions.maxHighlightScale * 100} />
+      </div>
+    </>}
   </>
 }
 
-export function Typography({ prefix, label, fonts, initial }: { prefix: string; label: string; fonts: string[]; initial: FinishType }) {
+export function Typography({ prefix, label, capabilities, initial }: { prefix: string; label: string; capabilities: FinishCapabilities; initial: FinishType }) {
+  const { fonts, heavyFonts } = capabilities
+  const [font, setFont] = useState(initial.font)
   return <details className="finish-details" open>
     <summary>{label}</summary>
     <div className="assembly-pair">
-      <label>Fonte<select name={prefix + 'Font'} defaultValue={initial.font}>
+      <label>Fonte<select name={prefix + 'Font'} value={font} onChange={event => setFont(event.target.value)}>
         {options(fonts.includes(initial.font) ? fonts : [...fonts, initial.font])}
       </select></label>
       <label>Alinhamento<select name={prefix + 'Align'} defaultValue={initial.align}>
@@ -171,6 +184,8 @@ export function Typography({ prefix, label, fonts, initial }: { prefix: string; 
       <NumberField label="Posição horizontal (px)" name={prefix + 'X'} initial={initial.x} min={0} max={1080} />
       <NumberField label="Posição vertical (px)" name={prefix + 'Y'} initial={initial.y} min={0} max={1920} />
       <label className="assembly-check"><input name={prefix + 'Bold'} type="checkbox" defaultChecked={initial.bold} /> Negrito</label>
+      {(heavyFonts.includes(font) || initial.weight) && <label className="assembly-check"><input name={prefix + 'Heavy'} type="checkbox"
+        defaultChecked={initial.weight === 'heavy'} /> Peso acima do negrito</label>}
       <label className="assembly-check"><input name={prefix + 'Box'} type="checkbox" defaultChecked={initial.box} /> Fundo do texto</label>
     </div>
   </details>

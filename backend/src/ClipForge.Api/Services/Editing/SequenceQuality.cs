@@ -115,6 +115,19 @@ internal static partial class SequenceQuality
                     $"Cues simultâneos. Confira a região da legenda com {collision.Id}.", "captions", cue.Id));
         }
 
+        foreach (var warning in SequenceTextWarnings.Find(plan.Document, plan.Edits))
+        {
+            // A font belongs to a stretch, not to a frame: report the part of it that this window shows.
+            var items = plan.Document.Tracks.Where(track => track.Id == warning.TrackId).SelectMany(track => track.Items)
+                .Where(item => (warning.ItemId is null || item.Id == warning.ItemId) &&
+                    (warning.SegmentId is null || item.SegmentId == warning.SegmentId) &&
+                    item.Start < window.EndFrame && item.End > window.StartFrame).ToArray();
+            if (items.Length != 0)
+                findings.Add(new(warning.Code == "font-missing" ? "font_missing" : "highlight_without_words", "warning", "frame",
+                    Math.Max(window.StartFrame, items.Min(item => item.Start)), Math.Min(window.EndFrame, items.Max(item => item.End)),
+                    warning.Message, warning.TrackId, warning.ItemId));
+        }
+
         var status = findings.Any(f => f.Severity == "error") ? "fail" : findings.Any(f => f.Severity == "warning") ? "review" : "pass";
         return new("clipforge.sequence-qc", 1, status, window.StartFrame, window.EndFrame, Limits, peak, silent, streams,
             findings.OrderBy(f => f.Unit == "sample" ? f.Start / audioRate : f.Start).ToArray());

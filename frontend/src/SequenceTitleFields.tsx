@@ -42,6 +42,6 @@ function TitleForm({ title, duration, capabilities }: {
       {titleLines(text).map((line, index) => <label key={index}>Cor da linha {index + 1}{line && ` · ${line}`}
         <input type="color" name="titleLineColor" defaultValue={title?.lineColors?.[index] ?? style.color} /></label>)}
     </div>}
-    <Typography prefix="title" label="Tipografia do título" fonts={capabilities.fonts} initial={style} />
+    <Typography prefix="title" label="Tipografia do título" capabilities={capabilities} initial={style} />
   </>
 }

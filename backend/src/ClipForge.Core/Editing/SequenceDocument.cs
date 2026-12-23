@@ -47,7 +47,8 @@ public sealed record SequenceDocument(string Schema, int Version, Guid SequenceI
 public sealed record CaptionPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);
 
 public sealed record SequenceCaption(string Id, decimal StartSeconds, decimal EndSeconds, string Text,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CaptionWord>? Words = null);
 
 public sealed record SequenceSegmentInput(Guid Id, Guid? EditRevisionId, Guid? ClipId, string Label,
     decimal StartSeconds, decimal EndSeconds, SequenceTranscript? Transcript, IReadOnlyList<SequenceCaption> Captions);
