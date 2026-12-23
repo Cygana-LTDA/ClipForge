@@ -128,9 +128,12 @@ autorização. VJ por último.
 
 ### A conferir com trabalho real
 
-- `evaluate` com a API e a GPU, agora sem precisar de `--project`, só depois da resposta à audição às cegas; `prepare --whisper`, em
-  lote, com gravação real.
-- WAV exportado do Audacity; a página do `blind make` aberta num navegador.
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
+- `evaluate` com a API e a GPU, sem `--project`, só depois da resposta à audição às cegas (23/12: passou contra uma API falsa).
+- `prepare --whisper`, em lote, com gravação real (23/12: passou com Whisper falso e áudio sintético).
+- WAV exportado do Audacity.
+- A página do `blind make` aberta num navegador, com «Salvar notas» (21/12: só a do `blind pairs` foi aberta, e toca).
 - O caminho das «melhorias de áudio» do Windows citado no roteiro de gravação.
 
 ## O que fica de fora

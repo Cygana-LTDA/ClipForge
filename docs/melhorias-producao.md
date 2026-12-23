@@ -50,20 +50,22 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 ### A conferir com trabalho real
 
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
 - MVP numa produção real: as decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando uma produção real
   exportar o ZIP com a aprovação do usuário registrada.
 - Pacote do vidIQ vindo de uma conta real.
-- Paridade em 30, 60 e 120 min, uma duração por vez, com a máquina livre (cerca de 1 h 30):
+- Paridade em 30, 60 e 120 min, uma duração por vez, com a máquina livre, cerca de 1 h 30 (21/12: passou em 1 e 5 min):
   `CLIPFORGE_NARRATIVE_PARITY_MINUTES` e `CLIPFORGE_NARRATIVE_PARITY_OUT`, com
   `run_tests.py api -- --filter FullyQualifiedName~NarrativeParity`.
-- Primeira abertura do app com o banco real: duas migrações na mesma vez. Conferir a cópia
-  `...-before-20261222005213_AddEditorActivity-...db` em `data/database/backups/`.
-- O painel «Tempo de edição» na timeline narrativa e na primeira edição de um corte promovido.
-- Espera do 429 com resposta real dos provedores.
-- `captions.joinShort` num vídeo real; aviso de sapato perdido numa gravação em que isso aconteça.
-- Limitador do volume de clipes com fala real: só foi medido com som sintético. Com muito pico, para perto de −15 LUFS.
-- Reenquadramento assistido num vídeo com rosto, depois do conserto do detector publicado.
-- A escolha de aparência na tela de candidatos e o aviso de pico na tela de volume: só tipos e lint foram conferidos.
+- Primeira abertura do app com o banco real: cinco migrações na mesma vez (23/12: passaram em bancos temporários). Conferir a
+  cópia `...-before-20261222005213_AddEditorActivity-...db` em `data/database/backups/`.
+- O painel «Tempo de edição» na timeline narrativa e na primeira edição de um corte promovido (22/12: visto só na sequência).
+- Espera do 429 com resposta real dos provedores (21/12: passou com respostas simuladas).
+- `captions.joinShort` num vídeo real (22/12: só em testes); aviso de sapato perdido numa gravação em que isso aconteça
+  (22/12: só simulado).
+- Limitador do volume de clipes com fala real (23/12: com som sintético e muito pico, −14,9 LUFS para um alvo de −14).
+- A escolha de aparência na tela de candidatos e o aviso de pico na tela de volume (23/12: só tipos e lint).
 
 ## O que fica de fora
 

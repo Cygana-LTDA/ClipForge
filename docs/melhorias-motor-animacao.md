@@ -58,18 +58,19 @@ feito ou descartado.
 
 ### A conferir com trabalho real
 
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
 - Margens do lint: são uma proposta tirada de números de terceiros. Rever com prévias no celular.
 - Desenhos do cooler, da placa e do rack, por alguém da bancada.
-- Nenhum elemento novo foi visto com narração real: as transcrições dos exemplos são sintéticas.
+- Elementos novos com narração real: as transcrições dos exemplos são sintéticas.
 - Um Lottie exportado do After Effects, com a licença conferida antes.
-- Prévia do Studio contra o render, pixel a pixel, com Lottie e com transição («Comparar o quadro»).
-- O Studio aberto na tela com os elementos novos, o campo `layerRef` e um fade entre dois mapas.
-- Personagens principais em formato de anúncio (os exemplos são de post) e dois renders deles na GPU, comparados.
-- A `text.caption` v3 fora do modo pílula.
-- As superfícies de Cygana, AtomX, IRISAC e Lotus em imagem, e a legenda da marca em duas linhas: só
-  os números de contraste e de medida foram conferidos.
-- Serrilhado das bordas inclinadas em 1080 × 1920.
-- O amarelo e o movimento em peças já salvas em `data/`: ninguém abriu.
+- Prévia do Studio contra o render, pixel a pixel, com Lottie e com transição, em «Comparar o quadro» (21/12: a prévia foi vista
+  por captura, sem comparar com o render).
+- O Studio aberto na tela com os elementos novos, o campo `layerRef` e um fade entre dois mapas (23/12: aberto e certo na lista
+  de superfícies e no destino da peça; o resto não foi visto).
+- A legenda da marca em duas linhas (21/12: só os números de contraste e de medida).
+- Serrilhado das bordas inclinadas em 1080 × 1920 (21/12: nenhum degrau no rascunho de 720 × 1280 ampliado 3 vezes).
+- O amarelo e o movimento em peças já salvas em `data/`.
 - Reconhecimento das marcas por outra pessoa, cansaço do vermelho em vídeo e leitura no celular.
 
 ## O que fica de fora

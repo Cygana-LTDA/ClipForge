@@ -48,22 +48,24 @@ Arquivos: `scene3d/validate/`, `scene3d/render/`, `scene3d/author/`. Esforço: ~
 
 ### A conferir com trabalho real
 
-- Uma gravação real pela sala até o anúncio pronto: N6 e build do começo ao fim com `contactShadow`
-  e sala do Blender. Começar por `build.py EDIT --work DIR --range 0:3`.
-- Órbita com uma pessoa filmada: a prova usou um boneco chapado, que não garante um rosto de verdade.
-- Aproximação da câmera na qualidade final (N7), com apagão (`relight` em zero) e com uma pessoa que anda
-  durante a fala.
-- Órbita e tela viva dentro de um anúncio montado; moiré com a gravação de uma tela real.
-- N7 com móvel na frente e luz na pessoa; duas pessoas na mesma sala com `relight`.
-- Sombra com outras gravações: só houve uma. Passo, salto e sapato perdido foram simulados.
-- Recorte `auto` real pedindo a vez antes da sala: testado com recorte falso.
-- Bancada técnica: pessoa filmada, movimento e vídeo; um evento que apague a lupa (são dois alvos, os
-  LEDs e `luz-lupa`); um objeto no lugar `destaque`; os visuais `escritorio-noite` e
-  `sala-servidor-fria`.
-- Vídeo limpo da pessoa (`boards --video`): movimento e som.
-- `balcao` × `caixa` e `bancada` × `caixa` nas salas de teste: conferidos pela caixa, não pelos
-  vértices.
-- O SHA-256 do modelo ResNet50 do recorte veio do arquivo local, sem fonte independente.
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
+- Órbita com uma pessoa filmada (21/12: passou com um boneco chapado, que não garante um rosto de verdade).
+- Aproximação da câmera com apagão (`relight` em zero), com uma pessoa que anda durante a fala e na qualidade final, N7
+  (22/12: passou no N6, num anúncio montado com gravação real de 4,6 s, sombra de contato e luz na pessoa).
+- Órbita e tela viva dentro de um anúncio montado (21/12: a tela viva só passou pela etapa `base`, com o boneco); moiré com a
+  gravação de uma tela real (21/12: só o pior caso, listras de 2 px).
+- N7 com móvel na frente e luz na pessoa (22/12: passou no N3, no N4 e no anúncio em N6); duas pessoas na mesma sala com
+  `relight`.
+- Sombra com outras gravações: só houve uma (22/12: passo, salto e sapato perdido passaram simulados sobre ela).
+- Recorte `auto` real pedindo a vez antes da sala, dentro do build (22/12: passou com recorte falso; o `matte.py` real, sozinho,
+  pegou a vez dele).
+- Bancada técnica: pessoa filmada, movimento e vídeo (22/12: passaram os quadros parados, em N1, N3 e N4, com o boneco); um
+  evento que apague a lupa (são dois alvos, os LEDs e `luz-lupa`); um objeto no lugar `destaque` (22/12: só pelo N0, sem
+  render); os visuais `escritorio-noite` e `sala-servidor-fria`.
+- Vídeo limpo da pessoa (`boards --video`): movimento e som (22/12: seis quadros olhados, sem guias e com a pessoa inteira).
+- `balcao` × `caixa` e `bancada` × `caixa` nas salas de teste, pelos vértices (22/12: passaram pela caixa).
+- O SHA-256 do modelo ResNet50 do recorte, numa fonte independente (21/12: fixado a partir do arquivo local).
 
 ## O que fica de fora
 

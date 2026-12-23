@@ -54,15 +54,17 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 
 ### A conferir com trabalho real
 
-- Memória dos renders narrativo, de revisão e de remix e do Whisper `medium`: medidos só com mídia e fala sintéticas.
-  Repetir com um trabalho real da API (`scheduler.py --measure`), que pode subir a RAM declarada.
-- Uma suíte pequena entrando ao lado de um render em curso: só a regra de admissão foi testada.
-- O limite de 15 min do `--measure` numa medição real; o teto de RAM com Blender na árvore; Ctrl+C num
-  console de verdade.
-- Desligar a máquina com trava e fila ocupadas; dois benchmarks disputando a mesma trava morta.
+Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
+
+- Memória dos renders narrativo, de revisão e de remix e do Whisper `medium`, com um trabalho real da API
+  (`scheduler.py --measure`), que pode subir a RAM declarada (18/12: medidos com mídia e fala sintéticas).
+- O limite de 15 min do `--measure` numa medição real; o teto de RAM com Blender na árvore; Ctrl+C do `run_tests.py` num
+  console de verdade (22/12: passou no `whisper_lock.py` e no `build.py`).
+- Desligar a máquina com trava e fila ocupadas (22/12: passou com processos falsos); dois benchmarks disputando a mesma trava
+  morta.
 - E2E do agendador (`CLIPFORGE_SCHEDULER_E2E=1`). A prévia só entre as etapas do build é aceita (22/12).
-- Cycles por sala: para declarar a memória de cada uma em vez do teto, falta medir uma sala pequena, uma no
-  limite do orçamento e um N7 longo.
+- Cycles por sala: para declarar a memória de cada uma em vez do teto, falta medir uma sala pequena, uma no limite do
+  orçamento e um N7 longo (22/12: medidas três salas médias).
 
 ## O que fica de fora
 
