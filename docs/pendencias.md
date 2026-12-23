@@ -41,8 +41,12 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
 
 ### Decisões do usuário
 
-Nada à espera: tudo foi respondido em 22/12. As decisões e o trabalho que elas liberaram estão no plano e em
-`docs/index.html#cenario-3d`.
+As perguntas de antes foram respondidas em 22/12; as decisões e o trabalho que elas liberaram estão no plano e em
+`docs/index.html#cenario-3d`. Sem pressa, faltam:
+
+69. **Linha fraca perto do pé.** Olhar de novo na próxima gravação sua dentro de uma sala. (C3D S22)
+70. **OpenCV.** Autorizar a instalação só se a conferência de rosto errar numa gravação real. (C3D S23)
+71. **Piloto.** A última frase é mais larga que a tela; corrigir quando ele for refeito. (C3D S27)
 
 Para saber: refazer em qualidade final uma sala já aprovada pede aprovação nova, porque o construtor
 mudou. Vídeo pronto não muda.
@@ -74,6 +78,7 @@ seguir com o que existe; o resto entra depois.
    autorizados. Sem eles, a semelhança fica de ouvido. (VOZ S3)
 9. **Respiração artificial** nos cortes de parágrafo, ou só atenuar a que o modelo cria? (VOZ, VI e S8)
 10. **LoRA.** Só com GPU de fora, o que tira a voz da máquina. Fica para depois, se ele quiser.
+72. **Filtro do microfone.** Gravar a mesma frase com e sem ele, para comparar. (VOZ S9)
 11. **Anúncio 08.** O «link» do fim saiu fraco. Ouvir e, se não der para entender, regravar. (VOZ, VB)
 
 A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir por peça quando aparecer.
@@ -97,6 +102,8 @@ O que falta: `docs/melhorias-producao.md`.
 5. **Publicação e analytics (futuro, depende do item 1).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
+73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
+   som. (PRO S9)
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
@@ -119,6 +126,8 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta. (PRO S28)
 18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço? As marcas já usam o primeiro
     desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
+74. **Onde cai o vídeo quando o caminho de saída é relativo.** Hoje parte da raiz do projeto. Passar para a pasta da peça, com
+    aviso? Indicação: sim. (PRO S16)
 19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
 
 ### Clipes verticais de live
@@ -177,7 +186,11 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
-    personagem. (MOT S67)
+    personagem. Com os nomes, falta a busca de marca registrada. (MOT S67 e S3)
+75. **Personagem principal da Lotus no motor.** O commit 48dc433 trocou o jaleco claro e os óculos pela polo escura, sem versão
+    nova. Vale o novo? Se sim, regravar os quadros dourados; se não, o antigo volta e o novo entra em versão própria. Até a
+    resposta, `animation-golden` falha em `team` e `meeting-table-team`.
+76. **Cenas da Lotus e da Cygana em formato de anúncio.** Ver os quadros parados antes de mudar a cena. (MOT S43)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
     `artifacts/melhorias-2026-12/marcas/ambientes/`), com o personagem dentro. São imagens paradas. A Cygana não tem sala
     nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
@@ -201,7 +214,7 @@ O que falta: `docs/melhorias-skills-contexto.md`.
    indicações, aprovadas em 22/12, estão no plano. Falta aplicar. (SKI S24)
 6. **Papel do ClipForge no `AGENTS.md`.** Dizer, na abertura, que ele é a ferramenta de produção, que o hub criativo é o
    repositório vizinho Content Creation e que os pedidos chegam na pasta «Relatórios do ClipForge» dele. Decisão criativa
-   e regra de canal ficam lá. O arquivo tem 197 linhas e o limite é 200: enxugar antes. Os repositórios continuam separados.
+   e regra de canal ficam lá. O arquivo está no limite de 200 linhas: enxugar antes. Os repositórios continuam separados.
    (SKI S25)
 
 3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
@@ -235,11 +248,11 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 1. Trabalho grande no começo da fila ainda segura os pequenos atrás dele. (SKI S1)
 2. Lint e quadros dourados do motor, que não usam a placa de vídeo, esperam na fila dela. (MOT S25)
-4. Um trabalho travado não é encerrado nem avisa ninguém. (SKI S5)
+4. Um trabalho travado não é encerrado, e só quem pede o `--status` vê o atraso. (SKI S5)
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
 6. A gravação sintética dos testes do Cenário 3D é lenta, usa muita memória e não pede vaga. (C3D S8)
 7. O teste do Cenário 3D falha no cache se alguém muda o construtor durante a rodada. (C3D S9)
-8. O teste de integração do render grava na pasta do projeto principal, mesmo rodando de outra cópia. (MOT S30)
+8. O teste de integração do render, rodado sem o `run_tests.py`, grava na pasta do projeto principal. (MOT S30)
 44. Com o programa aberto, compilar a API fica preso; e compilar em outra pasta quebra os testes. (SKI S14)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
@@ -271,8 +284,8 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     para todos, e o comando de recompilar não olha a fila nem avisa. (MOT S39)
 22. As pranchas do Cenário 3D não mostram a cor final do anúncio, e um material só dá para ver renderizando uma sala.
     (C3D S7 e S21)
-48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar, mancha superfícies grandes e claras e só abre porta
-    e janela na parede esquerda; cada agente contornou do seu jeito. (MOT S53)
+48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
+    agente contornou do seu jeito. (MOT S53)
 46. O painel do navegador do app engana sobre a fluidez de uma animação: mostra de 1 a 18 quadros por segundo, contra 56 a
     60 num Chrome sem janela. Medir sempre no Chrome sem janela. (SKI S28)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
@@ -307,14 +320,14 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 ### Material de teste e ferramentas
 
 23. Os exemplos do anúncio não rodam do começo ao fim, porque faltam os vídeos brutos. (PRO S12 e S13)
-24. Palavra errada guardada no cache do anúncio não é refeita, e o aviso não diz onde está. (PRO S15)
+24. Palavra errada guardada no cache do anúncio não é refeita: o aviso diz a tomada, mas não como refazer. (PRO S15)
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
 26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
 27. O gerador de elementos novos não tem ajuda nem modelo por tipo, e o lint aponta o campo errado no estouro para o lado.
     (MOT S23 e S24)
 28. Animação que continua depois da entrada muda pixels conforme a ordem dos quadros. Falta uma regra que avise. (MOT S17)
-29. As cores e regras da marca estão em três lugares e já ficaram diferentes uma vez. (MOT S19)
+29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
 
 ### Cenas com personagem
