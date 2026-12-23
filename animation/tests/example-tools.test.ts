@@ -9,6 +9,7 @@ import { bundleRuntime, bundleRuntimeSync } from '../scripts/build-runtime.ts';
 import { ExampleError } from '../scripts/lib/example-error.ts';
 import { importExample } from '../scripts/lib/import-example.ts';
 import { areasOf, momentsOf } from '../scripts/lib/moments.ts';
+import { FIGURES, NARRATED, posesOf } from '../scripts/lib/poses.ts';
 import { compareFrameHashes, formatPsnr, parseFrameHashes, parsePsnr } from '../scripts/lib/frame-hashes.ts';
 import { checkFree, placeResult } from '../scripts/lib/place-result.ts';
 import { checkFrames, clientVariants, parseFrames, spreadFrames } from '../scripts/lib/sheet-frames.ts';
@@ -20,6 +21,21 @@ import { exampleContext } from './helpers/example-context.ts';
 import { packageRoot } from './helpers/fixtures.ts';
 
 const example = (name: string) => JSON.parse(readFileSync(join(packageRoot, 'examples', name), 'utf8'));
+
+describe('sheet of poses', () => {
+  test('every character of the engine gives a valid document, with one frame per state and side', () => {
+    const context = exampleContext(JSON.parse(generateManifestText()));
+    for (const who of FIGURES) {
+      const { brand, scenes, poses } = posesOf(who, '#FFFFFF');
+      const result = validateDocument(JSON.stringify({ ...example(NARRATED), brand, scenes }), context);
+      assert.deepEqual(result.issues, [], who);
+      assert.equal(poses.length, scenes.length, who);
+      const frames = poses.flatMap(({ right, left }) => [right, left]);
+      assert.equal(new Set(frames).size, frames.length, who);
+      assert.ok(frames.every((frame) => frame < result.composition!.durationFrames), who);
+    }
+  });
+});
 
 describe('moments of a document', () => {
   const composition = (name: string) => {

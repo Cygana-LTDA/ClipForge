@@ -11,38 +11,17 @@
 //   --replace   keeps the sheet that is already there under another name
 //
 // It draws with the real renderer (profile `frame`), on the CPU: no GPU, no lock and no turn in the machine queue.
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { packageRoot, prepareExample, type PreparedExample } from './lib/example-input.ts';
+import { captureFrames } from './lib/capture-frames.ts';
+import { prepareExample, type PreparedExample } from './lib/example-input.ts';
 import { ExampleError, runTool } from './lib/example-error.ts';
 import { checkFree, placeResult } from './lib/place-result.ts';
 import { checkFrames, clientVariants, parseFrames, spreadFrames } from './lib/sheet-frames.ts';
 import { writeSheet, type SheetCell } from './lib/sheet.ts';
 
 const USAGE = 'uso: npm run sheet -- <documento.json> --out <folha.png|.jpg> [--frames 0,30,60] [--clients] [--layer <id>] [--brand <id>] [--columns <n>] [--keep <pasta>] [--replace]';
-
-/** Captures the frames of a prepared document as PNG and returns the file of each one. */
-function capture(prepared: PreparedExample, frames: readonly number[]): (frame: number) => string {
-  const { base, scratch, workDir } = prepared;
-  const framesDir = join(workDir, 'frames');
-  const input = {
-    ...base,
-    profile: 'frame',
-    capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
-    plan: { workers: 1, chunkFrames: null, chunks: [] },
-    frames,
-    encoder: null,
-    audio: null,
-    output: { framesDir, frameHashesPath: join(workDir, 'frame-hashes.json') },
-  };
-  const inputPath = join(scratch, 'render-input.json');
-  writeFileSync(inputPath, JSON.stringify(input));
-  const run = spawnSync(process.execPath, [join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (run.status !== 0) throw new ExampleError(`o renderer falhou (saída ${run.status}): ${(run.stdout ?? '').trim().split('\n').pop()}\n${run.stderr ?? run.error}`);
-  return (frame) => join(framesDir, `frame-${frame}.png`);
-}
 
 runTool(async () => {
   const { values, positionals } = parseArgs({
@@ -84,7 +63,7 @@ runTool(async () => {
       };
       const frames = (shown = asked ?? (clients ? [middle()] : spreadFrames(durationFrames)));
       checkFrames(frames, durationFrames);
-      const file = capture(prepared, frames);
+      const file = captureFrames(prepared, frames);
       for (const frame of frames) {
         const label = `quadro ${frame} · ${(frame / fps).toFixed(1).replace('.', ',')} s`;
         cells.push({ image: file(frame), label: name === '' ? label : frames.length === 1 ? name : `${name} · ${frame}` });
