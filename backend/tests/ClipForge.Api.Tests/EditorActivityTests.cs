@@ -232,7 +232,7 @@ public sealed class EditorActivityTests : IAsyncLifetime
         await Assert.ThrowsAnyAsync<IOException>(() => DatabaseUpgrade.ApplyAsync(db, now, default));
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
             name => Assert.EndsWith("_AddEditorActivity", name), name => Assert.EndsWith("_AddEditRevisionClient", name),
-            name => Assert.EndsWith("_AddClipAppearance", name));
+            name => Assert.EndsWith("_AddClipAppearance", name), name => Assert.EndsWith("_AddNarrationTests", name));
     }
 
     public Task InitializeAsync()
