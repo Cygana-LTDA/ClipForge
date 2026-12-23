@@ -174,7 +174,9 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
     personagem. Com os nomes, falta a busca de marca registrada. (MOT S67 e S3)
 84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
-    serve? São opções: nenhum vídeo antigo os usa. (MOT S57)
+    serve? São opções: nenhum vídeo antigo os usa.
+90. **Abraço e rosto na vista de cima.** Duas opções novas do estúdio em pixel art, em `artifacts/melhorias-ondas/motor-3/`:
+    `s57-abraco-em-cima-antes-embaixo-novo.png` e `s57-rosto-na-vista-de-cima.png`. Estão boas? Nenhum vídeo antigo as usa.
 89. **Cor das legendas e dos títulos dos clipes.** O amarelo pedido (`#FFD400`) sai um pouco alaranjado (255, 202, 0). Na legenda por
     palavra, que é nova, a cor já sai certa. Corrigir também as outras? Um clipe antigo exportado de novo mudaria um pouco de cor.
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
@@ -252,8 +254,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Ver e comparar o resultado
 
-48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
-    agente contornou do seu jeito. (MOT S53)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
     seções. Quem confere depois precisa cruzar tudo de novo. (SKI S29)
 
@@ -273,10 +273,3 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     (PRO S16)
 29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
-
-### Cenas com personagem
-
-41. Mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam. (MOT S52)
-
-### Anúncio com personagem
-
