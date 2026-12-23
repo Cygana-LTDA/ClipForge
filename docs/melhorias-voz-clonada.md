@@ -118,22 +118,20 @@ autorização. VJ por último.
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S1 | Para ouvir uma voz nova pelo caminho oficial, a API exige uma produção com briefing, pesquisa e roteiro aprovados. A comparação de 22/12 foi gerada direto, por `clone_audition.py`. | Um tipo de narração de teste, sem produção, que nunca entra numa peça. | API de narração, `evaluate.py` | nenhuma |
 | S2 | A referência é uma só, fixada na configuração; comparar candidatas pede trocar o arquivo. | Referência por requisição, com `referenceSha256` no catálogo de vozes. | API, `gpu_engine.py` | junto da VF |
 | S3 | O verificador de locutor (ECAPA ou WavLM) não está ligado (`embedder=None`), e não há nota de naturalidade (UTMOS). | Ligar os modelos que o usuário autorizar, com pesos fixados por SHA-256. | `evaluate.py`, `metrics.py` | autorização do download |
 | S4 | Os limites de fala e de inspiração não foram calibrados com voz real. | Ajustar com as gravações e subir `METRICS_VERSION`. | `analysis.py`, `metrics.py` | nenhuma |
 | S5 | Uma tomada longa com várias frases não é dividida. | Cortar pelas palavras do Whisper, com o texto do roteiro como guia. | `prepare.py` | mais gravações |
-| S6 | O corte supõe que a última palavra foi reconhecida; se ela some, o corte erra. A importação já confere a primeira palavra, e o preparo avisa quando o texto diverge. | Recusar com mensagem quando faltar a última. | `prepare.py`, `importer.py` | nenhuma |
-| S7 | `prepare --whisper` transcreve um arquivo por vez e recarrega o modelo. | Usar o `transcribe_batch.py`, como a importação da sessão. | `prepare.py` | nenhuma |
 | S8 | As respirações isoladas ainda não têm uso no motor. | Banco de respirações da VI. | `audio_post.py` | decisão da VI |
 | S9 | Não se sabe se o filtro de ruído do microfone estava ligado nem o quanto ele muda a voz. | Gravar a mesma frase com e sem o filtro e comparar. | nenhum | gravação nova |
-| S11 | A audição descarta fala boa quando o Whisper a escreve de outro jeito («9h30» no lugar de «nove e meia»). | `clone_audition.py` aceitar a lista de grafias equivalentes que a medição já aceita. | `clone_audition.py` | nenhuma |
 | S12 | As gravações da sessão 1 e a importação só existem em `artifacts/`, fora do Git e fora de `voices/`. | Com a autorização dele, copiar para `voices/pt-BR/`, conferir por SHA-256 e só depois pensar em limpar a origem. | `voices/pt-BR/` (nunca no Git) | autorização |
 | S13 | A voz clonada do usuário é a voz padrão do programa em pt-BR: sai na tela de narração e na API quando ninguém escolhe. A Skill de animação já só a usa a pedido dele. | Se ele confirmar: sem padrão em pt-BR, com a escolha obrigatória na tela e erro claro na API. | `NarrationWorker.cs` (`Narration:DefaultVoices`), `frontend/src/ProductionNarrationPanel.tsx`, `narration-api.md` | resposta do usuário |
+| S14 | Um teste de voz não se apaga: os WAVs ficam em `data/production/narration/tests/<id>/`. | `DELETE /api/narration-tests/{id}` e um botão na tela. | `NarrationTests.cs`, `NarrationVoiceTest.tsx` | nenhuma |
 
 ### A conferir com trabalho real
 
-- `evaluate` com a API e a GPU; `prepare --whisper` com gravação real.
+- `evaluate` com a API e a GPU, agora sem precisar de `--project`, só depois da resposta à audição às cegas; `prepare --whisper`, em
+  lote, com gravação real.
 - WAV exportado do Audacity; a página do `blind make` aberta num navegador.
 - O caminho das «melhorias de áudio» do Windows citado no roteiro de gravação.
 

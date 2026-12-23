@@ -286,7 +286,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     (PRO S16)
 26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
 29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
-30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
+30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
 
 ### Cenas com personagem
 
@@ -300,8 +300,3 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
     pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
 39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
-
-### Voz
-
-38. A audição da voz descarta fala boa quando o Whisper a escreve de outro jeito, como «9h30» no lugar de «nove e meia».
-    O comando precisa aceitar a lista de grafias equivalentes, que a medição já aceita. (VOZ S11)
