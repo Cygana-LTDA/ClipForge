@@ -65,6 +65,15 @@ def test_pace_scene_over_six_seconds_needs_a_visual_event():
     assert any("acima de 6 s" in w for w in warnings)
 
 
+def test_pace_references_are_changed_or_turned_off_by_the_narrative(tmp_path):
+    slow = scene("Mar", " ".join(["onda"] * 60) + ".")
+    data = narrative(slow, pace={"openingSeconds": None, "sceneSeconds": None, "totalSeconds": [10, 120]})
+    assert composer.pace_rows(data, 2.0)[1] == []
+    assert any("abaixo de 90 s" in w for w in composer.pace_rows(narrative(slow, pace={"totalSeconds": [90, 120]}), 2.0)[1])
+    with pytest.raises(composer.ComposerError, match="pace"):
+        composer.load_narrative(write(tmp_path, "n.json", narrative(slow, pace={"gancho": 3})))
+
+
 def test_table_prints_markdown_with_totals(tmp_path, capsys):
     path = write(tmp_path, "n.json", narrative(scene("Gancho", "Você nunca viu o Sol de agora.")))
     assert composer.main(["table", str(path)]) == 0
@@ -117,15 +126,21 @@ def test_align_reports_scene_without_any_match():
 
 # ------------------------------------------------------------ production documents
 
+def test_script_document_is_free_unless_the_narrative_names_a_section_kind():
+    free = composer.build_script_document(narrative(scene("A", "Um."), scene("B", "Dois.")), {})
+    assert free["structure"] == "free" and [s["kind"] for s in free["sections"]] == ["section", "section"]
+
+
 def test_script_document_maps_scenes_to_sections_and_claims():
     data = narrative(
-        scene("S1", "Um. Dois.", claims=["c"]), scene("S2", "Três."), scene("S3", "Quatro."), scene("S4", "Cinco."),
+        scene("S1", "Um. Dois.", claims=["c"], sectionKind="hook"), scene("S2", "Três."), scene("S3", "Quatro."), scene("S4", "Cinco."),
         sources=[{"id": "s", "title": "T", "url": "https://x.test", "accessedAt": "2026-12-15"}],
         claims=[{"id": "c", "text": "fato", "evidence": [{"source": "s", "excerpt": "x"}]}],
         glossary=[{"term": "Sol", "pronunciation": "sou"}])
     research, claim_ids = composer.build_research_document(data)
     doc = composer.build_script_document(data, claim_ids)
     assert [s["kind"] for s in doc["sections"]] == ["hook", "development", "payoff", "conclusion"]
+    assert "structure" not in doc
     first = doc["sections"][0]["paragraphs"]
     assert [p["text"] for p in first] == ["Um.", "Dois."]
     assert all(p["kind"] == "factual" and p["claimIds"] == [claim_ids["c"]] for p in first)
@@ -139,6 +154,44 @@ def test_narrate_refuses_without_scratch_approve(tmp_path, capsys):
     path = write(tmp_path, "n.json", narrative(scene("A", "Oi.")))
     assert composer.main(["narrate", str(path), "--out", str(tmp_path / "o")]) == 2
     assert "--scratch-approve" in capsys.readouterr().err
+
+
+CATALOG = [
+    {"id": "kokoro-fp32", "voices": ["am_michael", "bf_emma"], "languages": ["en-us", "en-gb"], "defaultVoices": {"en-us": "am_michael"}},
+    {"id": "voxcpm2-clone", "voices": ["voxcpm2:clone-user"], "languages": ["pt-br"], "defaultVoices": {"pt-br": "voxcpm2:clone-user"}},
+    {"id": "voxcpm2-design", "voices": ["voxcpm2:designed-ptbr"], "languages": ["pt-br"], "supportsStyle": True},
+    {"id": "qwen3-tts-1.7b-base", "voices": [], "languages": ["pt-br"], "unavailableVoices": {"qwen:clone-user": "sem referência"}}]
+
+
+def test_the_users_own_voice_only_narrates_with_the_users_request(fake):
+    fake.routes[("GET", "/api/narration-models")] = lambda p, b: (200, CATALOG)
+    api = composer.Api(fake.base)
+    with pytest.raises(composer.ComposerError) as err:              # no choice: never the clone that is the API's default
+        composer.choose_voice(api, narrative(scene("A", "Oi.")), None)
+    assert "voxcpm2:designed-ptbr (aceita estilo)" in str(err.value) and "am_michael" not in str(err.value)
+    clone = narrative(scene("A", "Oi."), voice={"modelId": "voxcpm2-clone", "voice": "voxcpm2:clone-user"})
+    with pytest.raises(composer.ComposerError, match="--owner-voice"):
+        composer.choose_voice(api, clone, None)
+    assert composer.choose_voice(api, clone, "usa a minha voz neste")["voice"] == "voxcpm2:clone-user"
+    other = narrative(scene("A", "Oi."), voice={"modelId": "voxcpm2-design", "voice": "voxcpm2:designed-ptbr", "style": "calma"})
+    assert composer.choose_voice(api, other, None) == other["voice"]
+    english = {**narrative(scene("A", "Hi.")), "language": "en"}
+    assert composer.choose_voice(api, english, None) == {"modelId": "kokoro-fp32", "voice": "am_michael"}
+
+
+def test_narrate_without_a_voice_creates_nothing(tmp_path, fake, capsys):
+    fake.routes[("GET", "/api/narration-models")] = lambda p, b: (200, CATALOG)
+    path = write(tmp_path, "n.json", narrative(scene("A", "Oi."), sources=[{"id": "s"}], claims=[{"id": "c"}]))
+    assert composer.main(["narrate", str(path), "--out", str(tmp_path / "o"), "--api", fake.base, "--scratch-approve"]) == 2
+    assert "voz do próprio usuário" in capsys.readouterr().err
+    assert [c[0] for c in fake.calls] == ["GET"]
+
+
+def test_voices_lists_the_language_and_why_one_is_missing(fake, capsys):
+    fake.routes[("GET", "/api/narration-models")] = lambda p, b: (200, CATALOG)
+    assert composer.main(["voices", "--api", fake.base]) == 0
+    out = capsys.readouterr().out
+    assert "voxcpm2:designed-ptbr" in out and "qwen:clone-user (sem referência)" in out and "bf_emma" not in out
 
 
 # ------------------------------------------------------------- scene change guard

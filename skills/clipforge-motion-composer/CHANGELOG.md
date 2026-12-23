@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 (2026-12-23)
+
+- O que os scripts impunham vira opção, e o padrão continua o mesmo para os carrosséis que já existem: `Canal` (pasta, prefixo e tema de qualquer canal), `executar(destino=, fundos=)`, `Tema.rotulo`, `Tema.entrada`, `Tema.grade`, `Tema.alfa_brilho` e `documento(audio=)`.
+- `scripts/trilha_clima.py`: trilha gerada com um clima próprio, além dos três do `musicgen.py`, que não muda.
+- `SKILL.md`: limites do programa (30 s, 12 cards, fontes, corte da imagem, cards mudos), tempo de leitura e área segura para todo canal.
+
 ## 1.8.0 (2026-12-23)
 
 - O estilo sai da regra: número de cards, abertura, entradas, tipografia, ilustração e trilha são opções, construídas antes pelo passo comum de `canais/README.md`. `references/padrao-lotus.md` fica no mesmo endereço como perfil opcional da Lotus, e `references/scripts.md` diz o que os scripts ainda trazem dele. Scripts e contrato não mudam.

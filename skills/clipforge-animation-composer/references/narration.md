@@ -2,6 +2,7 @@
 
 Conteúdo:
 
+- [Escolher a voz](#escolher-a-voz)
 - [Cadeia de produção](#cadeia-de-produção)
 - [Ler a transcrição](#ler-a-transcrição)
 - [Escolher `wordStart` e `wordEnd` por cena](#escolher-wordstart-e-wordend-por-cena)
@@ -10,6 +11,27 @@ A animação não tem tempo próprio: o tempo de cada cena vem das palavras da
 **transcrição imutável** da narração publicada (Whisper do pipeline). O roteiro
 escrito não é autoridade temporal. Esta referência liga a narrativa aprovada ao
 `audio.narration` do documento.
+
+## Escolher a voz
+
+A voz é do canal: use a da ficha ou combine uma com o usuário antes de narrar.
+
+```powershell
+& $py $c voices --language pt-BR --api http://127.0.0.1:5187
+```
+
+1. Mostre as vozes da lista e ofereça uma amostra curta da mesma frase em duas ou
+   três delas (Skill [`clipforge-narration-producer`](../../clipforge-narration-producer/SKILL.md)).
+2. Grave a escolha no `narrative.json`: `"voice": { "modelId": "…", "voice": "…" }`,
+   com `style` se a voz aceitar.
+3. **A voz do próprio usuário** (`voxcpm2:clone-user`, `qwen:clone-user`) é o clone
+   de uma pessoa. Só entra quando ele pede, para um vídeo dele. O `narrate` exige
+   então `--owner-voice "a frase dele"` e guarda a frase em `ids.json`. Nunca a
+   ofereça a outro canal ou cliente, nem como sugestão.
+
+Sem `voice`, o `narrate` para e mostra a lista sempre que a voz padrão do idioma for
+a do usuário, como é em pt-BR. Em inglês, a padrão é Kokoro `am_michael`. Quem chama
+a API direto precisa do mesmo cuidado: perfil sem `modelId` e `voice` usa a padrão.
 
 ## Cadeia de produção
 
@@ -21,12 +43,11 @@ portões de aprovação, e o documento de animação a cita. A cadeia, em ordem:
 | Briefing (`language` `pt-BR` ou `en`) | `POST /` com `{ brief }` | aprovar a revisão do briefing |
 | Pesquisa com fontes e afirmações `verified` (cada afirmação com trecho de evidência) | `POST /{id}/research/imports` (`clipforge.research-import` v1) | aprovar a revisão da pesquisa |
 | Roteiro | `POST /{id}/script/imports/apply` (`clipforge.script-import` **v2**; v1 só inglês) | aprovar a revisão do roteiro |
-| Perfil de voz | `POST /{id}/narration/profiles` com `language` `pt-br`; sem `modelId`/`voice`, a voz padrão do idioma | — |
+| Perfil de voz | `POST /{id}/narration/profiles` com `language` (`pt-br`, `en-us` ou `en-gb`), `modelId` e `voice` escolhidos | — |
 | Job de narração | `POST /{id}/narration/jobs` | — |
 | Transcrição | automática depois do job; `GET /{id}/narration` até `currentRevision.transcript.status = completed` | — |
 
-Voz padrão: pt-BR = VoxCPM2 clone (`voxcpm2:clone-user`), inglês = Kokoro
-`am_michael`. A referência da voz do usuário fica na pasta `voices/` da raiz do
+Quando o usuário pede a voz dele: a referência fica na pasta `voices/` da raiz do
 repositório, **ignorada pelo Git** (nunca commite, mova ou apague):
 `voices/pt-BR/clone-reference.24k.wav` e `voices/pt-BR/clone-reference.txt`
 (transcrição exata, UTF-8). Sem `Narration:Gpu:CloneReferenceWav`/`…Text`
@@ -56,7 +77,7 @@ usar o auxiliar:
 ```
 
 O comando cria a produção a partir do `narrative.json` (uma seção do roteiro
-por cena, um parágrafo por frase), **aprova briefing, pesquisa e roteiro por
+por cena, em estrutura livre, e um parágrafo por frase), **aprova briefing, pesquisa e roteiro por
 conta própria** (daí o `--scratch-approve`), cria o perfil e o job, espera a
 transcrição e grava em `--out`:
 

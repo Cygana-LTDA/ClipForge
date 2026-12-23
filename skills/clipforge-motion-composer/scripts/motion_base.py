@@ -1,4 +1,4 @@
-"""Módulo comum dos carrosséis em motion do ClipForge (padrão de motion da Lotus, 10/12/2026).
+"""Módulo comum dos carrosséis em motion do ClipForge (nasceu do padrão da Lotus, 10/12/2026).
 
 Reúne o que os scripts dos carrosséis copiavam de pasta em pasta: chamadas à API local
 (`req`, `upload`, espera do job), tokens de movimento, camadas (`text`, `pill`, `shape`, `image`),
@@ -14,6 +14,9 @@ Regras que valem para todos os carrosséis:
   A capa, o fecho e o piso da virada entram como mínimos fixos (`minimos`).
 - Contagem de caracteres (regra de 10/12/2026): sem aspas («» “” "" ‘’), sem sobretítulo e sem
   rótulo («Tradução:», «QUINTO LUGAR»...). Quebras de linha contam como um espaço.
+- Estilo é escolha: outro canal passa um `Canal` no lugar do nome do braço (ou `destino=`, uma pasta
+  dele) e um `Tema` próprio, com rótulo, entrada, brilho e grade. Os valores padrão são os da Lotus e
+  não mudam: o script de um carrossel que já existe continua dando o mesmo documento.
 - Pasta de entrega: `<Clips>\\Prontos\\<pasta do braço>\\<Prefixo> - <Título> (carrossel motion)`,
   nunca em `Clips\\Testes`. No topo só o MP4 9:16 e `capa.jpg`; `feed-4x5\\` com os cards;
   `trabalho\\` com documentos, planos, pranchas, estado e `conferencia\\`; `scripts\\` com o script
@@ -85,18 +88,34 @@ BRACOS = {
 _INVALIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
+@dataclass(frozen=True)
+class Canal:
+    """Um canal fora da lista de braços: pasta em `Clips\\Prontos`, prefixo do nome (padrão: a pasta) e tema."""
+    pasta: str
+    prefixo: str | None = None
+    tema: "Tema | None" = None
+
+    def __post_init__(self):
+        for nome in (self.pasta, self.prefixo or self.pasta):
+            if not str(nome).strip(" .") or _INVALIDOS.search(str(nome)) or str(nome) != str(nome).strip(" ."):
+                raise ValueError(f"canal com nome inválido para pasta: {nome!r}")
+
+
 def _chave_braco(braco: str) -> str:
     s = unicodedata.normalize("NFKD", str(braco)).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-def braco_info(braco: str) -> tuple[str, str]:
+def braco_info(braco: "str | Canal") -> tuple[str, str]:
     """(pasta em Clips\\Prontos, prefixo) do braço. Aceita «Shiva», «Shiva Labs», «IRISAC», «irisac»...
-    Braço desconhecido: ValueError."""
+    Um `Canal` traz a pasta e o prefixo dele. Nome desconhecido: ValueError, para um erro de digitação não
+    criar uma pasta nova."""
+    if isinstance(braco, Canal):
+        return braco.pasta, braco.prefixo or braco.pasta
     k = _chave_braco(braco)
     if k not in BRACOS:
         conhecidos = ", ".join(sorted({p for p, _ in BRACOS.values()}))
-        raise ValueError(f"braço desconhecido: {braco!r} (use {conhecidos})")
+        raise ValueError(f"braço desconhecido: {braco!r} (use {conhecidos}; outro canal: mb.Canal(\"Pasta\"))")
     return BRACOS[k]
 
 
@@ -109,7 +128,7 @@ def raiz_clips() -> Path:
     return raiz.resolve()
 
 
-def nome_pasta(braco: str, titulo: str) -> str:
+def nome_pasta(braco: "str | Canal", titulo: str) -> str:
     """«<Prefixo> - <Título> (carrossel motion)», com o título validado como nome de pasta."""
     _, prefixo = braco_info(braco)
     t = " ".join(str(titulo).split()).strip(" .")
@@ -122,7 +141,7 @@ def nome_pasta(braco: str, titulo: str) -> str:
     return f"{prefixo} - {t}{SUFIXO}"
 
 
-def pasta_entrega(braco: str, titulo: str, clips: Path | None = None, criar: bool = True) -> Path:
+def pasta_entrega(braco: "str | Canal", titulo: str, clips: Path | None = None, criar: bool = True) -> Path:
     """`<Clips>\\Prontos\\<pasta do braço>\\<Prefixo> - <Título> (carrossel motion)`, criada (com a pasta
     do braço, se faltar). Nunca devolve um caminho dentro de `Clips\\Testes` nem fora de `Prontos`."""
     pasta_braco, _ = braco_info(braco)
@@ -203,7 +222,7 @@ class Pastas:
         return self
 
     @classmethod
-    def de(cls, braco: str, titulo: str, clips: Path | None = None) -> "Pastas":
+    def de(cls, braco: "str | Canal", titulo: str, clips: Path | None = None) -> "Pastas":
         return cls(pasta_entrega(braco, titulo, clips)).criar()
 
 
@@ -245,6 +264,11 @@ class Tema:
     grafite: str = "#272727"
     brilho: str = "#BE1622"        # cor do brilho do fundo
     curvas: bool = False           # curvas no lugar da grade do fundo (manual do IRISAC)
+    grade: int = 72                # passo da grade do fundo, em px; 0 tira a grade
+    alfa_brilho: int = 80          # força do brilho do fundo, de 0 (sem brilho) a 255
+    rotulo: str | None = "Tradução:"   # rótulo do `translation_card`; None tira
+    # entrada dos elementos secundários: nome de ENTRADAS ou uma função (x, y) -> quadros-chave
+    entrada: "str | Callable[[float, float], list[dict]]" = "sobe"
 
     @property
     def fonte_titulo(self) -> dict:
@@ -269,7 +293,11 @@ def definir_tema(tema: Tema | None = None, **mudancas) -> Tema:
     return TEMA
 
 
-def tema_do_braco(braco: str) -> Tema:
+def tema_do_braco(braco: "str | Canal") -> Tema:
+    if isinstance(braco, Canal):
+        if braco.tema is None:
+            raise ValueError(f"o canal {braco.pasta!r} não tem tema: passe tema=mb.Tema(...) com as cores e a fonte dele")
+        return braco.tema
     return TEMAS[braco_info(braco)[0]]
 
 
@@ -354,6 +382,24 @@ def static(x: float, y: float) -> list[dict]:
 def rise(x: float, y: float) -> list[dict]:
     """Entrada secundária: sobe RISE_DY px e aparece em RISE_F quadros."""
     return [key(0, x, y + RISE_DY, 1, 0, "linear"), key(RISE_F, x, y, 1, 1, "ease-out")]
+
+
+def aparece(x: float, y: float) -> list[dict]:
+    """Entrada sem deslocamento: só a opacidade, em RISE_F quadros."""
+    return [key(0, x, y, 1, 0, "linear"), key(RISE_F, x, y, 1, 1, "ease-out")]
+
+
+ENTRADAS = {"sobe": rise, "aparece": aparece, "parada": static}
+
+
+def entrada(x: float, y: float) -> list[dict]:
+    """Quadros-chave da entrada secundária que o tema pede (`Tema.entrada`)."""
+    e = TEMA.entrada
+    if callable(e):
+        return e(x, y)
+    if e not in ENTRADAS:
+        raise ValueError(f"entrada desconhecida: {e!r} (use {', '.join(ENTRADAS)} ou uma função)")
+    return ENTRADAS[e](x, y)
 
 
 def pulse(x: float, y: float, at: int) -> list[dict]:
@@ -454,16 +500,21 @@ def overline(f: dict, d: int, value: str, y: float | None = None, start: int = 0
                  letter_spacing=letter_spacing)]
 
 
+DO_TEMA = "\0tema"          # «use o que o tema diz»: None já quer dizer «sem rótulo»
+
+
 def translation_card(f: dict, d: int, lines: str, keyword: str | None = None, start: int = SEC_AT,
-                     punch_kw: bool = False, rotulo: str | None = "Tradução:", size: int = 64,
+                     punch_kw: bool = False, rotulo: str | None = DO_TEMA, size: int = 64,
                      linhas_min: int = 2, translucido: bool = False, alfa_fundo: float = 0.03,
                      alfa_borda: float = 0.10, borda: int = 2, raio: int = 24) -> list[dict]:
     """Card translúcido do manual (fundo branco a 3 %, borda a 10 %, cantos de 24 px) com rótulo e texto.
 
     Padrão: duas formas sólidas (borda e fundo misturados sobre o fundo do tema), que o motor atual
     desenha. `translucido=True` usa uma forma só com `#RRGGBBAA` e `strokeColor`/`strokeWidth`
-    (motor com alfa e contorno). Entra com a subida no quadro `start` (texto com STAGGER); com
-    `start=0` fica parado desde o quadro 0 (virada). `keyword` vira pílula abaixo do texto."""
+    (motor com alfa e contorno). Entra no quadro `start` com a entrada do tema (texto com STAGGER); com
+    `start=0` fica parado desde o quadro 0 (virada). `keyword` vira pílula abaixo do texto. O rótulo vem do
+    tema (`Tema.rotulo`); `rotulo=None` tira só neste card."""
+    rotulo = TEMA.rotulo if rotulo == DO_TEMA else rotulo
     X, y0, w = f["X"], f["CARD_Y"], f["CW"]
     pad, lab = 40, (40 if rotulo else 0)
     lh = round(size * 1.2)
@@ -471,7 +522,7 @@ def translation_card(f: dict, d: int, lines: str, keyword: str | None = None, st
     gap = 16 if rotulo else 0
     inner = lab + gap + n * lh + (pill_h(72) + 8 if keyword else 0)
     h = max(pad * 2 + lab + gap + linhas_min * lh, pad * 2 + inner)
-    mv = static if start == 0 else rise
+    mv = static if start == 0 else entrada
     t2 = start if start == 0 else start + STAGGER
     if translucido:
         L = [shape("Card", start, d, X, y0, w, h, cor(TEMA.branco, alfa_fundo), raio, mv(X, y0),
@@ -506,11 +557,11 @@ def ilustracao_camada(f: dict, d: int, asset: str, y: float, altura_desenho: int
                       start: int = SEC_AT + STAGGER, w: float | None = None) -> dict:
     """Camada da ilustração (PNG de `ilustracao.py`, desenhado com ILUS_W de largura) na largura `f["IMG_W"]`.
 
-    Sobe com os secundários (quadro 14). Com `start=0` (capa e virada) fica parada desde o quadro 0. Confira
+    Entra com os secundários (quadro 14), como o tema pede. Com `start=0` (capa e virada) fica parada desde o quadro 0. Confira
     que `y + altura + RISE_DY` cabe na área segura: a base passa da zona durante a subida."""
     w = f["IMG_W"] if w is None else w
     h = round(w * altura_desenho / ILUS_W)
-    keys = static(f["X"], y) if start == 0 else rise(f["X"], y)
+    keys = static(f["X"], y) if start == 0 else entrada(f["X"], y)
     return image(nome, start, d, f["X"], y, w, h, asset, keys=keys)
 
 
@@ -556,18 +607,21 @@ def cena(nome: str, quadros: int, transicao: str, camadas: list[dict], fundo: st
             "layers": camadas, "transition": transicao, "transitionFrames": tf}
 
 
-def documento(f: dict, cenas: list[dict], trilha: str | None = None, fundo: str | None = None) -> dict:
-    """Documento v2 com cenas; a trilha (assetId) cobre o vídeo inteiro, sem fades."""
+def documento(f: dict, cenas: list[dict], trilha: str | None = None, fundo: str | None = None,
+              audio: dict | None = None) -> dict:
+    """Documento v2 com cenas. A trilha (assetId) cobre o vídeo inteiro, em volume 1 e sem fades; `audio` troca
+    qualquer campo dela (`volume`, `fadeInFrames`, `fadeOutFrames`, `startFrame`, `sourceStartFrame`...)."""
     if not 1 <= len(cenas) <= LIMITE_CENAS:
         raise ValueError(f"{len(cenas)} cenas (o motor aceita de 1 a {LIMITE_CENAS})")
     total = sum(c["durationFrames"] for c in cenas)
     if total > LIMITE_QUADROS:
-        raise ValueError(f"{total} quadros (o motor aceita até {LIMITE_QUADROS})")
+        raise ValueError(f"{total} quadros (o motor aceita até {LIMITE_QUADROS}, {LIMITE_QUADROS // FPS} s: "
+                         f"corte cards ou divida em dois carrosséis)")
     doc = {"contract": "clipforge.motion-document", "version": 2, "durationFrames": total,
            "background": fundo or TEMA.fundo, "layers": [], "width": f["W"], "height": f["H"], "scenes": cenas}
     if trilha:
         doc["audio"] = {"assetId": trilha, "startFrame": 0, "endFrame": total, "sourceStartFrame": 0,
-                        "volume": 1.0, "fadeInFrames": 0, "fadeOutFrames": 0}
+                        "volume": 1.0, "fadeInFrames": 0, "fadeOutFrames": 0} | (audio or {})
     return doc
 
 
@@ -948,15 +1002,24 @@ def _copiar_script(pastas: Pastas, script: Path | None) -> None:
         print("script copiado para", alvo)
 
 
-def garantir_fundo(pastas: Pastas, nome_fmt: str, f: dict, cor_brilho: str | None) -> Path:
-    """Gera `scripts\\fundo-<fmt>.png` com o brilho na cor da marca se ainda não existir. O PNG de um
-    carrossel que já existe nunca é refeito: peça aprovada não muda quando o padrão muda."""
+def garantir_fundo(pastas: Pastas, nome_fmt: str, f: dict, cor_brilho: str | None,
+                   pronto: Path | None = None) -> Path:
+    """Gera `scripts\\fundo-<fmt>.png` com o brilho na cor da marca se ainda não existir, ou copia o PNG
+    `pronto` do canal, que precisa ter o tamanho do formato. O PNG de um carrossel que já existe nunca é
+    refeito: peça aprovada não muda quando o padrão muda."""
     p = pastas.fundo(nome_fmt)
+    if not p.exists() and pronto is not None:
+        if png_tamanho(Path(pronto)) != (f["W"], f["H"]):
+            raise ValueError(f"fundo {pronto} com {png_tamanho(Path(pronto))} px; o formato {nome_fmt} pede "
+                             f"{f['W']} × {f['H']}")
+        shutil.copyfile(pronto, p)
+        print("fundo copiado", p)
     if not p.exists():
         if str(SCRIPTS_DIR) not in sys.path:
             sys.path.insert(0, str(SCRIPTS_DIR))
         import fundo_marca
-        fundo_marca.gerar(p, f["W"], f["H"], cor_brilho or TEMA.brilho, base=TEMA.fundo, curvas=TEMA.curvas)
+        fundo_marca.gerar(p, f["W"], f["H"], cor_brilho or TEMA.brilho, base=TEMA.fundo, curvas=TEMA.curvas,
+                          grade=TEMA.grade, alfa=TEMA.alfa_brilho)
         print("fundo gerado", p)
     return p
 
@@ -969,14 +1032,17 @@ USO = """uso: python <carrossel>.py [tempos | create | revise [tag] | frames [ta
   render   renderiza todos e baixa MP4, capa e cards"""
 
 
-def executar(*, braco: str, titulo: str, cards: list, fmt: dict, build: Callable[[str, dict], dict],
+def executar(*, braco: "str | Canal", titulo: str, cards: list, fmt: dict, build: Callable[[str, dict], dict],
              midias: dict | None = None, trilha: Path | None = None, minimos: dict | None = None,
              ignorar: Iterable[str] = (), cor_brilho: str | None = None, argv: list[str] | None = None,
-             script: Path | None | bool = None, clips: Path | None = None) -> int:
+             script: Path | None | bool = None, clips: Path | None = None, destino: Path | None = None,
+             fundos: dict | None = None) -> int:
     """Fluxo de um carrossel: pasta de entrega, tabela de tempos, fundos, projetos, revisões, quadros e render.
 
     `build(nome_fmt, a)` devolve o documento; `a` traz `project`, `fundo`, os assetIds de `midias`
     ({nome: caminho}), `trilha` (formatos com áudio), `W` e `H`. `fmt` = {nome: {W, H, safe, audio, ...}}.
+    `braco` é o nome de um braço da Lotus ou um `Canal`. `destino` põe a entrega numa pasta escolhida, fora de
+    `Clips\\Prontos`. `fundos` = {formato: PNG do canal} no lugar do fundo gerado.
     `script`: o arquivo do carrossel, copiado para `scripts\\` (padrão: o script em execução; False não copia)."""
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -994,7 +1060,7 @@ def executar(*, braco: str, titulo: str, cards: list, fmt: dict, build: Callable
         return 2
     if cmd == "tempos":
         return 0 if leitura(cards, minimos, ignorar) else 1
-    pastas = Pastas(pasta_entrega(braco, titulo, clips)).criar()
+    pastas = Pastas(Path(destino).resolve() if destino else pasta_entrega(braco, titulo, clips)).criar()
     print("pasta de entrega:", pastas.raiz)
     if script is None and getattr(sys.modules.get("__main__"), "__file__", None):
         script = Path(sys.modules["__main__"].__file__).resolve()
@@ -1011,7 +1077,7 @@ def executar(*, braco: str, titulo: str, cards: list, fmt: dict, build: Callable
                 if nome_fmt in st:
                     print(f"{nome_fmt}: projeto já criado ({st[nome_fmt]['project']}); use revise", file=sys.stderr)
                     continue
-                fundo = garantir_fundo(pastas, nome_fmt, f, cor_brilho)
+                fundo = garantir_fundo(pastas, nome_fmt, f, cor_brilho, (fundos or {}).get(nome_fmt))
                 label = {"9x16": "9:16", "4x5": "feed 4:5"}.get(nome_fmt, nome_fmt)
                 created = req("POST", "/motion/projects", {"name": f"{pastas.slug} ({label})",
                                                            "document": documento_semente(f)})

@@ -2,7 +2,7 @@
 name: clipforge-motion-composer
 description: Cria, edita, revisa e exporta carrosséis em vídeo no ClipForge. Use para montar cards do feed (4:5 ou 1:1) ou verticais (9:16), títulos e pílulas animados com as fontes dos kits, transições e trilhas locais em um MP4 único e em um MP4 por card, com revisões imutáveis.
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 # Carrossel em vídeo no ClipForge
@@ -14,6 +14,21 @@ Para reaproveitar a dissolução, o deslize de entrada ou a tipografia de títul
 ## Antes de montar: o estilo
 
 Número de cards, estrutura, abertura, ritmo, tipografia, ilustração, movimento, trilha e fecho vêm da ficha do canal. Sem estilo aprovado, construa um com o usuário pelo [passo comum](../../canais/README.md). O teste pequeno aqui é o PNG de um quadro de um ou dois cards, pela API.
+
+O que o programa limita, para combinar antes de escrever:
+
+| Limite | Valor | O que fazer |
+| --- | --- | --- |
+| Duração | 30 s (900 quadros a 30 fps) no total | Corte cards ou faça dois carrosséis |
+| Cards e camadas | 12 cenas, 24 camadas por cena | Junte itens ou divida |
+| Fonte | Exo 2, Urbanist e Arial | Canal sem kit usa Arial, só pela API (`fontFamily`), ou ganha um kit antes |
+| Imagem | Preenche a camada e perde o que sobra nas bordas, a partir do centro | Dê à camada a proporção da imagem, ou recorte antes |
+| Som | A trilha vale para o MP4 único; os MP4 por card saem mudos | Escolha a música na rede ao publicar o carrossel do feed |
+
+Vale para todo canal:
+
+- **Tempo de leitura:** cada card fica na tela pelo menos 1,0 s + caracteres ÷ 15, e nunca menos de 3 s. Para criança ou texto difícil, dê mais.
+- **Área segura:** no 4:5, texto e logotipo entre x 80 e 1.000 e entre y 80 e 1.270. No 9:16, entre x 120 e 960 e y 288 e 840, e até x 780 dali até y 1.248, por causa dos botões da rede.
 
 ## Montar o carrossel
 
@@ -30,7 +45,7 @@ Use a [referência da API de composição](references/motion-api.md) para montar
 
 ## Montar por script
 
-O módulo `scripts/motion_base.py` cuida da API, das camadas, dos componentes, da tabela de tempos, do render e da pasta de entrega; `scripts/verificar.py` confere o resultado. Ele nasceu dos carrosséis da Lotus e ainda carrega escolhas deles: veja [o que muda em outro canal](references/scripts.md#o-que-os-scripts-trazem-da-lotus) antes de usá-lo.
+O módulo `scripts/motion_base.py` cuida da API, das camadas, dos componentes, da tabela de tempos, do render e da pasta de entrega; `scripts/verificar.py` confere o resultado. Os valores padrão são os da Lotus. Outro canal passa os dele, com [`Canal` e `Tema`](references/scripts.md#outro-canal): pasta, cores, fonte, rótulo, entrada, fundo, ilustração e trilha.
 
 ## Pedido da Lotus ou de um braço dela
 

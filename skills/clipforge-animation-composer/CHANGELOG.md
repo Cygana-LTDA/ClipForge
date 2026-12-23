@@ -1,5 +1,12 @@
 # Changelog
 
+- **0.4.0 (2026-12-23, a voz é escolhida e a estrutura é livre).**
+  - Correção: a Skill tratava o clone da voz do usuário como a voz de qualquer canal. Agora ele só narra quando o usuário pede, para um vídeo dele. O `narrate` lê `voice` do `narrative.json`, recusa o clone sem `--owner-voice "<frase dele>"` e, sem escolha, mostra as vozes; novo subcomando `voices`.
+  - `sectionKind` deixa de ser preenchido pela posição: sem ele, o roteiro sai em estrutura livre (`structure: "free"`). `pace` troca ou desliga os avisos de abertura, cena, duração e frases iguais.
+  - Correção: `narrate` em inglês enviava o idioma `en`, que a API recusa; agora envia `en-us`.
+  - Folha de quadros antes do render e crédito obrigatório na descrição.
+  - Canal sem kit, fonte secundária, ritmo por voz e para criança.
+
 - **0.3.0 (2026-12-23, o estilo sai da regra).** O arco de conflito, a duração de 15 a 45 s, o ritmo e o tratamento do texto viram opções; a estrutura vem da ficha do canal, construída pelo passo comum de `canais/README.md`. Imagem gerada por IA passa a ser escolha de cada canal. Seguem como regra fonte, leitura, área segura, aprovação e tempo da transcrição. O formato do `narrative.json` e o `composer.py` não mudam.
 
 - **0.2.2 (2026-12-21, personagens retirados).** `references/character-script.md` deixa de citar `character.person` e `cast.counter`, que saíram do motor por ordem do usuário; o formato de roteiro continua, sem repertório fixo de ações.

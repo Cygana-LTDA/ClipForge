@@ -62,6 +62,8 @@ narração (`composer.py narrate`) e ao alinhamento de palavras
   "targetSeconds": 22,
   "brand": "pixel",
   "wordsPerSecond": 2.7,
+  "voice": { "modelId": "voxcpm2-design", "voice": "voxcpm2:designed-ptbr" },
+  "pace": { "openingSeconds": 3, "sceneSeconds": null, "totalSeconds": [20, 60] },
   "glossary": [{ "term": "Nome", "pronunciation": "como se fala" }],
   "sources": [{ "id": "s1", "title": "Título da página", "url": "https://…", "accessedAt": "2026-12-15" }],
   "claims": [{ "id": "c1", "text": "O fato, com o número e a unidade da fonte.",
@@ -84,28 +86,37 @@ narração (`composer.py narrate`) e ao alinhamento de palavras
   dessa cena ficam `factual`; cena sem `claims` vira `editorial`. Uma frase que
   afirma um fato precisa de claim com evidência: sem fonte, reescreva a frase.
 - `beat` é obrigatório e livre: o `composer.py` só confere se há texto.
-- `sectionKind` (opcional): hoje o programa exige que cada seção do roteiro seja
-  `hook`, `development`, `payoff` ou `conclusion`, e o `composer.py` preenche pela
-  posição. É um rótulo interno: não obriga a escrever nessa estrutura.
+- `voice`: a voz combinada ([como escolher](narration.md#escolher-a-voz)).
+- `pace` (opcional): as referências que a tabela usa nos avisos, nunca regras.
+  `openingSeconds` é a primeira frase (3), `sceneSeconds` a cena sem evento novo (6),
+  `totalSeconds` a duração (`[15, 45]`) e `variedSentences` o aviso de frases iguais.
+  `null` (ou `false` no último) desliga o aviso que o estilo não quer.
+- `sectionKind` (opcional): sem ele, o roteiro sai em estrutura livre, com uma seção
+  por cena. Só quem quer a estrutura em quatro partes usa `hook`, `development`,
+  `payoff` e `conclusion`; basta uma cena com `sectionKind` para ela valer, e as
+  cenas sem o campo são preenchidas pela posição.
 - `glossary` só quando a pronúncia precisa de ajuda; teste, pois um glossário
   ruim piora a transcrição.
 
 ## 4. Ritmo da voz
 
-Planeje a **2,6 a 2,8 palavras por segundo** (padrão `wordsPerSecond: 2,7`),
-contando os números por extenso. É uma estimativa **conservadora**: as
-narrações pt-BR reais com a voz padrão (VoxCPM2, clone) ficaram entre 2,5 e 3,5
-palavras/s (peças de revisão da F5: 2,5 a 3,4; peça de prova desta Skill: ~3,5,
-com frases curtas). Se a primeira narração fugir da faixa de duração que a
+O ritmo é da voz e do público. Sem medida, `wordsPerSecond: 2.7` é uma estimativa
+**conservadora**, contando os números por extenso: as narrações pt-BR medidas foram
+de 2,5 a 3,5 palavras/s, e frases curtas saem mais rápidas. Com a voz escolhida,
+meça a amostra (palavras ÷ segundos), grave o valor e diga ao usuário a faixa, não
+um número só: 100 palavras dão 37 s a 2,7 e 29 s a 3,5. Para criança ou
+assunto difícil, o alívio vem de frases curtas, menos ideias por cena e cenas sem
+fala, porque as vozes de GPU não mudam de velocidade; confira a amostra com alguém
+do público. Se a primeira narração fugir da faixa de duração que a
 história pede, ajuste o texto (não a velocidade: vozes de GPU não aceitam
 `speed ≠ 1`) e gere outra. A duração é do estilo; o
 motor avisa acima de 90 s e recusa acima de 180 s.
 
 ## 5. Escrever a narração (TTS e Whisper)
 
-1. Escreva **exatamente o que será falado**. Números, horas, siglas, moeda e
-   unidades vão por extenso («cento e cinquenta milhões de quilômetros»): o
-   normalizador não adivinha. A legenda mostra o que o Whisper **ouviu**, e ele
+1. Escreva **exatamente o que será falado**. O normalizador lê número, data, hora,
+   moeda e porcentagem em algarismos, mas não lê sinais (`×`, `÷`, `/`, `=`, `−`, `²`):
+   esses vão por extenso («três vezes quatro»). Na dúvida, escreva por extenso. A legenda mostra o que o Whisper **ouviu**, e ele
    pode escrever "8" para "oito"; isso é aceito, o que não pode é uma palavra
    trocada.
 2. Uma ideia por frase e tamanhos variados soam mais naturais no TTS; frase
@@ -127,7 +138,7 @@ motor avisa acima de 90 s e recusa acima de 180 s.
 |---|---|
 | Nome | É único e diz o que a cena mostra? |
 | Papel | Que lugar tem na estrutura aprovada? |
-| Narração | Exata, com números por extenso, termina em fim de frase? |
+| Narração | Exata, com sinais e contas por extenso, termina em fim de frase? |
 | Palavras e duração | Quantas palavras e segundos? Cabe no ritmo aprovado? |
 | Visual | O que se vê, o que muda e por quê? |
 | Texto na tela | Segue o estilo aprovado e dá tempo de ler? |

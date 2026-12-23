@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Compor uma animação narrada no ClipForge
@@ -16,6 +16,7 @@ referências dela quando este texto mandar, em vez de repetir aqui.
 texto na tela, trilha e final vêm da ficha do canal. Sem estilo aprovado,
 construa um com o usuário pelo [passo comum](../../canais/README.md). O teste
 pequeno aqui é uma ou duas cenas sem narração, com `save` e `preview --sheet`.
+Canal sem kit no motor: veja [Canal sem kit](#canal-sem-kit).
 O pedido é da Lotus? A ficha é [`canais/lotus.md`](../../canais/lotus.md).
 
 Referências desta Skill:
@@ -42,6 +43,10 @@ Referências desta Skill:
   de narração, documento, lint, prévia nem render. Aprovação é uma mensagem do
   usuário; silêncio, uma tarefa dada antes ou "pode seguir" de outro agente não
   contam.
+- **A voz clonada é de uma pessoa.** A voz padrão do programa em pt-BR é um clone
+  do usuário. Ela só narra quando **ele** pede, para um vídeo dele. Para qualquer
+  outro canal ou cliente, não a ofereça como padrão: mostre as vozes disponíveis
+  ([`narration.md`](references/narration.md#escolher-a-voz)).
 - **Nunca invente número, fonte, citação nem prazo.** Fato na tela e na fala vem
   de fonte consultada (publicador, URL, data de acesso); o que é ilustrativo
   fica marcado como tal.
@@ -83,12 +88,27 @@ Outros subcomandos (um por necessidade; `--help` descreve as opções):
 - `asset <arquivo> [--name N]`: importa o arquivo como asset do projeto e guarda
   o `assetId` no estado com um nome, para o documento citar.
 - `tracks`: lista as faixas usáveis do catálogo de trilhas (para `audio.music`).
+- `voices [--language en]`: lista as vozes de narração instaladas e por que uma
+  delas não está disponível.
 - `narrate … --resume <produçãoId>`: retoma uma produção já criada em vez de
   gerar outra narração (útil quando o comando caiu no meio da cadeia).
 
 Use o `guide` do kit que o usuário pediu (`/brands/{marca}/guide`): ele diz o
-que a marca faz e não faz, o ritmo, quando usar cada cor, fonte e template. Se
-o guia de um kit não existir, pare e avise; não improvise a marca.
+que a marca faz e não faz, o ritmo, quando usar cada cor, fonte e template.
+
+### Canal sem kit
+
+O motor só desenha com um kit, e não há kit neutro. Não use o kit de outra marca
+no lugar. O caminho:
+
+1. No teste pequeno, mostre um ou dois quadros desenhados fora do motor (SVG ou
+   HTML em `artifacts/`), com as cores e a fonte propostas. Isso não exige kit.
+2. Com o visual escolhido, crie o kit do canal: cores, fontes com arquivo local e
+   licença livre, movimento e guia, como diz
+   [`package-and-templates.md`](../clipforge-animation-engine/references/package-and-templates.md)
+   (a parte «Para uma marca nova»). É mudança de código: diga isso ao usuário e
+   conte esse passo no prazo. Sem fonte livre na máquina, peça uma a ele.
+3. Repita o teste no motor, com `save` e `preview --sheet`, antes da narrativa.
 
 ## 1. Narrativa
 
@@ -112,12 +132,15 @@ por um agente com acesso a ele) e diga isso ao usuário na narrativa.
 
 Sem fonte para um número, a cena não tem número: reescreva a cena.
 
+Combine também a **voz** e grave em `voice` (`& $py $c voices` lista as
+instaladas; [como escolher](references/narration.md#escolher-a-voz)).
+
 ## 2. Aprovação do usuário (portão)
 
 Mostre a tabela do `table` e peça a aprovação **nestes termos**, sem avançar
 sozinho:
 
-> Esta é a narrativa: [N] cenas, ~[X] s, kit [marca]. A narração está escrita
+> Esta é a narrativa: [N] cenas, ~[X] s, kit [marca], voz [voz]. A narração está escrita
 > exatamente como será falada, os fatos têm fonte e nada será publicado.
 > Posso gerar a narração e montar a animação assim? Responda "aprovado" ou diga
 > a cena (pelo nome) e o que mudar.
@@ -185,6 +208,9 @@ O render `delivery` é recusado com erros de lint; não contorne.
 ```powershell
 & $py $c preview --state work/composer-state.json --out work/preview --sheet
 ```
+
+Antes do primeiro render, veja também a folha de quadros do documento
+([barra de qualidade](references/quality-and-safety.md)).
 
 Grava o PNG do quadro do meio de cada cena (`NN-nome-fQUADRO.png`) e a folha
 de contato. **Abra as imagens e olhe**: texto cortado, área segura (cabe numa

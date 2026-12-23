@@ -10,6 +10,7 @@ Subcommands (run `composer.py <command> --help`):
 
   table      narrative.json -> the per-scene table the user approves (words and seconds
              at the measured pt-BR pace) plus warnings
+  voices     the narration voices installed for a language, to choose narrative.json `voice`
   narrate    narrative.json -> production chain -> narration WAV + Whisper transcript
              (needs --scratch-approve: it approves the production gates itself)
   tracks     list the music catalog tracks (only the ones with a licence note can be mixed)
@@ -27,6 +28,8 @@ Subcommands (run `composer.py <command> --help`):
 Invariants kept here on purpose:
   * the document bytes are sent exactly as written (the API stores them as received);
   * the transcript word indexes are the only temporal authority (`align` only proposes);
+  * the user's own voice (a clone of a real person) narrates only when the user asked for it for a video
+    of theirs: `narrate` never falls back to it, and says which voices exist instead;
   * nothing here publishes anything.
 Standard library only.
 """
@@ -51,10 +54,15 @@ from typing import Any
 
 DEFAULT_API = "http://127.0.0.1:5187"
 FPS = 30
-# Measured pace of the default pt-BR voice (VoxCPM2 clone): ~2.8 words/s in the F4 take and
-# 2.6-2.8 in the F5 pieces. Plan with 2.7 and recalibrate with the first real narration.
+# A cautious pt-BR planning pace: real takes went from 2.5 to 3.5 words/s, depending on the voice and the text.
+# `wordsPerSecond` in the narrative replaces it; recalibrate with the first real narration.
 DEFAULT_WPS = 2.7
-HOOK_SECONDS = 3.0
+# References the table compares with, never rules: `pace` in narrative.json changes or turns off (null) each one.
+DEFAULT_PACE: dict[str, Any] = {"openingSeconds": 3.0, "sceneSeconds": 6.0, "totalSeconds": [15, 45], "variedSentences": True}
+# Voice ids that are a clone of the user (docs/index.html#animacao-voz).
+OWNER_VOICE_SUFFIX = ":clone-user"
+# Narrative language -> narration profile language (the API has no plain "en").
+PROFILE_LANGUAGE = {"pt-BR": "pt-br", "en": "en-us"}
 STATE_FILE = "composer-state.json"
 SENTENCE_END = re.compile(r"[.?!…]+[\"”’')\]]*$")
 
@@ -184,6 +192,15 @@ def load_narrative(path: Path) -> dict[str, Any]:
             seen.add(name)
             if len(name) > 80:
                 problems.append(f"{label}.name passa de 80 caracteres")
+    pace = data.get("pace", {})
+    if not isinstance(pace, dict) or set(pace) - set(DEFAULT_PACE):
+        problems.append(f"pace aceita só {', '.join(DEFAULT_PACE)}")
+    elif (total := pace.get("totalSeconds")) is not None and not (isinstance(total, list) and len(total) == 2):
+        problems.append("pace.totalSeconds precisa ser [mínimo, máximo] ou null")
+    voice = data.get("voice")
+    if voice is not None and not (isinstance(voice, dict) and all(isinstance(voice.get(k), str) and voice[k].strip()
+                                                                   for k in ("modelId", "voice"))):
+        problems.append("voice precisa de 'modelId' e 'voice' (veja composer.py voices)")
     if problems:
         raise ComposerError("narrative.json inválido:\n  " + "\n  ".join(problems))
     return data
@@ -191,6 +208,7 @@ def load_narrative(path: Path) -> dict[str, Any]:
 
 def pace_rows(narrative: dict[str, Any], wps: float | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     wps = float(wps or narrative.get("wordsPerSecond") or DEFAULT_WPS)
+    pace = {**DEFAULT_PACE, **narrative.get("pace", {})}
     rows: list[dict[str, Any]] = []
     warnings: list[str] = []
     for i, scene in enumerate(narrative["scenes"]):
@@ -199,28 +217,30 @@ def pace_rows(narrative: dict[str, Any], wps: float | None = None) -> tuple[list
         rows.append({"index": i, "name": scene["name"], "beat": scene["beat"], "words": words,
                      "seconds": round(seconds, 1), "scene": scene})
         if re.search(r"\d", scene["narration"]):
-            warnings.append(f"'{scene['name']}': a narração tem dígitos; escreva números, horas e siglas por extenso "
-                            "(o TTS e a transcrição não adivinham).")
-        if seconds > 6:
-            warnings.append(f"'{scene['name']}': {seconds:.1f} s; acima de 6 s precisa de um evento visual novo no meio.")
+            warnings.append(f"'{scene['name']}': a narração tem dígitos; número, data, hora, moeda e porcentagem são "
+                            "lidos, mas sinais como × ÷ / = − ² precisam ir por extenso.")
+        if pace["sceneSeconds"] and seconds > pace["sceneSeconds"]:
+            warnings.append(f"'{scene['name']}': {seconds:.1f} s; acima de {pace['sceneSeconds']:g} s, veja se o estilo quer a cena "
+                            "parada ou um evento visual no meio.")
         if scene["narration"].strip()[-1] not in ".?!…":
             warnings.append(f"'{scene['name']}': a narração não termina em fim de frase (o corte da cena cai no meio de palavra).")
         if scene.get("sources") is None and re.search(r"\d", scene.get("onScreenText", "")) and not scene.get("claims"):
             warnings.append(f"'{scene['name']}': o texto na tela tem número, mas a cena não cita 'claims' com fonte.")
     first = sentences(narrative["scenes"][0]["narration"])
-    limit = round(HOOK_SECONDS * wps)
-    if first and len(tokens(first[0])) > limit:
+    limit = round(pace["openingSeconds"] * wps) if pace["openingSeconds"] else None
+    if first and limit and len(tokens(first[0])) > limit:
         warnings.append(f"gancho: a primeira frase tem {len(tokens(first[0]))} palavras (~{len(tokens(first[0])) / wps:.1f} s); "
-                        f"o conflito precisa estar dito em até {HOOK_SECONDS:.0f} s (~{limit} palavras).")
+                        f"a referência é {pace['openingSeconds']:g} s (~{limit} palavras); abertura lenta é escolha do estilo.")
     total_words = sum(r["words"] for r in rows)
     total = total_words / wps
-    if total < 15:
-        warnings.append(f"total {total:.0f} s: abaixo de 15 s (faixa útil de Shorts: 15-45 s).")
-    elif total > 45:
-        warnings.append(f"total {total:.0f} s: acima de 45 s; confirme que a história pede isso.")
+    low, high = pace["totalSeconds"] or (0, float("inf"))
+    if total < low:
+        warnings.append(f"total {total:.0f} s: abaixo de {low:g} s; confirme que é a duração combinada.")
+    elif total > high:
+        warnings.append(f"total {total:.0f} s: acima de {high:g} s; confirme que é a duração combinada.")
     lengths = [len(tokens(s)) for r in rows for s in sentences(r["scene"]["narration"])]
-    if len(lengths) >= 4 and len(set(lengths)) == 1:
-        warnings.append("todas as frases têm o mesmo tamanho (sinal de texto de IA): varie de propósito.")
+    if pace["variedSentences"] and len(lengths) >= 4 and len(set(lengths)) == 1:
+        warnings.append("todas as frases têm o mesmo tamanho: se não for de propósito, varie.")
     return rows, warnings
 
 
@@ -363,11 +383,14 @@ def uid() -> str:
 
 
 def build_script_document(narrative: dict[str, Any], claim_ids: dict[str, str]) -> dict[str, Any]:
-    """clipforge.script-import v2 `document` from the approved narrative: one section per scene."""
+    """clipforge.script-import v2 `document` from the approved narrative: one section per scene, in the free
+    structure. Only a narrative that names a `sectionKind` asks for the four-part structure; there, scenes without
+    one are still filled by position."""
     scenes = narrative["scenes"]
+    free = not any(scene.get("sectionKind") for scene in scenes)
     sections = []
     for i, scene in enumerate(scenes):
-        kind = scene.get("sectionKind")
+        kind = "section" if free else scene.get("sectionKind")
         if kind is None:
             if i == 0:
                 kind = "hook"
@@ -383,7 +406,8 @@ def build_script_document(narrative: dict[str, Any], claim_ids: dict[str, str]) 
             paragraphs.append({"id": uid(), "text": sentence, "kind": "factual" if scene_claims else "editorial",
                                "claimIds": scene_claims, "pauseAfterMilliseconds": 0})
         sections.append({"id": uid(), "title": scene["name"], "kind": kind, "paragraphs": paragraphs})
-    return {"title": narrative["title"], "language": narrative["language"], "sections": sections,
+    return {"title": narrative["title"], "language": narrative["language"], **({"structure": "free"} if free else {}),
+            "sections": sections,
             "glossary": [{"term": g["term"], "pronunciation": g["pronunciation"]} for g in narrative.get("glossary", [])]}
 
 
@@ -398,6 +422,53 @@ def build_research_document(narrative: dict[str, Any]) -> tuple[dict[str, Any], 
     sources = [{"id": source_ids[s["id"]], "title": s["title"], "url": s["url"], "accessedAt": s["accessedAt"]}
                for s in narrative.get("sources", [])]
     return {"sources": sources, "claims": claims, "gaps": []}, claim_ids
+
+
+def is_owner_voice(voice: str) -> bool:
+    return voice.endswith(OWNER_VOICE_SUFFIX)
+
+
+def voice_lines(catalog: list[dict[str, Any]], language: str) -> list[str]:
+    """One line per installed voice of `language`, then the ones that exist but cannot be used now."""
+    code = language.lower()
+    lines, missing = [], []
+    for model in catalog:
+        if not any(l == code or l.startswith(code + "-") for l in model.get("languages") or []):
+            continue
+        for voice in model.get("voices") or []:
+            notes = ["aceita estilo"] if model.get("supportsStyle") else []
+            if is_owner_voice(voice):
+                notes.append("voz do próprio usuário: só quando ele pedir, para um vídeo dele")
+            lines.append(f"  modelId {model['id']}, voice {voice}" + (f" ({'; '.join(notes)})" if notes else ""))
+        missing += [f"  indisponível: {voice} ({reason})" for voice, reason in (model.get("unavailableVoices") or {}).items()]
+    return (lines or ["  nenhuma voz instalada para este idioma"]) + missing
+
+
+def cmd_voices(args: argparse.Namespace) -> int:
+    print(f"vozes de narração em {args.language}:")
+    print("\n".join(voice_lines(Api(args.api or DEFAULT_API).get_json("/api/narration-models"), args.language)))
+    return 0
+
+
+def choose_voice(api: Api, narrative: dict[str, Any], owner_request: str | None) -> dict[str, Any]:
+    """The profile fields of the voice the narrative chose. Without a choice the API's default would answer, and in
+    pt-BR that default is the user's own clone: refuse and show the voices rather than lend that voice to a piece."""
+    catalog = api.get_json("/api/narration-models")
+    voice = narrative.get("voice")
+    if voice is None:
+        code = PROFILE_LANGUAGE[narrative["language"]]
+        marks = [(m["id"], m["defaultVoices"][code]) for m in catalog if code in (m.get("defaultVoices") or {})]
+        if not marks or is_owner_voice(marks[0][1]):
+            raise ComposerError("escolha a voz com o usuário e grave em narrative.json, por exemplo "
+                                '"voice": { "modelId": "…", "voice": "…" }. Vozes:\n'
+                                + "\n".join(voice_lines(catalog, narrative["language"])))
+        voice = {"modelId": marks[0][0], "voice": marks[0][1]}
+    if is_owner_voice(voice["voice"]) and not (owner_request or "").strip():
+        raise ComposerError(f"{voice['voice']} é a voz do próprio usuário. Só entra quando ele pede, para um vídeo dele: "
+                            'repita com --owner-voice "a frase dele, palavra por palavra". Outras vozes:\n'
+                            + "\n".join(voice_lines(catalog, narrative["language"])))
+    print(f"voz: {voice['modelId']} / {voice['voice']}", file=sys.stderr)
+    return {k: voice[k] for k in ("modelId", "voice", "style", "speed") if voice.get(k) is not None}
 
 
 def cmd_narrate(args: argparse.Namespace) -> int:
@@ -418,6 +489,7 @@ def cmd_narrate(args: argparse.Namespace) -> int:
         # A run that failed after the narration job was queued (or finished) resumes here instead of creating a
         # new production: a second narration would spend GPU minutes and give another take of the voice.
         return finish_narration(api, args, narrative, out, {"productionProjectId": args.resume})
+    voice = choose_voice(api, narrative, args.owner_voice)
     # The brief's `format` is the production pipeline's own field (it has no vertical value); the
     # animation document always carries 1080x1920 regardless.
     brief = {"title": narrative["title"], "language": narrative["language"], "audience": narrative.get("audience", "Público geral"),
@@ -439,7 +511,7 @@ def cmd_narrate(args: argparse.Namespace) -> int:
     script_rev = script["revision"]["id"]
     api.post_json(f"{prod}/{pid}/script/revisions/{script_rev}/review", {"decision": "approved", "confirmed": True}, idempotent=True)
     profile_body: dict[str, Any] = {"expectedScriptRevisionId": script_rev,
-                                    "language": narrative["language"].lower(), "speed": 1}
+                                    "language": PROFILE_LANGUAGE[narrative["language"]], "speed": 1, **voice}
     if args.seed is not None:
         profile_body["seed"] = args.seed
     profile = api.post_json(f"{prod}/{pid}/narration/profiles", profile_body, idempotent=True)
@@ -449,7 +521,8 @@ def cmd_narrate(args: argparse.Namespace) -> int:
     print(f"produção {pid} (se algo falhar daqui em diante: narrate … --resume {pid})", file=sys.stderr)
     return finish_narration(api, args, narrative, out, {
         "productionProjectId": pid, "briefRevisionId": brief_rev, "researchRevisionId": research_rev,
-        "scriptRevisionId": script_rev, "profileId": profile_id})
+        "scriptRevisionId": script_rev, "profileId": profile_id, "voice": voice,
+        **({"ownerVoiceRequest": args.owner_voice} if is_owner_voice(voice["voice"]) else {})})
 
 
 def finish_narration(api: Api, args: argparse.Namespace, narrative: dict[str, Any], out: Path, ids: dict[str, Any]) -> int:
@@ -794,12 +867,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wps", type=float, help=f"palavras por segundo (padrão {DEFAULT_WPS})")
     p.set_defaults(func=cmd_table)
 
+    p = sub.add_parser("voices", help="vozes de narração instaladas para um idioma")
+    p.add_argument("--language", choices=("pt-BR", "en"), default="pt-BR")
+    p.add_argument("--api", help=f"raiz da API (padrão {DEFAULT_API})")
+    p.set_defaults(func=cmd_voices)
+
     p = sub.add_parser("narrate", help="narração e transcrição pela produção (portões aprovados por --scratch-approve)")
     p.add_argument("narrative")
     p.add_argument("--out", required=True)
     p.add_argument("--api", default=DEFAULT_API)
     p.add_argument("--scratch-approve", action="store_true")
     p.add_argument("--seed", type=int)
+    p.add_argument("--owner-voice", metavar="FRASE", help="o pedido literal do usuário para usar a voz clonada dele")
     p.add_argument("--project-name")
     p.add_argument("--resume", metavar="PRODUCTION_ID", help="retoma uma produção já criada (não gera outra narração)")
     p.add_argument("--poll", type=float, default=5)

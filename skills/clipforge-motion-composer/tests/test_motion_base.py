@@ -168,6 +168,21 @@ def test_pasta_entrega_raiz_pela_variavel_ou_pelo_repositorio(tmp_path, monkeypa
     assert mb.pasta_entrega("Pixel", "X", clips=outra, criar=False).parents[2] == outra.resolve()
 
 
+def test_canal_proprio_tem_pasta_prefixo_e_tema(_clips_isolado, tmp_path):
+    canal = mb.Canal("Vôlei na areia", tema=mb.Tema(fonte="Arial", rotulo=None))
+    assert mb.pasta_entrega(canal, "Regras") == (
+        _clips_isolado.resolve() / "Prontos" / "Vôlei na areia" / "Vôlei na areia - Regras (carrossel motion)")
+    assert mb.nome_pasta(mb.Canal("Areia", "Vôlei"), "Regras") == "Vôlei - Regras (carrossel motion)"
+    assert mb.tema_do_braco(canal).fonte == "Arial"
+    with pytest.raises(ValueError, match="tema"):
+        mb.tema_do_braco(mb.Canal("Areia"))
+    for nome in ("", "..", "a/b", r"..\Testes", " a"):
+        with pytest.raises(ValueError):
+            mb.Canal(nome)
+    with pytest.raises(ValueError, match="Testes"):
+        mb.pasta_entrega(mb.Canal("Testes"), "Regras")
+
+
 def test_titulo_com_sufixo_nao_duplica():
     assert mb.nome_pasta("Shiva", "Dicionário (carrossel motion)") == "Shiva Labs - Dicionário (carrossel motion)"
     assert mb.nome_pasta("irisac", "  Onde  o pedido se perde. ") == "IRISAC - Onde o pedido se perde (carrossel motion)"
@@ -261,6 +276,32 @@ def test_translation_card_solido_por_padrao_e_translucido_quando_pedido():
     assert virada[-1]["kind"] == "pill" and virada[-1]["keys"][0]["scale"] == 1.14
     sem_rotulo = mb.translation_card(F, 120, "x", rotulo=None)
     assert not any(c.get("text") == "Tradução:" for c in sem_rotulo)
+
+
+def test_rotulo_e_entrada_vem_do_tema():
+    padrao = mb.translation_card(F, 90, "a")
+    assert "Tradução:" in [c.get("text") for c in padrao] and padrao[0]["keys"] == mb.rise(F["X"], F["CARD_Y"])
+    mb.definir_tema(rotulo="Regra:", entrada="aparece")
+    c = mb.translation_card(F, 90, "a")
+    assert "Regra:" in [x.get("text") for x in c] and {k["y"] for k in c[0]["keys"]} == {F["CARD_Y"]}
+    assert "Regra:" not in [x.get("text") for x in mb.translation_card(F, 90, "a", rotulo=None)]
+    mb.definir_tema(rotulo=None, entrada=lambda x, y: [mb.key(0, x - 40, y)])
+    c = mb.translation_card(F, 90, "a")
+    assert [x["text"] for x in c if x.get("text")] == ["a"] and c[0]["keys"][0]["x"] == F["X"] - 40
+    mb.definir_tema(entrada="gira")
+    with pytest.raises(ValueError, match="sobe"):
+        mb.translation_card(F, 90, "a")
+
+
+def test_fundo_pronto_do_canal_e_audio_com_fades(tmp_path):
+    p = mb.Pastas(tmp_path / "entrega").criar()
+    f = dict(F, W=8, H=10)
+    meu = mb.salvar_png(tmp_path / "meu.png", np.full((10, 8, 3), 200))
+    with pytest.raises(ValueError, match="1080"):
+        mb.garantir_fundo(p, "9x16", F, None, meu)
+    assert mb.garantir_fundo(p, "4x5", f, None, meu).read_bytes() == meu.read_bytes()
+    doc = mb.documento(F, [mb.cena("A", 60, "cut", [])], trilha="t", audio={"volume": 0.4, "fadeOutFrames": 15})
+    assert (doc["audio"]["volume"], doc["audio"]["fadeInFrames"], doc["audio"]["fadeOutFrames"]) == (0.4, 0, 15)
 
 
 def test_tema_irisac():

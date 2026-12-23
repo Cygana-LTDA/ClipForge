@@ -2,7 +2,7 @@
 
 Conteúdo:
 
-- [O que os scripts trazem da Lotus](#o-que-os-scripts-trazem-da-lotus)
+- [Outro canal](#outro-canal)
 - [Fluxo](#fluxo)
 - [Cards ilustrados, manual e trilha do banco (padrão de 14/12/2026)](#cards-ilustrados-manual-e-trilha-do-banco-padrão-de-14122026)
 - [Pasta de entrega](#pasta-de-entrega)
@@ -10,21 +10,39 @@ Conteúdo:
 - [API do módulo](#api-do-módulo)
 - [Componentes de marca](#componentes-de-marca)
 
-Os carrosséis em motion da Lotus (9:16 com trilha e feed 4:5 mudo) são montados por um script Python curto que importa o módulo comum `scripts/motion_base.py`. O script do carrossel guarda só os textos e as decisões da peça: `CARDS`, `FMT` e `build()`. O resto fica no módulo: chamadas à API, camadas, componentes de marca, tempos, quadros de conferência, render, pasta de entrega e conferência final.
+Os carrosséis em motion (9:16 com trilha e feed 4:5 mudo) são montados por um script Python curto que importa o módulo comum `scripts/motion_base.py`. O script do carrossel guarda só os textos e as decisões da peça: `CARDS`, `FMT` e `build()`. O resto fica no módulo: chamadas à API, camadas, componentes de marca, tempos, quadros de conferência, render, pasta de entrega e conferência final.
 
 Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e `ffprobe` no PATH. A API do motion fica em `CLIPFORGE_MOTION_API`, por padrão `http://127.0.0.1:5187/api`. Para subir só o backend, use `dotnet run --artifacts-path %TEMP%\ClipForge-run-artifacts --no-launch-profile` em `backend\src\ClipForge.Api`. A porta vem de `Urls` no `appsettings.json`. Para usar outra porta, defina `Urls=http://127.0.0.1:<porta>` no ambiente.
 
-## O que os scripts trazem da Lotus
+## Outro canal
 
-Hoje o programa traz estas escolhas; diga ao usuário quando uma delas pesar no estilo:
+Sem nada passado, o módulo usa os valores da Lotus, para o script de um carrossel antigo dar o mesmo documento. Outro canal passa os dele:
 
-| O que | Hoje | Em outro canal |
+```python
+CANAL = mb.Canal("Vôlei na areia", tema=mb.Tema(
+    fonte="Arial", fundo="#F4E9D8", texto="#1B2A41", destaque="#F2A541", acao="#1B6CA8", brilho="#F4E9D8",
+    cinza="#5B6472", branco="#1B2A41", grade=0, alfa_brilho=0, rotulo="Regra:", entrada="aparece"))
+mb.definir_tema(mb.tema_do_braco(CANAL))
+mb.executar(braco=CANAL, titulo="Cinco regras", ...)
+```
+
+Em fundo claro, troque também `cinza` (rótulo e rodapé) e `branco` (a cor que, a 3 % e 10 %, forma o cartão) por tons escuros; senão os dois somem. Confira num quadro.
+
+| O que | Padrão (Lotus) | Como trocar |
 | --- | --- | --- |
-| Pasta de entrega | `pasta_entrega` só aceita os cinco braços da Lotus | Monte pela API ([motion-api.md](motion-api.md)) e salve em outra pasta |
-| Tempo mínimo do card | Calculado para dar tempo de ler; card mais curto para o comando | `--aceitar-curto`, com o motivo na entrega |
-| Rótulo «Tradução:» do cartão de tradução | Texto padrão | `rotulo=None` tira, ou passe outro texto |
-| Entradas dos componentes, fundo com grade e brilho | Fixos nos helpers | Escreva as camadas pela API |
-| `modelo_checklist.py`, `exemplo_carrossel.py` | O visual da Lotus | Servem para ver o formato do script, não o estilo |
+| Pasta de entrega | Os cinco braços em `Clips\Prontos` | `Canal(pasta, prefixo)` cria a dele em `Clips\Prontos`; `executar(destino=…)` usa uma pasta qualquer |
+| Cores e fonte | Tema do ecossistema | `Tema(...)`. A fonte precisa ser uma das três do motor |
+| Rótulo do cartão | «Tradução:» | `Tema(rotulo="…")`, `None` tira. Passe o mesmo texto em `ignorar` |
+| Entrada dos secundários | `"sobe"` | `"aparece"`, `"parada"` ou uma função `(x, y) -> quadros-chave`. O quadro é o `start` do componente |
+| Transição entre cards | A de cada `Card` | `cut`, `slide` ou `fade`, com `quadros_transicao` em `cena()` |
+| Fundo | Preto, grade e brilho | `grade=0` e `alfa_brilho=0` deixam a cor lisa; `executar(fundos={"4x5": png})` usa a arte do canal, no tamanho do formato |
+| Trilha | Volume 1, sem fades | `documento(..., audio={"volume": 0.6, "fadeOutFrames": 20})` |
+| Clima da trilha gerada | Três climas do `musicgen.py` | [Um clima próprio](#tempos-e-trilha), ou uma faixa autorizada do usuário |
+| Cartão translúcido e sobretítulo | O desenho do manual | Escreva as camadas com `shape`, `text`, `pill` e `image` |
+
+- **Tempo mínimo do card.** Existe para dar tempo de ler, em qualquer canal, e um card mais curto para o comando. `--aceitar-curto` libera, com o motivo na entrega.
+- **Ilustração.** Qualquer PNG ou SVG do canal entra em `midias` e vira camada com `image()` ou `ilustracao_camada()`; desenho por código, foto ou arte do usuário servem. `ilustracao.py` traz as primitivas e as cores da Lotus: em outro canal, use só o formato.
+- **Exemplos.** `modelo_checklist.py` e `exemplo_carrossel.py` mostram o formato do script, não um estilo a repetir.
 
 ## Fluxo
 
@@ -81,6 +99,7 @@ Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de t
 | Cygana | `Cygana` | `Cygana` |
 
 - A raiz `Clips` vem de `CLIPFORGE_CLIPS` ou, sem ela, de `<raiz do repositório>\Clips`, e precisa existir.
+- Outro canal passa um `Canal` ([como](#outro-canal)).
 - Braço desconhecido, título vazio ou com caractere inválido para pasta (`\ / : * ? " < > |`) dão erro.
 - O caminho nunca cai em `Clips\Testes`. Se a raiz estiver dentro de uma pasta `Testes`, a função recusa.
 
@@ -100,28 +119,29 @@ Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de t
 - **Contagem (regra de 10/12/2026)** Conte os caracteres sem aspas (`«» “” "" ‘’`), sem sobretítulo e sem rótulo (`contar_caracteres(texto, ignorar=(sobretítulo, "Tradução:"))`). Quebras de linha e espaços repetidos contam como um espaço. Com as aspas, um verbete perto de um degrau de 0,5 s ganharia meio segundo sem motivo.
 - **`quadros_para(texto, mínimo)`** Dá os quadros de um card pela fórmula. `tabela_tempos` e `leitura` mostram a tabela, e um card curto aparece como `CURTO`.
 - **`cortes(CARDS)`** Dá os cortes secos depois da capa, a virada, o fecho e o total. `bpm_para_cortes(CARDS, lo, hi)` lista os BPMs em que a virada e o fim caem numa linha de compasso e todos os cortes secos caem na batida, com a mesma conta do `musicgen.py --cuts`. O deslize do miolo não precisa cair na batida.
+- **Clima próprio** `python trilha_clima.py meu-clima.json --duration 27 --drop-at 19.5 --cuts 19.5,24 --register` gera uma faixa com o clima do canal: andamento, tom, acordes, instrumentos e força da virada. `--modelo calm-tech` imprime um clima de fábrica para copiar e mudar. O clima fica escrito na nota de licença. O arranjo sempre tem introdução, virada e final; quem não quer virada usa uma faixa autorizada. A faixa continua sem aprovação até o usuário ouvir.
 
 ## API do módulo
 
 | Grupo | Nomes |
 | --- | --- |
 | API local | `req`, `upload`, `esperar_job`, `revisao_atual`, `quadro_png`, `baixar_cards`, `salvar_revisao`, `render`, `frames`, `ErroApi`, `api_base` |
-| Movimento | `SLIDE`, `SEC_AT`, `STAGGER`, `RISE_F`, `RISE_DY`, `PULSE_F`; `key`, `static`, `rise`, `pulse`, `punch` |
+| Movimento | `SLIDE`, `SEC_AT`, `STAGGER`, `RISE_F`, `RISE_DY`, `PULSE_F`; `key`, `static`, `rise`, `aparece`, `entrada`, `ENTRADAS`, `pulse`, `punch` |
 | Camadas | `layer`, `text`, `pill`, `pill_h`, `shape`, `image`, `background`, `altura_texto` |
-| Marca | `Tema`, `TEMA_ECOSSISTEMA`, `TEMA_IRISAC`, `definir_tema`, `tema_do_braco`, `cor`, `misturar`; `overline`, `translation_card`, `cabecalho_item`, `assinatura` |
+| Marca | `Canal`, `Tema`, `TEMA_ECOSSISTEMA`, `TEMA_IRISAC`, `definir_tema`, `tema_do_braco`, `cor`, `misturar`; `overline`, `translation_card`, `cabecalho_item`, `assinatura` |
 | Ilustração | `ILUS_W`, `ILUS_9X16`, `ILUS_4X5`, `ilustracao_camada` (desenho em `ilustracao.py`) |
 | Documento | `Card`, `cena`, `documento`, `documento_semente`, `quadros_de_transicao` |
 | Tempos | `contar_caracteres`, `tempo_formula`, `tempo_card`, `quadros_para`, `tabela_tempos`, `leitura`, `cortes`, `bpm_para_cortes`, `resumo_bpm` |
 | Conferência | `ZONAS_9X16`, `ZONAS_4X5`, `png_tamanho`, `salvar_png`, `png_rgb`, `tinta`, `caixa`, `mascara_fora`, `fora_da_area`, `outside_safe`, `quadros_do_video`, `varrer_video`, `loudness`, `avaliar_som`, `guias` |
 | Pasta | `pasta_entrega`, `nome_pasta`, `braco_info`, `raiz_clips`, `Pastas` |
-| Fluxo | `executar(braco=, titulo=, cards=, fmt=, build=, midias=, trilha=, minimos=, ignorar=, cor_brilho=)` |
+| Fluxo | `executar(braco=, titulo=, cards=, fmt=, build=, midias=, trilha=, minimos=, ignorar=, cor_brilho=, destino=, fundos=)` |
 
 `build(nome_fmt, a)` devolve o documento. `a` traz `project`, `fundo`, um assetId por item de `midias` (`{"logo": caminho, ...}`), `trilha` (só nos formatos com `audio`), além de `W` e `H`. Cada formato de `FMT` precisa de `W`, `H`, `safe` (zonas `(x0, y0, x1, y1)`) e `audio`. As outras chaves (`X`, `TW`, `HEAD`, `TITLE`, `CARD_Y`, `CW`...) são posições do layout que `overline` e `translation_card` usam.
 
 ## Componentes de marca
 
 - **`overline(f, d, valor)`** Desenha o sobretítulo do manual: traço curto de 40 × 4 px mais o texto em caixa alta de 32 px, na cor de destaque, parado desde o quadro 0. No IRISAC, `estrela=<asset>` põe a estrela do logotipo (40 × 40 px, PNG de `ilustracao.estrela_irisac(pasta)`) no lugar do traço.
-- **`translation_card(f, d, linhas, keyword=None, start=SEC_AT)`** Desenha o card translúcido atrás da tradução: fundo branco a 3 %, borda a 10 % e cantos de 24 px, com o rótulo «Tradução:» e o texto. O card sobe no quadro 10, e o texto entra com o stagger. Com `start=0`, fica parado desde o quadro 0, como na virada, e `keyword` vira uma pílula com punch.
+- **`translation_card(f, d, linhas, keyword=None, start=SEC_AT)`** Desenha o card translúcido atrás da tradução: fundo branco a 3 %, borda a 10 % e cantos de 24 px, com o rótulo «Tradução:» e o texto. O rótulo e a entrada vêm do tema. O card entra no quadro 10, e o texto, com o stagger. Com `start=0`, fica parado desde o quadro 0, como na virada, e `keyword` vira uma pílula com punch.
 - **Formas sólidas** Por padrão, o card usa duas formas sólidas, com cores misturadas sobre o fundo (`#232323` e `#111111` em `#0A0A0A`), que o motor atual desenha. `translucido=True` usa uma forma só, com `#RRGGBBAA` e `strokeColor`/`strokeWidth`, para quando o motor aceitar alfa e contorno.
 - **Campos novos do motor** `strokeColor` e `strokeWidth` em `shape` e `pill`, `letterSpacing` em `text`, `pill` e `overline`, e cor com alfa (`cor("#FFFFFF", 0.03)`) só entram no documento quando o chamador os passa.
 - **Âncoras** A pílula usa âncora 0 / 0,5, para que o punch e o pulso cresçam para a direita sem sair da área segura.
