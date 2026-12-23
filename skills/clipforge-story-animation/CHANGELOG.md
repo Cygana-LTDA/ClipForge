@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 22/12/2026
+
+- Caminhos novos do estúdio: os comandos ficam em `pixelstudio/comandos/`. Nenhuma regra de criação mudou.
+
 ## 0.1.0 — 22/12/2026
 
 - Primeira versão, escrita a partir dos cinco vídeos em pixel art aprovados pelo usuário em 22/12/2026. Serve a qualquer canal; a Lotus é a

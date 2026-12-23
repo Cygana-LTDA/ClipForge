@@ -3,8 +3,20 @@
 Histórias em pixel art para qualquer canal. Tudo em pixels de 180×320, 12 desenhos por segundo, entregue em 1080×1920 a 30 quadros. Só Python,
 numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
 
+| Onde | O que tem |
+|---|---|
+| `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
+| `motor/` | câmera, tela, luz, letra, efeitos de base, móveis e render |
+| `gente/` | corpo, rosto, poses e o que vai na mão |
+| `acervo/` e `pecas/` | desenhos prontos para reusar; `acervo.json` é a lista deles |
+| `comandos/` | `novo.py`, `acervo.py`, `folha.py` e `voz.py` |
+| `modelos/` | os arquivos com que uma história nova começa |
+
+Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
+`__init__.py` nessas três pastas nem dois arquivos com o mesmo nome.
+
 O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
-o que serve a todos. `novo.py` cria a pasta de uma história, `acervo.py` mostra o que já existe para reusar e `voz.py` mede e mistura as vozes.
+o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/acervo.py` mostra o que já existe para reusar e `comandos/voz.py` mede e mistura as vozes.
 
 ## Comandos
 
@@ -105,7 +117,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 ### Estado da cena: `estado={...}`
 Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(.6,1)], 'rack1':dict(cores={'led':'vermelho'}), 'van':dict(x=[(0,0),(2,-5)],roda=...), 'cabo':dict(v=[(0,0),(2,1)]), 'luz':.4, 'sol':0}`.
 - Por peça: `x y z giro incl tomba visivel tom luz cores tela v`. `luz` e `sol` soltos valem para a sala inteira.
-- Telas (`telas.py`): off, ligada, codigo, erro, azul, certo, barra, alerta, chamada, grafico, mensagens; as que crescem usam `v`.
+- Telas (`motor/telas.py`): off, ligada, codigo, erro, azul, certo, barra, alerta, chamada, grafico, mensagens; as que crescem usam `v`.
 - Luz com forma de lanterna: `focos=[dict(p=(x,y,z),alvo=(x,y,z),ang=16,forca=.7)]`, com a sala escura (`luz=.3`).
 
 ## As cinco salas
@@ -122,7 +134,7 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 
 ## Lugar novo
 
-`@ambiente('nome')` sobre uma função que monta uma `Sala` e a devolve; `from salas import *` traz tudo. Interior: `S.comodo(esq,dir,fundo,teto,mat,mat_piso,tex_piso,vaos_fundo=...)`. Exterior: `exterior(S, rua=(z0,z1))` e `fachada(S,x,z,w,h,texto=,vaos=[...])` com `interior(...)` atrás dos vãos.
+`@ambiente('nome')` sobre uma função que monta uma `Sala` e a devolve; `from salas import *` traz tudo. Interior: `S.comodo(esq=,dir=,fundo=,teto=,mat=,mat_piso=,tex_piso=,vaos_fundo=...)`. Exterior: `exterior(S, rua=(z0,z1))` e `fachada(S,x,z,w,h,texto=,vaos=[...])` com `interior(...)` atrás dos vãos.
 - Tudo em metros; a frente das peças olha para a câmera; `giro=90` encosta na parede direita, `-90` na esquerda.
 - `S.amb` e `S.forca`: dia .33 e .56; interior .27 e .56; noite .15 e .20, mais luminárias.
 - Quadro ou placa na parede esquerda: `quadro(..., giro=-90, sombra=False)`. A luz da sala vem de fora dessa parede e a sombra cairia solta no piso.
@@ -130,7 +142,7 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 - Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
 - Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
 
-### Peças (`moveis.py`; a linha de cada função diz os parâmetros)
+### Peças (`motor/moveis.py`; a linha de cada função diz os parâmetros)
 Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.
 Escritório: mesa_escritorio, mesa_redonda, cadeira_giratoria, notebook, monitor, teclado, telefone_fixo, celular, papeis, folha, caixa_papelao, bebedouro, estante_caixas, gaveteiro, prateleira, banco, poltrona, sofa, lixeira, extintor, impressora, ar_condicionado, relogio, quadro, placa_marca, balcao, porta_parede, porta_vidro, janela, janela_redonda, vaso_redondo, planta_redonda.
 Luz: luminaria_tubo, lampada_pendente, luminaria_pe, anel_luz. Uma fila acende com nomes `luz0`, `luz1`... e `estado={'luz1':dict(luz=[(.5,0),(.55,1)])}`.
@@ -149,8 +161,8 @@ Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,
 - `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa.
 - Só as ações de andar movem as pernas: em outra ação, mudar `pos` faz o corpo deslizar.
 - `Solto` muito perto da câmera engrossa o contorno: prefira `Sobre` com o desenho no tamanho certo.
-- Mudar qualquer `.py` desta pasta refaz o cache de todos os vídeos; mudar um arquivo de `pecas/` refaz só os vídeos que o importam. Ambientes e desenhos do vídeo ficam na pasta dele.
-- Mexeu na base? `python -m pytest pixelstudio/tests` (da raiz): as cinco salas, o elenco e os closes têm de sair iguais. Mudança que altere vídeo aprovado entra como opção desligada.
+- Mudar `estudio.py`, `motor/`, `gente/` ou uma das cinco salas aprovadas refaz o cache de todos os vídeos; mudar um arquivo de `pecas/` refaz só os vídeos que o importam; mudar um comando não refaz nada. Ambientes e desenhos do vídeo ficam na pasta dele.
+- Mexeu na base? `python scripts/run_tests.py pixelstudio` (da raiz): as cinco salas, o elenco e os closes têm de sair iguais. Mudança que altere vídeo aprovado entra como opção desligada.
 
 ## Velocidade
 44 s de vídeo com 15 planos: 55 s do zero, com 5 processos de uns 130 MB. Folha de 24 quadros: cerca de 6 s. Com 2 processos, um vídeo de 50 s do zero leva de 2 a 3 min.

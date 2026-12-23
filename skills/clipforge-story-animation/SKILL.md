@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Animação com história
@@ -36,7 +36,7 @@ Leia a ficha do canal em [`channels/`](channels/). Sem ficha, faça poucas pergu
 história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
 
 ```powershell
-& $py pixelstudio/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>
+& $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>
 ```
 
 ### 2. Roteiro
@@ -51,8 +51,8 @@ de **ações e objetos por personagem**, que decide o trabalho dos passos seguin
 Para cada personagem, lugar, objeto e ação do roteiro, decida **usar, adaptar ou fazer novo** e escreva o motivo em `reuso.md` ([critérios](references/elenco-e-reuso.md)).
 
 ```powershell
-& $py pixelstudio/acervo.py listar --busca <palavra>
-& $py pixelstudio/acervo.py folha artifacts/historias/<nome>/acervo.png --canal <canal>
+& $py pixelstudio/comandos/acervo.py listar --busca <palavra>
+& $py pixelstudio/comandos/acervo.py folha artifacts/historias/<nome>/acervo.png --canal <canal>
 ```
 
 ### 4. Quadros parados
@@ -91,9 +91,9 @@ Consiga um áudio por fala, meça, renderize de novo e só então misture trilha
 boca e legenda se ajustam a ela.
 
 ```powershell
-& $py pixelstudio/voz.py medir artifacts/historias/<nome> <pasta dos áudios>
+& $py pixelstudio/comandos/voz.py medir artifacts/historias/<nome> <pasta dos áudios>
 & $py artifacts/historias/<nome>/video.py final
-& $py pixelstudio/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> --trilha <faixa.wav>
+& $py pixelstudio/comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> --trilha <faixa.wav>
 ```
 
 > **Portão 4.** Mande o vídeo com som. «Você aprova o vídeo final, ou quer ajustes?»

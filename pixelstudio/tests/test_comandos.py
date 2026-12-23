@@ -3,7 +3,8 @@ import os,sys,re,json,inspect,subprocess,wave
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
-import acervo,novo,voz
+import estudio,novo,voz
+from comandos import acervo
 
 # acervo ------------------------------------------------------------------------------------------------------------------------
 def _ids(tipo,arquivo=None,pref=''): return {acervo.codigo(d) for d in acervo.itens() if d['tipo']==tipo and (arquivo is None or d['arquivo']==arquivo) and d['id'].startswith(pref)}
@@ -25,10 +26,10 @@ def test_acervo_personagens_e_acoes():
     assert _ids('objeto',pref='mao_')==set(gente.OBJETOS)
 def test_acervo_lugares():
     import pecas,salas; pecas.todas(); fora={n for n in salas.AMBIENTES if n.startswith('_') or n in('calcada',)}      # o exemplo e as salas de prova não são acervo
-    assert _ids('lugar')==set(salas.AMBIENTES)-fora-{n for n in salas.AMBIENTES if salas.AMBIENTES[n].__module__.split('.')[0] not in('pecas','salas') and not salas.AMBIENTES[n].__module__.startswith('sala_')}
+    assert _ids('lugar')==set(salas.AMBIENTES)-fora-{n for n in salas.AMBIENTES if salas.AMBIENTES[n].__module__.split('.')[0] not in('pecas','salas_') and not salas.AMBIENTES[n].__module__.startswith('sala_')}
 AJUDA=dict(motor=set(),galpao=set())      # função que recebe a sala mas não é móvel
 def test_acervo_objetos():
-    import motor,moveis,pecas; M={'moveis.py':moveis,'motor.py':motor,**{f'pecas/{n}.py':m for n,m in pecas.todas().items()}}
+    import motor,moveis,pecas; M={'motor/moveis.py':moveis,'motor/motor.py':motor,**{f'pecas/{n}.py':m for n,m in pecas.todas().items()}}
     for a,m in M.items():
         tem={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='objeto' and d['arquivo']==a and not d['id'].startswith(('mao_','desenho_')) or d['id']=='desenho_em' and d['arquivo']==a}
         assert tem==_moveis(m)-AJUDA.get(m.__name__.split('.')[-1],set()),a
@@ -119,5 +120,5 @@ def test_mixar_recusa(pronto,capsys):
 
 # privacidade ---------------------------------------------------------------------------------------------------------------------
 def test_sem_caminho_de_usuario():
-    A=[os.path.join(P,x) for x in ('acervo.py','acervo.json','novo.py','voz.py')]+[os.path.join(P,s,a) for s in ('modelos','pecas') for a in os.listdir(os.path.join(P,s)) if a.endswith(('.py','.md','.json'))]
+    A=[os.path.join(P,x) for x in ('acervo.json',)]+[os.path.join(P,s,a) for s in ('comandos','modelos','pecas') for a in os.listdir(os.path.join(P,s)) if a.endswith(('.py','.md','.json'))]
     for a in A: t=open(a,encoding='utf-8').read(); assert not re.search(r'\b[A-Za-z]:[\\/](?![\\/])|[\\/]Users[\\/]|/home/|OneDrive|artifacts/melhorias',t),a

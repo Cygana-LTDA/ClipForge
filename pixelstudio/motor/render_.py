@@ -10,7 +10,7 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
   python video.py final                        mp4 1080x1920 e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
-A=os.path.dirname(os.path.abspath(__file__))
+A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 import numpy as np
 from io_ import write
 W,H,QPS=180,320,12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
@@ -50,10 +50,17 @@ class trava:
         except OSError: pass
 
 # cache: a chave de um plano junta o código das bases com tudo que o plano descreve, até o código das funções dele -----------------
+PASTAS=('motor','gente','acervo','pecas','comandos')      # comandos/ não desenha: nunca muda a chave
 _LIB=os.path.normcase(sysconfig.get_paths()['stdlib'])
+def _no_estudio(f):
+    """Pasta do estúdio em que o arquivo está (motor, gente, acervo...), '' para estudio.py e None para o que não é dele. Os exemplos da raiz contam como vídeo."""
+    try: r=os.path.relpath(os.path.normcase(os.path.abspath(f or '<')),os.path.normcase(A)).split(os.sep)
+    except ValueError: return None      # outra unidade de disco
+    return (r[0] if r[0] in PASTAS else None) if len(r)>1 else '' if r[0]=='estudio.py' else None
 def _de_fora(f):
-    """O arquivo é do vídeo (ou de pecas/), e não da base nem de uma biblioteca do Python."""
-    f=os.path.normcase(os.path.abspath(f or '<')); return f.endswith('.py') and os.path.dirname(f)!=os.path.normcase(A) and not f.startswith(_LIB) and 'site-packages' not in f
+    """O arquivo é do vídeo, e não do estúdio (que entra na chave pelos bytes) nem de uma biblioteca do Python."""
+    if _no_estudio(f) is not None: return False
+    f=os.path.normcase(os.path.abspath(f or '<')); return f.endswith('.py') and not f.startswith(_LIB) and 'site-packages' not in f
 def _arquivo(x): return x.__code__.co_filename if isinstance(x,types.FunctionType) else getattr(x if isinstance(x,types.ModuleType) else sys.modules.get(getattr(x,'__module__','')),'__file__',None)
 def _desc(x,h,visto,fundo=0):
     if fundo>16: return
@@ -82,22 +89,22 @@ def _desc(x,h,visto,fundo=0):
     elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_K','anota')]
     else: h.update(repr(type(x)).encode())
 _COD=None
-FERRAMENTAS=('render_.py','folha.py','demo.py','exemplo_ambiente.py','acervo.py','novo.py','voz.py')      # não mudam desenho nenhum
 def _codigo():
+    """O que todo vídeo usa: estudio.py, motor/ e gente/ inteiros e as salas aprovadas, que só são importadas na hora de desenhar."""
     global _COD
     if _COD is None:
-        h=hashlib.sha1()
-        for f in sorted(os.listdir(A)):
-            if f.endswith('.py') and f not in FERRAMENTAS: h.update(open(os.path.join(A,f),'rb').read())
+        h=hashlib.sha1(); F=[os.path.join(A,'estudio.py')]+[os.path.join(d,f) for p in ('motor','gente') for d,_,L in os.walk(os.path.join(A,p)) for f in L if f.endswith('.py') and f!='render_.py']
+        d=os.path.join(A,'acervo','lugares'); F+=[os.path.join(d,f) for f in os.listdir(d) if f.startswith('sala_') and f.endswith('.py')]
+        for f in sorted(F): h.update(os.path.relpath(f,A).replace(os.sep,'/').encode()+b'\0'); h.update(open(f,'rb').read())
         _COD=h.digest()
     return _COD
 def _emprestado():
-    """O que vale para o vídeo inteiro: as peças de pecas/ que ele importou, as telas e os personagens que registrou e as funções da base que trocou em memória."""
-    h=hashlib.sha1(); P=os.path.normcase(os.path.join(A,'pecas')); M=[m for _,m in sorted(sys.modules.items()) if isinstance(m,types.ModuleType) and getattr(m,'__file__',None)]
-    for f in sorted({m.__file__ for m in M if os.path.normcase(os.path.abspath(m.__file__)).startswith(P)}): h.update(open(f,'rb').read())
+    """O que vale para o vídeo inteiro: os arquivos do acervo que ele importou, as telas e os personagens que registrou e as funções da base que trocou em memória."""
+    h=hashlib.sha1(); M=[m for _,m in sorted(sys.modules.items()) if isinstance(m,types.ModuleType) and getattr(m,'__file__',None)]
+    for f in sorted({m.__file__ for m in M if _no_estudio(m.__file__) in ('acervo','pecas')}): h.update(open(f,'rb').read())
     import gente,rosto; visto=set(); _desc([gente.ELENCO,rosto.GENTE],h,visto)      # o vídeo pode registrar gente dele
     for m in M:
-        if m.__name__=='__main__' or os.path.normcase(os.path.dirname(os.path.abspath(m.__file__)))!=os.path.normcase(A) or os.path.basename(m.__file__) in FERRAMENTAS: continue
+        if m.__name__=='__main__' or _no_estudio(m.__file__) in (None,'comandos') or m.__name__=='render_': continue
         for n,x in sorted(vars(m).items()):
             if n in ('AMBIENTES','EFEITOS','MOLDURAS','TRANSICOES') or n.startswith('__'): continue      # esses entram só nos planos que os usam
             for k,y in (sorted(x.items(),key=lambda q:repr(q[0])) if isinstance(x,dict) else [(n,x)]):

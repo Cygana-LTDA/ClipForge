@@ -1,7 +1,7 @@
 # Reuso: {{nome}}
 
 Uma linha por personagem, lugar, objeto e **ação** do roteiro, decidida antes de desenhar. Ver o que existe:
-`acervo.py listar --busca <palavra> --canal {{canal}}` e `acervo.py folha <saida.png> --canal {{canal}}`.
+`comandos/acervo.py listar --busca <palavra> --canal {{canal}}` e `comandos/acervo.py folha <saida.png> --canal {{canal}}`.
 
 - **usar:** serve como está.
 - **adaptar:** a base serve; mudam roupa, cor, luz, hora ou arrumação.

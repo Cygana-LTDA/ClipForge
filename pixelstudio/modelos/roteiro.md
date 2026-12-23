@@ -27,7 +27,7 @@
 
 ## Ações por personagem
 
-O que cada um faz com o corpo, na ordem em que aparece. Procure cada linha em `acervo.py listar --tipo acao`.
+O que cada um faz com o corpo, na ordem em que aparece. Procure cada linha em `comandos/acervo.py listar --tipo acao`.
 
 | Quem | Ação | Plano | Id no acervo, ou NOVA |
 |---|---|---|---|

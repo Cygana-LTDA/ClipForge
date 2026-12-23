@@ -11,8 +11,8 @@ import pytest
 BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+import estudio  # noqa: E402  abre motor/ e gente/
 import efeitos  # noqa: E402
-import estudio  # noqa: E402
 import logo  # noqa: E402
 import render_  # noqa: E402
 from estudio import Ator, Balao, Close, Efeito, Plano, Texto, Video, cartao_final  # noqa: E402

@@ -1,12 +1,12 @@
 """O que já existe para reusar: personagens, lugares, objetos, ações e efeitos (acervo.json).
-  python acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
-  python acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
+  python comandos/acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
+  python comandos/acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
 T: personagem, lugar, objeto, acao, efeito. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
 A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio."""
 import os,sys,json,argparse,unicodedata,textwrap
-A=os.path.dirname(os.path.abspath(__file__))
-if A not in sys.path: sys.path.insert(0,A)
-import numpy as np
+A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
+if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
+import numpy as np, estudio
 JSON=os.path.join(A,'acervo.json'); TIPOS=('personagem','lugar','objeto','acao','efeito')
 FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
 
@@ -25,7 +25,7 @@ def filtra(tipo=None,canal=None,busca=None):
 def codigo(d): return d.get('codigo',d['id'])
 def modulo(d):
     """O módulo Python em que o item mora."""
-    import importlib; return importlib.import_module(d['arquivo'][:-3].replace('/','.'))
+    import importlib; m=d['arquivo'][:-3].replace('/','.'); return importlib.import_module(m.split('.')[-1] if m.startswith(('motor.','gente.')) else m)
 
 # desenho de cada item ------------------------------------------------------------------------------------------------------
 class Cenario:
@@ -89,9 +89,9 @@ def _lugar(d,larg,alt):
 _V=[]
 def _filme():
     """Um plano neutro, de um ator, para mostrar os efeitos do jeito que o vídeo os desenha."""
-    import estudio; _V or _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A)); return _V[0]
+    _V or _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A)); return _V[0]
 def _efeito(d,larg,alt):
-    import estudio,efeitos,salas
+    import efeitos,salas
     e=d.get('exemplo',{}); n=codigo(d); 
     if e.get('sem_imagem'): return None
     if d['id'].startswith('cartela_'): return _chama(d,larg,alt)

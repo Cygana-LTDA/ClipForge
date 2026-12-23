@@ -1,8 +1,10 @@
 """Abre a pasta de uma história, com contexto, roteiro, falas, reuso, lugares, vídeo e relatório prontos para preencher.
-  python novo.py <pasta> --nome <nome> --canal <canal>
+  python comandos/novo.py <pasta> --nome <nome> --canal <canal>
 O exemplo que vem dentro já roda: python <pasta>/video.py planos. Pasta que já tem arquivos é recusada."""
 import os,sys,re,argparse,datetime
-A=os.path.dirname(os.path.abspath(__file__)); MODELOS=os.path.join(A,'modelos')
+A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
+if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
+MODELOS=os.path.join(A,'modelos')
 ID=re.compile(r'[a-z0-9]+(?:[-_][a-z0-9]+)*')
 def _dentro(a,b):
     """a está em b (ou é b)?"""

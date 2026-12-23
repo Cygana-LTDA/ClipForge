@@ -2,6 +2,7 @@
 
 Mudou de propósito, com a imagem aprovada de novo? Regrave: python pixelstudio/tests/test_desenho.py grava"""
 import hashlib
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 BASE = Path(__file__).resolve().parents[1]
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+import estudio  # noqa: E402,F401  abre motor/ e gente/
 import gente  # noqa: E402
 import rosto  # noqa: E402
 import salas  # noqa: E402
@@ -30,10 +32,11 @@ def marca(img, mascara=None):
 
 def sala_aprovada(nome):
     """A sala com o personagem, na câmera original: a imagem que foi aprovada."""
-    sys.modules.pop("sala_" + nome, None)
+    modulo = "acervo.lugares.sala_" + nome
+    sys.modules.pop(modulo, None)
     salas.NOMES[:] = salas._BASE[0]
     salas.motor.PAL = salas._BASE[1].copy()
-    return marca(__import__("sala_" + nome).S.render())
+    return marca(importlib.import_module(modulo).S.render())
 
 
 def sala_no_video(nome):

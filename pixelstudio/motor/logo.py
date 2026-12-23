@@ -3,7 +3,7 @@ simbolo('pixel', 40) e completo('pixel', 110) -> máscara (h, w); a proporção 
 O arquivo é o do motor de animação, no mesmo repositório. Sem ele, ou para um canal que não está nele, `tem` diz False e o nome sai escrito."""
 import re,json,os,sys,numpy as np
 from functools import lru_cache
-A=os.path.dirname(os.path.abspath(__file__)); FONTE=os.path.normpath(os.path.join(A,'..','animation','src','brand','logos.data.ts'))
+A=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FONTE=os.path.normpath(os.path.join(A,'..','animation','src','brand','logos.data.ts'))
 CHAVE=dict(shiva='shiva-labs')      # a Lotus Squad não tem vetor no repositório: nela, só o nome escrito
 def _curvas(d):
     t=re.findall(r'[MmLlHhVvCcSsQqZz]|-?\d*\.?\d+(?:e-?\d+)?',d); i=0; x=y=0.; sx=sy=0.; c=None; out=[]; p=[]; lc=None

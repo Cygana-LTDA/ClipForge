@@ -1,6 +1,6 @@
 """As vozes no vídeo: mede cada fala gravada e mistura vozes, trilha e efeitos. Um áudio por fala, com o id no nome: <id>.wav.
-  python voz.py medir <pasta do vídeo> <pasta dos áudios> [--nome N]
-  python voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json]
+  python comandos/voz.py medir <pasta do vídeo> <pasta dos áudios> [--nome N]
+  python comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json]
 medir grava uma versão nova das falas (<nome>.falas-v2.json, -v3...), com dur_s e, se houver <id>.palavras.json ([[ini, fim], ...] em segundos do áudio), as
 palavras. O vídeo passa a usá-la: rode `video.py final` de novo antes de mixar. mixar usa o arquivo de tempos que o final grava ao lado do mp4.
 lista.json: [{"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"arquivo": "passo.wav", "plano": 4, "em": 0.3}, {"trilha_some": [20.1, 21.4]}]
@@ -100,10 +100,10 @@ def _duracao(pasta,nome):
     """(duração do vídeo, arquivo de falas que ele leu), num processo à parte para sempre ler do zero; None sem video.py."""
     a=os.path.join(pasta,'video.py')
     if not os.path.exists(a): return None
-    c='''import sys,json; sys.path.insert(0,sys.argv[1]); import voz,render_; L=[]; f=voz.falas_atual
+    c='''import sys,json; sys.path.insert(0,sys.argv[1]); import estudio,voz,render_; L=[]; f=voz.falas_atual
 def anota(p,n): L.append(f(p,n)); return L[-1]
 voz.falas_atual=anota; v=render_.carrega(sys.argv[2]).monta(); print("\\n"+json.dumps([v.dur,L[-1] if L else None]))'''
-    try: d,l=json.loads(_roda(sys.executable,'-X','utf8','-c',c,os.path.dirname(os.path.abspath(__file__)),os.path.abspath(a)).stdout.decode('utf-8').strip().split('\n')[-1])
+    try: d,l=json.loads(_roda(sys.executable,'-X','utf8','-c',c,os.path.dirname(os.path.dirname(os.path.abspath(__file__))),os.path.abspath(a)).stdout.decode('utf-8').strip().split('\n')[-1])
     except (Erro,ValueError) as e: print(f'não consegui medir o video.py: {str(e)[-300:]}'); return None
     return d,l and os.path.join(pasta,os.path.basename(l))
 

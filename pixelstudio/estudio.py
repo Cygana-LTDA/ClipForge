@@ -9,10 +9,17 @@ Um vídeo é uma lista de planos. Um plano tem lugar, câmera, atores, falas e e
 import os
 for _k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS'): os.environ.setdefault(_k,'1')
 import sys,re,json,time,hashlib,inspect,subprocess,tempfile      # os vídeos fazem `from estudio import *` e usam alguns destes
-A=os.path.dirname(os.path.abspath(__file__))      # quem importa já pôs esta pasta no sys.path; pô-la de novo na frente esconderia um arquivo de mesmo nome do vídeo
+A=os.path.dirname(os.path.abspath(__file__))
+def _abre():
+    """Põe motor/, gente/ e comandos/ no caminho do Python, logo depois desta pasta: assim cada arquivo tem um nome só (fonte, rosto, voz...) e um só módulo.
+    Quem importa já pôs esta pasta no sys.path; pô-la na frente esconderia um arquivo de mesmo nome do vídeo. Em motor/, gente/ e comandos/ não pode haver
+    __init__.py: sem ele `import motor` acha motor/motor.py; com ele acharia a pasta."""
+    P=[os.path.normcase(os.path.abspath(p or '.')) for p in sys.path]; k=P.index(os.path.normcase(A))+1 if os.path.normcase(A) in P else len(P)
+    sys.path[k:k]=[d for d in (os.path.join(A,n) for n in ('motor','gente','comandos')) if os.path.normcase(d) not in P]
+_abre()
 import numpy as np, motor, fonte, logo, efeitos
 from motor import Camera, W, H, acaso, hexs, reescala, Tela, desenho
-from salas import sala, ambiente, AMBIENTES
+from salas_ import sala, ambiente, AMBIENTES
 from moveis import *
 from io_ import write
 QPS=12; FPS=30

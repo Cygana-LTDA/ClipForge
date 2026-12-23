@@ -1,0 +1,93 @@
+"""As pastas do estúdio: um módulo por arquivo, os nomes de sempre para os vídeos e o que cada pasta faz com o cache."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[1]
+
+
+def filho(codigo, *a, cwd=None):
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", codigo, *map(str, a)], capture_output=True, text=True, encoding="utf8", stdin=subprocess.DEVNULL, timeout=120, cwd=cwd)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_pastas_do_caminho_nao_sao_pacotes():
+    """Com __init__.py, `import motor` acharia a pasta motor/ em vez de motor/motor.py, e um arquivo teria dois módulos."""
+    for p in ("motor", "gente", "comandos"):
+        assert not (BASE / p / "__init__.py").exists(), p
+    soltos = [f.stem for p in (".", "motor", "gente", "comandos") for f in (BASE / p).glob("*.py")]
+    assert len(soltos) == len(set(soltos)), "dois arquivos com o mesmo nome: só um deles seria importado"
+
+
+ANTIGO = """import sys,os; AQUI=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[AQUI,{base!r}]
+from salas import *
+from estudio import *
+import motor,moveis,telas,efeitos,cartelas,fonte,logo,io_,render_,salas
+import gente,gente_poses as gp,gente_objetos as go,gente_elenco,gente_cabeca,gente_tela,rosto,rosto_traco
+from voz import falas_atual
+import cartaz
+@ambiente('meu_lugar')
+def meu_lugar(): S=Sala(); S.comodo(-2,2,6,3,mat='papel'); balcao(S,0,4); return S
+v=Video('cafe',falas=[dict(id='a',quem='zelador',texto='Oi',dur_s=1.)]); v.plano('meu_lugar',falas=['a'],atores=Ator('zelador',pos=(0,3.6)))
+if __name__=='__main__':
+    assert cartaz.MEU and salas.AMBIENTES['meu_lugar'] is estudio_ambientes()['meu_lugar']; v.main()
+"""
+
+
+def test_video_escrito_para_o_estudio_de_uma_pasta_so(tmp_path):
+    """Os nomes soltos de sempre, e o arquivo do vídeo na frente de um da base com o mesmo nome."""
+    (tmp_path / "cartaz.py").write_text("MEU=True\n", encoding="utf8")
+    t = ANTIGO.format(base=str(BASE)).replace("estudio_ambientes()", "__import__('estudio').AMBIENTES")
+    (tmp_path / "video.py").write_text(t, encoding="utf8")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(tmp_path / "video.py"), "quadros", "procs=2"], capture_output=True, text=True, encoding="utf8", stdin=subprocess.DEVNULL, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "cafe-quadros.png").exists()
+
+
+def test_um_modulo_por_arquivo():
+    saida = filho(
+        "import sys,json,os; sys.path.insert(0,sys.argv[1]); import salas,estudio,gente,rosto,cartelas,render_,novo,voz,pecas; from comandos import acervo; pecas.todas(); estudio.sala('pixel')\n"
+        "[acervo.modulo(d) for d in acervo.itens()]\n"
+        "print(json.dumps([[n,os.path.normcase(os.path.abspath(m.__file__))] for n,m in {id(m):(n,m) for n,m in sys.modules.items() if getattr(m,'__file__',None)}.values()]))", BASE)
+    aqui = os.path.normcase(str(BASE))
+    arquivos = [a for _, a in json.loads(saida) if a.startswith(aqui)]
+    assert len(arquivos) > 40 and len(arquivos) == len(set(arquivos)), sorted(a for a in arquivos if arquivos.count(a) > 1)
+
+
+# cache: a base inteira, só o que o vídeo importou do acervo, e nunca um comando
+MUDA = ("estudio.py", "motor/fonte.py", "motor/moveis.py", "gente/gente_poses.py", "gente/rosto_gente.py", "acervo/lugares/sala_pixel.py", "pecas/padaria.py")
+NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "comandos/voz.py", "motor/render_.py", "demo.py", "exemplo_ambiente.py", "pecas/galpao.py")
+
+
+def test_cache_por_pasta(tmp_path):
+    copia = tmp_path / "pixelstudio"
+    shutil.copytree(BASE, copia, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.md"))
+    (tmp_path / "v").mkdir()
+    (tmp_path / "v" / "video.py").write_text("from estudio import *\nfrom pecas import padaria\nv=Video('cafe')\nv.plano('padaria_pao',dur=.5)\nv.plano(dur=.5)\n", encoding="utf8")
+    saida = filho(
+        "import sys,json; sys.path.insert(0,sys.argv[1]); import estudio,render_; v=render_.carrega(sys.argv[2])\n"
+        "def k(): render_._COD=v._K=None; return render_.chaves(v)\n"
+        "antes=k(); R={}\n"
+        "for f in sys.argv[3:]:\n"
+        "    a=sys.argv[1]+'/'+f; b=open(a,'rb').read(); open(a,'ab').write(b'\\n# outro desenho\\n'); R[f]=[x!=y for x,y in zip(antes,k())]; open(a,'wb').write(b)\n"
+        "assert k()==antes; print(json.dumps(R))", copia, tmp_path / "v" / "video.py", *MUDA, *NAO_MUDA)
+    r = json.loads(saida)
+    assert {f: r[f] for f in MUDA} == {f: [True, True] for f in MUDA}
+    assert {f: r[f] for f in NAO_MUDA} == {f: [False, False] for f in NAO_MUDA}
+
+
+# citações -------------------------------------------------------------------------------------------------------------------
+def test_comandos_citados_existem():
+    """Todo caminho `pixelstudio/x.py` escrito no README, nos modelos, nos próprios comandos e na Skill."""
+    raiz = BASE.parent
+    textos = [*BASE.glob("*.md"), *(BASE / "modelos").glob("*.*"), *(BASE / "comandos").glob("*.py"), *(raiz / "skills" / "clipforge-story-animation").rglob("*.md")]
+    for t in textos:
+        for a in re.findall(r"pixelstudio/([\w/]+\.(?:py|md))", t.read_text(encoding="utf8")):
+            assert (BASE / a).exists(), f"{t.name}: pixelstudio/{a}"
+        for a in re.findall(r"(?<![\w/])((?:comandos|motor|gente|acervo|modelos)/[\w/]*\.(?:py|md))", t.read_text(encoding="utf8")):
+            assert (BASE / a).exists(), f"{t.name}: {a}"
