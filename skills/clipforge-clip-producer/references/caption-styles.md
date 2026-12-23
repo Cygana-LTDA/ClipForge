@@ -10,7 +10,7 @@ They are separate from the caption style, and each one turns off by itself. The 
 {"background": "blur", "showNumber": true, "showTitle": true, "showProgress": true}
 ```
 
-`background` is `blur` or `full-screen`, which fills the screen and loses the sides. Without `appearance` the cut comes out with all of them, as cuts always did; never pick a value the user did not choose. Repeating a `requestId` with another appearance is refused. If `produce_clips.py --help` has no option for it, send the same request to the route ([api.md](api.md)). If the running API does not know the field, tell the user: "today the program always draws this". A saved cut keeps the appearance of its revision.
+`background` is `blur` or `full-screen`, which fills the screen and loses the sides. Without `appearance` the cut comes out with all of them, as cuts always did; never pick a value the user did not choose. Repeating a `requestId` with another appearance is refused. In the helper: `--background`, `--[no-]number`, `--[no-]title` and `--[no-]progress`; what is not given is not sent. If the running API does not know the field, tell the user: "today the program always draws this". A saved cut keeps the appearance of its revision.
 
 ## Caption styles
 

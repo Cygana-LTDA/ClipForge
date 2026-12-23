@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.17.0 (2026-12-23, legenda por palavra e recorte que segue).** Nova reference de legenda e título; o reenquadramento pode seguir a pessoa e diz onde a perdeu; o que entra na sequência (uma gravação, sem legenda, B-roll mudo, sem música); perfil de volume para clipes.
+
 - **1.16.0 (2026-12-23, o estilo sai da regra).** Abertura, estrutura, ritmo, zoom e enquadramento viram opções escolhidas com o usuário pelo passo comum de `canais/README.md`; o piloto da picape fica como caso, não como calibração.
 
 - **1.15.0 (2026-12-22, tempo e intervenções da pessoa).** Como ler o relatório de atividade da sequência e do editor de corte, e o que um agente não pode fazer para não contar como a pessoa.

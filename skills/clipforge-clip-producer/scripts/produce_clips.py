@@ -63,6 +63,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--highlight-color", type=valid_color, default="#FFE800")
     parser.add_argument("--font-size", type=int, choices=range(32, 101), default=68, metavar="32..100")
     parser.add_argument("--position", choices=("top", "center", "bottom"), default="bottom")
+    look = parser.add_argument_group("aparência do corte", "Sem nenhuma destas opções, o corte sai com o fundo desfocado, o número, o título e a barra.")
+    look.add_argument("--background", choices=("blur", "full-screen"), help="full-screen cobre a tela e perde as laterais.")
+    look.add_argument("--number", action=argparse.BooleanOptionalAction, help="Número do corte.")
+    look.add_argument("--title", action=argparse.BooleanOptionalAction, help="Título animado na tela.")
+    look.add_argument("--progress", action=argparse.BooleanOptionalAction, help="Barra de progresso.")
     parser.add_argument("--apply", action="store_true", help="Cria/aprova os cortes e inicia os renders automáticos.")
     parser.add_argument("--wait", action="store_true", help="Aguarda os renders automáticos terminarem.")
     parser.add_argument("--api", default="http://127.0.0.1:5187/api")
@@ -152,6 +157,14 @@ def caption_options(args: argparse.Namespace) -> dict[str, Any] | None:
     }
 
 
+def appearance(args: argparse.Namespace) -> dict[str, Any]:
+    """Only what was asked for: a field nobody chose stays out, so the API keeps its own default and a batch
+    repeated without these options keeps the request id it always had."""
+    chosen = {"background": args.background, "showNumber": args.number, "showTitle": args.title, "showProgress": args.progress}
+    chosen = {name: value for name, value in chosen.items() if value is not None}
+    return {"appearance": chosen} if chosen else {}
+
+
 def stable_request_id(project_id: str, clips: list[dict[str, Any]]) -> str:
     canonical = json.dumps({"projectId": project_id, "clips": clips}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return "clipforge-producer-v1:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -190,11 +203,12 @@ def main() -> int:
     args = parse_args()
     api = args.api.rstrip("/")
     options = caption_options(args)
+    look = appearance(args)
     report: dict[str, Any] = {
         "ok": False, "mode": "apply" if args.apply else "dry-run", "projectId": args.project_id,
         "sourceMode": "intervals" if args.clip else "candidates", "automaticRender": True,
         "waitRequested": args.wait, "subtitlesEnabled": args.subtitles,
-        "captionStyle": args.caption_style, "captionStyleOptions": options,
+        "captionStyle": args.caption_style, "captionStyleOptions": options, **look,
         "humanApprovalOverride": args.approve_pending, "eligible": [], "skipped": [], "clips": [], "renderJobs": [],
         "preparationFailures": [],
     }
@@ -218,7 +232,7 @@ def main() -> int:
                 print(json.dumps(report, ensure_ascii=False, indent=2))
                 return 0
             prepared_clips = [{**clip, "subtitlesEnabled": args.subtitles, "captionStyle": args.caption_style,
-                               "captionStyleOptions": options} for clip in args.clip]
+                               "captionStyleOptions": options, **look} for clip in args.clip]
             payload = {"clips": prepared_clips, "requestId": stable_request_id(args.project_id, prepared_clips)}
             _, created = request_json(f"{api}/projects/{args.project_id}/clips/batch", "POST", payload)
             report["clips"] = created.get("clips", [])
@@ -259,10 +273,10 @@ def main() -> int:
                 try:
                     request_json(f"{api}/candidates/{candidate_id}/review", "PUT", {
                         "state": "approved", "startSeconds": candidate["startSeconds"], "endSeconds": candidate["endSeconds"],
-                        "subtitlesEnabled": args.subtitles, "captionStyle": args.caption_style, "captionStyleOptions": options,
+                        "subtitlesEnabled": args.subtitles, "captionStyle": args.caption_style, "captionStyleOptions": options, **look,
                     })
                     _, clip = request_json(f"{api}/candidates/{candidate_id}/promote", "POST", {
-                        "subtitlesEnabled": args.subtitles, "captionStyle": args.caption_style, "captionStyleOptions": options,
+                        "subtitlesEnabled": args.subtitles, "captionStyle": args.caption_style, "captionStyleOptions": options, **look,
                     })
                     new_clip_ids.append(clip["id"])
                     report["clips"].append({"candidateId": candidate_id, **clip})

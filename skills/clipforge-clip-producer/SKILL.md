@@ -2,7 +2,7 @@
 name: clipforge-clip-producer
 description: Creates and renders ClipForge cuts through the local API from reviewed candidates or given timestamps, with batches and caption styles. Use to create, approve, render, export or restyle clips; not to choose editorial moments, import candidate JSON, alter transcripts or delete project data.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # ClipForge clip producer
@@ -52,6 +52,12 @@ Personalized captions:
 
 ```powershell
 & .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título" --caption-style custom --font-name "Montserrat" --text-color "#FFFFFF" --highlight-color "#39FF88" --font-size 72 --position center --apply --wait
+```
+
+Background, badge, title and bar, each one optional and sent only when given:
+
+```powershell
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título" --background full-screen --no-number --no-title --no-progress
 ```
 
 The styles above are examples of syntax, not suggestions. Use `--no-subtitles` when the chosen style has no captions; it removes only the captions, never the badge, the title or the bar.

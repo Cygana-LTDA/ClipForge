@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.16.0"
+  version: "1.17.0"
 ---
 
 # Edição editorial no ClipForge
@@ -17,6 +17,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 |---|---|
 | Pensar em aberturas e estruturas, ou achar onde o vídeo perde quem assiste | [Gancho e roteiro](references/gancho-e-roteiro.md) |
 | Ajustar zoom, legibilidade, rosto e tela, inserir B-roll ou sobrepor gráficos do motor de animação | [Enquadramento](references/enquadramento.md) |
+| Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 
@@ -33,6 +34,13 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 - Ao entregar, indique a edição ou arquivo revisado, as mudanças solicitadas e o que foi de fato verificado. Validação técnica, inspeção visual e escuta são verificações distintas. Declare qualquer uma que tenha ficado pendente.
 - O tempo e as intervenções da pessoa saem de `GET /api/editor-activity/report?surface=sequence&projectId=<id>&format=text`; use `surface=clip` para o editor de corte ([regras](../../docs/index.html#atividade-editor)). Nunca envie `X-ClipForge-Client: editor`: ele marca a revisão como feita pela pessoa. Ao operar o navegador da pessoa, desligue antes **Registrar a minha atividade neste editor**, no painel **Tempo de edição**, e religue no fim.
 
+## O que entra na sequência
+
+- **Uma gravação por sequência.** Todos os trechos vêm do original do projeto. Uma gravação nova entra como projeto novo: **Projetos** na tela, ou `POST /api/projects` com `file`, `name`, `authorizationType` e `authorizationConfirmed`. Transcreva antes de editar pela fala.
+- **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
+- **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
+- **Música e som externo não entram.** A sequência só tem o som da própria gravação. Se o pedido incluir trilha, diga isso antes de montar.
+
 ## Retome ou monte uma versão da sequência
 
 1. Abra **Edição → Sequência**. Em **Histórico de versões**, escolha o link da versão para inspecioná-la. Use **Definir como atual** quando o pedido exigir alterar o ponteiro. Confirme o marcador **Atual**.
@@ -44,11 +52,11 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 
 ## Aplique acabamento à sequência
 
-1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Título de abertura e legendas ficam na área segura, no estilo aprovado, em **Estilizar título e legendas**.
+1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Título e legendas ficam na área segura, no estilo aprovado: [Legenda e título](references/legenda-e-titulo.md).
 2. Use **Automatizar áudio do trecho** para ajustar ganho e balanço ao longo da fala. Use **Mixar faixa de áudio** para o nível, o balanço ou o silêncio da faixa inteira. Confira o WAV e os picos do QC. Repita a escuta no MP4 para verificar a entrada de fala ou pulsos após aparos e fades.
 3. Pela API, consulte `capabilities.finishing` e envie `finish-video`, `finish-audio`, `finish-text` ou `mix-track` no mesmo fluxo de simulação e aplicação. Confira os grupos na revisão v3 e registre o ID e a receita no recibo. Compare o mesmo quadro com a versão anterior e isole a faixa ou o título quando precisar localizar a diferença. Consulte os [limites e unidades](../../docs/index.html#acabamento-sequencia) e os [exemplos de operações](../../docs/index.html#api-acabamento-sequencia).
 4. Use **Aplicar preset de zoom** quando o pedido definir uma mudança de enquadramento em um ponto da sequência. Consulte [Enquadramento e zoom](references/enquadramento.md#aplique-um-preset-de-zoom-na-sequência) para escolher a âncora, revisar a prancha do lote e conferir a saída.
-5. Use [Reenquadramento assistido](references/enquadramento.md#revise-o-reenquadramento-assistido) para revisar uma pessoa por tomada em 9:16 ou proteger um detalhe fixo da fonte. Compare a origem com o enquadramento atual e a proposta. Preserve o ajuste manual quando o relatório mostrar uma lacuna.
+5. Use [Reenquadramento assistido](references/enquadramento.md#revise-o-reenquadramento-assistido) para revisar uma pessoa por tomada em 9:16, propor um recorte que a segue ou proteger um detalhe fixo da fonte. Compare a origem com o enquadramento atual e a proposta. Preserve o ajuste manual quando o relatório mostrar uma lacuna.
 6. Use [B-roll com fala contínua](references/enquadramento.md#insira-b-roll-com-fala-contínua) quando uma imagem ou vídeo autorizado ajudar a explicar a fala. Confira as bordas, a legibilidade e a escuta na revisão resultante.
 
 ## Revise e exporte uma versão

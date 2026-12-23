@@ -35,6 +35,8 @@ Creation payload fields:
 }
 ```
 
+`appearance` is optional, here and in the candidate review and promotion: `{"background": "blur" | "full-screen", "showNumber": true, "showTitle": true, "showProgress": true}`. Without it the cut keeps the classic look: blurred background, badge, title box and bar. `full-screen` fills the screen and loses the sides. Never choose a value on your own. Rule: [`#aparencia-corte`](../../../docs/index.html#aparencia-corte).
+
 Batch envelope:
 
 ```json

@@ -9,6 +9,8 @@ Revise o arquivo correspondente à edição entregue. Comece pela primeira fala,
 3. Compare os dois WAV no mesmo ponto e confira clareza, ambiência e distorção. Use a leitura **MP4 ajustado, medido após AAC** para validar o alvo e o teto. Caso a leitura fique fora de um limite, registre qual foi e considere o nível e a dinâmica na mixagem. Baixe o MP4 ajustado quando a versão passar nas verificações solicitadas. A saída ajustada é uma variante local vinculada à exportação.
 4. Pela API, use `mode: "audio-level"` com `audioLevel.exportJobId` e `audioLevel.adjustment`. Após o job concluir, leia `/artifact` e, para ajustes, consulte `/audio-level/before`, `/audio-level/after` e `/audio-level/mp4`. Registre perfil, revisão, SHA-256 do MP4, leitura inicial e leitura medida depois do ajuste. [Contrato e rotas](../../../docs/index.html#api-nivel-audio-sequencia)
 
+Os perfis prontos estão em `capabilities.audioLevel.profiles`. O `clips` mira −14 LUFS; use-o só se for o pedido, mandando os valores em `profile`. Depois de `normalize`, leia `limit`: `true-peak` quer dizer que o pico impediu o alvo. Conte isso à pessoa e só use `limiter: true` se ela aceitar.
+
 ## Encurte pausas pela fala indexada
 
 1. Em **Percepção assistida**, abra um alerta de silêncio da revisão pretendida e use **Comparar corte de pausa (A/B)**. Se faltar uma borda da percepção, reanalise uma janela com contexto dos dois lados. A proposta exige duas palavras consecutivas da transcrição já vinculada ao trecho. Se o vínculo ou uma das bordas estiver indisponível, revise o trecho manualmente.

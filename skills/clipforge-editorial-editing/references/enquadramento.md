@@ -24,7 +24,15 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 
 ## Siga uma pessoa com o recorte
 
-Pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
+É uma opção: a proposta parada continua sendo a que sai sem pedir.
+
+1. No mesmo modo **Reenquadramento assistido**, marque **Propor um recorte de tela cheia que segue a pessoa** (`followPerson: true` na API).
+2. Com uma pessoa só na imagem, basta isso. Com mais de uma, fundo cor de pele ou rosto virado, selecione o item e marque também **Indicar uma região** (`reframeRegion`): cabeça e tronco de quem seguir, como estão no **primeiro quadro do item**.
+3. Leia `review` na proposta. Cada trecho traz os quadros e o motivo: `person-lost` (não foi vista), `more-than-one`, `fast-move` (rápido demais) ou `person-outside` (mais de 15% dela fica fora). Veja esses quadros e conte à pessoa antes de aplicar.
+4. Se vier `confidence-loss`, a pessoa foi vista em menos da metade da tomada. Divida o trecho onde ela some e tente de novo, ou escreva os pontos.
+5. Aplique a operação devolvida e assista ao resultado em movimento. [Regras](../../../docs/index.html#seguir-pessoa)
+
+Para escrever ou corrigir os pontos, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
 
 ## Aplique um preset de zoom na sequência
 
