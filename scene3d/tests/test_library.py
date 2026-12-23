@@ -25,8 +25,8 @@ F0 = set(AUTHORS)
 AMBIENTCG = {"carpet016", "metal027", "officeceiling001", "paintedplaster017"}
 # Models with a printed third-party brand (the validator refuses it legible) and with other text.
 BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove", "plastic_container",
-          "wall_clock", "korean_fire_extinguisher_01"}
-OTHER_TEXT = {"power_box_01", "cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
+          "wall_clock", "korean_fire_extinguisher_01", "vintage_microwave_65", "wooden_crate_02"}
+OTHER_TEXT = {"hanging_picture_frame_02", "power_box_01", "cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
 # The 12 counters the user chose on 19/12/2026: 11 CC BY 4.0 from Sketchfab (put in place by hand,
 # docs/pendencias.md item 16) and one CC0 from Poly Haven. Author's Sketchfab user in parentheses.
 COUNTERS_CC_BY = {
@@ -48,7 +48,7 @@ def test_accepted_licenses_follow_the_user():
 
 def test_repository_catalog():
     lib = load_library()
-    assert F0 | COUNTERS <= set(lib.assets) and len(lib.assets) == len(F0) + 68 + len(COUNTERS)
+    assert F0 | COUNTERS <= set(lib.assets) and len(lib.assets) == len(F0) + 69 + len(COUNTERS)
     for aid, asset in lib.assets.items():
         if aid in COUNTERS_CC_BY:
             # CC BY 4.0 with the credit; the GLB comes by hand from the model page (never fetched)
@@ -75,7 +75,7 @@ def test_repository_catalog():
                        for f in asset.files)
         else:
             assert asset.license_url == "https://polyhaven.com/license"
-            assert all(f.path.lower().startswith(f"polyhaven/{aid}/") for f in asset.files)
+            assert all(f.path.lower().startswith(f"polyhaven/{asset.rescales or aid}/") for f in asset.files)
             assert all(f.archive is None and f.map is None for f in asset.files)
         assert asset.texture_2k > 0
     kinds = {a.id: a.kind for a in lib.assets.values()}
@@ -387,6 +387,26 @@ def test_shared_file_errors(mutate, code):
     assert code in {i.code for i in e.value.issues}, [i.line() for i in e.value.issues]
 
 
+def test_a_corrected_size_is_another_entry_of_the_same_files():
+    lib = load_library()
+    old, new = lib.get("vintage_microwave"), lib.get("vintage_microwave_65")
+    assert new.rescales == old.id and old.rescales is None
+    assert old.scale == 1.0 and old.sha256s == new.sha256s, "a entrada antiga não muda: salas prontas a usam"
+    assert all(abs(n - o * new.scale) < 0.002 for o, n in zip(old.size, new.size))
+    assert abs(new.text_glyph - old.text_glyph * new.scale) < 0.001
+    for change in ({"rescales": "nenhum"}, {"rescales": "vintage_microwave_65"}, {"scale": 1.0}):
+        d = _raw()
+        _asset(d, "vintage_microwave_65").update(change)
+        with pytest.raises(LibraryError) as e:
+            parse_library(d)
+        assert "/rescales" in " ".join(i.path for i in e.value.issues)
+    d = _raw()
+    del _asset(d, "vintage_microwave_65")["rescales"]
+    with pytest.raises(LibraryError) as e:
+        parse_library(d)
+    assert {i.code for i in e.value.issues} == {"id.duplicate"}
+
+
 def test_license_message_is_the_one_everywhere():
     from scene3d.library.catalog import license_message
     text = license_message("x", "CC-BY-SA-4.0")
@@ -446,43 +466,94 @@ def test_inspection_groups_surfaces():
     assert [(s["height"], s["share"]) for s in got] == [(0.3, 0.4), (0.903, 0.8)]
 
 
+class _FakeInspector:
+    """A stand-in for the Blender session of inspect_main.py: flat images of the views the job asks."""
+    answer = None
+
+    def run(self, job, threads, timeout, log_path, on_event=None, script=None):
+        from scene3d.library.inspection import SAMPLE_LABELS
+
+        from .fake_builder import png
+        self.job = json.loads(job.read_text(encoding="utf-8"))
+        assert script == "inspect_main.py"
+        log_path.write_text("", encoding="utf-8")
+        out = job.parent
+        assets = []
+        for a in self.job["assets"]:
+            for v in a["views"] or SAMPLE_LABELS:
+                png(out / f"{a['id']}-{v}.png", 64, 64, (90, 120, 90))
+            assets.append({"id": a["id"], "bin": 0.005, "horizontal": {"212": 0.5}})
+        (out / "result.json").write_text(json.dumps(self.answer or {"ok": True, "assets": assets}), encoding="utf-8")
+        return 0
+
+
 def test_inspect_command(tmp_path, monkeypatch):
     """The inspection with a stand-in for Blender: the job names hashed files, the output is checked,
-    the partial folder goes away and each model gets its board."""
+    the partial folder goes away and each model or material gets its board."""
     import shutil
     if shutil.which("ffmpeg") is None:
         pytest.skip("FFmpeg no PATH")
     from scene3d.library.inspection import InspectionError, inspect
-
-    from .fake_builder import png
     root, lib = _local_root()
-    seen = {}
-
-    class Fake:
-        answer = None
-
-        def run(self, job, threads, timeout, log_path, on_event=None, script=None):
-            data = seen["job"] = json.loads(job.read_text(encoding="utf-8"))
-            assert script == "inspect_main.py"
-            log_path.write_text("", encoding="utf-8")
-            out = job.parent
-            assets = []
-            for a in data["assets"]:
-                for v in ("frente", "fundo", "cima"):
-                    png(out / f"{a['id']}-{v}.png", 64, 64, (90, 120, 90))
-                assets.append({"id": a["id"], "bin": 0.005, "horizontal": {"212": 0.5}})
-            (out / "result.json").write_text(json.dumps(self.answer or {"ok": True, "assets": assets}), encoding="utf-8")
-            return 0
-    fake = Fake()
+    fake = _FakeInspector()
     out = tmp_path / "out"
     report = inspect(lib, ["painted_wooden_cabinet"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
     assert (out / "inspecao-painted_wooden_cabinet.png").is_file() and (out / "inspecao.json").is_file()
     assert not (out / ".partial").exists()
     entry = report["assets"][0]
     assert entry["surfaces"][0]["height"] == 1.06 and len(entry["pieces"]) == 5
-    assert all(len(f["sha256"]) == 64 for f in seen["job"]["assets"][0]["files"])
+    assert all(len(f["sha256"]) == 64 for f in fake.job["assets"][0]["files"])
+    entry = inspect(lib, ["carpet016"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)["assets"][0]
+    assert entry["tile"] == lib.get("carpet016").tile and (out / "inspecao-carpet016.png").is_file()
+    assert not (out / "carpet016-perto.png").exists()
+    inspect(lib, ["carpet016"], out, root=root, use_queue=False, blender=fake, log=lambda m: None, pixels=1600)
+    assert fake.job["pixels"] == 1600 and (out / "carpet016-perto.png").is_file()
     fake.answer = {"ok": True, "assets": []}
     with pytest.raises(InspectionError):
         inspect(lib, ["painted_wooden_cabinet"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
-    with pytest.raises(InspectionError):
-        inspect(lib, ["carpet016"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
+    hdri = next(a.id for a in lib.assets.values() if a.kind == "hdri")
+    with pytest.raises(InspectionError, match="não é um modelo nem um material"):
+        inspect(lib, [hdri], out, root=root, use_queue=False, blender=fake, log=lambda m: None)
+
+
+def test_every_model_stands_at_its_size_next_to_the_person():
+    """The sheet's picture: the person and the model share one scale and one floor."""
+    import numpy as np
+
+    from scene3d.boards import draw
+    from scene3d.library import inspection
+    grey, green = (158, 163, 168), (20, 160, 30)
+    for size, view in (((0.8, 0.5, 1.75), "frente"), ((0.5, 3.0, 0.9), "lado"), ((0.12, 0.12, 0.1), "frente")):
+        n, across = 400, size[1] if view == "lado" else size[0]
+        px = n / inspection.view_span(size, view)
+        img = np.full((n, n, 3), grey, np.uint8)
+        y0, x0 = int(n / 2 - size[2] * px / 2), int(n / 2 - across * px / 2)
+        img[y0:n - y0, x0:n - x0] = green
+        tile, note = inspection._next_to_person(img, size, view)
+        assert tile.shape == (draw.TILE_H, draw.TILE_W, 3)
+        floor = draw.TILE_H - 24
+        low = (tile[floor - 12:floor] == green).all(axis=2)              # the model on the floor, not the enlarged copy
+        rows = (tile[:, np.nonzero(low.any(axis=0))[0]] == green).all(axis=2).any(axis=1)
+        hair = np.nonzero((tile[:, :, 0] < 60) & (tile[:, :, 1] < 50))[0].min()
+        scale = (floor - hair) / inspection.PERSON_M
+        assert low.any() and abs(low.any(axis=0).sum() / scale - across) < 0.06 * max(1, across)
+        assert (note != "") == (size[0] == 0.12)
+        if not note:
+            assert abs((floor - np.nonzero(rows)[0].min()) / scale - size[2]) < 0.05
+
+
+def test_scale_sheet(tmp_path):
+    import shutil
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("FFmpeg no PATH")
+    from scene3d.library.inspection import scale_sheet
+    root, lib = _local_root()
+    fake = _FakeInspector()
+    ids = ["painted_wooden_cabinet", "modern_reception_desk_marble_wood_metal_tri", "carpet016"]
+    report = scale_sheet(lib, ids, tmp_path, root=root, use_queue=False, blender=fake, log=lambda m: None)
+    assert [a["views"] for a in fake.job["assets"]] == [["frente"], ["lado"], []], "o lado comprido fica à vista"
+    assert report["errors"] == {} and [p["assets"] for p in report["pages"]] == [ids]
+    assert (tmp_path / "catalogo-01.png").is_file() and not (tmp_path / ".partial").exists()
+    fake.answer = {"ok": True, "assets": [{"id": ids[0]}, {"id": ids[1], "error": "tamanho"}, {"id": ids[2]}]}
+    report = scale_sheet(lib, ids, tmp_path, root=root, use_queue=False, blender=fake, log=lambda m: None)
+    assert report["errors"] == {ids[1]: "tamanho"}, "um asset que não abre não derruba a folha"

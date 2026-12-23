@@ -45,6 +45,10 @@ additive in v1) is the other way round, for an export that nests everything unde
 with their children (the bar stools in front of a pub counter, pots on a desk). Names must be
 unique in the glTF, so the builder and gltfinfo drop the same part.
 
+Corrected size (`rescales`, models only, additive in v1): a model whose source size is wrong keeps its
+entry, because a new `scale` there would redraw every room that already shows it. The right size is another
+entry of the same files with another `scale`, and `rescales` names the first one. New rooms use it.
+
 Manual files (`manual`, since 19/12/2026, additive in v1): Sketchfab serves a download only to a
 logged-in account and through a temporary link, so its files cannot be fetched by the command. A
 manual file records as `url` the model's page (a host of MANUAL_HOSTS, never a download host);
@@ -111,7 +115,7 @@ ASSET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 _ASSET_FIELDS = {"id", "kind", "title", "license", "source", "authors", "resolution", "files",
                  "budget", "scale", "size", "tile", "slots", "notes", "nodes", "exclude", "text",
-                 "attribution"}
+                 "attribution", "rescales"}
 _ASSET_REQUIRED = {"id", "kind", "title", "license", "source", "authors", "files", "budget"}
 _FILE_FIELDS = {"path", "role", "url", "bytes", "sha256"}
 _FILE_OPTIONAL = {"map", "archive", "manual"}
@@ -140,7 +144,7 @@ MODEL_SIZE_MAX_M = tuple(max(k["size"]["max"][i] for k in R.KITS.values()) for i
 MODEL_SCALE_RANGE = (0.001, 1000.0)
 MATERIAL_TILE_RANGE_M = (0.1, 10.0)
 # Fields that only make sense for one kind of asset.
-_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots", "nodes", "exclude", "text"}), "material": ({"tile"}, set()),
+_KIND_FIELDS = {"model": ({"scale", "size"}, {"slots", "nodes", "exclude", "text", "rescales"}), "material": ({"tile"}, set()),
                 "hdri": (set(), set())}
 
 
@@ -202,6 +206,7 @@ class Asset:
     credit_author_page: str | None = None
     credit_notice: str | None = None
     source_page: str | None = None
+    rescales: str | None = None                # model: the entry this one is the corrected size of
     resolution: str | None = None              # texture resolution of the files ("1k", "2k")
 
     @property
@@ -385,11 +390,15 @@ def parse_library(data, path: Path | None = None) -> Library:
             iss.error("type.invalid", p + "/notes", "texto")
         kind = a.get("kind")
         required, optional = _KIND_FIELDS.get(kind, (set(), set()))
-        for k in ("scale", "size", "tile", "slots", "nodes", "exclude", "text"):
+        for k in ("scale", "size", "tile", "slots", "nodes", "exclude", "text", "rescales"):
             if k in a and k not in required | optional:
                 iss.error("field.unknown", p + "/" + k, f"{k!r} não vale para um asset {kind!r}")
             elif k in required and k not in a:
                 iss.error("field.required", p + "/" + k, f"um asset {kind!r} precisa de {k!r}")
+        if "rescales" in a:
+            first = next((b for b in assets if isinstance(b, dict) and b.get("id") == a["rescales"]), None)
+            if first is None or first is a or "rescales" in first or first.get("scale") == a.get("scale"):
+                iss.error("value.invalid", p + "/rescales", "id de outra entrada do mesmo modelo, com outro 'scale'")
         scale, size, tile = a.get("scale"), a.get("size"), a.get("tile")
         if "scale" in a and (not _is_num(scale) or not MODEL_SCALE_RANGE[0] <= scale <= MODEL_SCALE_RANGE[1]):
             iss.error("value.invalid", p + "/scale", f"escala de {MODEL_SCALE_RANGE[0]} a {MODEL_SCALE_RANGE[1]}")
@@ -471,7 +480,7 @@ def parse_library(data, path: Path | None = None) -> Library:
                                 text_facing=(tuple((k, float(text["facing"][k])) for k in TEXT_AXES if k in text["facing"])
                                              if "text" in a and "facing" in text else None),
                                 credit_title=credit.get("title"), credit_author=credit.get("author"),
-                                credit_author_page=credit.get("authorPage"), credit_notice=credit.get("notice"),
+                                credit_author_page=credit.get("authorPage"), credit_notice=credit.get("notice"), rescales=a.get("rescales"),
                                 source_page=src["page"], resolution=a.get("resolution"))
     if iss.errors:
         raise LibraryError(iss.errors)
@@ -482,11 +491,14 @@ def _check_shared_file(f: AssetFile, a: dict, others: list, p: str, j: int, iss:
     """Pieces of one kit: several model entries may share the files of a glTF when each names its own
     root `nodes`. The bytes, the licence and the credit must be the same ones (it is one download and
     one author), and no node may be in two entries, or the same piece would have two names, sizes and
-    budgets. Any other repeated path is an error."""
+    budgets. An entry that `rescales` another one is the same model at another size. Any other repeated path
+    is an error."""
     where = p + f"/files/{j}/path"
     for other, b in others:
-        if other is None or a is b or a.get("kind") != "model" or b.get("kind") != "model" \
-                or not isinstance(a.get("nodes"), list) or not isinstance(b.get("nodes"), list):
+        resized = a is not b and (a.get("rescales") == b.get("id") or b.get("rescales") == a.get("id")
+                                  or ("rescales" in a and a["rescales"] == b.get("rescales")))
+        if other is None or a is b or not resized and (a.get("kind") != "model" or b.get("kind") != "model" \
+                or not isinstance(a.get("nodes"), list) or not isinstance(b.get("nodes"), list)):
             iss.error("id.duplicate", where, f"arquivo repetido {f.path}: só as peças de um mesmo modelo dividem o "
                                              "arquivo, cada uma com os seus 'nodes'")
             return
@@ -495,7 +507,7 @@ def _check_shared_file(f: AssetFile, a: dict, others: list, p: str, j: int, iss:
         if a.get("license") != b.get("license") or a.get("attribution") != b.get("attribution"):
             iss.error("asset.shared_file_mismatch", p + "/license",
                       f"o mesmo arquivo tem outra licença ou outro crédito em {b.get('id')!r}")
-        repeated = [n for n in a["nodes"] if n in b["nodes"]]
+        repeated = [] if resized else [n for n in a["nodes"] if n in b["nodes"]]
         if repeated and f.role == "gltf":
             iss.error("asset.node_repeated", p + "/nodes", f"{', '.join(map(str, repeated))} já está em {b.get('id')!r}")
 

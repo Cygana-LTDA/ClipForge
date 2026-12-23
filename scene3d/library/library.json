@@ -1898,7 +1898,15 @@
         "texture2k": 1.5,
         "triangles": 3678
       },
-      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven)."
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). Visto de perto em 23/12/2026 (textura e render): a pintura fica atrás de um vidro, que o Workbench desenha opaco (N1 e N2 mostram o quadro escuro).",
+      "text": {
+        "brand": false,
+        "glyph": 0.012,
+        "note": "assinatura «Celine. F» no canto de baixo, à direita da pintura (um palácio)",
+        "facing": {
+          "+z": 0.012
+        }
+      }
     },
     {
       "id": "hanging_picture_frame_03",
@@ -1991,7 +1999,7 @@
         "texture2k": 1.75,
         "triangles": 24348
       },
-      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven)."
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). Visto de perto em 23/12/2026 (textura e render): fotografia em preto e branco de um castelo japonês, sem texto nem marca."
     },
     {
       "id": "industrial_storage_cart",
@@ -4057,7 +4065,7 @@
         "texture2k": 1.5,
         "triangles": 2372
       },
-      "notes": "O .bin vem de Models/gltf/4k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven)."
+      "notes": "O .bin vem de Models/gltf/4k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). Visto de perto em 23/12/2026 (textura e render): a lousa está vazia, só com marcas de giz apagado; sem texto nem marca."
     },
     {
       "id": "stationery_supplies",
@@ -4413,7 +4421,7 @@
         "texture2k": 0.75,
         "triangles": 29394
       },
-      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven)."
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). Visto de perto em 23/12/2026 (textura e render): sem texto nem logotipo; as peças claras são parafusos, puxadores e ferrugem."
     },
     {
       "id": "trashbag",
@@ -4617,7 +4625,82 @@
         "texture2k": 0.75,
         "triangles": 8120
       },
-      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). 1,07 m de largura pela própria Poly Haven: maior que um micro-ondas de bancada comum. Texto: a altura da maior letra (`text.glyph`) foi estimada na textura de 1k com a densidade de texels da Poly Haven e arredondada para cima."
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). 1,07 m de largura pela própria Poly Haven: maior que um micro-ondas de bancada comum. Texto: a altura da maior letra (`text.glyph`) foi estimada na textura de 1k com a densidade de texels da Poly Haven e arredondada para cima. Em sala nova, use vintage_microwave_65."
+    },
+    {
+      "id": "vintage_microwave_65",
+      "kind": "model",
+      "title": "Vintage Microwave (tamanho corrigido)",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://polyhaven.com/license"
+      },
+      "source": {
+        "name": "Poly Haven",
+        "page": "https://polyhaven.com/a/vintage_microwave"
+      },
+      "authors": [
+        "Adam Nekola"
+      ],
+      "resolution": "1k",
+      "files": [
+        {
+          "path": "polyhaven/vintage_microwave/1k/vintage_microwave_1k.gltf",
+          "role": "gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_microwave/vintage_microwave_1k.gltf",
+          "bytes": 4727,
+          "sha256": "d44f101ca3826e4ae4976bc4de96f31f15ea00f95775e41dc1eaf54aa598c8e0"
+        },
+        {
+          "path": "polyhaven/vintage_microwave/1k/vintage_microwave.bin",
+          "role": "geometry",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/vintage_microwave/vintage_microwave.bin",
+          "bytes": 237296,
+          "sha256": "f09ab1eb99ca23e7a3496ead7372de9281018c11ae5b2e9eb50f1d06f2bfe4a3"
+        },
+        {
+          "path": "polyhaven/vintage_microwave/1k/textures/vintage_microwave_arm_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_arm_1k.jpg",
+          "bytes": 589054,
+          "sha256": "740abbcdda87c94e5bc2f40e3c9e8f7798e4ca6ca44ecd70f20c2c5b503f1ee0"
+        },
+        {
+          "path": "polyhaven/vintage_microwave/1k/textures/vintage_microwave_diff_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_diff_1k.jpg",
+          "bytes": 489267,
+          "sha256": "09a23468f70a41b16a3ae97b53940ff4178f5466a6e3a4ad4dfea416ed6691de"
+        },
+        {
+          "path": "polyhaven/vintage_microwave/1k/textures/vintage_microwave_nor_gl_1k.jpg",
+          "role": "texture",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_nor_gl_1k.jpg",
+          "bytes": 312615,
+          "sha256": "9fd35346f2a6afa85d07c0904a3a8337dababb7347ee3c207e9243303e437b8c"
+        }
+      ],
+      "scale": 0.65,
+      "size": [
+        0.698,
+        0.485,
+        0.342
+      ],
+      "text": {
+        "brand": true,
+        "glyph": 0.013,
+        "note": "«A&V Microwave Oven» no painel frontal, etiquetas «DANGER» e «IMPORTANT» e escalas do painel",
+        "facing": {
+          "+z": 0.013,
+          "-z": 0.005
+        }
+      },
+      "budget": {
+        "texture2k": 0.75,
+        "triangles": 8120
+      },
+      "notes": "O mesmo modelo de vintage_microwave com a escala corrigida. Duas réguas: o plugue inglês do cabo, de uns 5 cm, mede 7,4 cm na escala 1 (0,68), e um micro-ondas de bancada dos anos 70 tem uns 0,65 m de largura, não 1,07 m (0,61). Escala 0,65.",
+      "rescales": "vintage_microwave"
     },
     {
       "id": "wall_clock",
@@ -5097,7 +5180,16 @@
         "texture2k": 0.75,
         "triangles": 5176
       },
-      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). O glTF vem girado: o comprimento (1,17 m) fica na profundidade; gire o prop 90° na cena."
+      "notes": "O .bin vem de Models/gltf/8k, que é para onde a API do Poly Haven aponta mesmo nas entradas 1k; conferido pelo SHA-256. Escala 1: o glTF já vem em metros (conferido com as medidas da página da Poly Haven). O glTF vem girado: o comprimento (1,17 m) fica na profundidade; gire o prop 90° na cena.",
+      "text": {
+        "brand": true,
+        "glyph": 0.11,
+        "note": "monograma «W» sobre «E» e «C» gravado na madeira dos dois lados compridos, como o de uma companhia de comércio antiga",
+        "facing": {
+          "+x": 0.11,
+          "-x": 0.11
+        }
+      }
     },
     {
       "id": "wooden_cutting_board",
@@ -5335,7 +5427,7 @@
         "author": "Koho Woo",
         "authorPage": "https://sketchfab.com/koksky"
       },
-      "notes": "Balcão de recepção curvo, frente de mármore e alas de madeira. Sem unidade no glTF (parece polegada): escala 0,025 dá o tampo alto de 1,10 m e a mesa de trás a 0,75 m. Frente fechada para +z (rotation 0): o trecho central de ~3,4 m é fechado do chão ao tampo; nas pontas, alas curvas de mesa a 0,75 m com o painel da frente parando a 15 cm do chão. Profundidade 0,90 m com a curva. AVISO: 5,35 m de largura, maior que o quadro vertical; a pessoa fica no meio."
+      "notes": "Balcão de recepção curvo, frente de mármore e alas de madeira. Sem unidade no glTF (parece polegada): escala 0,025 dá o tampo alto de 1,10 m e a mesa de trás a 0,75 m. Frente fechada para +z (rotation 0): o trecho central de ~3,4 m é fechado do chão ao tampo; nas pontas, alas curvas de mesa a 0,75 m com o painel da frente parando a 15 cm do chão. Profundidade 0,90 m com a curva. AVISO: 5,35 m de largura, maior que o quadro vertical; a pessoa fica no meio. Segunda régua (23/12/2026): os gaveteiros de trás têm 0,48 m de largura (real: 0,40 a 0,50 m) e o tampo de trabalho está a 0,75 m; a escala fica."
     },
     {
       "id": "modern_reception_desk_marble_wood_metal_tri",
@@ -5385,7 +5477,7 @@
         "author": "CG Lads",
         "authorPage": "https://sketchfab.com/CGlads"
       },
-      "notes": "Recepção em L, madeira escura, mármore e metal. Sem unidade no glTF: escala 0,00495 dá o balcão alto (mármore, numa parte do braço) a 1,10 m, o tampo de trabalho a 0,84 m e o braço com 0,6 m de profundidade. Os 5 vasos com planta sobre o tampo (Cylinder.001 a .005) saem pelo exclude. Frente fechada no lado de fora do braço comprido, −x do glTF: use rotation 90 para virá-la para a câmera; o lado de dentro é aberto (vão das pernas). AVISO: o braço comprido tem 7,9 m e o retorno 2,4 m; em sala de 8 m só cabe girado e quase de parede a parede, e o quadro vertical mostra só um trecho."
+      "notes": "Recepção em L, madeira escura, mármore e metal. Sem unidade no glTF: escala 0,00495 dá o balcão alto (mármore, numa parte do braço) a 1,10 m, o tampo de trabalho a 0,84 m e o braço com 0,6 m de profundidade. Os 5 vasos com planta sobre o tampo (Cylinder.001 a .005) saem pelo exclude. Frente fechada no lado de fora do braço comprido, −x do glTF: use rotation 90 para virá-la para a câmera; o lado de dentro é aberto (vão das pernas). AVISO: o braço comprido tem 7,9 m e o retorno 2,4 m; em sala de 8 m só cabe girado e quase de parede a parede, e o quadro vertical mostra só um trecho. Segunda régua (23/12/2026): o tampo de trabalho a 0,84 m, contra 0,75 m de uma mesa comum (12% acima), e o braço de 0,6 m de profundidade; a escala fica. NÃO USE ainda (23/12/2026): o construtor apaga os vasos do exclude, mas deixa as malhas filhas deles, e um vaso preto de 2 m aparece no meio da sala (builder/assets.py, _drop_nodes). Tire este aviso quando isso for corrigido."
     },
     {
       "id": "small_modern_reception_counter",
@@ -5570,7 +5662,7 @@
         "author": "Boycher",
         "authorPage": "https://sketchfab.com/boycher"
       },
-      "notes": "Balcão de loja low poly de madeira clara com portas de armário atrás e portinhola de passagem numa ponta. O download do Sketchfab é um zip (source/counter.glb e uma textura que o GLB já traz dentro). Sem unidade: escala 0,9 dá o tampo em 1,08 m. Profundidade 0,90 m. Frente fechada para +z (rotation 0). AVISO: 3,6 m de largura."
+      "notes": "Balcão de loja low poly de madeira clara com portas de armário atrás e portinhola de passagem numa ponta. O download do Sketchfab é um zip (source/counter.glb e uma textura que o GLB já traz dentro). Sem unidade: escala 0,9 dá o tampo em 1,08 m. Profundidade 0,90 m. Frente fechada para +z (rotation 0). AVISO: 3,6 m de largura. Segunda régua (23/12/2026): a passagem da ponta tem 0,63 m (real: 0,60 a 0,70 m) e os puxadores, 17 cm; a escala fica."
     },
     {
       "id": "bar_counter_mrbreads",
@@ -5706,7 +5798,7 @@
         "author": "SillyPyxL",
         "authorPage": "https://sketchfab.com/sillypyxl"
       },
-      "notes": "Ilha de cozinha branca com gavetas e tampo de madeira (textura assada). Sem unidade no glTF: escala 0,327 dá o tampo em 0,92 m, 1,67 m de comprimento e 0,79 m de profundidade. O lado comprido fechado, com as gavetas, fica em −x do glTF: use rotation 90; o lado oposto tem um recuo para banquetas."
+      "notes": "Ilha de cozinha branca com gavetas e tampo de madeira (textura assada). Sem unidade no glTF: escala 0,327 dá o tampo em 0,92 m, 1,67 m de comprimento e 0,79 m de profundidade. O lado comprido fechado, com as gavetas, fica em −x do glTF: use rotation 90; o lado oposto tem um recuo para banquetas. Segunda régua (23/12/2026): os puxadores têm 13 cm (real: 12,8 cm entre furos); a escala fica."
     },
     {
       "id": "cabinet_base_four_drawers",

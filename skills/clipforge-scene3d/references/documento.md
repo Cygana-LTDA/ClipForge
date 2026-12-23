@@ -218,7 +218,11 @@ mede o recorte e põe os pés na marca, com a altura do `cast[]`. Rode quando o 
   pedem `rotation` 180 (ou 90) para a frente ficar para a câmera. Leia a `notes`
   antes de pôr a pessoa atrás de um. Na dúvida sobre a frente, a altura do tampo ou as
   peças de qualquer modelo, rode `python -m scene3d.library inspect <asset> --out <pasta>`
-  e abra a prancha (frente, fundo, de cima), em vez de renderizar a sala para descobrir.
+  e abra a prancha (frente, fundo, de cima), em vez de renderizar a sala para descobrir. Num material,
+  o mesmo comando mostra a parede com uma pessoa, 50 cm de perto e o chão.
+- **Tamanho dos objetos.** `python -m scene3d.library sheet --out <pasta> [--asset ID]` põe os assets ao lado de
+  uma pessoa de 1,75 m. Escala errada se corrige com uma entrada nova (`rescales`), nunca na antiga: use a
+  corrigida em sala nova (`vintage_microwave_65`, não `vintage_microwave`).
 - **Crédito do CC BY.** `python -m scene3d.library credits cena/scene.json --out
   creditos.txt` mostra o texto pronto para a descrição do post (título, autor,
   link, licença). O validador e o N0 avisam `asset.credit_required` quando a cena usa um; é aviso, não recusa. O render grava `<saída>.creditos.txt` e o build do anúncio grava

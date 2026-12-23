@@ -33,6 +33,9 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.library estimate --asset painted_wooden_cabinet --ruler altura=1.06 --ruler profundidade=0.55
 & .venv/Scripts/python.exe -m scene3d.library inspect painted_wooden_cabinet --out <pasta>
 
+# o catálogo inteiro ao lado de uma pessoa de 1,75 m
+& .venv/Scripts/python.exe -m scene3d.library sheet --out <pasta>
+
 # documento de cena e N0 (lista de checagens e quadros das pranchas)
 & .venv/Scripts/python.exe -m scene3d.validate document cena/scene.json
 & .venv/Scripts/python.exe -m scene3d.lint cena/scene.json --words <work>/words.json

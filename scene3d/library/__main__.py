@@ -1,6 +1,7 @@
 """python -m scene3d.library fetch [--download] [--asset ID ...] [--root DIR] [--catalog FILE]
 python -m scene3d.library estimate --asset ID [--ruler NOME=[MODELO:]METROS ...] [--root DIR] [--catalog FILE]
-python -m scene3d.library inspect ID [ID ...] --out PASTA [--no-queue] [--root DIR] [--catalog FILE]
+python -m scene3d.library inspect ID [ID ...] --out PASTA [--pixels N] [--no-queue] [--root DIR] [--catalog FILE]
+python -m scene3d.library sheet --out PASTA [--asset ID ...] [--no-queue] [--root DIR] [--catalog FILE]
 python -m scene3d.library credits DOCUMENTO [--edit EDIT] [--out creditos.txt] [--catalog FILE]
 
 fetch     confere presença, tamanho e SHA-256 de cada arquivo do catálogo na pasta local
@@ -15,7 +16,11 @@ estimate  calcula, pelos arquivos locais, o `budget` (equivalentes 2k e triângu
           compara com a caixa do modelo; porta=82.5:2.10 diz a medida no modelo e a real. Use duas
           réguas: acima de 15% de diferença entre elas, ou delas para o catálogo, o comando avisa.
 inspect   renderiza frente, fundo e vista de cima de cada modelo (Blender, pela fila) e lista as
-          alturas das superfícies horizontais e os nós raiz com o tamanho de cada peça.
+          alturas das superfícies horizontais e os nós raiz com o tamanho de cada peça. De um
+          material, faz a amostra: a parede com uma pessoa de 1,75 m, 50 cm de perto e o chão.
+          --pixels acima de 640 grava também cada vista em tamanho cheio, para ver marca e texto.
+sheet     folhas do catálogo: cada modelo e material ao lado da mesma pessoa de 1,75 m, na mesma
+          escala, para achar tamanho errado (catalogo-NN.png; sem --asset, o catálogo inteiro).
 credits   valida o documento de cena e mostra os créditos dos assets CC BY que ele usa, prontos
           para a descrição do post; com --out, grava o arquivo (creditos.txt). Sem asset CC BY,
           diz que nenhum crédito é exigido e não grava nada.
@@ -79,11 +84,16 @@ def main(argv=None) -> int:
     cr.add_argument("--out", type=Path, default=None, help="grava o texto neste arquivo")
     cr.add_argument("--catalog", type=Path, default=None, help="library.json (padrão: o do repositório)")
     ins = sub.add_parser("inspect")
-    ins.add_argument("asset", nargs="+", help="modelos do catálogo")
+    ins.add_argument("asset", nargs="+", help="modelos ou materiais do catálogo")
     ins.add_argument("--out", type=Path, required=True, help="pasta das pranchas e do inspecao.json")
-    ins.add_argument("--no-queue", action="store_true")
-    ins.add_argument("--root", type=Path, default=None, help="pasta local dos assets")
-    ins.add_argument("--catalog", type=Path, default=None, help="library.json (padrão: o do repositório)")
+    ins.add_argument("--pixels", type=int, default=640, metavar="N", help="lado de cada vista, de 640 a 2048 (padrão 640)")
+    sh = sub.add_parser("sheet")
+    sh.add_argument("--out", type=Path, required=True, help="pasta das folhas e do catalogo.json")
+    sh.add_argument("--asset", action="append", default=[], help="só este asset (repetível)")
+    for s in (ins, sh):
+        s.add_argument("--no-queue", action="store_true")
+        s.add_argument("--root", type=Path, default=None, help="pasta local dos assets")
+        s.add_argument("--catalog", type=Path, default=None, help="library.json (padrão: o do repositório)")
     for name in ("fetch", "estimate"):
         s = sub.add_parser(name)
         s.add_argument("--root", type=Path, default=None, help="pasta local dos assets")
@@ -107,7 +117,10 @@ def main(argv=None) -> int:
     if unknown:
         print(f"asset fora do catálogo: {', '.join(unknown)}", file=sys.stderr)
         return 2
-    if a.cmd == "inspect":
+    if a.cmd in ("inspect", "sheet"):
+        if a.cmd == "inspect" and not 640 <= a.pixels <= 2048:
+            print("--pixels: de 640 a 2048", file=sys.stderr)
+            return 2
         return _inspect(a, lib, root)
     if a.cmd == "estimate":
         if a.ruler and (len(a.asset) != 1 or lib.assets[a.asset[0]].kind != "model"):
@@ -149,9 +162,13 @@ def main(argv=None) -> int:
 def _inspect(a, lib, root) -> int:
     from scene3d.render.blender import BlenderError
     from scene3d.render.tools import ToolMissing
-    from .inspection import InspectionError, inspect
+    from .inspection import InspectionError, inspect, scale_sheet
+    ids = list(dict.fromkeys(a.asset))
     try:
-        report = inspect(lib, list(dict.fromkeys(a.asset)), a.out, root=root, use_queue=not a.no_queue)
+        if a.cmd == "sheet":
+            ids = ids or [x.id for kind in ("model", "material") for x in lib.assets.values() if x.kind == kind]
+            return 1 if scale_sheet(lib, ids, a.out, root=root, use_queue=not a.no_queue)["errors"] else 0
+        report = inspect(lib, ids, a.out, root=root, use_queue=not a.no_queue, pixels=a.pixels)
     except (InspectionError, BlenderError, ToolMissing) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 1

@@ -150,7 +150,8 @@ def take_hash_material(scene: ResolvedScene, room: ResolvedRoom, words: dict | N
 # catalog at every validation, frames in cache or not; brand and glyph stay in the hash as they were.
 ASSET_FIELDS_NOT_DRAWN = frozenset({"id", "kind", "title", "license_id", "license_url", "authors", "files",
                                     "texture_2k", "triangles", "text_note", "text_facing", "credit_title",
-                                    "credit_author", "credit_author_page", "credit_notice", "source_page", "resolution"})
+                                    "credit_author", "credit_author_page", "credit_notice", "source_page", "resolution",
+                                    "rescales"})
 
 
 def _asset_draw(asset) -> dict:
