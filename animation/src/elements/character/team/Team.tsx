@@ -11,7 +11,7 @@ import { linesOf, type TeamProps } from './manifest.ts';
 import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame, TEAM, type TeamPlace } from './paint.ts';
 import { bySentence, type TeamMoment } from './pose.ts';
 
-/** character.team v1. */
+/** character.team v1 and v2, which says the language of the speech. */
 export function Team({ props }: { props: TeamProps }) {
   const { frame, absoluteFrame, fps } = useFrameInfo();
   const words = useNarrationWords();
@@ -44,7 +44,7 @@ export function Team({ props }: { props: TeamProps }) {
   useLayoutEffect(() => {
     const c = ref.current?.getContext('2d', { willReadFrequently: true });
     if (!c) return;
-    const moment: TeamMoment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame), beat: beatAt(words, lines, absoluteFrame), left: props.faces === 'left', tool: props.tool, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount, ...(hosted.reach.near === undefined ? {} : { near: hosted.reach.near / place.scale }) } } : {}), ...(hosted?.staged ? { staged: hosted.staged } : {}) };
+    const moment: TeamMoment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame, props.lang), beat: beatAt(words, lines, absoluteFrame), left: props.faces === 'left', tool: props.tool, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount, ...(hosted.reach.near === undefined ? {} : { near: hosted.reach.near / place.scale }) } } : {}), ...(hosted?.staged ? { staged: hosted.staged } : {}) };
     if (laid) paintShadow(c, props.who, moment, place, laid);
     else paint(c, props.who, moment, place);
   });

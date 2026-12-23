@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import type { ClientMood, Line } from './timeline.ts';
+import { SPEECH_LANGS, type ClientMood, type Line, type SpeechLang } from './timeline.ts';
 
 export const CLIENTS = ['gecko', 'pen-sketch', 'pixel-person', 'armadillo', 'multimeter', 'fuzzy', 'anteater', 'penguin'] as const;
 export type ClientName = (typeof CLIENTS)[number];
@@ -18,7 +18,8 @@ export const PENGUIN_CREDIT = 'Tux, por Larry Ewing e The GIMP';
  * `character.client`: one of eight clients of the group, drawn on a canvas as a flat figure that faces the camera.
  * Each one keeps its own style, line and rhythm on purpose. It talks during the words it says, and only then.
  *
- * v1 has seven of them and v2 has the eight, with the armadillo in its new drawing. Everything else is the same.
+ * v1 has seven of them and v2 has the eight, with the armadillo in its new drawing. v3 says the language of the speech, so
+ * the mouth opens once in «fine» or «make». Everything else is the same.
  */
 export const clientEntry = defineEntry({
   id: 'character.client',
@@ -82,6 +83,15 @@ export const clientEntryV2 = defineEntry({
   },
 });
 
+export const clientEntryV3 = defineEntry({
+  ...clientEntryV2,
+  version: 3,
+  props: {
+    ...clientEntryV2.props,
+    lang: { type: 'enum', required: true, values: [...SPEECH_LANGS], label: 'Idioma da fala', description: 'O da narração. A boca abre uma vez por sílaba, contada nesse idioma.' },
+  },
+});
+
 export interface ClientProps {
   who: ClientName;
   mood: Exclude<ClientMood, 'talking'>;
@@ -91,6 +101,8 @@ export interface ClientProps {
   y: number;
   height: number;
   faces: 'right' | 'left';
+  /** From v3 on. */
+  lang?: SpeechLang;
   graphite: boolean;
   rim?: string;
   shadow: boolean;

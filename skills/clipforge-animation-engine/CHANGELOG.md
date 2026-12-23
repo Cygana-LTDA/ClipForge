@@ -1,5 +1,8 @@
 # Changelog
 
+- **0.42.0 (2026-12-23, boca em inglês, avisos de legenda, cenas e tinta).** Documento existente fica na versão dele, com os mesmos pixels.
+  - `character.client` v3 e `character.team` v2: `lang` diz o idioma da fala, e a boca abre uma vez em *fine* ou *make* (`references/elements-characters.md`). Exemplo: `animation/examples/english-speech-demo.json`.
+
 - **0.41.0 (2026-12-23, destino da peça e comandos de conferência).** Nenhum desenho muda.
   - `destination` opcional no documento v2 (`organic` ou `ad`): em anúncio o lint usa a área livre do anúncio e avisa com `lint.safe_area.ad` (`references/lint.md`). Sem o campo, nada muda.
   - Studio: escolha do destino, guia da área do anúncio e só as superfícies da marca do documento (`references/studio.md`).

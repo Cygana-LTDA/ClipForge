@@ -3,7 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ResolvedWord } from '../src/composition/types.ts';
+import { englishSyllables } from '../src/elements/character/client/english.ts';
+import { clientEntryV2, clientEntryV3 } from '../src/elements/character/client/manifest.ts';
 import { mouthAt } from '../src/elements/character/client/timeline.ts';
+import { teamEntry, teamEntryV2 } from '../src/elements/character/team/manifest.ts';
 
 const FPS = 30;
 const RATE = 12_000;
@@ -79,17 +82,50 @@ test('every word opens the mouth, near the loudest moment of the word', () => {
   }
 });
 
+/** Times the mouth opens in each word. */
+const openingsOf = (shape: readonly number[]) => words.map(({ startFrame, endFrame }) => {
+  const open = shape.slice(startFrame, endFrame);
+  return open.filter((v, i) => v >= (open[i - 1] ?? 0) && v > (open[i + 1] ?? 0)).length;
+});
+const sounding = spoken.map((_, i) => syllables.filter(({ word }) => word === i).length);
+
 test('the mouth opens once per syllable that sounds; the silent e of English is the one it adds', () => {
-  const openings = words.map(({ startFrame, endFrame }) => {
-    const open = mouth.slice(startFrame, endFrame);
-    return open.filter((v, i) => v >= (open[i - 1] ?? 0) && v > (open[i + 1] ?? 0)).length;
-  });
+  const openings = openingsOf(mouth);
   const extra = spoken.flatMap(({ text }, i) => {
-    const more = openings[i] - syllables.filter(({ word }) => word === i).length;
+    const more = openings[i] - sounding[i];
     assert.ok(more === 0 || more === 1, `${text}: ${openings[i]} aberturas`);
     return more === 1 ? [text] : [];
   });
-  // The count comes from the letters (`syllables`), made for Portuguese, where that e is said. Another count would change
-  // the drawing of published documents, so it needs a new version of the characters; then this list becomes empty.
+  // Without a language (character.client v1 and v2, character.team v1) the letters are counted as Portuguese, where that e
+  // is said. Published documents keep this count.
   assert.deepEqual(extra, ['fine', 'one', 'file', 'make', 'sure']);
+});
+
+test('with the language of the narration the mouth opens exactly once per syllable that sounds', () => {
+  const english = Array.from({ length: FRAMES }, (_, frame) => mouthAt(words, [{ from: 0, to: words.length - 1 }], frame, 'en'));
+  assert.deepEqual(openingsOf(english), sounding);
+  const portuguese = Array.from({ length: FRAMES }, (_, frame) => mouthAt(words, [{ from: 0, to: words.length - 1 }], frame, 'pt-BR'));
+  assert.deepEqual(portuguese, mouth, 'em português a conta é a de sempre');
+});
+
+const ENGLISH: Record<number, string> = {
+  1: "fine one file make sure works. the these where are have give time some come done use used closed saved drives makes house choice place drive called asked worked looked stopped cloud year you're don't can’t it's they've I'd phones byte why key days said queue shared three free blue eyes clothes league health quite 3 whole world's",
+  2: "backup until open today, password problem people table simple cables needed started wanted being doing trying something someone sometimes homework maybe every didn't isn't couldn't system server Wi-Fi quiet pages houses boxes prices machine under always safely careful themselves useful battle nothing updates outside website restored station nation cooler power because",
+  3: 'computer customer everything media video radio area idea remember recipe internet tomorrow connection protected technician recovered period serious',
+  4: 'technology information security automatic situation reliable',
+};
+test('english syllables: silent e, plurals, past, contractions and vowels that do not join', () => {
+  for (const [count, list] of Object.entries(ENGLISH)) {
+    for (const text of list.split(' ')) assert.equal(englishSyllables(text), Number(count), text);
+  }
+});
+
+test('the language is asked for in the new versions only', () => {
+  for (const [before, after] of [[clientEntryV2, clientEntryV3], [teamEntry, teamEntryV2]] as const) {
+    assert.equal('lang' in before.props, false);
+    assert.equal(after.version, before.version + 1);
+    const { lang, ...others } = after.props;
+    assert.equal(lang.required, true);
+    assert.deepEqual(others, before.props);
+  }
 });

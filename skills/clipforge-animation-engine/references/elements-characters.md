@@ -1,5 +1,16 @@
 # Personagens
 
+Conteúdo:
+
+- [Clientes](#clientes)
+- [O olho da Cygana](#o-olho-da-cygana-charactereye)
+- [Crédito do pinguim](#crédito-do-pinguim)
+- [Dentro de uma cena em perspectiva](#dentro-de-uma-cena-em-perspectiva)
+- [Mudar o desenho](#mudar-o-desenho)
+- [Personagens principais](#personagens-principais)
+
+## Clientes
+
 `character.client` é a turma de clientes: oito personagens, cada um com desenho, traço e ritmo próprios. A mistura de
 estilos é de propósito; não uniformize. Exemplos, em `animation/examples/`: `clients-demo.json` (os oito),
 `support-desk-person-demo.json` (a lagartixa na mesa da Pixel), `reception-counter-person-demo.json` (a pessoa em cadeira
@@ -16,8 +27,9 @@ de rodas no balcão do IRISAC) e `network-room-person-demo.json` (a pessoa desen
 | `anteater` | Tamanduá de xilogravura | Em fundo escuro, use `rim`. |
 | `penguin` | O pinguim do Linux | Crédito obrigatório, abaixo. |
 
-Use a v2. A v1 desenha os mesmos sete e recusa `armadillo`: o tatu dela lembrava o Fuleco, e o usuário mandou trocar.
-Um documento antigo com ele passa a ser recusado em `/props/who`; mude a versão da camada para 2.
+Em peça nova, use a v3, que diz o idioma da fala em `lang` (exemplo: `english-speech-demo.json`). O desenho é o da v2. A v1 desenha
+os mesmos sete e recusa `armadillo`: o tatu dela lembrava o Fuleco, e o usuário mandou trocar. Um documento antigo com ele
+passa a ser recusado em `/props/who`; mude a versão da camada para 2.
 
 A luz de borda vem da esquerda. Na sala da AtomX, com o tatu virado para a esquerda, ela não alcança o casco, que some na
 parede: prefira outro cliente ali. Em fundo claro ele não precisa de `rim`.
@@ -25,6 +37,7 @@ parede: prefira outro cliente ali. Em fundo claro ele não precisa de `rim`.
 | Prop | O que faz |
 |---|---|
 | `mood` | Como começa: `worried`, `listening` ou `relieved`. O quadro 0 já é a pose pronta. |
+| `lang` | Obrigatória da v3 em diante: `pt-BR` ou `en`, o idioma da narração. A boca conta as sílabas nele: em inglês, *fine* e *make* abrem uma vez. |
 | `lines` | Trechos que ele fala: primeira e última palavra. A boca abre uma vez por sílaba e fecha entre as palavras; a mão marca o começo de cada uma. |
 | `moods` | Troca de estado numa palavra. A fala tem prioridade. |
 | `rim`, `graphite` | Luz de borda, e vermelho trocado por grafite para fundo vermelho. |
@@ -83,6 +96,7 @@ desenhos, e quem fala por eles é a marca. Exemplos: `team-demo.json` (os cinco,
 | Prop | O que faz |
 |---|---|
 | `mood`, `moods` | `neutral`, `smile`, `doubt`, `discovery`, `focused` ou `listening`. Falando vem de `lines`. |
+| `lang` | Obrigatória da v2 em diante, igual à do cliente. O desenho é o da v1. |
 | `lines`, `x`, `y`, `height`, `faces`, `rim`, `shadow` | Iguais às do cliente. |
 | `tool` | A ferramenta da marca na mão. Ligue só quando a cena não tem o objeto: a mão que segura não alcança nada. |
 | `light` | `left`, a luz das cenas em perspectiva, ou `right`. |

@@ -1,5 +1,6 @@
 /** What a client character is doing at each frame (pure): its state, its mouth and the beat of its hand. */
 import type { ResolvedWord } from '../../../composition/types.ts';
+import { englishSyllables } from './english.ts';
 
 export type ClientMood = 'worried' | 'talking' | 'listening' | 'relieved';
 
@@ -31,14 +32,22 @@ export function moodTimeline<M extends string>(moods: readonly { at: number; moo
   return out;
 }
 
+/** Counted as Portuguese, where every vowel is said. */
 const VOWELS = /[aeiouáàâãéêíóôõúü]+/giu;
 export const syllables = (text: string) => Math.max(1, text.match(VOWELS)?.length ?? 1);
 
-/** Opening of the mouth, 0 to 1: once per syllable inside the word being said, shut between two words. */
-export function mouthAt(words: readonly ResolvedWord[], line: readonly Line[], frame: number): number {
+/** Language of the words a character says. The composition does not carry it, so the document does. */
+export const SPEECH_LANGS = ['pt-BR', 'en'] as const;
+export type SpeechLang = (typeof SPEECH_LANGS)[number];
+
+/**
+ * Opening of the mouth, 0 to 1: once per syllable inside the word being said, shut between two words. `lang` came with
+ * character.client v3 and character.team v2; the versions before it have none and count English words as Portuguese ones.
+ */
+export function mouthAt(words: readonly ResolvedWord[], line: readonly Line[], frame: number, lang: SpeechLang = 'pt-BR'): number {
   const word = words.find((w) => frame >= w.startFrame && frame < w.endFrame && line.some(({ from, to }) => w.index >= from && w.index <= to));
   if (!word) return 0;
-  const count = syllables(word.text);
+  const count = lang === 'en' ? englishSyllables(word.text) : syllables(word.text);
   const along = ((frame - word.startFrame + 0.5) / (word.endFrame - word.startFrame)) * count;
   const strength = 0.7 + 0.3 * Math.abs(Math.sin(word.index * 2.4 + Math.floor(along)));
   return Math.sin((along % 1) * Math.PI) ** 0.7 * strength;

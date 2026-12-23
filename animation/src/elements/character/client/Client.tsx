@@ -10,7 +10,7 @@ import { CAST, frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame } fr
 import { StandingPlaceContext } from './place.ts';
 import { beatAt, moodTimeline, mouthAt } from './timeline.ts';
 
-/** character.client v1 and v2: the versions differ only in who they offer. */
+/** character.client v1 to v3: the versions differ in who they offer and, from v3 on, in the language of the speech. */
 export function Client({ props }: { props: ClientProps }) {
   const { frame, absoluteFrame, fps } = useFrameInfo();
   const words = useNarrationWords();
@@ -42,7 +42,7 @@ export function Client({ props }: { props: ClientProps }) {
   useLayoutEffect(() => {
     const c = ref.current?.getContext('2d', { willReadFrequently: true });
     if (!c) return;
-    const moment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame), beat: beatAt(words, lines, absoluteFrame), graphite: props.graphite, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount } } : {}) };
+    const moment = { moods, frame, fps, mouth: mouthAt(words, lines, absoluteFrame, props.lang), beat: beatAt(words, lines, absoluteFrame), graphite: props.graphite, ...(hosted?.reach ? { reach: { ...inDrawing(place, hosted.reach), amount: hosted.reach.amount } } : {}) };
     if (laid) paintShadow(c, props.who, moment, place, laid);
     else paint(c, props.who, moment, place);
   });

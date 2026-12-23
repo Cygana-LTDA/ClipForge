@@ -1,5 +1,5 @@
 import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import type { Line } from '../client/timeline.ts';
+import { SPEECH_LANGS, type Line, type SpeechLang } from '../client/timeline.ts';
 import type { TeamMood } from './look.ts';
 
 export const MEMBERS = ['lotus', 'pixel', 'atomx', 'shiva', 'irisac', 'lotus-crew', 'shiva-chemist', 'lotus-mason'] as const;
@@ -67,6 +67,16 @@ export const teamEntry = defineEntry({
   },
 });
 
+/** v2 says the language of the speech, so the mouth opens once in «fine» or «make»; the drawing is the same. */
+export const teamEntryV2 = defineEntry({
+  ...teamEntry,
+  version: 2,
+  props: {
+    ...teamEntry.props,
+    lang: { type: 'enum', required: true, values: [...SPEECH_LANGS], label: 'Idioma da fala', description: 'O da narração. A boca abre uma vez por sílaba, contada nesse idioma.' },
+  },
+});
+
 export interface TeamProps {
   who: MemberName;
   mood: AskedMood;
@@ -76,6 +86,8 @@ export interface TeamProps {
   y: number;
   height: number;
   faces: 'right' | 'left';
+  /** From v2 on. */
+  lang?: SpeechLang;
   tool: boolean;
   light: 'left' | 'right';
   rim?: string;

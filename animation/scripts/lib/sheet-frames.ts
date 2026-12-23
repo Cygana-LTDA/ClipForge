@@ -28,7 +28,7 @@ interface ClientLayer {
   props: Record<string, unknown>;
 }
 
-/** The version of character.client that offers every client. */
+/** The first version of character.client that offers every client. A later one stays: it has props this one refuses. */
 const CLIENT_VERSION = 2;
 
 export interface ClientVariant {
@@ -50,7 +50,7 @@ export function clientVariants(document: { scenes?: { layers?: ClientLayer[] }[]
     edit(original) {
       const copy = structuredClone(original);
       const layer = copy.scenes[i].layers[j] as ClientLayer;
-      layer.element.version = CLIENT_VERSION;
+      layer.element.version = Math.max(layer.element.version, CLIENT_VERSION);
       layer.props.who = who;
       return copy;
     },

@@ -1,0 +1,30 @@
+{
+  "narrationRevisionId": "c2000000-0000-4000-8000-000000000051",
+  "transcript": {
+    "transcriptRevisionId": "d2000000-0000-4000-8000-000000000051",
+    "schemaVersion": 1,
+    "language": "en",
+    "durationSeconds": 6.14,
+    "contentHash": "da4d5ec6cd35cea7d6b083d0731f4892689438a9b1695fcd611fb8947ee1adfe",
+    "isWordAnalysisCompatible": true,
+    "incompatibilityReason": null,
+    "words": [
+      {"index": 0, "startSeconds": 0.2, "endSeconds": 0.36, "text": "Your", "probability": 0.98},
+      {"index": 1, "startSeconds": 0.38, "endSeconds": 0.76, "text": "backup", "probability": 0.98},
+      {"index": 2, "startSeconds": 0.78, "endSeconds": 1.02, "text": "looks", "probability": 0.98},
+      {"index": 3, "startSeconds": 1.04, "endSeconds": 1.48, "text": "fine?", "probability": 0.98},
+      {"index": 4, "startSeconds": 1.8, "endSeconds": 2.04, "text": "Make", "probability": 0.98},
+      {"index": 5, "startSeconds": 2.06, "endSeconds": 2.3, "text": "sure", "probability": 0.98},
+      {"index": 6, "startSeconds": 2.32, "endSeconds": 2.44, "text": "it", "probability": 0.98},
+      {"index": 7, "startSeconds": 2.46, "endSeconds": 2.82, "text": "works.", "probability": 0.98},
+      {"index": 8, "startSeconds": 3.24, "endSeconds": 3.56, "text": "Open", "probability": 0.98},
+      {"index": 9, "startSeconds": 3.58, "endSeconds": 3.78, "text": "one", "probability": 0.98},
+      {"index": 10, "startSeconds": 3.8, "endSeconds": 4.1, "text": "file", "probability": 0.98},
+      {"index": 11, "startSeconds": 4.12, "endSeconds": 4.5, "text": "today,", "probability": 0.98},
+      {"index": 12, "startSeconds": 4.72, "endSeconds": 4.86, "text": "and", "probability": 0.98},
+      {"index": 13, "startSeconds": 4.88, "endSeconds": 5.12, "text": "note", "probability": 0.98},
+      {"index": 14, "startSeconds": 5.14, "endSeconds": 5.26, "text": "the", "probability": 0.98},
+      {"index": 15, "startSeconds": 5.28, "endSeconds": 5.72, "text": "time.", "probability": 0.98}
+    ]
+  }
+}

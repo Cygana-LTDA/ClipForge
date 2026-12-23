@@ -1,0 +1,76 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000051",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000051",
+      "transcriptContentHash": "da4d5ec6cd35cea7d6b083d0731f4892689438a9b1695fcd611fb8947ee1adfe"
+    }
+  },
+  "scenes": [
+    {
+      "id": "0f79e51a-7000-4000-8000-000000000001",
+      "name": "English speech: a client and a main character",
+      "kind": "layers",
+      "timing": {"durationFrames": 184},
+      "layers": [
+        {
+          "id": "0f79e51a-7000-4000-8000-000000000002",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 184,
+          "z": 0,
+          "props": {"surface": "dark", "pattern": "none"}
+        },
+        {
+          "id": "0f79e51a-7000-4000-8000-000000000003",
+          "element": {"id": "character.client", "version": 3},
+          "startFrame": 0,
+          "endFrame": 184,
+          "z": 1,
+          "props": {
+            "who": "gecko",
+            "lang": "en",
+            "x": 300,
+            "y": 1240,
+            "height": 900,
+            "rim": "fg",
+            "lines": [{"fromWord": 0, "toWord": 7}],
+            "moods": [{"atWord": 8, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "0f79e51a-7000-4000-8000-000000000004",
+          "element": {"id": "character.team", "version": 2},
+          "startFrame": 0,
+          "endFrame": 184,
+          "z": 2,
+          "props": {
+            "who": "pixel",
+            "lang": "en",
+            "x": 740,
+            "y": 1240,
+            "height": 900,
+            "rim": "fg",
+            "faces": "left",
+            "mood": "listening",
+            "lines": [{"fromWord": 8, "toWord": 15}]
+          }
+        },
+        {
+          "id": "0f79e51a-7000-4000-8000-000000000005",
+          "element": {"id": "text.caption", "version": 5},
+          "startFrame": 0,
+          "endFrame": 184,
+          "z": 3,
+          "props": {"mode": "pill", "y": 1360, "size": 54}
+        }
+      ]
+    }
+  ]
+}

@@ -56,6 +56,7 @@
 //   support-desk-ad examples/support-desk-ad-demo.json (scene.support-desk v4 in an ad: label across the drive, all in the free area)
 //   light-studio-v3 examples/light-studio-person-demo.json with the scene in v3 (the pad of notes inside the strict margin)
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
+//   english-speech examples/english-speech-demo.json (character.client v3 and character.team v2: one opening of the mouth in «fine» or «note»)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -187,6 +188,7 @@ const SUITES: Record<string, Suite> = {
   'reception-room': { frames: [0, 40, 80, 130, 190, 270, 370], hashes: 'reception-room.hashes.json', doc: 'reception-room-demo.json' },
   'support-desk-ad': { frames: [0, 20, 112, 150, 261], hashes: 'support-desk-ad.hashes.json', doc: 'support-desk-ad-demo.json' },
   'light-studio-v3': { frames: [112, 205, 216, 227], hashes: 'light-studio-v3.hashes.json', doc: 'light-studio-person-demo.json', elementVersion: { id: 'scene.light-studio', version: 3 } },
+  'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
