@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 (2026-12-23)
 
 - **Outro canal não herda a aparência da Lotus (23/12/2026).** A paleta fica escrita por inteiro só em `TEMA_ECOSSISTEMA`. `Tema(...)` sem a fonte ou uma cor dá erro com o nome do campo; grade, brilho e rótulo começam desligados; `executar` usa o tema do `Canal` quando o script não chamou `definir_tema`. `fundo_marca.py` exige `--cor` (ou `--alfa 0`) e ganha `--grade`. `ilustracao.py` ganha `definir_paleta` e `gerar(fonte=)`, e `gerar` exige o kit ou a fonte. As peças da Lotus saem iguais. Um script que contava com a herança parte do perfil: `definir_tema(mb.TEMA_ECOSSISTEMA, destaque="#...")`.
 - **Campo opcional `color` na raiz do documento (23/12/2026).** `"bt709"` faz o MP4 e os cards guardarem a cor pedida, qualquer que seja: antes, `#BE1622`, por exemplo, aparecia como `#CB261E`. O `create` já faz o projeto novo com o campo, e `salvar_revisao` segue o projeto: revisar um carrossel antigo não o acrescenta. Sem o campo, o comando e o arquivo são os de antes.
