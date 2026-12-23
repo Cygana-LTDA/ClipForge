@@ -225,6 +225,10 @@ O que falta: `docs/melhorias-organizacao.md`.
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
 68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
     repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
+91. **Pasta única das marcas.** Cor e fonte de cada marca ficam em quatro lugares, e agora um teste avisa quando um deles muda
+    sozinho. Juntar tudo numa pasta só mexeria em 88 arquivos para ganhar pouco. Deixar como está? Indicação: sim. (ORG S12)
+92. **Vermelho da Lotus no pixel art.** O estúdio usa `#C9303A`; o manual, `#BE1622`. Fica, ou os desenhos novos passam ao do
+    manual? Os vídeos aprovados não mudam.
 
 ## Melhorias pedidas pelos agentes
 
@@ -271,5 +275,4 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
-29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)

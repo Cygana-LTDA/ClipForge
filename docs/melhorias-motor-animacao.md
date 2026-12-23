@@ -51,7 +51,6 @@ feito ou descartado.
 |---|---|---|---|---|
 | S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
 | S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
-| S19 | A marca está em quatro lugares (`brand.json`, `motion_base.py`, `animation/src/brand/`, `pixelstudio/estudio.py`) e já divergiu uma vez. | Antes da ORG S12, um teste que compara os quatro e só aceita diferença declarada (a Pixel e a Lotus mantêm `accentDeep`, `accentLight` e `problem` antigos porque documentos podem citá-los). | `scripts/tests/` | nenhuma |
 | S31 | (Mesmo trabalho da SKI S15.) Para testar só o que foi commitado numa worktree compartilhada é preciso montar uma cópia à mão. | `run_tests.py --commit <ref>`, que monta a cópia, roda e apaga. | `scripts/run_tests.py` | nenhuma |
 | S80 | A personagem em pixel art do motor desliza até o lugar sem girar as rodas da cadeira. A prop `graphite` de `character.client` não faz mais nada. | Quadros de roda girando e a prop fora, na próxima versão do elemento. | `animation/src/elements/character/client/cast/` | uma história com ela andando |
 | S60 | O ajuste de volume por fala da mistura do estúdio só foi testado com som sintético. | Usar no primeiro vídeo com voz e ouvir. | `pixelstudio/comandos/voz.py` | primeiro vídeo com voz |
