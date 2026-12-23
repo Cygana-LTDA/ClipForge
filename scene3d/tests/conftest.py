@@ -1,8 +1,11 @@
 """Shared setup of the scene3d tests: the repository root on sys.path (scene3d is a package at the
 root, run as `python -m pytest scene3d/tests` from there) and the fixture helpers."""
+import hashlib
 import json
 import os
+import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -16,6 +19,31 @@ FIXTURES = ROOT / "scene3d" / "fixtures"
 
 def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def builder_stamp(root: Path = ROOT) -> tuple[str, str]:
+    """(BUILDER_VERSION, digest of scene3d/builder) as they are on disk now: the commands an E2E starts read the
+    files again, whatever this process imported."""
+    text = (root / "scene3d" / "validate" / "registry.py").read_text(encoding="utf-8")
+    digest = hashlib.sha256()
+    for path in sorted((root / "scene3d" / "builder").glob("*.py")):
+        digest.update(path.name.encode() + path.read_bytes())
+    return re.search(r'^BUILDER_VERSION = "([^"]+)"', text, re.M).group(1), digest.hexdigest()
+
+
+@contextmanager
+def same_builder(root: Path = ROOT):
+    """A failure inside, when someone changed the builder meanwhile, says so: the cache then rightly renders
+    again and the room comes out different, which is no defect of what the test checks."""
+    before = builder_stamp(root)
+    try:
+        yield
+    except AssertionError as e:
+        after = builder_stamp(root)
+        if after == before:
+            raise
+        versions = f"versão {before[0]} → {after[0]}" if before[0] != after[0] else f"arquivos de scene3d/builder, versão {after[0]}"
+        raise AssertionError(f"o construtor mudou durante o teste ({versions}): rode de novo com ele parado") from e
 
 
 @pytest.fixture(scope="session")

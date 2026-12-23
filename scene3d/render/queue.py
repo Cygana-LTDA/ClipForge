@@ -68,12 +68,13 @@ def utf8_stdio() -> None:
 
 
 @contextmanager
-def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None):
+def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None, stage: str | None = None):
+    """`stage` keeps the times of a job apart from the others of its kind in the machine's history."""
     if not enabled:
         yield None
         return
     rl = render_lock()
-    extra = {"declare": declare} if declare is not None else {}
+    extra = {k: v for k, v in (("declare", declare), ("stage", stage)) if v is not None}
     with rl.render_turn(description, rl.SHORT, kind=kind, **extra) as turn:
         yield turn
 

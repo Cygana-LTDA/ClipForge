@@ -16,22 +16,32 @@ Whisper:
 - `whisper.json`: Whisper-like words of the take (text, start, end in seconds of the take audio),
   one per token of the take text, at the burst times, for the ad's words stage in the E2E test.
 
+Drawing the figure frame by frame is slow and three encoders at once are heavy on RAM, so the videos are
+kept in the render cache by content (`synthetic/<key>`: the figure, the times, the voice and this file) and
+only a recording that is not there takes a turn in the machine's queue. matte.json is written again in every
+folder: it names the raw file by its own path.
+
 The figure is a test object, never content: it is grey-blue cartoon on purpose, so a board made
 with it can never be mistaken for the real person.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
+import os
+import shutil
 import subprocess
 import sys
+import uuid
 import wave
 from pathlib import Path
 
 import numpy as np
 
-from scene3d.render.tools import ffmpeg_path
+from scene3d.render import queue
+from scene3d.render.tools import cache_root, ffmpeg_path
 from scene3d.validate import registry as R
 from scene3d.validate.edit import text_words
 
@@ -45,6 +55,11 @@ COLORS = {"skin": (196, 146, 116), "hair": (46, 34, 28), "shirt": (34, 52, 92), 
 PRE_ROLL = 1.0          # seconds recorded before the take (the matte warm-up of the sheet)
 POST_ROLL = 0.5
 SR = 48000
+VIDEOS = ("raw.mp4", "matte/fgr.mp4", "matte/pha.mp4")
+# The queue row of a cut-out (FFmpeg and numpy on the CPU) and what this one takes, whole process tree.
+QUEUE_KIND = "matte"
+DECLARE = {"ramMiB": 1000, "vramMiB": 0}      # measured: 936 MiB (23/12/2026)
+ENCODER_THREADS = 2     # each of the three: they wait for the drawing, and more threads only hold more frames
 
 
 def _capsule(X, Y, a, b, r):
@@ -85,15 +100,29 @@ def figure_frame(t: float, fig: dict, words: list[tuple[float, float]] | None = 
     if x0 >= x1 or y0 >= y1:
         return rgb.astype(np.uint8), alpha.astype(np.uint8)
     Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+
+    def cover(shape, *args, box):
+        """(region of the canvas, coverage) of one part, computed only where it can be: `box` and 3 px more."""
+        bx0, by0, bx1, by1 = box
+        at = np.s_[max(0, int(by0 - y0) - 3):max(0, int(by1 - y0) + 4), max(0, int(bx0 - x0) - 3):max(0, int(bx1 - x0) + 4)]
+        return at, shape(X[at], Y[at], *args)
+
+    def capsule(a, b, r):
+        return cover(_capsule, a, b, r, box=(min(a[0], b[0]) - r, min(a[1], b[1]) - r, max(a[0], b[0]) + r, max(a[1], b[1]) + r))
+
+    def ellipse(c, rx, ry):
+        return cover(_ellipse, c, rx, ry, box=(c[0] - rx, c[1] - ry, c[0] + rx, c[1] + ry))
+
     talking = any(a - 0.1 <= t <= b + 0.2 for a, b in (words or []))
     gesture = 0.5 + 0.5 * math.sin(2 * math.pi * 0.9 * t) if talking else 0.15
     parts = []
     head_c = (cx, top + 0.068 * Hp)
-    parts.append(("pants", _capsule(X, Y, (cx - 0.05 * Hp, top + 0.52 * Hp), (cx - 0.058 * Hp, top + 0.965 * Hp), 0.042 * Hp)))
-    parts.append(("pants", _capsule(X, Y, (cx + 0.05 * Hp, top + 0.52 * Hp), (cx + 0.058 * Hp, top + 0.965 * Hp), 0.042 * Hp)))
-    parts.append(("shoes", _ellipse(X, Y, (cx - 0.066 * Hp, top + 0.988 * Hp), 0.055 * Hp, 0.016 * Hp)))
-    parts.append(("shoes", _ellipse(X, Y, (cx + 0.066 * Hp, top + 0.988 * Hp), 0.055 * Hp, 0.016 * Hp)))
-    parts.append(("shirt", _torso(X, Y, cx, top + 0.15 * Hp, top + 0.55 * Hp, 0.25 * Hp, 0.19 * Hp)))
+    parts.append(("pants", capsule((cx - 0.05 * Hp, top + 0.52 * Hp), (cx - 0.058 * Hp, top + 0.965 * Hp), 0.042 * Hp)))
+    parts.append(("pants", capsule((cx + 0.05 * Hp, top + 0.52 * Hp), (cx + 0.058 * Hp, top + 0.965 * Hp), 0.042 * Hp)))
+    parts.append(("shoes", ellipse((cx - 0.066 * Hp, top + 0.988 * Hp), 0.055 * Hp, 0.016 * Hp)))
+    parts.append(("shoes", ellipse((cx + 0.066 * Hp, top + 0.988 * Hp), 0.055 * Hp, 0.016 * Hp)))
+    parts.append(("shirt", cover(_torso, cx, top + 0.15 * Hp, top + 0.55 * Hp, 0.25 * Hp, 0.19 * Hp,
+                                 box=(cx - 0.125 * Hp, top + 0.15 * Hp, cx + 0.125 * Hp, top + 0.55 * Hp))))
     sh_l, sh_r = (cx - 0.115 * Hp, top + 0.175 * Hp), (cx + 0.115 * Hp, top + 0.175 * Hp)
     el_l = (cx - 0.15 * Hp, top + 0.34 * Hp)
     hand_l = (cx - 0.135 * Hp, top + 0.5 * Hp)
@@ -101,19 +130,19 @@ def figure_frame(t: float, fig: dict, words: list[tuple[float, float]] | None = 
     el_r = (cx + 0.15 * Hp, top + 0.34 * Hp)
     hand_r = (el_r[0] - 0.14 * Hp * math.sin(ang) * 0.6, el_r[1] + 0.15 * Hp * math.cos(ang) - 0.02 * Hp)
     for a, b in ((sh_l, el_l), (sh_r, el_r)):
-        parts.append(("shirt", _capsule(X, Y, a, b, 0.036 * Hp)))
-    parts.append(("skin", _capsule(X, Y, el_l, hand_l, 0.03 * Hp)))
-    parts.append(("skin", _capsule(X, Y, el_r, hand_r, 0.03 * Hp)))
-    parts.append(("skin", _capsule(X, Y, (cx, top + 0.11 * Hp), (cx, top + 0.16 * Hp), 0.024 * Hp)))
-    parts.append(("skin", _ellipse(X, Y, head_c, 0.05 * Hp, 0.066 * Hp)))
-    hair = _ellipse(X, Y, (head_c[0], head_c[1] - 0.018 * Hp), 0.053 * Hp, 0.052 * Hp) * (Y < head_c[1] - 0.012 * Hp)
-    parts.append(("hair", hair))
+        parts.append(("shirt", capsule(a, b, 0.036 * Hp)))
+    parts.append(("skin", capsule(el_l, hand_l, 0.03 * Hp)))
+    parts.append(("skin", capsule(el_r, hand_r, 0.03 * Hp)))
+    parts.append(("skin", capsule((cx, top + 0.11 * Hp), (cx, top + 0.16 * Hp), 0.024 * Hp)))
+    parts.append(("skin", ellipse(head_c, 0.05 * Hp, 0.066 * Hp)))
+    at, hair = ellipse((head_c[0], head_c[1] - 0.018 * Hp), 0.053 * Hp, 0.052 * Hp)
+    parts.append(("hair", (at, hair * (Y[at] < head_c[1] - 0.012 * Hp))))
     region = rgb[y0:y1, x0:x1]
     a_reg = alpha[y0:y1, x0:x1]
-    for name, cov in parts:
+    for name, (at, cov) in parts:
         c = np.array(COLORS[name], np.float32)
-        region[:] = region * (1 - cov[..., None]) + c * cov[..., None]
-        np.maximum(a_reg, cov, out=a_reg)
+        region[at] = region[at] * (1 - cov[..., None]) + c * cov[..., None]
+        a_reg[at] = np.maximum(a_reg[at], cov)
     return np.clip(rgb + 0.5, 0, 255).astype(np.uint8), np.clip(alpha * 255 + 0.5, 0, 255).astype(np.uint8)
 
 
@@ -171,6 +200,7 @@ def _encoder(path: Path, pix_in: str, pix_out: str, extra_in: list[str] | None =
               "-color_trc", "bt709"] if pix_in == "rgb24" else [])
     cmd = [ffmpeg_path(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pix_in, "-s", f"{W}x{H}", "-r", str(FPS),
            "-i", "-", *(extra_in or []), *color, "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+           "-threads", str(ENCODER_THREADS), "-rc-lookahead", "10",
            "-profile:v", profile, "-pix_fmt", pix_out]
     if extra_in:
         cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
@@ -188,6 +218,81 @@ def real_audio(path: Path, src: Path, seconds: float) -> Path:
     return path
 
 
+def _videos(folder: Path, fig: dict, total: float, bursts: list, audio: Path | None) -> None:
+    """Draws and encodes the three VIDEOS in `folder`."""
+    (folder / "matte").mkdir(parents=True, exist_ok=True)
+    wav = real_audio(folder / "voz.wav", Path(audio), total) if audio else speech_audio(folder / "voz.wav", total, bursts)
+    encoders = [_encoder(folder / "raw.mp4", "rgb24", "yuv420p", ["-i", str(wav)], profile="high", crf=16),
+                _encoder(folder / "matte" / "fgr.mp4", "rgb24", "yuv444p"),
+                _encoder(folder / "matte" / "pha.mp4", "gray", "gray")]
+    try:
+        for i in range(int(round(total * FPS))):
+            rgb, a = figure_frame(i / FPS, fig, bursts)
+            for e, data in zip(encoders, (rgb, rgb, a)):
+                e.stdin.write(data.tobytes())
+    finally:
+        for e in encoders:
+            e.stdin.close()
+            e.wait()
+    if any(e.returncode for e in encoders):
+        raise RuntimeError("FFmpeg falhou ao gravar a gravação sintética")
+    wav.unlink()
+
+
+def _sha256(path: Path) -> str:
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _cache_key(fig: dict, total: float, bursts: list, audio: Path | None) -> str:
+    """What decides the pixels and the sound, this module included: a change in the drawing draws again."""
+    source = Path(__file__).read_text(encoding="utf-8")
+    material = {"figure": fig, "seconds": round(total, 6), "bursts": bursts, "audio": _sha256(Path(audio)) if audio else None,
+                "module": hashlib.sha256(source.encode("utf-8")).hexdigest()}
+    return hashlib.sha256(json.dumps(material, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _from_cache(entry: Path, out: Path) -> bool:
+    """Copies a whole entry to `out`; False when it is missing or one of its files is not what was kept."""
+    try:
+        kept = json.loads((entry / "entry.json").read_text(encoding="utf-8"))["sha256"]
+        for name in VIDEOS:
+            shutil.copyfile(entry / name, out / name)
+            if _sha256(out / name) != kept[name]:
+                return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def _videos_cached(out: Path, *what) -> None:
+    """The VIDEOS of `_videos(folder, *what)` in `out`: copied from the cache, else made there in a turn of the
+    machine and kept. The entry appears in one rename, so a run that stops leaves none, and of two runs that
+    draw the same recording the first one stays."""
+    entry = cache_root() / "synthetic" / _cache_key(*what)
+    (out / "matte").mkdir(parents=True, exist_ok=True)
+    if _from_cache(entry, out):
+        return
+    with queue.short_turn("scene3d: gravação sintética", QUEUE_KIND, declare=DECLARE, stage="synthetic"):
+        if _from_cache(entry, out):          # another run made it while this one waited
+            return
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        tmp = entry.with_name(f".{entry.name[:12]}-{uuid.uuid4().hex[:8]}")
+        try:
+            _videos(tmp, *what)
+            (tmp / "entry.json").write_text(json.dumps({"sha256": {n: _sha256(tmp / n) for n in VIDEOS}}, indent=1),
+                                            encoding="utf-8")
+            for name in VIDEOS:
+                shutil.copyfile(tmp / name, out / name)
+            shutil.rmtree(entry, ignore_errors=True)         # only a damaged entry is still there
+            try:
+                os.replace(tmp, entry)
+            except OSError:                  # another run put the same content there first
+                pass
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 def make_recording(out: Path, camera: dict, mark, height: float, take_seconds: float, text: str, *,
                    audio: Path | None = None, words: list | None = None) -> dict:
     """Writes raw.mp4, matte/ and whisper.json in `out`; returns the summary (also synthetic.json).
@@ -197,7 +302,6 @@ def make_recording(out: Path, camera: dict, mark, height: float, take_seconds: f
     carries that voice and the figure gestures on those words; whisper.json then holds those words
     unchanged. Without them, the voice is synthetic and the words evenly spaced over `text`."""
     out = Path(out)
-    (out / "matte").mkdir(parents=True, exist_ok=True)
     fig = placement.figure(camera, mark, height)
     total = PRE_ROLL + take_seconds + POST_ROLL
     frames = int(round(total * FPS))
@@ -208,25 +312,8 @@ def make_recording(out: Path, camera: dict, mark, height: float, take_seconds: f
         tokens = text_words(text)
         times = word_times(tokens, take_seconds)
     bursts = [(a + PRE_ROLL, b + PRE_ROLL) for a, b in times]
-    wav = real_audio(out / "voz.wav", Path(audio), total) if audio else speech_audio(out / "voz.wav", total, bursts)
     raw = out / "raw.mp4"
-    enc_raw = _encoder(raw, "rgb24", "yuv420p", ["-i", str(wav)], profile="high", crf=16)
-    enc_fgr = _encoder(out / "matte" / "fgr.mp4", "rgb24", "yuv444p")
-    enc_pha = _encoder(out / "matte" / "pha.mp4", "gray", "gray")
-    try:
-        for i in range(frames):
-            rgb, a = figure_frame(i / FPS, fig, bursts)
-            b = rgb.tobytes()
-            enc_raw.stdin.write(b)
-            enc_fgr.stdin.write(b)
-            enc_pha.stdin.write(a.tobytes())
-    finally:
-        for e in (enc_raw, enc_fgr, enc_pha):
-            e.stdin.close()
-            e.wait()
-    if any(e.returncode for e in (enc_raw, enc_fgr, enc_pha)):
-        raise RuntimeError("FFmpeg falhou ao gravar a gravação sintética")
-    wav.unlink()
+    _videos_cached(out, fig, total, bursts, audio)
     from . import adlink
     sid = adlink.media_cache().source_id(raw)
     info = {"schema": "clipforge.vertical-ad-matte", "version": 1, "source": str(raw.resolve()), "sourceId": sid,

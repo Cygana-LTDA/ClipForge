@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import use_real_queue
+from .conftest import same_builder, use_real_queue
 
 pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1",
                                 reason="E2E da Skill: defina CLIPFORGE_SCENE3D_E2E=1")
@@ -42,6 +42,11 @@ def _py(*args, env=None) -> subprocess.CompletedProcess:
 
 
 def test_a_piece_made_by_the_skill_reaches_the_ad(real_machine, monkeypatch):
+    with same_builder():
+        _piece_to_the_ad(monkeypatch)
+
+
+def _piece_to_the_ad(monkeypatch):
     from scene3d.person import pilot
     from scene3d.validate.edit import synthetic_words
     # CLIPFORGE_SCENE3D_F5_OUT: another folder, so two agents never run this test over the same outputs

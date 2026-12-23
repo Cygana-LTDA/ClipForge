@@ -225,4 +225,5 @@ Valem para quem mexe no código de `scene3d/`, não para a autoria de uma peça.
   }
   ```
 
-  Um arquivo por vez: cada rodada segura a máquina inteira. O piloto e a Skill passam de 15 min cada.
+  «O construtor mudou durante o teste» na falha do `test_e2e_skill`: outra pessoa mexeu em `scene3d/builder`
+  no meio; rode de novo com ele parado. Um arquivo por vez: cada rodada segura a máquina inteira. O piloto e a Skill passam de 15 min cada.
