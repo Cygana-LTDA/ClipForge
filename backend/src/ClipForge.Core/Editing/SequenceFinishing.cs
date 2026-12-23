@@ -12,7 +12,8 @@ public sealed record FinishTransition(
     [property: JsonRequired] string Kind, [property: JsonRequired] int Frames, string Curve = "ease-in-out");
 public sealed record VideoFinish(string Fit = "fit", string Background = "blur",
     FinishCrop? Crop = null, double Blur = 0, FinishTransition? Transition = null,
-    IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
+    IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SourceFraming? Framing = null);
 public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
 public sealed record TrackMix(double Gain = 0, double Pan = 0, bool Muted = false);
 public sealed record FinishType(string Font = "sans", int Size = 64, bool Bold = true, string Color = "#FFFFFF",
@@ -71,7 +72,7 @@ public static partial class SequenceFinishing
         });
 
     public static void Validate(VideoFinish finish, long length, long offset = 0,
-        IReadOnlyDictionary<string, FinishKey[]>? inheritedKeys = null)
+        VideoFinish? inherited = null)
     {
         if (finish.Fit is not ("fit" or "fill") || finish.Background is not ("blur" or "black" or "transparent"))
             throw new ArgumentException("Escolha fit/fill e um fundo blur/black/transparent.");
@@ -91,8 +92,15 @@ public static partial class SequenceFinishing
             throw new ArgumentException("Transição inválida. Informe tipo, curva e 2 a 60 quadros dentro do trecho.");
         // A trimmed segment keeps the original interpolation knots and advances its clock.
         // Keep that extent editable without extending the original key grid.
-        var inheritedEnd = inheritedKeys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
-        Validate(finish.Keys, Video, Math.Max(length + offset, inheritedEnd));
+        var inheritedEnd = Math.Max(inherited?.Keys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0,
+            inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
+        var extent = Math.Max(length + offset, inheritedEnd);
+        Validate(finish.Keys, Video, extent);
+        if (finish.Framing is not { } framing) return;
+        // Two crops of the same picture would leave the window's size and limits ambiguous.
+        if (finish.Crop is { } edges && edges != new FinishCrop())
+            throw new ArgumentException("Use o recorte por bordas ou o enquadramento na fonte, não os dois.");
+        SequenceFraming.Validate(framing, extent);
     }
 
     public static void Validate(TextFinish finish, long length)
@@ -173,7 +181,7 @@ public static partial class SequenceFinishing
     private static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>
         new ReadOnlyDictionary<string, FinishParameter>(parameters);
 
-    private static void Range(double value, double min, double max, string name)
+    internal static void Range(double value, double min, double max, string name)
     {
         if (!double.IsFinite(value) || value < min || value > max)
             throw new ArgumentException(FormattableString.Invariant($"{name}: use um valor entre {min} e {max}."));

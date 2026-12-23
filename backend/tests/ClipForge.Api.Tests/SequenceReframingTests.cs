@@ -174,6 +174,11 @@ public sealed partial class SequenceReviewTests
         var manual = SequenceReframing.Suggest(Guid.NewGuid(), animated, new(), [samples[0], samples[2]], 240, 160, false);
         Assert.Equal("manual-geometry", manual.Reason);
         Assert.Null(manual.Operation);
+        // A static proposal would replace the path someone drew over the source.
+        var framed = SequenceReframing.Suggest(Guid.NewGuid(), new(Fit: "fill", Framing: new([new(0, .3, .5)])), new(),
+            [samples[0], samples[2]], 240, 160, false);
+        Assert.Equal("manual-geometry", framed.Reason);
+        Assert.Null(framed.Operation);
     }
 
     [Fact]

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
+import SequenceFramingFields from './SequenceFramingFields'
 import type { FinishOperation } from './sequenceFinishForm'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
-  SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
+  Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
 
 const names: Record<string, string> = {
   x: 'Posição X', y: 'Posição Y', scaleX: 'Escala X', scaleY: 'Escala Y', anchorX: 'Âncora X', anchorY: 'Âncora Y',
@@ -18,8 +19,9 @@ const names: Record<string, string> = {
 const unitNames: Record<string, string> = { factor: 'fator', deg: '°', offset: 'offset', balance: '−1 a +1' }
 const options = (values: string[]) => values.map(value => <option key={value} value={value}>{names[value] ?? value}</option>)
 
-export default function SequenceFinishFields({ operation, capabilities, entry, document, length }: {
-  operation: FinishOperation['op']; capabilities: FinishCapabilities; entry?: AssemblyEntry; document: SequenceDocument; length: number
+export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length }: {
+  operation: FinishOperation['op']; capabilities: FinishCapabilities; entry?: AssemblyEntry; document: SequenceDocument
+  segment?: Segment; length: number
 }) {
   const [clear, setClear] = useState(false)
   const audioTracks = document.tracks.filter(track => track.kind === 'audio')
@@ -32,7 +34,8 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
   const changedClock = Boolean(inheritedKeys && (timed?.offset ||
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
   const videoKeyExtent = Math.max(length + (entry?.videoFinish?.offset ?? 0),
-    ...Object.values(entry?.videoFinish?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)))
+    ...Object.values(entry?.videoFinish?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
+    ...(entry?.videoFinish?.settings.framing?.points ?? []).map(point => point.frame + 1))
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -44,7 +47,7 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     {!clear && <div className="assembly-fields">
       {changedClock && operation !== 'finish-video' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
         Os novos quadros-chave começam no trecho atual.</p>}
-      {operation === 'finish-video' && <VideoFields capabilities={capabilities} initial={entry?.videoFinish?.settings}
+      {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={entry?.videoFinish?.settings}
         length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
       {operation === 'finish-audio' && <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={length} />}
       {operation === 'mix-track' && <MixFields key={trackId} initial={mix} capabilities={capabilities} />}
@@ -53,8 +56,8 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
   </>
 }
 
-function VideoFields({ capabilities, initial, length, offset, keyExtent }: {
-  capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number
+function VideoFields({ segment, projectId, capabilities, initial, length, offset, keyExtent }: {
+  segment: Segment; projectId: string; capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number
 }) {
   const [preset, setPreset] = useState('')
   const current = capabilities.videoPresets[preset] ?? initial
@@ -67,15 +70,17 @@ function VideoFields({ capabilities, initial, length, offset, keyExtent }: {
       <input type="hidden" name="preserveClock" value="true" />
       <p>O trecho começa no quadro {offset} do relógio da animação. As chaves fora do trecho conservam a interpolação das bordas.</p>
     </>}
-    <VideoParameters key={preset} settings={current} keys={current?.keys ?? {}}
+    <VideoParameters key={preset} segment={segment} projectId={projectId} offset={preserveClock ? offset : 0} settings={current} keys={current?.keys ?? {}}
       capabilities={capabilities} length={length} keyExtent={preserveClock ? keyExtent : length} preserveClock={preserveClock} />
   </>
 }
 
-function VideoParameters({ settings, keys, capabilities, length, keyExtent, preserveClock }: {
+function VideoParameters({ segment, projectId, offset, settings, keys, capabilities, length, keyExtent, preserveClock }: {
+  segment: Segment; projectId: string; offset: number
   settings?: VideoFinish; keys: FinishKeys; capabilities: FinishCapabilities; length: number; keyExtent: number; preserveClock: boolean
 }) {
   const [transition, setTransition] = useState(settings?.transition?.kind ?? '')
+  const [moving, setMoving] = useState(Boolean(settings?.framing))
   return <>
     <div className="assembly-pair">
       <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? 'fit'}>
@@ -86,10 +91,15 @@ function VideoParameters({ settings, keys, capabilities, length, keyExtent, pres
       </select></label>
     </div>
     <NumberField label="Desfoque da imagem (px)" name="blur" initial={settings?.blur ?? 0} min={0} max={16} />
-    <details className="finish-details"><summary>Recorte da fonte</summary>
-      <div className="assembly-pair">{([['left', 'Esquerda'], ['top', 'Topo'], ['right', 'Direita'], ['bottom', 'Base']] as const)
+    <details className="finish-details" open={moving}><summary>Recorte da fonte</summary>
+      <label>Tipo de recorte<select value={moving ? 'framing' : 'edges'} onChange={event => setMoving(event.target.value === 'framing')}>
+        <option value="edges">Fixo, por bordas</option><option value="framing">Enquadramento que se move na fonte</option>
+      </select></label>
+      {moving ? <SequenceFramingFields initial={settings?.framing} capabilities={capabilities.framing} segment={segment} projectId={projectId}
+        offset={offset} length={length} extent={keyExtent} curves={options(capabilities.curves)} />
+        : <div className="assembly-pair">{([['left', 'Esquerda'], ['top', 'Topo'], ['right', 'Direita'], ['bottom', 'Base']] as const)
         .map(([name, label]) => <NumberField key={name} label={`${label} (fração)`} name={name}
-          initial={settings?.crop?.[name] ?? 0} min={0} max={.9} />)}</div>
+          initial={settings?.crop?.[name] ?? 0} min={0} max={.9} />)}</div>}
     </details>
     <label>Transição de entrada<select name="transition" value={transition} disabled={length < 2}
       onChange={event => setTransition(event.target.value)}>

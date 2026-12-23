@@ -1,3 +1,6 @@
+import type { FramingCapabilities } from './SequenceFramingFields'
+import type { SourceFraming } from './sequenceFraming'
+
 export type TranscriptPin = { revisionId: string; contentHash: string }
 export type WordRange = { transcriptRevisionId: string; contentHash: string; startWordIndex: number; endWordIndex: number }
 export type RevisionInfo = {
@@ -28,7 +31,7 @@ export type VideoFinish = {
   fit?: string; background?: string; blur?: number
   crop?: { left: number; top: number; right: number; bottom: number }
   transition?: { kind: string; frames: number; curve: string }
-  keys?: FinishKeys
+  keys?: FinishKeys; framing?: SourceFraming
 }
 export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number
@@ -41,6 +44,7 @@ export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
   curves: string[]; transitions: string[]; fonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
+  framing: FramingCapabilities
 }
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
@@ -73,7 +77,7 @@ export type GraphicsOperation = {
 } | { op: 'delete-graphics'; id: string }
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
-  source: { fileName: string; sha256: string; streams: SourceStream[] }
+  source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "16:9 na tela inteira, do canto preso até o meio", "source": [1920, 1080],
+    "framing": {"points": [{"frame": 0, "x": 0, "y": 0.5, "curve": "linear"}, {"frame": 30, "x": 0.5, "y": 0.5, "curve": "hold"}, {"frame": 40, "x": 1, "y": 0.5, "curve": "linear"}], "size": 1, "aspect": 0.5625},
+    "windows": [
+      {"frame": 0, "left": 0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 1, "left": 21.866667, "top": 0.0, "width": 608, "height": 1080},
+      {"frame": 15, "left": 328.0, "top": 0.0, "width": 608, "height": 1080},
+      {"frame": 30, "left": 656.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 39, "left": 656.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 40, "left": 1312, "top": 0, "width": 608, "height": 1080},
+      {"frame": 90, "left": 1312, "top": 0, "width": 608, "height": 1080}
+    ]
+  },
+  {
+    "name": "janela menor com curvas nos dois eixos", "source": [1920, 1080],
+    "framing": {"points": [{"frame": 10, "x": 0.3, "y": 0.2, "curve": "ease-in"}, {"frame": 20, "x": 0.6, "y": 0.9, "curve": "ease-out"}, {"frame": 50, "x": 0.4, "y": 0.5, "curve": "ease-in-out"}, {"frame": 60, "x": 0.45, "y": 0.4, "curve": "linear"}], "size": 0.5, "aspect": 1.125},
+    "windows": [
+      {"frame": 0, "left": 272.0, "top": 0, "width": 608, "height": 540},
+      {"frame": 10, "left": 272.0, "top": 0, "width": 608, "height": 540},
+      {"frame": 15, "left": 344.0, "top": 67.5, "width": 608, "height": 540},
+      {"frame": 20, "left": 848.0, "top": 540.0, "width": 608, "height": 540},
+      {"frame": 35, "left": 512.0, "top": 303.75, "width": 608, "height": 540},
+      {"frame": 55, "left": 512.0, "top": 216.0, "width": 608, "height": 540},
+      {"frame": 60, "left": 560.0, "top": 162.0, "width": 608, "height": 540}
+    ]
+  },
+  {
+    "name": "fonte em pé, mais estreita que a janela", "source": [720, 1600],
+    "framing": {"points": [{"frame": 0, "x": 0.5, "y": 0, "curve": "linear"}, {"frame": 12, "x": 0.5, "y": 1, "curve": "linear"}], "size": 1, "aspect": 0.5625},
+    "windows": [
+      {"frame": 0, "left": 0, "top": 0, "width": 720, "height": 1280},
+      {"frame": 6, "left": 0.0, "top": 160.0, "width": 720, "height": 1280},
+      {"frame": 12, "left": 0, "top": 320, "width": 720, "height": 1280}
+    ]
+  }
+]

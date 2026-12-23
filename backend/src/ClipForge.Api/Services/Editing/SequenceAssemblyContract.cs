@@ -78,7 +78,9 @@ public static class SequenceAssemblyContract
         finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts,
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
-            SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets }
+            SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
+            framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
+                SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };
 
     public static AssemblyRequest Parse(JsonElement payload)

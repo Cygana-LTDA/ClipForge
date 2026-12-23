@@ -335,7 +335,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           {cues.map(cue => <option key={cue.id} value={cue.id}>{cue.text}</option>)}
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
-          entry={entry} document={document} length={length} />}
+          entry={entry} document={document} segment={selected} length={length} />}
         {op === 'zoom' && selected && zoom && (entry && !entry.video ? <p>Associe o trecho a uma faixa de vídeo para aplicar o zoom.</p> :
           <SequenceZoomFields segment={selected} capabilities={zoom} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
       </div>

@@ -187,7 +187,7 @@ public static class SequenceAssembler
                         if (finish.PreserveClock && (clock is null || finish.Settings is null))
                             throw Invalid("Preservar o relógio exige um acabamento de imagem existente e novos ajustes.");
                         Replace(segments, FinishVideo(visual, finish.Settings, clock?.Offset ?? 0,
-                            clock?.Settings.Keys));
+                            clock?.Settings));
                         break;
                     case ZoomSegment zoom:
                         var zoomed = Find(segments, zoom.SegmentId);
@@ -198,7 +198,7 @@ public static class SequenceAssembler
                         var zoomFrame = ResolveZoomAnchor(zoomed, zoom, transcript);
                         var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame);
                         Replace(segments, FinishVideo(zoomed, zoomFinish, zoomed.VideoFinish?.Offset ?? 0,
-                            zoomed.VideoFinish?.Settings.Keys));
+                            zoomed.VideoFinish?.Settings));
                         reportZoom?.Invoke(index, zoomed, frames);
                         break;
                     case SetAudioFinish finish:
@@ -378,11 +378,11 @@ public static class SequenceAssembler
     }
 
     private static AssemblySegment FinishVideo(AssemblySegment entry, VideoFinish? settings, long offset,
-        IReadOnlyDictionary<string, FinishKey[]>? inheritedKeys)
+        VideoFinish? inherited)
     {
         if (settings is null) return entry with { VideoFinish = null };
         if (entry.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
-        SequenceFinishing.Validate(settings, entry.Length, offset, inheritedKeys);
+        SequenceFinishing.Validate(settings, entry.Length, offset, inherited);
         return entry with { VideoFinish = new(settings, offset) };
     }
 

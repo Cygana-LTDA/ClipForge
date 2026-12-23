@@ -31,6 +31,8 @@ internal sealed partial record SequenceRenderPlan
             $"'max(2,floor(ih*{Num(1 - crop.Top - crop.Bottom)}/2)*2)':iw*{Num(crop.Left)}:ih*{Num(crop.Top)}";
         var fit = settings.Fit == "fill" ? "increase" : "decrease";
         var fill = settings.Fit == "fill" ? $",crop={Width}:{Height}" : "";
+        var placed = settings.Framing is { } framing ? Framed(framing, settings.Fit == "fill", time) + fill :
+            $"{cropped},scale={Width}:{Height}:force_original_aspect_ratio={fit}:force_divisible_by=2{fill}";
         var geometry = new[] { "x", "y", "anchorX", "anchorY", "rotation", "scaleX", "scaleY" }.Any(Set);
         // Changing the dimensions midstream makes FFmpeg's overlay framesync reuse geometry
         // from an earlier frame. An affine map keeps the surface size constant. Transparent
@@ -39,8 +41,7 @@ internal sealed partial record SequenceRenderPlan
             ? $",pad={Width + 4}:{Height + 4}:(ow-iw)/2:(oh-ih)/2:color=black@0," +
                 $"perspective=sense=destination:eval=frame:{Corners()},crop={Width}:{Height}:2:2"
             : "";
-        graph.Add($"[fg{i}]{cropped},scale={Width}:{Height}:force_original_aspect_ratio={fit}:force_divisible_by=2" +
-            $"{fill},format=yuva420p{transform},setsar=1[f{i}]");
+        graph.Add($"[fg{i}]{placed},format=yuva420p{transform},setsar=1[f{i}]");
         var alpha = Set("opacity") ? $"({opacity})*({Value("opacity", $"N+{finish.Offset + from}")})" : opacity;
         graph.Add($"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p{Alpha(alpha)}[layer{i}]");
 
@@ -60,6 +61,35 @@ internal sealed partial record SequenceRenderPlan
                         $"y{index}='H/2+({Value("y", clock)})+{x}*sin({angle})+{y}*cos({angle})'";
                 }));
         }
+    }
+
+    /// <summary>FFmpeg form of <see cref="SequenceFraming.Window"/>: only the position of the crop changes along the segment.</summary>
+    private static string Framed(SourceFraming framing, bool fill, string clock)
+    {
+        string Size(string largest) => $"'max(2,round({largest}*{Num(framing.Size)}))'";
+        // A flat sum, not nested ifs: every point adds one term and none adds depth to FFmpeg's expression stack.
+        string Travel(Func<FramingPoint, double> centre, string source, string window)
+        {
+            string Corner(FramingPoint point) => $"clip({source}*{Num(centre(point))}-{window}/2,0,{source}-{window})";
+            var points = framing.Points;
+            return Corner(points[0]) + string.Concat(points.Zip(points.Skip(1), (from, to) =>
+            {
+                var ratio = $"clip(({clock}-{from.Frame})/{to.Frame - from.Frame},0,1)";
+                return $"+({Corner(to)}-{Corner(from)})*({(from.Curve == "hold" ? $"gte({ratio},1)" : Curve(from.Curve, ratio))})";
+            }));
+        }
+
+        // The enlarged size is fixed here instead of derived from the rounded crop, which could fall one or two pixels
+        // short of the canvas and let the background show as a thin column.
+        var byWidth = fill ? framing.Aspect <= SequenceFraming.CanvasAspect : framing.Aspect >= SequenceFraming.CanvasAspect;
+        double Even(double value) => (fill ? Math.Ceiling(value / 2) : Math.Round(value / 2)) * 2;
+        double width = byWidth ? Width : Even(Height * framing.Aspect);
+        double height = byWidth ? Even(Width / framing.Aspect) : Height;
+        // With 4:2:0 the crop only moves in steps of two source pixels, visible as stutter in a slow pan. 4:4:4 keeps the
+        // luma untouched and lets it move one pixel at a time.
+        return $"format=yuv444p,crop={Size($"min(iw,ih*{Num(framing.Aspect)})")}:{Size($"min(ih,iw/{Num(framing.Aspect)})")}:" +
+            $"'{Travel(point => point.X, "iw", "ow")}':'{Travel(point => point.Y, "ih", "oh")}':exact=1," +
+            $"scale={Num(width)}:{Num(height)}:flags=lanczos";
     }
 
     private static string Mix(TimedFinish<AudioFinish>? finish, TrackMix? mixer)

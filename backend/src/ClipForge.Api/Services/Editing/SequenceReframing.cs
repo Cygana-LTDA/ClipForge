@@ -50,7 +50,7 @@ internal static class SequenceReframing
         var existing = finish ?? SequenceService.CutFraming(historical);
         var keys = existing.Keys;
         double Value(string key) => keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
-        if (keys is not null && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
+        if (existing.Framing is not null || keys is not null && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
             Math.Abs(Value("rotation")) > .00001 || Math.Abs(Value("anchorX") - .5) > .00001 ||
             Math.Abs(Value("anchorY") - .5) > .00001 ||
             keys?.GetValueOrDefault("opacity")?.Any(point => point.Value < .9) == true)
