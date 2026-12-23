@@ -51,6 +51,8 @@ chave aperta os três parafusos, a bateria é ligada, as pás giram e, 14 quadro
   ela cai e aponta a bateria na palavra dela (aponta de longe, sem encostar).
 - Com `person`, a etiqueta cai ao lado da mão, a manta e as peças descem para dar lugar à legenda (`x` 676, `y` 1400,
   `size` 46) e a câmera gira menos.
+- A v3 tem `area`: com `ad` a câmera fica mais longe, o notebook aparece inteiro na área livre do anúncio e a chave de fenda
+  não encosta na legenda. Exemplo: `animation/examples/repair-bench-ad-demo.json`.
 
 ## `scene.network-room` (AtomX)
 
@@ -150,7 +152,7 @@ entra pela porta, vai até o lugar dele, mostra um objeto cujas quatro partes fi
 |---|---|---|---|
 | `scene.team-room` | Lotus Squad | à mesa, a pasta do caso | `team-room-demo.json` |
 | `scene.support-room` | Pixel | à mesa, o HD de backup ligado ao notebook | `support-room-demo.json` |
-| `scene.server-room` v2 | AtomX | aos racks, o switch e o cabo do ponto | `server-room-demo.json` |
+| `scene.server-room` v3 | AtomX | aos racks, o switch e o cabo do ponto | `server-room-demo.json` |
 | `scene.lab-room` | Shiva Labs | à bancada, o notebook aberto e a peça que falta | `lab-room-demo.json` |
 | `scene.reception-room` v2 | IRISAC | ao balcão, a campainha e a agenda | `reception-room-demo.json` |
 
@@ -172,6 +174,7 @@ As props são as mesmas nas cinco:
 | `opposite` | Do outro lado da sala. |
 | `detail` | O objeto de perto, sem o personagem. |
 
+- `scene.server-room` v3: em `detail` as portas dos racks começam abaixo de um título de até y 474. Na v2 elas passam por trás dele.
 - As tomadas são livres: qualquer ordem, repetidas ou só uma. O exemplo mostra uma de cada para servir de prova.
 - O ritmo sai do caminho e do tempo até `arriveAt`: mais tempo até a chegada dá uma entrada mais calma (o padrão é 96
   quadros). Quem entra desliza pelo caminho, como a `pixel-person` na cadeira; não há passada de pernas.
@@ -266,12 +269,12 @@ O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248 (
 
 - Título `text.scene-title` v2 com `area: ad`, `top` 288 e `size` em torno de 74.
 - Legenda `text.caption` v4 logo abaixo dele, com `align: left`, sem `x`: as duas começam em x 120. Na mesa da Pixel, `y` 564 e
-  `size` 48; na bancada da Shiva Labs, título 64 e legenda em `y` 516 e `size` 44, acima da chave de fenda.
+  `size` 48; na bancada da Shiva Labs, título 64 e legenda em `y` 516 e `size` 44, com a v3 e `area: ad`.
 - O rosto precisa acabar acima de y 1248. Na mesa da Pixel, use a v4 com `area: ad` ou a v3 com
   `cameraTo: screen`.
 - Pernas e mesa ficam fora, e na v3 da mesa da Pixel também parte do notebook: nada que a peça precise dizer pode estar só ali.
 - Teste com `assertInAdArea` e `facesInAd` (`animation/tests/helpers/person-caption.ts`). Exemplos:
-  `animation/examples/support-desk-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.
+  `animation/examples/support-desk-ad-demo.json` e `animation/examples/repair-bench-ad-demo.json`.
 
 **Regras**
 

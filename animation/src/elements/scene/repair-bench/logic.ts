@@ -37,6 +37,16 @@ const TURNED: Record<(typeof BENCH_VIEWS)[number], Pick<Camera, 'distance' | 'pi
   close: { distance: 2090, pitch: 47, yaw: -24 },
 };
 export const VIEWS_WITH_PERSON = Object.fromEntries(BENCH_VIEWS.map((view) => [view, { ...SEEN_AT, ...TURNED[view] }])) as unknown as typeof VIEWS;
+/** In an ad the camera is farther: the notebook is whole inside AD_FREE_AREA, with the screwdriver below title and caption. */
+const SEEN_IN_AD = { screen: { x: 446, y: 880 }, focal: 1700, target: { x: 0, y: 0 } } as const;
+export const VIEWS_AD: typeof VIEWS = {
+  wide: { ...SEEN_IN_AD, distance: 2700, pitch: 48, yaw: -25 },
+  low: { ...SEEN_IN_AD, distance: 2680, pitch: 51, yaw: -27 },
+  top: { ...SEEN_IN_AD, distance: 2680, pitch: 45, yaw: -22 },
+  close: { ...SEEN_IN_AD, distance: 2660, pitch: 47, yaw: -24 },
+};
+/** Seen from farther, the bench would end inside the frame. */
+export const TABLE_AD = { ...TABLE, box: { x: -1640, y: -640, w: 3000, d: 3000 } } as const;
 /** Feet and height of a character on the bench: before the left corner of the notebook, with the caption beside its waist. */
 export const PERSON = { x: -590, y: 750, height: 760, room: 520 } as const;
 /** Where the tag falls: on the right of the notebook, or by the hand of the person. */

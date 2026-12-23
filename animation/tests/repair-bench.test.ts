@@ -10,7 +10,7 @@ import { eyeOver, well, withShadows } from '../src/elements/scene/perspective/re
 import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 import { drawingOrder, place, slab, type Solid, type Tones } from '../src/elements/scene/perspective/solid.ts';
 import { BASE, COOLER, TAG } from '../src/elements/scene/objects/repair.ts';
-import { benchCamera, benchSolids, NOTEBOOK, PERSON, personReach, SEAT, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/repair-bench/logic.ts';
+import { benchCamera, benchSolids, NOTEBOOK, PERSON, personReach, SEAT, TABLE, TABLE_AD, VIEWS, VIEWS_AD, VIEWS_WITH_PERSON } from '../src/elements/scene/repair-bench/logic.ts';
 import { BENCH_VIEWS } from '../src/elements/scene/repair-bench/manifest.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { assertHandOffCaption, assertInAdArea, assertThingsOffCaption, bodiesOffCaption, captioned, facesInAd, thingsOfSolids } from './helpers/person-caption.ts';
@@ -165,7 +165,7 @@ test('bench with a person: nothing on the bench is under the caption beside its 
   // While the label flies to its place it passes by the caption.
   const still = (frame: number) => solidsAt(frame, camera(frame), CUES, true).filter(({ id, z }) => id !== 'etiqueta' || z! <= 0);
   assertThingsOffCaption(captioned('repair-bench-person-demo', 'repair-bench'), camera, (frame) => thingsOfSolids(still(frame)));
-  // In the ad the tip of the handle of the screwdriver comes to the lower edge of the caption for some frames.
+  // In the ad the tip of the handle of the screwdriver comes to the lower edge of the caption for some frames; v3 with `area: ad` does not have it.
   assertThingsOffCaption(captioned('repair-bench-person-ad-demo', 'repair-bench'), camera, (frame) => thingsOfSolids(still(frame).filter(({ id }) => id !== 'chave')));
 });
 
@@ -188,6 +188,23 @@ test('bench with a person, in an ad: title, caption, face and cooler are where n
   for (const who of CLIENTS) assertHandOffCaption(example, at, who);
   assertInAdArea(example, at, cooler);
   assert.deepEqual(facesInAd(example, at), CLIENTS);
+});
+
+test('bench v3 in an ad: the notebook is whole in the free area, and nothing, not even the screwdriver, is under the caption', () => {
+  const example = captioned('repair-bench-ad-demo', 'repair-bench');
+  const camera = (frame: number) => benchCamera(VIEWS_AD.low, VIEWS_AD.top, frame, FRAMES);
+  const at = (frame: number) => ({ camera: camera(frame), person: { ...person, reach: personReach(frame, CUES) } });
+  assertThingsOffCaption(example, camera, (frame) => thingsOfSolids(solidsAt(frame, camera(frame), CUES, true)));
+  for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS);
+  assertInAdArea(example, at, (frame) => thingsOfSolids(solidsAt(frame, camera(frame), CUES, true).filter(({ id, z }) => id === 'base' || (id === 'etiqueta' && z! <= 0))).flatMap(({ pieces }) => pieces.flat()));
+  assert.deepEqual(facesInAd(example, at), CLIENTS);
+  // The edge of the bench goes past the frame on the right and below, as in a post.
+  const { box: table } = TABLE_AD;
+  for (const view of BENCH_VIEWS) {
+    assert.ok(project(VIEWS_AD[view], [table.x + table.w, table.y + table.d, 0]).y > 1920, view);
+    assert.ok(project(VIEWS_AD[view], [table.x + table.w, table.y + table.d / 2, 0]).x > 1080, view);
+  }
 });
 
 test('bench with a person: the hand never jumps and does one thing at a time', () => {

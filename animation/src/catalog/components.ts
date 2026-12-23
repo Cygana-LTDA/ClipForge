@@ -163,14 +163,14 @@ import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts'
 import { AcronymReveal } from '../elements/text/acronym-reveal/AcronymReveal.tsx';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
-import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-bench/manifest.ts';
+import { repairBenchEntry, repairBenchEntryV2, repairBenchEntryV3 } from '../elements/scene/repair-bench/manifest.ts';
 import { RepairBench } from '../elements/scene/repair-bench/RepairBench.tsx';
 import { lightStudioEntry, lightStudioEntryV2, lightStudioEntryV3 } from '../elements/scene/light-studio/manifest.ts';
 import { LightStudio, LightStudioV3 } from '../elements/scene/light-studio/LightStudio.tsx';
 import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { MeetingTable } from '../elements/scene/meeting-table/MeetingTable.tsx';
-import { labRoomEntry, receptionRoomEntry, receptionRoomEntryV2, serverRoomEntry, serverRoomEntryV2, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
-import { LabRoom, ReceptionRoom, ReceptionRoomV2, ServerRoom, ServerRoomV2, SupportRoom, TeamRoom } from '../elements/scene/rooms/scenes.ts';
+import { labRoomEntry, receptionRoomEntry, receptionRoomEntryV2, serverRoomEntry, serverRoomEntryV2, serverRoomEntryV3, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
+import { LabRoom, ReceptionRoom, ReceptionRoomV2, ServerRoom, ServerRoomV2, ServerRoomV3, SupportRoom, TeamRoom } from '../elements/scene/rooms/scenes.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3, supportDeskEntryV4 } from '../elements/scene/support-desk/manifest.ts';
@@ -303,6 +303,7 @@ export const components: ComponentRegistry = {
     [titlePopEntry, TitlePop],
     [repairBenchEntry, RepairBench],
     [repairBenchEntryV2, RepairBench],
+    [repairBenchEntryV3, RepairBench],
     [lightStudioEntry, LightStudio],
     [lightStudioEntryV2, LightStudio],
     [lightStudioEntryV3, LightStudioV3],
@@ -312,6 +313,7 @@ export const components: ComponentRegistry = {
     [supportRoomEntry, SupportRoom],
     [serverRoomEntry, ServerRoom],
     [serverRoomEntryV2, ServerRoomV2],
+    [serverRoomEntryV3, ServerRoomV3],
     [labRoomEntry, LabRoom],
     [receptionRoomEntry, ReceptionRoom],
     [receptionRoomEntryV2, ReceptionRoomV2],

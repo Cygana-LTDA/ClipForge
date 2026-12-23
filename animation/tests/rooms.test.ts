@@ -11,9 +11,10 @@ import { shivaLabs } from '../src/brand/shiva-labs.ts';
 import { bodyOrder, box, facing, join, swung } from '../src/elements/scene/perspective/body.ts';
 import { eye, project } from '../src/elements/scene/perspective/camera.ts';
 import { bodyAt } from '../src/elements/scene/perspective/walk.ts';
+import { RACK } from '../src/elements/scene/objects/devices.ts';
 import { labRoom } from '../src/elements/scene/rooms/lab.ts';
 import { receptionRoomV2 as receptionRoom } from '../src/elements/scene/rooms/reception.ts';
-import { serverRoomV2 as serverRoom } from '../src/elements/scene/rooms/servers.ts';
+import { serverRoomV2 as serverRoom, serverRoomV3 } from '../src/elements/scene/rooms/servers.ts';
 import { supportRoom } from '../src/elements/scene/rooms/support.ts';
 import { teamRoom } from '../src/elements/scene/rooms/team.ts';
 import { reachOf, shotAt, wayOf, widthAt, type RoomCues } from '../src/elements/scene/rooms/visit.ts';
@@ -73,3 +74,14 @@ for (const { name, visit, cues, frames, drawn } of rooms) {
     assert.deepEqual([cues.arrive, cues.show, cues.show + 34].map((frame) => reachOf(visit, cues, frame).amount), [0, 1, 0]);
   });
 }
+
+test('server room v3: in the detail the ports of the racks begin below the title and the switch ends above the caption', () => {
+  // The title of the example ends at 474 and its caption begins at 1500.
+  const { shots, subject, size } = serverRoomV3.visit;
+  for (const camera of shots.detail) {
+    const [, face, chest] = subject;
+    const corners = [250 - RACK.w / 2, 250 + RACK.w / 2].map((x) => ({ first: project(camera, [x, face, size.floor + RACK.h - RACK.first]).y, name: project(camera, [x, face, chest - RACK.unit]).y }));
+    for (const { first, name } of corners) assert.ok(first > 490 && name < 1480, `${first.toFixed(0)} ${name.toFixed(0)}`);
+  }
+  assert.deepEqual({ ...shots, detail: 0 }, { ...serverRoom.visit.shots, detail: 0 });
+});

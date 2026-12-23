@@ -1,0 +1,71 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "shiva-labs",
+  "destination": "ad",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000011",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000011",
+      "transcriptContentHash": "a3dbc4afef9b9528a95699f26cd1b9208591bae7b07be32668671eced6e32164"
+    }
+  },
+  "scenes": [
+    {
+      "id": "7d20c4a1-5e36-4b7a-9c30-000000000001",
+      "name": "Bancada de reparo com personagem (anúncio)",
+      "kind": "layers",
+      "timing": {"durationFrames": 255},
+      "layers": [
+        {
+          "id": "7d20c4a1-5e36-4b7a-9c30-000000000002",
+          "element": {"id": "texture.brand-ground", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 0,
+          "props": {"surface": "light", "pattern": "none"}
+        },
+        {
+          "id": "7d20c4a1-5e36-4b7a-9c30-000000000003",
+          "element": {"id": "character.client", "version": 1},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 1,
+          "props": {
+            "who": "pixel-person",
+            "mood": "worried",
+            "lines": [{"fromWord": 18, "toWord": 18}],
+            "moods": [{"atWord": 4, "mood": "listening"}, {"atWord": 20, "mood": "relieved"}]
+          }
+        },
+        {
+          "id": "7d20c4a1-5e36-4b7a-9c30-000000000004",
+          "element": {"id": "scene.repair-bench", "version": 3},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 2,
+          "props": {"area": "ad", "person": "7d20c4a1-5e36-4b7a-9c30-000000000003", "nameAtWord": 4, "seatAtWord": 6, "screwAtWord": 12, "plugAtWord": 15, "spinAtWord": 18}
+        },
+        {
+          "id": "7d20c4a1-5e36-4b7a-9c30-000000000005",
+          "element": {"id": "text.scene-title", "version": 2},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 3,
+          "props": {"text": "Você sabe o nome [[dessa peça?]]", "size": 64, "area": "ad", "top": 288}
+        },
+        {
+          "id": "7d20c4a1-5e36-4b7a-9c30-000000000006",
+          "element": {"id": "text.caption", "version": 5},
+          "startFrame": 0,
+          "endFrame": 255,
+          "z": 4,
+          "props": {"mode": "pill", "tone": "solution", "y": 516, "size": 44, "align": "left"}
+        }
+      ]
+    }
+  ]
+}

@@ -116,3 +116,13 @@ export const serverRoomV2: Room = {
     return { places, bodies: now.shot === 'door' ? bodies.map((body) => plain(body)) : bodies };
   },
 };
+
+/** Version 3: `detail` is seen from a little farther and lower on the frame, so the top of the racks is below the title. */
+const SHOTS_V3: Shots = {
+  ...SHOTS_V2,
+  detail: [
+    { ...SHOTS.detail[0], screen: { x: 540, y: 1130 }, distance: 1140 },
+    { ...SHOTS.detail[1], screen: { x: 540, y: 1130 }, distance: 1070 },
+  ],
+};
+export const serverRoomV3: Room = { ...serverRoomV2, visit: { ...serverRoomV2.visit, shots: SHOTS_V3 } };

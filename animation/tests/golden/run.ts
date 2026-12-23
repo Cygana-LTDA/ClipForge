@@ -29,6 +29,7 @@
 //   repair-bench   examples/repair-bench-demo.json (the repair bench in perspective, with a synthetic narration)
 //   support-desk-person-ad examples/support-desk-person-ad-demo.json (the same desk in an ad: title and caption lined up in the free area)
 //   repair-bench-person examples/repair-bench-person-demo.json (a client on the bench: its place, shadow and hand)
+//   repair-bench-ad examples/repair-bench-ad-demo.json (scene.repair-bench v3 in an ad: the camera farther, nothing under the caption)
 //   light-studio   examples/light-studio-demo.json (the light studio in perspective, with a synthetic narration)
 //   light-studio-person  examples/light-studio-person-demo.json (the same studio with a character who takes the note)
 //   meeting-table  examples/meeting-table-demo.json (the meeting table in perspective, with a synthetic narration)
@@ -50,6 +51,7 @@
 //   light-studio-v3 examples/light-studio-person-demo.json with the scene in v3 (the pad of notes inside the strict margin)
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
 //   english-speech examples/english-speech-demo.json (character.client v3: one opening of the mouth in «fine» or «note»)
+//   server-room-v3 examples/server-room-demo.json with the scene in v3 (the racks begin below the title in the shot detail)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -147,6 +149,7 @@ const SUITES: Record<string, Suite> = {
   'repair-bench': { frames: [0, 4, 9, 25, 28, 61, 64, 68, 104, 108, 113, 118, 146, 157, 199, 215, 230, 246, 254], hashes: 'repair-bench.hashes.json', doc: 'repair-bench-demo.json' },
   'support-desk-person-ad': { frames: [0, 20, 112, 150, 205, 261], hashes: 'support-desk-person-ad.hashes.json', doc: 'support-desk-person-ad-demo.json' },
   'repair-bench-person': { frames: [0, 25, 34, 48, 62, 110, 159, 168, 180, 205, 240, 254], hashes: 'repair-bench-person.hashes.json', doc: 'repair-bench-person-demo.json' },
+  'repair-bench-ad': { frames: [0, 60, 96, 112, 180, 254], hashes: 'repair-bench-ad.hashes.json', doc: 'repair-bench-ad-demo.json' },
   'light-studio': { frames: [0, 20, 36, 48, 60, 70, 79, 83, 88, 100, 108, 111, 120, 146, 149, 155, 172, 206, 226, 230, 260], hashes: 'light-studio.hashes.json', doc: 'light-studio-demo.json' },
   'light-studio-person': { frames: [0, 20, 58, 84, 112, 152, 176, 205, 216, 227, 233, 255], hashes: 'light-studio-person.hashes.json', doc: 'light-studio-person-demo.json' },
   'meeting-table': { frames: [0, 5, 9, 26, 34, 48, 58, 76, 82, 106, 118, 123, 150, 156, 160, 172, 204, 212, 221, 263], hashes: 'meeting-table.hashes.json', doc: 'meeting-table-demo.json' },
@@ -175,6 +178,7 @@ const SUITES: Record<string, Suite> = {
   'support-desk-ad': { frames: [0, 20, 112, 150, 261], hashes: 'support-desk-ad.hashes.json', doc: 'support-desk-ad-demo.json' },
   'light-studio-v3': { frames: [112, 205, 216, 227], hashes: 'light-studio-v3.hashes.json', doc: 'light-studio-person-demo.json', elementVersion: { id: 'scene.light-studio', version: 3 } },
   'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
+  'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

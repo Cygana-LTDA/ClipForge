@@ -1,5 +1,9 @@
 # Changelog
 
+- **0.44.0 (2026-12-23, bancada em anúncio e racks abaixo do título).** Versões novas; as antigas desenham o mesmo.
+  - `scene.repair-bench` v3: `area: ad` afasta a câmera e tira a chave de fenda de baixo da legenda. Exemplo: `animation/examples/repair-bench-ad-demo.json`.
+  - `scene.server-room` v3: em `detail` as portas dos racks começam abaixo do título (`references/elements-perspective.md`).
+
 - **0.43.0 (2026-12-23, só personagem em pixel art).** O usuário mandou apagar os personagens do motor que não são pixel art. Fica a `pixel-person`, com o mesmo desenho.
   - Saem `character.team`, `character.eye` e, de `character.client`, `gecko`, `pen-sketch`, `armadillo`, `multimeter`, `fuzzy`, `anteater` e `penguin`, com o aviso `lint.credit.required` e a opção `--clients` de `sheet`. Documento que cite um deles é recusado com uma mensagem que diz o que usar (`references/elements-characters.md`).
   - As salas fechadas e o `scene.light-studio` recebem `character.client`. No balcão da `scene.reception-room`, quem entra dá a volta por trás.

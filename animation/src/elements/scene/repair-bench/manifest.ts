@@ -58,8 +58,23 @@ export const repairBenchEntryV2 = defineEntry({
   },
 });
 
+/**
+ * `scene.repair-bench` v3: v2 with `area`: in an ad the camera is farther, the notebook is whole inside AD_FREE_AREA and the
+ * screwdriver stays below the caption. In a post it draws the same pixels as v2.
+ */
+export const repairBenchEntryV3 = defineEntry({
+  ...repairBenchEntryV2,
+  version: 3,
+  props: {
+    ...repairBenchEntryV2.props,
+    area: { type: 'enum', required: false, default: 'post', values: ['post', 'ad'], label: 'Uso', description: 'ad: notebook, etiqueta e rosto dentro da área que nenhum aplicativo cobre em anúncio (x 120 a 780, y 288 a 1248).' },
+  },
+});
+
 export interface RepairBenchPropsV2 extends RepairBenchProps {
   person?: string;
+  /** From v3 on. */
+  area?: 'post' | 'ad';
 }
 
 export interface RepairBenchProps {
