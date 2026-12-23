@@ -326,6 +326,7 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
     (["skills/clipforge-vertical-ad/brands/pixel/brand.json"], {"scripts": [], "library": [], "vertical-ad": []}),
+    (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
     (["README.md"], {}),
 ])

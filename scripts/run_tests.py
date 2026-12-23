@@ -111,6 +111,7 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "worker": (Step("pytest", "worker/tests"),),
     "animation-composer": (Step("pytest", "skills/clipforge-animation-composer/tests"),),
     "motion-composer": (Step("pytest", "skills/clipforge-motion-composer/tests"),),
+    "clip-producer": (Step("pytest", "skills/clipforge-clip-producer/tests"),),
     "animation-benchmarks": (Step("pytest", "skills/clipforge-animation-benchmarks/tests/voice"),
                              Step("node", "skills/clipforge-animation-benchmarks/tests/render/helpers.test.mjs")),
     "core": (Step("dotnet", "backend/tests/ClipForge.Core.Tests/ClipForge.Core.Tests.csproj"),),
@@ -206,6 +207,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
+    (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
     (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
     # contracts shared by Python and C#: both sides, even in the quick level
