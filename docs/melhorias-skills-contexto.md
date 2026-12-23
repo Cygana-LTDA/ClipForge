@@ -56,7 +56,6 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S17 | Não há `.gitattributes` na raiz: o fim de linha muda conforme a ferramenta e suja o diff. | Criar o arquivo sem renormalizar o repositório inteiro de uma vez. | `.gitattributes` | uma hora sem outras frentes |
 
 ### A conferir com trabalho real
 

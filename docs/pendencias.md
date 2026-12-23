@@ -236,10 +236,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
-### Vários agentes na mesma pasta
-
-12. O fim de linha muda conforme a ferramenta e suja as diferenças. (SKI S17)
-
 ### Ver e comparar o resultado
 
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
