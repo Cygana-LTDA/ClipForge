@@ -70,7 +70,8 @@ Vale para qualquer agente, em qualquer Skill.
   recursiva a segue até a checkout principal.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: um pedido por vez na máquina,
   abaixo do normal e com teto de RAM (`--list`, `--status`). Ao terminar uma mudança,
-  `--changed <caminhos seus>` roda as suítes do que você mexeu, sem os testes de render (a marca
+  `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
+  importa), sem os testes de render (a marca
   `render` vai no arquivo que usa FFmpeg, navegador ou Blender e leva mais de 10 s sozinho);
   `--full` é de quem coordena. Pytest ou `dotnet test` chamados direto ficam fora da fila.
   Cada execução também toma a vaga `test-suite` do agendador, com os picos medidos da suíte: uma

@@ -50,6 +50,11 @@ Base: a orientação da Anthropic para Skills
     Skill de marco encerrado que nada usa vai para `skills/_arquivadas/`, fora do
     verificador.
 
+13. ✔ **Script de Skill serve só a ela.** O que a API, um módulo ou outra Skill importa ou roda
+    mora num módulo na raiz (`scheduler/`, `verticalad/`, `scene3d/`…), e a Skill aponta para
+    ele. O verificador recusa código de fora que use `skills/<skill>/scripts`; comentário que só
+    diz de onde algo veio passa.
+
 ## Exceções
 
 Uma Skill que precise passar de um limite por um motivo real entra em `EXCEPTIONS`, no

@@ -151,6 +151,24 @@ SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler"]
 SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py"]
 SCHEDULER_USERS_AD = ["test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
+# The vertical ad by subject (verticalad/scripts/<subject>, verticalad/tests/<subject>): what a change there runs, the
+# subject itself and every one whose scripts or tests import it. None = the whole suite: everything builds on `comum`,
+# and build.py (`montagem`) is imported by all the others. scripts/tests/test_ad_subjects.py reads the imports and
+# fails when one of them is not here. One step only: a subject two imports away is left to --full.
+AD_SUBJECTS: dict[str, list[str] | None] = {
+    "comum": None,
+    "montagem": None,
+    "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
+    "trilha": ["trilha", "montagem"],
+    "recorte": ["recorte", "legenda", "material", "montagem"],
+    "material": ["material", "comum", "legenda", "revisao"],
+    "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
+}
+# The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
+AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
+                    "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
+AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
@@ -169,7 +187,16 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
     # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
     (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
-    (r"(verticalad|skills/clipforge-vertical-ad)/(?!.*\.md$)", {"vertical-ad": None}),       # the Skill holds the brand kits
+    # the renderer, the template, the fixtures and the brand kits (which the Skill holds) serve every subject
+    (rf"(verticalad/(?!(scripts|tests)/({'|'.join(AD_SUBJECTS)})/|covers/)|skills/clipforge-vertical-ad/)(?!.*\.md$)",
+     {"vertical-ad": None}),
+    *((rf"verticalad/(scripts|tests)/{subject}/", {"vertical-ad": runs}) for subject, runs in AD_SUBJECTS.items()),
+    (r"verticalad/covers/", {"vertical-ad": ["recorte"]}),
+    # who imports the ad from outside
+    (rf"verticalad/scripts/({'|'.join(AD_SUBJECTS_SCENE3D)})/", {"scene3d": AD_USERS_SCENE3D}),
+    (r"verticalad/scripts/trilha/", {"motion-composer": None}),
+    (r"verticalad/scripts/comum/zones\.py$", {"animation": ["tests/captions.test.ts"]}),
+    (r"verticalad/renderer/(motion|svg)\.cjs$", {"api": ["--filter", "FullyQualifiedName~Motion"]}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
@@ -179,8 +206,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/edit-v2/)",
+    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
+    (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
     # the Skill checker reads these
     (r"(skills/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),

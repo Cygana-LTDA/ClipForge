@@ -168,6 +168,36 @@ def test_history_keeps_the_names_of_its_time(tmp_path):
     assert rules(repo) == []
 
 
+# --- the scripts of a Skill serve only that Skill -------------------------------------------------
+
+@pytest.mark.parametrize("name, code", [
+    ("tools/a.py", 'SCRIPTS = ROOT / "skills" / "clipforge-demo" / "scripts"\n'),
+    ("tools/a.py", 'sys.path.insert(0, "skills/clipforge-demo/scripts")\n'),
+    ("tools/a.mjs", "const dir = join(root, 'skills', 'clipforge-demo', 'scripts');\n"),
+    ("tools/a.cs", 'var dir = Path.Combine(root, "skills", "clipforge-demo", "scripts");\n'),
+    ("tools/a.csproj", '<Content Include="../skills/clipforge-demo/scripts/x.json" />\n'),
+    ("skills/clipforge-other/scripts/a.py", 'SCRIPTS = HERE.parents[1] / "clipforge-demo" / "scripts"\n'),
+])
+def test_code_outside_a_skill_cannot_use_its_scripts(tmp_path, name, code):
+    repo = make_code(make_repo(tmp_path), name, code)
+    (repo / "skills" / "clipforge-demo" / "scripts").mkdir()
+    (repo / "skills" / "clipforge-demo" / "scripts" / "x.json").write_text("{}", encoding="utf-8")
+    assert rules(repo) == ["skill-scripts"]
+
+
+@pytest.mark.parametrize("name, code", [
+    ("skills/clipforge-demo/tests/a.py", 'SCRIPTS = ROOT / "skills" / "clipforge-demo" / "scripts"\n'),
+    ("tools/a.py", '"""The table came from skills/clipforge-demo/scripts/x.json."""\n# see skills/clipforge-demo/scripts/x.json\n'),
+    ("tools/a.cs", "    // same hashes as skills/clipforge-demo/scripts/x.json\n"),
+    ("tools/a.py", 'BRANDS = ROOT / "skills" / "clipforge-demo" / "brands"\n'),
+])
+def test_its_own_scripts_and_a_comment_about_them_pass(tmp_path, name, code):
+    repo = make_code(make_repo(tmp_path), name, code)
+    (repo / "skills" / "clipforge-demo" / "scripts").mkdir(exist_ok=True)
+    (repo / "skills" / "clipforge-demo" / "scripts" / "x.json").write_text("{}", encoding="utf-8")
+    assert rules(repo) == []
+
+
 # --- context budget ----------------------------------------------------------------------------
 
 def test_oversized_reference_fails_unless_excepted(tmp_path, monkeypatch):

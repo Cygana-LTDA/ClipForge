@@ -18,7 +18,8 @@ kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está es
 | `tests/<assunto>/` | Os testes, com a mesma divisão; `tests/fixtures/` também é lida pelos testes em C#. |
 
 Os scripts são módulos soltos que se importam pelo nome. O que importa um script de outra pasta (ou da fila, em
-[`scheduler/`](../scheduler/README.md)) começa com as duas linhas do `scripts/adpaths.py`.
+[`scheduler/`](../scheduler/README.md)) começa com as duas linhas do `scripts/adpaths.py`. Quando um assunto passa a
+importar outro, a tabela `AD_SUBJECTS` do `scripts/run_tests.py` muda junto: o `--changed` escolhe os testes por ela.
 
 Os arquivos em `skills/clipforge-vertical-ad/scripts/` são atalhos para comandos escritos antes de 22/12/2026. Saem
 quando as três máquinas estiverem na versão nova; nada no repositório pode usá-los.

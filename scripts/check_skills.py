@@ -11,6 +11,7 @@ Read-only: it never writes a file. Skills under skills/_arquivadas/ are out of s
 """
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -46,6 +47,11 @@ INDEX_ANCHOR_RE = re.compile(r"docs/index\.html#([A-Za-z0-9_-]+)")
 # a section title written after a reference in a code comment must be one of its headings, in one of
 # the two forms the code uses: ref.md «Title» and ref.md, "Title".
 SKILL_PATH_RE = re.compile(r"(?<![\w/.])skills/[A-Za-z0-9_-]+/(?:references|scripts)/[A-Za-z0-9_./-]*[A-Za-z0-9_]")
+# A path of code into the scripts of a Skill, in one string or joined piece by piece. The scripts serve only that Skill:
+# what another module uses lives in a module at the root.
+SKILL_SCRIPTS_RE = re.compile(r"""skills[/\\]+(?P<path>[A-Za-z0-9_-]+)[/\\]+scripts\b"""
+                              r"""|["'](?P<joined>clipforge-[A-Za-z0-9_-]+)["']\s*[/,]\s*["']scripts["']""")
+COMMENT_RE = re.compile(r"^\s*(#|//|/\*|\*|::)")
 PLACEHOLDER_RE = re.compile(r"^[-_./]*[<{*$…]")
 CODE_SUFFIXES = (".py", ".cs", ".ts", ".tsx", ".mjs", ".js", ".cjs", ".ps1")
 TEXT_SUFFIXES = CODE_SUFFIXES + (".md", ".json", ".html", ".css")
@@ -331,6 +337,30 @@ class Checker:
                     if not any(has_section(p, wanted) for p in found):
                         self.problem(path, n, "citation", f"seção inexistente em {cited}: «{wanted}»")
 
+    def code_lines(self, rel: str) -> list[tuple[int, str]]:
+        """The lines of a code file without comments and docstrings, which may name where something came from."""
+        lines, prose = self.lines_of(rel), set()
+        if rel.endswith(".py"):
+            try:
+                tree = ast.parse("\n".join(lines))
+            except SyntaxError:
+                tree = ast.Module(body=[], type_ignores=[])
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                    prose |= set(range(node.lineno, node.end_lineno + 1))
+        return [(n, line) for n, line in enumerate(lines, 1) if n not in prose and not COMMENT_RE.match(line)]
+
+    def check_scripts_stay_home(self) -> None:
+        """Rule 13: code outside a Skill never runs, reads or imports skills/<skill>/scripts."""
+        for rel in self.tracked_files():
+            if rel.startswith(f"skills/{ARCHIVE}/") or not rel.endswith(CODE_SUFFIXES + (".csproj",)) or CITATION_EXEMPT.search(rel):
+                continue
+            for n, line in self.code_lines(rel):
+                for m in SKILL_SCRIPTS_RE.finditer(line):
+                    skill = m.group("path") or m.group("joined")
+                    if not rel.startswith(f"skills/{skill}/"):
+                        self.problem(self.repo / rel, n, "skill-scripts", f"código de fora usa os scripts da Skill {skill}: leve o que é comum para um módulo na raiz")
+
     def check_agents_size(self, agents: Path) -> None:
         lines = len(agents.read_text(encoding="utf-8").splitlines())
         if lines > AGENTS_MAX_LINES:
@@ -351,6 +381,7 @@ class Checker:
                 self.problem(self.repo / "AGENTS.md", None, "routing", f"a tabela de roteamento cita uma Skill que não existe: {skill}")
         self.check_repo_index_anchors()
         self.check_citations()
+        self.check_scripts_stay_home()
         return self.problems
 
 

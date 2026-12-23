@@ -319,6 +319,14 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
       "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
+    # the vertical ad runs the subject that changed and the ones that import it
+    (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "montagem"], "motion-composer": []}),
+    (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "revisao"]}),
+    (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
+    (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
+    (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
+    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"], {"scripts": [], "vertical-ad": []}),
+    (["verticalad/README.md"], {"scripts": []}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
