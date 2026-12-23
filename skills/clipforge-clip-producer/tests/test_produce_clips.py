@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "skills" / "clipforge-clip-producer" / "scripts" / "produce_clips.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "produce_clips.py"
 PROJECT = "11111111-1111-4111-8111-111111111111"
 CANDIDATE = "22222222-2222-4222-8222-222222222222"
 
