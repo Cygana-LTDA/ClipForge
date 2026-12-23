@@ -1,11 +1,11 @@
 # Contexto: o canal e o vídeo
 
-O contexto tem duas partes. A **ficha do canal** (`channels/<canal>.md`) é permanente e vale para todos os vídeos dele. O **`contexto.md`** da
+O contexto tem duas partes. A **ficha do canal** é permanente e vale para todos os vídeos dele. O **`contexto.md`** da
 história vale para um vídeo só. Roteiro sem as duas é palpite.
 
 ## De onde tirar
 
-1. **Ficha pronta** em `channels/`: leia e confira se as fontes que ela cita mudaram.
+1. **Ficha pronta**: o lugar está em [`canais/README.md`](../../../canais/README.md#a-ficha). Confira se as fontes que ela cita mudaram.
 2. **Fonte do canal**: a base que a ficha aponta, sempre só para leitura. Atualize a cópia local antes (`git pull --ff-only`, com a árvore limpa); se não der, diga ao
    usuário que está usando a versão antiga.
 3. **Radar**: `radar/config/<modo>.json` (Lotus, Clipes e Canal Dark) traz objetivo, região e idioma. Campo vazio é lacuna, não resposta.
@@ -19,7 +19,7 @@ história vale para um vídeo só. Roteiro sem as duas é palpite.
 - Existe elenco ou apresentador fixo? Pode ter fala?
 - Tem uma referência de visual, um vídeo que gosta e um que não quer parecer?
 
-Com as respostas, copie `channels/_modelo.md` para `channels/<canal>.md` e mostre ao usuário o que você entendeu antes do roteiro.
+Mostre ao usuário o que você entendeu e siga o [passo comum](../../../canais/README.md#construir-o-estilo): referências, opções diferentes, escolha, teste pequeno e ficha.
 
 ## O que muda conforme o tipo
 

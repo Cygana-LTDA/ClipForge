@@ -366,6 +366,14 @@ class Checker:
         if lines > AGENTS_MAX_LINES:
             self.problem(agents, None, "agents-size", f"AGENTS.md com {lines} linhas (limite {AGENTS_MAX_LINES}): leve o detalhe para uma Skill ou para o docs/index.html")
 
+    def check_channels(self) -> None:
+        """The style step the creative Skills share and the versioned channel files (canais/): links only,
+        never the style in them. A channel file Git ignores is the user's and is not checked."""
+        for rel in self.tracked_files():
+            if rel.startswith("canais/") and rel.endswith(".md") and (self.repo / rel).is_file():
+                self.check_links(self.repo / rel)
+                self.check_index_refs(self.repo / rel, None)
+
     def run(self) -> list[str]:
         routed = self.routed_skills()
         for d in self.skill_dirs():
@@ -379,6 +387,7 @@ class Checker:
         for skill in sorted(routed):
             if not (self.skills_dir / skill / "SKILL.md").exists():
                 self.problem(self.repo / "AGENTS.md", None, "routing", f"a tabela de roteamento cita uma Skill que não existe: {skill}")
+        self.check_channels()
         self.check_repo_index_anchors()
         self.check_citations()
         self.check_scripts_stay_home()

@@ -82,6 +82,16 @@ def test_broken_relative_link_and_anchor_fail(tmp_path):
     assert found.count("link") == 2
 
 
+def test_a_broken_link_in_a_channel_file_fails(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "canais").mkdir()
+    channel = repo / "canais" / "README.md"
+    channel.write_text("# Passo\n\n[a Skill](../skills/clipforge-demo/SKILL.md)\n", encoding="utf-8")
+    assert rules(repo) == []
+    channel.write_text("# Passo\n\n[sumiu](../skills/clipforge-demo/nada.md)\n", encoding="utf-8")
+    assert rules(repo) == ["link"]
+
+
 def test_long_reference_without_summary_fails(tmp_path):
     reference = "# Guide\n\n## First\n\n" + "line\n" * 120
     assert "summary" in rules(make_repo(tmp_path, reference=reference))

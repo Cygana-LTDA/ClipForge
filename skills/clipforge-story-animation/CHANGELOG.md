@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — 23/12/2026
+
+- A ficha do canal saiu da Skill: o passo de construir o estilo e o modelo estão em `canais/`, e a ficha da Lotus é `canais/lotus.md`, lida só quando o pedido
+  for dela.
+
 ## 0.1.2 — 22/12/2026
 
 - O acervo do estúdio é uma pasta, `pixelstudio/acervo/`, com um arquivo por assunto e a ficha ao lado do desenho; `acervo.json` deixou de existir.

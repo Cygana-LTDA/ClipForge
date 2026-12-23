@@ -54,6 +54,13 @@ Base: a orientação da Anthropic para Skills
     mora num módulo na raiz (`scheduler/`, `verticalad/`, `scene3d/`…), e a Skill aponta para
     ele. O verificador recusa código de fora que use `skills/<skill>/scripts`; comentário que só
     diz de onde algo veio passa.
+14. **Skill ensina a usar o sistema, não um estilo.** Fica como regra: comando, contrato, área segura,
+    leitura, licença, segurança, aprovação e o tempo vindo da transcrição. Gancho, estrutura, ritmo,
+    duração, legenda, trilha, imagem e capa são **opção**, sem um padrão escondido no texto. Skill que
+    cria manda construir o estilo antes, pelo passo comum de [`canais/README.md`](../canais/README.md),
+    e guarda o que foi aprovado na ficha do canal, nunca na Skill. O que é de uma marca vira perfil
+    opcional, lido só quando o pedido for dela. Onde o programa ainda obriga, escreva «hoje o programa
+    exige isto». Não crie teste que exija um estilo.
 
 ## Exceções
 

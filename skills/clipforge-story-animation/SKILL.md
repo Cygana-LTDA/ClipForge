@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.1.2"
+  version: "0.2.0"
 ---
 
 # Animação com história
@@ -32,7 +32,7 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 
 ### 1. Contexto
 
-Leia a ficha do canal em [`channels/`](channels/). Sem ficha, faça poucas perguntas e crie uma ([contexto](references/contexto.md)). Abra a pasta da
+Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pelo [passo comum](../../canais/README.md) ([contexto](references/contexto.md)). Abra a pasta da
 história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
 
 ```powershell
