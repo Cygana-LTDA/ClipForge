@@ -124,12 +124,8 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 
 ### Clipes verticais de live
 
-Pedido do repositório Content Creation em 22/12, com sete clipes de referência feitos fora do ClipForge. Detalhes e critérios
-no plano, em «Clipes verticais de live». Em ordem de prioridade:
-
-3. Um documento único de montagem, com tela cheia, tela dividida e câmera com jogo. (PRO S19)
-6. Live longa: usar sem copiar, baixar só um intervalo e guardar só os trechos. (PRO S22)
-9. Skill curta de clipe de live, depois das S18 e S19. (PRO S25)
+O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
+intervalo e arrastar a janela no celular. (PRO S37)
 
 ## Motor de animação
 
