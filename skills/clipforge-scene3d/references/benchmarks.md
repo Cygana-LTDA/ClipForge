@@ -440,6 +440,22 @@ teste soma 38 equivalentes e 0,13 M de triângulos. Fórmulas:
   4.905 MiB. Somando a reserva, dá 6.155 MiB, ou 76% da placa.
 - A RAM no limite fica em cerca de 3,4 GiB por processo. Cabe nos 15 GiB,
   junto com um build do anúncio.
+
+**A folga da declaração ao agendador depende da sala** (23/12/2026, N3, 12
+quadros sem cache, `scheduler.py --measure`, duas vezes cada sala; o maior dos
+dois valores, em MiB):
+
+| Sala | T | M de triângulos | RAM: usou / declarou | VRAM: usou / declarou |
+|---|---|---|---|---|
+| No limite (`sala-orcamento.json`) | 63,0 | 3,43 | 2.534 / 3.896 | 2.475 / 4.921 |
+| Grande (kit de servidor) | 60,3 | 3,37 | 2.635 / 3.787 | 2.586 / 4.782 |
+| 52 modelos diferentes | 58,6 | 0,56 | 2.828 / 3.056 | 3.334 / 4.384 |
+
+Nas duas primeiras, 18 das peças são o mesmo vaso; a terceira, com um material por
+modelo, usa quase toda a RAM declarada, e a VRAM dela variou 342 MiB entre as
+duas vezes. O orçamento não diz se a sala repete modelos, por isso o
+`SCHEDULER_MODEL` continua com as inclinações desta seção.
+
 - **Dica para os kits:** use normal e rugosidade em JPG/PNG de 8 bits, e não
   em EXR. Cada EXR 2k conta 4 equivalentes. Só os 5 mapas float da sala de
   teste somam 20 dos 38.
