@@ -24,6 +24,9 @@ importar outro, a tabela `AD_SUBJECTS` do `scripts/run_tests.py` muda junto: o `
 Os arquivos em `skills/clipforge-vertical-ad/scripts/` são atalhos para comandos escritos antes de 22/12/2026. Saem
 quando as três máquinas estiverem na versão nova; nada no repositório pode usá-los.
 
+`scripts/material/sample_ad.py` faz por código a gravação, as vozes, as palavras e a trilha de um `edit.json` de exemplo.
+`tests/fixtures/ad/` é o menor anúncio completo (3,2 s) e roda do começo ao fim num teste.
+
 ```powershell
 & .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
 python scripts/run_tests.py vertical-ad -- montagem        # os testes de um assunto

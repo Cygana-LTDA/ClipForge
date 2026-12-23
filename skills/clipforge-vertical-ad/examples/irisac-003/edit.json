@@ -3,7 +3,7 @@
   "version": 1,
   "title": "003 - Quem responde no sábado (IRISAC)",
   "brand": "irisac",
-  "source": "C:/Users/user/Downloads/IMG_0046.MOV",
+  "source": "bruto-main.mp4",
   "language": "pt",
   "hotwords": "IRISAC fila atendimento recado repetir tudo plano link na bio",
   "fps": 30,
@@ -28,8 +28,8 @@
     { "at": "end", "before": 0.2, "after": 0.12 }
   ],
   "music": {
-    "file": "../../../../Clips/_trilhas/kulakovka-party-pop-624646.mp3",
-    "license": "Pixabay Content License; no Content ID label on 2026-11-30; approved by the user",
+    "file": "trilha.wav",
+    "license": "Gerada por código (sample_ad.py); só para exemplo",
     "bpm": 126.05,
     "dropAt": 15.20,
     "dropOn": "R1:IRISAC",

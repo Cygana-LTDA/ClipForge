@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.18.1 — os exemplos rodam do começo ao fim (23/12/2026).** `verticalad/scripts/material/sample_ad.py` faz por código a gravação, as vozes, as palavras e a trilha de um `edit.json`. `irisac-003` e `scenes-demo` passam a citar esses arquivos, no lugar do bruto e da faixa de outra máquina; a pasta `overlay/` dos dois sai byte a byte igual.
+
 - **1.18.0 — o estilo sai da regra (23/12/2026).** Gancho, estrutura, ritmo, duração, legenda, efeitos, trilha, cor, capa e final são opções, construídas antes com o usuário pelo passo comum de `canais/README.md`. `references/style.md` fica no mesmo endereço como perfil opcional da Lotus, com o plano do IRISAC 003, as escolhas de esquete e a capa que estavam nas outras references. `references/limites-do-programa.md` é nova: áreas seguras, som e o que o programa exige, põe sozinho ou só avisa. Nenhum vídeo salvo muda.
 
 - **1.17.2 — o `--changed` roda só o assunto que mudou (22/12/2026).** `references/fila-da-maquina.md` diz como o rodador escolhe os testes do anúncio.

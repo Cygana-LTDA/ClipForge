@@ -1,0 +1,31 @@
+{
+  "schema": "clipforge.vertical-ad-edit",
+  "version": 2,
+  "title": "Anúncio de exemplo (tudo gerado por código)",
+  "brand": "pixel",
+  "sources": {
+    "A": {"file": "bruto-A.mp4", "tonemap": "off"},
+    "B": {"file": "bruto-B.mp4", "tonemap": "off"}
+  },
+  "language": "pt",
+  "fps": 30,
+  "frame": {"scale": 1, "cropX": 0, "cropY": 0, "face": [540, 640]},
+  "grade": "neutral",
+  "destinations": ["reels", "meta-ads", "tiktok", "shorts"],
+  "intro": {"seconds": 0.3, "videoLead": 0.1},
+  "takes": [
+    {"id": "R1", "source": "A", "start": 0.3, "end": 1.4, "text": "Duas vozes,|um *exemplo."},
+    {"id": "R2", "source": "B", "start": 0.4, "end": 1.4, "zoom": 1.05, "text": "Tudo por *código."},
+    {"id": "B1", "source": "B", "start": 1.6, "end": 1.9, "audio": "mute"}
+  ],
+  "endCard": {"seconds": 0.5},
+  "captions": {"maxWords": 3},
+  "music": {"file": "trilha.wav", "license": "Gerada por código (sample_ad.py); só para exemplo", "bpm": 120, "dropAt": 2.0, "dropOn": "R2"},
+  "sfx": [
+    {"type": "pop", "at": "R1:exemplo", "gain": 0.3},
+    {"type": "whoosh", "at": "end-0.2", "dur": 0.3, "gain": 0.3}
+  ],
+  "overlay": {"timeline": "timeline.js", "browser": "software"},
+  "cover": {"at": 0.1, "output": "artifacts/vertical-ad/_exemplos/anuncio/entrega/capa.png"},
+  "output": "artifacts/vertical-ad/_exemplos/anuncio/entrega/exemplo.mp4"
+}

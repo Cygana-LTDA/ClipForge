@@ -9,7 +9,8 @@ Conteúdo:
 - gravação segura;
 - prévia de quadros (`preview.py`): áreas seguras, legenda × rosto, punch-in;
 - prévia de um trecho em vídeo (`--range`);
-- determinismo entre dois renders.
+- determinismo entre dois renders;
+- [exemplo que roda sem gravação](#exemplo-que-roda-sem-gravação) (`sample_ad.py`).
 
 Todas as opções estão em `build.py --help` e `preview.py --help`; aqui ficam só as que mudam o
 fluxo ou já mudaram uma entrega.
@@ -63,3 +64,13 @@ O padrão continua `current`, porque as outras duas mudariam a borda das letras 
 ```powershell
 & .venv\Scripts\python.exe verticalad/scripts/revisao/frame_determinism.py artifacts/vertical-ad/<slug>/overlay/overlay.html --out artifacts/vertical-ad/<slug>/determinismo
 ```
+
+## Exemplo que roda sem gravação
+
+Os exemplos da Skill e o anúncio de teste (`verticalad/tests/fixtures/ad/`) não trazem gravação: o repositório é público. Este comando faz por código tudo o que o `edit.json` pede (bruto com um boneco desenhado, vozes sintéticas, palavras com tempo conhecido, trilha e nota de origem) numa pasta nova, e imprime o comando do build:
+
+```powershell
+& .venv\Scripts\python.exe verticalad/scripts/material/sample_ad.py verticalad/tests/fixtures/ad/edit.json --out artifacts/vertical-ad/_exemplos/anuncio
+```
+
+Serve para testar uma legenda, uma cena ou uma mudança no programa sem esperar material. Não é entrega: as palavras são sintéticas, e o build só grava o MP4 com `--allow-synthetic-words`. Não funciona com fonte `site`, `scene3d` nem `layers`.
