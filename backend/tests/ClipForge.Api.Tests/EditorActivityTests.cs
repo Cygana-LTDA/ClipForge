@@ -194,8 +194,13 @@ public sealed class EditorActivityTests : IAsyncLifetime
         {
             await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL");
+            // Plain SQL: the model of today has columns this old database does not have yet.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO Projects (Id, Name, OriginalFileName, SourcePath, DurationSeconds, Width, Height, Fps, VideoCodec, HasAudio, FileSizeBytes,
+                    OriginalCreator, SourceReference, AuthorizationType, AuthorizationNotes, CreatedAt)
+                VALUES ({_project}, 'Projeto antigo', 'a.mp4', 'a.mp4', 1.0, 0, 0, 0.0, '', 0, 0, '', '', '', '', {now})
+                """);
         }
-        await SeedProjectAsync();
         string? backup;
         await using (var db = _factory.CreateDbContext()) backup = await DatabaseUpgrade.ApplyAsync(db, now, default);
         Assert.StartsWith("clipforge-before-", Path.GetFileName(backup));
@@ -230,9 +235,11 @@ public sealed class EditorActivityTests : IAsyncLifetime
         // A file where the backup folder should be: the copy can't be written.
         await File.WriteAllTextAsync(Path.Combine(_root.FullName, "backups"), "");
         await Assert.ThrowsAnyAsync<IOException>(() => DatabaseUpgrade.ApplyAsync(db, now, default));
-        Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
-            name => Assert.EndsWith("_AddEditorActivity", name), name => Assert.EndsWith("_AddEditRevisionClient", name),
-            name => Assert.EndsWith("_AddClipAppearance", name), name => Assert.EndsWith("_AddNarrationTests", name));
+        // Nothing ran: the database is still at the old migration and every later one is pending, whatever they are today.
+        Assert.Equal(PreviousMigration, (await db.Database.GetAppliedMigrationsAsync()).Last());
+        var later = db.Database.GetMigrations().SkipWhile(name => name != PreviousMigration).Skip(1).ToArray();
+        Assert.NotEmpty(later);
+        Assert.Equal(later, await db.Database.GetPendingMigrationsAsync());
     }
 
     public Task InitializeAsync()

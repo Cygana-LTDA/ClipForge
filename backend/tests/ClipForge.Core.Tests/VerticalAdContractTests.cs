@@ -16,7 +16,7 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.Equal("irisac", edit.Brand);
         var source = Assert.Single(edit.Sources);
         Assert.Equal(VerticalAdEditContract.MainSourceId, source.Id);
-        Assert.Equal("C:/Users/user/Downloads/IMG_0046.MOV", source.File);
+        Assert.Equal("C:/gravacoes/irisac.mov", source.File);
         Assert.Equal("auto", edit.TonemapOf(source));
         Assert.Equal(["R1", "R2", "R3", "D"], edit.Takes.Select(take => take.Id));
         Assert.All(edit.Takes, take => Assert.Equal(VerticalAdEditContract.MainSourceId, take.Source));
@@ -359,12 +359,7 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     internal static string Read(string name) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "vertical-ad", name), Encoding.UTF8);
 
-    internal static string? FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
-        return null;
-    }
+    internal static string? FindRepositoryRoot() => RepositoryRoot.Find();
 }
 
 public sealed class SpeakerMapContractTests
