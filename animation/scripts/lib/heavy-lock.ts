@@ -1,6 +1,5 @@
-// Cross-process lock of the shared machine's heavy renders (GPU, headless browser). The golden harness
-// (tests/golden/run.ts) keeps its own copy of this protocol: same file, same JSON, same staleness rule, so the two
-// serialize against each other and against the API and the other agents.
+// Cross-process lock of what uses the GPU of the shared machine, against the measurements of the scheduler, the API and
+// the other agents. What draws by software (golden frames, `npm run sheet`) does not take it.
 import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

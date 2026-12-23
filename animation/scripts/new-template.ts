@@ -2,7 +2,8 @@
 //
 //   npm run new -- template <family>.<name>     e.g.  npm run new -- template weather.scene
 //   npm run new -- element  <group>.<name>      e.g.  npm run new -- element  label.pulse-tag
-//   options: --dry-run (lists what would change), --root <dir> (another copy of the animation/ package; the tests use it)
+//   options: --help, --dry-run (lists what would change), --root <dir> (another copy of the animation/ package; the tests use it)
+//            --skeleton text|media|shape (an element starts from the one of its group; see SKELETON_OF_GROUP)
 //
 // What it writes (all relative to animation/):
 //   src/<templates|elements>/<family>/<name>/{manifest.ts, <Component>.tsx, logic.ts}   the entry and the component
@@ -21,6 +22,17 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type Kind = 'template' | 'element';
+
+/** What an element starts as: a line of text, a project image in a box, or a drawing with neither. */
+export const SKELETONS = ['text', 'media', 'shape'] as const;
+export type Skeleton = (typeof SKELETONS)[number];
+
+/** Groups whose elements usually have no text of their own; every other group starts from the text one. */
+const SKELETON_OF_GROUP: Record<string, Skeleton> = {
+  media: 'media',
+  ...Object.fromEntries(['background', 'character', 'diagram', 'layout', 'map', 'motion', 'scene', 'texture'].map((group) => [group, 'shape' as const])),
+};
+export const skeletonFor = (id: string): Skeleton => SKELETON_OF_GROUP[id.split('.')[0]] ?? 'text';
 
 export class ScaffoldError extends Error {}
 
@@ -173,15 +185,16 @@ export function insertManifestTestId(text: string, entryKey: string): string | n
   return parts.join(eol);
 }
 
-export function planScaffold(kind: Kind, id: string, root: string): Plan {
+export function planScaffold(kind: Kind, id: string, root: string, skeleton?: Skeleton): Plan {
   validateId(id);
+  if (kind === 'template' && skeleton) throw new ScaffoldError('--skeleton só vale para elemento.');
   const taken = declaredIds(root);
   if (taken.has(id)) {
     throw new ScaffoldError(`o id ${id} já existe no catálogo. Para mudar o visual, crie a versão 2 do mesmo id (references/new-template.md, "Versões"); para um template novo, escolha outro id.`);
   }
   const { components, vars } = catalogIdentifiers(root);
   const names = namesFor(kind, id, components, vars);
-  const files = kind === 'template' ? templateFiles(names) : elementFiles(names);
+  const files = kind === 'template' ? templateFiles(names) : elementFiles(names, SKELETON_PARTS[skeleton ?? skeletonFor(id)]);
   const existing = files.filter((file) => existsSync(join(root, file.path)));
   if (existing.length > 0) throw new ScaffoldError(`não sobrescrevo arquivos existentes: ${existing.map((file) => file.path).join(', ')}`);
 
@@ -397,54 +410,66 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     { path: `${n.folder}/manifest.ts`, content: manifest },
     { path: `${n.folder}/logic.ts`, content: logic },
     { path: `${n.folder}/${n.component}.tsx`, content: component },
-    { path: `tests/${n.slug}.test.ts`, content: testFile('template', n) },
+    { path: `tests/${n.slug}.test.ts`, content: testFile('template', n, TEMPLATE_TEST) },
     { path: `examples/${n.slug}-demo.json`, content: example },
   ];
 }
 
-function elementFiles(n: Names): PlannedFile[] {
-  const manifest = `import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+/** What changes from one skeleton of element to another; the rest of the files is the same. */
+interface ElementParts {
+  manifestImports: string;
+  manifestProps: string;
+  /** The `constraints` line with the reason of its alpha. */
+  alpha: string;
+  propsExtends: string;
+  propsType: string;
+  logic: string;
+  component(n: Names): string;
+  example: Record<string, unknown>;
+  test: TestParts;
+}
 
-/**
- * \`${n.id}\` v1 — [scaffold] one sentence on what this layer draws and where a template or a document uses it.
- *
- * A published version is immutable: a change of props, duration rule or of any pixel of an existing frame needs
- * \`version: 2\` next to this one (references/new-template.md, "Versões").
- */
-export const ${n.entryVar} = defineEntry({
-  id: '${n.id}',
-  version: 1,
-  name: '${n.title}',
-  description: '[scaffold] descreva em uma frase o que a camada desenha.',
-  category: '${n.family}',
-  durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  // alpha: true because it draws only its own box, never a full-frame background, so it can go over video in the
+interface TestParts {
+  logicImport: string;
+  /** `brands` is imported when the logic takes the motion of a brand. */
+  usesBrands: boolean;
+  logicChecks: string;
+  /** Title and check of what the example draws on frame 0. */
+  drawn: string;
+  drawnCheck: string;
+  /** Asset of the examples the document shows. */
+  asset?: string;
+}
+
+const OWN_BOX_ALPHA = `  // alpha: true because it draws only its own box, never a full-frame background, so it can go over video in the
   // overlay mode (references/overlay.md). Set false if it paints the whole frame.
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
-  props: {
-    text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto' },
+  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },`;
+
+/** An image of examples/assets, the same the other media examples show. */
+const EXAMPLE_IMAGE = 'f5a00000-0000-4000-8000-000000000001';
+
+const SKELETON_PARTS: Record<Skeleton, ElementParts> = {
+  text: {
+    manifestImports: '',
+    manifestProps: `    text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto' },
     y: { type: 'integer', required: false, default: 960, min: 0, max: 1920, label: 'Centro vertical (px)' },
     background: { type: 'color', required: false, default: 'fg', label: 'Fundo' },
     textColor: { type: 'color', required: false, default: 'bg', label: 'Cor do texto' },
-  },
-});
-
-/** Props as the component receives them: the validator already applied the defaults. */
-export interface ${n.propsType} {
-  text: string;
+`,
+    alpha: OWN_BOX_ALPHA,
+    propsExtends: '',
+    propsType: `  text: string;
   y: number;
   background: string;
   textColor: string;
-}
-`;
-  const logic = `/** Pure helpers of ${n.id} (no React): any frame is computed directly, in any seek order. */
-
+`,
+    logic: `
 /** Font size by length, decided from the props alone (no text measurement before \`ready\`). */
 export function labelFontSize(text: string): number {
   return [...text].length <= 20 ? 60 : 52;
 }
-`;
-  const component = `import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+`,
+    component: (n) => `import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { useGesture } from '../../shared/gesture.tsx';
 import { labelFontSize } from './logic.ts';
@@ -482,7 +507,167 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     </div>
   );
 }
+`,
+    example: { text: 'Texto de exemplo' },
+    test: {
+      logicImport: 'labelFontSize',
+      usesBrands: false,
+      logicChecks: `  test('a longer label gets a smaller font', () => {
+    assert.ok(labelFontSize('curto') > labelFontSize('um rótulo bem mais longo que isso'));
+  });`,
+      drawn: 'the text on frame 0 with the lint mark',
+      drawnCheck: `first.includes('data-cf-text="/text"'), 'o texto precisa de textMark'`,
+    },
+  },
+  media: {
+    manifestImports: `import { MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRectProps } from '../../media/shared.ts';\n`,
+    manifestProps: `    // Only the id of a project asset: never a path or a URL. A Lottie needs \`kinds: ['lottie']\` and media/lottie as the model.
+    asset: { type: 'asset', required: true, kinds: ['image'], label: 'Imagem' },
+    ...MEDIA_RECT_FIELDS,
+    ...MEDIA_LOOK_FIELDS,
+`,
+    alpha: `  // alpha: false because the box paints its background behind the picture.
+  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },`,
+    propsExtends: 'extends MediaRectProps, MediaLookProps ',
+    propsType: `  asset: string;
+`,
+    logic: `import type { BrandMotion } from '../../../brand/types.ts';
+import { cubicBezier } from '../../../time/easing.ts';
+import { interpolate } from '../../../time/interpolate.ts';
+
+/** Scale of the picture inside its box: a little larger when it enters, 1 once settled. */
+export function settleScale(motion: BrandMotion, frame: number): number {
+  return interpolate(frame, [0, motion.enterFrames], [1.06, 1], { easing: cubicBezier(...motion.enterCurve) });
+}
+`,
+    component: (n) => `import { useAssetUrl, useBrandMotion, useColor } from '../../../runtime/environment.tsx';
+import { useFrame } from '../../../runtime/frame-context.tsx';
+import { MediaBox, Picture } from '../../media/MediaView.tsx';
+import { settleScale } from './logic.ts';
+import type { ${n.propsType} } from './manifest.ts';
+
+/**
+ * ${n.id} v1 — [scaffold] starting point: a project image in a box, already there on frame 0. For a video, take
+ * \`VideoPicture\` of MediaView.tsx: the runtime never decodes one, it shows the frames FFmpeg extracted.
+ */
+export function ${n.component}({ props }: { props: ${n.propsType} }) {
+  const frame = useFrame();
+  const motion = useBrandMotion();
+  const url = useAssetUrl(props.asset);
+  const background = useColor(props.background);
+  return (
+    <MediaBox rect={props} background={background} dim={props.dim}>
+      <Picture url={url} fit={props.fit} focusX={props.focusX} focusY={props.focusY} transform={\`scale(\${settleScale(motion, frame).toFixed(5)})\`} />
+    </MediaBox>
+  );
+}
+`,
+    example: { asset: EXAMPLE_IMAGE, x: 140, y: 480, width: 800, height: 800 },
+    test: {
+      logicImport: 'settleScale',
+      usesBrands: true,
+      logicChecks: `  test('the picture settles at its own size', () => {
+    for (const { motion } of brands) {
+      assert.ok(settleScale(motion, 0) > 1);
+      assert.ok(Math.abs(settleScale(motion, 60) - 1) < 1e-9);
+    }
+  });`,
+      drawn: 'the picture on frame 0',
+      drawnCheck: `first.includes('<img src="file:///example.jpg"'), 'a imagem do projeto precisa aparecer'`,
+      asset: EXAMPLE_IMAGE,
+    },
+  },
+  shape: {
+    manifestImports: '',
+    manifestProps: `    x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Centro horizontal (px)' },
+    y: { type: 'integer', required: false, default: 960, min: 0, max: 1920, label: 'Centro vertical (px)' },
+    size: { type: 'integer', required: false, default: 360, min: 40, max: 1080, label: 'Tamanho (px)' },
+    color: { type: 'color', required: false, default: 'accent', label: 'Cor' },
+`,
+    alpha: OWN_BOX_ALPHA,
+    propsExtends: '',
+    propsType: `  x: number;
+  y: number;
+  size: number;
+  color: string;
+`,
+    logic: `import type { BrandMotion } from '../../../brand/types.ts';
+import { cubicBezier } from '../../../time/easing.ts';
+import { interpolate } from '../../../time/interpolate.ts';
+
+/** Radius (px) of the shape: it grows from half its size and stays. */
+export function radiusAt(motion: BrandMotion, frame: number, size: number): number {
+  return (size / 2) * interpolate(frame, [0, motion.enterFrames], [0.5, 1], { easing: cubicBezier(...motion.enterCurve) });
+}
+`,
+    component: (n) => `import { useBrandMotion, useColor } from '../../../runtime/environment.tsx';
+import { useFrame } from '../../../runtime/frame-context.tsx';
+import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
+import { radiusAt } from './logic.ts';
+import type { ${n.propsType} } from './manifest.ts';
+
+/**
+ * ${n.id} v1 — [scaffold] starting point: one shape in SVG, already there on frame 0, that grows to its size. A stroke
+ * needs 3 px or more (docs/index.html#animacao-lint), and a text that comes in later needs a \`textMark\`.
+ */
+export function ${n.component}({ props }: { props: ${n.propsType} }) {
+  const frame = useFrame();
+  const motion = useBrandMotion();
+  const color = useColor(props.color);
+  return (
+    <>
+      <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
+        <circle cx={props.x} cy={props.y} r={radiusAt(motion, frame, props.size).toFixed(3)} fill={color} />
+      </svg>
+      {/* A moving curve re-rastered in part keeps the antialiasing of the frame drawn before (StrokeLayer.tsx). */}
+      <FullFrameGuard />
+    </>
+  );
+}
+`,
+    example: { size: 480 },
+    test: {
+      logicImport: 'radiusAt',
+      usesBrands: true,
+      logicChecks: `  test('the shape grows to its size and stays', () => {
+    for (const { motion } of brands) {
+      assert.ok(radiusAt(motion, 0, 400) > 0 && radiusAt(motion, 0, 400) < 200);
+      assert.ok(Math.abs(radiusAt(motion, 60, 400) - 200) < 1e-9);
+    }
+  });`,
+      drawn: 'the shape on frame 0',
+      drawnCheck: `first.includes('<circle'), 'a forma precisa estar no quadro 0'`,
+    },
+  },
+};
+
+function elementFiles(n: Names, part: ElementParts): PlannedFile[] {
+  const manifest = `import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+${part.manifestImports}
+/**
+ * \`${n.id}\` v1 — [scaffold] one sentence on what this layer draws and where a template or a document uses it.
+ *
+ * A published version is immutable: a change of props, duration rule or of any pixel of an existing frame needs
+ * \`version: 2\` next to this one (references/new-template.md, "Versões").
+ */
+export const ${n.entryVar} = defineEntry({
+  id: '${n.id}',
+  version: 1,
+  name: '${n.title}',
+  description: '[scaffold] descreva em uma frase o que a camada desenha.',
+  category: '${n.family}',
+  durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
+${part.alpha}
+  props: {
+${part.manifestProps}  },
+});
+
+/** Props as the component receives them: the validator already applied the defaults. */
+export interface ${n.propsType} ${part.propsExtends}{
+${part.propsType}}
 `;
+  const logic = `/** Pure helpers of ${n.id} (no React): any frame is computed directly, in any seek order. */
+${part.logic}`;
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   const scene = {
     id: ids[0],
@@ -491,15 +676,15 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     timing: { durationFrames: EXAMPLE_FRAMES },
     layers: [
       { id: ids[1], element: { id: 'basic.solid', version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 0, props: { color: 'bg' } },
-      { id: ids[2], element: { id: n.id, version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 1, props: { text: 'Texto de exemplo' } },
+      { id: ids[2], element: { id: n.id, version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 1, props: part.example },
     ],
   };
   const example = `{\n${exampleHeader()}  "scenes": [\n${indent(JSON.stringify(scene, null, 2), 4)}\n  ]\n}\n`;
   return [
     { path: `${n.folder}/manifest.ts`, content: manifest },
     { path: `${n.folder}/logic.ts`, content: logic },
-    { path: `${n.folder}/${n.component}.tsx`, content: component },
-    { path: `tests/${n.slug}.test.ts`, content: testFile('element', n) },
+    { path: `${n.folder}/${n.component}.tsx`, content: part.component(n) },
+    { path: `tests/${n.slug}.test.ts`, content: testFile('element', n, part.test) },
     { path: `examples/${n.slug}-demo.json`, content: example },
   ];
 }
@@ -509,12 +694,10 @@ function indent(text: string, spaces: number): string {
   return text.split('\n').map((line) => pad + line).join('\n');
 }
 
-function testFile(kind: Kind, n: Names): string {
-  const textProp = kind === 'template' ? '/title' : '/text';
-  const listName = kind === 'template' ? 'templateEntries' : 'elementEntries';
-  const logicChecks =
-    kind === 'template'
-      ? `  test('the title font shrinks with the length and the entrance settles', () => {
+const TEMPLATE_TEST: TestParts = {
+  logicImport: 'barWidth, enterOffset, titleFontSize',
+  usesBrands: true,
+  logicChecks: `  test('the title font shrinks with the length and the entrance settles', () => {
     assert.ok(titleFontSize('curto') > titleFontSize('x'.repeat(30)));
     assert.ok(titleFontSize('x'.repeat(30)) > titleFontSize('x'.repeat(50)));
     for (const { motion } of brands) {
@@ -523,17 +706,32 @@ function testFile(kind: Kind, n: Names): string {
       assert.ok(Math.abs(barWidth(motion, 0)) < 1e-9);
       assert.ok(Math.abs(barWidth(motion, 60) - 168) < 1e-9);
     }
-  });`
-      : `  test('a longer label gets a smaller font', () => {
-    assert.ok(labelFontSize('curto') > labelFontSize('um rótulo bem mais longo que isso'));
-  });`;
-  const logicImport = kind === 'template' ? 'barWidth, enterOffset, titleFontSize' : 'labelFontSize';
+  });`,
+  drawn: 'the text on frame 0 with the lint mark',
+  drawnCheck: `first.includes('data-cf-text="/title"'), 'o texto precisa de textMark'`,
+};
+
+function testFile(kind: Kind, n: Names, part: TestParts): string {
+  const listName = kind === 'template' ? 'templateEntries' : 'elementEntries';
+  const { logicImport, logicChecks } = part;
+  // Only an element that shows an asset needs the page that takes the assets of the project.
+  const draw = part.asset
+    ? {
+        module: "interface RenderModule {\n  renderWithAssets(composition: ResolvedComposition, frame: number, assets: Record<string, { kind: 'image'; url: string }>): string;\n}\n",
+        entry: 'tests/helpers/media-render-entry.tsx',
+        frame: (frame: string) => `render.renderWithAssets(composition, ${frame}, { '${part.asset}': { kind: 'image', url: 'file:///example.jpg' } })`,
+      }
+    : {
+        module: 'interface RenderModule {\n  renderFrame(composition: ResolvedComposition, frame: number): string;\n}\n',
+        entry: 'tests/helpers/render-entry.tsx',
+        frame: (frame: string) => `render.renderFrame(composition, ${frame})`,
+      };
   return `// ${n.id}: catalog registration, pure logic, example validation and the purity of the static render.
 // Pixels belong to the golden suite \`${n.slug}\` (npm run test:golden -- --suite ${n.slug}), recorded on the GPU machine.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateManifestText } from '../scripts/build-manifest.ts';
-${kind === 'template' ? "import { brands } from '../src/brand/index.ts';\n" : ''}import { ${listName} } from '../src/catalog/entries.ts';
+${part.usesBrands ? "import { brands } from '../src/brand/index.ts';\n" : ''}import { ${listName} } from '../src/catalog/entries.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { ${n.entryVar} } from '../src/${kind === 'template' ? 'templates' : 'elements'}/${n.family}/${n.name}/manifest.ts';
@@ -541,15 +739,12 @@ import { ${logicImport} } from '../src/${kind === 'template' ? 'templates' : 'el
 import { importTsx } from './helpers/bundle.ts';
 import { validateExample } from './helpers/example-context.ts';
 
-interface RenderModule {
-  renderFrame(composition: ResolvedComposition, frame: number): string;
-}
-
+${draw.module}
 let manifest: AnimationManifest;
 let render: RenderModule;
 before(async () => {
   manifest = JSON.parse(generateManifestText());
-  render = await importTsx<RenderModule>('tests/helpers/render-entry.tsx');
+  render = await importTsx<RenderModule>('${draw.entry}');
 });
 
 describe('${n.id}', () => {
@@ -567,13 +762,13 @@ ${logicChecks}
     assert.ok(result.composition);
   });
 
-  test('draws the text on frame 0 with the lint mark, and any seek order gives the same markup', () => {
+  test('draws ${part.drawn}, and any seek order gives the same markup', () => {
     const composition = validateExample(manifest, '${n.slug}-demo.json').composition!;
-    const first = render.renderFrame(composition, 0);
-    assert.ok(first.includes('data-cf-text="${textProp}"'), 'o texto precisa de textMark');
+    const first = ${draw.frame('0')};
+    assert.ok(${part.drawnCheck});
     const frames = [0, 6, 30, 89];
-    const forward = frames.map((frame) => render.renderFrame(composition, frame));
-    const backward = [...frames].reverse().map((frame) => render.renderFrame(composition, frame)).reverse();
+    const forward = frames.map((frame) => ${draw.frame('frame')});
+    const backward = [...frames].reverse().map((frame) => ${draw.frame('frame')}).reverse();
     assert.deepEqual(forward, backward);
   });
 });
@@ -596,7 +791,23 @@ function nextSteps(kind: Kind, n: Names): string[] {
   ];
 }
 
-function parseArgs(argv: string[]): { kind: Kind; id: string; root: string; dryRun: boolean } {
+const USAGE = `uso: npm run new -- <template|element> <grupo>.<nome> [opções]
+
+  template weather.scene       uma cena inteira: título, barra e subtítulo
+  element  label.pulse-tag     uma camada; o ponto de partida vem do grupo do id:
+                                 media                        imagem do projeto numa caixa (sem texto)
+                                 ${Object.keys(SKELETON_OF_GROUP).filter((group) => group !== 'media').join(', ')}
+                                                              uma forma desenhada (sem texto)
+                                 qualquer outro               uma linha de texto numa pílula
+
+  --skeleton <${SKELETONS.join('|')}>   escolhe o ponto de partida do elemento, seja qual for o grupo
+  --dry-run                     só lista o que faria
+  --root <pasta>                outra cópia do pacote animation/
+  --help                        esta ajuda`;
+
+export function parseArgs(argv: string[]): { kind: Kind; id: string; root: string; dryRun: boolean; skeleton?: Skeleton } | 'help' {
+  if (argv.includes('--help')) return 'help';
+  let skeleton: Skeleton | undefined;
   const positional: string[] = [];
   let root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   let dryRun = false;
@@ -606,25 +817,33 @@ function parseArgs(argv: string[]): { kind: Kind; id: string; root: string; dryR
       const value = argv[++i];
       if (!value) throw new ScaffoldError('--root precisa de uma pasta.');
       root = resolve(value);
+    } else if (argv[i] === '--skeleton') {
+      skeleton = SKELETONS.find((name) => name === argv[i + 1]);
+      if (!skeleton) throw new ScaffoldError(`--skeleton precisa ser ${SKELETONS.join(', ')}.`);
+      i++;
     } else if (argv[i].startsWith('--')) throw new ScaffoldError(`opção desconhecida: ${argv[i]}`);
     else positional.push(argv[i]);
   }
   const [kind, id] = positional;
   if ((kind !== 'template' && kind !== 'element') || !id || positional.length !== 2) {
-    throw new ScaffoldError('uso: npm run new -- <template|element> <grupo>.<nome> [--dry-run]');
+    throw new ScaffoldError(USAGE);
   }
-  return { kind, id, root, dryRun };
+  return { kind, id, root, dryRun, skeleton };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { kind, id, root, dryRun } = parseArgs(process.argv.slice(2));
-    const plan = planScaffold(kind, id, root);
-    if (dryRun) {
-      console.log([`(simulação em ${root}; nada foi gravado)`, ...describePlan(plan)].join('\n'));
-    } else {
-      applyPlan(plan, root);
-      console.log([`${kind} ${id} criado em ${relative(process.cwd(), root) || '.'}`, ...describePlan(plan), ...nextSteps(kind, plan.names)].join('\n'));
+    const args = parseArgs(process.argv.slice(2));
+    if (args === 'help') console.log(USAGE);
+    else {
+      const { kind, id, root, dryRun, skeleton } = args;
+      const plan = planScaffold(kind, id, root, skeleton);
+      if (dryRun) {
+        console.log([`(simulação em ${root}; nada foi gravado)`, ...describePlan(plan)].join('\n'));
+      } else {
+        applyPlan(plan, root);
+        console.log([`${kind} ${id} criado em ${relative(process.cwd(), root) || '.'}`, ...describePlan(plan), ...nextSteps(kind, plan.names)].join('\n'));
+      }
     }
   } catch (error) {
     if (!(error instanceof ScaffoldError)) throw error;

@@ -5,14 +5,14 @@
 //
 // Needs: scripts/setup-animation.ps1 done, FFmpeg + ffprobe on PATH, Windows.
 // Holds the shared GPU measurement lock for the whole run. Outputs go to
-// <main checkout>/artifacts/animation-f1/<timestamp>/ (git-ignored; override
-// with CLIPFORGE_F1_RENDER_OUT); MP4s are deleted at the end unless
+// artifacts/animation-f1/<timestamp>/ of this tree, a worktree included
+// (git-ignored; override with CLIPFORGE_F1_RENDER_OUT); MP4s are deleted at the end unless
 // CLIPFORGE_F1_KEEP=1. The summary (fps, probes, hashes) is written to
 // summary.json there.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,17 +33,6 @@ const sha256Bytes = bytes => createHash('sha256').update(bytes).digest('hex');
 const sha256File = file => sha256Bytes(readFileSync(file));
 const log = message => process.stderr.write('[integration] ' + message + '\n');
 
-function mainCheckoutRoot(start) {
-  let dir = start;
-  for (;;) {
-    const marker = path.join(dir, '.git');
-    if (existsSync(marker) && statSync(marker).isDirectory()) return dir;
-    const parent = path.dirname(dir);
-    if (parent === dir) throw new Error('Checkout principal não encontrado acima de ' + start);
-    dir = parent;
-  }
-}
-
 function which(name) {
   const output = execFileSync('where', [name], { encoding: 'utf8' });
   return output.split(/\r?\n/).find(line => line.trim()).trim();
@@ -55,7 +44,7 @@ const summary = { startedAt: new Date().toISOString(), cases: {} };
 before(async () => {
   if (process.platform !== 'win32') throw new Error('O teste de integração usa o chrome-headless-shell win64.');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  env.outRoot = process.env.CLIPFORGE_F1_RENDER_OUT ?? path.join(mainCheckoutRoot(REPO), 'artifacts', 'animation-f1', stamp);
+  env.outRoot = process.env.CLIPFORGE_F1_RENDER_OUT ?? path.join(REPO, 'artifacts', 'animation-f1', stamp);
   env.assetsDir = path.join(env.outRoot, 'assets');
   await mkdir(env.assetsDir, { recursive: true });
   const browserRecord = JSON.parse(await readFile(path.join(os.homedir(), '.cache', 'clipforge', 'chrome-headless-shell', 'browser.json'), 'utf8'));

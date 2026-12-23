@@ -79,9 +79,8 @@
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
 //   node tests/golden/run.ts --suite <name>  only one suite (needed with --update, --out, --frames, --doc)
 //
-// Heavy renders on the shared machine serialize on a lock file (exclusive
-// create; stale after 3 h), acquired just before the browser starts and
-// released right after it closes.
+// The browser draws by software, so a frame does not depend on who else uses the GPU: no heavy-measure lock is taken
+// here, and this never waits for a measurement nor makes one wait.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -91,7 +90,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { generateManifestText } from '../../scripts/build-manifest.ts';
-import { acquireHeavyLock } from '../../scripts/lib/heavy-lock.ts';
 import { writeSheet } from '../../scripts/lib/sheet.ts';
 import { brands } from '../../src/brand/index.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
@@ -166,10 +164,6 @@ const SUITES: Record<string, Suite> = {
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
 const DECODE_ORDERS = ['raster-first', 'decode-first'] as const;
-// Who holds the shared GPU lock (agents set it to their own name).
-const LOCK_OWNER = process.env.CLIPFORGE_LOCK_OWNER ?? 'golden';
-// Set while main() holds the lock, so the error handler at the end can let it go too.
-let releaseLock: () => void = () => {};
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -298,7 +292,6 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const environment = { browser: browser.version, mode: 'software', platform: platform() };
   const hashes: Record<number, string[]> = {};
   const decodeOrderHashes: Record<number, Record<string, string>> = {};
-  releaseLock = await acquireHeavyLock(LOCK_OWNER);
   let instance: any;
   let sheet: string | null = null;
   try {
@@ -369,7 +362,6 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     }
   } finally {
     await instance?.close().catch(() => {});
-    releaseLock();
     rmSync(work, { recursive: true, force: true });
   }
 
@@ -415,7 +407,6 @@ main().then(
     process.exitCode = code;
   },
   (error) => {
-    releaseLock();
     console.error(error);
     process.exitCode = 1;
   },

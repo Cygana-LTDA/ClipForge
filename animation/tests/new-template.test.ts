@@ -7,13 +7,13 @@ import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { generateManifestText } from '../scripts/build-manifest.ts';
-import { applyPlan, describePlan, insertAboveMarker, insertManifestTestId, planScaffold, ScaffoldError, validateId } from '../scripts/new-template.ts';
+import { applyPlan, describePlan, insertAboveMarker, insertManifestTestId, parseArgs, planScaffold, ScaffoldError, SKELETONS, skeletonFor, validateId } from '../scripts/new-template.ts';
 import type { AnimationManifest, CatalogEntry } from '../src/manifest/types.ts';
 import { validateManifest } from '../src/manifest/validate-manifest.ts';
 import { packageRoot } from './helpers/fixtures.ts';
 
 /** Files the scaffold reads or edits, copied from the real package so a drifting marker fails here. */
-const SHARED = ['src/catalog/entries.ts', 'src/catalog/components.ts', 'src/catalog/define.ts', 'src/manifest/types.ts', 'tests/golden/run.ts', 'tests/manifest.test.ts'];
+const SHARED = ['src/catalog/entries.ts', 'src/catalog/components.ts', 'src/catalog/define.ts', 'src/manifest/types.ts', 'src/elements/media/shared.ts', 'src/elements/media/motion.ts', 'src/time/easing.ts', 'src/time/interpolate.ts', 'tests/golden/run.ts', 'tests/manifest.test.ts'];
 
 function listManifests(dir: string): string[] {
   const out: string[] = [];
@@ -256,5 +256,35 @@ describe('applying an element', () => {
     const example = JSON.parse(readFileSync(join(root, 'examples/label-pulse-tag-demo.json'), 'utf8'));
     assert.equal(example.scenes[0].kind, 'layers');
     assert.deepEqual(example.scenes[0].layers.map((layer: { element: { id: string } }) => layer.element.id), ['basic.solid', 'label.pulse-tag']);
+  });
+
+  test('the group decides the starting point: only the text one has a text prop, and --skeleton wins', async () => {
+    const root = freshRoot();
+    const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+    const cases = [['label.pulse-tag', undefined, 'text'], ['media.framed', undefined, 'media'], ['texture.dots', undefined, 'shape'], ['media.caption-box', 'text', 'text'], ['label.badge-dot', 'shape', 'shape']] as const;
+    for (const [id, asked, expected] of cases) {
+      assert.equal(asked ?? skeletonFor(id), expected);
+      const plan = planScaffold('element', id, root, asked);
+      applyPlan(plan, root);
+      for (const { path, content } of plan.files) if (path.endsWith('.ts')) assert.doesNotThrow(() => stripTypeScriptTypes(content), path);
+      const entry = (await import(`file:///${join(root, plan.names.folder, 'manifest.ts').replaceAll('\\', '/')}`))[plan.names.entryVar] as CatalogEntry;
+      const types = Object.values(entry.props).map((prop) => prop.type);
+      assert.deepEqual([types.includes('text'), types.includes('asset')], [expected === 'text', expected === 'media'], id);
+      manifest.elements.push(JSON.parse(JSON.stringify(entry)));
+    }
+    assert.deepEqual(validateManifest(manifest).issues, []);
+    assert.throws(() => planScaffold('template', 'weather.scene', root, 'media'), /só vale para elemento/);
+  });
+});
+
+describe('command line', () => {
+  test('--help wins over everything, and a wrong option says what is accepted', () => {
+    assert.equal(parseArgs(['--help']), 'help');
+    assert.equal(parseArgs(['element', 'x', '--help']), 'help');
+    assert.throws(() => parseArgs([]), /uso: npm run new/);
+    assert.throws(() => parseArgs(['--nope']), /opção desconhecida: --nope/);
+    for (const wrong of [['--skeleton'], ['--skeleton', 'x']]) assert.throws(() => parseArgs(['element', 'a.b', ...wrong]), new RegExp(SKELETONS.join(', ')));
+    const args = parseArgs(['element', 'a.b', '--skeleton', 'media', '--dry-run']);
+    assert.ok(args !== 'help' && args.dryRun && args.skeleton === 'media' && args.id === 'a.b');
   });
 });

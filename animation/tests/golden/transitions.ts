@@ -220,7 +220,8 @@ function checkOverlay(): void {
   }
 }
 
-const release = await acquireHeavyLock(process.env.CLIPFORGE_LOCK_OWNER ?? 'transitions');
+// Only the GPU is shared with a measurement; by software there is nothing to wait for.
+const release = software ? () => {} : await acquireHeavyLock(process.env.CLIPFORGE_LOCK_OWNER ?? 'transitions');
 try {
   checkDemo();
   checkOverlay();
