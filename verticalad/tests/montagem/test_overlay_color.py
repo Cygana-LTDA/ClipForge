@@ -13,7 +13,7 @@ import build
 from test_build_compose import FPS, H, W, make_workspace, pytestmark, write_png  # noqa: F401 (needs FFmpeg)
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "color.json").read_text(encoding="utf-8"))["cases"]
-RED, PLATE = (0xBE, 0x16, 0x22), "0x2C6E91"           # the red of the kits; a plate colour the wrong matrix would move
+RED, PLATE = (0xBE, 0x16, 0x22), "0x2C6E91"           # a saturated red, where the old matrix errs most; a plate colour the wrong matrix would move
 # What build.py passed to FFmpeg before the field (single pass, and a block of frames 2 to 9 with a glitch at 3).
 OLD_PASS = ("[0]rgbashift=rh=-14:bh=14:rv=4:enable='0',noise=alls=18:allf=t:enable='0'[b];"
             "[b][1]overlay=format=auto:eof_action=pass,format=yuv420p[v]")
@@ -63,7 +63,7 @@ def stored(path) -> np.ndarray:
     return np.frombuffer(r.stdout, np.uint8).reshape(3, H, W)[:, H // 2, 3 * W // 4].astype(int)
 
 
-def test_with_the_field_the_red_is_the_kit_s_and_the_plate_does_not_move(tmp_path):
+def test_with_the_field_the_colour_is_the_one_asked_and_the_plate_does_not_move(tmp_path):
     n, ov, base = 3, tmp_path / "ov", tmp_path / "base.mp4"
     ov.mkdir()
     pixels = np.zeros((H, W, 4), np.uint8)

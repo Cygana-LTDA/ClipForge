@@ -293,6 +293,7 @@ def test_migrate_rescales_rebases_and_never_overwrites(tmp_path):
     assert d["frame"] == {"scale": 2.6, "cropX": 0, "cropY": 540, "face": [630, 640]}     # 1.3 * 2160 / 1080
     assert d["music"]["file"] == "../trilhas/x.mp3"                                        # tmp/trilhas from tmp/out
     assert d["overlay"] == {"timeline": "../ws/timeline.js", "css": "../ws/scene.css"}
+    # (the equality above also says that overlay.color is not added: an old piece keeps its colours)
     assert d["output"] == "Clips/p/001.mp4" and d["cover"]["output"] == "Clips/p/capa.png"  # repo-relative
     assert [list(t)[:2] for t in d["takes"]] == [["id", "source"], ["id", "source"]]
     ed1, ed2 = adlib.load_edit(inp), adlib.load_edit(out)

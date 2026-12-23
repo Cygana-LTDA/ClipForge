@@ -4,8 +4,8 @@ Usage (from the repository root):
     python verticalad/scripts/material/sample_ad.py <edit.json> --out <pasta>
 
 The examples of the Skill and the test fixture describe videos whose footage is not in the repository (it is public:
-no person, client or downloaded media). This command copies the edit and its overlay files to --out and makes there
-what they ask for:
+no person, client or downloaded media). This command copies the edit and its overlay files to --out, with the edit's
+own choices (`overlay.color` included: present or absent, it stays so), and makes there what they ask for:
 - one raw per source of the edit (1080x1920, 30 fps): a drawn figure, placed where `frame.face` says, whose mouth
   follows the sound, and a synthetic voice that says each take's words at known times. It is noise with the rhythm of
   speech, not speech: nobody recognizes it, Whisper included;

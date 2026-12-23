@@ -176,6 +176,12 @@ def test_pilot_with_a_recording(tmp_path, capsys):
     assert info["synthetic"] and synthetic_words(out / "words.json") and raw.read_bytes() == raw_before
     assert not (out / "va-cache").exists() and not list(out.glob(".*.json"))
     assert "scene3d.person fit" in capsys.readouterr().out
+    # a new ad asks for the colours as written; run again over one without the field, it stays without it
+    assert edit["overlay"]["color"] == "bt709"
+    del edit["overlay"]["color"]
+    (out / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
+    assert pilot.main([*args, "--words", "synthetic"]) == 0
+    assert "color" not in json.loads((out / "edit.json").read_text(encoding="utf-8"))["overlay"]
 
 
 @needs_ffmpeg
@@ -190,6 +196,7 @@ def test_pilot_over_the_users_edit_keeps_a_revision(tmp_path):
     assert pilot.main(args) == 0
     take, old = (json.loads(b)["takes"][0] for b in (edit_path.read_bytes(), before))
     assert (take["source"], take["start"], take["end"]) == (old["source"], old["start"], old["end"])
+    assert json.loads(edit_path.read_bytes()).get("overlay") == json.loads(before).get("overlay")
     assert take["layers"][0]["matte"] == old["layers"][0]["matte"]
     assert (edit_path.parent / "revisoes" / "edit.r001.json").read_bytes() == before
 
@@ -238,3 +245,8 @@ def test_the_pilot_marks_the_words_nobody_spoke(tmp_path, monkeypatch, heard):
     assert load_words(words, load_edit(Path(info["edit"])))["R1"]
     [entry] = [p for p in Path(info["vaCache"]).rglob("*.json") if "words" in json.loads(p.read_text(encoding="utf-8"))]
     assert json.loads(entry.read_text(encoding="utf-8")).get("synthetic", False) is not heard
+    edit = json.loads(Path(info["edit"]).read_text(encoding="utf-8"))
+    assert edit["overlay"].pop("color") == "bt709"                       # new; made again without it, it stays without it
+    Path(info["edit"]).write_text(json.dumps(edit), encoding="utf-8")
+    pilot.prepare(tmp_path / "peca", transcript=transcript, log=lambda m: None)
+    assert "color" not in json.loads(Path(info["edit"]).read_text(encoding="utf-8"))["overlay"]

@@ -101,6 +101,8 @@ escalada, ação, conclusão, CTA). Mostre e espere a aprovação.
 
 Sem gravação ainda, o `edit.json` tem os takes com a fala do roteiro e a duração
 prevista; ele é refeito com os tempos da gravação ou da narração (passo 5).
+Escrito à mão, leva `"color": "bt709"` em `overlay`: o MP4 sai com a cor pedida na
+interface. É opcional, e não entra em anúncio já aprovado sem pedido.
 Detalhes, salas iniciais e limites: [`references/documento.md`](references/documento.md).
 
 ### 3. Validação e N0

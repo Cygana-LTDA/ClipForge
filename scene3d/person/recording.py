@@ -126,6 +126,7 @@ def prepare(out: Path, recording: Path, *, pilot: Path, take: str, matte: Path |
         base["title"] = base["title"] + " [gravação real]"
         base["output"] = str((out / "anuncio" / "piloto.mp4").resolve())
         base["sources"] = {k: v for k, v in base["sources"].items() if k not in ("CAM", "SALA")}
+        adlink.start_edit(base, edit_path)
         timeline = out / "timeline.js"
         if not timeline.exists():
             timeline.write_bytes((pilot / "timeline.js").read_bytes())

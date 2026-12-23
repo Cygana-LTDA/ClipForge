@@ -62,6 +62,8 @@ def test_every_input_of_the_examples_is_made_and_the_words_need_no_whisper(tmp_p
         before = {p: p.read_bytes() for p in edit.parent.iterdir()}
         out = tmp_path / edit.parent.name
         made = adlib.load_edit(sample_ad.make(edit, out, log=lambda *_: None))
+        # the copy keeps the original's choice; only the model of a new ad asks for the colours as written
+        assert adlib.overlay_color(made) == adlib.overlay_color(adlib.load_edit(edit)) == ("bt709" if edit == FIXTURE else None)
         work = out / "work"
         work.mkdir()
         assert build.missing_words(made, work / "cache") == []

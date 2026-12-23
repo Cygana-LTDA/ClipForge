@@ -7,6 +7,8 @@
 - `library inspect` mostra também o lado do modelo.
 - Sala-base com `title` (opcional): o nome com acento que a biblioteca mostra. Não muda documento nem hash.
 - `benchmarks.md`: a memória do N3 medida em três salas perto do limite. A declaração ao agendador não muda.
+- `scene3d.person.pilot`: o `edit.json` novo nasce com `overlay.color` (a interface sai com a cor pedida). O que já existe
+  na pasta mantém a sua escolha, e `author attach`, `author layer` e `--edit` não acrescentam o campo.
 
 ## 1.20.0 (2026-12-23)
 

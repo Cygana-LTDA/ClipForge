@@ -613,8 +613,9 @@ def browser_args(ed) -> list[str]:
 
 
 # How the interface colours become video (overlay.color, 2026-12-23). Without the field FFmpeg converts them with the
-# BT.601 matrix while the file says BT.709: the brand red #BE1622 plays as #CB261E. That never changes by itself, because
-# every video approved before the field looks like that. "bt709" converts with the matrix the file declares.
+# BT.601 matrix while the file says BT.709: a #BE1622 plays as #CB261E. That never changes by itself, because every
+# video approved before the field looks like that. "bt709" converts with the matrix the file declares, so any colour plays
+# as it was written. It is fidelity, not a rule about which colour to use, and nothing asks for it when it is missing.
 OVERLAY_COLORS = ("bt709",)
 
 

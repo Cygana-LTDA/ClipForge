@@ -95,7 +95,9 @@ da narração:
 Ele monta na pasta o `edit.json` com o take medido pela transcrição (até a
 última palavra ouvida + 0,45 s), a gravação sintética com a voz, o recorte e o
 `words.json`, e enche o cache de palavras do anúncio com a mesma transcrição
-(o build não transcreve de novo com outro modelo, `--no-whisper`). Daí em
+(o build não transcreve de novo com outro modelo, `--no-whisper`). O `edit.json`
+novo já traz `overlay.color` (a interface sai com a cor pedida); se a pasta já tem
+um `edit.json`, vale a escolha dele, com ou sem o campo. Daí em
 diante o fluxo é o mesmo: `author new`, pranchas, `attach` e build. O texto da
 narração é provisório até o usuário aprovar; não o copie para a documentação.
 

@@ -2630,7 +2630,7 @@ def compose_graph(glitch: str, color: str | None, head: str = "") -> str:
     blocks. `head`: filters of the plate before the glitch; `glitch`: when it is on. `color` (overlay.color) None keeps the
     text, and so the bytes and the cache keys, of every video made before the field. With "bt709" the plate, whose matrix is
     untagged, is declared BT.709 on the way into RGB and everything comes back with the same matrix: the plate keeps its
-    values and the UI gets the colours of the kit."""
+    values and the UI plays in the colours it was written with."""
     tag, back = "", ""
     if color == "bt709":
         tag = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,"

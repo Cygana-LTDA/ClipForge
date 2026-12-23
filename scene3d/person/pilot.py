@@ -85,6 +85,7 @@ def prepare(out: Path, *, audio: Path | None = None, transcript: Path | None = N
     take["start"], take["end"] = rec["takeStart"], rec["takeEnd"]
     take["layers"][0]["matte"] = "gravacao/matte"
     edit["output"] = str((out / "anuncio" / "piloto.mp4").resolve())
+    adlink.start_edit(edit, out / "edit.json")
     (out / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(pilot / "timeline.js", out / "timeline.js")
     scene["timing"]["edit"] = "edit.json"

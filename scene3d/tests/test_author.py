@@ -158,6 +158,7 @@ def test_attach_puts_the_scene_in_the_edit_as_a_scene3d_source(pilot_ws):
     assert r1["picture"] == {"source": "SALA", "start": 0.0}
     assert r1["frame"] == {"scale": 1.0, "cropX": 0, "cropY": 0} and r1["layers"] == before["takes"][0]["layers"]
     assert _load(revisions.revisions(edit_path)[0]) == before
+    assert ed["overlay"] == before["overlay"] == {"timeline": "timeline.js"}      # an existing ad never gains overlay.color
     # the vertical ad reads it as its own contract
     from scene3d.person import adlink
     s = adlink.adlib().load_edit(edit_path).sources["SALA"]

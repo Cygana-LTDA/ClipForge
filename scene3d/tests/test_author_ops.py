@@ -210,6 +210,7 @@ def test_layer_changes_the_person_layer_with_revision_and_the_ads_validator(ws, 
     layer = load_json(edit)["takes"][0]["layers"][0]
     assert layer == {**before["takes"][0]["layers"][0], "scale": 0.505, "x": 113, "y": 740, "feather": {"bottom": 40}}
     assert load_json(revisions.revisions(edit)[0]) == before
+    assert load_json(edit)["overlay"] == before["overlay"] and "color" not in before["overlay"]
     assert "layers" in capsys.readouterr().out
     # refused by the ad's own validator, nothing written
     kept = edit.read_bytes()
