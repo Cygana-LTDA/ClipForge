@@ -159,7 +159,7 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "comum": None,
     "montagem": None,
     "legenda": ["legenda", "comum", "montagem", "recorte", "revisao"],
-    "trilha": ["trilha", "montagem"],
+    "trilha": ["trilha", "material", "montagem"],
     "recorte": ["recorte", "legenda", "material", "montagem"],
     "material": ["material", "comum", "legenda", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],

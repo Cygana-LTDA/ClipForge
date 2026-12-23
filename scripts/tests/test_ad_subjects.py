@@ -54,8 +54,8 @@ def test_the_rule_knows_every_subject_that_imports_another():
 
 
 def test_an_import_the_rule_does_not_know_is_reported():
-    assert missing({("trilha", "material", "scripts/material/sheet.py -> music")}) == [
-        "trilha: falta material (scripts/material/sheet.py -> music)"]
+    assert missing({("trilha", "recorte", "scripts/recorte/matte.py -> music")}) == [
+        "trilha: falta recorte (scripts/recorte/matte.py -> music)"]
     assert imported('def f():\n    import music\n') == {"music"}
     assert imported('run([py, str(SCRIPTS / "trilha/music.py")])') == {"music"}
     assert imported('"""music.py is another file."""') == set()
