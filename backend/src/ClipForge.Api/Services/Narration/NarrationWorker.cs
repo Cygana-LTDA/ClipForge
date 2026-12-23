@@ -27,6 +27,10 @@ public sealed partial class NarrationWorker : INarrationWorker
     private readonly Lock verificationLock = new();
     private Task<IReadOnlyList<NarrationModel>>? verification;
 
+    /// <summary>The verification started by <see cref="PeekCatalogAsync"/>, for tests to await. Watching the cache file
+    /// instead would hold it open, and Windows refuses to replace an open file: the last hashes would be lost.</summary>
+    internal Task? Verification { get { lock (verificationLock) return verification; } }
+
     /// <summary>How long <see cref="PeekCatalogAsync"/> waits for the verified catalog; with the hashes known it takes
     /// well under a second. Settable for tests.</summary>
     internal TimeSpan PeekWait { get; init; } = TimeSpan.FromSeconds(2);

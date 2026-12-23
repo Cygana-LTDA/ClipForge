@@ -225,11 +225,8 @@ public sealed class NarrationWorkerGpuTests : IDisposable
         // Nobody asks again, and the hashes of every checkpoint still reach the cache.
         var weights = specs.SelectMany(spec => spec.Files.Select(file => Path.GetFullPath(Path.Combine(models, spec.Directory, file.Path))))
             .Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!File.Exists(worker.WeightHashCachePath)
-            || JsonDocument.Parse(File.ReadAllBytes(worker.WeightHashCachePath)).RootElement.GetProperty("entries").GetArrayLength() < weights)
-            await Task.Delay(20, deadline.Token);
+        await worker.Verification!.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.Equal(weights, JsonDocument.Parse(File.ReadAllBytes(worker.WeightHashCachePath)).RootElement.GetProperty("entries").GetArrayLength());
 
         var verified = await Worker(Settings()).PeekCatalogAsync(Ct);
         Assert.Equal((await worker.GetCatalogAsync(Ct)).Select(model => (model.Id, model.VoicesSha256)), verified.Select(model => (model.Id, model.VoicesSha256)));
