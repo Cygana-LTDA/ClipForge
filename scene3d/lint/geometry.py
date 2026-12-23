@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scene3d.builder import looks, plan
+from scene3d.library import credits
 from scene3d.validate import front, moves
 from scene3d.validate import registry as R
 from scene3d.validate.document import ResolvedScene
@@ -150,6 +151,9 @@ MESSAGES = {
     "person.head_unsafe": "cabeça ou pescoço na área coberta",
     "caption.over_head": "a legenda encosta na cabeça ou no pescoço",
     "camera.speed_high": "a câmera anda rápido atrás da legenda e pode atrapalhar a leitura",
+    "person.enlarged": "a pessoa aparece maior do que foi gravada e pode perder nitidez: diminua travel, afaste a marca "
+                       "ou grave com ela maior no quadro",
+    "asset.credit_required": credits.CREDIT_MESSAGE,
     "person.top_strip": ("o corpo aparece por cima do tampo do móvel da frente, entre a borda de trás e a da frente: "
                          "use tampo mais raso (0,40 a 0,60 m), câmera mais baixa (1,0 a 1,2 m) ou, na gravação, uma "
                          "mesa coberta com o pano do fundo, 1 a 2 cm mais alta que o tampo"),
@@ -202,6 +206,8 @@ def lint_scene(scene: ResolvedScene, words: dict | None = None) -> LintReport:
     _lint_text(scene, paths, report)
     _lint_boxes(scene, paths, report)
     _lint_front(scene, report)
+    _lint_enlarged(scene, report)
+    _lint_credit(scene, report)
     for room in scene.rooms:
         cast = room.data.get("cast", [])
         if not cast:
@@ -400,6 +406,38 @@ def _lint_front(scene: ResolvedScene, report: LintReport) -> None:
                                                room.end_frame - 1, int(round(px)), detail))
             report.checks.append((f"sala {room.id}, {slot}: faixa do tampo", "aviso" if wide else "ok",
                                   detail + f" (aviso acima de {TOP_STRIP_WARN_PX} px)"))
+
+
+def _lint_enlarged(scene: ResolvedScene, report: LintReport) -> None:
+    """How much larger than recorded each person in layer mode gets: her layer's scale in the edit times the
+    growth of the push-in (registry.PERSON_ENLARGE_WARN). Without a layer in the edit there is nothing to say."""
+    camera = scene.data["camera"]
+    for room in scene.rooms:
+        scales = scene.edit.take(room.take).person_scales if room.take else ()
+        for person, scale in zip(room.data.get("cast", []), scales):
+            if person["mode"] != "layer":
+                continue
+            grows = moves.layer_zoom(camera, person["mark"], room.frames) if camera["rig"] == "push-in" else [1.0] * room.frames
+            hits = [k for k, z in enumerate(grows) if scale * z > R.PERSON_ENLARGE_WARN]
+            peak = scale * max(grows)
+            size = (f"até {(peak - 1) * 100:.0f}% maior que a gravação" if peak >= 1.005 else "nunca maior que a gravação")
+            if hits:
+                report.findings.append(Finding(
+                    "person.enlarged", room.id, room.take, person["slot"], room.start_frame + hits[0],
+                    room.start_frame + hits[-1], int(round((peak - 1) * 100)),
+                    f"{size} (escala {scale:g} da camada, aproximação de {(max(grows) - 1) * 100:.0f}%)"))
+            report.checks.append((f"sala {room.id}, {person['slot']}: resolução da pessoa", "aviso" if hits else "ok",
+                                  f"{size} (aviso acima de {(R.PERSON_ENLARGE_WARN - 1) * 100:.0f}%)"))
+
+
+def _lint_credit(scene: ResolvedScene, report: LintReport) -> None:
+    """The validator's CC BY warning (document._warn_credit), as findings of the N0."""
+    first = scene.rooms[0]
+    for _, room, prop, asset in credits.credit_uses(scene):
+        at = room or first
+        last = at.end_frame if room else scene.total_frames
+        report.findings.append(Finding("asset.credit_required", at.id, at.take, prop, at.start_frame, last - 1,
+                                       detail=f"{asset.id}, {asset.license_id}"))
 
 
 def _lint_flash(scene: ResolvedScene, words: dict | None, report: LintReport) -> None:

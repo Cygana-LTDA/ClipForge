@@ -3,8 +3,9 @@
 Used by the boards, the card test and the checks. It reproduces the geometry of the ad's plate
 (build.LayerPlan: the matte frame scaled to `shown`, placed at (x, y), the `alpha` levels, alpha
 over in straight alpha, and the contact shadow of `cast[].contactShadow` under her, from the same
-contact_shadow.py) but NOT the ad's grade, vignette and punch-in: a board made here says
-«composição aproximada»; the ad's own build (N6) is the reference.
+contact_shadow.py) but NOT the ad's punch-in nor its sharpening; the grade and its vignette are a step
+apart, over the finished frame (colour.py). So a board made here says «composição aproximada»; the ad's
+own build (N6) is the reference.
 """
 from __future__ import annotations
 

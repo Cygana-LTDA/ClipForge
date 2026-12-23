@@ -9,7 +9,9 @@ queue, the cache and the hashes are the render command's) and builds what the us
   ad's destinations (the ad's zones.py), the caption band, and the head/neck box found in the
   person's alpha;
 - the person composed over the room in layer mode (scene3d/person/composite.py: the ad's layer
-  geometry, without the ad's grade, so the label says «aproximado»; N6 in the ad is the reference);
+  geometry, without its punch-in, so the label says «aproximado»; N6 in the ad is the reference);
+- the ad's `grade` over the finished frame (scene3d/person/colour.py), from N3 on, and one board with
+  the frames without and with it: a dark room that reads well as rendered can vanish in the video;
 - the automatic checks of the first gate (scene3d/checks): exposure and black frame of every board
   frame, caption contrast, caption × face by the alpha in every frame of the take, the matte edge at
   full resolution, and flashes and static stretches on the video levels;

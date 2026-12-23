@@ -153,7 +153,8 @@ def describe(off: dict) -> str:
 def fit_take(scene, take: str, *, slot: str | None = None, matte: Path | None = None,
              scale: float | None = None) -> dict:
     """Measures one cast entry of a validated scene and returns {"layer" (index in takes[].layers),
-    "changes", "measure", "slot"}. Reads only; the caller writes (scene3d/person/__main__.py)."""
+    "changes", "measure", "slot", "grows" (how much the push-in still enlarges her, 1 without one)}. Reads
+    only; the caller writes (scene3d/person/__main__.py)."""
     people = [cf for cf in cast_footage(scene, {take: matte} if matte else None) if cf.take == take]
     if slot is not None:
         people = [cf for cf in people if cf.slot == slot]
@@ -165,4 +166,5 @@ def fit_take(scene, take: str, *, slot: str | None = None, matte: Path | None = 
         raise FitError(f"sem recorte para medir: {cf.reason}")
     m = measure(cf.footage)
     changes = fit(scene.data["camera"], cf.mark, cf.height, m, scale)
-    return {"slot": cf.slot, "layer": cf.footage.layer, "changes": changes, "measure": m}
+    return {"slot": cf.slot, "layer": cf.footage.layer, "changes": changes, "measure": m,
+            "grows": max(cf.footage.zoom) if cf.footage.zoom else 1.0}

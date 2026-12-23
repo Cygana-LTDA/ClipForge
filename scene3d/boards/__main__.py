@@ -7,9 +7,11 @@ python -m scene3d.boards text-chart --out PASTA [--render] [--no-queue]
 python -m scene3d.boards text-chart --out PASTA --read LEITURA.json
 
 Pranchas: renderiza o nível pelo comando de render (fila, cache, hashes), compõe a
-pessoa em camada por cima (aproximado, sem a cor do anúncio), desenha as guias (áreas seguras,
-faixa da legenda, cabeça e pescoço pelo alfa) e roda as checagens do primeiro portão. Grava
-PASTA/boards/<take>-<nível>.png, PASTA/boards/peca-<nível>.png e PASTA/boards-<nível>.json; com
+pessoa em camada por cima (aproximado), aplica a cor do anúncio (o `grade` do edit.json; o N1 e o N2,
+em argila cinza, ficam sem ela), desenha as guias (áreas seguras, faixa da legenda, cabeça e pescoço
+pelo alfa) e roda as checagens do primeiro portão. Grava PASTA/boards/<take>-<nível>.png,
+PASTA/boards/peca-<nível>.png, PASTA/boards/cor-<nível>.png (sem e com a cor, lado a lado) e
+PASTA/boards-<nível>.json; com
 --video (N2, N5, N6), o MP4 com as guias e o limpo, com a pessoa sobre a sala
 (boards/pessoa-<nível>-composicao-aproximada.mp4); com --before, o antes e depois nos mesmos quadros.
 Veja docs/index.html#cenario-3d-pranchas.
@@ -123,6 +125,8 @@ def main(argv=None) -> int:
     for take, path in rep["boards"].items():
         print(f"prancha {take}: {path}")
     print(f"prancha da peça: {rep['piece']}")
+    if rep.get("colour"):
+        print(f"sem × com a cor do anúncio: {rep['colour']}")
     for rid, t in rep["takes"].items():
         cf = t.get("captionFace")
         if cf and cf["runs"]:
@@ -144,7 +148,7 @@ def main(argv=None) -> int:
     if rep.get("video"):
         print(f"vídeo com guias: {rep['video']}")
     if rep.get("cleanVideo"):
-        print(f"vídeo limpo com a pessoa (composição aproximada, sem a cor do anúncio): {rep['cleanVideo']}")
+        print(f"vídeo limpo com a pessoa (composição aproximada): {rep['cleanVideo']}")
     print(f"{rep['seconds']} s")
     return 0
 

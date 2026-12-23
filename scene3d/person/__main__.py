@@ -51,8 +51,10 @@ def _fit(a) -> None:
     check_edit(after, path)
     lines = format_diff(diff(before, after))
     print("\n".join(lines) if lines else "a camada já está no lugar")
-    if changes["scale"] > 1.0:
-        print(f"nota: a gravação aparece ampliada {(changes['scale'] - 1) * 100:.0f}%")
+    shown = changes["scale"] * found["grows"]
+    if shown > 1.0:
+        print(f"nota: a gravação aparece ampliada {(shown - 1) * 100:.0f}%"
+              + (", já com a aproximação da câmera" if found["grows"] > 1.0 else ""))
     if a.dry_run or not lines:
         print("nada gravado")
         return

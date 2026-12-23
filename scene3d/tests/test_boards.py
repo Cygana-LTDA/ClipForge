@@ -124,3 +124,61 @@ def test_text_chart_score_ignores_a_lucky_small_row():
     assert T.score(key, {})["readableFromPx"] == {"alto": None}
     with pytest.raises(ValueError):
         T.score(key, {"Z9": "C"})
+
+# ---------------------------------------------------------------- the ad's colour on the boards
+
+@needs_ffmpeg
+def test_the_board_has_the_colour_of_the_ad_s_plate(tmp_path):
+    """colour.graded over a frame against the ad's own filters (build.take_filter_parts) over the same frame as
+    a plate: the same colour, sharpening aside."""
+    from types import SimpleNamespace
+
+    from scene3d.person import adlink, colour
+    y, x = np.mgrid[0:1920, 0:1080].astype(np.float32)
+    img = np.stack([x / 1080 * 200 + 20, y / 1920 * 180 + 30, (x + y) / 3000 * 160 + 40], -1).astype(np.uint8)
+    edit = tmp_path / "edit.json"
+    edit.write_text(json.dumps({"grade": {"preset": "lotus-dark", "exposure": -0.3}}), encoding="utf-8")
+    take = SimpleNamespace(id="R1", frame={"scale": 1.0, "cropX": 0, "cropY": 0, "face": [540, 700]}, zoom=1.0)
+    ed = SimpleNamespace(version=2, fps=30, data={"grade": {"preset": "lotus-dark", "exposure": -0.3}})
+    _, post = adlink.build().take_filter_parts(ed, take, False)
+    plate = ",".join(f for f in post if not f.startswith("unsharp"))
+    run = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-i", "-", "-vf",
+                          f"{colour.TO_PLATE},{plate},{colour.FROM_PLATE}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         input=img.tobytes(), capture_output=True, check=True)
+    want = np.frombuffer(run.stdout, np.uint8).reshape(img.shape).astype(int)
+    grade = colour.grade_of(edit)
+    got, again = colour.graded([img, img], grade)
+    assert np.abs(got.astype(int) - want).mean() < 1.5 and np.abs(got.astype(int) - again).mean() < 1.5
+    assert got[20:60, 20:60].mean() < img[20:60, 20:60].mean() - 15          # the vignette and the contrast are there
+    (tmp_path / "padrao.json").write_text("{}", encoding="utf-8")
+    assert colour.grade_of(tmp_path / "padrao.json") == adlink.adlib().GRADES["lotus-dark"]
+    (tmp_path / "ruim.json").write_text('{"grade": "sepia"}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        colour.grade_of(tmp_path / "ruim.json")
+
+
+def test_a_flag_that_only_the_colour_causes_says_so():
+    from scene3d.boards.run import graded_flags
+    assert graded_flags([], ["escuro (mediana 31)"]) == ["escuro (mediana 31), só com a cor do anúncio"]
+    assert graded_flags(["escuro (mediana 34)"], ["escuro (mediana 22)"]) == ["escuro (mediana 22)"]
+    assert graded_flags(["claro demais (mediana 221)"], []) == []
+
+
+@needs_ffmpeg
+def test_before_and_after_never_compare_two_colours(tmp_path, monkeypatch):
+    """A round made before the boards had the ad's colour is compared with the frames as rendered."""
+    from scene3d.boards import run as R
+    files = {}
+    for name, value in (("antes", 50), ("cor", 200), ("sem-cor", 60)):
+        files[name] = str(media.write_png(tmp_path / f"{name}.png", np.full((64, 36, 3), value, np.uint8)))
+    pairs = []
+    monkeypatch.setattr(R.draw, "side_by_side", lambda a, b, labels, out: pairs.append((int(a.mean()), int(b.mean()), labels)) or out)
+    frame = {"frame": 3, "board": "R1", "tile": files["cor"], "plainTile": files["sem-cor"]}
+    report = {"profile": "N3", "grade": "eq=contrast=1.1", "frames": [frame]}
+    old = tmp_path / "boards-N3.json"
+    old.write_text(json.dumps({"profile": "N3", "frames": [{"frame": 3, "tile": files["antes"]}]}), encoding="utf-8")
+    R.before_after(old, report, tmp_path)
+    old.write_text(json.dumps({**report, "frames": [{**frame, "tile": files["antes"]}]}), encoding="utf-8")
+    R.before_after(old, report, tmp_path)
+    assert [p[:2] for p in pairs] == [(50, 60), (50, 200)]
+    assert all("sem a cor do anúncio" in x for x in pairs[0][2]) and not any("sem a cor" in x for x in pairs[1][2])

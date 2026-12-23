@@ -177,3 +177,13 @@ def test_e2e_the_video_advances(piece, tmp_path):
     moving, held = images.compare(a, b, "tolerance"), images.compare(c, d, "tolerance")
     assert not moving["ok"] and moving["maxLevel"] > 50, "o vídeo anda"
     assert held["ok"], "o vídeo de 1 s acabou: o último quadro fica"
+
+def test_the_screen_counts_in_the_room_budget():
+    """One 960 x 538 frame of the video on the card, about 0.12 of a 2k texture, per screen."""
+    from scene3d.library.catalog import load_library
+    from scene3d.validate.document import room_budget
+    lib = load_library(FIXTURES / "library" / "library.json")
+    plain, one, two = (room_budget(lib, "sala-servidor", [], [], [CART], [CART] * n) for n in range(3))
+    w, h = frame_size(CART)
+    assert plain["texture2k"] == 0 and one["texture2k"] == pytest.approx(w * h / 2048 ** 2, abs=1e-4)
+    assert two["texture2k"] == pytest.approx(2 * one["texture2k"], abs=1e-3) and one["triangles"] == plain["triangles"]

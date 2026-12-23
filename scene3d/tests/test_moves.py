@@ -139,3 +139,32 @@ def test_document_hash_and_lint(context, monkeypatch):
     # a new default in the registry re-renders the takes that relied on the old one
     monkeypatch.setitem(R.MOVES, "angle", 9.0)
     assert take_hash(res.resolved, res.resolved.rooms[0], context["words"]) not in hashes
+
+def test_the_n0_warns_when_the_person_grows_past_her_recording(context):
+    """The layer's scale times the growth of the push-in, against the 1080 px the recording has."""
+    from dataclasses import replace
+
+    from scene3d.lint.geometry import lint_scene
+    base = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
+    slot = base["rooms"][0]["cast"][0]["slot"]
+
+    def found(camera, scale):
+        edit = replace(context["edit"], takes=[replace(k, person_scales=(scale,) if k.id == "R1" else ()) for k in context["edit"].takes])
+        res = validate_document({**copy.deepcopy(base), "camera": camera}, edit=edit, library=context["library"])
+        assert res.valid
+        return [f for f in lint_scene(res.resolved).findings if f.code == "person.enlarged"]
+    static = {k: v for k, v in PUSH.items() if k != "travel"} | {"rig": "static"}
+    (hit,) = found(PUSH, 1.0)
+    zoom = moves.layer_zoom(PUSH, base["rooms"][0]["cast"][0]["mark"], context["edit"].take("R1").frames)
+    assert hit.slot == slot and hit.px == round((zoom[-1] - 1) * 100) and hit.first > 0 and hit.last == len(zoom) - 1
+    assert found(PUSH, 0.7) == [] and found(static, 1.0) == []           # smaller in the frame, or nothing grows
+    assert found(static, 1.3)[0].first == 0
+
+
+def test_the_scale_of_the_person_comes_from_the_layers_with_a_matte():
+    from scene3d.validate.edit import EditError, _person_scales
+    assert _person_scales(None, "x") == () and _person_scales([{"source": "LOGO", "scale": 3}], "x") == ()
+    assert _person_scales([{"source": "LOGO"}, {"matte": "auto", "scale": 0.8}, {"matte": "p"}], "x") == (0.8, 1.0)
+    for bad in ({}, [3], [{"matte": "auto", "scale": "1"}]):
+        with pytest.raises(EditError):
+            _person_scales(bad, "x")

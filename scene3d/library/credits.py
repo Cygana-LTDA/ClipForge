@@ -48,6 +48,31 @@ def credit_entries(library: Library, asset_ids) -> list[dict]:
     return out
 
 
+CREDIT_MESSAGE = ("asset com crédito obrigatório: em cena nova, use um CC0 ou um objeto próprio; em cena antiga ele vale, "
+                  "com o crédito na descrição do post")
+
+
+def credit_uses(scene) -> list[tuple[str, object, str, object]]:
+    """[(JSON pointer, room or None, prop id or "", asset)] of the CC BY assets of a validated scene, each
+    asset once per room, where it first appears; the environment of the look belongs to no room."""
+    out = []
+    look = scene.data["look"].get("environment")
+    if look and scene.library.get(look).needs_credit:
+        out.append(("/look/environment", None, "", scene.library.get(look)))
+    for room in scene.rooms:
+        seen = set()
+        uses = [(f"/rooms/{room.index}/surfaces/{k}", "", a) for k, a in room.data.get("surfaces", {}).items()]
+        for j, q in enumerate(room.data.get("props", [])):
+            pid = q.get("id", q.get("asset", q.get("procedural")))
+            uses += [(f"/rooms/{room.index}/props/{j}/{k}", pid, q[k]) for k in ("asset", "surface") if k in q]
+        for path, pid, aid in uses:
+            asset = scene.library.get(aid)
+            if aid not in seen and asset is not None and asset.needs_credit:
+                seen.add(aid)
+                out.append((path, room, pid, asset))
+    return out
+
+
 def scene_asset_ids(scene) -> list[str]:
     """Catalog assets of a validated scene (scene3d.validate.document.ResolvedScene), room by room."""
     ids = []

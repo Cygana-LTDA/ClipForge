@@ -50,6 +50,7 @@ class EditTake:
     caption_y: float = CAPTION_Y
     caption_size: float = CAPTION_SIZE
     caption_hidden: bool = False
+    person_scales: tuple = ()            # scale of each layers[] entry with a matte: the room's cast, in order
 
     @property
     def has_words(self) -> bool:
@@ -92,6 +93,15 @@ def _caption(obj, what: str, base: tuple[float, float]) -> tuple[float, float, b
     if "size" in obj:
         size = _number(obj["size"], f"{what}.size")
     return y, size, False
+
+
+def _person_scales(layers, what: str) -> tuple:
+    """Scale of the take's layers that carry a cut-out person (the mapping of person/footage.py)."""
+    if layers is None:
+        return ()
+    if not isinstance(layers, list) or not all(isinstance(ly, dict) for ly in layers):
+        raise EditError(f"{what} precisa ser lista de objetos")
+    return tuple(_number(ly.get("scale", 1.0), f"{what}[{i}].scale") for i, ly in enumerate(layers) if ly.get("matte"))
 
 
 def parse_edit(data, path: Path) -> EditInfo:
@@ -153,7 +163,8 @@ def parse_edit(data, path: Path) -> EditInfo:
         y, size, hidden = _caption(t.get("caption"), f"take {tid} caption", (base_y, base_size))
         info.takes.append(EditTake(id=tid, index=i, frames=frames, audio=audio, words=words,
                                    start_frame=cursor, caption_y=y, caption_size=size,
-                                   caption_hidden=hidden or audio != "voice"))
+                                   caption_hidden=hidden or audio != "voice",
+                                   person_scales=_person_scales(t.get("layers"), f"take {tid} layers")))
         cursor += frames
     return info
 

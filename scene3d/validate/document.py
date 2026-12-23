@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath, PurePosixPath
 
 from scene3d.library.catalog import Library, LibraryError, license_message, load_library
+from scene3d.library.imagesize import TEXTURE_2K_PIXELS
 from . import front, moves, parametric, screen
 from . import registry as R
 from .edit import EditError, EditInfo, load_edit
@@ -361,7 +362,16 @@ def validate_document(source, *, doc_path: Path | None = None, edit: EditInfo | 
     if not front.check_scene(iss, scene):
         return DocumentResult(iss.items, None)
     _warn_boxes(iss, scene)
+    _warn_credit(iss, scene)
     return DocumentResult(iss.items, scene)
+
+
+def _warn_credit(iss: Issues, scene: ResolvedScene) -> None:
+    """A CC BY asset in the scene: a warning, never an error, because the user's rule for new scenes is CC0 or
+    an object of ours and the scenes made before it stay valid (docs/index.html#cenario-3d-catalogo)."""
+    from scene3d.library.credits import CREDIT_MESSAGE, credit_uses
+    for path, _, _, asset in credit_uses(scene):
+        iss.warning("asset.credit_required", path, f"{asset.id!r} ({asset.license_id}): {CREDIT_MESSAGE}")
 
 
 def _warn_boxes(iss: Issues, scene: ResolvedScene) -> None:
@@ -734,7 +744,8 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
 
     if len(iss.errors) > n_before or frames is None:
         return None
-    budget = room_budget(library, kit, assets, prop_assets, procedural)
+    budget = room_budget(library, kit, assets, prop_assets, procedural,
+                         [q["procedural"] for _, _, q, _ in screen.screens_of(room)])
     if not _check_budget(iss, p, rid, budget):
         return None
     return ResolvedRoom(index=i, id=rid, take=take, start_frame=0, frames=frames, events=events,
@@ -772,11 +783,13 @@ def _check_relight(c: _Checker, person: dict, cp: str) -> None:
 
 
 def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str],
-                procedural: list[str] = ()) -> dict:
+                procedural: list[str] = (), screens: list[str] = ()) -> dict:
     """Video-memory budget of a room in F0's units: textures of the DISTINCT assets (an instance
     shares its images) and triangles of EVERY prop instance (catalog and procedural) plus the kit's
-    own geometry. Procedural props are shader-only: no texture memory."""
+    own geometry. Procedural props are shader-only: no texture memory, except the frame of the video on
+    each live screen (`screens`: the kind of the prop that carries it), one image at a time."""
     tex = sum(library.get(a).texture_2k for a in assets)
+    tex += sum(w * h for w, h in map(screen.frame_size, screens)) / TEXTURE_2K_PIXELS
     tri = (sum(library.get(a).triangles for a in prop_assets) + sum(R.PROCEDURAL_PROPS[k]["triangles"] for k in procedural)
            + R.KITS[kit]["triangles"])
     return {"texture2k": round(tex, 4), "triangles": tri}

@@ -27,8 +27,10 @@ hashes) e gravam `boards/<take>-<nível>.png` (uma por take), `boards/peca-<nív
 (a peça inteira, 1 ou 2 quadros por take) e `boards-<nível>.json`. Cada quadro
 traz take, número, tempo no anúncio e o motivo da escolha (início, meio, fim,
 antes do corte, evento de luz antes/durante/depois, pilastra, gesto, cabeça mais
-alta, trocas de legenda). A pessoa é composta por cima em camada, aproximada,
-sem a cor do anúncio: o N6 montado no anúncio é a referência. A partir da 2ª
+alta, trocas de legenda). A pessoa é composta por cima em camada, aproximada:
+o N6 montado no anúncio é a referência. Do N3 em diante o quadro sai com a cor do anúncio, e
+`boards/cor-<nível>.png` mostra os mesmos quadros sem e com ela: julgue a luz da sala na coluna sem
+cor e o resultado na outra (`docs/index.html#cenario-3d-prancha-cor`). A partir da 2ª
 rodada, `--before <pasta>/boards-<nível anterior>.json` põe antes e depois nos
 mesmos quadros. Vídeo é MP4, nunca GIF (a paleta engana a luz).
 

@@ -14,7 +14,7 @@ from scene3d.checks import feet as feet_check
 from scene3d.checks import image as img_check
 from scene3d.checks import matte as matte_check
 from scene3d.checks import motion as motion_check
-from scene3d.person import adlink, composite, fit, media, stance
+from scene3d.person import adlink, colour, composite, fit, media, stance
 from scene3d.person.footage import cast_footage
 from scene3d.preview import moments
 from scene3d.preview.frames import board_rooms, hook_take_of, select_board_frames, select_piece_frames
@@ -70,6 +70,13 @@ def light_event_active(events: list[dict], k: int) -> bool:
     return off
 
 
+def graded_flags(raw: list[str], graded: list[str]) -> list[str]:
+    """The exposure flags of a frame under the ad's colour, which is what the video shows; one the bare render
+    does not have says so, because then it is the colour, not the light of the room, that has to give."""
+    kinds = {f.split(" (")[0] for f in raw}
+    return [f if f.split(" (")[0] in kinds else f"{f}, só com a cor do anúncio" for f in graded]
+
+
 def _scene(document: Path, edit: Path | None):
     ed = load_edit(Path(edit).resolve()) if edit else None
     res = validate_file(Path(document), edit=ed)
@@ -122,9 +129,11 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
     lights = relight.of_manifest(manifest)
     people = {cf.room: cf for cf in cast_footage(scene, matte) if cf.mode == "layer"}
     unsafe = _unsafe(scene)
+    # the clay levels show neither the light nor the colour of the room, so the ad's grade says nothing there
+    grade = None if spec["engine"] == "workbench" else colour.grade_of(scene.edit.path)
     by_room = {r.id: r for r in scene.rooms}
     report: dict = {"schema": BOARDS_SCHEMA, "version": 1, "document": str(document), "profile": pid,
-                    "render": str(out / "render"), "mp4": manifest.get("mp4"), "boards": {}, "piece": None,
+                    "render": str(out / "render"), "mp4": manifest.get("mp4"), "grade": grade, "boards": {}, "piece": None,
                     "takes": {}, "frames": []}
     tiles_dir = out / "tiles" / pid
     tiles_dir.mkdir(parents=True, exist_ok=True)
@@ -176,7 +185,15 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
                                       mask=front[room.id][0] if room.id in front else None,
                                       gain=_gain(lights, cf, k))
         composed[fr] = img
-        media.write_png(tiles_dir / f"f{fr:06d}.png", img)
+    plain, lit_rooms = composed, frames                  # as rendered; below, what the video will show
+    if grade:
+        order = sorted(frames)
+        composed = dict(zip(order, colour.graded([plain[fr] for fr in order], grade)))
+        lit_rooms = dict(zip(order, colour.graded([frames[fr] for fr in order], grade)))
+    for fr in sorted(frames):
+        media.write_png(tiles_dir / f"f{fr:06d}.png", composed[fr])
+        if grade:
+            media.write_png(tiles_dir / f"f{fr:06d}-sem-cor.png", plain[fr])
     # per-frame checks and the labelled tiles
     labelled: dict = {}
     for item in board + [p for p in piece if p["frame"] not in {b["frame"] for b in board}]:
@@ -187,14 +204,15 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         exp = img_check.exposure(frames[fr])
         # a light event of the document darkens the room on purpose: no exposure flag then
         planned = light_event_active(next(r for r in rooms if r["id"] == room.id)["events"], k)
-        flags = [] if planned else list(exp["flags"])
+        exp_ad = img_check.exposure(lit_rooms[fr]) if grade else None
+        flags = [] if planned else graded_flags(exp["flags"], exp_ad["flags"]) if grade else list(exp["flags"])
         head = tc.get("heads", {}).get(k)
         hit = next((h for h in (tc.get("captionFace") or {}).get("hits", []) if h["frame"] == k), None)
         if hit:
             small = composite.output_alpha(people[room.id].footage, [k], (360, 640))[k]
             if room.id in front:
                 small = small * (1 - front[room.id][1])
-            hit["detector"] = cap_check.face_opinion(draw.resize(composed[fr], 360, 640), small, tc["band"])
+            hit["detector"] = cap_check.face_opinion(draw.resize(plain[fr], 360, 640), small, tc["band"])
             seen = hit["detector"]
             flags.append(f"legenda × cabeça: {'~' if hit['estimated'] else ''}{hit['px']} px"
                          + (", rosto confirma" if seen and seen["over"] else ", rosto livre" if seen else ""))
@@ -208,9 +226,11 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         labelled[fr] = (tile, lines)
         report["frames"].append({"frame": fr, "room": room.id, "take": room.take, "frameInTake": k,
                                  "board": item["board"], "number": item.get("number"), "time": item["time"],
-                                 "reason": item["reason"], "exposure": exp, "flags": flags,
-                                 "tile": str(tiles_dir / f"f{fr:06d}.png")})
-    note = "composição aproximada (sem a cor do anúncio)" if people else "sala sem pessoa"
+                                 "reason": item["reason"], "exposure": exp, "exposureGraded": exp_ad, "flags": flags,
+                                 "tile": str(tiles_dir / f"f{fr:06d}.png"),
+                                 "plainTile": str(tiles_dir / f"f{fr:06d}{'-sem-cor' if grade else ''}.png")})
+    note = ("composição aproximada" if people else "sala sem pessoa") + (
+        " (com a cor do anúncio)" if grade else " (sem a cor do anúncio)")
     for take in dict.fromkeys(b["board"] for b in board):
         items = [labelled[b["frame"]] for b in board if b["board"] == take]
         path = draw.board(items, out / "boards" / f"{take}-{pid}.png",
@@ -218,6 +238,15 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         report["boards"][take] = str(path)
     report["piece"] = str(draw.board([labelled[p["frame"]] for p in piece], out / "boards" / f"peca-{pid}.png",
                                      f"peça inteira · {pid} {spec['label']} · {note}", cols=6))
+    if grade:
+        pairs = []
+        for p in piece:
+            tile, lines = labelled[p["frame"]]
+            pairs += [(draw.resize(plain[p["frame"]], draw.TILE_W, draw.TILE_H), [lines[0], "como o render saiu"]),
+                      (draw.resize(composed[p["frame"]], draw.TILE_W, draw.TILE_H),
+                       [lines[0], "com a cor do anúncio", *lines[2:]])]
+        report["colour"] = str(draw.board(pairs, out / "boards" / f"cor-{pid}.png",
+                                          f"sem × com a cor do anúncio · {pid} {spec['label']}", cols=4))
     # take-level findings
     for rid, tc in take_checks.items():
         cf_ = tc.get("captionFace")
@@ -242,9 +271,10 @@ def make_boards(document: Path, profile: str, out: Path, *, words: Path | None =
         report["motion"] = {"flash": motion_check.flashes(grids, scene.fps),
                             "static": motion_check.static_runs(grids, scene.fps, manifest["profile"]["range"][0])}
         if video:
-            report["video"] = str(guides_video(scene, manifest, people, unsafe, out / "boards" / f"guias-{pid}.mp4"))
+            report["video"] = str(guides_video(scene, manifest, people, unsafe, out / "boards" / f"guias-{pid}.mp4", grade))
             if any(cf.footage is not None for cf in people.values()):
-                report["cleanVideo"] = str(person_video(scene, manifest, people, out / "boards" / f"pessoa-{pid}.mp4"))
+                report["cleanVideo"] = str(person_video(scene, manifest, people, out / "boards" / f"pessoa-{pid}.mp4",
+                                                        grade=grade))
     if before:
         report["beforeAfter"] = before_after(Path(before), report, out / "boards" / "antes-depois")
     report["seconds"] = round(time.monotonic() - t0, 1)
@@ -259,10 +289,10 @@ def _gain(lights: dict, cf, k: int):
     return gains[k] if gains else None
 
 
-def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 48) -> Path:
-    """The level's MP4 with the person over the room and nothing else (composite.py). The file name
-    carries the label: this is not the ad's plate (no grade, vignette or punch-in), and a clean video
-    travels without its board."""
+def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 48, grade: str | None = None) -> Path:
+    """The level's MP4 with the person over the room (composite.py), under the ad's `grade`, and nothing
+    else. The file name carries the label: this is not the ad's plate (no punch-in or sharpening), and a
+    clean video travels without its board."""
     W, H = manifest["profile"]["width"], manifest["profile"]["height"]
     first, n = manifest["profile"]["range"][0], manifest["frames"]
     front = {rid: masks.read(p, (W, H)) for rid, p in masks.of_manifest(manifest).items()}
@@ -272,10 +302,10 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
     tmp = dest.with_name(f".{dest.stem}.part.mp4")
     enc = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-nostats", "-v", "error", "-y", "-f", "rawvideo",
                             "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(scene.fps), "-i", "-", "-i", manifest["mp4"],
-                            "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                            "-map", "0:v", "-map", "1:a?", "-vf", colour.TO_PLATE + (f",{grade}" if grade else ""),
                             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:v",
                             "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy",
-                            "-metadata", "title=composição aproximada (sem a cor do anúncio)", str(tmp)],
+                            "-metadata", f"title=composição aproximada ({'com' if grade else 'sem'} a cor do anúncio)", str(tmp)],
                            stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for room in scene.rooms:
@@ -304,8 +334,9 @@ def person_video(scene, manifest: dict, people: dict, dest: Path, chunk: int = 4
     return dest
 
 
-def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) -> Path:
-    """The level's MP4 with the person composed (layer mode) and the guides burned in, for viewing."""
+def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path, grade: str | None = None) -> Path:
+    """The level's MP4 with the person composed (layer mode), under the ad's `grade`, and the guides burned
+    in over it, for viewing."""
     W, H = manifest["profile"]["width"], manifest["profile"]["height"]
     overlay = np.zeros((H, W, 4), np.uint8)
     s = W / 1080.0
@@ -370,6 +401,9 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
             last = f"[v{i}]"
             i += 1
     inputs += ["-i", str(tmp)]
+    if grade:
+        graph.append(f"{last}format=yuv420p,{grade}[cor]")
+        last = "[cor]"
     graph.append(f"{last}[{i}:v]overlay=0:0,format=yuv420p[out]")
     run = subprocess.run([ffmpeg_path(), "-hide_banner", "-nostdin", "-v", "error", "-y", *inputs, "-filter_complex",
                           ";".join(graph), "-map", "[out]", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
@@ -382,18 +416,25 @@ def guides_video(scene, manifest: dict, people: dict, unsafe: list, dest: Path) 
 
 
 def before_after(previous: Path, report: dict, folder: Path) -> list:
-    """Side by side of the frames present in both rounds (same frame numbers)."""
+    """Side by side of the frames present in both rounds (same frame numbers). A round made under another
+    grade, or before the boards had the ad's colour, is compared as rendered: the pair shows what changed in
+    the room, never a change of colour."""
     prev = json.loads(previous.read_text(encoding="utf-8"))
+    tile = "tile" if prev.get("grade") == report["grade"] else "plainTile"
     old = {f["frame"]: f for f in prev.get("frames", [])}
     out = []
     for f in report["frames"]:
         o = old.get(f["frame"])
-        if not o or not Path(o["tile"]).is_file():
+        if not o:
             continue
-        a = draw.resize(media.read_image(Path(o["tile"])), draw.TILE_W, draw.TILE_H)
-        b = draw.resize(media.read_image(Path(f["tile"])), draw.TILE_W, draw.TILE_H)
-        p = draw.side_by_side(a, b, (f"antes ({prev.get('profile')}) quadro {f['frame']}",
-                                     f"depois ({report['profile']}) quadro {f['frame']}"),
+        was = Path(o.get(tile, o["tile"]))
+        if not was.is_file():
+            continue
+        a = draw.resize(media.read_image(was), draw.TILE_W, draw.TILE_H)
+        b = draw.resize(media.read_image(Path(f[tile])), draw.TILE_W, draw.TILE_H)
+        plain = " · sem a cor do anúncio" if tile == "plainTile" else ""
+        p = draw.side_by_side(a, b, (f"antes ({prev.get('profile')}) quadro {f['frame']}{plain}",
+                                     f"depois ({report['profile']}) quadro {f['frame']}{plain}"),
                               folder / f"{f['board']}-f{f['frame']:06d}.png")
         out.append(str(p))
     return out

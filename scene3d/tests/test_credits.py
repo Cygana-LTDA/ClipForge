@@ -27,6 +27,13 @@ def test_cc_by_enters_a_scene_and_cc_by_sa_does_not(context):
     by = validate_document(_with_ccby(CCBY_DOC.read_text(encoding="utf-8")), doc_path=CCBY_DOC,
                            edit=context["edit"], library=context["library"])
     assert by.valid, [i.line() for i in by.issues]
+    # valid, with a warning the N0 repeats: the rule for a new scene is CC0 or an object of ours
+    warned = [i for i in by.issues if i.code == "asset.credit_required"]
+    assert [i.severity for i in warned] == ["warning"] and "test_monitor_ccby" in warned[0].message
+    assert warned[0].path.endswith("/asset")
+    from scene3d.lint.geometry import lint_scene
+    hits = [f for f in lint_scene(by.resolved).findings if f.code == "asset.credit_required"]
+    assert len(hits) == 1 and hits[0].slot and "CC-BY-4.0" in hits[0].detail
     entries = credit_entries(context["library"], scene_asset_ids(by.resolved))
     assert entries == [{"asset": "test_monitor_ccby", "title": "Monitor de teste", "author": "Autor Fictício",
                         "source": "https://sketchfab.com/3d-models/test-monitor-ccby", "license": "CC-BY-4.0",
