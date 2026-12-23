@@ -179,6 +179,8 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 76. **Cenas da Lotus e da Cygana em formato de anúncio.** Quadros prontos em `artifacts/melhorias-ondas/motor-2/`, no arquivo
     `s43-anuncio-lotus-cygana-proposta.jpg`. Pode ser assim? (MOT S43)
 82. **Andar do personagem.** Ver `s46-andar-celular.mp4`, na mesma pasta: o passo está bom? Vale nas cinco salas. (MOT S46)
+84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
+    serve? São opções: nenhum vídeo antigo os usa. (MOT S57)
 83. **Voz padrão do programa em português.** Hoje é a clonada do usuário, quando ninguém escolhe. Passar para nenhuma, com a pessoa
     escolhendo sempre? Indicação: sim. (VOZ S13)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
@@ -270,16 +272,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-55. Faltam desenhos: mão no close, corpo visto de cima, pessoa deitada, abraço num objeto, objeto pequeno legível na mão e
-    bigode branco sem cara de sorriso. (MOT S57)
-56. A troca entre ações às vezes desce o braço no meio, o tempo inicial vale para o ator inteiro e o close aceita mais
-    expressões que o corpo. (MOT S57)
-57. Corpo e close têm as cores copiadas à mão e já saíram com tons diferentes. (MOT S58)
-58. Lustre vira pedaços no fundo do close e objeto solto some com a câmera inclinada. (MOT S58)
-59. O roteiro em texto não gera o esqueleto do vídeo: os planos são escritos de novo no código. (MOT S59)
-60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. (MOT S59)
+60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. A prévia de celular já existe
+    (`previa`, em 720 × 1280); falta alguém ver uma.
 64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
-81. A legenda automática do estúdio não vê a mão do close nem a letra de telas, e pode mudar de altura entre planos. (MOT S73)
 65. O `final` do estúdio não pede vez ao agendador da máquina. (MOT S61)
 
 ### Material de teste e ferramentas
