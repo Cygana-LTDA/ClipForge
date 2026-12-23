@@ -1,5 +1,6 @@
 import type { FinishKeys, FinishType, Operation, TimedTitle } from './sequenceAssembly'
 import type { SourceFraming } from './sequenceFraming'
+import type { WordHighlight } from './sequenceWordBox'
 
 export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
 export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>
@@ -31,9 +32,21 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
       return { op, segmentId, settings: clear ? null : {
         ...(title && { title, titleStyle: readType(data, 'title'), keys }),
         ...(checked(data, 'customCaptions') && { captionStyle: readType(data, 'caption') }),
-        ...(checked(data, 'highlight') && { highlight: { color: string(data, 'highlightColor'), scale: number(data, 'highlightScale') / 100 } }),
+        ...(checked(data, 'highlight') && { highlight: readHighlight(data) }),
       } }
     }
+  }
+}
+
+export function readHighlight(data: FormData): WordHighlight {
+  return {
+    color: string(data, 'highlightColor'), scale: number(data, 'highlightScale') / 100,
+    ...(checked(data, 'wordBox') && { box: {
+      color: string(data, 'boxColor'), radius: number(data, 'boxRadius'), paddingX: number(data, 'boxPaddingX'),
+      paddingY: number(data, 'boxPaddingY'), moveFrames: number(data, 'boxMoveFrames'), overshoot: number(data, 'boxOvershoot') / 100,
+      ...(checked(data, 'boxHollow') && { border: number(data, 'boxBorder') }),
+      ...(checked(data, 'boxEnter') && { enterScale: number(data, 'boxEnterScale') / 100 }),
+    } }),
   }
 }
 

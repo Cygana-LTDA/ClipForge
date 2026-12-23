@@ -117,6 +117,8 @@ public static partial class SequenceFinishing
         if (finish.TitleStyle is { } titleStyle) Validate(titleStyle);
         if (finish.CaptionStyle is { } captionStyle) Validate(captionStyle);
         if (finish.Highlight is { } highlight) SequenceWordCaptions.Validate(highlight);
+        if (finish.Highlight?.Box is not null && finish.CaptionStyle is not { Box: false })
+            throw new ArgumentException("A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.");
         Validate(finish.Keys, Title, length);
     }
 

@@ -85,7 +85,10 @@ public static class SequenceAssemblyContract
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts, heavyFonts = new SequenceFonts().HeavyFonts(),
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
             SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
-            wordCaptions = new { SequenceWordCaptions.MaxWordsPerBlock, maxHighlightScale = SequenceWordCaptions.MaxScale },
+            wordCaptions = new { SequenceWordCaptions.MaxWordsPerBlock, maxHighlightScale = SequenceWordCaptions.MaxScale,
+                box = new { maxRadius = SequenceWordCaptions.MaxBoxRadius, maxPadding = SequenceWordCaptions.MaxBoxPadding,
+                    maxBorder = SequenceWordCaptions.MaxBoxBorder, SequenceWordCaptions.MaxMoveFrames, SequenceWordCaptions.MaxOvershoot,
+                    SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }

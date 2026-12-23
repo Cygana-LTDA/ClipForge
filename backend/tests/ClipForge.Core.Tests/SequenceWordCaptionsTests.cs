@@ -16,6 +16,34 @@ public sealed class SequenceWordCaptionsTests
     ]);
     private static readonly Guid Id = Guid.NewGuid();
 
+    private sealed record Entrance(double From, double Scale, double Overshoot, int MoveFrames, double[] Scales);
+
+    [Fact]
+    public void TheEntranceIsTheOneTheBrowserDraws()
+    {
+        var cases = JsonSerializer.Deserialize<Entrance[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "word-box.json")), Json)!;
+        foreach (var item in cases)
+            for (var frame = 0; frame < item.Scales.Length; frame++)
+                Assert.Equal(item.Scales[frame], SequenceWordCaptions.EntranceScale(item.From, item.Scale, item.Overshoot, item.MoveFrames, frame), 8);
+    }
+
+    [Fact]
+    public void ABoxNeedsItsOwnTypographyAndSaneNumbersAndIsAbsentFromOldDocuments()
+    {
+        var box = new CaptionWordBox("#FFD400", 12, 14, 4, 6, .1);
+        TextFinish Text(CaptionWordBox? box, FinishType? style) => new(CaptionStyle: style, Highlight: new("#101010", 1.2, box));
+        AssemblyOperation Finish(CaptionWordBox? box, FinishType? style) => new SetTextFinish(Id, Text(box, style));
+        Assert.Equal(box, Apply(State(), Request(3), Finish(box, new())).Segments[0].TextFinish!.Settings.Highlight!.Box);
+        foreach (var (wrong, style) in new (CaptionWordBox, FinishType?)[]
+        {
+            (box, null), (box, new(Box: true)), (box with { Color = "amarelo" }, new()), (box with { Radius = -1 }, new()), (box with { MoveFrames = 16 }, new()),
+            (box with { Overshoot = double.NaN }, new()), (box with { Border = 1 }, new()), (box with { EnterScale = 1.1 }, new())
+        })
+            Assert.Throws<AssemblyOperationException>(() => Apply(State(), Request(3), Finish(wrong, style)));
+        Assert.DoesNotContain("box", JsonSerializer.Serialize(new CaptionHighlight("#FFD400", 1.2), Json));
+        Assert.DoesNotContain("border", JsonSerializer.Serialize(box, Json));
+    }
+
     [Fact]
     public void BlocksComeFromTheWordIndexesAndRespectTheChosenLimitAndPauses()
     {

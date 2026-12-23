@@ -66,8 +66,17 @@
 .finish-key + .finish-key { margin-block-start: 8px; }
 .framing-fields { display: grid; min-width: 0; gap: 10px; margin-block-start: 8px; }
 .framing-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 18%); align-items: center; gap: 8px; }
-.framing-source { position: relative; display: block; overflow: hidden; width: 100%; padding: 0; border: 1px solid var(--line); background: #000; cursor: crosshair; }
-.framing-source video { display: block; width: 100%; height: auto; }
+/* The padding of the text fields left a one-pixel line where the chosen colour should be. */
+.assembly-pair input[type="color"] { padding: 4px; min-height: 40px; }
+/* A mid grey stands for the picture: both light and dark letters have to be judged on it. */
+.word-box-preview { margin: 8px 0 0; }
+.word-box-preview canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #59616b; }
+.word-box-preview figcaption { font-size: 13px; margin-block-start: 4px; }
+/* The gesture belongs to the picture: without touch-action, a finger would scroll the page instead of dragging. */
+.source-stage { position: relative; overflow: hidden; width: 100%; min-height: 80px; border: 1px solid var(--line); background: #000; cursor: crosshair; touch-action: none; user-select: none; }
+.source-stage video, .source-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+.sequence-reframe-pick { display: grid; gap: 6px; max-width: 640px; margin-block: 8px; }
+.sequence-reframe-pick .sequence-reframe-outline { pointer-events: none; }
 .framing-window { position: absolute; border: 2px solid #ffe800; box-shadow: 0 0 0 999px #000a; pointer-events: none; }
 .framing-result { width: 100%; height: auto; border: 1px solid var(--line); background: #000; }
 .finish-key.framing-point { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) auto; }

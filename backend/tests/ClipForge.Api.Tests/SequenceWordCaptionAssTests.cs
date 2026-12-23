@@ -92,6 +92,62 @@ public sealed class SequenceWordCaptionAssTests
         Assert.Equal(Sum(events[0].Dialogue(0, 9).Split('\n')[1]) + room, spread * "Você avistou a Terra inteira.".Length, 3);
     }
 
+    [Theory]
+    [InlineData("center", 5, 1.25, null)]
+    [InlineData("left", 5, 1.5, 8d)]
+    [InlineData("right", 2, 1.1, null)]
+    [InlineData("center", 1, 1.4, null)]
+    public void TheBoxComesInWithItsWordAndNothingElseMoves(string align, int maxWords, double scale, double? border)
+    {
+        if (!File.Exists(Arial)) return;
+        const int size = 92, outline = 4, move = 6;
+        var style = new FinishType(Size: size, Align: align, Outline: outline, Shadow: 0, X: align switch { "left" => 70, "right" => 1010, _ => 540 }, Y: 1400);
+        var box = new CaptionWordBox("#FFD400", 14, 16, 4, move, .12, border, maxWords == 1 ? .6 : null);
+        var events = Text(Document(Words with { MaxWords = maxWords }, new SetTextFinish(Segment, new(CaptionStyle: style, Highlight: new("#101010", scale, box))))).Events;
+        var metrics = FontMetrics.Load(Arial)!;
+        // Every frame is drawn once, and the whole clip is covered.
+        Assert.Equal(Enumerable.Range(0, 60).Select(frame => (long)frame), events.SelectMany(item => Range(item.Start, item.End)));
+        var bodies = new Dictionary<string, string>();
+        foreach (var item in events)
+        {
+            var lines = item.Dialogue(item.Start, item.End).TrimEnd('\n').Split('\n');
+            var body = lines.Where(line => line.Contains("\\an1")).ToArray();
+            var still = Regex.Replace(string.Join("\n", body.Select(line => line.Split(",,", 3)[^1])), @"\{\\alpha[^}]*\}", "");
+            if (!bodies.TryAdd(item.Item.Id, still)) Assert.Equal(bodies[item.Item.Id], still);
+            var drawn = Regex.Match(lines.Single(line => line.Contains(@"\p4")), @"\\pos\((?<x>[\d.]+),(?<y>[\d.]+)\).*\\p4\}(?<path>[^{]+)");
+            var numbers = Regex.Matches(drawn.Groups["path"].Value, @"-?\d+").Select(match => int.Parse(match.Value) / 8d).ToArray();
+            Assert.Equal(border is null ? 1 : 2, drawn.Groups["path"].Value.Count(c => c == 'm'));
+            var (left, top) = (Value(drawn, "x"), Value(drawn, "y"));
+            var right = left + numbers.Where((_, index) => index % 2 == 0).Max();
+            var bottom = top + numbers.Where((_, index) => index % 2 == 1).Max();
+            Assert.InRange(left, 69.9, 1010.1);
+            Assert.InRange(right, 69.9, 1010.1);
+            // The letters of the other words: placed from the start of their line, with the widened spaces.
+            foreach (var line in body)
+            {
+                var start = Regex.Match(line, @"\\pos\((?<x>[\d.]+),(?<y>[\d.]+)\)");
+                var (at, baseline) = (Value(start, "x"), Value(start, "y"));
+                foreach (Match piece in Regex.Matches(line.Split(",,", 3)[^1][(line.Split(",,", 3)[^1].IndexOf('}') + 1)..],
+                    @"(?<hidden>\{\\alpha&HFF&\})?(?<word>[^\s{}]+)(\{\\alpha\})?(\{\\fsp(?<gap>[\d.]+)\} \{\\fsp0\})?"))
+                {
+                    var to = at + metrics.Width(piece.Groups["word"].Value, size, 0)!.Value;
+                    if (!piece.Groups["hidden"].Success)
+                        Assert.True(left >= to + outline || right <= at - outline || top >= baseline || bottom <= baseline - size);
+                    at = to + metrics.Width(" ", size, 0)!.Value + (piece.Groups["gap"].Success ? Value(piece, "gap") : 0);
+                }
+            }
+        }
+        // Six frames of entrance, past the final size and back to it, then one event until the next word.
+        var first = events.Take(move + 1).Select(item => double.Parse(Regex.Match(item.Dialogue(0, 1), @"\\fscx([\d.]+)").Groups[1].Value,
+            System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        Assert.True(first.Max() > first[^1] && first[0] < first.Max());
+        Assert.Equal(scale * 100, first[^1], 3);
+        Assert.All(events, item => Assert.Contains(@"\alpha&HFF&", item.Dialogue(0, 1, masked: true).Split('\n').First(line => line.Contains(@"\p4"))));
+
+        static IEnumerable<long> Range(long from, long to) { for (var frame = from; frame < to; frame++) yield return frame; }
+        static double Value(Match match, string group) => double.Parse(match.Groups[group].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     [Fact]
     public void ALineThatOnlyFitsAtRestIsDividedAndAWordTooWideGrowsLess()
     {

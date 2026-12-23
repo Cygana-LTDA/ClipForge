@@ -12,7 +12,21 @@ public sealed record CaptionWord([property: JsonRequired] int Index, [property: 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Shown = null);
 
 /// <summary>Colour and size of the word being spoken. Only captions with <see cref="SequenceCaption.Words"/> use it.</summary>
-public sealed record CaptionHighlight([property: JsonRequired] string Color, [property: JsonRequired] double Scale);
+/// <param name="Box">Absent, the word only changes colour and size.</param>
+public sealed record CaptionHighlight([property: JsonRequired] string Color, [property: JsonRequired] double Scale,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionWordBox? Box = null);
+
+/// <summary>A box around the word being spoken, and how both come in (docs/index.html#legenda-caixa). It goes from word to word on
+/// the clock of the transcript. Measures are in pixels of the 1080 × 1920 canvas at the size of a word at rest.</summary>
+/// <param name="MoveFrames">Length of the entrance, at 30 frames per second. Zero has no movement.</param>
+/// <param name="Overshoot">How far past its final scale the word goes before it settles.</param>
+/// <param name="Border">Thickness of a hollow box. Null is a filled one.</param>
+/// <param name="EnterScale">Where a word that is alone on screen starts. Null is its size at rest, like every other word.</param>
+public sealed record CaptionWordBox([property: JsonRequired] string Color, [property: JsonRequired] double Radius,
+    [property: JsonRequired] double PaddingX, [property: JsonRequired] double PaddingY, [property: JsonRequired] int MoveFrames,
+    [property: JsonRequired] double Overshoot,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Border = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? EnterScale = null);
 
 /// <summary>Builds captions from the words of a transcript revision. Without the two indexes, the whole segment.</summary>
 public sealed record WordCaptions(Guid SegmentId, [property: JsonRequired] Guid TranscriptRevisionId,
@@ -32,6 +46,12 @@ public static partial class SequenceWordCaptions
 {
     public const int MaxWordsPerBlock = 12;
     public const double MaxScale = 1.5;
+    public const double MaxBoxRadius = 80;
+    public const double MaxBoxPadding = 60;
+    public const double MaxBoxBorder = 20;
+    public const int MaxMoveFrames = 15;
+    public const double MaxOvershoot = .3;
+    public const double MinEnterScale = .3;
     private const decimal Pause = .75m;
     // Whisper leaves a few hundredths between words of the same breath: without the bridge, the caption would blink.
     private const decimal Bridge = .1m;
@@ -43,6 +63,29 @@ public static partial class SequenceWordCaptions
     {
         if (!SequenceFinishing.IsColor(highlight.Color)) throw new ArgumentException("A cor do destaque deve ser RGB, como #FFD400.");
         SequenceFinishing.Range(highlight.Scale, 1, MaxScale, "Escala do destaque");
+        if (highlight.Box is not { } box) return;
+        if (!SequenceFinishing.IsColor(box.Color)) throw new ArgumentException("A cor da caixa deve ser RGB, como #FFD400.");
+        SequenceFinishing.Range(box.Radius, 0, MaxBoxRadius, "Canto da caixa");
+        SequenceFinishing.Range(box.PaddingX, 0, MaxBoxPadding, "Folga da caixa nos lados");
+        SequenceFinishing.Range(box.PaddingY, 0, MaxBoxPadding, "Folga da caixa em cima e embaixo");
+        SequenceFinishing.Range(box.MoveFrames, 0, MaxMoveFrames, "Duração do movimento");
+        SequenceFinishing.Range(box.Overshoot, 0, MaxOvershoot, "Passada do movimento");
+        if (box.Border is { } border) SequenceFinishing.Range(border, 2, MaxBoxBorder, "Espessura da caixa");
+        if (box.EnterScale is { } enter) SequenceFinishing.Range(enter, MinEnterScale, 1, "Tamanho de entrada da palavra sozinha");
+    }
+
+    /// <summary>The scale of the word on each frame since it was lit: up fast, a little past the target, then it settles. The
+    /// browser draws the preview with the same arithmetic (frontend/src/sequenceWordBox.ts, fixture word-box.json).</summary>
+    public static double EntranceScale(double from, double scale, double overshoot, int moveFrames, long frame)
+    {
+        if (frame >= moveFrames) return scale;
+        const double rise = .6;
+        // The first frame has already moved: waiting for the second one would light the word a frame late.
+        var time = (Math.Max(0, frame) + 1d) / (moveFrames + 1);
+        var peak = scale + overshoot;
+        if (time < rise) return from + (peak - from) * (1 - Math.Pow(1 - time / rise, 3));
+        var settling = (time - rise) / (1 - rise);
+        return peak + (scale - peak) * settling * settling * (3 - 2 * settling);
     }
 
     internal static void ValidateText(string? text)

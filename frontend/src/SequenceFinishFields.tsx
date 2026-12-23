@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
 import SequenceFramingFields from './SequenceFramingFields'
+import SequenceHighlightFields from './SequenceHighlightFields'
 import type { FinishOperation } from './sequenceFinishForm'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
   Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
@@ -155,11 +156,8 @@ function TextFields({ entry, capabilities, initialKeys, length }: {
       onChange={event => setHighlight(event.target.checked)} /> Destacar a palavra que está sendo falada</label>
     {highlight && <>
       {!entry?.input.captions.some(cue => cue.words) && <p>O destaque só aparece em legendas com o tempo de cada palavra. Use «Legendar por palavra» neste trecho.</p>}
-      <div className="assembly-pair">
-        <label>Cor da palavra falada<input name="highlightColor" type="color" defaultValue={text?.highlight?.color ?? '#ffffff'} /></label>
-        <NumberField label="Tamanho da palavra falada (%)" name="highlightScale" initial={Math.round((text?.highlight?.scale ?? 1) * 100)}
-          min={100} max={capabilities.wordCaptions.maxHighlightScale * 100} />
-      </div>
+      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} styled={captions}
+        cues={entry?.input.captions.filter(cue => cue.words).map(cue => cue.text) ?? []} />
     </>}
   </>
 }

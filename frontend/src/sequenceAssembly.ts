@@ -1,3 +1,4 @@
+import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { SourceFraming } from './sequenceFraming'
 
@@ -41,7 +42,7 @@ export type FinishType = {
 }
 export type TrackMix = { gain: number; pan: number; muted: boolean }
 export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys
-  highlight?: { color: string; scale: number } }
+  highlight?: WordHighlight }
 /** Title that owns frames [startFrame, endFrame) of the sequence and crosses cuts. */
 export type TimedTitle = {
   id: string; text: string; startFrame: number; endFrame: number; style: FinishType
@@ -51,7 +52,8 @@ export type FinishParameter = { default: number; min: number; max: number; unit:
 export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
   curves: string[]; transitions: string[]; fonts: string[]; heavyFonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
-  maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number }
+  maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number
+    box: { maxRadius: number; maxPadding: number; maxBorder: number; maxMoveFrames: number; maxOvershoot: number; minEnterScale: number } }
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
   framing: FramingCapabilities
 }
