@@ -284,6 +284,67 @@ def test_cache_only_words_refuse_whisper(tmp_path, monkeypatch, capsys):
     assert whisper.calls == 3
 
 
+BAD_ENTRIES = {
+    "ilegível": lambda doc: "{",
+    "sem palavras": lambda doc: json.dumps({**doc, "words": []}),
+    "de outro trecho": lambda doc: json.dumps({**doc, "start": "9.0000"}),
+}
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("bad", BAD_ENTRIES)
+def test_a_wrong_words_entry_is_transcribed_once_and_replaced(bad, tmp_path, monkeypatch, capsys):
+    """publish() never replaces a file, so an unreadable entry was transcribed in every build and an empty one stopped
+    every build at the same take."""
+    make_raw(tmp_path / "raw.mp4")
+    whisper = FakeWhisper(monkeypatch)
+    edit = write_edit(tmp_path)
+    ed = words_stage(edit, tmp_path / "w")
+    entry, meta = build.shared_words(ed.takes[1], "", "pt")
+    entry.write_text(BAD_ENTRIES[bad](json.loads(entry.read_text(encoding="utf-8"))), encoding="utf-8")
+    assert build.missing_words(ed, tmp_path / "w" / "cache") == ["R2"]                     # what --no-whisper and --plan say
+    capsys.readouterr()
+    words_stage(edit, tmp_path / "w")
+    assert whisper.calls == 4 and f"transcritas: R2 (entrada do cache {bad})" in capsys.readouterr().out
+    assert json.loads(entry.read_text(encoding="utf-8")) == {**meta, "words": whisper.words}
+    words_stage(edit, tmp_path / "w", cache_only=True)
+    assert whisper.calls == 4
+
+
+@needs_ffmpeg
+def test_no_speech_is_never_remembered_and_says_what_to_do(tmp_path, monkeypatch):
+    make_raw(tmp_path / "raw.mp4")
+    monkeypatch.setattr(adlib, "transcribe", lambda *a, **k: [])
+    edit = write_edit(tmp_path)
+    with pytest.raises(RuntimeError, match=r"take R1: o Whisper não ouviu fala entre 0\.20 e 0\.80 s de raw\.mp4.*\"mute\""):
+        words_stage(edit, tmp_path / "w")
+    assert not list((media_cache.root() / "words").rglob("*.json"))
+
+
+@needs_ffmpeg
+def test_redo_words_replaces_only_the_takes_asked_and_the_log_gives_the_command(tmp_path, monkeypatch, capsys):
+    make_raw(tmp_path / "raw.mp4")
+    whisper = FakeWhisper(monkeypatch, [{"text": "outra", "start": 0.05, "end": 0.2, "p": 1.0}, {"text": "coisa", "start": 0.25, "end": 0.5, "p": 1.0}])
+    monkeypatch.setattr(build, "_redo_takes", frozenset())
+    edit = write_edit(tmp_path, takes=TAKES[:2])
+    run = lambda *more: (monkeypatch.setattr("sys.argv", ["build.py", str(edit), "--work", str(tmp_path / "w"), "--stages", "words", *more]),
+                         build.main())
+    monkeypatch.setattr(build, "words_and_width", lambda ed, work, cache, only: build.stage_words(ed, work, cache, only))
+    run()
+    log = capsys.readouterr().out
+    assert "take R1: menos da metade das palavras ouvidas" in log and "whisper_lock.py" in log and "--redo-words R1" in log
+    whisper.words = [{"text": "Oi", "start": 0.05, "end": 0.2, "p": 1.0}, {"text": "tudo", "start": 0.25, "end": 0.5, "p": 1.0}]
+    run("--redo-words", "R1")
+    log = capsys.readouterr().out
+    assert whisper.calls == 3 and "transcritas: R1 (pedido em --redo-words)" in log and "take R1: menos" not in log
+    monkeypatch.setattr(build, "_redo_takes", frozenset())
+    run("--no-whisper")
+    assert whisper.calls == 3 and "take R1: menos" not in capsys.readouterr().out          # the new words are the cached ones
+    for more, why in ((["--redo-words", "R9"], "R9 não é trecho com fala"), (["--redo-words", "R1", "--no-whisper"], "sem --no-whisper")):
+        with pytest.raises(SystemExit, match=why):
+            run(*more)
+
+
 def test_cache_dir_option_and_environment(tmp_path, monkeypatch):
     monkeypatch.delenv(media_cache.ENV)
     assert media_cache.root() == media_cache.DEFAULT_DIR

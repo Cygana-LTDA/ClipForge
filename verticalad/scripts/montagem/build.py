@@ -67,6 +67,7 @@ import argparse
 import bisect
 import contextlib
 import copy
+import difflib
 import hashlib
 import io
 import json
@@ -167,6 +168,10 @@ class WordsNotCached(RuntimeError):
 
 
 _whisper_forbidden = False
+# build.py --redo-words: take ids whose cached words are ignored, and the entries already redone in this run (a hook
+# shares the take of the main version: it is transcribed once).
+_redo_takes: frozenset[str] = frozenset()
+_redone: set[str] = set()
 
 
 def take_interval(k: adlib.Take) -> tuple[str, str]:
@@ -191,18 +196,49 @@ def shared_words(k: adlib.Take, hot: str, lang: str) -> tuple[Path, dict]:
     return media_cache.entry("words", cid, key, ".json"), meta
 
 
+def entry_problem(path: Path, meta: dict) -> str | None:
+    """Why an existing words entry cannot be used, or None (also when there is no file). An entry like this is
+    transcribed again and replaced: publish() keeps the first file, so it used to be transcribed in every build
+    (unreadable) or to stop every build at the same take (no words)."""
+    if not path.exists():
+        return None
+    words = media_cache.read_words_entry(path)
+    if not valid_cached_words(words):
+        return "entrada do cache ilegível"
+    if not words:
+        return "entrada do cache sem palavras"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(doc, dict) and any(doc[field] != value for field, value in meta.items() if field in doc):
+        return "entrada do cache de outro trecho"
+    return None
+
+
+def must_redo(k: adlib.Take, entry: Path) -> bool:
+    return k.id in _redo_takes and entry.name not in _redone
+
+
+def words_reason(k: adlib.Take, entry: Path, meta: dict) -> str:
+    """Why the take goes to Whisper, for the reuse summary and --plan."""
+    if must_redo(k, entry):
+        return "pedido em --redo-words"
+    return entry_problem(entry, meta) or media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])
+
+
 def lookup_words(k: adlib.Take, hot: str, lang: str, cache: Path, promote: bool = True) -> tuple[list | None, str | None]:
     """(words, "shared" | "legacy") from the caches without transcribing, or (None, None).
     `promote=False` only looks: missing_words() runs before the stage, and promoting there made
     the stage itself report legacy folder entries as "shared" (seen on the real Pixel cache)."""
     shared, meta = shared_words(k, hot, lang)
-    words = media_cache.read_words_entry(shared)
-    if valid_cached_words(words):
+    if must_redo(k, shared):
+        return None, None
+    problem = entry_problem(shared, meta)
+    words = None if problem else media_cache.read_words_entry(shared)
+    if words:
         return words, "shared"
     words = media_cache.read_words_entry(legacy_words_path(k, hot, lang, cache))
-    if valid_cached_words(words):
+    if words and valid_cached_words(words):
         if promote:
-            media_cache.write_entry_json(shared, {**meta, "words": words})
+            (media_cache.replace_entry_json if problem else media_cache.write_entry_json)(shared, {**meta, "words": words})
         return words, "legacy"
     return None, None
 
@@ -211,8 +247,11 @@ def synthetic_words(k: adlib.Take, hot: str, lang: str) -> bool:
     """The take's cached words were written evenly spaced from the text by the Cenário 3D pilot
     (`synthetic: true` in the shared entry), not heard by Whisper: good for a draft of a room before
     the recording exists, never a temporal authority (docs/index.html#contratos)."""
+    entry, meta = shared_words(k, hot, lang)
+    if must_redo(k, entry) or entry_problem(entry, meta):
+        return False                       # about to be replaced by what Whisper hears
     try:
-        doc = json.loads(shared_words(k, hot, lang)[0].read_text(encoding="utf-8"))
+        doc = json.loads(entry.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
     return isinstance(doc, dict) and doc.get("synthetic") is True
@@ -279,9 +318,12 @@ def cached_transcription(k: adlib.Take, a, hot: str, lang: str, cache: Path | No
     if _whisper_forbidden:
         raise WordsNotCached([k.id])
     shared, meta = shared_words(k, hot, lang)
-    reason = media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])
+    reason = words_reason(k, shared, meta)
+    wrong = must_redo(k, shared) or entry_problem(shared, meta) is not None
     ww = adlib.transcribe(a, hot, lang)
-    media_cache.write_entry_json(shared, {**meta, "words": ww})
+    if ww:                                 # «nobody speaks» is an error of the stage, never something to remember
+        (media_cache.replace_entry_json if wrong else media_cache.write_entry_json)(shared, {**meta, "words": ww})
+        _redone.add(shared.name)
     media_cache.note(k.id, "words", "processed", reason)
     return ww
 
@@ -379,7 +421,9 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
         a, sr = adlib.read_wav(wav)
         ww = take_words(k, a) if take_words else cached_transcription(k, a, hot, d.get("language", "pt"), cache)
         if not ww:
-            raise RuntimeError(f"take {k.id}: no speech recognized")
+            raise RuntimeError(f"take {k.id}: o Whisper não ouviu fala entre {k.start:.2f} e {k.end:.2f} s de "
+                               f"{Path(take_source(k)).name}. Confira start e end; se ninguém fala no trecho, use "
+                               '"audio": "mute" ou "ambient"')
         tokens = adlib.parse_marked_text(k.text) if k.text else [{"text": w["text"], "kw": False, "group": None} for w in ww]
         extra_kw = {adlib.norm(x) for x in next(t for t in d["takes"] if t["id"] == k.id).get("keywords", [])}
         for t in tokens:
@@ -404,6 +448,10 @@ def _words_stage(ed: adlib.Edit, work: Path, cache: Path | None = None, *, take_
             al[j]["background"] = True     # out of the caption groups only: timing.js keeps every word
         heard = " ".join(w["text"] for w in ww)
         adlib.log(f"take {k.id} out {k.out:.3f}-{k.out_end:.3f}  whisper: {heard}")
+        if k.text and not fake and words_disagree(ww, tokens):
+            adlib.log(f"! take {k.id}: menos da metade das palavras ouvidas está no text («{k.text}»), e os tempos da legenda "
+                      f"saem errados. Confira start, end e text; se estiverem certos, refaça a transcrição guardada:\n  "
+                      + redo_command(ed, work, [k.id]))
 
     # caption groups: '|' breaks in the take text win; otherwise greedy <= maxWords, breaking at
     # punctuation. Groups never cross a sentence end or a take boundary.
@@ -490,6 +538,13 @@ def cut_caption_lines(ed: adlib.Edit, work: Path) -> list[str]:
             except (OSError, RuntimeError, ValueError) as e:
                 why = e
     return [f"! largura da legenda não medida: {why}"]
+
+
+def words_disagree(heard: list[dict], tokens: list[dict]) -> bool:
+    """Under half of the heard words are in the take text: another interval, or a wrong cache entry."""
+    a, b = [adlib.norm(w["text"]) for w in heard], [adlib.norm(t["text"]) for t in tokens]
+    same = sum(m.size for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks())
+    return 2 * same < min(len(a), len(b))
 
 
 def words_and_width(ed: adlib.Edit, work: Path, cache: Path, cache_only: bool) -> None:
@@ -3207,6 +3262,9 @@ def main():
                                         "else ~/.cache/clipforge/vertical-ad); an empty folder gives a build without cache")
     ap.add_argument("--no-whisper", action="store_true",
                     help="words stage from cached words only: fails listing the takes that need Whisper, never loads it")
+    ap.add_argument("--redo-words", metavar="TAKES",
+                    help="take ids, comma-separated, whose cached Whisper words are transcribed again and replaced "
+                         "(a wrong word or time in the cache); needs the words stage and the Whisper queue")
     ap.add_argument("--allow-synthetic-words", action="store_true",
                     help="drafts only: let compose write an MP4 whose words were spaced from the text, not transcribed "
                          "(words.json synthetic: true); a room at N7 is refused anyway")
@@ -3238,6 +3296,8 @@ def main():
     for st in stages:
         if st not in STAGES:
             raise SystemExit(f"unknown stage {st}")
+    if args.redo_words is not None:
+        set_redo(main_ed, [t.strip() for t in args.redo_words.split(",") if t.strip()], stages, args.no_whisper)
     if args.plan:
         if args.range is not None:
             raise SystemExit("--plan describes the full build; it takes no --range")
@@ -3259,6 +3319,25 @@ def main():
     finally:
         if turns.stages:
             adlib.log(f"tempos: {turns.summary()}")
+
+
+def set_redo(ed: adlib.Edit, takes: list[str], stages: list[str], no_whisper: bool) -> None:
+    """--redo-words: remember which takes to transcribe again, or stop saying what is wrong with the request."""
+    global _redo_takes
+    voices = {k.id for v in (ed, *(adlib.load_edit(ed.path, hook=h) for h in ed.hook_ids)) for k in v.takes if k.audio == "voice"}
+    unknown = [t for t in takes if t not in voices]
+    if unknown or not takes:
+        raise SystemExit(f"--redo-words: {', '.join(unknown) or 'nenhum trecho'} não é trecho com fala deste edit ({', '.join(sorted(voices))})")
+    if "words" not in stages or no_whisper:
+        raise SystemExit("--redo-words transcreve de novo: rode com a etapa words e sem --no-whisper")
+    _redo_takes = frozenset(takes)
+    _redone.clear()
+
+
+def redo_command(ed: adlib.Edit, work: Path, takes: list[str]) -> str:
+    """The queued command that transcribes these takes again over the cached words."""
+    root, hook = (work.parents[1], f" --hook {ed.hook['id']}") if ed.hook else (work, "")
+    return f"{whisper_command(str(ed.path), str(root))} --redo-words {','.join(takes)}{hook}"
 
 
 def whisper_command(edit: str, work: str) -> str:

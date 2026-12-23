@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.18.2 — palavra errada no cache tem conserto (23/12/2026).** Entrada ilegível, vazia ou de outro trecho é transcrita de novo e trocada (antes, era transcrita em todo build ou parava todos). `build.py --redo-words R1,R2` refaz a transcrição de um trecho. Trecho sem fala reconhecida não fica mais no cache, e as mensagens dizem o que conferir e o que rodar.
+
 - **1.18.1 — os exemplos rodam do começo ao fim (23/12/2026).** `verticalad/scripts/material/sample_ad.py` faz por código a gravação, as vozes, as palavras e a trilha de um `edit.json`. `irisac-003` e `scenes-demo` passam a citar esses arquivos, no lugar do bruto e da faixa de outra máquina; a pasta `overlay/` dos dois sai byte a byte igual.
 
 - **1.18.0 — o estilo sai da regra (23/12/2026).** Gancho, estrutura, ritmo, duração, legenda, efeitos, trilha, cor, capa e final são opções, construídas antes com o usuário pelo passo comum de `canais/README.md`. `references/style.md` fica no mesmo endereço como perfil opcional da Lotus, com o plano do IRISAC 003, as escolhas de esquete e a capa que estavam nas outras references. `references/limites-do-programa.md` é nova: áreas seguras, som e o que o programa exige, põe sozinho ou só avisa. Nenhum vídeo salvo muda.

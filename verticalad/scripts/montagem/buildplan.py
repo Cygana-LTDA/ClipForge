@@ -94,7 +94,7 @@ class Plan:
             else:
                 self.planned_words[entry] = v
                 takes.append({"take": k.id, "status": "whisper",
-                              "why": media_cache.words_miss_reason(meta["source"], meta["start"], meta["duration"])})
+                              "why": build.words_reason(k, entry, meta)})
             whisper.append(k.id)
         item = {"action": "run", "why": "etapa sem recibo: reescreve timing.js e captions.js a cada build",
                 "takes": takes, "whisper": [t["take"] for t in takes if t["status"] == "whisper"]}

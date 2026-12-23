@@ -265,6 +265,20 @@ def write_entry_json(dest: Path, data) -> Path:
     return publish(tmp, dest)
 
 
+def replace_entry_json(dest: Path, data) -> Path:
+    """Write over an entry that was WRONG (unreadable, or not what its key says) or that the user asked to redo:
+    the one exception to «immutable once published», and only for words, which no work folder hard-links.
+    Always under root(): an entry of an old default folder stays there and the new one hides it."""
+    dest = root() / Path(*dest.parts[-3:])                    # <kind>/<cid16>/<key>.json
+    tmp = temp_for(dest)
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return dest
+
+
 def adopt(legacy: Path, dest: Path) -> Path:
     """Promote a per-folder entry into the shared cache: a hard link when both are on the same
     volume (no copy of hundreds of MB), else a copy through a temp file."""
