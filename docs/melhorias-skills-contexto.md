@@ -52,11 +52,6 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 |---|---|---|---|---|
 | S13 | `test_starvation_guard...` falhou uma vez com a máquina cheia e passou nas duas rodadas seguintes. | Trocar a espera por tempo por um evento, se voltar. | `scheduler/tests/test_render_queue.py` | reaparecer |
 
-### Trabalho de vários agentes
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-
 ### A conferir com trabalho real
 
 - Memória dos renders narrativo, de revisão e de remix e do Whisper `medium`: medidos só com mídia e fala sintéticas.
