@@ -18,7 +18,8 @@ the sections of `docs/index.html#conteudo`.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
 - `scripts`: setup, startup, `run_tests.py` and `check_skills.py`.
-- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items.
+- `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items
+  (`docs/fora-dos-planos.md`: those outside every plan).
 - `voices/`: the user's voice references (gitignored except its README).
 
 ## Reading the architecture reference by anchor

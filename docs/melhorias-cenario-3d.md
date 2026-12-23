@@ -53,6 +53,9 @@ Arquivos: `scene3d/validate/`, `scene3d/render/`, `scene3d/author/`. Esforço: ~
 | S23 | A segunda opinião de rosto (Haar) não roda: o OpenCV não está no `.venv`. | Pedir a instalação se a heurística de pele errar numa gravação real. | `scene3d/checks/caption.py` | autorização |
 | S25 | O N0 não avisa quando a aproximação amplia a gravação da pessoa além da resolução dela. Só pesa com `travel` grande ou pessoa em tamanho cheio. | Somar a ampliação ao aviso de resolução. | `scene3d/validate/` | nenhuma |
 | S24 | `benchmarks.md` da Skill está perto do limite de 8.000 tokens por referência. | Dividir em medidas do render e medidas do recorte na próxima mudança. | `skills/clipforge-scene3d/references/` | nenhuma |
+| S28 | Quatro modelos sem o campo `text`, por não terem sido vistos de perto: `tool_cart` (possível logotipo), `standing_chalkboard_01` (giz), `hanging_picture_frame_02` e `_03`. | Ver cada um de perto num render, preencher `text` e marcar o que tiver marca legível. | `scene3d/library/library.json` | nenhuma |
+| S29 | A maior parte dos modelos do catálogo só foi medida, não vista. O `tile` do `metal027` (1 m) e do `paintedplaster017` (2 m) foi escolhido sem tamanho real na fonte, e o `vintage_microwave` tem 1,07 m de largura na própria Poly Haven. | Uma folha com cada modelo ao lado de uma pessoa de altura conhecida; corrigir o que destoar em entrada nova, para não mudar salas antigas. | `scene3d/library/` | junto da S21 |
+| S30 | A escala de quatro balcões sem unidade seguiu só a altura do tampo: `modern_reception_desk_marble_wood_metal_tri`, `reception_desk_01`, `island_counter` e `counter_desk_with_cabinets_low_poly`. A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da fonte, mas não foi baixada por ela. | Segunda régua em cada um (porta, gaveta ou banqueta) com `library inspect`; conferir a URL no próximo download autorizado. | `scene3d/library/library.json` | nenhuma |
 
 ### A conferir com trabalho real
 

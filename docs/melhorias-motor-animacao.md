@@ -36,6 +36,15 @@ feito ou descartado.
 | S5 | Transição própria de cada marca. | Mais um `kind` na tabela `DRAW`, no validador e no C#. | `animation/src/runtime/transitions.ts`, `validate/document.ts`, Core |
 | S6 | Logotipos: vetor da Lotus, versão certa em cada fundo, horizontais vermelhas do site. O fecho da Lotus falha de propósito sem o arquivo. | Comparar os SVG do site com o manual (o SHA-256 do arquivo atual mudou em relação à cópia de 15/12) e gerar de novo `logos.data.ts`. | `animation/src/brand/logos.data.ts`, `animation/scripts/build-brand-logos.ts` |
 | S41 | As cenas da AtomX e do IRISAC, com personagem, não cabem na área de anúncio (x 120 a 780, y 288 a 1248). Na AtomX, o rosto passa de x 780 em mais de 100 px. No IRISAC, só cabe com o título em 60 e a legenda em 40, que encosta no prego da placa; a placa e o relógio ficam em parte fora. | Aprovadas as propostas em quadro parado: lugar de anúncio nas duas cenas, em versão nova, sem mudar o post. AtomX: personagem à esquerda, virado para a direita (`PERSON` x -322); rack em x -165; tomada em (-335, -290), etiqueta em (-335, 12) e cabo subindo em x 157; título 74 e legenda em y 447. IRISAC: prego em (-272, -346), relógio em (92, -286), balões 56 px mais baixos, `PERSON` x 48; título 74 e legenda em y 502, tamanho 46. Exemplo e teste com `assertInAdArea`, que hoje não confere o lado direito do rosto (`facesInAd`). | `animation/src/elements/scene/network-room/`, `animation/src/elements/scene/reception-counter/`, `animation/tests/helpers/person-caption.ts` |
+| S62 | Gestos das seis marcas, as cinco transições e os exemplos de Lottie e fórmula: prontos, à espera da resposta. Os gestos continuam propostos no documento de identidade. | Marcar como decisão o que ele aprovar e refazer, em versão nova, o que ele recusar. | `docs/identidade-animacao-lotus.md`, `animation/src/brand/gesture.ts`, `runtime/transitions.ts` |
+| S63 | Regras que o documento de identidade assume sem resposta: logotipo com corte seco, Rosa Destaque como cor do problema na Lotus, título com peso 600 no motor e 800 no anúncio, texto cinético até 200 px, sem título em degradê e o andamento da trilha de cada braço. | Confirmar uma a uma e ajustar o documento e os kits só no que mudar. | `docs/identidade-animacao-lotus.md`, `animation/src/brand/` |
+| S64 | Trajetória da Lotus (2020, 2022, 2024, 2026) e séries reais para o DataSound e os gráficos. | Com as datas confirmadas e cada série com fonte, fazer uma peça de cada para aprovação. | documentos novos |
+| S65 | A mesa da Lotus tem quatro abas, sem o IRISAC. | Se ele quiser o IRISAC, quinta aba em versão nova da cena. | `animation/src/elements/scene/meeting-table/` |
+| S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/identidade-animacao-lotus.md` |
+| S67 | Personagens principais em pixel art sem nome, mania, frase e voz; roupas à espera (polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs). | Com as respostas, uma ficha por personagem no canal e a roupa escolhida como padrão. | `skills/clipforge-story-animation/channels/lotus.md`, `pixelstudio/gente_elenco.py` |
+| S68 | A Cygana não tem sala nem personagem principal em pixel art. | Se ele quiser: desenho aprovado em quadro parado, depois a sala, no padrão das outras cinco. | `pixelstudio/` |
+| S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/voz.py`, `artifacts/melhorias-2026-12/historias/` |
+| S70 | Peças do Palco preto tech com a voz pt-BR v3: a pasta `artifacts/animation-f4-v3` não foi encontrada. | Se ele ainda quiser, gerar de novo, já com a voz escolhida. | documentos do Palco preto tech |
 
 ### Sem depender do usuário
 
@@ -89,9 +98,13 @@ feito ou descartado.
 | S50 | A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. | Quebra escolhida por trecho, em versão nova do elemento. | `animation/src/elements/text/caption/` | nenhuma |
 | S51 | Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra. | Dizer na reference `new-template.md` quais testes rodar ao criar um exemplo. | `skills/clipforge-animation-engine/references/` | nenhuma |
 | S52 | A posição do personagem, da legenda e dos objetos ainda sai por tentativa; mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam; e não há comando que diga em que quadro começa cada frase, estado e gesto. | Comando que lista os quadros de cada gesto e as áreas ocupadas; poucos quadros dourados por cena com personagem. | `animation/scripts/`, `animation/tests/golden/` | nenhuma |
+| S71 | Lousa dev, Pill na palavra-chave, Curiosidade pt-BR e Mapas só têm exemplo com material de demonstração. | Uma peça de cada, com história real, para aprovação. | documentos novos | uma pauta |
+| S72 | O tom do Sonify foi inferido pelo nome do formato, sem ouvir as referências. | Ouvir as referências com o usuário e ajustar `minHz`, `maxHz`, `scale` e a forma de onda padrão; documento salvo não muda. | `animation/src/composition/types.ts`, `animation/src/audio/sonify.ts` | escuta do usuário |
 
 ### A conferir com trabalho real
 
+- Margens do lint: são uma proposta tirada de números de terceiros. Rever com prévias no celular.
+- Desenhos do cooler, da placa e do rack, por alguém da bancada.
 - Nenhum elemento novo foi visto com narração real: as transcrições dos exemplos são sintéticas.
 - Um Lottie exportado do After Effects, com a licença conferida antes.
 - Prévia do Studio contra o render, pixel a pixel, com Lottie e com transição («Comparar o quadro»).

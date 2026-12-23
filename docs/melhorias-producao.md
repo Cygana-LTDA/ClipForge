@@ -19,6 +19,10 @@ As perguntas estão em `docs/pendencias.md`.
 | S3 | Primeira medição do editor. | Ler o painel «Tempo de edição» depois de um corte real. Os itens S6 e S7 dependem desse número. | nenhum |
 | S4 | Olhar para a câmera. | Se ele autorizar o MediaPipe: `gaze.py --install --accept-metrics`, conferir a lista de pacotes (o `opencv-contrib-python` 5.1 é versão maior nova) e calibrar com 5 palavras olhando e 5 não. O instalador e o `gaze_worker.py` nunca rodaram com o pacote real. | `gaze.py`, `gaze_worker.py` |
 | S5 | Material de 30/11: brutos, IRISAC 003 aprovado e pasta da Shiva. | Com ele: comparar os limites de fala (`speakers.py` com e sem `--no-refine`); `review.py --summary` da Shiva; quadros 481 a 486 do IRISAC 003; ingestão e cor do 4K60 real (`CLIPFORGE_VA_RAW4K60` só aceita o sintético). | nenhum |
+| S26 | Endereço no fim dos vídeos. Os `brand.json` da AtomX, Cygana e Shiva Labs e o documento de identidade já usam `lotussquad.com/<braço>` (30/11), com domínio próprio só no IRISAC; Pixel e IRISAC não têm o endereço no `brand.json`. | Com a confirmação dele, escrever o endereço da Pixel e do IRISAC e usar o mesmo em todo fecho novo. | `skills/clipforge-vertical-ad/brands/`, `docs/identidade-animacao-lotus.md` |
+| S27 | Sobretítulo da Pixel: «Terceirização de T.I.» (site) ou «Suporte de T.I.» (manual). | Gravar o escolhido na marca e usar nos vídeos novos. | `skills/clipforge-vertical-ad/brands/pixel/`, `docs/identidade-animacao-lotus.md` |
+| S28 | Desenho do fluxo de ar (`Scenes.airflow`): pronto, à espera da resposta. | Se aprovado, nada muda; se não, versão nova do desenho. | `skills/clipforge-vertical-ad/template/scenes/airflow.js` |
+| S29 | Regras da produção narrativa ainda sem decisão: duração e nicho do canal piloto, catálogo e licença da música de fundo, por quanto tempo guardar assets baixados, caches de modelo, `agentRunId` e trilha de auditoria, limite mensal de créditos do vidIQ e aviso de conteúdo sintético e de voz gerada. | Decidir junto do MVP e então: limpeza com prazo e confirmação, limite de créditos no importador e o aviso como campo do pacote editorial. | API de produção, `#dados`, `#producao-narrativa`, Skills da produção |
 
 ### Sem depender do usuário
 
@@ -56,6 +60,9 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 ### A conferir com trabalho real
 
+- MVP numa produção real: as decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando uma produção real
+  exportar o ZIP com a aprovação do usuário registrada.
+- Pacote do vidIQ vindo de uma conta real.
 - Paridade em 30, 60 e 120 min, uma duração por vez, com a máquina livre (cerca de 1 h 30):
   `CLIPFORGE_NARRATIVE_PARITY_MINUTES` e `CLIPFORGE_NARRATIVE_PARITY_OUT`, com
   `run_tests.py api -- --filter FullyQualifiedName~NarrativeParity`.

@@ -1,13 +1,17 @@
 # Pendências
 
 Lista curta do que espera uma decisão, um material ou uma conferência do usuário, e dos itens abertos
-que não cabem num plano. O trabalho técnico que já tem solução está nos planos `docs/melhorias-*.md`,
-na seção «Itens em aberto» de cada um: eles guardam só o que falta. Quando uma pendência for resolvida, apague o item no
+que não cabem num plano. O trabalho a fazer está nos planos `docs/melhorias-*.md`,
+na seção «Itens em aberto» de cada um: eles guardam só o que falta. O código entre parênteses aponta a linha do plano:
+MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz e ORG o da organização
+e biblioteca. Quando uma pendência for resolvida, apague o item no
 mesmo commit; o histórico fica no Git. A numeração não é refeita, porque código e testes citam alguns
 itens pelo número.
 
 Material enviado e ainda sem resposta aparece como «à espera da resposta»: não conta como aprovado.
 As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
+
+Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/fora-dos-planos.md`.
 
 Quem lê com o Markdown formatado vê a numeração seguida, sem os saltos. Ao responder, vale citar o nome do item.
 
@@ -18,16 +22,16 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
 ### Sem depender do usuário
 
 1. **Cenários a partir de roteiros.** Existem três salas-base. Os outros kits entram quando uma pauta
-   pedir (S17 do plano).
+   pedir. (C3D S17)
 2. **Medições do agendador com trabalho real.** Os renders narrativo, de revisão e de remix foram
    medidos com mídia sintética, e o Whisper `medium`, com 168 s de fala sintética. Conferir com um
-   trabalho real da API, que pode subir a RAM: `scheduler.py --measure`.
+   trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 12. **Texto dos modelos.** Ainda sem `text`, por não terem sido vistos de perto: `tool_cart` (possível
-    logotipo), `standing_chalkboard_01` (giz) e os quadros `hanging_picture_frame_02` e `_03`.
+    logotipo), `standing_chalkboard_01` (giz) e os quadros `hanging_picture_frame_02` e `_03`. (C3D S28)
 13. **Conferências do catálogo.** O `tile` do `metal027` (1 m) e do `paintedplaster017` (2 m) foi
     escolhido sem tamanho real na fonte; o `vintage_microwave` tem 1,07 m de largura pela própria
-    Poly Haven; a maior parte dos modelos só foi medida, não vista num render.
-16. **Balcões do catálogo.** Falta conferir:
+    Poly Haven; a maior parte dos modelos só foi medida, não vista num render. (C3D S29)
+16. **Balcões do catálogo.** (C3D S30) Falta conferir:
     - a escala dos que vieram sem unidade: `modern_reception_desk_marble_wood_metal_tri` (0,00495; o
       braço do L dá 7,9 m), `reception_desk_01` (0,025; 5,35 m de largura), `island_counter` (0,327) e
       `counter_desk_with_cabinets_low_poly` (0,9). Ela seguiu o tampo de 0,9 a 1,1 m; uma segunda régua
@@ -57,20 +61,20 @@ seguir com o que existe; o resto entra depois.
 
 2. **Escolher a referência da voz.** Geração direta liberada em 22/12 («Pode gerar»). Falta ouvir os
    quatro pares às cegas em `artifacts/melhorias-2026-12/voz-sessao1/ouvir-voz-nova.html` e colar a linha que a
-   página mostra.
+   página mostra. (VOZ, VE)
 3. **Resto das gravações, sem pressa:** a amostra neutra 07 de novo, Anúncio 09 a 25, as 10 leituras mais
-   fortes, as Sessões 2 e 3 e as respirações.
+   fortes, as Sessões 2 e 3 e as respirações. (VOZ, VB)
 4. **Guardar as gravações.** Copiar a sessão 1 e o roteiro de `artifacts/` para `voices/pt-BR/` da
    checkout principal, ou autorizar um agente. Hoje a
-   importação só existe em `artifacts/melhorias-2026-12/`, fora do Git.
-5. **Autorizar A1, A2 e A3; decidir sobre A4 a A7**, depois de ouvir a base nova.
-6. **Estilo por peça ou por parágrafo.** Por parágrafo pede contrato novo.
-7. **Quem ouve às cegas.** O critério pede três pessoas nativas. Há mais duas, ou vale só o usuário?
+   importação só existe em `artifacts/melhorias-2026-12/`, fora do Git. (VOZ S12)
+5. **Autorizar A1, A2 e A3; decidir sobre A4 a A7**, depois de ouvir a base nova. (VOZ, VG a VJ)
+6. **Estilo por peça ou por parágrafo.** Por parágrafo pede contrato novo. (VOZ, VF)
+7. **Quem ouve às cegas.** O critério pede três pessoas nativas. Há mais duas, ou vale só o usuário? (VOZ, VE)
 8. **Modelos de medição.** Verificador de locutor (ECAPA ou WavLM) e nota de naturalidade (UTMOS): não
-   autorizados. Sem eles, a semelhança fica de ouvido.
-9. **Respiração artificial** nos cortes de parágrafo, ou só atenuar a que o modelo cria?
+   autorizados. Sem eles, a semelhança fica de ouvido. (VOZ S3)
+9. **Respiração artificial** nos cortes de parágrafo, ou só atenuar a que o modelo cria? (VOZ, VI e S8)
 10. **LoRA.** Só com GPU de fora, o que tira a voz da máquina. Fica para depois, se ele quiser.
-11. **Anúncio 08.** O «link» do fim saiu fraco. Ouvir e, se não der para entender, regravar.
+11. **Anúncio 08.** O «link» do fim saiu fraco. Ouvir e, se não der para entender, regravar. (VOZ, VB)
 
 A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir por peça quando aparecer.
 
@@ -81,15 +85,15 @@ O que falta: `docs/melhorias-producao.md`.
 ### Produção narrativa
 
 1. **MVP numa produção real.** As decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando
-   uma produção real exportar o ZIP com a aprovação do usuário registrada.
+   uma produção real exportar o ZIP com a aprovação do usuário registrada. (PRO, «A conferir»)
 2. **Paridade em vídeos longos.** Passou em 1 e 5 min. Faltam 30, 60 e 120 min, com o computador livre
-   por cerca de 1 h 30.
+   por cerca de 1 h 30. (PRO, «A conferir»)
 3. **Consultas autenticadas.** Quer usar Pexels e Pixabay? Se sim, criar as duas chaves gratuitas e pôr
    só no ambiente do Windows (`VisualAssetProviders__PexelsApiKey` e
    `VisualAssetProviders__PixabayApiKey`). O download continua sujeito à autorização por asset. O vidIQ
-   entra por arquivo e nunca foi usado com uma conta real.
+   entra por arquivo e nunca foi usado com uma conta real. (PRO S2 e «A conferir»)
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
-   «Tempo de edição» aberto. Na primeira abertura o app aplica duas migrações, com cópia do banco antes.
+   «Tempo de edição» aberto. Na primeira abertura o app aplica duas migrações, com cópia do banco antes. (PRO S3)
 5. **Publicação e analytics (futuro, depende do item 1).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
@@ -99,32 +103,23 @@ O que falta: `docs/melhorias-producao.md`.
 Decisões em aberto: duração e nicho do primeiro canal piloto; catálogo e licença da música de fundo;
 retenção dos assets baixados e dos caches de modelo; limite mensal de créditos do vidIQ; aviso de conteúdo
 sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia for preciso; retenção de
-`agentRunId`, versão da Skill e trilha de auditoria.
+`agentRunId`, versão da Skill e trilha de auditoria. (PRO S29)
 
 ### Anúncios verticais
 
-1. **Arquivo do teste de trilha.** `Clips\Lote 30-11\Shiva Labs - Notebook na cama\003 - O notebook
-   esquenta só na cama (teste trilha).mp4`, criado por um bug já corrigido, com uma faixa que não foi a
-   escolhida. Manter ou apagar.
-2. **Escuta humana da fila `review/listen.json` antes de publicar.** Pixel 002 R4 («foi até» × «Até»,
-   possível «foi» fora de quadro); AtomX D («bio» ouvido como «Vue»); bordas de corte com voz baixa
-   perto (AtomX H início, Cygana R4 fim e R5 início, Pixel R2 fim e R4 início, Shiva 001 R4 fim); Shiva
-   001, legendas «continua/continuar» e «pra/para a»; Shiva teste 002, «usa assim?».
-3. **Capa do Pixel em 1,6 s** cai numa animação de entrada. Escolher outro instante e regenerar.
-4. **Pixel.** A oferta «revisão gratuita até 19/12» e a autorização de imagem bloqueiam a publicação até o
-   usuário confirmar as duas.
 7. **Material de 30/11 fora desta máquina.** Onde estão os brutos (`IMG_0034` da Cygana entre eles), o
    IRISAC 003 aprovado (MP4 ou pasta de trabalho) e a pasta da peça da Shiva? Sem eles não dá para rodar a
-   revisão automática da Shiva, comparar os quadros 481 a 486 do IRISAC 003 nem testar o 4K60 real.
+   revisão automática da Shiva, comparar os quadros 481 a 486 do IRISAC 003 nem testar o 4K60 real. (PRO S5)
 11. **MediaPipe para dizer se a pessoa olha para a câmera.** O pacote envia ao Google métricas de uso, e o
     aviso não diz como desligar. Instalar mesmo assim? Indicação: não. Se sim, faltam 5 palavras olhando
-    e 5 não olhando, marcadas por ele.
+    e 5 não olhando, marcadas por ele. (PRO S4)
 16. **Interface do anúncio desenhada por software.** À espera da resposta: vira o padrão dos vídeos novos?
     Cerca de 2 min 20 s contra 14 min 40 s nessa etapa, num vídeo de 40 s (estimativa a partir de 592
-    quadros, com a GPU medida em máquina ocupada). Vídeo aprovado fica como foi feito.
-17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta.
-18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço?
-19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual?
+    quadros, com a GPU medida em máquina ocupada). Vídeo aprovado fica como foi feito. (PRO S1)
+17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta. (PRO S28)
+18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço? As marcas já usam o primeiro
+    desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
+19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
 
 ### Clipes verticais de live
 
@@ -148,72 +143,70 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Peças e padrões
 
-1. **Peça DataSound com dados reais.** Escolher as séries, com fonte, e aprovar a peça.
+1. **Peça DataSound com dados reais.** Escolher as séries, com fonte, e aprovar a peça. (MOT S64)
 2. **Peças com a voz clonada.** As do Palco preto tech com a voz pt-BR v3 esperam a aprovação
    (`artifacts\animation-f4-v3\`). Em 22/12 essa pasta não foi encontrada; só existe a `animation-f4`, de antes. Se
-   ele ainda quiser essas peças, gerar de novo.
+   ele ainda quiser essas peças, gerar de novo. (MOT S70)
 3. **Uma peça por template da biblioteca.** Lousa dev, Pill na palavra-chave, Curiosidade pt-BR e Mapas só
-   têm exemplo com material de demonstração; falta a peça de cada um, aprovada.
+   têm exemplo com material de demonstração; falta a peça de cada um, aprovada. (MOT S71)
 4. **Tom do Sonify.** O mapeamento do tom no valor (`pitch`) foi inferido pelo nome do formato. Ouvir as
-   referências e confirmar ou ajustar `minHz`, `maxHz`, `scale` e a forma de onda.
-5. **Margens do lint.** São uma proposta tirada de números de terceiros. Rever com prévias no celular.
+   referências e confirmar ou ajustar `minHz`, `maxHz`, `scale` e a forma de onda. (MOT S72)
+5. **Margens do lint.** São uma proposta tirada de números de terceiros. Rever com prévias no celular. (MOT, «A conferir»)
 
 ### Marcas em movimento
 
-8. **Jeito de cada marca se mover (gestos).** À espera da resposta sobre os seis vídeos.
-9. **Transições entre cenas.** À espera da resposta sobre as cinco. Quer uma própria por marca?
+8. **Jeito de cada marca se mover (gestos).** À espera da resposta sobre os seis vídeos. (MOT S62)
+9. **Transições entre cenas.** À espera da resposta sobre as cinco. Quer uma própria por marca? (MOT S62 e S5)
 10. **Lottie e fórmula.** À espera da resposta sobre os exemplos. Um arquivo Lottie real precisa ter a
-    licença conferida antes.
+    licença conferida antes. (MOT S62)
 11. **Regras de marca que o documento de identidade assume**, até ele dizer outra coisa: logotipo com corte
     seco, sem animação; Rosa Destaque como cor do problema também na Lotus; título com peso 600 no motor
     (o anúncio usa 800); texto cinético até 200 px, acima do teto de 120 do manual; título em degradê
     fora; andamento da trilha de cada braço (a da Cygana pode soar como «música de elevador», que ele vetou no
-    carrossel).
-12. **Trajetória da Lotus (2020, 2022, 2024, 2026).** Confirmar as datas antes de virar peça.
+    carrossel). (MOT S63)
+12. **Trajetória da Lotus (2020, 2022, 2024, 2026).** Confirmar as datas antes de virar peça. (MOT S64)
 13. **Arquivos que faltam:** os seis PDFs dos manuais 2027; o logotipo da Lotus Squad em vetor, sem o qual
     o fecho da Lotus não sai; a versão certa do logotipo da Cygana, AtomX, Shiva e IRISAC em cada fundo; um
     PNG aprovado, com fundo transparente, de peças da Shiva; medidas reais para os gráficos. Os manuais iriam para uma
-    pasta única fora do Git, com SHA-256, citada pelos kits.
-14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada.
+    pasta única fora do Git, com SHA-256, citada pelos kits. (MOT S6 e S66)
+14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada. (MOT, «A conferir»)
 15. **IRISAC na mesa da Lotus.** A mesa tem quatro abas, sem o IRISAC, por proposta do documento de identidade. Confirmar.
+    (MOT S65)
 
 ### Personagens
 
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
-    personagem.
-17. **Aceite das pessoas retratadas**, para o desenho e para as falas, antes de publicar.
-18. **Repositório privado.** O usuário quer privado; só quem administra a organização no GitHub consegue trocar. Os
-    desenhos podem ir ao Git mesmo antes disso (22/12); fotos e nomes, não.
+    personagem. (MOT S67)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
     `artifacts/melhorias-2026-12/marcas/ambientes/`), com o personagem dentro. São imagens paradas. A Cygana não tem sala
-    nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.»
+    nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
 20. **Roupas.** Falta aprovar a polo da Lotus, com calça e sapato pretos, e a segunda roupa, de maçom (foi assim que
-    «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco?
-21. **Vídeos com o desenho antigo.** Não tiveram resposta: `*-com-principal*.mp4` e `*-com-personagem*.mp4`, em
-    `artifacts/melhorias-2026-12/ambientes-movimento/`. Com o pixel art aprovado, eles ainda valem ou só ficam guardados?
+    «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco? (MOT S67)
 22. **Anúncio da AtomX e do IRISAC.** À espera da resposta sobre o rearranjo: `atomx-anuncio-proposta.png` e
-    `irisac-anuncio-proposta.png`, na mesma pasta. Só vale se o desenho antigo continuar em uso. (S41 do plano)
+    `irisac-anuncio-proposta.png`, em `artifacts/melhorias-2026-12/ambientes-movimento/`. Só vale se o desenho antigo continuar em uso. (MOT S41)
 23. **Vídeos das histórias.** Os cinco, um por marca e ainda sem voz, foram aprovados em 22/12: «e sim aprovo os videos».
     Ficam como estão: a abertura da Shiva Labs, a placa da Lotus dentro da padaria e o logotipo da AtomX. Estão em
     `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`. Falta a voz (item 24).
 24. **Vozes das histórias.** São três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. Quem grava? Os
-    vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte.
-25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original?
+    vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte. (MOT S69)
+25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original? (MOT S6)
 
 ## Skills e contexto dos agentes
 
 O que falta: `docs/melhorias-skills-contexto.md`.
 
-5. **Skills mais flexíveis (prioridade).** Rever todas: hoje algumas forçam o estilo de um vídeo já aprovado, quando deviam
-   partir do contexto. Fixo fica só o que protege; estilo, ritmo, duração e layout viram ponto de partida. (Skills S24)
+5. **Skills só como ferramenta (prioridade).** As daqui ensinam a usar o sistema; o que cria constrói o estilo antes, em vez de
+   trazê-lo pronto; e o que é da Lotus vai para o `lotus-brain`. O mapa das 24 está no plano. Falta fechar a conversa sobre os
+   casos de dúvida. (SKI S24)
 6. **Papel do ClipForge no `AGENTS.md`.** Dizer, na abertura, que ele é a ferramenta de produção, que o hub criativo é o
    repositório vizinho Content Creation e que os pedidos chegam na pasta «Relatórios do ClipForge» dele. Decisão criativa
    e regra de canal ficam lá. O arquivo tem 197 linhas e o limite é 200: enxugar antes. Os repositórios continuam separados.
+   (SKI S25)
 
 3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
    âmbar). Os valores antigos que restam no kit da Pixel do motor são de propósito: documentos antigos podem
-   citá-los.
+   citá-los. (SKI S26)
 
 ### Decisões do usuário
 
@@ -222,13 +215,21 @@ O que falta: `docs/melhorias-skills-contexto.md`.
    roteador do `AGENTS.md`.
 3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
    um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
-4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook?
+4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook? (SKI S27)
+
+## Organização e biblioteca
+
+O que falta: `docs/melhorias-organizacao.md`.
+
+67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
+    qual notebook ela está? (ORG S13)
+68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
+    repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
 
 ## Melhorias pedidas pelos agentes
 
 O que atrapalhou os agentes que implementaram os planos, em 21 e 22/12, e ainda não foi resolvido. O usuário pediu para
-manter aqui. O código no fim aponta a linha do plano com a solução: MOT é o do motor, SKI o de Skills e contexto, C3D o do
-Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aqui e lá.
+manter aqui, com o código do plano que traz a solução. Quando uma for feita, apague aqui e lá.
 
 ### Fila e testes
 
@@ -276,9 +277,9 @@ Cenário 3D, PRO o de produção e VOZ o da voz. Quando uma for feita, apague aq
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar, mancha superfícies grandes e claras e só abre porta
     e janela na parede esquerda; cada agente contornou do seu jeito. (MOT S53)
 46. O painel do navegador do app engana sobre a fluidez de uma animação: mostra de 1 a 18 quadros por segundo, contra 56 a
-    60 num Chrome sem janela. Medir sempre no Chrome sem janela.
+    60 num Chrome sem janela. Medir sempre no Chrome sem janela. (SKI S28)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
-    seções. Quem confere depois precisa cruzar tudo de novo.
+    seções. Quem confere depois precisa cruzar tudo de novo. (SKI S29)
 
 ### Estúdio em pixel art
 
@@ -297,8 +298,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 58. Lustre vira pedaços no fundo do close e objeto solto some com a câmera inclinada. (MOT S58)
 59. O roteiro em texto não gera o esqueleto do vídeo: os planos são escritos de novo no código. (MOT S59)
 60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. (MOT S59)
-61. O documento de roteiros da equipe só vem inteiro, e os antigos foram apagados em 11/12. Falta uma lista com título e
-    uma linha de resumo de cada roteiro, para saber o que já foi contado. É no lotus-brain, não aqui.
 62. Nome de efeito, parâmetro ou `estado` errado só aparece quando o quadro é desenhado; `planos` poderia acusar antes. A
     ordem dos argumentos dos móveis também varia de um para outro. (MOT S60)
 63. No acervo, seis itens saem «sem imagem», os objetos pequenos de mão quase somem e o texto do `notebook_lista` se
@@ -306,7 +305,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 64. A mistura de voz não iguala o volume entre gravações de aparelhos diferentes, e só foi testada com som sintético.
     (MOT S60)
 65. O `final` do estúdio não pede vez ao agendador da máquina. (MOT S61)
-66. `confere` num vídeo de 50 s do zero passa dos 2 min que o terminal dos agentes espera: rodar em segundo plano.
+66. `confere` num vídeo de 50 s do zero passa dos 2 min que o terminal dos agentes espera: rodar em segundo plano. (SKI S28)
 
 ### Material de teste e ferramentas
 
@@ -347,8 +346,3 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 38. A audição da voz descarta fala boa quando o Whisper a escreve de outro jeito, como «9h30» no lugar de «nove e meia».
     O comando precisa aceitar a lista de grafias equivalentes, que a medição já aceita. (VOZ S11)
-
-## Repositório
-
-3. **Ícone padrão do Laravel no site da Lotus.** O `favicon` do site ainda é o do framework, e a cópia dele
-   está em `artifacts/`. Trocar no site e apagar a cópia?

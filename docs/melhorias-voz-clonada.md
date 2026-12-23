@@ -12,7 +12,8 @@ de palavra. A prioridade é uma base de referência boa; as correções A1 a A7 
 
 ## O que falta da gravação e da escolha
 
-- **Gravação (VB), pelo usuário:** a amostra neutra 07 de novo, Anúncio 09 a 25, as leituras mais fortes, as Sessões 2 e
+- **Gravação (VB), pelo usuário:** a amostra neutra 07 de novo, Anúncio 08 (o «link» do fim saiu fraco: ouvir e
+  regravar se não der para entender), Anúncio 09 a 25, as leituras mais fortes, as Sessões 2 e
   3 e as respirações. O roteiro está em `docs/roteiro-gravacao-voz.md`.
 - **Escolha às cegas (VE):** os quatro pares estão prontos para ouvir (`docs/pendencias.md`, «Voz clonada»). O critério
   de adoção pede três ouvintes nativos ou mais.
@@ -119,7 +120,7 @@ autorização. VJ por último.
 |---|---|---|---|---|
 | S1 | Para ouvir uma voz nova pelo caminho oficial, a API exige uma produção com briefing, pesquisa e roteiro aprovados. A comparação de 22/12 foi gerada direto, por `clone_audition.py`. | Um tipo de narração de teste, sem produção, que nunca entra numa peça. | API de narração, `evaluate.py` | nenhuma |
 | S2 | A referência é uma só, fixada na configuração; comparar candidatas pede trocar o arquivo. | Referência por requisição, com `referenceSha256` no catálogo de vozes. | API, `gpu_engine.py` | junto da VF |
-| S3 | O verificador de locutor não está ligado (`embedder=None`). | Ligar o modelo que o usuário autorizar, com pesos fixados por SHA-256. | `evaluate.py`, `metrics.py` | autorização do download |
+| S3 | O verificador de locutor (ECAPA ou WavLM) não está ligado (`embedder=None`), e não há nota de naturalidade (UTMOS). | Ligar os modelos que o usuário autorizar, com pesos fixados por SHA-256. | `evaluate.py`, `metrics.py` | autorização do download |
 | S4 | Os limites de fala e de inspiração não foram calibrados com voz real. | Ajustar com as gravações e subir `METRICS_VERSION`. | `analysis.py`, `metrics.py` | nenhuma |
 | S5 | Uma tomada longa com várias frases não é dividida. | Cortar pelas palavras do Whisper, com o texto do roteiro como guia. | `prepare.py` | mais gravações |
 | S6 | O corte supõe que a última palavra foi reconhecida; se ela some, o corte erra. A importação já confere a primeira palavra, e o preparo avisa quando o texto diverge. | Recusar com mensagem quando faltar a última. | `prepare.py`, `importer.py` | nenhuma |
@@ -127,6 +128,7 @@ autorização. VJ por último.
 | S8 | As respirações isoladas ainda não têm uso no motor. | Banco de respirações da VI. | `audio_post.py` | decisão da VI |
 | S9 | Não se sabe se o filtro de ruído do microfone estava ligado nem o quanto ele muda a voz. | Gravar a mesma frase com e sem o filtro e comparar. | nenhum | gravação nova |
 | S11 | A audição descarta fala boa quando o Whisper a escreve de outro jeito («9h30» no lugar de «nove e meia»). | `clone_audition.py` aceitar a lista de grafias equivalentes que a medição já aceita. | `clone_audition.py` | nenhuma |
+| S12 | As gravações da sessão 1 e a importação só existem em `artifacts/`, fora do Git e fora de `voices/`. | Com a autorização dele, copiar para `voices/pt-BR/`, conferir por SHA-256 e só depois pensar em limpar a origem. | `voices/pt-BR/` (nunca no Git) | autorização |
 
 ### A conferir com trabalho real
 
