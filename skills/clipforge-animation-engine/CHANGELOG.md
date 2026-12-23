@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.46.0 (2026-12-23, aviso de legenda sobre objeto).** `lint.caption.object_overlap` passa a ver o mascote, o logotipo do fecho, o bloco, o aparelho, o cursor e a mídia numa caixa (`references/lint.md`). Nenhum pixel muda e nenhum exemplo do repositório ganhou aviso.
+
 - **0.45.1 (2026-12-23, uma imagem por item).** Nenhum desenho muda.
   - `npm run preview` desenha uma imagem de cada item do catálogo, para a biblioteca. Item novo precisa aparecer num exemplo; peça solta entra em `animation/examples/parts-demo.json` (`references/package-and-templates.md`).
 
