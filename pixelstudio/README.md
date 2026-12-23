@@ -62,7 +62,7 @@ python video.py final                    # mp4 1080×1920; também grava <nome>-
 - `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão).
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
 - Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
-- `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária).
+- `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária), e ele pede a vez ao agendador (`docs/index.html#fila-recursos`): espera dizendo por quê.
 - **`quadros`** grava `<nome>-quadros.png` (ou `-1`, `-2`... de 9 em 9 planos): número do plano, começo, duração e a fala escrita embaixo, legível no
   celular. `quadros 4 9` faz só os planos 4 a 9; `cols=2` aumenta tudo. O instante é escolhido sozinho (fala no meio, ação feita, longe da transição);
   `Plano(chave=1.2)`, `chave='50%'` ou `chave='x-f03+.4'` escolhe à mão.

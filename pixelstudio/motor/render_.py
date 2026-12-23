@@ -8,7 +8,7 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
   python video.py previa [t0 t1]               mp4 pequeno, para mandar e ver no celular, sem trava. numeros=1 escreve plano e segundo no canto; som=voz.wav põe o áudio;
                                                mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280)
   python video.py confere                      avisos
-  python video.py final                        mp4 1080x1920 e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe
+  python video.py final                        mp4 1080x1920 e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe. Pede a vez da máquina
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
@@ -49,6 +49,14 @@ class trava:
     def __exit__(s,*a):
         try: os.remove(TRAVA)
         except OSError: pass
+
+def vez(quem):
+    """A vez da máquina (scheduler/) para o vídeo final: não roda ao lado do que não cabe junto. Pede-se depois da trava, para quem espera por ela não segurar uma vaga.
+    A linha é a pixelstudio-final do scheduler/job-resources.json; dentro de uma vez já pedida, vale a de fora."""
+    pasta=os.path.join(os.path.dirname(A),'scheduler'); sys.path.insert(0,pasta)
+    try: import scheduler
+    finally: sys.path.remove(pasta)
+    return scheduler.machine_turn('pixelstudio-final',f'{quem}: final do pixel art')
 
 # cache: a chave de um plano junta o código das bases com tudo que o plano descreve, até o código das funções dele -----------------
 PASTAS=('motor','gente','acervo','comandos')      # comandos/ não desenha: nunca muda a chave
@@ -198,7 +206,7 @@ def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True,numeros=False,s
         os.replace(tmp,saida)
         if a==0 and b==v.n: limpa(v,R)
     if trancar:
-        with trava(v.nome): vai()
+        with trava(v.nome),vez(v.nome): vai()
     else: vai()
     if a==0 and b==v.n: tempos(v,saida[:-4]+'-tempos.json')
     print(f'{saida}  {(b-a)/QPS:.1f}s de vídeo em {time.time()-T:.0f}s, {os.path.getsize(saida)/1e6:.1f} MB'); return saida

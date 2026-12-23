@@ -178,7 +178,7 @@ def main() -> None:
             parser.error(str(ex))
     work = Path(args.work).resolve()
     selected = work / "hooks" / args.hook if args.hook else work
-    with render_turn(f"{work.name}: prévia de cor", SHORT):  # a few frames: short job, goes before waiting builds
+    with render_turn(f"{work.name}: prévia de cor", SHORT, stage="frames"):  # a few frames: short, before waiting builds; no encode
         image = write_preview(ed, takes, selected / "review", refs)
     print(f"{image} | esquerda: neutro, direita: edição | linhas: {', '.join(take.id for take in takes)}")
     if refs:

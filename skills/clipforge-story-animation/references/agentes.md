@@ -22,7 +22,7 @@ Todo pedido traz, nesta ordem:
 2. **O que ler**, por caminho: contexto, roteiro aprovado, `reuso.md`, `pixelstudio/README.md` e só as references desta Skill que ele vai usar.
 3. **Onde pode escrever.** Quem faz vídeo não edita `pixelstudio/`: contorna na própria pasta e relata.
 4. **O que já foi recusado** pelo usuário, na ficha do canal.
-5. **Máquina:** no máximo 2 processos nas folhas e prévias; `final` por `pixelstudio/comandos/final.py <pasta>/video.py`, que pede a vez da máquina (um de cada vez); `timeout` e entrada fechada em todo comando; `confere` e `final` de vídeo inteiro em segundo plano, porque passam dos 2 min que o terminal espera (um vídeo de 50 s já passa); parar só os próprios processos.
+5. **Máquina:** no máximo 2 processos nas folhas e prévias; o `final` pede a vez da máquina sozinho, um de cada vez; `timeout` e entrada fechada em todo comando; `confere` e `final` de vídeo inteiro em segundo plano, porque passam dos 2 min que o terminal espera (um vídeo de 50 s já passa); parar só os próprios processos.
 6. **Limites:** sem commit, sem rede, sem baixar, sem nome de pessoa.
 7. **Entrega** e o modelo de relatório.
 

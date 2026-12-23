@@ -20,7 +20,7 @@
       "source": "scheduler.py --measure no desktop, máquina parada e trava de medição presa, uma etapa por medição: 18/12/2026 num anúncio sintético (marca pixel, 4 takes de um bruto 2160x3840 de padrão de teste, 975 quadros, --no-whisper) e 19/12/2026 no piloto sintético pixel-escritorio (8 s, 405 quadros de interface, --no-whisper); os números de cada etapa estão em stages. Cada turno do build pede a declaração da sua etapa (base e compose enchem a CPU, frames não); a linha vale o pior de cada recurso e é a declaração de quem não diz a etapa: color_preview.py, as prévias --range (base, frames e compose num turno só) e o assento entre etapas. Sem vaga de GPU: o build codifica com libx264 (nunca h264_amf) e o Chrome mal usa a placa (motor 3D da RX em no máximo 7%); a VRAM declarada entra na admissão"
     },
     "pixelstudio-final": {
-      "description": "Vídeo final do estúdio de pixel art (pixelstudio/comandos/final.py, que chama video.py final com 5 processos)",
+      "description": "Vídeo final do estúdio de pixel art (video.py final, com 5 processos)",
       "cpuSlots": 1,
       "gpu": false,
       "ramMiB": 840,

@@ -12,6 +12,8 @@ import path from 'node:path';
 export const STALE_MS = 3 * 60 * 60 * 1000;
 // Set by `scheduler.py --measure` for the command it runs: the pid that holds the lock for it.
 export const HELD_ENV = 'CLIPFORGE_HEAVY_MEASURE_HELD';
+// Set by scheduler.py for whoever runs inside a turn of the machine.
+export const TURN_ENV = 'CLIPFORGE_SCHEDULER_HELD';
 
 export async function tryAcquire(lockPath, owner, now = Date.now()) {
   await mkdir(path.dirname(lockPath), { recursive: true });
@@ -90,11 +92,12 @@ export async function release(lockPath, owner, pid = process.pid) {
   return true;
 }
 
-// Waits until the lock is free. `sleep`, `log` and `now` are injectable for tests.
+// Waits until the lock is free. `sleep`, `log`, `now` and `env` are injectable for tests. Inside a turn of the
+// machine it refuses instead: who has the lock waits for that very turn to end (scheduler/measure_lock.py).
 export async function acquire(lockPath, owner, {
   pollMs = 30_000, timeoutMs = Infinity, staleMs = STALE_MS,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
-  log = () => {}, now = () => Date.now(),
+  log = () => {}, now = () => Date.now(), env = process.env,
 } = {}) {
   const deadline = now() + timeoutMs;
   let reportedStale = false;
@@ -102,7 +105,7 @@ export async function acquire(lockPath, owner, {
     const attempt = await tryAcquire(lockPath, owner, now());
     if (attempt.acquired) return attempt.record;
     const holder = attempt.holder;
-    if (heldByCaller(holder)) {                 // release() leaves it: owner and pid are not ours
+    if (heldByCaller(holder, env)) {                 // release() leaves it: owner and pid are not ours
       log({ event: 'covered', holder });
       return holder;
     }
@@ -117,6 +120,8 @@ export async function acquire(lockPath, owner, {
       log({ event: 'waiting', holder });
     }
     if (now() >= deadline) throw Object.assign(new Error('Lock ocupado: ' + JSON.stringify(holder)), { code: 'LOCK_TIMEOUT', holder });
+    if (env[TURN_ENV]) throw Object.assign(new Error('A trava de medição está com ' + JSON.stringify(holder)
+      + ' e este processo já tem uma vez da máquina: um esperaria o outro. Rode por scheduler.py --measure -- <comando>.'), { code: 'LOCK_INSIDE_TURN', holder });
     await sleep(pollMs);
   }
 }

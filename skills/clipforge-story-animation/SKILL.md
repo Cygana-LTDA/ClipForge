@@ -91,7 +91,7 @@ Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md
 & $py artifacts/historias/<nome>/video.py folha     # quadros do vídeo todo, para olhar
 & $py artifacts/historias/<nome>/video.py confere   # avisos
 & $py artifacts/historias/<nome>/video.py previa numeros=1    # MP4 pequeno, para ver no celular em movimento
-& $py pixelstudio/comandos/final.py artifacts/historias/<nome>/video.py    # pede a vez da máquina: MP4 1080 × 1920 e o arquivo de tempos; nunca sobrescreve
+& $py artifacts/historias/<nome>/video.py final     # pede a vez da máquina: MP4 1080 × 1920 e o arquivo de tempos; nunca sobrescreve
 ```
 
 > **Portão 3.** Mande o MP4, diga o que ainda está fraco e que falta a voz. «Você aprova o vídeo mudo para eu pôr as vozes, ou quer ajustes?»
@@ -103,7 +103,7 @@ boca e legenda se ajustam a ela.
 
 ```powershell
 & $py pixelstudio/comandos/voz.py medir artifacts/historias/<nome> <pasta dos áudios>
-& $py pixelstudio/comandos/final.py artifacts/historias/<nome>/video.py
+& $py artifacts/historias/<nome>/video.py final
 & $py pixelstudio/comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> --trilha <faixa.wav>
 ```
 

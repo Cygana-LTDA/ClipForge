@@ -204,6 +204,20 @@ test('lock: the measurement around this process is not waited for', async () => 
   }
 });
 
+test('lock: inside a turn of the machine it refuses instead of waiting', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
+  const lock = path.join(dir, 'heavy-measure.lock');
+  const options = { env: { CLIPFORGE_SCHEDULER_HELD: 'x.ticket' }, sleep: async () => assert.fail('waited inside the turn') };
+  try {
+    await tryAcquire(lock, 'voice');
+    await assert.rejects(acquire(lock, 'render', options), { code: 'LOCK_INSIDE_TURN', message: /voice.*já tem uma vez/ });
+    await release(lock, 'voice');
+    assert.equal((await acquire(lock, 'render', options)).owner, 'render');       // a free lock is no impasse
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('lock: exclusive create, owner-only release, stale detection, waiting', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'cf-lock-'));
   const lock = path.join(dir, 'nested', 'heavy-measure.lock');
@@ -224,7 +238,7 @@ test('lock: exclusive create, owner-only release, stale detection, waiting', asy
     const events = [];
     let sleeps = 0;
     const record = await acquire(lock, 'voice', {
-      pollMs: 1,
+      pollMs: 1, env: {},
       now: () => Date.parse('2026-12-10T14:00:00Z'),
       log: event => events.push(event.event),
       sleep: async () => { sleeps++; if (sleeps === 2) await release(lock, 'render'); },

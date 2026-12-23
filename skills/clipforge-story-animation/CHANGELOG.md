@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- O vídeo final pede a vez da máquina: `pixelstudio/comandos/final.py <pasta>/video.py` (23/12/2026).
+- O `final` pede a vez da máquina sozinho (23/12/2026).
 
 ## 0.5.0 — 23/12/2026
 
