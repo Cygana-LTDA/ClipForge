@@ -20,7 +20,6 @@ As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 | # | Item | O que falta | Quem resolve |
 |---|---|---|---|
 | 5 | **Aceite das pessoas retratadas**, para o desenho e para as falas. | O aceite de cada uma, antes de publicar. | Usuário |
-| 6 | **Vídeos com o desenho antigo.** `*-com-principal*.mp4` e `*-com-personagem*.mp4`, em `artifacts/melhorias-2026-12/ambientes-movimento/`. | Com o pixel art aprovado, dizer se ainda valem ou se só ficam guardados. | Usuário |
 
 ## Fora deste repositório
 
