@@ -227,6 +227,16 @@ public sealed class SequenceWordCaptionAssTests
         Assert.Null(Assert.Single(Text(document).Events).Words);
     }
 
+    // Documents from before the assembly have captions and no entry for their segments.
+    [Fact]
+    public void AnOldSequenceWithoutAssemblyHasNothingToWarnAbout()
+    {
+        var old = Document(Words) with { Version = 1, Assembly = null };
+        Assert.Contains(old.Tracks, track => track.Kind == "captions" && track.Items.Count != 0);
+        Assert.Empty(SequenceTextWarnings.Find(old, new Dictionary<Guid, EditDocument>()));
+        Assert.Empty(SequenceCaptionContrast.Looks(old.Plan(), 0, old.DurationFrames));
+    }
+
     private static string Arial => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arialbd.ttf");
 
     private static SequenceAssDocument Text(SequenceDocument document) => document.Plan().Text(document.Whole());
