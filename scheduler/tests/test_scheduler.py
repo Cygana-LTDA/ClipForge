@@ -148,7 +148,8 @@ def test_the_versioned_table_is_valid_and_only_the_listed_rows_are_unmeasured():
     # one CPU slot each, no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
     # whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).
     for kind, ram, vram, cpu, render in (("vertical-ad-render", 1643, 614, 86, True), ("whisper-api", 1050, 0, 84, False),
-                                         ("whisper-script", 1586, 0, 44, False), ("api-ffmpeg-render", 1830, 200, 32, True)):
+                                         ("whisper-script", 1586, 0, 44, False), ("api-ffmpeg-render", 1830, 200, 32, True),
+                                         ("pixelstudio-final", 840, 0, 36, True)):
         need = scheduler.resolve_need(kind, two, table)
         assert need.to_json() == {"cpuSlots": 1, "gpu": False, "ramMiB": ram, "vramMiB": vram, "cpuPercent": cpu,
                                   "wholeMachine": False, "render": render}, kind
@@ -239,6 +240,42 @@ def test_the_starvation_guard_marks_a_pass_and_clears_when_nobody_older_waits(tm
     assert jobqueue.bypass_count(tmp_path / "queue") == 1
     scheduler._note_acquired(tmp_path, me, [job(1, "running"), me, younger])    # a running job is not passed
     assert jobqueue.bypass_count(tmp_path / "queue") == 0
+    scheduler._note_acquired(tmp_path, me, [me, younger], beside=True)          # it passed a younger preview
+    assert jobqueue.bypass_count(tmp_path / "queue") == 1
+
+
+BIG_MIB, SMALL = 8000.0, scheduler.Need(1, False, 100.0, 0.0, 5.0)
+
+
+@pytest.mark.parametrize("changed, passes", [
+    ({}, True),
+    ({"estimate": None}, False),                        # nobody knows how long it takes
+    ({"estimate": scheduler.BESIDE_S + 1}, False),
+    ({"need": scheduler.Need(1, True, 100.0, 0.0, 5.0)}, False),
+    ({"need": scheduler.Need(2, False, 100.0, 0.0, 5.0)}, False),
+    ({"front": {"waitReason": None}}, False),           # it has not looked yet: it may start now
+    ({"front": {"state": "seat"}}, False),
+    ({"front": {"need": SMALL.to_json()}}, False),      # it fits: its turn
+    ({"front": None}, True),                            # an unreadable sidecar is a whole-machine job
+    ({"used": 12700.0}, False),                         # the small one does not fit either
+])
+def test_a_small_job_starts_beside_only_when_nobody_ahead_can(changed, passes):
+    profile = scheduler.MachineProfile(cpu_slots=2)
+    ticket = lambda n, prio: jobqueue.parse_ticket(Path(f"{n:020d}-1-{prio}-{n:020d}-0.ticket"))
+    info = {"schema": scheduler.TICKET_SCHEMA, "version": 1, "state": "waiting"}
+    big = {**info, "waitReason": "RAM", "need": scheduler.Need(1, False, BIG_MIB, 0.0, 5.0).to_json()}
+    front = changed.get("front", {})
+    ahead = scheduler.Job(ticket(5, "short"), {**big, "waitReason": "x", **front} if front is not None else {"waitReason": "x"})
+    running = scheduler.Job(ticket(1, "long"), {**info, "state": "running", "need": scheduler.Need(1, False, 2000.0, 0.0, 30.0).to_json()})
+    me = scheduler.Job(ticket(3, "long"), {**info, "estimateS": changed.get("estimate", 30.0)})
+    usage = Usage(cpu_percent=30.0, ram_used_mib=changed.get("used", 9000.0), ram_total_mib=15000.0)
+    assert scheduler.fits_beside(me, changed.get("need", SMALL), [ahead], [running, ahead, me], usage, profile) is passes
+    if passes:      # behind the first, a job that fits but never passes anybody (the API, a long one) is no obstacle
+        for more, expected in (({"source": "api", "estimateS": 16.0}, True), ({"source": "python", "estimateS": 300.0}, True),
+                               ({"source": "python", "estimateS": 16.0}, False)):
+            second = scheduler.Job(ticket(2, "long"), {**info, "waitReason": "x", "need": SMALL.to_json(), **more})
+            assert scheduler.fits_beside(me, changed.get("need", SMALL), [ahead, second], [running, ahead, second, me],
+                                         usage, profile) is expected
 
 
 # --------------------------------------------------------------------------- measurement and the heavy lock

@@ -538,7 +538,47 @@ def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypa
     with scheduler.machine_turn("whisper-script", "demorado", poll=0.05, estimate_s=15):
         capsys.readouterr()
         scheduler.status(dirs["machine"], dirs["render"], sample=False)
-    assert "atrasado (estimativa ~15 s), sem sinal de CPU" in capsys.readouterr().out
+    assert "atrasado (estimativa ~15 s), sem sinal de CPU nem de GPU" in capsys.readouterr().out
+
+
+def test_a_job_that_only_uses_the_gpu_is_alive(living, monkeypatch):
+    job = type("J", (), {"name": "gpu", "ticket": type("T", (), {"pid": str(living.pid)})})()
+    readings = iter([{living.pid: 3.0}, {living.pid: 3.5}, {living.pid: 3.5}, {living.pid: 3.5}])
+    monkeypatch.setattr(scheduler, "gpu_seconds", lambda: next(readings))
+    assert scheduler._signs_of_life([job], 0.2) == {"gpu": True}
+    assert scheduler._signs_of_life([job], 0.2) == {"gpu": False}
+
+
+def test_a_job_says_once_when_it_passes_its_estimate(dirs, capfd, monkeypatch):
+    monkeypatch.setattr(scheduler, "LATE_MARGIN_S", 0.1)
+    with scheduler.machine_turn("whisper-script", "demorado", poll=0.05, estimate_s=0.1):
+        time.sleep(0.6)
+    with scheduler.machine_turn("whisper-script", "no prazo", poll=0.05, estimate_s=5):
+        pass
+    said = capfd.readouterr()
+    assert (said.out + said.err).count("passou da estimativa") == 1
+
+
+def test_a_small_job_runs_beside_the_one_that_does_not_fit_at_most_three_times(dirs, monkeypatch):
+    _profile(dirs, 3)
+    usage = dirs["machine"] / "usage.json"
+    usage.write_text(json.dumps({"cpuPercent": 10, "ramUsedMiB": 9000, "ramTotalMiB": 15000}), encoding="utf-8")
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", f"file:{usage}")
+    holder = _job(dirs, "roda", gate=True)
+    _wait(lambda: _started(dirs, "roda"))
+    big = _job(dirs, "grande", prio="short", need={**CPU, "ram_mib": 8000.0})
+    try:
+        _wait(lambda: any((j.info or {}).get("waitReason") for j in scheduler.live_jobs(dirs["machine"] / "queue")))
+        small = scheduler.Need(1, False, 100.0, 0.0, 5.0)
+        for turn in range(3):
+            with scheduler.machine_turn("teste", f"pequeno {turn}", poll=0.05, estimate_s=5, need=small):
+                assert "grande start" not in dirs["log"].read_text()
+        assert [r.get("beside") for r in scheduler.read_history(dirs["machine"]) if r["event"] == "start"] == [None, True, True, True]
+        assert not scheduler.jq.shorts_first(dirs["machine"] / "queue")                 # nobody else passes
+    finally:
+        dirs["gate"].touch()
+        for proc in (holder, big):
+            proc.wait(timeout=30)
 
 
 # Grandparent, parent and grandchild of the deadlock of 21/12/2026, none of them this test process: the

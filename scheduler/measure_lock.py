@@ -91,10 +91,15 @@ def release(path: Path, owner: str = OWNER, pid: int | None = None) -> bool:
     return True
 
 
+class InsideTurn(RuntimeError):
+    """Asked for the lock from inside a turn of the machine while somebody else has it."""
+
+
 def acquire(path: Path = DEFAULT_LOCK, owner: str = OWNER, poll_seconds: float = 30.0, timeout_seconds: float = float("inf"),
             sleep: Callable[[float], None] = time.sleep, log: Callable[[dict], None] = lambda event: None,
             now: Callable[[], float] = time.time) -> dict:
-    """Wait until the lock is free and take it. Raises TimeoutError on timeout."""
+    """Wait until the lock is free and take it. Raises TimeoutError on timeout, and InsideTurn instead of waiting
+    from inside a scheduler turn: who has the lock waits for the machine to be quiet, that is, for that turn."""
     deadline = now() + timeout_seconds
     reported_stale = False
     while True:
@@ -108,6 +113,10 @@ def acquire(path: Path = DEFAULT_LOCK, owner: str = OWNER, poll_seconds: float =
         if holder and scheduler_rules().reclaim_lock(path, holder):
             log({"event": "reclaimed", "holder": holder})
             continue
+        if scheduler_rules().holding_turn():
+            raise InsideTurn(f"a trava de medição está com {(holder or {}).get('owner', '?')} (pid {(holder or {}).get('pid', '?')}) e "
+                             "este processo já tem uma vez da máquina: os dois esperariam um pelo outro. Pegue a trava antes "
+                             "da vez, ou rode por scheduler.py --measure -- <comando>")
         if is_stale(holder, now()) and not reported_stale:
             reported_stale = True
             log({"event": "stale", "holder": holder})

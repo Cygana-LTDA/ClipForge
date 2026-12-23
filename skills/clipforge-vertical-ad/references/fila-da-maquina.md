@@ -47,6 +47,7 @@ Este é o método padrão para vários vídeos, aprovado pelo usuário no lote "
     - a trava de medição;
     - a ordem: prévias, depois o menor tempo restante estimado (medido no próprio trabalho em pedaços; antes do primeiro pedaço, do histórico local), depois a chegada;
     - quem roda, os tickets da API marcados `API` e o motivo de cada espera;
+    - quem passou da estimativa, «avançando» ou «sem sinal de CPU nem de GPU»: confira antes de parar, e só o que é seu;
     - num trabalho em pedaços, quantos pedaços estão prontos e quantas vezes seguidas ele já deu a vez.
 
     `--status --json` dá o mesmo em JSON só com ASCII, legível por qualquer página de código (o texto sai em cp1252 num pipe do Windows). Para saber de quem é cada trabalho, defina `$env:CLIPFORGE_JOB_LABEL = '<sessão ou rodada>'`: ele aparece no `--status` e nas linhas do `history.jsonl`, que também guardam o motivo da espera (`waitReason`) e a declaração (`need`) de cada início.

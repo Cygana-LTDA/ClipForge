@@ -95,6 +95,19 @@ def test_the_lock_of_the_measurement_around_it_is_not_waited_for(tmp_path, monke
     assert [e["event"] for e in events] == ["covered", "release-skipped"] and path.exists()
 
 
+def test_inside_a_turn_of_the_machine_it_refuses_instead_of_waiting_for_ever(tmp_path):
+    import scheduler
+    path = tmp_path / "heavy-measure.lock"
+    path.write_text(json.dumps({"owner": "render", "pid": os.getpid(), "startedAt": measure_lock._iso(time.time())}),
+                    encoding="utf-8")
+    never = lambda s: pytest.fail("esperou de dentro da vez")
+    with scheduler.machine_turn("whisper-script", "de fora", poll=0.05):
+        with pytest.raises(measure_lock.InsideTurn, match="render.*já tem uma vez"):
+            measure_lock.acquire(path, "voice", sleep=never)
+        path.unlink()
+        assert measure_lock.acquire(path, "voice", sleep=never)["owner"] == "voice"         # a free lock is no impasse
+
+
 def test_the_lock_of_an_owner_that_is_gone_does_not_block(tmp_path):
     gone = subprocess.Popen([sys.executable, "-c", "pass"])
     gone.wait()

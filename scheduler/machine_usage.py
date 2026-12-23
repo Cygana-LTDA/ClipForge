@@ -33,6 +33,7 @@ PDH_MORE_DATA = 0x800007D2
 PDH_FMT_LARGE = 0x00000400
 DXGI_ADAPTER_FLAG_SOFTWARE = 2
 VRAM_COUNTER = r"\GPU Adapter Memory(*)\Dedicated Usage"
+GPU_TIME_COUNTER = r"\GPU Engine(*)\Running Time"      # 100 ns, one instance per process and engine
 
 
 @dataclass(frozen=True)
@@ -191,12 +192,10 @@ if os.name == "nt":
     class _FmtItem(ctypes.Structure):
         _fields_ = [("szName", ctypes.c_wchar_p), ("FmtValue", _FmtValue)]
 
-    class VramCounter:
-        """`\\GPU Adapter Memory(*)\\Dedicated Usage` (bytes, a raw counter: one collection gives the
-        value) summed over the instances of one adapter LUID."""
+    class RawCounter:
+        """A raw PDH counter with instances: one collection gives the value of each one."""
 
-        def __init__(self, luid_token: str):
-            self.token = luid_token.lower()
+        def __init__(self, path: str):
             self.pdh = ctypes.WinDLL("pdh")
             self.pdh.PdhOpenQueryW.argtypes = [wintypes.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
             self.pdh.PdhAddEnglishCounterW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR, ctypes.c_size_t,
@@ -212,11 +211,11 @@ if os.name == "nt":
             self.query, self.counter = ctypes.c_void_p(), ctypes.c_void_p()
             if self.pdh.PdhOpenQueryW(None, 0, ctypes.byref(self.query)) != 0:
                 raise OSError("PdhOpenQueryW falhou")
-            if self.pdh.PdhAddEnglishCounterW(self.query, VRAM_COUNTER, 0, ctypes.byref(self.counter)) != 0:
+            if self.pdh.PdhAddEnglishCounterW(self.query, path, 0, ctypes.byref(self.counter)) != 0:
                 self.close()
                 raise OSError("PdhAddEnglishCounterW falhou")
 
-        def read_mib(self) -> float | None:
+        def read(self) -> list[tuple[str, int]] | None:
             if self.pdh.PdhCollectQueryData(self.query) != 0:
                 return None
             size, count = wintypes.DWORD(0), wintypes.DWORD(0)
@@ -229,17 +228,24 @@ if os.name == "nt":
                                                      ctypes.byref(count), buf) != 0:
                 return None
             items = ctypes.cast(buf, ctypes.POINTER(_FmtItem))
-            total = 0
-            for i in range(count.value):
-                name = (items[i].szName or "").lower()
-                if self.token in name and items[i].FmtValue.CStatus in (0, 1):   # PDH_CSTATUS_VALID/NEW_DATA
-                    total += items[i].FmtValue.largeValue
-            return total / MIB
+            return [((items[i].szName or "").lower(), items[i].FmtValue.largeValue) for i in range(count.value)
+                    if items[i].FmtValue.CStatus in (0, 1)]                      # PDH_CSTATUS_VALID/NEW_DATA
 
         def close(self) -> None:
             if self.query:
                 self.pdh.PdhCloseQuery(self.query)
                 self.query = ctypes.c_void_p()
+
+    class VramCounter(RawCounter):
+        """`\\GPU Adapter Memory(*)\\Dedicated Usage` (bytes) summed over the instances of one adapter LUID."""
+
+        def __init__(self, luid_token: str):
+            self.token = luid_token.lower()
+            super().__init__(VRAM_COUNTER)
+
+        def read_mib(self) -> float | None:
+            values = self.read()
+            return None if values is None else sum(value for name, value in values if self.token in name) / MIB
 else:
     def _system_times():
         try:
@@ -265,7 +271,27 @@ else:
     def list_adapters() -> list[Adapter]:
         return []
 
-    VramCounter = None
+    VramCounter = RawCounter = None
+
+
+def gpu_seconds() -> dict[int, float]:
+    """{pid: seconds its work ran on the engines of any GPU}, since each process started; empty when Windows does
+    not say. Two readings tell a job that only uses the card from a stuck one."""
+    if RawCounter is None:
+        return {}
+    try:
+        counter = RawCounter(GPU_TIME_COUNTER)
+    except OSError:
+        return {}
+    try:
+        out: dict[int, float] = {}
+        for name, value in counter.read() or []:
+            pid = name.split("_")[1] if name.startswith("pid_") else ""      # pid_1234_luid_0x…_phys_0_eng_0_engtype_3d
+            if pid.isdigit():
+                out[int(pid)] = out.get(int(pid), 0.0) + value / 1e7
+        return out
+    finally:
+        counter.close()
 
 
 def cpu_busy(before: tuple[int, int, int], after: tuple[int, int, int]) -> float | None:

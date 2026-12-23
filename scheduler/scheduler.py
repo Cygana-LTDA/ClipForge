@@ -31,7 +31,7 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   start and end, for the estimates, `--check-history` and `--status`, plus a `hold` line when a job in
   pieces keeps its slots across a boundary (F3.5, below). A start line also keeps why the job waited
   (`waitReason`, the last reason, null when it started at its first look; the C# client writes it too)
-  and, here, `waitReasons` (distinct, at most 8), the resolved `need` and the `label`: the acceptance
+  and, here, `waitReasons` (distinct, at most 8), the resolved `need`, the `label` and `beside` (3): the acceptance
   checks read them. Readers skip events and fields they do not know.
 
 How a job gets its turn (`machine_turn`), checked again at every poll:
@@ -48,8 +48,10 @@ How a job gets its turn (`machine_turn`), checked again at every poll:
    takes that byte exclusively, so it cannot start while any machine job runs, and a machine job
    cannot start while an older copy holds it (jobqueue.try_lock_shared).
 3. Order: strict among waiters. No waiting (or seat) ticket of M may be ahead of this one by
-   `machine_key`; running tickets are ignored, the slots handle them. A job behind never passes a
-   job waiting ahead, even when it would fit, so a big job is not starved by small ones.
+   `machine_key`; running tickets are ignored, the slots handle them. One exception (`fits_beside`): a job of
+   one CPU slot, without the GPU, that should end within BESIDE_S starts when none of the jobs ahead can start
+   now and it can. It leaves a mark like any pass, and at the cap nobody passes, so a big job is not starved.
+   Only this client does it (scripts and tests); the API's jobs always wait in order.
 4. Slots, all or nothing: try the declared CPU slots (any free `cpu-<i>`) and `gpu.lock` without
    waiting; if one is missing, release the ones taken and wait. Nobody holds a slot while waiting for
    another one, so there is no impasse.
@@ -128,7 +130,7 @@ from pathlib import Path
 
 import jobqueue as jq
 from jobqueue import LONG, PRIORITY_PT, SHORT, _say, _try_lock, _unlock
-from machine_usage import Usage, UsageMonitor
+from machine_usage import Usage, UsageMonitor, gpu_seconds
 
 PROFILE_SCHEMA, PROFILE_VERSION = "clipforge.machine-profile", 1
 TABLE_SCHEMA, TABLE_VERSION = "clipforge.job-resources", 2
@@ -544,6 +546,33 @@ def ahead_waiting(me: Job, jobs: list[Job], fifo: bool) -> list[Job]:
     mine = machine_key(me, fifo)
     return sorted((j for j in jobs if j.name != me.name and j.state != "running" and machine_key(j, fifo) < mine),
                   key=lambda j: machine_key(j, fifo))
+
+
+# The longest a job may run beside the ones it passes: with the cap of 3 passes, what a waiting job can lose.
+BESIDE_S = 60.0
+
+
+def fits_beside(me: Job, need: Need, ahead: list[Job], jobs: list[Job], usage: Usage, profile: MachineProfile) -> bool:
+    """Step 3 of the module docstring: nobody ahead can start now, and this small job can. A job that has not said
+    why it waits may be about to start, and a seat always is. Behind the first of the line only another small
+    job of this client can start by itself: the others wait in order, even when they would fit."""
+    def small(job: Job, n: Need) -> bool:
+        return job.estimate_s is not None and job.estimate_s <= BESIDE_S and not n.whole and not n.gpu and n.cpu_slots == 1
+    if not small(me, need):
+        return False
+    running = [j.need(profile) for j in jobs if j.state == "running" and j.name != me.name]
+    free = profile.cpu_slots - sum(n.cpu_slots for n in running)
+    gpu_free = not any(n.gpu for n in running)
+
+    def starts(n: Need) -> bool:
+        return n.cpu_slots <= free and (gpu_free or not n.gpu) and admission(n, running, usage, profile)[0]
+
+    def may_start(place: int, j: Job) -> bool:
+        info = j.info or {}
+        if j.state != "waiting" or not info.get("waitReason"):
+            return True
+        return (place == 0 or info.get("source") != "api" and small(j, j.need(profile))) and starts(j.need(profile))
+    return starts(need) and not any(may_start(i, j) for i, j in enumerate(ahead))
 
 
 def _sidecar(queue: Path, name: str) -> Path:
@@ -1192,12 +1221,12 @@ def release_seat(seat: Seat | None) -> None:
         _drop(seat.directory / "queue", seat.render_dir / "queue", seat.name, seat.ticket_fh, seat.bridge_fh)
 
 
-def _note_acquired(directory: Path, me: Job, jobs: list[Job]) -> None:
+def _note_acquired(directory: Path, me: Job, jobs: list[Job], beside: bool = False) -> None:
     """Starvation guard («proteção de 3»). Only a job that just took its slots writes, right after
-    taking them; a lost mark only shortens the guard by one."""
+    taking them; a lost mark only shortens the guard by one. `beside`: it passed a job ahead of it."""
     try:
         d = directory / "bypass"
-        passed = any(j.name != me.name and j.state != "running" and j.ticket.seniority_ns < me.ticket.seniority_ns
+        passed = beside or any(j.name != me.name and j.state != "running" and j.ticket.seniority_ns < me.ticket.seniority_ns
                      for j in jobs)
         if passed:
             d.mkdir(parents=True, exist_ok=True)
@@ -1274,6 +1303,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         last_view, last_print, last_reason = None, -1e9, None
         reasons_seen: list[str] = []          # distinct wait reasons, in order (history `waitReasons`)
         looks = 0
+        beside = False                        # this job passes the ones ahead, none of which can start (step 3)
         while True:
             looks += 1
             jobs = live_jobs(queue, label)
@@ -1298,8 +1328,10 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                 reason = f"cópia antiga do script na fila à frente: {jq._description(old[0], 80)} (pid {old[0].pid})"
             else:
                 ahead = ahead_waiting(me, jobs, fifo)
-                if ahead:
-                    reason = f"na fila atrás de {len(ahead)} trabalho(s)"
+                behind = f"na fila atrás de {len(ahead)} trabalho(s)"
+                beside = bool(ahead) and not fifo and fits_beside(me, need, ahead, jobs, read_usage(), profile)
+                if ahead and not beside:
+                    reason = behind
                 else:
                     shared = open(r / "active.lock", "a+b")
                     if not jq.try_lock_shared(shared):
@@ -1317,6 +1349,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                                 acquired = True
                                 break
                             reason = "; ".join(reasons)
+                    if beside and not acquired:
+                        reason = behind
                     if not acquired:
                         if slots is not None:
                             slots.release()
@@ -1329,11 +1363,13 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             if reason != last_reason:
                 info = {**info, "waitReason": reason, "updatedNs": time.time_ns()}
                 _write_json_atomic(_sidecar(queue, name), info)
-            view = (tuple(j.name for j in ahead), reason)
+            now_ns = time.time_ns()
+            state_word = lambda j: ("na fila" if j.state != "running" else
+                                    f"rodando, atrasado: estimativa ~{j.estimate_s:.0f} s" if _is_late(j, now_ns) else "rodando")
+            view = (tuple(j.name for j in ahead), reason, tuple(j.name for j in jobs if _is_late(j, now_ns)))
             if view != last_view or waited - last_print >= report_every:
                 running_jobs = [j for j in jobs if j.state == "running" and j.name != name]
-                who = "; ".join(f"{j.describe()} ({'rodando' if j.state == 'running' else 'na fila'})"
-                                for j in [*running_jobs, *ahead]) or "ninguém da fila"
+                who = "; ".join(f"{j.describe()} ({state_word(j)})" for j in [*running_jobs, *ahead]) or "ninguém da fila"
                 if nested:
                     _say(f"[{label}] vagas da máquina: esperando há {waited:.0f} s ({reason}). À frente: {who}")
                 elif ahead:
@@ -1354,7 +1390,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         info = {**info, "state": "running", "slots": slots.names, "waitReason": None, "startedNs": time.time_ns(),
                 "updatedNs": time.time_ns()}
         _write_json_atomic(_sidecar(queue, name), info)
-        _note_acquired(d, Job(me_t, info), jobs)
+        _note_acquired(d, Job(me_t, info), jobs, beside)
         start = {"event": "start", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
                  "source": "python", "slots": slots.names, "t": time.time_ns(), "waitS": round(turn.wait_s, 3),
                  "description": description[:120], "priority": priority, "seniorityNs": me_t.seniority_ns,
@@ -1362,6 +1398,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  # why it waited (rule 9), kept for the acceptance checks: the last reason before the start
                  # and the distinct ones (at most 8); None and [] when it started at its first look
                  "waitReason": last_reason, "waitReasons": reasons_seen}
+        if beside:
+            start["beside"] = True
         if pieces is not None:
             start["pieces"] = pieces
         if info.get("label"):
@@ -1375,10 +1413,12 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             _say(f"[{label}] vagas da máquina obtidas após {turn.wait_s:.0f} s ({', '.join(slots.names)})")
         stack = _held_stack()
         stack.append(turn)
+        late = _late_warning(label, description, estimate_s)
         ran = time.monotonic()
         try:
             yield turn
         finally:
+            late.cancel()
             stack.pop()
             turn.run_s = time.monotonic() - ran
             end = {"event": "end", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
@@ -1406,6 +1446,19 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
 # A running job far past its estimate is told apart by sign of life, so nobody stops one that is working.
 LATE_FACTOR, LATE_MARGIN_S = 2.0, 60.0
 ALIVE_CPU_SHARE = 0.05          # of one core, over the sample window, in the job's process tree
+ALIVE_GPU_SHARE = 0.01          # of one GPU engine: a job that only uses the card spends almost no CPU
+
+
+def _late_warning(label: str, description: str, estimate_s: float | None) -> threading.Timer:
+    """Say it once, in the job's own output, when it becomes late (_is_late). Nothing is ever stopped for it."""
+    after = max(LATE_FACTOR * (estimate_s or 0), (estimate_s or 0) + LATE_MARGIN_S)
+    timer = threading.Timer(after, lambda: _say(
+        f"[{label}] aviso: passou da estimativa (~{estimate_s:.0f} s, já são {after:.0f} s): {description[:80]}. Segue "
+        "rodando; scheduler.py --status diz se há sinal de CPU ou de GPU"))
+    timer.daemon = True
+    if estimate_s is not None:
+        timer.start()
+    return timer
 
 
 def _is_late(job: Job, now_ns: int) -> bool:
@@ -1424,15 +1477,19 @@ def _tree_cpu(pid: int) -> dict[int, float]:
 
 
 def _signs_of_life(jobs: list[Job], window: float = 1.0) -> dict[str, bool | None]:
-    """{job name: its tree used CPU, or started a process, during the window}; None when nothing could be read."""
+    """{job name: its tree used CPU or the GPU, or started a process, during the window}; None when nothing could
+    be read."""
     pids = {j.name: int(j.ticket.pid) for j in jobs if j.ticket.pid.isdigit()}
+    gpu_before = gpu_seconds()
     before = {name: _tree_cpu(pid) for name, pid in pids.items()}
     time.sleep(window)
+    gpu_after = gpu_seconds()
     out: dict[str, bool | None] = {}
     for name, pid in pids.items():
         after = _tree_cpu(pid)
         out[name] = None if not after else any(
-            p not in before[name] or cpu - before[name][p] >= ALIVE_CPU_SHARE * window for p, cpu in after.items())
+            p not in before[name] or cpu - before[name][p] >= ALIVE_CPU_SHARE * window
+            or gpu_after.get(p, 0.0) - gpu_before.get(p, 0.0) >= ALIVE_GPU_SHARE * window for p, cpu in after.items())
     return out
 
 
@@ -1488,7 +1545,7 @@ def status(directory: Path | None = None, render_dir: Path | None = None, out=No
         est = f", restam ~{j.estimate_s:.0f} s" if j.estimate_s is not None else ""
         if j.name in alive:
             est = f", atrasado (estimativa ~{j.estimate_s:.0f} s)" + {
-                True: ", avançando", False: ", sem sinal de CPU: confira antes de encerrar", None: ""}[alive[j.name]]
+                True: ", avançando", False: ", sem sinal de CPU nem de GPU: confira antes de encerrar", None: ""}[alive[j.name]]
         pcs = info.get("pieces") if isinstance(info.get("pieces"), dict) else None
         if pcs:
             est += (f", {pcs.get('done', 0)} de {(pcs.get('done') or 0) + (pcs.get('left') or 0)} pedaço(s) prontos, "
