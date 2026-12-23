@@ -44,9 +44,7 @@ Arquivos: `scene3d/validate/`, `scene3d/render/`, `scene3d/author/`. Esforço: ~
 | S22 | Linha fina e fraca perto do pé de trás no começo da gravação real. Vem da sombra da sala e só aparece ampliada. | Olhar de novo na próxima gravação; tratar se aparecer em tamanho normal. | `scene3d/builder/person.py` | gravação nova |
 | S23 | A segunda opinião de rosto (Haar) não roda: o OpenCV não está no `.venv`. | Pedir a instalação se a heurística de pele errar numa gravação real. | `scene3d/checks/caption.py` | autorização |
 | S30 | A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da fonte, mas não foi baixada por ela. | Conferir no próximo download autorizado. | `scene3d/library/library.json` | download autorizado |
-| S31 | O `exclude` do catálogo deixa peças para trás: `_drop_nodes` apaga o pai e depois pergunta de novo se o filho sai. O balcão `modern_reception_desk_marble_wood_metal_tri` abre com um vaso de 2 m no meio. Nenhuma cena no Git usa os dois assets com `exclude`. | Decidir a lista antes de apagar, com teste; subir o `BUILDER_VERSION`; tirar o «NÃO USE ainda» da nota do balcão. | `scene3d/builder/assets.py`, `scene3d/library/library.json` | nenhuma |
 | S32 | `painted_wooden_table` (tampo a 0,96 m) e `painted_wooden_bench` parecem altos, com a medida da própria fonte. | Medir com `library inspect` e criar entrada com `rescales`, quando uma cena usar. | `scene3d/library/library.json` | uma cena que peça |
-| S33 | O aviso `person.enlarged` supõe gravação de 1080 px de largura: com uma mais estreita, avisa tarde. | Ler a largura no `scene3d.person fit`, que já abre o vídeo. | `scene3d/person/fit.py`, `scene3d/validate/` | nenhuma |
 
 ### A conferir com trabalho real
 

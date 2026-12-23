@@ -28,7 +28,6 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-80. **Balcão com vaso no meio.** O `exclude` do catálogo deixa peças para trás; até o conserto, não usar esse balcão. (C3D S31)
 
 ### Decisões do usuário
 
