@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
+import JobWaitReason from '../JobWaitReason'
 import { API, json, request } from './api'
 import { FONT_FAMILIES, FPS, transformAt } from './canvas.mjs'
 import MotionAudio from './MotionAudio'
@@ -321,7 +322,7 @@ export default function MotionEditor({ initial }: { initial: Workspace }) {
       {job.status === 'completed' && <><span>MP4 pronto{dirty && ' da revisão salva'}</span><a href={API + '/motion/renders/' + job.id}>Salvar MP4</a>
         {cards.length > 0 && <span className="motion-cards">Cards do carrossel:{cards.map(card =>
           <a key={card.index} href={ORIGIN + card.video} title={card.name + ' (' + timeLabel(card.durationFrames) + ')'}>{card.index}</a>)}</span>}</>}
-      {activeJob && <><span>{job.status === 'queued' ? 'Na fila' : 'Renderizando'}</span><progress max={100} value={job.progress} /><button onClick={() => void cancel()}>Cancelar</button></>}
+      {activeJob && <><span>{job.status === 'queued' ? 'Na fila' : 'Renderizando'}</span><JobWaitReason jobId={job.id} status={job.status} /><progress max={100} value={job.progress} /><button onClick={() => void cancel()}>Cancelar</button></>}
       {job.status === 'failed' && <span>{job.errorMessage ?? 'O render falhou.'}</span>}
       {job.status === 'cancelled' && <span>Render cancelado.</span>}
     </div>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ValidationIssue } from '@clipforge/animation'
+import JobWaitReason from '../JobWaitReason'
 import { AnimationApiError, animationApi, apiUrl, errorText, isAbort } from './animationApi'
 import type { LintIssue, LintReport, RenderProfile, RenderStatus } from './animationApi'
 import { IssueItems } from './ValidationPanel'
@@ -188,7 +189,8 @@ function ProfileCard({ projectId, revisionId, profile, initialJob, onFocus }: { 
     </div>}
     {active && job && <div role="status">
       <progress max={100} value={job.progress}>{job.progress}%</progress>
-      <p className="animation-muted">{job.progress}% · {job.stage ? stageLabels[job.stage] ?? job.stage : job.status === 'queued' ? 'aguardando as duas vagas de trabalho pesado' : 'iniciando'}</p>
+      <p className="animation-muted">{job.progress}% · {job.stage ? stageLabels[job.stage] ?? job.stage : job.status === 'queued' ? 'na fila' : 'iniciando'}</p>
+      <JobWaitReason jobId={job.id} status={job.status} className="animation-muted" />
     </div>}
     {job?.status === 'cancelled' && <p className="animation-muted">Cancelado; os parciais foram apagados.</p>}
     {failure && <div className="animation-failure" role="alert">

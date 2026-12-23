@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import JobWaitReason from './JobWaitReason'
 import { compactSeconds, isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import {
   cancelNarration, createNarrationTest, narrationJobActive, narrationTestAudio, narrationTestLimits, narrationTestTexts, readNarrationModels,
@@ -26,6 +27,7 @@ function TestItem({ test, busy, onCancel }: { test: NarrationTest; busy: boolean
       {profile.seed != null ? ` · seed ${profile.seed}` : ` · ${profile.speed}×`}
       {audio && ` · ${compactSeconds(audio.durationMilliseconds)}`} · <time dateTime={test.createdAt}>{dateTimeFormat.format(new Date(test.createdAt))}</time></p>
     {narrationJobActive(job) && <label className="production-media-progress">Progresso <progress value={job.progress} max={100} /> {job.progress}%</label>}
+    <JobWaitReason jobId={job.id} status={job.status} />
     {job.errorMessage && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.errorMessage}</p>}
     {(job.status === 'queued' || job.status === 'running') && <button type="button" className="production-button is-danger" disabled={busy} onClick={onCancel}>Cancelar teste</button>}
     {audio && <label className="production-media-audio">Áudio completo

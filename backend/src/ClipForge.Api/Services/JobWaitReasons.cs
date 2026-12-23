@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services.Scheduling;
+using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services;
 
@@ -27,6 +30,21 @@ internal static partial class JobWaitReasons
                 && Ticket().Match(description) is { Success: true } match)
                 reasons[Guid.Parse(match.Groups[1].Value)] = Friendly(info.WaitReason);
         return reasons;
+    }
+
+    /// <summary>
+    /// Why this job is still queued, whatever its kind, or null when it already started. A job without a ticket waits inside the
+    /// API, for a job of its own queue or for a slot of <see cref="HeavyWorkGate"/>; downloads take no slot, so they only wait
+    /// for each other.
+    /// </summary>
+    internal static async Task<string?> ForAsync(AppDbContext db, Job job, MachineScheduler? scheduler, CancellationToken ct)
+    {
+        if (job.Status != JobStatus.Queued) return null;
+        if (Read(scheduler).GetValueOrDefault(job.Id) is { } reason) return reason;
+        var others = await db.Jobs.AsNoTracking().Where(row => row.Id != job.Id && (row.Status == JobStatus.Running || row.Status == JobStatus.Queued))
+            .Select(row => new { row.Kind, row.Status, row.CreatedAt }).ToListAsync(ct);
+        return others.Any(row => JobKinds.IsDownload(row.Kind) == JobKinds.IsDownload(job.Kind)
+            && (row.Status == JobStatus.Running || row.CreatedAt < job.CreatedAt)) ? "Esperando outro trabalho do ClipForge terminar." : null;
     }
 
     /// <summary>

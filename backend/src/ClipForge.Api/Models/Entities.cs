@@ -497,7 +497,9 @@ public sealed record ClipDto(Guid Id, Guid ProjectId, int SequenceNumber, string
 }
 public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null,
-    DateTimeOffset? ActivityAt = null, IReadOnlyDictionary<string, PipelineStageTiming>? Timings = null)
+    DateTimeOffset? ActivityAt = null, IReadOnlyDictionary<string, PipelineStageTiming>? Timings = null,
+    // Only GET /api/jobs/{id} fills it (JobWaitReasons): the reason lives in the scheduler's files, not in the job row.
+    string? WaitReason = null)
 {
     public static JobDto From(Job j, DownloadProgress? download = null) => new(j.Id, j.Kind, j.Status, j.ProjectId, j.ClipId, j.AnalysisRunId,
         download is null ? j.Progress : (int)Math.Round(download.Percent), j.ErrorMessage, j.CreatedAt, j.StartedAt, j.CompletedAt,

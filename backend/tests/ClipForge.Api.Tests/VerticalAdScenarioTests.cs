@@ -123,9 +123,15 @@ public sealed class VerticalAdScenarioTests
             id = await CreateAsync(sandbox, "002 - Espera.mp4", "waiting");
             await sandbox.WaitForAsync(async () => await ReasonAsync(sandbox, id) == "Esperando outro trabalho terminar no computador.");
             Assert.Equal(JobStatus.Queued, await StatusAsync(sandbox, id));
+            // Every other screen asks the job itself, whatever its kind.
+            Assert.Equal("Esperando outro trabalho terminar no computador.", await JobReasonAsync(sandbox, id));
+            // The remixes run one at a time: the second one waits inside the API, without a ticket in the machine's queue.
+            var behind = await CreateAsync(sandbox, "003 - Atrás.mp4", "behind");
+            Assert.Equal("Esperando outro trabalho do ClipForge terminar.", await JobReasonAsync(sandbox, behind));
         }
         await sandbox.WaitForJobAsync(id, JobStatus.Completed);
         Assert.Null(await ReasonAsync(sandbox, id));
+        Assert.Null(await JobReasonAsync(sandbox, id));
     }
 
     [Theory]
@@ -138,6 +144,12 @@ public sealed class VerticalAdScenarioTests
     [InlineData(null, "Esperando a vez no computador.")]
     public void Scheduler_reasons_become_plain_sentences(string? reason, string expected) =>
         Assert.Equal(expected, JobWaitReasons.Friendly(reason));
+
+    private static async Task<string?> JobReasonAsync(VerticalAdSandbox sandbox, Guid id)
+    {
+        using var job = await sandbox.GetJsonAsync($"/api/jobs/{id}");
+        return job.RootElement.GetProperty("waitReason").GetString();
+    }
 
     private static async Task<string?> ReasonAsync(VerticalAdSandbox sandbox, Guid id)
     {

@@ -10,6 +10,7 @@ import type {
 } from './productionTimelineApi'
 import { useActivityArea, useEditorActivity } from './editorActivity'
 import { timelineEdits } from './timelineEdits'
+import JobWaitReason from './JobWaitReason'
 import EditorActivityStatus from './EditorActivityStatus'
 import ProductionTimelineEditor from './ProductionTimelineEditor'
 import './ProductionMediaPanels.css'
@@ -58,6 +59,7 @@ function RenderJobs({ jobs, disabled, onCancel }: { jobs: TimelineJob[]; disable
       <strong>{labels[job.mode]} · {statuses[job.status]}</strong>
       {active(job) && <>
         <label className="production-media-progress">Progresso {job.progress}% <progress max={100} value={job.progress} /></label>
+        <JobWaitReason jobId={job.id} status={job.status} />
         <button type="button" className="production-button is-danger" onClick={() => onCancel(job.id)} disabled={disabled}>Cancelar {job.mode === 'final' ? 'render' : 'prévia'}</button>
       </>}
       {job.errorMessage && <p role={job.status === 'failed' ? 'alert' : undefined}>{job.errorMessage}</p>}

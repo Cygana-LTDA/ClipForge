@@ -6,6 +6,7 @@ import { chosenAppearance, classicAppearance } from './clipAppearance'
 import ClipAppearanceFields from './ClipAppearanceFields'
 import ClipEditor from './ClipEditor'
 import EditingSequence from './EditingSequence'
+import JobWaitReason from './JobWaitReason'
 import { API, formatTime, request } from './projectMedia'
 import type { CaptionStyle, CaptionStyleOptions, Job, Project } from './projectMedia'
 
@@ -207,6 +208,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
         {transcriptionJob && <div className="transcription-progress">
           <div><strong>{transcriptionJob.status === 'queued' ? 'Transcrição na fila' : transcriptionStages[transcriptionJob.stage ?? ''] ?? 'Transcrevendo áudio'}</strong><span>{transcriptionJob.progress}%</span></div>
           <progress aria-label="Progresso da transcrição" max={100} value={transcriptionJob.progress} />
+          <JobWaitReason jobId={transcriptionJob.id} status={transcriptionJob.status} />
           {transcriptionJob.activityAt && <p>Último sinal às {new Date(transcriptionJob.activityAt).toLocaleTimeString('pt-BR')}{transcriptionJob.etaSeconds != null && ' · cerca de ' + formatTime(transcriptionJob.etaSeconds) + ' restantes'}</p>}
           <button className="danger-button" type="button" disabled={busy} onClick={() => void run(cancelProcessing)}>Cancelar transcrição</button>
         </div>}
@@ -257,6 +259,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
         <div><span role="status">{renderJob.status === 'queued' ? 'Render na fila' : 'Renderizando'} · {renderJob.progress}%</span>
           <button className="danger-button" type="button" disabled={busy} onClick={() => void run(cancelProcessing)}>Cancelar render</button></div>
         <progress aria-label="Progresso do render" max={100} value={renderJob.progress} />
+        <JobWaitReason jobId={renderJob.id} status={renderJob.status} />
       </div>}
       <div className="clips-grid">
         {clips.map(clip => <Fragment key={clip.id}>

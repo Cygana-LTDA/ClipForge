@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import JobWaitReason from './JobWaitReason'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './productionMediaApi'
 import {
   cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, transcriptionActive,
@@ -56,6 +57,7 @@ function JobStatus({ job, locked, onCancel }: { job: NarrationJob; locked: boole
       <time dateTime={job.createdAt}>{dateTimeFormat.format(new Date(job.createdAt))}</time>
     </div>
     {narrationJobActive(job) && <label className="production-media-progress">Progresso <progress value={job.progress} max={100} /> {job.progress}%</label>}
+    <JobWaitReason jobId={job.id} status={job.status} />
     {job.errorMessage && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.errorMessage}</p>}
     {(job.status === 'queued' || job.status === 'running') && <button type="button" className="production-button is-danger" disabled={locked} onClick={onCancel}>Cancelar geração</button>}
   </div>
@@ -146,6 +148,7 @@ function TranscriptStatus({ transcript, disabled, onTranscribe }: {
   return <div className="production-media-item">
     <p role={transcript.status === 'failed' ? 'alert' : 'status'}>{transcriptLabels[transcript.status] ?? transcript.status}
       {transcript.errorMessage && `: ${transcript.errorMessage}`}</p>
+    <JobWaitReason jobId={transcript.jobId} status={transcript.status} />
     {!transcriptionActive(transcript) && <button type="button" className="production-button" disabled={disabled} onClick={onTranscribe}>
       {transcript.status === 'missing' ? 'Transcrever narração' : 'Transcrever novamente'}</button>}
   </div>
