@@ -14,11 +14,11 @@ the sections of `docs/index.html#conteudo`.
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
 - `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands and `acervo/`, the reusable library (one file per subject).
+- `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `worker`: Python transcription and narration worker.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
-- `scheduler`: the machine's job queue (renders, Whisper, GPU, test suites), shared by every module and the API.
-- `scripts`: setup, startup, `run_tests.py` and `check_skills.py`.
+- `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py`, `check_skills.py`.
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items
   (`docs/fora-dos-planos.md`: those outside every plan).
 - `voices/`: the user's voice references (gitignored except its README).

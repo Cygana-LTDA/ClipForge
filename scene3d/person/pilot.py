@@ -140,7 +140,7 @@ def ladder(info: dict, out: Path, levels=("N1", "N3", "N4"), n6: bool = True, ad
         shutil.copyfile(mp4, dest)
         t0 = time.monotonic()
         env = {**os.environ, "CLIPFORGE_VA_CACHE_DIR": info["vaCache"]}
-        run = subprocess.run([sys.executable, str(adlink.SCRIPTS / "build.py"), info["edit"], "--work",
+        run = subprocess.run([sys.executable, str(adlink.SCRIPTS / "montagem" / "build.py"), info["edit"], "--work",
                               str(out / "anuncio" / "work"), "--no-whisper", "--overwrite",
                               *([] if info["heard"] else ["--allow-synthetic-words"])], env=env, cwd=str(ROOT),
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)

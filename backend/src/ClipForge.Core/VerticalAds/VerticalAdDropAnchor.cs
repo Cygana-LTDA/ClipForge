@@ -5,7 +5,7 @@ namespace ClipForge.Core.VerticalAds;
 /// <summary>
 /// Which anchor receives the track's drop when a track is applied, and who chose it. Mirrors <c>drop_anchor</c>,
 /// <c>resolve_track</c> and <c>parse_note</c> of the Skill's <c>music.py</c>: the app validates an anchor and the script
-/// applies one, so both read the same cases in <c>skills/clipforge-vertical-ad/tests/fixtures/music-anchor/cases.json</c>.
+/// applies one, so both read the same cases in <c>verticalad/tests/fixtures/music-anchor/cases.json</c>.
 /// </summary>
 /// <param name="Text">The anchor as written, or the id of the last take.</param>
 /// <param name="Source"><see cref="Request"/>, <see cref="Edit"/>, <see cref="Track"/> or <see cref="LastTake"/>.</param>

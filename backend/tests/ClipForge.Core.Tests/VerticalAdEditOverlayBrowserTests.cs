@@ -15,7 +15,7 @@ public sealed class VerticalAdEditOverlayBrowserTests
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();
         Assert.NotNull(root);
-        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "skills", "clipforge-vertical-ad", "tests",
+        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "verticalad", "tests",
             "fixtures", "overlay", "browser.json")));
         foreach (var item in fixture.RootElement.GetProperty("cases").EnumerateArray())
         {

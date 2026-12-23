@@ -254,7 +254,7 @@ export default function VerticalAdListening({ ad, onDecided }: { ad: VerticalAdD
     <h2>Escuta assistida</h2>
     {queueError}
     <div className="production-empty"><p>A fila de escuta ainda não foi gerada para este anúncio. Depois do render, rode a revisão da Skill para criar <code>review/listen.json</code>:</p>
-      <pre className="va-command">python skills/clipforge-vertical-ad/scripts/review.py {paths.edit} --work {paths.work}</pre>
+      <pre className="va-command">python verticalad/scripts/revisao/review.py {paths.edit} --work {paths.work}</pre>
       {!paths.known && <p>A pasta de trabalho é <code>build/</code> quando existe <code>build/timing.js</code>; senão, a própria pasta do anúncio.</p>}</div>
   </div>
 

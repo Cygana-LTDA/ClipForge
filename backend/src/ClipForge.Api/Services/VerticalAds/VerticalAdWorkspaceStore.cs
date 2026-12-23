@@ -43,7 +43,9 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
 
     public string WorkspaceRoot => guard.Resolve(options.Value.WorkspaceRoot);
 
-    public string SkillRoot => guard.Resolve(options.Value.SkillRoot);
+    public string ProgramRoot => guard.Resolve(options.Value.ProgramRoot);
+
+    public string BrandsRoot => guard.Resolve(options.Value.BrandsRoot);
 
     public IReadOnlyList<VerticalAdWorkspace> Discover()
     {
@@ -272,7 +274,7 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
     /// <summary>Keys of the kit's <c>logos</c> that name a file (every key but <c>onDark</c>, which names one of them).</summary>
     private async Task<IReadOnlyCollection<string>?> ReadBrandLogoKeysAsync(string brand, CancellationToken ct)
     {
-        if (!guard.TryResolve(Path.Combine(SkillRoot, "brands", brand, "brand.json"), out var path) || !File.Exists(path)) return null;
+        if (!guard.TryResolve(Path.Combine(BrandsRoot, brand, "brand.json"), out var path) || !File.Exists(path)) return null;
         var (text, _) = await TryReadTextAsync(path, 1024 * 1024, ct);
         if (text is null) return null; // reported as brand_kit_unavailable by the caller
         try
@@ -286,7 +288,7 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
 
     private async Task<IReadOnlyCollection<string>?> ReadBrandColorKeysAsync(string brand, CancellationToken ct)
     {
-        if (!guard.TryResolve(Path.Combine(SkillRoot, "brands", brand, "brand.json"), out var path) || !File.Exists(path)) return null;
+        if (!guard.TryResolve(Path.Combine(BrandsRoot, brand, "brand.json"), out var path) || !File.Exists(path)) return null;
         var (text, _) = await TryReadTextAsync(path, 1024 * 1024, ct);
         if (text is null) return null; // reported as brand_kit_unavailable by the caller
         try

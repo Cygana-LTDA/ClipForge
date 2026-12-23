@@ -1,0 +1,27 @@
+# Anúncio vertical
+
+O programa que monta os anúncios a partir da gravação. O fluxo de trabalho, os contratos do `edit.json` e as regras
+editoriais estão na Skill [`clipforge-vertical-ad`](../skills/clipforge-vertical-ad/SKILL.md), que também guarda os
+kits de marca (`brands/`) e os exemplos (`examples/`). A pasta dos kits está escrita em `adlib.BRANDS_DIR` e no
+`covers/cover.js`; um teste compara os dois.
+
+| Pasta | O que tem |
+|---|---|
+| `scripts/comum/` | `adlib` (documento, FFmpeg, cor), estilo de legenda, zonas seguras, rosto, caches, migração do `edit.json`. |
+| `scripts/montagem/` | `build.py`, plano do build, efeitos sonoros, voz de fundo, texto de página, luz, máscara, sombra e câmera das cenas. |
+| `scripts/legenda/` | Agrupamento, legenda × rosto, contraste, área segura. |
+| `scripts/trilha/` | `music.py` (catálogo e troca) e `musicgen.py` (trilha por código). |
+| `scripts/recorte/` | `matte.py` (pessoa recortada), camadas, placas, quadros de capa, teste de leiaute. |
+| `scripts/material/` | Entrada do material, roteiro, folha de quadros, vozes, olhar, sincronia, paper edit. |
+| `scripts/revisao/` | `review.py`, `preview.py`, prévia de cor, qualidade, determinismo dos quadros. |
+| `renderer/`, `template/`, `covers/` | Interface em Chromium (Node), modelo do overlay e capa. |
+| `tests/<assunto>/` | Os testes, com a mesma divisão; `tests/fixtures/` também é lida pelos testes em C#. |
+
+Os scripts são módulos soltos que se importam pelo nome. O que importa um script de outra pasta (ou da fila, em
+[`scheduler/`](../scheduler/README.md)) começa com as duas linhas do `scripts/adpaths.py`.
+
+```powershell
+& .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
+python scripts/run_tests.py vertical-ad -- montagem        # os testes de um assunto
+python scripts/run_tests.py vertical-ad -- test_matte.py   # um arquivo, sem dizer a pasta
+```

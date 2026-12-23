@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.2 (2026-12-22)
+
+- O `build.py` do anúncio está em `verticalad/scripts/montagem/` e a fila da máquina em `scheduler/`. Nenhum resultado muda.
+
 ## 1.17.1 (2026-12-22)
 
 - Cena nova usa só CC0 ou objeto próprio: asset pago ou CC BY vira referência. O validador não mudou, para as cenas

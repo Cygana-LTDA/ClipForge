@@ -14,7 +14,7 @@ public sealed class VerticalAdDropAnchorTests
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();
         Assert.NotNull(root);
-        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "skills", "clipforge-vertical-ad", "tests",
+        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "verticalad", "tests",
             "fixtures", "music-anchor", "cases.json")));
         var last = fixture.RootElement.GetProperty("takes").EnumerateArray().Last().GetString()!;
         var cases = fixture.RootElement.GetProperty("cases").EnumerateArray().ToArray();

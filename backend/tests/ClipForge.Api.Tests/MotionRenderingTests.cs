@@ -267,7 +267,7 @@ public sealed class MotionRenderingTests
         public RendererFactAttribute()
         {
             if (Sandbox.Root() is not { } root || Sandbox.Chrome() is null ||
-                !Directory.Exists(Path.Combine(root, "skills", "clipforge-vertical-ad", "renderer", "node_modules", "puppeteer-core")))
+                !Directory.Exists(Path.Combine(root, "verticalad", "renderer", "node_modules", "puppeteer-core")))
                 Skip = "Requer Node, Chrome/Edge e puppeteer-core no renderer.";
         }
     }

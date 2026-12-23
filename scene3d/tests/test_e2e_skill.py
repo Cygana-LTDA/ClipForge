@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("CLIPFORGE_SCENE3D_E2E") != "1",
                                 reason="E2E da Skill: defina CLIPFORGE_SCENE3D_E2E=1")
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT / "skills" / "clipforge-vertical-ad" / "scripts" / "build.py"
+BUILD = ROOT / "verticalad" / "scripts" / "montagem" / "build.py"
 
 
 @pytest.fixture()

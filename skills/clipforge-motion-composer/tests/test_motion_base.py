@@ -108,7 +108,7 @@ def test_bpm_para_cortes_sem_solucao_e_sem_virada():
 
 
 def test_bpm_para_cortes_e_a_mesma_conta_do_musicgen():
-    sys.path.insert(0, str(mb.REPO / "skills" / "clipforge-vertical-ad" / "scripts"))
+    sys.path.insert(0, str(mb.REPO / "verticalad" / "scripts" / "trilha"))
     mg = pytest.importorskip("musicgen")
     if not hasattr(mg, "bpm_for_cuts"):
         pytest.skip("musicgen sem --cuts")

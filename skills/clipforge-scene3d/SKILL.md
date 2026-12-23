@@ -2,7 +2,7 @@
 name: clipforge-scene3d
 description: Conduz peças do Cenário 3D do ClipForge (salas 3D por código no Blender, com a pessoa filmada recortada): roteiro aprovado, documento por scene3d.author, prévias N0–N7, ajuste por sala, aprovação literal e a sala no anúncio. Use para criar ou ajustar uma sala 3D ou ver suas prévias; o anúncio em si é da clipforge-vertical-ad.
 metadata:
-  version: "1.17.1"
+  version: "1.17.2"
   contracts: "clipforge.scene3d-document/v1, clipforge.scene3d-approval/v1, clipforge.vertical-ad-edit/v2 (fonte scene3d)"
 ---
 
@@ -153,7 +153,7 @@ que mudou). A partir da 2ª rodada, as pranchas vêm com antes e depois
 
 ```powershell
 & $py -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
-& $py skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+& $py verticalad/scripts/montagem/build.py edit.json --work <work>
 ```
 
 O build renderiza a sala pela fonte `scene3d` e monta o anúncio com legenda,

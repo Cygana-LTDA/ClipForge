@@ -7,7 +7,7 @@ height) on its floor mark is projected and checked against:
 
 - the frame: the head inside the 1080x1920 frame, the person in front of the lens;
 - the safe zones of the ad's destinations (the same rectangles as the ad, read from
-  skills/clipforge-vertical-ad/scripts/zones.py so there is one source of truth);
+  verticalad/scripts/comum/zones.py so there is one source of truth);
 - the caption of the take: the caption band (edit.json `captions.style` / `takes[].caption`, or the
   template's y 1180 and 64 px) must keep MARGIN px from the head and the neck. The caption never
   sits over the head, the face or the neck.
@@ -64,10 +64,10 @@ _ZONES = None
 
 
 def zones_module():
-    """The vertical ad's zones.py, loaded by path (the Skill's scripts are not a package)."""
+    """The vertical ad's zones.py, loaded by path (the ad's scripts are not a package)."""
     global _ZONES
     if _ZONES is None:
-        path = Path(__file__).resolve().parents[2] / "skills" / "clipforge-vertical-ad" / "scripts" / "zones.py"
+        path = Path(__file__).resolve().parents[2] / "verticalad" / "scripts" / "comum" / "zones.py"
         if not path.is_file():
             raise FileNotFoundError(f"zones.py do anúncio vertical não encontrado em {path}")
         spec = importlib.util.spec_from_file_location("scene3d_va_zones", path)

@@ -77,7 +77,7 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.author apply --document cena/scene.json --room rack --ops lote.ops.json
 & .venv/Scripts/python.exe -m scene3d.author layer --edit edit.json --take R1 --scale 0.505 --x 113 --y 740
 & .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
-& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+& .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
 
 & .venv/Scripts/python.exe -m pytest scene3d
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s

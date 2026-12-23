@@ -13,7 +13,7 @@ EDIT = FIXTURES / "edit" / "edit.json"
 
 @pytest.fixture(scope="module")
 def adlib():
-    scripts = ROOT / "skills" / "clipforge-vertical-ad" / "scripts"
+    scripts = ROOT / "verticalad" / "scripts" / "comum"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
     return pytest.importorskip("adlib")

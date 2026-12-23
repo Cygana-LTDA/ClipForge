@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
-VERTICAL_AD = SCRIPTS_DIR.parents[1] / "clipforge-vertical-ad" / "scripts"
+VERTICAL_AD = SCRIPTS_DIR.parents[2] / "verticalad" / "scripts" / "trilha"
 FPS = 30
 ALVO_LUFS = -14.0
 FADE_S = 0.8

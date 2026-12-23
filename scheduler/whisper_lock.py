@@ -11,7 +11,7 @@ that loads Whisper (adlib.transcribe) goes through this wrapper:
 
 usage (from the repository root):
   .venv/Scripts/python.exe scheduler/whisper_lock.py -- \
-      .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py RAW --work DIR ...
+      .venv/Scripts/python.exe verticalad/scripts/material/speakers.py RAW --work DIR ...
   .venv/Scripts/python.exe scheduler/whisper_lock.py --status
   --log stdout | --log FILE: the queue progress (stderr by default) goes to stdout or to FILE, also
   for the wrapped command's own render turns (Windows PowerShell 5.1 shows stderr as errors).

@@ -19,8 +19,9 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SKILLS = REPO / "skills"
-SCRIPTS = SKILLS / "clipforge-vertical-ad" / "scripts"
+VERTICAL_AD = REPO / "verticalad"
 SCHEDULER = REPO / "scheduler"
+PROGRAMS = [*(VERTICAL_AD / "scripts").rglob("*.py"), *SCHEDULER.glob("*.py")]
 
 # Arguments still without help= in the scripts older than the rule. Lower the number (or drop the
 # line at 0) when a script gains its help; never raise it and never add a script.
@@ -108,7 +109,7 @@ def cited_options(markdown: str) -> list[tuple[int, str | None, str]]:
 @lru_cache(maxsize=None)
 def script_paths() -> dict[str, list[Path]]:
     paths: dict[str, list[Path]] = {}
-    for root in (SKILLS, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
+    for root in (SKILLS, VERTICAL_AD, SCHEDULER, REPO / "scripts", REPO / "worker", REPO / "animation", REPO / "pixelstudio"):
         for pattern in ("*.py", "*.cjs", "*.js"):
             for p in root.rglob(pattern):
                 if not {"node_modules", "dist", "tests", "_arquivadas"} & set(p.parts):
@@ -141,7 +142,7 @@ def citation_problems(doc: Path, scripts: dict[str, list[Path]], skill: Path) ->
 
 def test_every_option_has_help():
     problems = []
-    for path in sorted([*SCRIPTS.glob("*.py"), *SCHEDULER.glob("*.py")]):
+    for path in sorted(PROGRAMS):
         missing = without_help(path.read_text(encoding="utf-8-sig"))
         if len(missing) > HELP_DEBT.get(path.name, 0):
             problems.append(f"{path.name}: sem help= em {', '.join(missing)}")
@@ -149,7 +150,7 @@ def test_every_option_has_help():
 
 
 def test_the_debt_names_real_scripts():
-    assert [n for n in HELP_DEBT if not (SCRIPTS / n).exists()] == []
+    assert sorted(set(HELP_DEBT) - {p.name for p in PROGRAMS}) == []
 
 
 @pytest.mark.parametrize("skill", sorted(p.parent for p in SKILLS.glob("clipforge-*/SKILL.md")), ids=lambda p: p.name)
@@ -169,7 +170,7 @@ def test_reader_finds_missing_help_and_generated_negatives():
 
 
 def test_reader_gives_each_option_to_its_script():
-    md = ("```powershell\n& $py scheduler/whisper_lock.py --status -- python.exe $va/build.py e.json `\n  --stages words\n"
+    md = ("```powershell\n& $py scheduler/whisper_lock.py --status -- python.exe $va/montagem/build.py e.json `\n  --stages words\n"
           "npm install --prefix x\n```\nRode `scripts/sheet.py --grid 100` e `ffmpeg --nada`.\n"
           "O `review.py` aceita `--summary`; use `--range 0:5` no `build.py`.\nSem script: `--solta`.\n")
     assert cited_options(md) == [

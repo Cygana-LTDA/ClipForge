@@ -44,7 +44,7 @@ export default function VerticalAdVoices({ ad }: { ad: VerticalAdDetail }) {
   if (map === null) return <div className="va-section">{heading}
     <div className="production-empty">
       <p>Este workspace não tem mapa de vozes. O bruto pode conter ditado fora de quadro, e o mapa separa a voz do apresentador pelo nível de cada palavra. Gere o mapa a partir do bruto:</p>
-      <pre className="va-command">python skills/clipforge-vertical-ad/scripts/speakers.py &lt;bruto&gt; --work {skillPaths(ad).work} [--floor -30] [--face x,y]</pre>
+      <pre className="va-command">python verticalad/scripts/material/speakers.py &lt;bruto&gt; --work {skillPaths(ad).work} [--floor -30] [--face x,y]</pre>
       <p>O arquivo <code>speakers.json</code> fica na pasta de trabalho{skillPaths(ad).known ? '' : ' (build/ quando existe build/timing.js; senão, a pasta do anúncio)'}.</p>
     </div>
   </div>

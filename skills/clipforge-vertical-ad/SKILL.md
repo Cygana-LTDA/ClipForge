@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios verticais 9:16 de clientes da Lotus a partir de um bruto gravado com apresentador e roteiro, no padrão do IRISAC 003 (legenda curta com pílula, interface animada, trilha, tela final, ganchos). Use para montar, refazer ou ajustar um anúncio vertical; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.16.3"
+  version: "1.17.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -48,7 +48,7 @@ na área Edição, use a
 ## Pré-requisitos
 
 `.venv` do ClipForge (numpy, faster-whisper `medium`), FFmpeg e ffprobe no PATH, Chrome ou Edge
-(`CHROME_PATH`), `npm install --prefix skills/clipforge-vertical-ad/renderer` uma vez por
+(`CHROME_PATH`), `npm install --prefix verticalad/renderer` uma vez por
 máquina, kit de marca em `brands/<marca>/` e, só para recorte, o modelo RVM. Detector de rosto
 opcional e detalhes: [references/pre-requisitos.md](references/pre-requisitos.md).
 
@@ -58,18 +58,18 @@ transcrição por vez ([fila-da-maquina.md](references/fila-da-maquina.md)).
 
 ## Fluxo
 
-Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vertical-ad/scripts'`.
+Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 
 1. **Material.** Localize bruto, roteiro e referência visual. Compare o roteiro com o que foi
    gravado (o plano parte do material) e anote o conteúdo arriscado (telas e marcas de terceiros,
    pirataria, dados pessoais, palavrões). Zip de tomadas curtas: `ingest.py`; bruto longo:
    `sheet.py`; várias câmeras: `sync.py`; react de site e sala 3D entram como fontes.
    ```powershell
-   & $py $va/ingest.py "<zip ou pasta>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" [--script <aba>.md]
+   & $py $va/material/ingest.py "<zip ou pasta>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" [--script <aba>.md]
    ```
 2. **Quem fala.** Mapa de vozes; só o apresentador (lapela, ~−20 dB) entra no vídeo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
    ```
 3. **Trechos.** Para cada frase do roteiro, uma fala completa, olhando para a câmera e terminando
    em fim de frase. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
@@ -87,7 +87,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vert
    (padrão da agência), mande ouvir e só use depois da aprovação. Sem licença, sem trilha: omita
    `music` e o vídeo sai só com voz e efeitos.
    ```powershell
-   & $py $va/musicgen.py --mood tech-pulse --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
+   & $py $va/trilha/musicgen.py --mood tech-pulse --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
    ```
 6. **`edit.json` e `timeline.js`.** Copie `examples/irisac-003/` e ajuste brutos (v2 para mais de
    um), trechos com `|` e `*`, zoom, virada, efeitos, `CONTENT` fictício, coreografia ancorada em
@@ -95,24 +95,24 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vert
    novo. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
    ([references/scenes.md](references/scenes.md)). Confira a cor antes do render:
    ```powershell
-   & $py $va/color_preview.py <edit.json> --work <work> [--ref R1:x,y,w,h]
+   & $py $va/revisao/color_preview.py <edit.json> --work <work> [--ref R1:x,y,w,h]
    ```
 7. **Build.** Antes de um build longo, `--plan` diz o que seria refeito, sem renderizar. Itere na
    interface com `--stages overlay` e `preview.py` (~12 quadros) e decida aberturas com
    `--range`; só então rode o build completo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
-   & $py $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --output <NNN>.mp4 --blocks --plan
-   & $py $va/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12
-   & $py $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages overlay,base,audio,frames,compose
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
+   & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --output <NNN>.mp4 --blocks --plan
+   & $py $va/revisao/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12
+   & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages overlay,base,audio,frames,compose
    ```
 8. **Revisão como espectador.** Comece pelo resumo de QC e itere até passar; ouça os itens da
    fila de escuta.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
 9. **Capa.** Quadro de boca fechada olhando para a câmera (`cover_frames.py`), composto com
-   `covers/cover.js` e um `capa.json`: título de até 5 palavras com pílula, só cores do kit.
+   `verticalad/covers/cover.js` e um `capa.json`: título de até 5 palavras com pílula, só cores do kit.
 10. **Entrega.** MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem
     sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva
     uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os

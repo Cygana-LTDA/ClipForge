@@ -82,7 +82,7 @@ def test_lint_runs_every_frame(context, monkeypatch):
 
 def test_same_rules_as_the_vertical_ad():
     """The caption margin is capface.MARGIN and the zones are zones.py of the ad."""
-    scripts = ROOT / "skills" / "clipforge-vertical-ad" / "scripts"
+    scripts = ROOT / "verticalad" / "scripts" / "legenda"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
     capface = pytest.importorskip("capface")

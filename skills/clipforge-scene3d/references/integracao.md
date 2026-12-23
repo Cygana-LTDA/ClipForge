@@ -27,7 +27,7 @@ Conteúdo:
 ## O build
 
 ```powershell
-& $py skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+& $py verticalad/scripts/montagem/build.py edit.json --work <work>
 ```
 
 Antes da primeira etapa de render da execução (`base`, `frames` ou `compose`), o build:

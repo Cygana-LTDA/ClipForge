@@ -183,4 +183,4 @@ def next_steps(info: dict, take: str, log=print) -> None:
     for name, status, detail in report.checks:
         log(f"[{status}] {name}" + (f": {detail}" if detail else ""))
     log(f"encaixar na marca: python -m scene3d.person fit --document \"{info['scene']}\" --edit \"{info['edit']}\" --take {take}")
-    log(f"montar o anúncio: python skills/clipforge-vertical-ad/scripts/build.py \"{info['edit']}\" --work PASTA")
+    log(f"montar o anúncio: python verticalad/scripts/montagem/build.py \"{info['edit']}\" --work PASTA")

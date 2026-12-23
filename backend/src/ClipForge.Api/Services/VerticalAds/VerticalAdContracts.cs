@@ -7,7 +7,10 @@ namespace ClipForge.Api.Services.VerticalAds;
 public sealed record VerticalAdOptions
 {
     public string WorkspaceRoot { get; init; } = "artifacts/vertical-ad";
-    public string SkillRoot { get; init; } = "skills/clipforge-vertical-ad";
+    /// <summary>The program that builds the ads: its scripts live in <c>scripts/&lt;subject&gt;/</c>.</summary>
+    public string ProgramRoot { get; init; } = "verticalad";
+    /// <summary>The brand kits, content of the Skill (the same folder as <c>adlib.BRANDS_DIR</c>).</summary>
+    public string BrandsRoot { get; init; } = "skills/clipforge-vertical-ad/brands";
     public string TrackCatalog { get; init; } = "Clips/_trilhas/catalogo.json";
     public int MusicTimeoutMinutes { get; init; } = 30;
 }

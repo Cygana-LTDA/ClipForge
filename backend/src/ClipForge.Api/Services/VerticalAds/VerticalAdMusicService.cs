@@ -357,8 +357,8 @@ public sealed partial class VerticalAdMusicService(
 
     private VerticalAdMusicInvocation BuildInvocation(MusicPlan plan, string temporaryOutput)
     {
-        var script = Guard.Resolve(Path.Combine(store.SkillRoot, "scripts", "music.py"));
-        if (!File.Exists(script)) throw new InvalidOperationException("skills/clipforge-vertical-ad/scripts/music.py não foi encontrado.");
+        var script = Guard.Resolve(Path.Combine(store.ProgramRoot, "scripts", "trilha", "music.py"));
+        if (!File.Exists(script)) throw new InvalidOperationException("verticalad/scripts/trilha/music.py não foi encontrado.");
         // "--opt=value" keeps values that start with "-" (a take id may) from being parsed as options by argparse.
         var arguments = new List<string>
         {

@@ -12,8 +12,8 @@ public sealed class MotionTools(string root)
     };
 
     public string Root { get; } = Path.GetFullPath(root);
-    public string Renderer => Path.Combine(Root, "skills", "clipforge-vertical-ad", "renderer", "motion.cjs");
-    public string SvgRasterizer => Path.Combine(Root, "skills", "clipforge-vertical-ad", "renderer", "svg.cjs");
+    public string Renderer => Path.Combine(Root, "verticalad", "renderer", "motion.cjs");
+    public string SvgRasterizer => Path.Combine(Root, "verticalad", "renderer", "svg.cjs");
     public string Compositor => Path.Combine(Root, "frontend", "src", "motion", "canvas.mjs");
 
     public static MotionTools From(IWebHostEnvironment environment) =>

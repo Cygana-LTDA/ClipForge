@@ -4,7 +4,7 @@ takes' sound, to judge the rhythm, the dolly speed and the light event on its wo
 The sound comes from the takes of the ad's edit.json, the temporal authority (section 5): for each
 room bound to a take, the take's own source file from `start`, as long as the room; a room
 without a take, and a take with `audio: mute`, is silence. It mirrors only what decides time in
-the ad (skills/clipforge-vertical-ad/scripts/adlib.py): v2 takes name a source in `sources`
+the ad (verticalad/scripts/comum/adlib.py): v2 takes name a source in `sources`
 (file relative to the edit.json), v1 edits have one top-level `source`. `voice` takes are levelled
 to -20 LUFS like the ad's speech (one-pass loudnorm, enough to judge a draft), `ambient` keeps the
 source's level. The ad's music, captions and final mix are not here: the N2 is a draft of the

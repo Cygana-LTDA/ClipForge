@@ -328,7 +328,7 @@ def test_changed_files_choose_their_suites(files, expected):
 
 
 def test_two_contract_filters_of_one_project_are_joined():
-    plan, _ = run_tests.plan_changed(["animation/fixtures/a.json", "skills/clipforge-vertical-ad/scripts/adlib.py"])
+    plan, _ = run_tests.plan_changed(["animation/fixtures/a.json", "verticalad/scripts/comum/adlib.py"])
     assert plan["core"] == ["--filter", "FullyQualifiedName~Animation|FullyQualifiedName~VerticalAdEdit"]
 
 

@@ -4,7 +4,7 @@ Detalhe do passo 2 do [SKILL.md](../SKILL.md#fluxo): mapa de vozes, separação 
 
 **Quem fala.** Rode o mapa de vozes. O apresentador usa lapela e fica perto de −20 dB; quem dita fora de quadro fica entre −32 e −48 dB. Só o apresentador entra no vídeo.
 ```powershell
-& .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" --gaze
+& .venv\Scripts\python.exe verticalad/scripts/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" --gaze
 ```
 - **Saída:** `speakers.json` (`clipforge.speaker-map` v1), lido também pelo app. Cada região de fala é transcrita isolada, sem VAD, e partida onde a voz muda de nível: numa passada única, o Whisper junta o ditado com a repetição do apresentador e pula a voz baixa logo depois da alta.
 - **Limites de frase pela energia.** O Whisper adianta o início e estica o fim: num ditado da Shiva ele disse 91,00 s e a voz começava em 91,45 s. A primeira e a última palavra de cada frase vão para a borda de energia mais próxima, até 0,6 s, e o nível é medido de novo antes de rotular. A palavra e a frase que mudaram trazem `refined: true` e `boundaryShiftMs` (`start` e `end`, em ms; o tempo do Whisper é o valor menos o deslocamento). Voz a menos de 10 dB do ruído da sala fica como o Whisper disse. `--no-refine` desliga. Só vale para mapas novos: um `speakers.json` pronto não muda.

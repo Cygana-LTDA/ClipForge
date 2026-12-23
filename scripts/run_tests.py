@@ -104,7 +104,7 @@ class Step:
 SUITES: dict[str, tuple[Step, ...]] = {
     "scripts": (Step("pytest", "scripts/tests"),),
     "scheduler": (Step("pytest", "scheduler/tests"),),
-    "vertical-ad": (Step("pytest", "skills/clipforge-vertical-ad/tests"),),
+    "vertical-ad": (Step("pytest", "verticalad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
     "worker": (Step("pytest", "worker/tests"),),
@@ -169,7 +169,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
     # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
     (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
-    (r"skills/clipforge-vertical-ad/(?!.*\.md$)", {"vertical-ad": None}),
+    (r"(verticalad|skills/clipforge-vertical-ad)/(?!.*\.md$)", {"vertical-ad": None}),       # the Skill holds the brand kits
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
@@ -179,11 +179,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"skills/clipforge-vertical-ad/(scripts/adlib\.py|tests/fixtures/edit-v2/)",
+    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/edit-v2/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
     # the Skill checker reads these
-    (r"(skills/|scripts/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
+    (r"(skills/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
 ]
 
 
@@ -352,6 +352,8 @@ def focus(step: Step, args: list[str], root: Path = ROOT) -> tuple[list[str], bo
         head, sep, tail = arg.partition("::")
         if not value_next and head and not head.startswith("-"):
             found = next((b / head for b in bases if (b / head).exists()), None)
+            if found is None and step.kind == "pytest" and head.endswith(".py"):       # tests split by subject
+                found = next((p / head for p in sorted((base / step.target).glob("*/")) if (p / head).is_file()), None)
             if found is not None:
                 arg = os.path.relpath(found, base).replace("\\", "/") + sep + tail
                 targeted = True

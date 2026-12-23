@@ -1,4 +1,4 @@
-"""The vertical ad's scripts as modules (skills/clipforge-vertical-ad/scripts is not a package: its
+"""The vertical ad's scripts as modules (verticalad/scripts is not a package: its
 modules import each other as top-level names, like scene3d/render/queue.py does with render_lock).
 
 The scene module reads the person's layer through the ad's own code on purpose: the layer geometry
@@ -11,12 +11,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "clipforge-vertical-ad" / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[2] / "verticalad" / "scripts"
 
 
 def scripts_on_path() -> None:
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
+    import adpaths  # noqa: F401  (every subject folder of the ad on sys.path)
 
 
 def adlib():

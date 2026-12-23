@@ -15,7 +15,7 @@ public sealed class VerticalAdEditCaptionFlagsTests
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();
         Assert.NotNull(root);
-        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "skills", "clipforge-vertical-ad", "tests",
+        using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "verticalad", "tests",
             "fixtures", "captions", "edit-flags.json")));
         var fields = fixture.RootElement.GetProperty("fields").EnumerateArray().Select(item => item.GetString()!).ToArray();
         Assert.Equal(["fitSafe", "dropBackground", "joinShort"], fields);

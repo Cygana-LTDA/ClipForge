@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (2026-12-22)
+
+- O `music.py` e o `musicgen.py` que o carrossel usa estão em `verticalad/scripts/trilha/`. Nenhum resultado muda.
+
 ## 1.7.0 (2026-12-22)
 
 - `overline(..., estrela=asset)` marca o sobretítulo com a estrela do logotipo do IRISAC no lugar do traço, e `ilustracao.estrela_irisac(pasta)` gera o PNG dela a partir do logotipo do kit. É opção, e não regra do tema: sem ela, o documento sai igual ao de antes, também com `TEMA_IRISAC`, então o script de um carrossel aprovado não muda de resultado.

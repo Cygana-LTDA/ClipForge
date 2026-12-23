@@ -259,7 +259,7 @@ export default function VerticalAdMusicPanel({ ad }: { ad: VerticalAdDetail }) {
           {catalogError && <p className="production-feedback is-error" role="alert">{catalogError}</p>}
           {catalog === undefined && !catalogError && <p role="status" className="va-muted">Lendo o catálogo de trilhas…</p>}
           {catalog === null && <div className="production-empty"><p>O catálogo <code>Clips/_trilhas/catalogo.json</code> não existe. Guarde as faixas licenciadas com a nota de licença em <code>Clips/_trilhas/</code> e gere o catálogo:</p>
-            <pre className="va-command">python skills/clipforge-vertical-ad/scripts/music.py scan</pre></div>}
+            <pre className="va-command">python verticalad/scripts/trilha/music.py scan</pre></div>}
           {catalog && tracks.length === 0 && <p className="production-empty">O catálogo não tem faixas.</p>}
           {tracks.length > 0 && <ul className="va-track-list">{tracks.map(entry => <TrackOption key={entry.id} track={entry} checked={entry.id === trackId}
             disabled={locked} onSelect={() => { setTrackId(entry.id); autoAnchor(entry, dropAt.trim() ? effectiveDropAt : entry.dropAt); setErrors(current => ({ ...current, track: undefined })) }} />)}</ul>}

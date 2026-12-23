@@ -1,12 +1,12 @@
 # Passo 9: capa
 
-Detalhe do passo 9 do [SKILL.md](../SKILL.md#fluxo): `cover_frames.py`, `covers/cover.js` e os campos do `capa.json`.
+Detalhe do passo 9 do [SKILL.md](../SKILL.md#fluxo): `cover_frames.py`, `verticalad/covers/cover.js` e os campos do `capa.json`.
 
-**Capa.** Escolha o quadro numa prancha (`cover_frames.py`, que já converte HDR com libplacebo bt.2446a) e componha a capa com `covers/cover.js` e um `capa.json` na pasta do vídeo: rosto de boca fechada olhando para a câmera, plano médio nítido, título de até 5 palavras com pílula, só cores do kit, degradê neutro.
+**Capa.** Escolha o quadro numa prancha (`cover_frames.py`, que já converte HDR com libplacebo bt.2446a) e componha a capa com `verticalad/covers/cover.js` e um `capa.json` na pasta do vídeo: rosto de boca fechada olhando para a câmera, plano médio nítido, título de até 5 palavras com pílula, só cores do kit, degradê neutro.
 ```powershell
-& .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/cover_frames.py "<bruto>" --out <pasta>/capa/work --from 1.0 --to 3.2 --count 12
-& .venv\Scripts\python.exe skills/clipforge-vertical-ad/scripts/cover_frames.py "<bruto>" --out <pasta>/capa/work --pick 2.58
-node skills/clipforge-vertical-ad/covers/cover.js <pasta>/capa/capa.json --guias
+& .venv\Scripts\python.exe verticalad/scripts/recorte/cover_frames.py "<bruto>" --out <pasta>/capa/work --from 1.0 --to 3.2 --count 12
+& .venv\Scripts\python.exe verticalad/scripts/recorte/cover_frames.py "<bruto>" --out <pasta>/capa/work --pick 2.58
+node verticalad/covers/cover.js <pasta>/capa/capa.json --guias
 ```
 O `capa.json` aceita `brand`, `image` (o quadro do `--pick`) ou `base` + `at`, `face` [x, y] nos pixels da imagem, `zoom` (1,5), `offset`, `logo`, `logoH`, `kicker`, `lines` (`*palavra*` vira pílula), `out` e `outAbs`. Exemplo: `artifacts/vertical-ad/pixel-mesmo-problema/capa/capa.json`. Nada é sobrescrito.
 - **Foto do iPhone (HEIC):** `cover_frames.py <foto.HEIC> --out <pasta>` grava o PNG em tamanho cheio (a grade de blocos não aceita filtro no FFmpeg 9.1); o `cover.js` também aceita o HEIC direto em `image`.

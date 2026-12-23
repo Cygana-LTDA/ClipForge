@@ -553,7 +553,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(DeliveredVideo)!);
         File.WriteAllBytes(DeliveredVideo, Enumerable.Range(0, 4096).Select(index => (byte)(index % 251)).ToArray());
 
-        var scripts = Path.Combine(Root, "skills", "clipforge-vertical-ad", "scripts");
+        var scripts = Path.Combine(Root, "verticalad", "scripts", "trilha");
         Directory.CreateDirectory(scripts);
         File.WriteAllText(Path.Combine(scripts, "music.py"), "# replaced by FakeMusicRunner in tests\n");
 

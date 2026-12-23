@@ -21,7 +21,7 @@ Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e 
 4. **Trilha.** A tabela de tempos termina com o comando da trilha, com a duração, a virada (primeiro corte seco depois da capa) e os cortes secos. O `--cuts` escolhe o BPM em que todos os cortes caem na batida, e o `--hit-at` põe um acento no corte do fecho:
 
    ```
-   python skills/clipforge-vertical-ad/scripts/musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
+   python verticalad/scripts/trilha/musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
    ```
 
    Aponte `TRILHA` (ou a variável `CARROSSEL_TRILHA` do exemplo) para o WAV gerado. A faixa entra no catálogo como não aprovada, e o Leon precisa ouvi-la antes da entrega.

@@ -235,7 +235,7 @@ validam antes de gravar e guardam as revisões em `revisoes/`:
 & .venv/Scripts/python.exe -m scene3d.boards --document cena/scene.json --words <work>/words.json `
     --profile N1 --out pranchas
 & .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
-& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/build.py edit.json --work <work>
+& .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
 ```
 
 O `attach` declara a sala como fonte `scene3d` do `edit.json`; o build do
@@ -327,7 +327,7 @@ Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
 & .venv/Scripts/python.exe -m pytest scheduler/tests
-& .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
+& .venv/Scripts/python.exe -m pytest verticalad/tests
 & .venv/Scripts/python.exe -m pytest scene3d
 ```
 
@@ -339,7 +339,7 @@ Python exercitam agrupamento de palavras e geração de SRT sem executar uma
 transcrição real.
 
 A suíte de Anúncios verticais usa FFmpeg, Node.js, as dependências de
-`skills/clipforge-vertical-ad/renderer` e Chrome ou Edge para os testes de
+`verticalad/renderer` e Chrome ou Edge para os testes de
 render. Os casos de regressão de workspaces dependem dos artefatos locais.
 
 ## Dados locais

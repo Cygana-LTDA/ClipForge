@@ -290,7 +290,7 @@ describe('brand caption (text.caption v2)', () => {
   });
 
   test('AD_FREE_AREA is the largest free box of the four destinations of zones.py', () => {
-    const source = readFileSync(join(packageRoot, '..', 'skills', 'clipforge-vertical-ad', 'scripts', 'zones.py'), 'utf8');
+    const source = readFileSync(join(packageRoot, '..', 'verticalad', 'scripts', 'comum', 'zones.py'), 'utf8');
     const table = source.slice(source.indexOf('DESTINATIONS = {'), source.indexOf('DEFAULT_DESTINATIONS'));
     const value = (text: string) => text.split('-').map((part) => ({ W: 1080, H: 1920 })[part.trim()] ?? Number(part)).reduce((a, b) => a - b);
     const zones = [...table.matchAll(/: \(([^)]+)\)/g)].map((match) => match[1].split(',').map(value));

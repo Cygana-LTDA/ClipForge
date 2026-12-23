@@ -33,7 +33,7 @@ export default function VerticalAdPreview({ ad }: { ad: VerticalAdDetail }) {
     {state.status === 'error' && <p className="production-feedback is-error" role="alert">{state.message}</p>}
     {state.status === 'missing' && <div className="production-empty">
       <p>Este workspace ainda não tem prancha de prévia (<code>review/preview.png</code>). Gere amostras de quadros pela Skill:</p>
-      <pre className="va-command">python skills/clipforge-vertical-ad/scripts/preview.py {skillPaths(ad).edit} --work {skillPaths(ad).work} --sample 12</pre>
+      <pre className="va-command">python verticalad/scripts/revisao/preview.py {skillPaths(ad).edit} --work {skillPaths(ad).work} --sample 12</pre>
       <p>Use <code>--frames 12,40,…</code> para escolher quadros específicos.{!skillPaths(ad).known && ' A pasta de trabalho é build/ quando existe build/timing.js; senão, a própria pasta do anúncio.'}</p>
     </div>}
     {state.status === 'ready' && <figure className="va-preview">
