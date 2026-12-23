@@ -1,5 +1,13 @@
 # Changelog
 
+- **0.40.0 (2026-12-23, legendas, cor da marca, cenas e comandos).** Documento existente fica na versão dele, com os mesmos pixels.
+  - `text.caption` v5: `blocks` escolhe onde a legenda quebra, a separação por sentido vale em inglês e o destaque usa a cor da marca, trocável em `keywordColor` (`references/captions.md`).
+  - Versão nova dos templates com legenda (`story.*`, `keyword-pill.scene`, `curiosity.scene`, `tech-stage.scene`, `dev-board.scene`, `flow.handoff`) e de `ui.cta-end-card`, `label.speed-badge`, `text.title-band`, `ui.spec-table` e `ui.reaction-mascot`: o amarelo com preto deixa de ser padrão e continua disponível por prop.
+  - `scene.support-desk` v4: etiqueta maior no HD e `area: ad`. `scene.light-studio` v3: o recado fica dentro da margem conservadora. As cinco salas fechadas estão documentadas (`references/elements-perspective.md`).
+  - A superfície de outra marca é recusada na validação. `scene.reception-room` e `scene.server-room` v2: placa e etiqueta na área segura.
+  - Comandos `sheet` e `compare:hashes`; `render:example` com `--repeat` e `--replace`; `new` com `--help` e três pontos de partida; o golden grava uma folha no `--update` e não pega mais a trava da GPU.
+  - Três avisos no lint: `lint.caption.object_overlap`, `lint.caption.tone_mid_sentence` e `lint.credit.required`. O estouro para o lado aponta o `x`. Regra `no-resting-transform` no lint de determinismo. O erro do render traz a causa.
+
 - **0.39.5 (2026-12-23, o estilo fica com o canal).** Regra de cor da Lotus só no guia do kit dela; energia da trilha, abertura e entrada de template novo são escolhas. `studio.md` diz onde medir fluidez. O motor não muda.
 
 - **0.39.4 (2026-12-22, personagem principal na mesa da Lotus Squad).** Exemplo de `scene.meeting-table` com o principal da Lotus Squad, que aponta a pasta do caso e acompanha os itens. Exemplo: `animation/examples/meeting-table-team-demo.json`.

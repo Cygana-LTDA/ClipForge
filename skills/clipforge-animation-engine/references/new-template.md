@@ -57,6 +57,10 @@ npm run new -- element  label.pulse-tag      # elemento: <grupo>.<nome>
 npm run new -- template weather.scene --dry-run   # só lista o que faria
 ```
 
+`npm run new -- --help` lista as opções. O ponto de partida do elemento vem do grupo: `media` começa com uma imagem do
+projeto; `background`, `character`, `diagram`, `layout`, `map`, `motion`, `scene` e `texture`, com uma forma sem texto; os
+outros, com uma linha de texto. `--skeleton text|media|shape` escolhe outro.
+
 O id é `<grupo>.<nome>`, minúsculas, letras/números/hífen, cada parte começando
 por letra. O scaffold **recusa** id que já existe (qualquer versão, template ou
 elemento), arquivo que já existe e nome de componente repetido; planeja tudo
@@ -264,7 +268,8 @@ e, sempre, confere o **determinismo**: cada quadro é desenhado duas vezes em
 ordens de seek opostas e os dois hashes precisam ser iguais.
 
 ```powershell
-npm run test:golden -- --suite <slug> --update     # grava (primeira vez, ou depois de mudança aprovada)
+npm run test:golden -- --suite <slug> --update     # grava (primeira vez, ou depois de mudança aprovada) e
+                                                   # a folha artifacts/golden/<slug>.png: olhe antes do commit
 npm run test:golden -- --suite <slug>              # confere
 npm run test:golden -- --suite <slug> --out C:\temp\quadros   # também grava os PNGs
 npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros, só para ver
@@ -293,8 +298,9 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
   têm de bater com o passe normal. Corrija o caminho da página ou do runtime;
   nunca regrave para esconder. A página de teste decodifica as imagens antes do
   primeiro seek, como o `ready` do runtime.
-- Rodar a GPU/navegador serializa no lock de render pesado; o golden e o
-  `lint:example` pegam o lock sozinhos.
+- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` pega.
+- Superfície nova num kit já entra na suíte `surfaces-<marca>`: grave-a de novo. Para cobrir a versão nova de um
+  template ou elemento com o exemplo da antiga, use `templateVersion` ou `elementVersion` em `SUITES`.
 
 ## 10. Revisão no Git
 

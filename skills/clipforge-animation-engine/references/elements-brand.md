@@ -44,7 +44,7 @@ palavra-chave (`keyword`), pílula da legenda por fase, textura, brilho e versã
 da camada `texture.brand-ground` que está por cima (`surface`). Sem fundo da marca, vale `dark`.
 
 - `dark` existe em toda marca; pedir uma que o kit não traz
-  falha no quadro com `runtime.render_failed` e a lista das que existem.
+  é recusada na validação (`props.enum.invalid`) com a lista das que existem.
 | Marca | Além de `dark` |
 |---|---|
 | `pixel` | `accent` (mesa vermelha), `mat` (tapete preto), `light` (prancheta branca) |

@@ -29,6 +29,9 @@ Rode tudo dentro de `animation/`.
 | `npm run lint:determinism` | Lint de determinismo sobre `src/`; sai com 1 e lista `arquivo:linha:coluna  regra  mensagem`. |
 | `npm run new -- template\|element <grupo>.<nome>` | Scaffold de um template ou elemento novo: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista). Guia em [`new-template.md`](new-template.md). |
 | `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU e lock pesado; `--software` dispensa os dois; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
+| `npm run sheet -- <doc>.json --out <folha>.jpg` | Quadros do documento lado a lado, antes de renderizar (nove, ou `--frames 0,30,60`). Usa a CPU: sem trava e sem fila. `--clients` desenha a mesma cena com cada cliente de `character.client`; `--keep <pasta>` guarda os quadros inteiros. |
+| `npm run render:example -- <doc>.json --out <v>.mp4` | MP4 de rascunho do exemplo, pela fila da máquina. `--hashes <a>.json` guarda o hash de cada quadro; `--repeat 2` renderiza de novo e lista os quadros que mudaram, com o PSNR (sai com 1); `--replace` guarda o vídeo anterior como `<v>.anterior-1.mp4`. |
+| `npm run compare:hashes -- a.json b.json` | Compara só os quadros de dois arquivos de `--hashes`. Sai com 0 se iguais, 1 se diferentes. |
 | `npm run test:tilted-text` | Lint de texto girado e em perspectiva num Chromium real, por software: cantos, tamanho e contraste. |
 | `npm run test:golden -- --suite <nome>` | Quadros dourados: determinismo em dois sentidos de seek e hashes gravados (`--update` grava, `--out <pasta>` guarda PNGs). Veja [`template-data-sound.md`](template-data-sound.md). |
 
@@ -229,6 +232,7 @@ peça ao usuário.
 | `no-request-animation-frame` | `requestAnimationFrame`, `cancelAnimationFrame`, `requestIdleCallback` |
 | `no-fetch`, `no-network-api` | `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon` |
 | `no-css-transition` | `transition:` (e variantes) em `elements/` e `templates/`, inclusive dentro de strings de CSS |
+| `no-resting-transform` | `transform` calculado que continua escrito depois da entrada: o quadro parado sai diferente conforme a ordem dos quadros. Escreva-o só enquanto a peça se move (`...(dy !== 0 && { transform })`). Os já publicados estão numa lista que só diminui. |
 
 Comentários e conteúdo de strings são ignorados (exceto na regra de CSS). Exceção
 pontual, revisada no Git, na linha anterior ou na mesma linha:

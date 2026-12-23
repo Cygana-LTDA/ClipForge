@@ -80,6 +80,9 @@ Resposta:
 | `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
 | `lint.transition.reading_time` | aviso | Checagem estática: sem os quadros da transição, o texto novo da cena não dá tempo de ler, ou um bloco da legenda passa quase todo durante ela | > 10 palavras por segundo no que sobra; bloco com < 9 quadros | Encurte a transição, alongue a cena ou faça o texto entrar depois dela. |
 | `lint.transition.event_covered` | aviso | Checagem estática: um evento marcado por palavra ou por quadro da cena começa com a cena ainda entrando | — | Encurte a transição, comece a cena antes ou marque o evento numa palavra depois dela. |
+| `lint.caption.object_overlap` | aviso | A legenda sobre o rosto de um personagem ou sobre outro texto, ou um objeto da cena que se move por baixo dela | 20% da menor das duas caixas; 10% da legenda para o que passa | Olhe o quadro. Se atrapalhar, mude o lugar da legenda ou do objeto. |
+| `lint.caption.tone_mid_sentence` | aviso | Duas legendas `pill` seguidas trocam de `tone` no meio da frase | — | Se não for de propósito, passe o corte para o fim da frase. |
+| `lint.credit.required` | aviso | A peça usa `penguin` | — | Copie o texto de `expected` para a descrição. O aviso continua depois disso. |
 | `lint.lottie.text_unmeasured` | aviso | A camada mostra um Lottie com camada de texto, que o lint não consegue medir | — | Confira o texto nos quadros, ou tire-o do arquivo e use um elemento de texto por cima. |
 | `template.dev_board.pen_over_text` | aviso | Checagem estática (sem captura) da Lousa dev: o lápis (`pen: true`) escrevendo ou desenhando toca a área de outro passo com texto já visível; anotações `circle`, `underline` e `scribble` não contam (marcam o texto de propósito) | qualquer quadro da cena | Afaste os passos, mude o quadro do traço ou desligue `pen` (veja [`template-dev-board.md`](template-dev-board.md)). |
 
@@ -126,6 +129,9 @@ Cada elemento marca a caixa do texto com `textMark()`
 - `secondary`: rótulos de apoio (eixo, escala, fonte); sem aviso de área
   conservadora.
 - `decorative`: texto como textura; sem contraste nem área conservadora.
+
+Objeto que a legenda não pode cobrir, ou que se move, leva `objectMark()` (`docs/index.html#animacao-lint`, «Marcas de
+objeto»). A marca não muda pixels.
 
 Ao criar um elemento ou template novo, marque todo texto. Sem marca, as
 issues apontam só as props da cena, e o agente precisa adivinhar o campo.
