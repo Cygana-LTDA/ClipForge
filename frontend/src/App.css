@@ -278,6 +278,11 @@ input[type='range'] { padding: 0; accent-color: var(--accent); }
 .modal form { display: grid; gap: 11px; }
 .modal .local-import-authorization { display: flex; align-items: center; gap: .55rem; }
 .modal .local-import-authorization input { width: auto; }
+.local-source { margin-bottom: 17px; padding-bottom: 14px; border-bottom: 1px solid var(--workspace-line, #303543); }
+.local-source summary { cursor: pointer; font-weight: 650; }
+.local-source form { margin-top: 12px; }
+.local-source p { margin: 0; font-size: 13px; line-height: 1.5; }
+.local-source button { justify-self: start; }
 .close { position: absolute; top: 15px; right: 15px; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: #171717; color: var(--muted); cursor: pointer; }
 .import-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 17px 0; padding: 4px; border-radius: 10px; background: #0b0b0b; }
 .import-tabs button { padding: 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 700; cursor: pointer; }

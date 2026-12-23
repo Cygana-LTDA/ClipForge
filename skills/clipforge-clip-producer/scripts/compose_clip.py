@@ -28,11 +28,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--export", type=Path, metavar="ARQUIVO.mp4", help="Renderiza e salva o MP4 (nunca sobrescreve).")
     parser.add_argument("--api", default="http://127.0.0.1:5187/api")
     args = parser.parse_args(argv)
-    if (args.frames or args.export) and not args.apply:
-        parser.error("--frames e --export leem a versão gravada: use com --apply.")
+    if args.export and not args.apply:
+        parser.error("--export lê a versão gravada: use com --apply.")
     if args.export and args.export.exists():
         parser.error(f"{args.export} já existe. Escolha outro nome.")
     return args
+
+
+def frame_path(folder: Path, name: str, frame: int) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{name}-{frame:05d}.png"
 
 
 def call(url: str, payload: Any | None = None, raw: bool = False, timeout: int = 120) -> Any:
@@ -113,15 +118,18 @@ def main(argv: list[str] | None = None) -> int:
     for warning in result.get("warnings") or []:
         print(f"aviso {where.get(warning.get('segmentId'), 'texto')}: {warning['message']}")
     if not args.apply:
+        for frame in still_frames(result["segments"], args.at) if args.frames else ():
+            path = frame_path(args.frames, "simulado", frame)
+            path.write_bytes(call(f"{api}/montage/preview/frame?frame={frame}", document, raw=True))
+            print(f"quadro {frame}: {path.resolve()}")
         print("Simulação: nada foi gravado. Repita com --apply.")
         return 0
     revision = result["revision"]["id"]
     print(f"versão {result['revision']['number']}: {revision}")
     if args.frames:
-        args.frames.mkdir(parents=True, exist_ok=True)
         for frame in still_frames(result["segments"], args.at):
             address, _ = review(api, revision, mode="frame", startFrame=frame)
-            path = args.frames / f"v{result['revision']['number']}-{frame:05d}.png"
+            path = frame_path(args.frames, f"v{result['revision']['number']}", frame)
             path.write_bytes(call(f"{address}/artifact", raw=True))
             print(f"quadro {frame}: {path.resolve()}")
     if args.export:

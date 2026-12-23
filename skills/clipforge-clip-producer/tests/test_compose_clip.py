@@ -29,6 +29,8 @@ def clip(monkeypatch, tmp_path):
         sent.append((path, body))
         if path == "":
             answer = {"currentRevisionId": "atual"}
+        elif path.startswith("/montage/preview/frame"):
+            return Answer(b"png")
         elif path.startswith("/montage"):
             if not body.get("segments"):
                 problem = {"problems": [{"field": "segments", "message": "Envie de 1 a 50 trechos."}]}
@@ -66,6 +68,14 @@ def test_it_only_simulates_and_repeats_with_the_same_id(clip, capsys):
     assert [path for path, _ in sent] == ["/montage/preview", "/montage/apply", "/montage/preview"]
     first, again, other = [body["requestId"] for _, body in sent]
     assert first == again != other
+
+
+def test_looks_are_compared_on_simulated_frames_without_a_version(clip):
+    run, sent, folder = clip
+    run(DOCUMENT, "--frames", str(folder / "azul"), "--at", "0,1.5")
+    assert [path for path, _ in sent] == ["/montage/preview", "/montage/preview/frame?frame=0", "/montage/preview/frame?frame=45"]
+    assert all(body == sent[0][1] for _, body in sent)
+    assert sorted(path.name for path in (folder / "azul").iterdir()) == ["simulado-00000.png", "simulado-00045.png"]
 
 
 def test_a_refusal_names_the_field_and_a_missing_version_is_never_guessed(clip):

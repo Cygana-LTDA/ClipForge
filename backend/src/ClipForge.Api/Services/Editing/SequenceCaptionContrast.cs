@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
@@ -108,15 +110,15 @@ public sealed partial class SequenceReviewRenderer
         var bare = WithoutCaptions(plan);
         foreach (var look in looks)
         {
-            var behind = new List<string>();
-            foreach (var sample in SequenceCaptionContrast.Spread(look.Samples, each))
-            {
-                var name = $"fundo-{Guid.NewGuid():N}.rgb";
-                await StillAsync(bare, sample.Frame, source, work, name, $"scale={SampleWidth}:{SampleHeight}:flags=area,format=rgb24", ["-f", "rawvideo"], ct);
-                var pixels = await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
-                if (pixels.Length != SampleWidth * SampleHeight * 3) throw new InvalidDataException("O quadro atrás da legenda saiu incompleto.");
-                behind.Add(SequenceCaptionContrast.Behind(pixels, SampleWidth, SampleHeight, sample));
-            }
+            var samples = SequenceCaptionContrast.Spread(look.Samples, each);
+            var name = $"fundo-{Guid.NewGuid():N}.rgb";
+            await StillsAsync(bare, samples.Select(sample => sample.Frame).ToArray(), source, work, name,
+                $"scale={SampleWidth}:{SampleHeight}:flags=area,format=rgb24", ["-f", "rawvideo"], ct);
+            var pixels = await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
+            const int size = SampleWidth * SampleHeight * 3;
+            if (pixels.Length != size * samples.Length) throw new InvalidDataException("Os quadros atrás da legenda saíram incompletos.");
+            var behind = samples.Select((sample, index) =>
+                SequenceCaptionContrast.Behind(pixels.AsSpan(index * size, size), SampleWidth, SampleHeight, sample)).ToArray();
             warnings.AddRange(SequenceCaptionContrast.Warnings(look, behind));
         }
         if (looks.Length < all.Length)
@@ -128,11 +130,16 @@ public sealed partial class SequenceReviewRenderer
     /// <summary>The frames where the captions of one stretch appear, without them, side by side.</summary>
     internal async Task<byte[]> CaptionBackgroundAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, CancellationToken ct)
     {
-        for (var index = 0; index < frames.Count; index++)
-            await StillAsync(WithoutCaptions(plan), frames[index], source, work, $"fundo-{index:00}.png", "scale=540:960", ["-c:v", "png"], ct);
-        await RunAsync(["-framerate", "1", "-i", "fundo-%02d.png", "-vf", $"tile={frames.Count}x1:nb_frames={frames.Count}",
-            "-threads:v", "1", "-frames:v", "1", "-update", "1", "-q:v", "4", "fundo.jpg"], work, ct);
+        await StillsAsync(WithoutCaptions(plan), frames, source, work, "fundo.jpg",
+            $"scale=540:960,tile={frames.Count}x1:nb_frames={frames.Count}", ["-update", "1", "-q:v", "4"], ct);
         return await File.ReadAllBytesAsync(Path.Combine(work, "fundo.jpg"), ct);
+    }
+
+    /// <summary>One finished frame, with captions and titles.</summary>
+    internal async Task<byte[]> FinishedFrameAsync(SequenceRenderPlan plan, long frame, string source, string work, CancellationToken ct)
+    {
+        await StillsAsync(plan, [frame], source, work, "quadro.png", "null", ["-update", "1"], ct);
+        return await File.ReadAllBytesAsync(Path.Combine(work, "quadro.png"), ct);
     }
 
     private static SequenceRenderPlan WithoutCaptions(SequenceRenderPlan plan) => plan with
@@ -140,16 +147,56 @@ public sealed partial class SequenceReviewRenderer
         Document = plan.Document with { Tracks = plan.Document.Tracks.Where(track => track.Kind != "captions").ToArray() }
     };
 
-    private async Task StillAsync(SequenceRenderPlan plan, long frame, string source, string work, string output, string filter,
-        string[] format, CancellationToken ct)
+    private async Task StillsAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, string output,
+        string filter, string[] format, CancellationToken ct)
     {
-        var spec = new SequenceReviewSpec("frame", frame, frame + 1, [frame], null, null, null);
-        var (arguments, graph) = plan.Compile(source, spec, output, true, false, false, true, false,
-            ["-map", "[still]", "-frames:v", "1", "-threads:v", "1", .. format, output]);
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{filter}[still]", ct);
-        await plan.WriteTextAsync(spec, work, ct);
+        var (arguments, graph) = plan.CompileStills(source, frames, filter, ["-frames:v", $"{frames.Count}", "-threads:v", "1", .. format, output]);
+        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
+        await plan.WriteTextAsync(new("frame", frames.Min(), frames.Max() + 1, frames, null, null, null), work, ct);
         await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(1));
     }
+}
+
+internal sealed partial record SequenceRenderPlan
+{
+    /// <summary>Several frames, in the given order, from one FFmpeg call. Each one keeps the graph it would have alone, so the
+    /// pixels are the same; what they share is the reading of the video, which is what takes time.</summary>
+    internal (IReadOnlyList<string> Arguments, string Graph) CompileStills(string source, IReadOnlyList<long> frames, string filter, IReadOnlyList<string> output)
+    {
+        var arguments = new List<string>();
+        var graphs = new List<string>();
+        var opened = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var index = 0; index < frames.Count; index++)
+        {
+            var (own, graph) = Compile(source, new("frame", frames[index], frames[index] + 1, [frames[index]], null, null, null),
+                "", true, false, false, true, false, []);
+            var list = own.ToList();
+            var from = list.IndexOf("-filter_complex_threads") + 2;
+            if (index == 0) arguments.AddRange(list[..from]);
+            var places = new List<int>();
+            for (var end = list.IndexOf("-i", from); end >= 0; from = end + 2, end = list.IndexOf("-i", from))
+            {
+                // The same file opened at the same instant is decoded once, for every layer and frame that reads it.
+                var input = list[from..(end + 2)];
+                var key = string.Join('\n', input);
+                if (opened.TryAdd(key, opened.Count))
+                {
+                    if (input[0] == "-threads") input[1] = "4";
+                    arguments.AddRange(input);
+                }
+                places.Add(opened[key]);
+            }
+            // [0:0] and [1:V:0] name an input and are renumbered; every other label is private to its frame.
+            graphs.Add(Label().Replace(graph, match => match.Groups[1].Success
+                ? $"[{places[int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)]}:{match.Groups[2].Value}]" : $"[q{index}{match.Groups[3].Value}]"));
+        }
+        graphs.Add($"{string.Concat(frames.Select((_, index) => $"[q{index}video]"))}concat=n={frames.Count},{filter}[still]");
+        arguments.AddRange(["-/filter_complex", "sequence.ffgraph", "-map", "[still]", "-fps_mode", "passthrough", .. output]);
+        return (arguments, string.Join(";\n", graphs));
+    }
+
+    [GeneratedRegex(@"\[(?:(\d+):([\w:]+)|(\w+))\]")]
+    private static partial Regex Label();
 }
 
 public sealed partial class SequenceReviewService
@@ -172,7 +219,7 @@ public sealed partial class SequenceReviewService
     }
 
     /// <summary>What is behind the captions of a stretch, for choosing colours over the video itself.</summary>
-    internal async Task<byte[]> CaptionBackgroundAsync(SequenceDocument document, Guid segmentId, CancellationToken ct)
+    internal Task<byte[]> CaptionBackgroundAsync(SequenceDocument document, Guid segmentId, CancellationToken ct)
     {
         var segment = document.Segments.SingleOrDefault(item => item.Id == segmentId) ?? throw new KeyNotFoundException("Trecho não encontrado nesta versão.");
         var cues = document.Tracks.Where(track => track.Kind == "captions").SelectMany(track => track.Items).Where(item => item.SegmentId == segmentId)
@@ -180,11 +227,25 @@ public sealed partial class SequenceReviewService
         var length = segment.EndFrame - segment.StartFrame;
         var frames = SequenceCaptionContrast.Spread(cues.Length != 0 ? cues : [segment.StartFrame + length / 4, segment.StartFrame + length / 2,
             segment.StartFrame + length * 3 / 4], SequenceCaptionContrast.PerSegment).Distinct().ToArray();
-        try { return await OverPictureAsync(document, (plan, source, work, token) => renderer.CaptionBackgroundAsync(plan, frames, source, work, token), ct); }
+        return ImageAsync(document, (plan, source, work, token) => renderer.CaptionBackgroundAsync(plan, frames, source, work, token),
+            "Não foi possível ler os quadros atrás da legenda.", ct);
+    }
+
+    /// <summary>A frame of a clip that was only simulated, so a look can be compared before any version exists.</summary>
+    internal Task<byte[]> FinishedFrameAsync(SequenceDocument document, long frame, CancellationToken ct) =>
+        frame < 0 || frame >= document.DurationFrames
+            ? throw new ArgumentException($"frame: escolha um quadro de 0 a {document.DurationFrames - 1}.")
+            : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFrameAsync(plan, frame, source, work, token),
+                "Não foi possível montar este quadro.", ct);
+
+    private async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
+        string failure, CancellationToken ct)
+    {
+        try { return await OverPictureAsync(document, read, ct); }
         catch (Exception error) when (!ct.IsCancellationRequested && error is IOException or UnauthorizedAccessException or ProcessFailedException or OperationCanceledException)
         {
-            logger.LogWarning(error, "Falha ao ler o fundo da legenda do projeto {ProjectId}.", document.Source.ProjectId);
-            throw new SequenceMediaException("Não foi possível ler os quadros atrás da legenda.");
+            logger.LogWarning(error, "Falha ao ler quadros da montagem do projeto {ProjectId}.", document.Source.ProjectId);
+            throw new SequenceMediaException(failure);
         }
     }
 

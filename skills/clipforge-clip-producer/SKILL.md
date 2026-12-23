@@ -2,7 +2,7 @@
 name: clipforge-clip-producer
 description: Creates and renders vertical clips through the ClipForge local API, as one composed clip (split screen, camera with game, window that follows, captions, titles) or a batch of simple cuts. Use to make, approve, render or restyle clips from given moments; not to choose the moments, import candidate JSON or alter transcripts.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # ClipForge clip producer
@@ -15,10 +15,10 @@ Settle this first, with the user, because the result looks different:
 
 | The user wants | Use |
 |---|---|
-| A finished vertical clip of a stream, game or recording: chosen moments joined, each with its own framing | **One composed clip**: [references/composed-clip.md](references/composed-clip.md) and `scripts/compose_clip.py` |
-| Many cuts at once, each a single interval, with one look for all | **Simple cuts**: the rest of this file and `scripts/produce_clips.py` |
+| A finished vertical clip of a conversation, a talk, a stream or any recording: one interval framed on someone, or several moments joined, each with its own framing | **One composed clip**: [references/composed-clip.md](references/composed-clip.md) and `scripts/compose_clip.py` |
+| Many cuts at once, each a single interval showing the whole picture, with one look for all | **Simple cuts**: the rest of this file and `scripts/produce_clips.py` |
 
-A simple cut shows the whole picture over a blurred background, or fills the screen and loses the sides. It cannot split the screen, enlarge a camera, follow a person or join moments. If the reference the user gave does any of that, it is a composed clip. Neither kind is a default: say which one you understood.
+A simple cut shows the whole picture over a blurred background, or fills the screen and loses the sides. It cannot split the screen, enlarge a camera, frame or follow a person or join moments. If the reference the user gave does any of that, it is a composed clip. Neither kind is a default: say which one you understood.
 
 ## Simple cuts
 
@@ -33,6 +33,8 @@ Caption style, background, numbered badge, on-screen title and progress bar belo
 What each choice accepts is in [references/caption-styles.md](references/caption-styles.md). A cut created without a choice keeps the old look: `karaoke` captions, badge, animated title and bar. Say so before `--apply`, so nobody receives it by surprise.
 
 ## Workflow
+
+Steps 1 and 2 also open a composed clip; the others are for simple cuts.
 
 1. Confirm that `GET http://127.0.0.1:5187/api/health` is healthy. Start the repository with `scripts/start.ps1` only when the user asked to operate the local system and it is not running.
 2. Resolve the intended project from `GET /api/projects`. Use an explicit project ID/name when supplied; if multiple projects are plausible, report them and ask which one.
@@ -94,7 +96,8 @@ The styles above are examples of syntax, not suggestions. Use `--no-subtitles` w
 
 ## Boundaries
 
-- Do not infer moments from raw media. Require reviewed candidates or intervals explicitly supplied by the user.
+- Do not infer moments from raw media. Require reviewed candidates or moments supplied by the user.
+- A loose time («aos 02:10») is a moment, not yet an interval. When the recording allows both, ask whether it is mm:ss or hh:mm. Then propose a start and an end at the edges of the speech around it, with the words that open and close it, and use them once the user accepts.
 - A dry-run is read-only. `--apply` is the mutation boundary.
 - Creation implies automatic rendering because this is ClipForge product behavior; it does not authorize publication, upload, deletion, or external sharing.
 - Never modify transcript JSON, candidate timestamps, ranking fields, source video, or project authorization metadata.

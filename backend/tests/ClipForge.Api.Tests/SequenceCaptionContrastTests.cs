@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 
@@ -40,6 +41,7 @@ public sealed partial class SequenceReviewTests
             }
         }));
         var reviews = Service(factory, paths);
+        var proposal = await sequences.MontageAsync(project, montage, true, default);
         var plain = await sequences.MontageAsync(project, montage, false, default);
         var result = await reviews.WithContrastAsync(plain, default);
         Assert.Null(plain.Warnings);
@@ -58,6 +60,18 @@ public sealed partial class SequenceReviewTests
         var still = Path.Combine(_root, "fundo.jpg");
         await File.WriteAllBytesAsync(still, await reviews.CaptionBackgroundAsync(plain.Document, plain.Document.Segments[0].Id, default));
         Assert.All(await PixelBytesAsync(still, null, "27:48"), value => Assert.True(value > 240));
+
+        // A frame of the simulation is the frame the saved version gives.
+        var simulated = Path.Combine(_root, "simulado.png");
+        await File.WriteAllBytesAsync(simulated, await reviews.FinishedFrameAsync(proposal.Document, 40, default));
+        var saved = await RunAsync(reviews, factory, project, plain.Revision.Id, Request("frame", 40));
+        Assert.Equal(await PixelBytesAsync(await SaveAsync(reviews, project, plain.Revision.Id, saved, "gravado.png"), null, "270:480"),
+            await PixelBytesAsync(simulated, null, "270:480"));
+        await Assert.ThrowsAsync<ArgumentException>(() => reviews.FinishedFrameAsync(plain.Document, plain.Document.DurationFrames, default));
+
+        // Frames that open the source at the same instant read it once.
+        var plan = new SequenceRenderPlan(plain.Document, new Dictionary<Guid, EditDocument>());
+        Assert.Single(plan.CompileStills(source, [5, 20], "null", []).Arguments, "-i");
 
         // A measure that cannot be made is said, and the clip that was saved is still the answer.
         File.Delete(source);

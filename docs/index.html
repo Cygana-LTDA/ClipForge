@@ -484,7 +484,7 @@
         <li><strong>Liberar.</strong> Só com confirmação explícita do que vai acontecer e do tamanho mostrado. A API confere de novo o SHA-256 dos trechos, se algum corte ficou de fora e se há trabalho em andamento. Depois troca o vídeo do projeto numa transação e apaga o original.</li>
       </ol>
       <p>O original só é apagado quando é cópia do próprio ClipForge (upload, ou download que ele criou) e nenhum outro projeto usa o mesmo arquivo. Arquivo do usuário fica sempre onde está. Se a API parar entre a troca e a remoção, os dois arquivos existem e repetir a liberação termina o serviço.</p>
-      <p>Depois da liberação, cortes, revisões e exportações leem os trechos com os mesmos segundos e a mesma identidade do original (SHA-256 e assinatura), e dão os mesmos quadros e o mesmo som. Pedir um instante que não foi guardado dá erro com o intervalo que falta. Transcrever de novo exige o áudio inteiro: só funciona se o cache de áudio daquela fonte ainda existir. As transcrições prontas continuam valendo.</p>
+      <p>Depois da liberação, cortes, revisões e exportações leem os trechos com os mesmos segundos e a mesma identidade do original (SHA-256 e assinatura), e dão os mesmos quadros e o mesmo som. Pedir um instante que não foi guardado dá erro com o intervalo que falta. Transcrever de novo exige o áudio inteiro: só funciona se o cache de áudio daquela fonte ainda existir. As transcrições prontas continuam valendo. Uma versão da sequência nunca exportada só renderiza se usar apenas esses trechos. A tela avisa as duas coisas antes da confirmação.</p>
       <a class="back-top" href="#top">↑ Voltar ao topo</a>
     </section>
 
@@ -1853,7 +1853,8 @@ window.__clipforge = {
       <p>O objeto <code>words</code> exige <code>transcriptRevisionId</code>, <code>contentHash</code>, <code>startWordIndex</code> e <code>endWordIndex</code>. Ambos os índices são inclusivos. O servidor usa o início da primeira palavra e o fim da última na revisão fixada. Um segmento que já vincula transcrição exige a mesma revisão. Campos desconhecidos, chaves duplicadas e tempos de fonte enviados junto com os índices são inválidos.</p>
       <p>Um lote tem de uma a 50 operações e cada etapa precisa produzir uma montagem válida. Uma operação inválida retorna 400 com <code>operationIndex</code> de base zero e nenhum efeito persistido. A revisão esperada atrasada e o UUID usado com outro conteúdo retornam 409. Repetir a aplicação com o mesmo UUID e conteúdo devolve o resultado original sem selecionar novamente a revisão. Preview e apply leem as referências imutáveis. As únicas gravações da aplicação são no SQLite.</p>
       <h4 id="api-montagem-clipe">Montagem do clipe inteiro</h4>
-      <p>Envie <a href="#montagem-clipe"><code>clipforge.clip-montage</code></a> v1 a <code>POST /api/projects/{id}/sequence/montage/preview</code>, confira, e mande o mesmo corpo a <code>/montage/apply</code>. <code>expectedCurrentRevisionId</code> é obrigatório: a versão atual, ou <code>null</code> quando o projeto ainda não tem sequência. A montagem substitui o conteúdo da sequência, e a versão anterior continua no histórico. Os valores abaixo são só um exemplo.</p>
+      <p>Envie <a href="#montagem-clipe"><code>clipforge.clip-montage</code></a> v1 a <code>POST /api/projects/{id}/sequence/montage/preview</code>, confira, e mande o mesmo corpo a <code>/montage/apply</code>. <code>expectedCurrentRevisionId</code> é obrigatório: a versão atual, ou <code>null</code> quando o projeto ainda não tem sequência. A montagem substitui o conteúdo da sequência, e a versão anterior continua no histórico. Para ver um quadro pronto da proposta, mande o mesmo corpo a <code>/montage/preview/frame?frame=N</code>: devolve um PNG com legenda e títulos e não grava nada.</p>
+      <p>Os dois exemplos são de vídeos opostos, uma live com jogo e uma conversa, para mostrar os campos. Nenhum valor deles é recomendação.</p>
       <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>{
   "contract": "clipforge.clip-montage",
   "version": 1,
@@ -1865,19 +1866,29 @@ window.__clipforge = {
     { "label": "Abertura", "startSeconds": 95.2, "endSeconds": 98.4,
       "layout": { "kind": "full-screen", "view": { "size": 0.8, "points": [
         { "seconds": 95.2, "x": 0.42, "y": 0.5 }, { "seconds": 97, "x": 0.6, "y": 0.5, "curve": "ease-in-out" } ] } } },
-    { "words": { "start": 210, "end": 233, "tailSeconds": 0.2 },
-      "layout": { "kind": "split", "dividerY": 960, "gap": 8,
-        "top": { "size": 0.6, "points": [ { "x": 0.3, "y": 0.4 } ] },
-        "bottom": { "size": 0.6, "points": [ { "x": 0.7, "y": 0.5 } ] } } },
     { "startSeconds": 130, "endSeconds": 134,
       "layout": { "kind": "camera-game", "cameraHeight": 860,
         "camera": { "x": 0, "y": 0.43, "width": 0.2, "height": 0.22 }, "faceX": 0.1,
         "game": { "size": 0.8, "points": [ { "x": 0.6, "y": 0.5 } ] } } }
   ],
-  "captions": { "maxWords": 3, "style": { "size": 84, "y": 1300 }, "highlight": { "color": "#FF8A5C", "scale": 1.1 },
-    "replace": [ { "word": 212, "text": "Speed" } ] },
-  "titles": [ { "text": "ELE ACHOU", "startSeconds": 0, "endSeconds": 2.5, "style": { "size": 96, "y": 300 } } ],
-  "volume": { "loudness": { "targetLufs": -14, "toleranceLufs": 1, "maxTruePeakDbtp": -1.5, "limiter": true } }
+  "captions": { "maxWords": 2, "style": { "font": "sans", "weight": "heavy", "size": 92, "color": "#RRGGBB", "outline": 6, "shadow": 0, "x": 482, "y": 1180 },
+    "highlight": { "color": "#RRGGBB", "scale": 1.12 }, "replace": [ { "word": 212, "text": "Speed" } ] },
+  "titles": [ { "text": "Fase 3, sem vida", "startSeconds": 0.5, "endSeconds": 2, "style": { "size": 72, "x": 482, "y": 330 } } ]
+}</code></pre></div>
+      <div class="code-wrap"><button class="copy" type="button">Copiar</button><pre><code>{
+  "contract": "clipforge.clip-montage",
+  "version": 1,
+  "expectedCurrentRevisionId": "UUID da versão atual",
+  "name": "Conversa",
+  "transcript": { "revisionId": "UUID da transcrição", "contentHash": "SHA-256 da transcrição" },
+  "segments": [
+    { "words": { "start": 210, "end": 298, "tailSeconds": 0.6 }, "volume": { "fadeOutFrames": 20 },
+      "layout": { "kind": "split", "dividerY": 960, "gap": 8,
+        "top": { "size": 0.6, "points": [ { "x": 0.3, "y": 0.4 } ] },
+        "bottom": { "size": 0.6, "points": [ { "x": 0.7, "y": 0.5 } ] } } }
+  ],
+  "captions": { "maxWords": 7, "style": { "font": "serif", "bold": false, "size": 54, "color": "#RRGGBB", "outline": 0, "shadow": 2, "x": 482, "y": 1440 } },
+  "volume": { "loudness": { "targetLufs": "alvo do destino", "toleranceLufs": 1, "maxTruePeakDbtp": -1.5, "limiter": true } }
 }</code></pre></div>
       <p><code>GET /api/projects/{id}/sequence/revisions/{revisionId}/segments/{segmentId}/caption-background</code> devolve um JPEG com até 3 quadros do trecho, lado a lado e sem a legenda. Use-o para <a href="#legenda-contraste">escolher as cores</a> sobre o próprio vídeo.</p>
       <div class="table-wrap"><table><thead><tr><th>Campo</th><th>Regra</th></tr></thead><tbody>
@@ -1888,6 +1899,7 @@ window.__clipforge = {
         <tr><td><code>dividerY</code>, <code>cameraHeight</code>, <code>gap</code></td><td>Pixels do vídeo de 1920. A altura é par. <code>gap</code>, múltiplo de 4 até 40, é a faixa preta entre as partes, centrada na divisa. Ausente é zero.</td></tr>
         <tr><td><code>camera</code>, <code>faceX</code></td><td>Retângulo da câmera em fração da imagem. A janela é a maior que cabe nele, centrada em <code>faceX</code> ou, sem ele, no meio.</td></tr>
         <tr><td><code>captions</code></td><td><code>maxWords</code> é obrigatório. <code>style</code> e <code>highlight</code> usam os campos de <code>finish-text</code>. Em cada trecho, <code>captions</code> aceita <code>enabled: false</code>, <code>maxWords</code>, <code>style</code>, <code>highlight</code> e <code>position</code>.</td></tr>
+        <tr><td><code>style</code></td><td>De legenda e de título: <code>font</code> (<code>sans</code>, <code>serif</code>, <code>mono</code>), <code>weight</code>, <code>size</code> (24 a 140), <code>bold</code>, <code>color</code>, <code>align</code>, <code>outline</code> e <code>shadow</code> (0 a 12), <code>box</code>, <code>tracking</code> (−4 a 16), <code>x</code> e <code>y</code>. O campo que falta recebe <code>sans</code>, 64, negrito, <code>#FFFFFF</code>, centro, contorno 4, sombra 1, sem fundo, espaçamento 0, <code>x</code> 540 e <code>y</code> 1500, também no título. Legenda sem <code>style</code> sai em maiúsculas brancas, Arial 68, contorno 5 e <code>y</code> 1500.</td></tr>
         <tr><td><code>titles</code></td><td>Segundos do clipe pronto. <code>style</code> é obrigatório. <code>lineColors</code>, <code>fadeInFrames</code> e <code>fadeOutFrames</code> são opcionais.</td></tr>
         <tr><td><code>volume</code></td><td>No trecho: <code>gainDb</code>, <code>muted</code>, <code>fadeInFrames</code>, <code>fadeOutFrames</code>. No clipe: <code>gainDb</code> e <code>loudness</code>.</td></tr>
       </tbody></table></div>

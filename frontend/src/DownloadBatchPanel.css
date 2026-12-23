@@ -101,23 +101,3 @@
   color: var(--danger, #ff8e97);
   overflow-wrap: anywhere;
 }
-
-.local-source {
-  border-top: 1px solid var(--workspace-line, #303543);
-  padding-top: .85rem;
-}
-
-.local-source summary {
-  cursor: pointer;
-  font-weight: 650;
-}
-
-.local-source form {
-  display: grid;
-  gap: .75rem;
-  margin-top: .75rem;
-}
-
-.local-source button {
-  justify-self: start;
-}

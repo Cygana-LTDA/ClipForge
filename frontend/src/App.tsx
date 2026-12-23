@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import DownloadBatchPanel from './DownloadBatchPanel'
+import LocalSourceForm from './LocalSourceForm'
 import ProjectLibrary from './ProjectLibrary'
 import { projectPath, workspacePaths } from './navigation'
 import { API, formatTime, request } from './projectMedia'
@@ -131,6 +132,7 @@ function App({ view }: { view: AppView }) {
       <div className="import-tabs"><button type="button" disabled={busy} className={importMode === 'links' ? 'active' : ''} aria-pressed={importMode === 'links'} onClick={() => setImportMode('links')}>Links de vídeo</button><button type="button" disabled={busy} className={importMode === 'file' ? 'active' : ''} aria-pressed={importMode === 'file'} onClick={() => setImportMode('file')}>Arquivo local</button></div>
       {error && <p className="import-error" role="alert">{error}</p>}
 
+      <div hidden={importMode !== 'file'}><LocalSourceForm onVideoAvailable={loadProjects} /></div>
       {importMode === 'file' ? <><p>MP4, MOV ou MKV. O arquivo será copiado para o armazenamento local do ClipForge.</p>
         <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><label className="local-import-authorization"><input type="checkbox" name="authorizationConfirmed" value="true" required />Tenho autorização para usar este vídeo</label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
       </> : null}

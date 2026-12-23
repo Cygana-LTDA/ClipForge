@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BatchLink, BatchSummary, DownloadBatch, DownloadFormat } from './downloadBatchApi'
 import { audioDownloadHref, beginBatch, cancelDownloadJob, downloadAuthorizationTypes, listBatches, maxBatchLinks, readBatch, retryLink, videoQualities } from './downloadBatchApi'
-import LocalSourceForm from './LocalSourceForm'
 import { projectPath } from './navigation'
 import { formatTime } from './projectMedia'
 import { intervalProblem, readClock } from './sourceTime'
@@ -237,6 +236,5 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
         </li>)}
       </ul>}
     </section>}
-    <LocalSourceForm onVideoAvailable={onVideoAvailable} />
   </section>
 }

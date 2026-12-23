@@ -1,4 +1,4 @@
-# One composed clip from a stream or a long recording
+# One composed clip
 
 One JSON document, `clipforge.clip-montage` v1, describes the whole vertical clip in seconds of the original. The API checks it, writes one version of the project's sequence or nothing, and renders it. There is no script to write.
 
@@ -6,9 +6,13 @@ Contents: [Style first](#style-first) · [1. Source](#1-source) · [2. Speech](#
 
 ## Style first
 
-Opening, order, rhythm, length, framing, captions, titles, volume and ending come from the channel file or are built with the user in the [shared step](../../../canais/README.md). The small test here is **one segment of the clip**, exported. The program has no default for any of them: a field you leave out means what the documentation says, and nothing else. If the user did not choose something that changes the result, ask; do not fill it in quietly.
+Opening, order, rhythm, length, framing, captions, titles, volume and ending come from the channel file or are built with the user in the [shared step](../../../canais/README.md). The small test here is **one segment of the clip**, or about 5 s of it when it has a single one. If the user did not choose something that changes the result, ask; do not fill it in quietly.
+
+The program does fill in what a caption or title leaves out: font, size, outline, shadow and position. Those values are the program's, not the user's: write each field yourself. They are listed in the `style` row of [`#api-montagem-clipe`](../../../docs/index.html#api-montagem-clipe).
 
 ## 1. Source
+
+Check the API and settle the project first: steps 1 and 2 of the [Workflow](../SKILL.md#workflow).
 
 | Situation | Route |
 |---|---|
@@ -22,6 +26,8 @@ Rules and fields: [`#fonte-local`](../../../docs/index.html#fonte-local), [`#fon
 
 Captions and cuts tied to speech need the project's transcript: `POST /api/projects/{id}/transcribe`, then follow the job. The words, with their global indexes and seconds, come from `GET /api/projects/{id}/analysis-package`, which also brings the `revisionId` and `contentHash` the document asks for. Never write a word time by hand. A clip without captions and cut only by seconds needs no transcript.
 
+The transcription always covers the whole file: a three-hour recording is transcribed entirely to caption half a minute, and holds the machine queue meanwhile. Say so before starting. From a link, download only the interval (section 1). A file on this computer has no such option: use it whole, or ask the user for a shorter copy.
+
 Listen for what the transcript misses: music, shouting and two people at once. A wrong word is corrected in the document (`captions.replace`), which keeps its time.
 
 ## 3. Look
@@ -33,15 +39,17 @@ See the original before deciding a window: `GET /api/projects/{id}/source-frame?
 | none, or `fit` | The whole picture, on a blurred or black background | The picture gets small on a phone |
 | `full-screen` | One window that fills the screen and may travel | Loses the sides |
 | `split` | Two places of the same moment, one above the other | Each gets half the height |
-| `camera-game` | The streamer's camera above, the game below | Needs the exact rectangle of the camera |
+| `camera-game` | A small camera from the corner above, the rest of the screen below | Needs the exact rectangle of the camera |
 
 Any of them may be the right one, and one clip may mix them. What the footage needs and the user chose decides, not this table. Leaving `layout` out is a choice too: it gives the blurred background.
+
+Two people in one wide picture can share the screen (`split`), or take turns in `full-screen`, one segment for each turn of speech. The transcript does not say who is speaking: look at the frames and listen.
 
 To follow a person, use several points in the window, on the seconds where they move; between points the window travels. On the screen, **Edição → Compor e tratar imagem → Enquadramento que se move na fonte** lets a person drag the window over the video, and **Reenquadramento assistido** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
 
 ## 4. Document
 
-Fields, limits and a full example: [`#api-montagem-clipe`](../../../docs/index.html#api-montagem-clipe). Rules of each layout: [`#montagem-clipe`](../../../docs/index.html#montagem-clipe). The shape:
+Fields, limits and two very different examples: [`#api-montagem-clipe`](../../../docs/index.html#api-montagem-clipe). Rules of each layout: [`#montagem-clipe`](../../../docs/index.html#montagem-clipe). The shape:
 
 ```json
 {
@@ -52,20 +60,24 @@ Fields, limits and a full example: [`#api-montagem-clipe`](../../../docs/index.h
 }
 ```
 
-`captions`, `titles` and `volume` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). Text stays inside the safe area of the destination.
+`captions`, `titles` and `volume` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). Text stays inside the safe area of the destination. Without one in the channel file, the program measures from (64, 220) to (900, 1520) of the 1080 × 1920 picture, so centred text sits at `x` 482, not 540, and `y` is the bottom of the caption.
 
-**Colours are chosen for each video, looking at the frame.** No colour is the house default, and neither is the one of the last clip. Take the frames where the captions will sit, propose two or three sets that differ from each other and show them on those frames (`--frames`), not on a flat background: for example dark letters in a pale blue box, white letters in a deep green one, or no box and a coral word. The user picks. The API warns when a word fades into its box or the caption into the picture ([`#legenda-contraste`](../../../docs/index.html#legenda-contraste)); it never changes a colour.
+**Colours are chosen for each video, looking at the frame.** No colour is the house default, and neither is the one of the last clip. Take the frames where the captions will sit and propose two or three sets that differ in more than hue. Each one must stand out from that frame and belong with the channel's brand; say why it does. Show them on the frames themselves, one folder each, with `--frames` and without `--apply`: no version is saved. The user picks. The API warns when a word fades into its box or the caption into the picture ([`#legenda-contraste`](../../../docs/index.html#legenda-contraste)); it never changes a colour.
 
- Save the document in the project's own work folder, outside Git.
+**Sound.** Ask which loudness the destination wants, and whether to touch it at all: without `volume` the recording keeps its own level, and the number in an example is not advice. The document has no music, and neither does the sequence. When the user wants it, say so before the look is approved: it goes over the exported MP4, outside ClipForge. The ending is only the last segment and its fade.
+
+Save the document outside Git, in the channel's work folder or in `artifacts/`.
 
 ## 5. Simulate, save, look
 
 ```powershell
-& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/compose_clip.py clipe.json --project-id "<project-id>"
+& .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/compose_clip.py clipe.json --project-id "<project-id>" --frames quadros
 & .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/compose_clip.py clipe.json --project-id "<project-id>" --apply --frames quadros
 ```
 
-The first line writes nothing and lists the segments and the warnings. An error names the field and what to do; fix them all at once. The second one saves the version and three finished frames of every segment; `--at 0,1.5,8` picks other moments. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+
+To test one segment in motion, write a second document with only that segment and export it (section 6). It becomes a version too, and the whole clip then replaces it.
 
 ## 6. Export and check
 

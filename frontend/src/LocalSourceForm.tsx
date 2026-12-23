@@ -49,9 +49,9 @@ export default function LocalSourceForm({ onVideoAvailable }: { onVideoAvailable
       <label>Tipo de autorização
         <select name="authorizationType" disabled={saving}>{downloadAuthorizationTypes.map(type => <option key={type}>{type}</option>)}</select>
       </label>
-      <label className="download-batch-authorization"><input name="authorized" type="checkbox" required disabled={saving} />Autorização confirmada</label>
+      <label className="local-import-authorization"><input name="authorized" type="checkbox" required disabled={saving} />Autorização confirmada</label>
       <button type="submit" className="primary" disabled={saving}>{saving ? 'Lendo o arquivo…' : 'Criar projeto'}</button>
-      {error && <p role="alert" className="download-batch-error">{error}</p>}
+      {error && <p role="alert" className="import-error">{error}</p>}
     </form>
     {created && <p role="status">Projeto «{created.name}» criado. <a href={projectPath(created.id)}>Abrir na edição</a></p>}
   </details>

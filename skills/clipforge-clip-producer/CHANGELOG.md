@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.4.0 (2026-12-23, looks before a version).** Two readers without context tried the composed clip with opposite requests. `--frames` now works on a simulation, so colours are compared before anything is saved. The text says what the program fills in by itself, how to turn a loose time into an interval, what a long transcription costs, and that loudness is asked and music stays outside. The colours used as examples gave way to the criterion.
+
 - **1.3.0 (2026-12-23, one composed clip).** The Skill now starts by separating a composed clip from a batch of simple cuts, which always ended in the blurred background. `references/composed-clip.md` and `scripts/compose_clip.py` make a whole clip from one `clipforge.clip-montage` document. Caption colours are chosen for each video over its own frames, and the contrast warning is explained.
 
 - **1.2.0 (2026-12-23, appearance in the helper).** `--background`, `--number`, `--title` and `--progress` reach the API for intervals and candidates. Nothing is sent for what was not chosen, so old batches keep their request id.

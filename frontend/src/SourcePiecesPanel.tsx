@@ -110,7 +110,10 @@ export default function SourcePiecesPanel({ projectId }: { projectId: string }) 
         <p>Trechos guardados: {kept.ranges?.map(span).join('; ')} · {formatBytes(kept.bytes ?? 0)}</p>
         {offer.notReadyBecause ? <p role="status">{offer.notReadyBecause}</p> : <>
           <p>{offer.keepsOriginalBecause ?? `Liberar apaga o original e devolve ${formatBytes(offer.freesBytes)}. Isso não tem volta: fora dos trechos, o vídeo deixa de existir neste projeto.`}</p>
-          <p>Versões antigas da sequência que nunca foram exportadas só continuam se estiverem dentro desses trechos.</p>
+          <ul>
+            <li>Versões da sequência que nunca foram exportadas podem não renderizar mais: só continuam as que usam apenas esses trechos.</li>
+            <li>Transcrever este vídeo de novo pode não ser mais possível. A transcrição que já existe continua valendo.</li>
+          </ul>
           <label className="source-release-confirm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />
             {offer.deletesOriginal ? `Entendi: apagar «${state.fileName}» (${formatBytes(offer.sourceBytes)})` : 'Entendi: o projeto passa a usar só os trechos'}</label>
           <button type="button" className={offer.deletesOriginal ? 'danger-button' : 'secondary'} disabled={!confirmed || busy} onClick={() => void release(kept.id, offer)}>
