@@ -183,6 +183,10 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 82. **Andar do personagem.** Ver `s46-andar-celular.mp4`, na mesma pasta: o passo está bom? Vale nas cinco salas. (MOT S46)
 84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
     serve? São opções: nenhum vídeo antigo os usa. (MOT S57)
+87. **Um quadro de conferência repetido.** Na bancada da Lotus, o quadro 240 mostra o mesmo gesto e a mesma legenda do 254. Tirar
+    poupa poucos segundos e perde uma conferência daquele instante. Tira ou fica? Até a resposta, fica. (MOT S52)
+88. **Poses parecidas do personagem da Lotus.** Neutro, concentrado e ouvindo têm quase a mesma silhueta; só o rosto muda. Folha em
+    `artifacts/melhorias-ondas/motor-2/s27-poses-lotus.jpg`. Manter, ou dar um gesto próprio a cada um?
 83. **Voz padrão do programa em português.** Hoje é a clonada do usuário, quando ninguém escolhe. Passar para nenhuma, com a pessoa
     escolhendo sempre? Indicação: sim. (VOZ S13)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
@@ -264,7 +268,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Ver e comparar o resultado
 
-18. Não há folha de poses pronta para um personagem do motor. (MOT S27)
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
     agente contornou do seu jeito. (MOT S53)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
@@ -284,19 +287,13 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
-26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
 29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
 
 ### Cenas com personagem
 
-40. Mão, legenda e objetos disputam o mesmo lugar, e a posição do personagem ainda sai por tentativa. (MOT S52)
 41. Mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam. (MOT S52)
-42. Não há comando que diga em que quadro começa cada frase, estado e gesto de um personagem. Para escolher os quadros a
-    olhar, foi preciso um script à parte. (MOT S52)
 
 ### Anúncio com personagem
 
-35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
-    pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
 39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
