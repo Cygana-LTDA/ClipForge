@@ -44,7 +44,7 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 | # | O que falta | O que fazer | Pronto quando | Arquivos |
 |---|---|---|---|---|
-| S37 | Partes da live longa e das telas novas que só um uso de verdade confirma: baixar um intervalo com o yt-dlp, arrastar a janela com o dedo num celular e o motivo da espera nas telas da sequência. | Conferir na primeira live autorizada: pedir de 60 a 90 s e ver o começo do arquivo. | `YoutubeDownloadService.cs`, `frontend/src/` |
+| S37 | Partes da live longa e das telas novas que só um uso de verdade confirma: baixar um intervalo com o yt-dlp, arrastar a janela com o dedo num celular e o motivo da espera nas telas da sequência. | Conferir na primeira live autorizada: pedir de 60 a 90 s e ver o começo do arquivo. | O arquivo começa no segundo pedido e a janela segue o dedo. | `YoutubeDownloadService.cs`, `frontend/src/` |
 
 ### A conferir com trabalho real
 
