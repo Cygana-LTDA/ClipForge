@@ -48,15 +48,12 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 | # | O que falta | O que fazer | Pronto quando | Arquivos |
 |---|---|---|---|---|
-| S17 | O recorte (`FinishCrop`) é fixo. Mover com `x` em tela cheia mostra faixa preta, então live de rua não funciona. | Enquadramento definido na fonte: centro, tamanho e pontos no tempo, preso às bordas, antes da ampliação. Mover só a posição de um recorte de tamanho fixo, porque mudar a dimensão no meio quebra o `overlay`. Aceitar ao menos 32 pontos (hoje 12). | O trecho 203,6–211,0 s de `montagem-nabo.json` sai sem coluna preta ou desfocada e com nitidez igual à da referência; dividir ou aparar mantém o movimento no lugar. | `SequenceFinishing.cs`, `SequenceFinishFilters.cs`, `SequenceFinishFields.tsx`, `#acabamento-sequencia` |
 | S18 | A Edição não destaca a palavra falada, e trocar uma palavra no corte perde o tempo de todas. Fonte desconhecida vira Arial sem aviso. | Legenda com palavras e tempos próprios; texto exibido separado do transcrito; estilo «só a palavra atual» com cor e escala; máximo de palavras por bloco; posição por trecho; uma fonte pesada; aviso de fonte que não existe. O tempo continua vindo da transcrição. | No máximo uma palavra em destaque por quadro; trocar o texto exibido mantém o tempo; a medição de legibilidade continua valendo. | `SequenceDocument.cs`, `SequenceAss.cs`, `CaptionStyles.cs`, `SequenceFonts.cs`, `TranscriptService.cs` |
 | S19 | Montar um clipe pede mais de 80 operações com ids e quadros à mão, e o lote aceita 50. | Um documento de montagem (fonte, trechos em segundos, layout por trecho, legendas, título, volume), compilado para uma revisão da sequência atual. Layouts: `cheio`, `dividido` e `camera-jogo`. Sem segundo renderizador: o `SequenceRenderPlan` continua único. É contrato novo. | Uma chamada de prévia e uma de aplicação montam o equivalente a `montagem-nabo.json`; o erro aponta trecho e campo; repetir o pedido não duplica nada. | sobre `SequenceAssembler`, rota própria, `#contratos` |
-| S20 | O título dura o trecho inteiro e tem uma cor. | Início e fim em quadros da sequência, cor por linha, saída suave, atravessando cortes. | Título de 3 s sobre dois trechos, sem dividir o vídeo nem repetir o texto. | `SequenceFinishing.cs` ou faixa própria em `SequenceAssembly.cs` |
-| S21 | O corte simples sai sempre com fundo desfocado, número, caixa de título e barra de progresso. | Escolher entre fundo desfocado e tela inteira, e poder desligar cada enfeite. O padrão dos projetos atuais não muda. | Um corte em tela inteira sai sem faixa e sem enfeite. | `MediaService.cs`, `TranscriptService.cs`, `CreateClipRequest`, Skill `clipforge-clip-producer` |
 | S22 | O envio copia a fonte inteira para o projeto, não dá para baixar só um intervalo e a única limpeza é apagar o projeto. | Usar arquivo local sem copiar; baixar só um intervalo; «guardar trechos e liberar a fonte», com margem, conferência, confirmação e o tamanho liberado. A sequência é presa ao SHA-256 do original: gravar a correspondência de tempo, não só trocar o caminho. | Uma live de 3 h vira trechos curtos, e os clipes já feitos exportam de novo a partir deles. | `Program.cs`, `JobQueue.cs`, `SequenceService.cs`, `ProjectDeletionService.cs`, `#dados` |
 | S23 | O reenquadramento assistido propõe uma posição parada e não enche a tela. | Propor pontos no tempo, sempre com a tela cheia. Depende da S17. | Num giro rápido, marca o trecho para revisão em vez de perder a pessoa em silêncio. | `SequenceReframing.cs` |
-| S24 | O alvo de volume padrão é −16 LUFS, e o ganho para no teto de pico sem deixar claro. | Perfil de −14 LUFS para clipes, aviso quando o teto impedir e, talvez, um limitador opcional. | O MP4 fica a até 1 LU do alvo ou diz por que não ficou. | `SequenceAudioLevel.cs`, `appsettings.json` |
 | S25 | Não há Skill para clipe de live: `clipforge-clip-producer` e `clipforge-end-to-end` levam ao corte com faixa desfocada. | Skill curta que usa o documento único, com o enquadramento e o estilo vindos do pedido. Depende das S17 a S20. | Um agente faz um clipe como os de referência sem script próprio. | `skills/`, `AGENTS.md` |
+| S30 | Os pontos do recorte que se move são uma lista de números, muito longa com 30 pontos. | Arrastar a janela sobre o vídeo. | A pessoa ajusta um ponto sem digitar número. | `frontend/src/SequenceFramingFields.tsx` |
 
 ### A conferir com trabalho real
 
@@ -71,6 +68,9 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 - O painel «Tempo de edição» na timeline narrativa e na primeira edição de um corte promovido.
 - Espera do 429 com resposta real dos provedores.
 - `captions.joinShort` num vídeo real; aviso de sapato perdido numa gravação em que isso aconteça.
+- Limitador do volume de clipes com fala real: só foi medido com som sintético. Com muito pico, para perto de −15 LUFS.
+- Reenquadramento assistido num vídeo com rosto, depois do conserto do detector publicado.
+- A escolha de aparência na tela de candidatos e o aviso de pico na tela de volume: só tipos e lint foram conferidos.
 
 ## O que fica de fora
 

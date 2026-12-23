@@ -126,15 +126,11 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 Pedido do repositório Content Creation em 22/12, com sete clipes de referência feitos fora do ClipForge. Detalhes e critérios
 no plano, em «Clipes verticais de live». Em ordem de prioridade:
 
-1. Recorte que se move dentro da imagem original e segue a pessoa. (PRO S17)
 2. Legenda com só a palavra falada em destaque, e troca de palavra sem perder o tempo. (PRO S18)
 3. Um documento único de montagem, com tela cheia, tela dividida e câmera com jogo. (PRO S19)
-4. Título com começo e fim próprios, atravessando cortes. (PRO S20)
-5. Corte simples em tela inteira, sem número, caixa e barra. (PRO S21)
 6. Live longa: usar sem copiar, baixar só um intervalo e guardar só os trechos. (PRO S22)
 7. Reenquadramento assistido que acompanha a pessoa. (PRO S23)
-8. Volume de −14 LUFS para clipes, com aviso quando não der. (PRO S24)
-9. Skill curta de clipe de live, depois dos itens 1 a 4. (PRO S25)
+9. Skill curta de clipe de live, depois das S18 e S19. (PRO S25)
 
 ## Motor de animação
 
@@ -240,10 +236,10 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 ### Fila e testes
 
 1. Trabalho grande no começo da fila ainda segura os pequenos atrás dele. (SKI S1)
-2. Lint e quadros dourados do motor, que não usam a placa de vídeo, esperam na fila dela. (MOT S25)
+2. Os quadros dourados do motor não usam mais a placa de vídeo, mas o `run_tests.py` ainda os põe na fila dela, junto com as
+   transições. Separar as duas suítes.
 4. Um trabalho travado não é encerrado, e só quem pede o `--status` vê o atraso. (SKI S5)
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
-8. O teste de integração do render, rodado sem o `run_tests.py`, grava na pasta do projeto principal. (MOT S30)
 44. Com o programa aberto, compilar a API fica preso; e compilar em outra pasta quebra os testes. (SKI S14)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
@@ -260,19 +256,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Ver e comparar o resultado
 
-14. Não há comando para ver quadros soltos antes do render, nem para juntar imagens numa folha. (MOT S34, SKI S19)
-15. Comparar dois renders do mesmo vídeo pede um script à parte. (MOT S21)
-16. O comando que grava o vídeo de exemplo não regrava por cima. (MOT S33)
-17. O lint do exemplo usa uma compilação velha sem avisar. (MOT S22)
 18. Não há folha de poses pronta para um personagem do motor. (MOT S27)
-19. O teste de quadros dourados já falha quando a cena dá erro, mas ainda passa com um desenho errado, se a primeira
-    gravação saiu errada: a cabeça de um personagem sumia e só apareceu a olho. Pedir a folha vista antes de gravar os
-    quadros de um elemento novo. (MOT S38)
 20. Nem toda superfície de marca tem quadro dourado: o defeito no contorno da legenda só apareceu na Lotus. Uma peça curta
     por superfície resolveria. (MOT S47)
-21. O vídeo de exemplo falha quando outro agente recompila o motor enquanto ele espera na fila. É a causa
-    provável de duas falhas, uma da AtomX e uma da Shiva Labs, que passaram na segunda vez. A pasta compilada é a mesma
-    para todos, e o comando de recompilar não olha a fila nem avisa. (MOT S39)
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
     agente contornou do seu jeito. (MOT S53)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
@@ -302,18 +288,14 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
 26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
-27. O gerador de elementos novos não tem ajuda nem modelo por tipo, e o lint aponta o campo errado no estouro para o lado.
-    (MOT S23 e S24)
 28. Animação que continua depois da entrada muda pixels conforme a ordem dos quadros. Falta uma regra que avise. (MOT S17)
 29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
 
 ### Cenas com personagem
 
-31. Não há comando para ver os oito clientes numa mesma cena. Escolher quem cabe na sala da AtomX pediu uma imagem de
-    cada um, feita à mão. (MOT S48)
-32. O teste da legenda confere a mão e o corpo só nos personagens principais; nos clientes, ainda só a mão. Em nenhum
-    dos dois ele confere os objetos: a mão levantada do IRISAC cobria um balão, e só o olho pegou. (MOT S49 e S4)
+32. O teste da legenda confere a mão e o corpo só nos personagens principais; nos clientes, ainda só a mão. O lint já
+    avisa de rosto e de objeto marcado, mas não de mão levantada. (MOT S49 e S4)
 33. A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. Para partir uma frase, foi preciso
     abrir outra camada de legenda. (MOT S50)
 34. Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra isso. O balcão do
