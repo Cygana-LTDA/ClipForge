@@ -1,6 +1,6 @@
 # gente.py: personagens de corpo inteiro
 
-Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado. São 59 ações (e mais 4 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
+Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado. São 59 ações (e mais 5 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
 
 ```python
 from gente import desenha, em, ACOES, PASSO, OBJETOS
@@ -41,6 +41,7 @@ O resultado vem de cache: **não escreva em cima dele, copie**. Em `estudio.py`,
 | `sem_flor=True` | `florista` depois que a flor cai |
 | `objeto2='maleta'` | segundo objeto, na outra mão (com `objeto='escada'` no ombro, por exemplo) |
 | `itens='pao'` ou `'shiva'` | o que está na bandeja ou assadeira; `'shiva'` = três bolachas e o dinossauro |
+| `rosto=1` | em `vista='cima'`: cabeça erguida, rosto para a câmera |
 | `para` | em `apontar`: `lado`, `frente`, `cima`, `baixo`, `outro` |
 | `altura`, `assento` | altura em metros da mesa (0,75) e do assento (0,45) |
 | `alto=True` | em `na_escada`, braço erguido |
@@ -48,6 +49,8 @@ O resultado vem de cache: **não escreva em cima dele, copie**. Em `estudio.py`,
 | `cabeca_vista`, `cabeca_espelho`, `cabeca_baixa`, `girar` | virar só a cabeça, baixar a cabeça, girar o corpo alguns graus |
 | `de=(acao,t)`, `mix=0..1` | mistura com outra ação (a função `em` faz isto) |
 | gato: `treme`, `sobe`, `salto` | tremor na caixa, quanto sai dela, altura do salto |
+
+Argumento que nada no desenho lê é erro, com o nome parecido (`altrua=` sugere `altura=`). O que uma ação de vídeo lê com `x.get('nome')` já vale.
 
 ## Ações
 
@@ -126,9 +129,10 @@ O vídeo as importa: `from acervo.acoes import deitar, abracar`.
 | `deitado` | `lado` | de costas, pés à esquerda; a âncora é o meio do corpo e a altura do colchão vai em `Ator(y=.5)`. `ergue=0..1` senta, `joelho=0..1` dobra as pernas, `maos='barriga'`, `'lado'` ou `'nuca'` |
 | `deitado_brucos` | `lado` | apoiado nos braços; `ergue=` levanta o peito, `joelho=1` balança os pés no ar |
 | `abracar_objeto` | todas | aperta no peito o que está em `objeto`; `forca=0..1`. Objeto pequeno: junte `mostra=2` |
-| `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros |
+| `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros. As duas mãos ficam do lado de cá |
+| `abracar_em_volta` | `lado` | abraço fechado em poste, armário ou pilha de caixas: o braço de cá passa pela frente e os dedos da outra mão aparecem na borda de lá. `larg=` é a largura que a câmera vê, `perto=` a distância do meio da pessoa à face de cá (0,22) e `altura=`, em metros. Acima de 0,6 m de largura a outra mão fica escondida |
 
-`Ator(deita='dir')` vira qualquer desenho de pé um quarto de volta, com a cabeça para esse lado: quem dorme visto de cima, com `piscar=True`. `vista='cima'` serve a qualquer ação.
+`Ator(deita='dir')` vira qualquer desenho de pé um quarto de volta, com a cabeça para esse lado: quem dorme visto de cima, com `piscar=True`. `vista='cima'` serve a qualquer ação; com `rosto=1` a pessoa ergue a cabeça e o rosto aparece, com todas as expressões e a boca da fala.
 
 ### Começar no meio e emendar
 
@@ -210,7 +214,7 @@ desenha('lotus','lado',**em(r,t))
 ## Limites: o que evitar
 
 - **`engatinhar`** só em `lado` e `3q_costas`; de frente e de costas dá erro de propósito, como as ações deitadas.
-- **`vista='cima'`** foi feita para a câmera com `incl` perto de -60 e serve de -45 a -80. Não tem expressão nem boca: a fala pede outro plano.
+- **`vista='cima'`** foi feita para a câmera com `incl` perto de -60 e serve de -45 a -80. Sem `rosto=1` não tem expressão nem boca. Com ele, dá para falar e reagir olhando para a câmera, até uns 60° de giro; de lado e de costas para o alto da tela o rosto some, como deve.
 - **`cabeca_na_mesa`** só de lado; de frente parece que a pessoa caiu.
 - **`encostar_ouvido`** é debruçar para escutar: a cabeça não deita na peça. O gesto exato pede o close.
 - **`sovar`**, `morder`, `ajoelhar`, `estender`, `sacar`, `puxar`, `pegar_chao`: de lado se entende melhor.

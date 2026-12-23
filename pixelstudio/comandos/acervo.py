@@ -181,6 +181,7 @@ def vistas(quem,saida,de=None,zoom=4):
     if os.path.exists(saida): raise SystemExit(f'{saida} já existe; escolha outro nome')
     if de:
         s=importlib.util.spec_from_file_location('_de_quem',os.path.abspath(de)); m=importlib.util.module_from_spec(s); sys.path.insert(0,os.path.dirname(os.path.abspath(de))); s.loader.exec_module(m)
+    if quem=='gato': raise SystemExit("gato: o corpo dele só existe em vista='lado', e o close, em 'frente'; não há as quatro vistas desta folha. Veja o gato com: acervo.py folha saida.png --busca gato. Ações dele: "+', '.join(gente.ACOES_GATO))
     if quem not in gente.ELENCO: raise SystemExit(f"{quem}: não existe. Há {', '.join(sorted(gente.ELENCO))}; se a pessoa está no arquivo da história, diga --de arquivo.py")
     corpo=[(n,gente.desenha(quem,v,'em_pe',.4)) for n,v in (('frente','frente'),('lado','lado'),('3/4 de costas','3q_costas'),('costas','costas'))]
     perto=[(n,rosto.busto(quem,v,expressao=e)) for n,v,e in (('close','frente','neutro'),('close de lado','lado','neutro'),('feliz','frente','feliz'),('bravo','frente','bravo'))] if quem in rosto.GENTE else []

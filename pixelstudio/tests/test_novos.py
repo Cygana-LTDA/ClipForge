@@ -303,6 +303,79 @@ def test_legenda_auto_fica_na_linha_do_plano_anterior_quando_ela_serve(tmp_path)
     assert render_._chave(v, K, v.planos[2]) != antes and render_._chave(v, K, v.planos[0]) == K[0]      # a linha herdada entra no nome do desenho guardado
 
 
+# sala limpa, argumento desconhecido e desenhos pedidos depois ----------------------------------------------------------------------
+def _sala_clara(limpa, tom=0.0):
+    def tex(q):
+        q.pinta(q.fioh(1.2) & (q.y > 0), cor=("papel", 2))
+
+    S = salas.Sala(cx=90, horiz=150, limpa=limpa)
+    S.comodo(-2, 2, 6, 3, mat="papel", tex_fundo=tex)
+    S.lampada(1.3, 2.0, 5.2, 0.3, 2.0)
+    return S
+
+
+def test_sala_limpa_guarda_o_fio_de_um_pixel_e_nao_mancha_a_parede():
+    from motor import NOMES, PAL
+
+    papel = PAL[NOMES.index("papel")]
+    linha = lambda img, n: (np.abs(img[140:200, 8:172] - papel[n]).max(-1) < 1e-4).mean(1).max()  # noqa: E731  a linha da tela mais cheia dessa cor
+    niveis = lambda img: sum((np.abs(img[95:210, 10:80] - papel[n]).max(-1) < 1e-4).any() for n in range(6))  # noqa: E731  longe da lâmpada
+    antes, limpa = _sala_clara(False).render(), _sala_clara(True).render()
+    assert linha(antes, 2) < 0.5 and linha(limpa, 2) > 0.9
+    img = limpa.copy()
+    fio = 140 + int((np.abs(limpa[140:200, 8:172] - papel[2]).max(-1) < 1e-4).mean(1).argmax())
+    img[fio] = img[fio - 1]
+    assert niveis(antes) > 1 and niveis(img) == 1
+
+
+def test_personagem_da_sala_limpa_nao_e_recortado_pela_cor(monkeypatch):
+    import e2
+
+    for quem in e2.C:
+        i = e2.draw(quem)
+        assert np.array_equal(e2.mascara(quem), ~((np.abs(i - e2.BG).max(-1) < 1e-5) | (np.abs(i - e2.SH).max(-1) < 1e-5)))
+    # Uma camisa da cor do fundo: pela cor, o tronco fica furado; pela máscara, não.
+    monkeypatch.setitem(e2.R, "black", np.repeat(e2.BG[None] if e2.BG.ndim == 1 else e2.BG, 5, 0))
+    m = [(S.personagem("lotus"), S.recortes[-1]["m"])[1] for S in (salas.Sala(limpa=False), salas.Sala(limpa=True))]
+    assert m[1].sum() - m[0].sum() > 300
+
+
+def test_argumento_desconhecido_do_ator_diz_o_nome_parecido(tmp_path):
+    v = video(tmp_path, Plano("pixel", dur=0.5, atores=Ator("lotus", altrua=0.9)))
+    with pytest.raises(ValueError, match="altrua=0.9.*altura="):
+        v.cena(v.planos[0], 0.2)
+    gente.desenha("lotus", altura=0.9, camisa=1, girar=10)      # conhecido, mesmo sem uso nesta ação
+    gente.desenha("gato", "lado", "caixa", treme=True)
+
+
+def test_vistas_do_gato_diz_o_que_ele_tem(tmp_path):
+    from comandos import acervo
+
+    with pytest.raises(SystemExit, match="lado.*frente.*--busca gato"):
+        acervo.main(["vistas", "gato", str(tmp_path / "g.png")])
+
+
+def test_abraco_em_volta_mostra_os_dedos_na_borda_de_la():
+    from acervo.acoes import abracar
+
+    d = lambda larg, **k: gente.desenha("lotus", "lado", "abracar_em_volta", 1.0, espelho=True, larg=larg, **k)  # noqa: E731
+    for larg in (0.35, 0.55):
+        r = d(larg)
+        borda = r["ancora"][0] + 63 * (0.22 + larg)
+        assert abs(r["m"].shape[1] - borda) < 3      # o desenho acaba na borda, nos dedos
+    largo = d(abracar.MAX_VOLTA + 0.2)
+    assert largo["m"].shape[1] < largo["ancora"][0] + 63 * 0.8      # longe demais: a mão fica escondida, não solta no ar
+    assert gente.desenha("lotus", "frente", "abracar_em_volta", 1.0)["m"].any()
+
+
+def test_rosto_na_vista_de_cima_e_opcao_e_tem_expressao_e_boca():
+    d = lambda **k: gente.desenha("lotus", "cima", "em_pe", 0.4, **k)  # noqa: E731
+    assert difere(d(), d(rosto=1)) and not difere(d(), d(rosto=0))
+    assert len({d(rosto=1, expressao=e)["img"].tobytes() for e in gente.EXPRESSOES}) == len(gente.EXPRESSOES)
+    assert difere(d(rosto=1), d(rosto=1, boca=3)) and not difere(d(), d(boca=3))
+    assert not difere(d(girar=180), d(girar=180, rosto=1))      # de costas não há rosto a mostrar
+
+
 # prévia para o celular ------------------------------------------------------------------------------------------------------------
 @pytest.mark.render
 def test_previa_pequena_com_som_numeros_e_teto(tmp_path):

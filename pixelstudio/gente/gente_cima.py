@@ -37,9 +37,10 @@ def tronco(T,E):
     if k not in('hood','capa','capinha'): _casco(T,E,r,c['skin'],.24)
     else: _casco(T,E,[alto(9.4*esc*cos(a),-1.4,8.4*esc*sin(a)-2.) for a in np.linspace(0,6.283,14,False)],top,-.14)
 def _de_frente(E): return E.tela(E.N+E.R1((0,-12,8.)))[1]>E.tela(E.N+E.R1((0,-12,-8.)))[1]
-def cabeca(T,E,quem,c,P,piscar=False,expr='neutro'):
+def cabeca(T,E,quem,c,P,piscar=False,expr='neutro',boca=0):
     """Uma esfera um pouco comprida, pintada ponto a ponto: o que é rosto, cabelo ou chapéu sai da direção de cada ponto na cabeça."""
-    esc=1. if E.k>.7 else .93; a=(P['inc']+P['cur'])*.55+P['cabv']*13+P['pesc']*.6; g=E.g; R=lambda v:_ry(_rx(v,a),g); meta=META[c.get('cabeca',quem)]
+    ergue=P.get('rosto_cima',0.)*float(np.clip((cos(radians(E.teta))-.3)/.25,0,1))      # de costas para o alto da tela não há rosto a mostrar
+    esc=1. if E.k>.7 else .93; a=(P['inc']+P['cur'])*.55+P['cabv']*13+P['pesc']*.6-ERGUE*ergue; g=E.g; R=lambda v:_ry(_rx(v,a),g); meta=META[c.get('cabeca',quem)]
     C=E.N+E.R1((0,2,0))+_ry(_rx((0,12.6*esc,.8),(P['inc']+P['cur'])*.8+P['pesc']),g); t=radians(E.teta); X=np.array([cos(t),0,-sin(t)]); Zd=np.array([sin(t),0,cos(t)]); V=np.array([0,_S,0])+Zd*_C; U=np.array([0,_C,0])-Zd*_S      # direita, para a câmera e alto da tela, no corpo
     B=np.stack([R(v) for v in np.eye(3)]); r=np.array([9.1,11.2,10.2])*esc      # eixos da cabeça (lado, alto, frente) e raios
     (cx,cy),_=E.tela(C); k=T.E; h=int(15*k)+2; x0,y0=int((cx-X0)*k)-h,int((cy-Y0)*k)-h; j,i=np.mgrid[0:2*h+1,0:2*h+1]; u=((i+x0+.5)/k+X0-cx)*E.esp; v=-((j+y0+.5)/k+Y0-cy)
@@ -71,7 +72,8 @@ def cabeca(T,E,quem,c,P,piscar=False,expr='neutro'):
     T.img[J2,I2]=img[J,I]; T.m[J2,I2]=True; T.r[J2,I2]=-1
     if vis and not atras: T.casco(aba,vis,-.06,sombra=.2)
     esc_=hexs('#120C10')[0]
-    if _ve(E,C,R,(0,-.05,1.)):
+    if ergue>.5 and _ve(E,C,R,(0,-.05,1.)): _rosto(T,E,C,R,r,c,S,pal,ro,careca,piscar,expr,boca)
+    elif _ve(E,C,R,(0,-.05,1.)):
         for s_ in(-1,1):
             q,z=ponto((s_*.40,.02,.92)); 
             if _ve(E,C,R,(s_*.40,.02,.92)): T.risca([q-np.array([.9,0]),q+np.array([.9,0])],esc_ if not piscar else S[1]); s2,_=ponto((s_*.42,.24,.90)); T.risca([s2-np.array([1.6,0]),s2+np.array([1.6,0])],pal[0] if not careca else pal[1])
@@ -79,8 +81,26 @@ def cabeca(T,E,quem,c,P,piscar=False,expr='neutro'):
     if ro.get('oculos') and _ve(E,C,R,(0,.02,1.)): a_,_=ponto((-.78,.02,.70)); b_,_=ponto((0,.0,1.06)); c_,_=ponto((.78,.02,.70)); T.risca([a_,b_,c_],hexs('#CFC8B0')[0])
     if c.get('flor') and not c.get('sem_flor'): q,_=ponto((.62,.62,.35)); T.casco([q+np.array([a_,b_]) for a_,b_ in((-2.4,0),(0,-2.4),(2.4,0),(0,2.4))],'red',-.12)
     return np.array([cx,cy+10.])
-def _ve(E,C,R,p): n=R(np.array(p,float)); t=radians(E.teta); return n[1]*_S+(n[0]*sin(t)+n[2]*cos(t))*_C>.05
-def monta_cima(T,quem,c,P,espelho,piscar,expr,objetos=None):
+# sobrancelha: quanto a ponta de dentro e a de fora sobem; olho: aberto, meio ou fechado em arco; boca: as pontas (+ = sorriso) e quanto abre
+FACE={'neutro':(0,0,1,0,0),'feliz':(.04,.04,1,.10,0),'preocupado':(.14,-.04,1,-.08,0),'surpreso':(.16,.16,2,0,2),'bravo':(-.10,.10,1,-.08,0),'cansado':(.05,-.05,.5,-.04,0),'confiante':(-.02,.06,1,.08,0),
+ 'desconfiado':(-.08,.08,.5,-.03,0),'rindo':(.08,.08,0,.13,2),'segurando_riso':(.06,.04,0,.07,0),'emocionado':(.14,0,1,.06,0),'faroeste':(-.08,.02,.5,-.03,0),'culpado':(.12,-.05,.5,-.06,0)}
+ERGUE=44.      # graus que a cabeça vai para trás com rosto=1: o rosto fica de frente para a câmera que olha o chão
+def _rosto(T,E,C,R,r,c,S,pal,ro,careca,piscar,expr,boca):
+    """O rosto erguido para a câmera de cima: sobrancelha, olho com íris, nariz e boca, nas mesmas expressões das outras vistas."""
+    ponto=lambda *p: E.tela(C+R(np.array(p,float)*r))[0]; escuro=hexs('#120C10')[0]; branco=hexs('#D8D0BC')[0]; iris=hexs(c.get('iris','#3A2218'))[0]; den,fora,olho,canto,abre=FACE[expr]; olho=0 if piscar else olho
+    for s in(-1,1):
+        x=.40*s
+        if not _ve(E,C,R,(x*1.35,.0,.90),.42): continue
+        T.risca([ponto(x-.20*s,.30+den,.90),ponto(x+.22*s,.30+fora,.86)],pal[0] if not careca else S[1])
+        if olho==0: T.risca([ponto(x-.17*s,.03,.93),ponto(x,.09,.93),ponto(x+.17*s,.03,.90)],escuro); continue
+        T.risca([ponto(x-.17*s,.10,.93),ponto(x+.19*s,.10,.90)],escuro); q=ponto(x,.0,.95)
+        for k in range(1 if olho<1 else 2): T.risca([q+np.array([-1.5,k]),q+np.array([1.5,k])],branco); T.risca([q+np.array([-.4,k]),q+np.array([.4,k])],iris if k==0 else escuro)
+        if olho==2: T.risca([q+np.array([-1.,2]),q+np.array([1.,2])],branco)
+    q=ponto(0,-.18,1.10); T.casco([q+np.array([a,b]) for a,b in((-1.2,-2.4),(1.,-2.4),(1.6,.8),(0,1.6),(-1.5,.8))],c['skin'],-.04); T.risca([q+np.array([-1.2,1.6]),q+np.array([1.2,1.6])],S[1])
+    y=-.52; h=max(abre,[0,1,2,3][min(int(boca),3)]); L=[ponto(-.30,y+canto,.80),ponto(0,y,.88),ponto(.30,y+canto,.80)]; T.risca(L,escuro if h else S[0])
+    for k in range(1,h+1): T.risca([L[0]*.7+L[1]*.3+np.array([0,k]),L[2]*.7+L[1]*.3+np.array([0,k])],hexs('#5A1C20')[0] if k<h else S[1])
+def _ve(E,C,R,p,m=.05): n=R(np.array(p,float)); t=radians(E.teta); return n[1]*_S+(n[0]*sin(t)+n[2]*cos(t))*_C>m
+def monta_cima(T,quem,c,P,espelho,piscar,expr,objetos=None,boca=0):
     T.lima=True; E=Cima(c,P,P['teta'],espelho); info=dict(E=E,V=None,maos={},vista='cima',espelho=espelho,T=T); ob=objetos or (lambda *a:None); ob('fundo',info)
     z=lambda p:E.tela(p)[1]; meio=z(E.M); L=sorted('ed',key=lambda L:z(E.pn[L][1]))
     baixos=[L_ for L_ in 'ed' if .5*z(E.br[L_][1])+.5*z(E.br[L_][2])<meio-6]
@@ -94,7 +114,7 @@ def monta_cima(T,quem,c,P,espelho,piscar,expr,objetos=None):
     alto=[L_ for L_ in 'ed' if L_ not in baixos]; cab=z(E.N+E.R1((0,14,0)))
     for L_ in sorted(alto,key=lambda q:z(E.br[q][2])):
         if z(E.br[L_][2])<cab: poe(L_)
-    info['cabeca']=cabeca(T,E,quem,c,P,piscar,expr); ob('cabeca',info)
+    info['cabeca']=cabeca(T,E,quem,c,P,piscar,expr,boca); ob('cabeca',info)
     for L_ in alto:
         if L_ not in info['maos']: poe(L_)
     ob('frente',info); return info

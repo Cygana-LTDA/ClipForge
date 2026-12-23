@@ -83,6 +83,11 @@ def mao(T,E,p2,p1,kind,pele,shade,ang=None,ini=-1.2,m=1.):
         T.tubo([q(-1,0),q(3.4,0)],[(0,2.3*m),(1,2.7*m)],pele,shade-.06,sombra=.12); b=q(3.6,0)
         for o in(-1.7,.1,1.8): T.tubo([b+nrm*o*m,b+nrm*o*m+np.array([d[0]*1.2,2.6])*m],[(0,.8*m),(1,.7*m)],pele,shade)
         return q(4,0)
+def dedos_na_borda(T,E,y,f,pele):
+    """Quatro dedos dobrados na borda de lá de uma coisa que a pessoa abraça, vista de lado: y e f = altura e distância à frente, em px do corpo."""
+    p=lambda a,b: E.tela(np.array([0.,y+b,f+a]))[0]
+    for i,(b,l) in enumerate(((3.4,3.6),(1.2,4.6),(-1.,4.4),(-3.2,3.2))): T.tubo([p(.9,b),p(-l,b-.5)],[(0,1.25),(1,.95)],pele,.02+.05*i,sombra=.16)
+    return p(-2,0)
 # braço ---------------------------------------------------------------------------------------------------------------
 def braco(T,E,L,shade,parte='tudo'):
     c=E.c; P=E.P; O,C,H=E.br[L]; (o2,zo),(c2,zc),(h2,zh)=map(E.tela,(O,C,H)); g=c.get('membro',1.); pele=c['skin']; top=c['manga'] if c.get('manga') else c['top']

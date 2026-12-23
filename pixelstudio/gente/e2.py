@@ -20,10 +20,10 @@ C={'lotus':dict(skin='fair',hair='blond',iris='#5F7F70',top='black',pants='pants
  'shiva':dict(skin='fair',hair='red',iris='#6A8C94',top='black',pants='grey',shoe='shoe',sleeve='long',pose='tool',kind='hood'),
  'irisac':dict(skin='browns',hair='curly',iris='#2C1810',top='jacket',pants='navy',shoe='brown',sleeve='long',pose='cross',kind='jacket'),
  'lotus_b':dict(skin='fair',hair='black',iris='#2E1C14',top='black',pants='pants',shoe='shoe',sleeve='short',pose='belt',kind='tee')}
-def draw(who):
-    c=C[who]; g=np.random.default_rng(11); img=np.zeros((H,W,3),np.float32)+BG; yy,xx=np.mgrid[0:H,0:W]
+def draw(who,fundo=BG,sombra=SH):
+    c=C[who]; g=np.random.default_rng(11); img=np.zeros((H,W,3),np.float32)+fundo; yy,xx=np.mgrid[0:H,0:W]
     noise=blur(g.random((H,W)),1); noise=(noise-noise.mean())/noise.std()
-    img[((xx-44.5)/25.5)**2+((yy-127)/5.2)**2<1]=SH
+    img[((xx-44.5)/25.5)**2+((yy-127)/5.2)**2<1]=sombra
     def part(pts,ramp,shade=0.,folds=(),lift=0.,cuts=(.12,.36,.66,.90)):
         """Flat shape lit from the left; folds are short dark strokes with a light edge above them."""
         m=fill(pts,W,H); r=R[ramp]
@@ -121,5 +121,8 @@ def draw(who):
         for i,ch in enumerate(row):
             if ch!='.': img[y0+j,35+i]=pal[ch]
     return img
+def mascara(who):
+    """Onde há personagem, sem olhar a cor: o que não muda quando o fundo muda. Um pixel dele da cor do fundo continua dentro."""
+    return (np.abs(draw(who)-draw(who,1-BG,1-SH)).max(-1)<1e-5)
 if __name__=='__main__':
     ims=[draw(q) for q in sys.argv[2:] or C]; ims+=[np.zeros_like(ims[0])]*(-len(ims)%3); write(sys.argv[1],np.vstack([np.hstack(ims[i:i+3]) for i in range(0,len(ims),3)]),6)

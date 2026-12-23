@@ -177,6 +177,7 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 - Quadro ou placa na parede esquerda: `quadro(..., giro=-90, sombra=False)`. A luz da sala vem de fora dessa parede e a sombra cairia solta no piso.
 - Nome em tudo o que vai mexer: `with S.nome('caixa'): caixa_papelao(S,...)`.
 - Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
+- `Sala(..., limpa=True)`, para lugar novo: parede lisa sem manchas de tom e fio de 1 px que não some. Sem ela o desenho é o de sempre, para lugar já aprovado não mudar.
 - Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
 
 ### Peças (`acervo/objetos/`; a linha de cada função diz os parâmetros)

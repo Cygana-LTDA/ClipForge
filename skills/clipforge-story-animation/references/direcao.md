@@ -62,8 +62,8 @@ Muita gente assiste sem som: por isso o portão 3 é o vídeo mudo. Se o estilo 
 
 ## Armadilhas
 
-- Pessoa vista de cima: `vista='cima'` serve a toda ação, com a câmera olhando o chão. Deitada: ações `deitado` e `deitado_brucos`; no close, `deitado='dir'`. A altura da cama vai em `y=`.
-- Abraço em objeto: `abracar_objeto` (algo que se carrega) e `abracar_movel` (algo maior, parado). Entre duas pessoas, `abracar`.
+- Pessoa vista de cima: `vista='cima'` serve a toda ação, com a câmera olhando o chão; `rosto=1` ergue a cabeça e mostra expressão e fala. Deitada: ações `deitado` e `deitado_brucos`; no close, `deitado='dir'`. A altura da cama vai em `y=`.
+- Abraço em objeto: `abracar_objeto` (algo que se carrega) e `abracar_movel` (algo maior, parado; de lado parece apoio) e `abracar_em_volta` (de lado, com os dedos da outra mão na borda de lá). Entre duas pessoas, `abracar`.
 - Braço que desce entre duas ações seguidas: `(1.2, ('levantar_objeto', 'emenda'))` continua de onde a mão estava.
 - Pessoa fora da luz da cena: `Ator(luz=...)` ou o efeito `contraluz`. Confira pele e roupa depois.
 - Exemplos de cada um em `pixelstudio/GENTE.md` e `ROSTO.md`. Todo desenho novo se olha em movimento antes de aprovar.

@@ -7,7 +7,7 @@ import os,sys
 import numpy as np
 from collections import OrderedDict
 from gente_tela import Tela,RAMPA,hexs
-from gente_corpo import BASE,TETA,mao,Esq,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
+from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
 from gente_cabeca import desenha_cabeca
 from gente_elenco import ELENCO
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
@@ -115,6 +115,25 @@ def _spec(quem,x):
     if x.get('bigode') not in (None,'caido'): raise ValueError(f"bigode={x['bigode']!r}: use 'caido' ou None")
     if x.get('bigode'): from gente_cabeca import bigode_caido; c['cabeca']=bigode_caido(c.get('cabeca',quem))
     return c
+def _palavras(c):
+    """Os nomes escritos entre aspas num código e no que há dentro dele."""
+    for v in c.co_consts:
+        if isinstance(v,str) and v.isidentifier(): yield v
+        elif isinstance(v,(tuple,frozenset)): yield from (w for w in v if isinstance(w,str) and w.isidentifier())
+        elif hasattr(v,'co_consts'): yield from _palavras(v)
+_SABE=[0,frozenset()]
+def conhecidos():
+    """Os nomes que o desenho lê de **extra. Saem do próprio código (corpo, objetos, gato e cada ação, também a de um vídeo): ação nova não precisa de lista."""
+    if _SABE[0]!=len(_A):
+        fs=[f for n in ('gente','gente_corpo','gente_cabeca','gente_cima','gente_objetos','gente_poses','gente_gato') if n in sys.modules for f in vars(sys.modules[n]).values()]
+        mods={getattr(v['f'],'__module__',None) for v in _A.values()}; fs+=[v['f'] for v in _A.values()]+[f for n in mods if n in sys.modules for f in vars(sys.modules[n]).values()]
+        _SABE[:]=len(_A),frozenset(w for f in fs if hasattr(f,'__code__') for w in _palavras(f.__code__))
+    return _SABE[1]
+def _confere_extra(quem,x):
+    for k in x:
+        if k not in conhecidos():
+            import difflib; q=difflib.get_close_matches(k,sorted(conhecidos()|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
+            raise ValueError(f"{quem}: argumento desconhecido: {k}={x[k]!r}. {f'Você quis dizer {q[0]}=?' if q else 'Nenhuma ação, roupa ou objeto o lê.'}")
 _CACHE=OrderedDict(); LIMITE=1500
 def _chave(v):
     if isinstance(v,dict): return tuple(sorted((k,_chave(z)) for k,z in v.items()))
@@ -127,6 +146,7 @@ def desenha(quem,vista='frente',acao='parado',t=0.,boca=0,olhar=(0,0),piscar=Fal
     if .97<=escala<=1.03: escala=1.   # perto de 1 vale o desenho aprovado, pixel a pixel (erro de até 3 px na altura)
     k=_chave((quem,vista,acao,t,boca,olhar,piscar,expressao,objeto,escala,espelho,extra))
     if k in _CACHE: _CACHE.move_to_end(k); return _CACHE[k]
+    if extra: _confere_extra(quem,extra)
     r=_desenha(quem,vista,acao,float(t),boca,olhar,piscar,expressao,objeto,float(escala),espelho,extra); _CACHE[k]=r
     if len(_CACHE)>LIMITE: _CACHE.popitem(last=False)
     return r
@@ -175,6 +195,10 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             go.na_mao(T,e,n,L,h2,c2,t,P)
         def gancho(fase,i):
             info.update(i); e=i['E']
+            if P.get('volta') is not None:      # abraço em volta: o braço de lá está atrás do que ele abraça; dele só se veem os dedos na borda
+                L=min('ed',key=lambda q:e.tela(e.br[q][0])[1])
+                if fase=='fundo': i['pula']={L}
+                if fase=='frente' and P['volta']: i['maos'][L]=dedos_na_borda(T,e,*P['volta'],c['skin'])
             if fase=='corpo' and c.get('avental') and vista!=DE_CIMA: go.avental_extra(T,i['V'],vista if vista in('frente','lado') else 'costas')
             if ob in go.DUAS and fase==('atras' if vista in('costas','3q_costas') else 'frente' if ob=='gato' else 'corpo'):
                 go.nas_duas(T,e,ob,t,P)
@@ -187,7 +211,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             if fase=='cabeca': go.enfeites(T,i,quem,c,x,vista,espelho)
             if fase=='corpo' and P.get('cruzado') and vista=='frente' and c.get('alt',1.)>.9 and c.get('larg',1.)>=.95: bracos_cruzados(T,i['V'],{**c,'top':c.get('manga',c['top'])}); i['pula']={'e','d'}
         c['_mao']=na_mao
-        if vista==DE_CIMA: from gente_cima import monta_cima; monta_cima(T,quem,c,P,espelho,piscar,expr,gancho)
+        if vista==DE_CIMA: from gente_cima import monta_cima; P['rosto_cima']=float(x.get('rosto') or 0.); monta_cima(T,quem,c,P,espelho,piscar,expr,gancho,boca)
         else: monta_pessoa(T,quem,c,P,vista,espelho,boca,olhar,piscar,expr,gancho)
         if abs(P['cabi'])>60: g_=np.radians(P['cabi']*info['E'].esp); acima=np.array([10*np.sin(g_),-10*np.cos(g_)])      # deitado: o meio do rosto fica ao lado do pescoço, e não em cima
     img,m,a,o=T.recorta(); f=lambda p:(float((p[0]+46)*E-o[0]),float((p[1]+34)*E-o[1])); M=info['maos']

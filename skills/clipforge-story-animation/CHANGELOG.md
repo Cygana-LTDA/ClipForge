@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — 23/12/2026
+
+- `Sala(limpa=True)` para lugar novo; lugar aprovado continua igual.
+- `abracar_em_volta`, o abraço que se lê de lado, e `rosto=1` na vista de cima.
+- Argumento errado no `Ator` agora é erro com sugestão, em vez de ser ignorado.
+
 ## 0.4.1 — 23/12/2026
 
 - Diz o que fazer sem protagonista fixo (antologia), com elenco de dois ou três e com personagem livre do acervo num canal ainda sem referência.

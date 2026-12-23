@@ -13,6 +13,8 @@ Escolha pelo estilo do vídeo; um lugar vazio de propósito também conta algo.
 - **Vida de fundo:** chuva, relógio, planta, gente passando.
 - **Porta ou caminho**, se alguém entra ou sai.
 
+Lugar novo nasce com `Sala(..., limpa=True)`: parede lisa e fio fino inteiro. Em lugar que o usuário já aprovou, não ligue: o desenho muda.
+
 ## Quantos lugares
 
 Um só, bem usado, ou vários: a história decide, e cada lugar novo é trabalho novo. **O mesmo lugar em estados diferentes** (vazio, em obra, cheio; antes e

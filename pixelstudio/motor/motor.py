@@ -18,6 +18,7 @@ TOM: cada ponto tem um tom 0..1 (luz + sombra + contato + textura) que vira um d
 Uma textura é uma função tex(q) que pinta a face com q.pinta(mascara, rampa, tom): ver a classe Face.
 Com a luz padrão: topo 0,625; face esquerda 0,64; frente 0,50; direita 0,27; em sombra, menos ~0,25. Os cortes estão em CORTES.
 Se uma superfície grande sai manchada, o tom dela caiu em cima de um corte: some ou tire 0,03 a 0,05, ou fixe com cor=(rampa, nível).
+Sala nova: Sala(limpa=True) já evita isso e guarda as linhas de 1 px de cor fixa.
 Depois de mexer aqui, rode tests/test_desenho.py: as cinco salas têm de continuar iguais.
 """
 import sys, zlib, numpy as np
@@ -231,13 +232,16 @@ class Camera:
         """Arredonda a pose para o assunto (a z metros) andar por pixels inteiros: é o que tira a tremedeira do travelling."""
         e=z/s.f; g=np.degrees(1/s.f); return s.com(x=round(s.x/e)*e,y=round(s.y/e)*e,giro=round(s.giro/g)*g if s.giro else 0.,incl=round(s.incl/g)*g if s.incl else 0.,cx=round(s.cx),hz=round(s.hz))
 
+LIMPA=.055     # em Sala(limpa=True), a variação de tom que não conta: dois raios de contato (.34/14 cada)
 ACESAS=('luz','luzb','fria','led','ambar')     # rampas que se apagam com luz=0
 class Grupo:
     def __init__(s,nome,pivo=None): s.nome,s.pivo,s.pecas,s.recortes,s.pontos=nome,pivo,[],[],[]
 
 class Sala:
-    def __init__(s,cx=112,horiz=168,f=252.,olho=1.63):
-        s.cx,s.hz,s.f,s.olho=cx,horiz,f,olho; s.pecas=[]; s.recortes=[]; s.pontos=[]; s.sol=None; s.ceu=None
+    def __init__(s,cx=112,horiz=168,f=252.,olho=1.63,limpa=False):
+        """limpa=True, para sala nova: a linha de 1 px pintada com cor fixa nunca some, a superfície grande e clara sai num nível só
+        (sombra, sol e lâmpada continuam) e o recorte do personagem não depende da cor dele. As cinco salas aprovadas ficam sem."""
+        s.limpa=limpa; s.cx,s.hz,s.f,s.olho=cx,horiz,f,olho; s.pecas=[]; s.recortes=[]; s.pontos=[]; s.sol=None; s.ceu=None
         s.chave=np.array([-.66,.64,-.42]); s.chave/=np.linalg.norm(s.chave)
         s.amb,s.forca,s.grao=.27,.56,.004; s.alcance=2.6   # luz geral, luz de cima à esquerda, até onde a sombra dela cai
         s.esq,s.fundo,s.teto,s.esp,s.dir=-99.,99.,99.,.22,99.
@@ -291,8 +295,8 @@ class Sala:
         r=dict(img=img,m=m,p=p,ax=ax,ay=ay,x0=int(round(X-ax)),y0=int(round(Y-ay)),sombra=sombra,nome=nome,refaz=refaz,e0=s.f/p[2] if p[2]>0 else s.f/4.,cache={})
         s.recortes.append(r); [s.grupos[n].recortes.append(r) for n in s._nomes]
     def personagem(s,who,x=0.,z=4.,elipse=True):
-        from e2 import draw,BG,SH
-        i=draw(who); m=~((np.abs(i-BG).max(-1)<1e-5)|(np.abs(i-SH).max(-1)<1e-5)); s.recorte(i,m,x,0,z,(44.5,128),nome='pessoa'); s.pe=(s._pil[-1][1]+s._pil[-1][0]@np.array([x,0,z],float)) if elipse else None
+        from e2 import draw,mascara,BG,SH
+        i=draw(who); m=mascara(who) if s.limpa else ~((np.abs(i-BG).max(-1)<1e-5)|(np.abs(i-SH).max(-1)<1e-5)); s.recorte(i,m,x,0,z,(44.5,128),nome='pessoa'); s.pe=(s._pil[-1][1]+s._pil[-1][0]@np.array([x,0,z],float)) if elipse else None
     pe=None
     def lampada(s,x,y,z,forca=.35,raio=2.5):
         """Luz pontual sem sombra: faz uma mancha clara, em degraus, na parede e no tampo."""
@@ -584,7 +588,7 @@ class Sala:
             t,q=viz(dy,dx); borda=np.where((q!=G)&(q//8!=G//8)&(t>perto)&(borda==0),g,borda)
         borda[0],borda[-1],borda[:,0],borda[:,-1]=0,0,0,0
         fx=fixo.reshape(H,W); chave=G*1000.+ram.reshape(H,W)*37.+np.round(dtx.reshape(H,W),2)*7.13+dnx.reshape(H,W)*1.77+np.round(borda,2)*3.31
-        if estavel: chave=chave+np.nan_to_num(fx,nan=-1.)*5.77      # cor fixa separa: o filtro não apaga detalhe desenhado
+        if estavel or s.limpa: chave=chave+np.nan_to_num(fx,nan=-1.)*5.77      # cor fixa separa: o filtro não apaga detalhe desenhado
         viz8=[(dy,dx,np.roll(chave,(dy,dx),(0,1))==chave) for dy in (-1,0,1) for dx in (-1,0,1) if dy or dx]
         return dict(cam=cam,letras=letras,estavel=estavel,P=P,Q=Q,nor=nor,ok=ok,T=T2,I=I,G=G,ram=ram.reshape(H,W),fixo=fx,dn=dnx.reshape(H,W),tom=tom,nl=nl,kl=kl,som=som,ao=.34*ao/len(base),cantos=cantos,pontos=pontos,sol=sol,reflexo=reflexo,borda=borda,viz8=viz8,rgb=rgb,agua=agua.reshape(H,W),so_ceu=seca.reshape(H,W),luzes=s.luzes.copy(),luz=s.luz,luz_sol=s.luz_sol,recs=[s._placa(r,cam) for r in s.recortes if not r.get('some')])
     def _placa(s,r,cam):
@@ -605,7 +609,7 @@ class Sala:
         fazem=recs+at; rec=np.zeros(N,bool); kl=g['kl']; rec[kl]=s._oclui_recorte(Q[kl],s.chave,s.alcance,fazem); som=g['som']|(_blur(rec.reshape(H,W)*1.).ravel()>.5)     # tira pixels soltos da sombra dos desenhos
         v=g['luz']; amb=s.amb*(.45+.55*v) if v!=1 else s.amb; forca=s.forca*(.30+.70*v) if v!=1 else s.forca
         luz=amb+forca*g['nl']*np.where(som,.30,1); luz-=g['ao']
-        for c in g['cantos']: luz-=c
+        for c in g['cantos'] if not s.limpa else (): luz-=c
         for (c,fo,ra),w,l in zip(s.pontos,g['pontos'],g['luzes']): luz+=fo*w*(l*v) if l*v!=1 else fo*w
         if g['sol'] and g['luz_sol']:
             L,k=g['sol']; k=k[~s._oclui_recorte(Q[k],L,9,fazem)]; luz[k]+=s.sol['forca']*g['luz_sol']
@@ -615,7 +619,9 @@ class Sala:
         pes+=[a['p'] for a in at if a.get('elipse',True) and a['sombra']]
         for q in pes: chao=np.abs(P[:,1]-q[1])<.03; e=((P[:,0]-q[0]-.03)/.36)**2+((P[:,2]-q[2])/.17)**2; luz[chao&(e<1)]-=.20
         for k,b in g['reflexo']: luz[k]+=b
-        tom=(g['tom']+luz).reshape(H,W); tom=tom+(g['borda'] if g['estavel'] else g['borda']+s.ruido*s.grao); fx=g['fixo']; tom=np.where(np.isnan(fx),tom,fx); niv=np.digitize(tom,CORTES)
+        if s.limpa:      # o que falta para a luz cheia ou para a sombra cheia, se for pouco, não muda o nível: é daí que vinha a mancha
+            cheia=amb+forca*g['nl']*np.where(som,.30,1); luz=np.where(np.abs(luz-cheia)<=LIMPA,cheia,luz)
+        tom=(g['tom']+luz).reshape(H,W); tom=tom+(g['borda'] if g['estavel'] or s.limpa else g['borda']+s.ruido*s.grao); fx=g['fixo']; tom=np.where(np.isnan(fx),tom,fx); niv=np.digitize(tom,CORTES)
         # pixel órfão: na mesma face e na mesma textura, o ponto sozinho segue os vizinhos
         for _ in range(3):
             c=np.zeros((6,H,W),np.int8)
