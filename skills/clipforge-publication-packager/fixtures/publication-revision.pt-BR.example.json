@@ -1,0 +1,22 @@
+{
+  "expectedScriptRevisionId": "18b5ee44-9989-41fc-8e97-59071117250a",
+  "expectedRevisionId": null,
+  "document": {
+    "language": "pt-BR",
+    "titles": ["Um porto que não para", "Quem move o porto", "O cais às cinco da manhã"],
+    "descriptions": ["Um dia no cais, das primeiras amarras ao último navio."],
+    "keywords": ["porto", "cais", "como funciona um porto"],
+    "thumbnails": [
+      { "paragraphId": "eb1d6795-9614-4762-884d-66f49a83055e", "overlay": null, "direction": "Use o quadro do cais, com o navio inteiro à vista." }
+    ],
+    "selectedTitle": 2,
+    "selectedDescription": 0,
+    "selectedThumbnail": 0,
+    "disclosure": "A narração é sintética.",
+    "chapters": [
+      { "paragraphId": "eb1d6795-9614-4762-884d-66f49a83055e", "title": "O cais" },
+      { "paragraphId": "5e0a5a3e-6d0c-4d0f-8f8e-3a0a3b9a1c11", "title": "As amarras" },
+      { "paragraphId": "a6b8d9b2-1a35-4c0e-9d53-0f6b7f0c2d22", "title": "O último navio" }
+    ]
+  }
+}

@@ -36,7 +36,8 @@ public sealed class PublicationArchiveTests
             var output = new TimelineApprovedOutput(Guid.NewGuid(), project, Guid.NewGuid(), narration, script, new string('a', 64),
                 Hash(bytes), video, 30, 30, 320, 180, now, document, null, [new(paragraph, 0, 30, "Harbor", "Scene", "image", 24)]);
             var metadata = new PublicationEditorialDocument("en", ["A harbor at work"], ["A day at the harbor."], ["harbor"],
-                [new(paragraph, "A working harbor", "Use the frame at the center of the scene.")], 0, 0, 0);
+                [new(paragraph, "A working harbor", "Use the frame at the center of the scene.")], 0, 0, 0,
+                Chapters: [new(paragraph, "The quay")]);
             var revision = new PublicationRevisionDetail(Guid.NewGuid(), script, 1, metadata, new string('b', 64), now,
                 new PublicationReviewDetail(output.Id, "approved", new(true, true, true, true), null, now));
             var provenance = new PublicationProvenance(Guid.NewGuid(), Guid.NewGuid(), script, narration, output.TimelineRevisionId,
@@ -55,6 +56,9 @@ public sealed class PublicationArchiveTests
                 using var doc = await JsonDocument.ParseAsync(manifestEntry);
                 Assert.Equal("clipforge.publication-package", doc.RootElement.GetProperty("contract").GetString());
                 Assert.Equal("manual_upload", doc.RootElement.GetProperty("destination").GetString());
+                using var metadataEntry = zip.GetEntry("metadata.json")!.Open();
+                using var upload = await JsonDocument.ParseAsync(metadataEntry);
+                Assert.Equal("0:00 The quay", upload.RootElement.GetProperty("chapterText").GetString());
                 using var source = zip.GetEntry("video.mp4")!.Open();
                 Assert.Equal(output.VideoSha256, Convert.ToHexStringLower(await SHA256.HashDataAsync(source)));
                 Assert.Equal(output.Id, doc.RootElement.GetProperty("outputId").GetGuid());
@@ -96,6 +100,103 @@ public sealed class PublicationArchiveTests
         }, script));
         Assert.Equal("invalid_publication_thumbnail", direction.Code);
     }
+
+    [Fact]
+    public void Portuguese_production_gets_metadata_in_its_own_language()
+    {
+        var script = PortugueseScript();
+        var proposal = PublicationEditorial.Propose(script);
+        Assert.Equal("pt-BR", proposal.Language);
+        Assert.Contains("lâmpada", proposal.Keywords);
+        Assert.DoesNotContain("quando", proposal.Keywords);
+
+        // Many variants, a repeated word inside a phrase, a long phrase and a cover without text are all valid choices.
+        PublicationEditorial.Validate(proposal with
+        {
+            Titles = Enumerable.Range(1, 12).Select(number => $"O farol sem faroleiro, versão {number}").ToArray(),
+            Keywords = ["passo a passo", "como acender a lâmpada de um farol antigo"],
+            Thumbnails = [proposal.Thumbnails[0] with { Overlay = null }],
+        }, script);
+        // English metadata on a pt-BR video stays possible, as it was before pt-BR was accepted.
+        PublicationEditorial.Validate(proposal with { Language = "en" }, script);
+        Assert.Equal("invalid_publication_language", Assert.Throws<ProductionRequestException>(() =>
+            PublicationEditorial.Validate(proposal with { Language = "es" }, script)).Code);
+    }
+
+    [Fact]
+    public void Metadata_that_the_platform_refuses_is_refused_with_the_reason()
+    {
+        var script = PortugueseScript();
+        var proposal = PublicationEditorial.Propose(script);
+        var tags = Assert.Throws<ProductionRequestException>(() => PublicationEditorial.Validate(proposal with
+        {
+            Keywords = Enumerable.Range(1, 12).Select(number => $"{number} " + new string('a', 40)).ToArray(),
+        }, script));
+        Assert.Equal("invalid_publication_keywords", tags.Code);
+        Assert.Contains("YouTube", tags.Message);
+        Assert.Contains("YouTube", Assert.Throws<ProductionRequestException>(() =>
+            PublicationEditorial.Validate(proposal with { Titles = ["Luz > vela"], SelectedTitle = 0 }, script)).Message);
+    }
+
+    [Fact]
+    public void Chapters_follow_the_script_and_take_their_times_from_the_approved_video()
+    {
+        var script = PortugueseScript();
+        var paragraphs = script.Sections.SelectMany(section => section.Paragraphs).Select(item => item.Id).ToArray();
+        var document = PublicationEditorial.Propose(script) with
+        {
+            Chapters = [new(paragraphs[0], "A rotina"), new(paragraphs[1], "A luz automática"), new(paragraphs[2], "A vila")],
+        };
+        PublicationEditorial.Validate(document, script);
+        Assert.Equal("invalid_publication_chapters", Assert.Throws<ProductionRequestException>(() =>
+            PublicationEditorial.Validate(document with { Chapters = document.Chapters!.Reverse().ToArray() }, script)).Code);
+
+        var output = Output(script, [new(paragraphs[0], 0, 390, "", "", "image", 24), new(paragraphs[1], 390, 111_000, "", "", "image", 24),
+            new(paragraphs[2], 111_390, 150, "", "", "image", 24)], 111_540);
+        var chapters = PublicationChapters.Resolve(output, document);
+        Assert.Equal("0:00 A rotina\n0:13 A luz automática\n1:01:53 A vila", PublicationChapters.Text(chapters));
+        var warning = Assert.Single(PublicationChapters.Warnings(output, document, chapters));
+        Assert.Contains("A vila", warning);
+        Assert.Equal("publication_chapter_scene_missing", Assert.Throws<ProductionRequestException>(() =>
+            PublicationChapters.Resolve(output with { SceneSpans = [] }, document)).Code);
+    }
+
+    [Fact]
+    public void Document_saved_before_chapters_keeps_its_bytes()
+    {
+        const string saved = """{"language":"en","titles":["A"],"descriptions":["B"],"keywords":[],"thumbnails":[{"paragraphId":"eb1d6795-9614-4762-884d-66f49a83055e","overlay":"C","direction":"D"}],"selectedTitle":0,"selectedDescription":0,"selectedThumbnail":0,"disclosure":null}""";
+        var document = JsonSerializer.Deserialize<PublicationEditorialDocument>(saved, ProductionJson.Options);
+        Assert.Equal(saved, JsonSerializer.Serialize(document, ProductionJson.Options));
+    }
+
+    [Theory]
+    [InlineData("publication-revision.example.json", "en")]
+    [InlineData("publication-revision.pt-BR.example.json", "pt-BR")]
+    public void Skill_fixtures_are_accepted(string name, string language)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(directory!.FullName, "AGENTS.md"))) directory = directory.Parent;
+        var input = JsonSerializer.Deserialize<CreatePublicationRevisionRequest>(File.ReadAllText(Path.Combine(directory.FullName,
+            "skills", "clipforge-publication-packager", "fixtures", name)), ProductionJson.Options)!;
+        var paragraphs = input.Document.Thumbnails.Select(item => item.ParagraphId)
+            .Concat(input.Document.Chapters?.Select(item => item.ParagraphId) ?? []).Distinct()
+            .Select(id => new EnglishScriptParagraph(id, "Text.", "editorial", [], 0)).ToArray();
+        PublicationEditorial.Validate(input.Document, new EnglishScriptDocument("Harbor", language,
+            [new(Guid.NewGuid(), "Harbor", "hook", paragraphs)], []));
+        Assert.Equal(language, input.Document.Language);
+    }
+
+    private static EnglishScriptDocument PortugueseScript() => new("O farol sem faroleiro", "pt-BR",
+    [
+        new(Guid.NewGuid(), "A rotina antiga", "hook", [new(Guid.NewGuid(), "O faroleiro acendia a lâmpada quando a noite caía.", "editorial", [], 100)]),
+        new(Guid.NewGuid(), "A luz automática", "development", [new(Guid.NewGuid(), "A lâmpada passou a acender sozinha.", "editorial", [], 100)]),
+        new(Guid.NewGuid(), "A vila", "conclusion", [new(Guid.NewGuid(), "A vila perdeu um vizinho.", "editorial", [], 100)]),
+    ], []);
+
+    private static TimelineApprovedOutput Output(EnglishScriptDocument script, IReadOnlyList<TimelineSceneSpan> spans, int frames) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new string('a', 64), new string('b', 64),
+            script.Title, frames, 30, 1920, 1080, DateTimeOffset.UnixEpoch, new TimelineDocument(TimelineDocument.ContractName, 1, Guid.NewGuid(), []),
+            null, spans);
 
     private static string Hash(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
 }

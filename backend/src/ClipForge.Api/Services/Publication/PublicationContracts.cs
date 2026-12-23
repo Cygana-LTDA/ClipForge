@@ -5,14 +5,25 @@ using ClipForge.Api.Services.Research;
 namespace ClipForge.Api.Services.Publication;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record PublicationThumbnailProposal(Guid ParagraphId, string Overlay, string Direction);
+public sealed record PublicationThumbnailProposal(Guid ParagraphId, string? Overlay, string Direction);
+
+/// <summary>
+/// A chapter starts with the scene of <paramref name="ParagraphId"/>. It carries no time: the start comes from the approved
+/// video, so a chapter list written before the render cannot promise a wrong timestamp.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PublicationChapter(Guid ParagraphId, string Title);
+
+public sealed record PublicationTimedChapter(Guid ParagraphId, string Title, int StartFrame, string Timestamp);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PublicationEditorialDocument(
     string Language, IReadOnlyList<string> Titles, IReadOnlyList<string> Descriptions, IReadOnlyList<string> Keywords,
     IReadOnlyList<PublicationThumbnailProposal> Thumbnails,
     [property: JsonRequired] int SelectedTitle, [property: JsonRequired] int SelectedDescription,
-    [property: JsonRequired] int SelectedThumbnail, string? Disclosure = null);
+    [property: JsonRequired] int SelectedThumbnail, string? Disclosure = null,
+    // Left out when absent: the hash and the replay fingerprint of revisions saved before chapters existed must not change.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PublicationChapter>? Chapters = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreatePublicationRevisionRequest(
@@ -54,7 +65,7 @@ public sealed record PublicationCapabilities(bool CanPrepareMetadata, bool CanRe
 public sealed record PublicationState(Guid ProductionProjectId, Guid? ScriptRevisionId, PublicationRevisionDetail? CurrentRevision,
     PublicationOutput? CurrentApprovedOutput, IReadOnlyList<PublicationRevisionSummary> Revisions,
     IReadOnlyList<PublicationPackageSummary> Packages, IReadOnlyList<PublicationAudit> Audit, PublicationCapabilities Capabilities,
-    IReadOnlyList<string> Blockers);
+    IReadOnlyList<string> Blockers, IReadOnlyList<PublicationTimedChapter> Chapters, IReadOnlyList<string> Warnings);
 
 public sealed record PublicationRevisionPreview(Guid ProductionProjectId, Guid ScriptRevisionId, Guid? ExpectedRevisionId,
     int NextRevisionNumber, string DocumentSha256);

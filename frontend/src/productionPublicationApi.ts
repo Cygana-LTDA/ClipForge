@@ -1,9 +1,11 @@
 import { mediaPost, mediaRequest, productionMediaApi } from './productionMediaApi'
 
-export type ThumbnailProposal = { paragraphId: string; overlay: string; direction: string }
+export type ThumbnailProposal = { paragraphId: string; overlay: string | null; direction: string }
+export type PublicationChapter = { paragraphId: string; title: string }
 export type PublicationDocument = {
-  language: 'en'; titles: string[]; descriptions: string[]; keywords: string[]; thumbnails: ThumbnailProposal[];
+  language: 'en' | 'pt-BR'; titles: string[]; descriptions: string[]; keywords: string[]; thumbnails: ThumbnailProposal[];
   selectedTitle: number; selectedDescription: number; selectedThumbnail: number; disclosure?: string | null;
+  chapters?: PublicationChapter[];
 }
 export type EditorialChecklist = { copyright: boolean; factuality: boolean; thumbnail: boolean; metadata: boolean }
 type EditorialReview = {
@@ -21,7 +23,7 @@ export type PublicationState = {
   productionProjectId: string; scriptRevisionId: string | null; currentRevision: PublicationRevision | null;
   currentApprovedOutput: PublicationOutput | null; revisions: PublicationRevisionSummary[]; packages: PublicationPackage[];
   audit: { action: string; revisionId: string; packageId: string | null; requestId: string }[];
-  blockers: string[]; capabilities: { canPrepareMetadata: boolean; canReview: boolean; canApprove: boolean; canExport: boolean };
+  blockers: string[]; warnings: string[]; chapters: (PublicationChapter & { startFrame: number; timestamp: string })[]; capabilities: { canPrepareMetadata: boolean; canReview: boolean; canApprove: boolean; canExport: boolean };
 }
 type SourceCredit = { id: string; title: string; author: string | null; url: string; accessedAt: string }
 type VisualCredit = {

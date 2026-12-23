@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Timeline;
 using static ClipForge.Api.Services.Publication.PublicationEditorial;
@@ -37,12 +38,11 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
                 var video = await WriteVideoAsync(zip, rendered, output.VideoSha256, ct);
                 var document = revision.Document;
                 var selected = document.Thumbnails[document.SelectedThumbnail];
-                var metadata = await WriteBytesAsync(zip, MetadataName, "application/json", Json(new
-                {
-                    document.Language,
-                    title = document.Titles[document.SelectedTitle], description = document.Descriptions[document.SelectedDescription],
-                    document.Keywords, document.Disclosure, thumbnail = selected, variants = document,
-                }), ct);
+                var chapters = PublicationChapters.Resolve(output, document);
+                var metadata = await WriteBytesAsync(zip, MetadataName, "application/json", Json(new PublicationMetadata(
+                    document.Language, document.Titles[document.SelectedTitle], document.Descriptions[document.SelectedDescription],
+                    document.Keywords, document.Disclosure, selected, document,
+                    chapters.Count == 0 ? null : chapters, chapters.Count == 0 ? null : PublicationChapters.Text(chapters))), ct);
                 var thumb = await WriteBytesAsync(zip, ThumbnailName, "image/png", thumbnail, ct);
                 var credits = await WriteBytesAsync(zip, CreditsName, "application/json", Json(provenance), ct);
                 manifest = new PublicationPackageManifest(projectId, revision.Id, revision.DocumentSha256,
@@ -200,6 +200,12 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
     private static byte[] Json<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options);
     private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     internal static string HashText(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>The upload text of the package. <c>chapterText</c> is ready to paste at the end of the description.</summary>
+    private sealed record PublicationMetadata(string Language, string Title, string Description, IReadOnlyList<string> Keywords,
+        string? Disclosure, PublicationThumbnailProposal Thumbnail, PublicationEditorialDocument Variants,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PublicationTimedChapter>? Chapters,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ChapterText);
 
     internal sealed record PreparedArchive(string Path, string Sha256, long Length, PublicationPackageManifest Manifest) : IDisposable
     {

@@ -31,34 +31,41 @@ function PublicationDraft({ document, disabled, onChange, onSave }: {
   return <form className="production-form" onSubmit={submit}>
     <fieldset disabled={disabled}>
       <div className="production-media-local-fields">
-        {document.titles.map((title, index) => <label key={index}>Título em inglês {index + 1}
-          <input value={title} required maxLength={100} lang="en" onChange={event => changeVariant('titles', index, event.target.value)} />
+        {document.titles.map((title, index) => <label key={index}>Título {index + 1}
+          <input value={title} required maxLength={100} lang={document.language} onChange={event => changeVariant('titles', index, event.target.value)} />
         </label>)}
         <label>Título escolhido<select value={document.selectedTitle} onChange={event => onChange({ ...document, selectedTitle: +event.target.value })}>
           {document.titles.map((title, index) => <option key={index} value={index}>{index + 1} · {title}</option>)}
         </select></label>
       </div>
       <div className="production-media-local-fields">
-        {document.descriptions.map((description, index) => <label key={index}>Descrição em inglês {index + 1}
-          <textarea rows={4} value={description} required maxLength={5000} lang="en" onChange={event => changeVariant('descriptions', index, event.target.value)} />
+        {document.descriptions.map((description, index) => <label key={index}>Descrição {index + 1}
+          <textarea rows={4} value={description} required maxLength={5000} lang={document.language} onChange={event => changeVariant('descriptions', index, event.target.value)} />
         </label>)}
         <label>Descrição escolhida<select value={document.selectedDescription} onChange={event => onChange({ ...document, selectedDescription: +event.target.value })}>
           {document.descriptions.map((_, index) => <option key={index} value={index}>Descrição {index + 1}</option>)}
         </select></label>
       </div>
-      <label>Palavras-chave em inglês, separadas por vírgula<input value={keywordText} lang="en" maxLength={750}
+      <label>Palavras-chave, separadas por vírgula<input value={keywordText} lang={document.language} maxLength={600}
         onChange={event => setKeywordText(event.target.value)} /></label>
       <div className="production-media-local-fields">
         {document.thumbnails.map((thumbnail, index) => <label key={thumbnail.paragraphId}>Texto sugerido da thumbnail {index + 1}
-          <input required maxLength={70} lang="en" value={thumbnail.overlay} onChange={event => onChange({ ...document,
-            thumbnails: document.thumbnails.map((item, position) => position === index ? { ...item, overlay: event.target.value } : item),
+          <input maxLength={70} lang={document.language} value={thumbnail.overlay ?? ''} onChange={event => onChange({ ...document,
+            thumbnails: document.thumbnails.map((item, position) => position === index ? { ...item, overlay: event.target.value || null } : item),
           })} />
         </label>)}
         <label>Thumbnail escolhida<select value={document.selectedThumbnail} onChange={event => onChange({ ...document, selectedThumbnail: +event.target.value })}>
-          {document.thumbnails.map((thumbnail, index) => <option key={thumbnail.paragraphId} value={index}>{index + 1} · {thumbnail.overlay}</option>)}
+          {document.thumbnails.map((thumbnail, index) => <option key={thumbnail.paragraphId} value={index}>{index + 1} · {thumbnail.overlay || 'sem texto'}</option>)}
         </select></label>
       </div>
-      <label>Disclosure para o upload manual<textarea value={document.disclosure || ''} rows={2} maxLength={500} lang="en"
+      {!!document.chapters?.length && <div className="production-media-local-fields">
+        {document.chapters.map((chapter, index) => <label key={chapter.paragraphId}>Capítulo {index + 1}
+          <input value={chapter.title} required maxLength={100} lang={document.language} onChange={event => onChange({ ...document,
+            chapters: document.chapters?.map((item, position) => position === index ? { ...item, title: event.target.value } : item),
+          })} />
+        </label>)}
+      </div>}
+      <label>Disclosure para o upload manual<textarea value={document.disclosure || ''} rows={2} maxLength={500} lang={document.language}
         onChange={event => onChange({ ...document, disclosure: event.target.value || null })} /></label>
       <button className="production-button is-primary production-media-fit" type="submit">Salvar revisão editorial</button>
     </fieldset>
@@ -210,6 +217,7 @@ export default function ProductionPublicationPanel({ projectId, disabled = false
   function start(intent: PublicationIntent) { void run({ key: crypto.randomUUID(), intent }) }
   const locked = disabled || loading || busy || !!loadError || pending !== null
   const revision = state?.currentRevision
+  const language = revision?.document.language
   const output = state?.currentApprovedOutput
   const thumbnail = revision && output ? thumbnailUrl(projectId, revision.id, output.id) : ''
   const actualProvenance = provenance && output && provenance.outputId === output.id ? provenance : null
@@ -228,7 +236,7 @@ export default function ProductionPublicationPanel({ projectId, disabled = false
     </div>}
     {!!state?.blockers.length && <ul className="production-media-blocks">{state.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>}
     {state?.capabilities.canPrepareMetadata && <div className="production-media-group">
-      <h3>Metadados em inglês</h3>
+      <h3>Metadados</h3>
       {!draft && <button className="production-button" type="button" disabled={locked} onClick={() => void prepare()}>
         {revision ? 'Preparar nova revisão editorial' : 'Preparar metadados sugeridos'}
       </button>}
@@ -247,11 +255,17 @@ export default function ProductionPublicationPanel({ projectId, disabled = false
       <div className="production-media-heading"><h3>Revisão editorial {revision.number}</h3>
         <span className="production-status" data-status={revision.review?.decision ?? 'pending_review'}>{revision.review ? reviewLabel[revision.review.decision] : 'Aguardando checklist'}</span>
       </div>
-      <p lang="en"><strong>{revision.document.titles[revision.document.selectedTitle]}</strong></p>
-      <p lang="en">{revision.document.descriptions[revision.document.selectedDescription]}</p>
-      <p lang="en">{revision.document.keywords.join(', ')}</p>
-      {revision.document.disclosure && <p lang="en">{revision.document.disclosure}</p>}
-      <p>Texto sugerido para thumbnail · <span lang="en">{revision.document.thumbnails[revision.document.selectedThumbnail]?.overlay}</span></p>
+      <p lang={language}><strong>{revision.document.titles[revision.document.selectedTitle]}</strong></p>
+      <p lang={language}>{revision.document.descriptions[revision.document.selectedDescription]}</p>
+      <p lang={language}>{revision.document.keywords.join(', ')}</p>
+      {revision.document.disclosure && <p lang={language}>{revision.document.disclosure}</p>}
+      {!!revision.document.chapters?.length && <><p>Capítulos{state?.chapters.length ? '' : ' · os tempos aparecem com o vídeo aprovado'}</p>
+        <ul className="production-media-list">{revision.document.chapters.map((chapter, index) => <li className="production-media-item" key={chapter.paragraphId} lang={language}>
+          {state?.chapters[index] ? `${state.chapters[index].timestamp} ` : ''}{chapter.title}
+        </li>)}</ul></>}
+      {!!state?.warnings.length && <ul className="production-media-blocks">{state.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
+      <p>Texto sugerido para thumbnail · <span lang={language}>{revision.document.thumbnails[revision.document.selectedThumbnail]?.overlay || 'sem texto'}</span></p>
+      <p>A imagem exportada é o quadro do vídeo, sem esse texto por cima.</p>
       {revision.review?.reason && <p>{revision.review.reason}</p>}
       {thumbnail && <>
         <button className="production-button" type="button" disabled={locked} onClick={() => { setThumbError(false); setVisibleThumb(visibleThumb === thumbnail ? '' : thumbnail) }}>

@@ -35,12 +35,20 @@ public sealed partial class PublicationService(IDbContextFactory<AppDbContext> d
             blockers.Add("A revisão editorial anterior usa outro roteiro. Prepare uma variante para o roteiro vigente.");
         else if (output is not null && latest?.Review is { Decision: Approved } previous && previous.OutputId != output.Id)
             blockers.Add("O vídeo aprovado mudou. Salve uma nova revisão editorial e confira o checklist para o vídeo vigente.");
+        IReadOnlyList<PublicationTimedChapter> chapters = [];
+        IReadOnlyList<string> warnings = [];
+        if (output is not null && latest is not null && latest.ScriptRevisionId == output.ScriptRevisionId)
+        {
+            var document = Detail(latest).Document;
+            chapters = PublicationChapters.Resolve(output, document);
+            warnings = PublicationChapters.Warnings(output, document, chapters);
+        }
         return new PublicationState(projectId, script?.Id, latest is null ? null : Detail(latest),
             output is null ? null : new(output.Id, output.TimelineRevisionId, output.ScriptRevisionId, output.VideoSha256),
             revisions.Select(Summary).ToArray(), packages.OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id).Select(Summary).ToArray(),
             audit.Select(row => new PublicationAudit(row.Action, row.RevisionId, row.PackageId, row.RequestId, row.AgentRunId,
                 row.Skill, row.SkillVersion, row.Confirmed, row.Reason, row.CreatedAt)).ToArray(),
-            new(script is not null, canReview, canApprove, canExport), blockers);
+            new(script is not null, canReview, canApprove, canExport), blockers, chapters, warnings);
     }, ct);
 
     public Task<PublicationProposals> GetProposalsAsync(Guid projectId, CancellationToken ct) => InTransactionAsync(false, async (db, token) =>
@@ -113,6 +121,7 @@ public sealed partial class PublicationService(IDbContextFactory<AppDbContext> d
                 {
                     var document = Detail(revision).Document;
                     _ = ThumbnailFrame(output, document);
+                    _ = PublicationChapters.Resolve(output, document);
                     _ = await ProvenanceAsync(db, projectId, script, output, document.Disclosure, token);
                 }
             }

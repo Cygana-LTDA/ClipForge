@@ -16,39 +16,72 @@ internal static partial class PublicationEditorial
         "these", "they", "thing", "think", "this", "those", "through", "very", "want", "well", "were", "what", "when",
         "where", "which", "while", "will", "with", "would", "your",
     };
+    private static readonly HashSet<string> PortugueseCommonWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "agora", "ainda", "algo", "alguma", "alguns", "antes", "aquela", "aquele", "aqui", "assim", "cada", "como", "depois",
+        "desde", "dessa", "desse", "desta", "deste", "disso", "disto", "dela", "dele", "delas", "deles", "elas", "eles", "entre",
+        "essa", "essas", "esse", "esses", "esta", "está", "estão", "estas", "este", "estes", "fazer", "foram", "isso", "isto",
+        "mais", "mas", "mesma", "mesmo", "muita", "muito", "muitos", "nada", "nessa", "nesse", "nesta", "neste", "numa", "onde",
+        "outra", "outras", "outro", "outros", "para", "pela", "pelas", "pelo", "pelos", "pode", "porque", "quais", "qual",
+        "quando", "quanto", "quem", "seja", "sempre", "será", "seus", "suas", "sobre", "também", "tinha", "toda", "todas",
+        "todo", "todos", "tudo", "umas", "vezes", "você", "vocês",
+    };
+
+    // What YouTube refuses (developers.google.com/youtube/v3/docs/videos): titles over 100 and descriptions over 5000
+    // characters, "<" and ">", and more than 500 characters of tags. The rest of the limits only bound the payload.
+    internal const int MaximumTitle = 100;
+    internal const int MaximumDescription = 5000;
+    private const int MaximumKeyword = 100;
+    private const int MaximumKeywordTotal = 500;
+    private const int MaximumVariants = 50;
+    private const int MaximumChapters = 100;
 
     internal static PublicationEditorialDocument Propose(EnglishScriptDocument script)
     {
         var paragraphs = script.Sections.SelectMany(section => section.Paragraphs).ToArray();
-        var sections = script.Sections.Where(section => section.Kind is "hook" or "development").ToArray();
-        var titles = new[] { Shorten(script.Title, 100) }.Concat(sections.Select(section => Shorten($"{script.Title}: {section.Title}", 100)))
+        var portuguese = script.Language == ProductionLanguages.BrazilianPortuguese;
+        var opening = script.Sections.Where(section => section.Kind is not ("payoff" or "conclusion")).ToArray();
+        var sections = opening.Length > 0 ? opening : script.Sections.ToArray();
+        var titles = new[] { Shorten(script.Title, MaximumTitle) }
+            .Concat(sections.Select(section => Shorten($"{script.Title}: {section.Title}", MaximumTitle)))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
         var descriptions = paragraphs.Select(paragraph => Shorten(paragraph.Text, 600))
             .Where(text => text.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
 
         // Use words already present in approved source material. Prefer repeated topic terms, without writing claims or padding the list.
-        var words = TopicWords().Matches(script.Title + " " + string.Join(' ', paragraphs.Select(paragraph => paragraph.Text)))
-            .Select(match => match.Value.ToLowerInvariant()).Where(word => !CommonWords.Contains(word));
+        var common = portuguese ? PortugueseCommonWords : CommonWords;
+        var words = (portuguese ? AccentedTopicWords() : TopicWords())
+            .Matches(script.Title + " " + string.Join(' ', paragraphs.Select(paragraph => paragraph.Text)))
+            .Select(match => match.Value.ToLowerInvariant()).Where(word => !common.Contains(word));
         var keywords = words.GroupBy(word => word, StringComparer.Ordinal).OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.Ordinal).Take(6).Select(group => group.Key).ToArray();
         var thumbnails = sections.Take(3).Select(section => new PublicationThumbnailProposal(section.Paragraphs[0].Id,
-            Shorten(section.Title, 70), "Review a frame from this selected scene. Keep the suggested overlay short and faithful to the approved script."))
+            Shorten(section.Title, 70), portuguese
+                ? "Confira um quadro desta cena. O texto sugerido precisa ser fiel ao roteiro aprovado."
+                : "Review a frame from this selected scene. Keep the suggested overlay short and faithful to the approved script."))
             .ToArray();
-        return new PublicationEditorialDocument("en", titles, descriptions, keywords, thumbnails, 0, 0, 0);
+        return new PublicationEditorialDocument(script.Language, titles, descriptions, keywords, thumbnails, 0, 0, 0);
     }
 
     internal static void Validate(PublicationEditorialDocument? document, EnglishScriptDocument script)
     {
-        if (document is null || document.Language != "en")
-            throw BadRequest("invalid_publication_language", "Informe metadados em inglês com language=en.");
-        ValidateList(document.Titles, 1, 5, 100, "títulos");
-        ValidateList(document.Descriptions, 1, 5, 5000, "descrições", multiline: true);
-        ValidateList(document.Keywords, 0, 12, 60, "palavras-chave");
-        if (document.Keywords.Any(keyword => KeywordPhrase().IsMatch(keyword) is false ||
-            keyword.Split(' ').Select(word => word.ToUpperInvariant()).Distinct().Count() != keyword.Split(' ').Length))
-            throw BadRequest("invalid_publication_keywords", "Use palavras-chave distintas de até quatro palavras, sem pontuação promocional ou repetição.");
-        if (document.Thumbnails is not { Count: >= 1 and <= 5 })
-            throw BadRequest("invalid_publication_thumbnails", "Informe entre uma e cinco propostas de thumbnail.");
+        // Either supported language is accepted, not only the script's: a pt-BR video may carry English metadata, and revisions
+        // saved while only English existed can still be edited.
+        if (document is null || !ProductionLanguages.IsSupported(document.Language))
+            throw BadRequest("invalid_publication_language", $"Informe os metadados com language=en ou language=pt-BR. O roteiro desta produção está em {script.Language}.");
+        ValidateList(document.Titles, 1, MaximumVariants, MaximumTitle, "títulos");
+        ValidateList(document.Descriptions, 1, MaximumVariants, MaximumDescription, "descrições", multiline: true);
+        ValidateList(document.Keywords, 0, MaximumKeywordTotal, MaximumKeyword, "palavras-chave");
+        if (document.Titles.Concat(document.Descriptions).Any(text => text.IndexOfAny(['<', '>']) >= 0))
+            throw BadRequest("invalid_publication_metadata", "Retire os sinais < e > de títulos e descrições. O YouTube recusa os dois.");
+        if (document.Keywords.Any(keyword => keyword.IndexOfAny([',', '"', '<', '>']) >= 0))
+            throw BadRequest("invalid_publication_keywords", "Retire vírgula, aspas, < e > das palavras-chave. A vírgula e as aspas separam os termos no upload e o YouTube recusa os sinais.");
+        // YouTube counts one separator between tags and the quotation marks it adds around a tag with spaces.
+        var keywordTotal = document.Keywords.Sum(keyword => keyword.Length + (keyword.Contains(' ') ? 2 : 0)) + Math.Max(0, document.Keywords.Count - 1);
+        if (keywordTotal > MaximumKeywordTotal)
+            throw BadRequest("invalid_publication_keywords", $"As palavras-chave somam {keywordTotal} caracteres; o YouTube recusa mais de {MaximumKeywordTotal}, contando os separadores.");
+        if (document.Thumbnails is not { Count: >= 1 and <= MaximumVariants })
+            throw BadRequest("invalid_publication_thumbnails", $"Informe de uma a {MaximumVariants} propostas de thumbnail. O pacote precisa de um quadro escolhido.");
         if (!InRange(document.SelectedTitle, document.Titles.Count) || !InRange(document.SelectedDescription, document.Descriptions.Count)
             || !InRange(document.SelectedThumbnail, document.Thumbnails.Count))
             throw BadRequest("invalid_publication_selection", "Confira os índices das variantes escolhidas.");
@@ -58,11 +91,34 @@ internal static partial class PublicationEditorial
         {
             if (proposal is null || !known.Contains(proposal.ParagraphId) || !selected.Add(proposal.ParagraphId))
                 throw BadRequest("invalid_publication_thumbnail", "Cada proposta de thumbnail exige um parágrafo único do roteiro aprovado.");
-            Text(proposal.Overlay, 70, "sobreposição sugerida");
+            // A cover without text is a valid choice.
+            if (proposal.Overlay is not null)
+                Text(proposal.Overlay, 70, "sobreposição sugerida");
             Text(proposal.Direction, 600, "direção da thumbnail", multiline: true);
         }
         if (document.Disclosure is not null)
             Text(document.Disclosure, 500, "disclosure", multiline: true);
+        ValidateChapters(document.Chapters, script);
+    }
+
+    private static void ValidateChapters(IReadOnlyList<PublicationChapter>? chapters, EnglishScriptDocument script)
+    {
+        if (chapters is null)
+            return;
+        if (chapters.Count is < 1 or > MaximumChapters)
+            throw BadRequest("invalid_publication_chapters", $"Informe de 1 a {MaximumChapters} capítulos, ou deixe o campo chapters de fora.");
+        var order = script.Sections.SelectMany(section => section.Paragraphs).Select((paragraph, index) => (paragraph.Id, index))
+            .ToDictionary(item => item.Id, item => item.index);
+        var previous = -1;
+        foreach (var chapter in chapters)
+        {
+            if (chapter is null || !order.TryGetValue(chapter.ParagraphId, out var position) || position <= previous)
+                throw BadRequest("invalid_publication_chapters", "Cada capítulo aponta para um parágrafo diferente do roteiro aprovado, na ordem do roteiro.");
+            Text(chapter.Title, 100, "título do capítulo");
+            if (chapter.Title.IndexOfAny(['<', '>']) >= 0)
+                throw BadRequest("invalid_publication_chapters", "Retire os sinais < e > dos capítulos. Eles vão na descrição, e o YouTube recusa os dois.");
+            previous = position;
+        }
     }
 
     private static void ValidateList(IReadOnlyList<string>? items, int minimum, int maximum, int length, string field, bool multiline = false)
@@ -97,8 +153,8 @@ internal static partial class PublicationEditorial
 
     [GeneratedRegex(@"[A-Za-z]{4,24}", RegexOptions.CultureInvariant)]
     private static partial Regex TopicWords();
-    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9'-]*(?: [A-Za-z0-9][A-Za-z0-9'-]*){0,3}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex KeywordPhrase();
+    [GeneratedRegex(@"\p{L}{4,24}", RegexOptions.CultureInvariant)]
+    private static partial Regex AccentedTopicWords();
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex CompactWhitespace();
 }
