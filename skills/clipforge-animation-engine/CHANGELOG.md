@@ -1,5 +1,11 @@
 # Changelog
 
+- **0.41.0 (2026-12-23, destino da peça e comandos de conferência).** Nenhum desenho muda.
+  - `destination` opcional no documento v2 (`organic` ou `ad`): em anúncio o lint usa a área livre do anúncio e avisa com `lint.safe_area.ad` (`references/lint.md`). Sem o campo, nada muda.
+  - Studio: escolha do destino, guia da área do anúncio e só as superfícies da marca do documento (`references/studio.md`).
+  - Comandos `moments` (quadro de cada frase, estado e gesto; `--areas` mede as caixas), `import:example` (salva um exemplo pela API, com os `assetId` certos) e `poses` (estados de um personagem numa folha) em `references/package-and-templates.md`.
+  - O overlay aceita o quadro totalmente opaco, que antes parava com `render.overlay_not_rgba` (`references/renderer-cli.md`).
+
 - **0.40.0 (2026-12-23, legendas, cor da marca, cenas e comandos).** Documento existente fica na versão dele, com os mesmos pixels.
   - `text.caption` v5: `blocks` escolhe onde a legenda quebra, a separação por sentido vale em inglês e o destaque usa a cor da marca, trocável em `keywordColor` (`references/captions.md`).
   - Versão nova dos templates com legenda (`story.*`, `keyword-pill.scene`, `curiosity.scene`, `tech-stage.scene`, `dev-board.scene`, `flow.handoff`) e de `ui.cta-end-card`, `label.speed-badge`, `text.title-band`, `ui.spec-table` e `ui.reaction-mascot`: o amarelo com preto deixa de ser padrão e continua disponível por prop.

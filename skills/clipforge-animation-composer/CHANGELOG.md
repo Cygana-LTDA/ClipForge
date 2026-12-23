@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.5.0 (2026-12-23, as versões novas do motor como opção).** `references/document.md` diz o que cada versão nova de legenda, template e cena permite escolher, sem trocar nenhuma por padrão; o destino de anúncio no documento e o comando que lista quadros e áreas livres.
+
 - **0.4.0 (2026-12-23, a voz é escolhida e a estrutura é livre).**
   - Correção: a Skill tratava o clone da voz do usuário como a voz de qualquer canal. Agora ele só narra quando o usuário pede, para um vídeo dele. O `narrate` lê `voice` do `narrative.json`, recusa o clone sem `--owner-voice "<frase dele>"` e, sem escolha, mostra as vozes; novo subcomando `voices`.
   - `sectionKind` deixa de ser preenchido pela posição: sem ele, o roteiro sai em estrutura livre (`structure: "free"`). `pace` troca ou desliga os avisos de abertura, cena, duração e frases iguais.

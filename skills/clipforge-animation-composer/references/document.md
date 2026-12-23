@@ -3,6 +3,7 @@
 Conteúdo:
 
 - [Escolher o template](#escolher-o-template)
+- [Versões que dão mais escolha](#versões-que-dão-mais-escolha)
 - [Montar o documento](#montar-o-documento)
 - [Tropeços já vistos](#tropeços-já-vistos)
 - [Documento a partir de código](#documento-a-partir-de-código)
@@ -35,6 +36,23 @@ e lista os tropeços reais das peças já feitas.
    `data.cyan`…), nunca hex solto quando um token serve. O guia explica o papel
    de cada um (por exemplo, qual cor não serve em texto pequeno).
 
+## Versões que dão mais escolha
+
+Um template ou elemento pode ter várias versões; todas continuam válidas, e a peça
+usa a que serve ao estilo do canal. Documento salvo fica na versão dele. O que as
+novas acrescentam, para você escolher:
+
+| Entrada | O que dá para escolher |
+|---|---|
+| `text.caption` v5 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
+| `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2, `flow.handoff` v2, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
+| `text.title-band` v2 | A faixa segue a marca, então `textColor` é obrigatória. |
+| `scene.support-desk` v4 | `area: "ad"` afasta a câmera e deixa o HD e o notebook na área que nenhum anúncio cobre. |
+| `scene.light-studio` v3 | O bloco de recados inteiro dentro da margem conservadora. |
+
+Peça que também roda como anúncio: `"destination": "ad"` no documento faz o lint
+avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
+
 ## Montar o documento
 
 - `clipforge.animation-document` **v2**, 1080 × 1920 a 30 fps, `brand` do
@@ -55,6 +73,8 @@ e lista os tropeços reais das peças já feitas.
 - Legenda: `caption.mode` (`punch`, `pill`, `progressive`, `minimal`), `y` e
   `keywords` (índices **absolutos** da transcrição), se o estilo destacar palavras.
   Referência: [`captions.md`](../../clipforge-animation-engine/references/captions.md).
+  Para saber em que quadro cai cada frase e gesto e que área está livre para a
+  legenda: `npm run moments -- <doc>.json --areas`, em `animation/`.
 - **Números** na tela vêm de uma série em `data[]` (templates de dados e de
   mapas) com `source` (publicador, URL, `accessedAt`), ou, em templates de
   texto, de um fato da narrativa com fonte citada na própria cena. A série nunca
