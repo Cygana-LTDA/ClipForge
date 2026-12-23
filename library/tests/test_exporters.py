@@ -168,7 +168,7 @@ def test_a_brand_of_another_client_is_its_own_channel(tmp_path):
     cards = by_name(brands.export(tmp_path))
     assert {n: c["owner"] for n, c in cards.items()} == {"padaria": "padaria", "pixel": "lotus", "lotus": "lotus"}
     assert cards["padaria"]["preview"].endswith("padaria/logo.svg") and cards["pixel"]["preview"] == ""
-    assert cards["lotus"]["summary"] == "cor #BE1622 · fonte Exo 2" and all(c["license"] == "" for c in cards.values())
+    assert cards["lotus"]["summary"] == "cor #BE1622 · fonte Exo 2" and all(c["license"] == contract.BRAND_RULE for c in cards.values())
 
 
 # --- the real repository

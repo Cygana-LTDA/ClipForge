@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..contract import item
+from ..contract import BRAND_RULE, item
 from . import Export, channel, tags
 
 MODULE = "brands"
@@ -24,14 +24,14 @@ def inputs(root: Path) -> list[Path]:
 
 
 def export(root: Path) -> Export:
-    """No card has a licence: neither catalogue says under what terms a logo may be used."""
+    """The terms of a logo are the brand's own and are not kept here: every card says so, and invents no condition."""
     out, seen = Export(), set()
     for path in _kits(root):
         kit, slug = json.loads(path.read_text(encoding="utf-8")), path.parent.name
         seen.add(slug)
         logos = {k: v for k, v in kit["logos"].items() if k != "onDark"}       # onDark names one of the others
         main = path.parent / logos.get("vertical", "")
-        out.items.append(item(MODULE, "brand", slug, kit["name"], owner=channel(slug), tags=tags("kit de anúncio", *logos),
+        out.items.append(item(MODULE, "brand", slug, kit["name"], owner=channel(slug), license=BRAND_RULE, tags=tags("kit de anúncio", *logos),
                               summary=f"cor {kit['colors']['accent']} · fonte {kit['font']['family']} · {len(logos)} logotipos",
                               source=f"{KITS}/{slug}/brand.json",
                               preview=f"{KITS}/{slug}/{main.name}" if main.is_file() else ""))
@@ -39,7 +39,7 @@ def export(root: Path) -> Export:
         for brand in json.loads(_manifest(root).read_text(encoding="utf-8"))["brands"]:
             if brand["id"] not in seen:
                 font = next((f["family"] for f in brand["fonts"] if f["token"] == "display"), "")
-                out.items.append(item(MODULE, "brand", brand["id"], brand["name"], owner=channel(brand["id"]),
+                out.items.append(item(MODULE, "brand", brand["id"], brand["name"], owner=channel(brand["id"]), license=BRAND_RULE,
                                       summary=f"cor {brand['colors']['accent']} · fonte {font}", tags=["só no motor de animação"],
                                       source=f"animation/src/brand/{brand['id']}.ts"))
     return out

@@ -25,6 +25,8 @@ APPROVAL_FIELDS = ("words", "date", "where")
 FREE = "livre"                       # owner of what any channel may use
 USER = "usuario"                     # owner of what is the user's own person: the voice
 OWN_WORK = "ClipForge"               # licence of what this repository draws by code, with nothing of third parties
+# What a brand card says in `license`: whose rule it is, never what the rule says (decision of the user, 23/12/2026).
+BRAND_RULE = "regra de uso do logotipo é da marca e fica fora do ClipForge"
 
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*")
