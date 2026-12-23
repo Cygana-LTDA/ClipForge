@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- **Commit com outros agentes por perto (23/12/2026).** `references/fila-da-maquina.md`: arquivo de todos só por trecho (`--take`, `--take-lines`), aviso de linha alheia, e testes no commit (`run_tests.py --commit`) ou só com os seus arquivos (`--changed --alone`).
-- **O atraso aparece no `--status` (23/12/2026).** `references/fila-da-maquina.md` diz como ler o sinal de CPU e de GPU de um trabalho que passou da estimativa.
-- **Servidor, imagem de página e bloco do pedido (23/12/2026).** `references/fila-da-maquina.md`: `dev_server.py`, `page_to_png.mjs`, conferência à mão com data e resultado, e o bloco que quem coordena cola no pedido de cada agente.
-- **A prévia de cor declara só o que usa (23/12/2026).** `color_preview.py` pede a vez como a etapa dos quadros (15% de CPU em vez de 86%) e cabe ao lado de outro trabalho.
+- **1.22.0 — fila, commit e testes com vários agentes (23/12/2026).**
+  - **Commit com outros agentes por perto (23/12/2026).** `references/fila-da-maquina.md`: arquivo de todos só por trecho (`--take`, `--take-lines`), aviso de linha alheia, e testes no commit (`run_tests.py --commit`) ou só com os seus arquivos (`--changed --alone`).
+  - **O atraso aparece no `--status` (23/12/2026).** `references/fila-da-maquina.md` diz como ler o sinal de CPU e de GPU de um trabalho que passou da estimativa.
+  - **Servidor, imagem de página e bloco do pedido (23/12/2026).** `references/fila-da-maquina.md`: `dev_server.py`, `page_to_png.mjs`, conferência à mão com data e resultado, e o bloco que quem coordena cola no pedido de cada agente.
+  - **A prévia de cor declara só o que usa (23/12/2026).** `color_preview.py` pede a vez como a etapa dos quadros (15% de CPU em vez de 86%) e cabe ao lado de outro trabalho.
 
 - **1.21.1 — a revisão mede a trilha até o fim da voz (23/12/2026).** A distância entre voz e trilha do `review.py` perdia o fim da fala pelo mesmo defeito do compressor corrigido na mixagem, e variava de uma revisão para outra. Agora cobre a voz inteira e sai sempre igual; os limites e avisos não mudam.
 

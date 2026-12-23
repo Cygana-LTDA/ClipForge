@@ -2,7 +2,7 @@
 name: clipforge-production-manager
 description: Cria, inspeciona, revisa o briefing, cancela ou retoma projetos de produção narrativa pela API local do ClipForge. Use para criar ou retomar uma produção narrativa e achar o gate humano pendente; cortes, pesquisa, roteiro, narração, render e publicação têm Skills próprias.
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # Gerenciar produções narrativas no ClipForge

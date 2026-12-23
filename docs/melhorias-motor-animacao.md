@@ -51,10 +51,8 @@ feito ou descartado.
 |---|---|---|---|---|
 | S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
 | S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
-| S31 | (Mesmo trabalho da SKI S15.) Para testar só o que foi commitado numa worktree compartilhada é preciso montar uma cópia à mão. | `run_tests.py --commit <ref>`, que monta a cópia, roda e apaga. | `scripts/run_tests.py` | nenhuma |
 | S80 | A personagem em pixel art do motor desliza até o lugar sem girar as rodas da cadeira. A prop `graphite` de `character.client` não faz mais nada. | Quadros de roda girando e a prop fora, na próxima versão do elemento. | `animation/src/elements/character/client/cast/` | uma história com ela andando |
 | S60 | O ajuste de volume por fala da mistura do estúdio só foi testado com som sintético. | Usar no primeiro vídeo com voz e ouvir. | `pixelstudio/comandos/voz.py` | primeiro vídeo com voz |
-| S61 | O `final` do estúdio em pixel art usa uma trava própria e não pede vez ao agendador da máquina: pode rodar ao lado de um render pesado. | Medir com `scheduler.py --measure` e pedir a vez com uma linha própria em `job-resources.json`. | `pixelstudio/motor/render_.py`, `scheduler/` | máquina livre |
 | S71 | Lousa dev, Pill na palavra-chave, Curiosidade pt-BR e Mapas só têm exemplo com material de demonstração. | Uma peça de cada, com história real, para aprovação. | documentos novos | uma pauta |
 | S72 | O tom do Sonify foi inferido pelo nome do formato, sem ouvir as referências. | Ouvir as referências com o usuário e ajustar `minHz`, `maxHz`, `scale` e a forma de onda padrão; documento salvo não muda. | `animation/src/composition/types.ts`, `animation/src/audio/sonify.ts` | escuta do usuário |
 

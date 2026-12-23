@@ -43,10 +43,6 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S1 | Um trabalho grande na cabeça da fila ainda segura os pequenos que caberiam ao lado do que está rodando. | Se voltar a incomodar, deixar passar quem cabe, com o mesmo limite de 3 passadas que já existe. | `scheduler/scheduler.py`, gêmeo em C# | reaparecer |
-| S2 | Trabalho sem etapa reserva o pior caso da linha: `color_preview.py` declara 86% de CPU para poucos quadros. | Passar `stage="frames"` ou a etapa certa ao pedir a vez. | `verticalad/scripts/revisao/color_preview.py` e scripts de bancada | nenhuma |
-| S4 | Um benchmark que pega a trava de medição de dentro de outra vez ainda pode travar. | Recusar com mensagem quando o processo já descende de uma vez que não é `--measure`. | `scheduler/measure_lock.py`, `lock.mjs` | nenhuma |
-| S5 | Ninguém encerra um trabalho travado; o `--status` já mostra o atraso e «sem sinal de CPU», mas só a quem perguntar. Trabalho que usa só GPU também aparece assim. | Manter sem corte automático; avisar na hora em que passa da estimativa e olhar a GPU antes de dizer «sem sinal». | `scheduler/scheduler.py` | nenhuma |
 | S7 | Pytest ou `dotnet test` chamados direto não passam pela fila. | Só a regra do `AGENTS.md`; um aviso no `conftest.py` é possível. | `conftest.py` das suítes | nenhuma |
 | S9 | Medições de frentes diferentes disputam a mesma máquina livre. | Uma janela única para as medidas do Cenário 3D e da paridade, uma por vez. | nenhum | máquina livre |
 
@@ -54,22 +50,13 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S11 | `foundation-smoke.mjs` do `production-manager` exige a API no ar e não é suíte do rodador. A reference já diz que precisa da API, mas não que ele fica de fora do `--full`. | Uma frase na Skill, ou subir a API de teste. | `skills/clipforge-production-manager/` | nenhuma |
 | S13 | `test_starvation_guard...` falhou uma vez com a máquina cheia e passou nas duas rodadas seguintes. | Trocar a espera por tempo por um evento, se voltar. | `scheduler/tests/test_render_queue.py` | reaparecer |
-| S14 | `dotnet build` numa pasta de saída fora do repositório quebra os testes que sobem as pastas atrás do `ClipForge.slnx`. Com a API aberta, a pasta padrão fica presa. | Um helper único que aceita a raiz por variável de ambiente. | `backend/tests/` | nenhuma |
 
 ### Trabalho de vários agentes
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S15 | (Mesmo trabalho da MOT S31.) O `commit_paths.py` não testa a árvore que monta: um commit pode ficar sem um arquivo de que depende. | Opção que exporta o commit para uma pasta temporária e roda os testes pedidos. | `scripts/commit_paths.py` | nenhuma |
-| S16 | Trecho escolhido por padrão pode levar uma linha vizinha de outra frente. | Avisar quando o bloco tem linhas que o padrão não cita e deixar escolher linhas: com as de dois agentes coladas, `--take` não separa e é preciso montar um patch à mão. | `scripts/commit_paths.py` | nenhuma |
 | S17 | Não há `.gitattributes` na raiz: o fim de linha muda conforme a ferramenta e suja o diff. | Criar o arquivo sem renormalizar o repositório inteiro de uma vez. | `.gitattributes` | uma hora sem outras frentes |
-| S18 | Várias frentes disputam o número da versão da mesma Skill. | Entradas sem número até integrar, e quem coordena numera. O `check_skills.py` já aceita; falta a regra escrita. | `skills/README.md`, `check_skills.py` | nenhuma |
-| S19 | Cada agente escreve o seu capturador de página para mostrar uma prancha. | Um script único: página para PNG, com folha de contato, sem biblioteca nova. | `scripts/` | nenhuma |
-| S20 | O servidor do Vite não encerra quando a tarefa é parada. | Abrir pelo rodador de processos com Job Object, ou encerrar pelo PID. | `scripts/` | nenhuma |
-| S21 | Atritos que voltam entre frentes: pasta temporária comum, porta presa depois de parar um servidor, comando que espera entrada, pedido entre frentes que não chega. | Um bloco padrão no briefing de quem coordena: subpasta por frente, conferir a porta, `</dev/null`, pedido copiado à coordenação. | reference «Worktrees e ambiente» | nenhuma |
-| S23 | O `commit_paths.py` leva, sem avisar, o trecho de outro agente quando o arquivo entra inteiro. | Listar os trechos do arquivo e pedir confirmação quando houver mais de um autor de trecho. | `scripts/commit_paths.py` | nenhuma |
 
 ### A conferir com trabalho real
 

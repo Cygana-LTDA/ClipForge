@@ -233,24 +233,12 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Fila e testes
 
-1. Trabalho grande no começo da fila ainda segura os pequenos atrás dele. (SKI S1)
-2. Os quadros dourados do motor não usam mais a placa de vídeo, mas o `run_tests.py` ainda os põe na fila dela, junto com as
-   transições. Separar as duas suítes.
-4. Um trabalho travado não é encerrado, e só quem pede o `--status` vê o atraso. (SKI S5)
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
-44. Com o programa aberto, compilar a API fica preso; e compilar em outra pasta quebra os testes. (SKI S14)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
 ### Vários agentes na mesma pasta
 
-9. Não há como testar só o que foi commitado sem montar uma cópia à mão. (MOT S31, SKI S15)
-10. O comando de commit não separa linhas coladas de dois agentes. (SKI S16)
-11. O número da versão da Skill colide quando dois agentes gravam no mesmo dia. (SKI S18)
 12. O fim de linha muda conforme a ferramenta e suja as diferenças. (SKI S17)
-43. O comando de commit leva, sem avisar, o trecho de outro agente quando o arquivo entra inteiro. Aconteceu no commit da
-    Shiva Labs com o personagem principal, que levou três trechos do tatu. (SKI S23)
-13. Tropeços que se repetem: pasta temporária comum, porta presa, comando parado à espera do teclado e pedido entre
-    agentes que não chega. Falta um bloco padrão na instrução de cada agente. (SKI S20 e S21)
 
 ### Ver e comparar o resultado
 
@@ -265,7 +253,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 60. Os vídeos foram conferidos só por folhas de quadros, nunca tocando nem no celular. A prévia de celular já existe
     (`previa`, em 720 × 1280); falta alguém ver uma.
 64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
-65. O `final` do estúdio não pede vez ao agendador da máquina. (MOT S61)
 
 ### Material de teste e ferramentas
 
