@@ -10,7 +10,7 @@ Cada pasta `brands/<marca>/` contém:
 
 O `build.py` gera o `brand.css` a partir desse kit. Cada cor `X` vira `--X` e `--XRgb`, e o template usa `accent`, `accentDeep`, `accentHi`, `accentLight`, `problem` e `bg`, mais a opcional `problemInk` (texto sobre `problem`; sem ela, branco).
 
-**A marca também está escrita em outros três lugares:** `animation/src/brand/` (motor), `motion_base.py` (carrossel) e `pixelstudio/estudio.py` (pixel art). Mudou uma cor ou a fonte aqui, mude neles, ou declare a diferença com o motivo em `library/tests/test_brands.py`, que compara os quatro.
+**A marca também está escrita em outros três lugares:** `animation/src/brand/` (motor), `motion_base.py` (carrossel) e `pixelstudio/estudio.py` (pixel art). Mudou uma cor ou a fonte aqui, mude neles, ou declare a diferença com o motivo em `library/brand_copies.py`; os testes comparam os quatro.
 
 **Cor do problema (`problem`):** é a segunda cor de destaque do template (pílula da legenda até `captions.problemUntil`, checks, alertas). Use só cor do manual da marca, diferente do `accent`. Confira o contraste do texto: se branco ficar abaixo de 4,5:1, defina `problemInk` com uma cor escura da marca.
 
