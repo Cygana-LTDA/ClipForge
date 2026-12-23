@@ -17,23 +17,28 @@ const PAPER: Tones = { top: '#FFFFFF', light: '#FFFFFF', mid: '#D6D6D6', dark: '
 const CHECK = (x: number, y: number, size: number, width: number): Mark => line([[x - size * 0.45, y + size * 0.02], [x - size * 0.1, y + size * 0.36], [x + size * 0.48, y - size * 0.34]], WHITE, width);
 
 export const DRIVE = { w: 350, d: 236, h: 62, label: { x: 102, y: 26, w: 224, h: 104 } } as const;
+/** The panel across the whole top, from `scene.support-desk` v4 on: the label is read on a phone, also in an ad. */
+export const WIDE_LABEL = { x: 18, y: 20, w: 314, h: 128 } as const;
 
 /** External drive with a labelled panel. `tested` runs the bar; `done` turns the light on. */
-export function drive(at: At, label: { text: string; size: number; prop: string }, tested: number, done: boolean, accent: string): Solid {
-  const { w, d, h, label: panel } = DRIVE;
+export function drive(at: At, label: { text: string; size: number; prop: string }, tested: number, done: boolean, accent: string, panel: typeof DRIVE.label | typeof WIDE_LABEL = DRIVE.label): Solid {
+  const { w, d, h } = DRIVE;
+  // The bar and the light go down with a taller panel; the slits are only where there is room for them.
+  const wide = panel === WIDE_LABEL;
+  const [bar, light] = wide ? [170, 188] : [158, 174];
   return {
     id: 'hd',
     ...at,
     parts: [
       slab({ w, d, h, r: 26 }, WHITE_PLASTIC, {
         top: [
-          ...times(5, (i) => rect(24 + i * 14, 28, 7, d - 56, '#BDBDBD', 3)),
+          ...times(wide ? 0 : 5, (i) => rect(24 + i * 14, 28, 7, d - 56, '#BDBDBD', 3)),
           rect(panel.x, panel.y, panel.w, panel.h, done ? accent : INK, 12),
-          { kind: 'text', text: label.text, x: panel.x + 14, y: panel.y + panel.h / 2 + label.size * 0.35, size: label.size, color: WHITE, prop: label.prop },
-          rect(panel.x, 158, 144, 20, '#B9B9B9', 10),
-          ...(tested > 0 ? [rect(panel.x, 158, Math.max(20, 144 * tested), 20, done ? accent : INK, 10)] : []),
-          disc(292, 174, 30, done ? accent : '#C6C6C6'),
-          ...(done ? [CHECK(292, 174, 32, 8)] : [disc(292, 174, 13, tested > 0 ? INK : '#8A8A8A')]),
+          { kind: 'text', text: label.text, x: panel.x + (wide ? 10 : 14), y: panel.y + panel.h / 2 + label.size * 0.35, size: label.size, color: WHITE, prop: label.prop },
+          rect(panel.x, bar, 144, 20, '#B9B9B9', 10),
+          ...(tested > 0 ? [rect(panel.x, bar, Math.max(20, 144 * tested), 20, done ? accent : INK, 10)] : []),
+          disc(292, light, 30, done ? accent : '#C6C6C6'),
+          ...(done ? [CHECK(292, light, 32, 8)] : [disc(292, light, 13, tested > 0 ? INK : '#8A8A8A')]),
         ],
         right: [rect(d / 2 - 30, 16, 60, 30, '#5A5A5A', 5), rect(d / 2 - 23, 22, 46, 18, INK, 3)],
       }),

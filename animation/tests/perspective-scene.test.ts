@@ -9,7 +9,7 @@ import { deskCamera, deskSolids, BESIDE_PERSON, personReach, TABLE, VIEWS } from
 import { DESK_VIEWS } from '../src/elements/scene/support-desk/manifest.ts';
 import { pixel } from '../src/brand/pixel.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
-import { assertHandOffCaption, assertInAdArea, captioned, facesInAd } from './helpers/person-caption.ts';
+import { assertHandOffCaption, assertInAdArea, assertThingsOffCaption, bodiesOffCaption, captioned, facesInAd, thingsOfSolids } from './helpers/person-caption.ts';
 import { footprint, standing } from '../src/elements/scene/perspective/person.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 960 }, distance: 1700, focal: 1700, pitch: 50, yaw: 20 };
@@ -121,10 +121,12 @@ test('desk: the label is readable and the drive and the screen are whole and ove
 });
 
 test('desk with a person: nothing goes through it in any view, and it stands below the drive and left of the caption', () => {
-  for (const { views, notes, person: place } of Object.values(BESIDE_PERSON)) for (const view of DESK_VIEWS) {
+  for (const [use, { views, notes, person: place }] of Object.entries(BESIDE_PERSON)) for (const view of DESK_VIEWS) {
     const at = views[view];
     const person = { layer: 'p', ...place };
     for (let frame = 0; frame < FRAMES; frame += 2) drawingOrder([...deskSolids(pixel, frame, CUES, LABEL, '#BE1622', true, notes), footprint(at, person)], at);
+    // In an ad the caption is above it (the test of desk v4).
+    if (use === 'ad') continue;
     const { feet, scale } = standing(at, person);
     assert.ok(feet.x > 150 && feet.x < 340 && feet.y > 1480 && feet.y < 1840, `${view}: (${feet.x.toFixed(0)}, ${feet.y.toFixed(0)})`);
     assert.ok(feet.y - person.height * scale > 560, `${view}: a cabeça entra no título`);
@@ -134,24 +136,16 @@ test('desk with a person: nothing goes through it in any view, and it stands bel
 test('desk with a person: the hand of every client stays off the caption beside its waist', () => {
   const example = captioned('support-desk-person-demo', 'support-desk');
   const { views: { left, right }, person } = BESIDE_PERSON[3];
-  for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } }), who);
+  const at = (frame: number) => ({ camera: deskCamera(left, right, frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } });
+  for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+  assert.deepEqual(bodiesOffCaption(example, at), ['gecko', 'pen-sketch']);
 });
 
-test('desk with a person: nothing on the desk is under the caption beside its waist', () => {
-  const { pills } = captioned('support-desk-person-demo', 'support-desk');
-  const { views: { left, right } } = BESIDE_PERSON[3];
-  for (const pill of pills) {
-    for (let frame = pill.from; frame < Math.min(pill.until, FRAMES); frame += 1) {
-      const at = deskCamera(left, right, frame, FRAMES);
-      for (const solid of deskSolids(pixel, frame, CUES, LABEL, accent, true)) {
-        for (const part of solid.parts) for (const v of part.outline) for (const z of [part.z, part.z + part.h]) {
-          const { x, y } = place(solid, v);
-          const p = project(at, [x, y, (solid.z ?? 0) + z]);
-          assert.ok(p.x < pill.left || p.x > pill.right || p.y < pill.top || p.y > pill.bottom, `«${pill.text}», quadro ${frame}: ${solid.id} em (${p.x.toFixed(0)}, ${p.y.toFixed(0)}), pílula até y ${pill.bottom.toFixed(0)}`);
-        }
-      }
-    }
-  }
+test('desk with a person: nothing on the desk is under the caption, beside its waist or in an ad', () => {
+  const { left, right } = BESIDE_PERSON[3].views;
+  assertThingsOffCaption(captioned('support-desk-person-demo', 'support-desk'), (frame) => deskCamera(left, right, frame, FRAMES), (frame) => thingsOfSolids(deskSolids(pixel, frame, CUES, LABEL, accent, true)));
+  const { views, notes, panel } = BESIDE_PERSON.ad;
+  assertThingsOffCaption(captioned('support-desk-ad-demo', 'support-desk'), (frame) => deskCamera(views.left, views.screen, frame, FRAMES), (frame) => thingsOfSolids(deskSolids(pixel, frame, CUES, LABEL, accent, true, notes, panel)));
 });
 
 test('desk with a person, in an ad: title, caption, face and the label of the drive are where no app covers them', () => {
@@ -167,6 +161,21 @@ test('desk with a person, in an ad: title, caption, face and the label of the dr
   assertInAdArea(example, at, label);
   // The others have the face too low for an ad (references/elements-perspective.md).
   assert.deepEqual(facesInAd(example, at), ['gecko', 'pen-sketch', 'pixel-person', 'anteater']);
+});
+
+test('desk v4 in an ad: the drive and the notebook are whole in the free area, and so is every face', () => {
+  const example = captioned('support-desk-ad-demo', 'support-desk');
+  const { views, person, panel, notes } = BESIDE_PERSON.ad;
+  for (const from of DESK_VIEWS) for (const to of DESK_VIEWS) {
+    const at = (frame: number) => ({ camera: deskCamera(views[from], views[to], frame, FRAMES), person: { layer: 'p', ...person, reach: personReach(pixel, frame, CUES) } });
+    const things = (frame: number) => deskSolids(pixel, frame, CUES, LABEL, accent, true, notes, panel)
+      .filter(({ id }) => id === 'hd' || id === 'notebook')
+      .flatMap((solid) => solid.parts.flatMap((part) => part.outline.flatMap((v) => [part.z, part.z + part.h].map((z): [number, number, number] => { const p = place(solid, v); return [p.x, p.y, (solid.z ?? 0) + z]; }))));
+    assertInAdArea(example, at, things);
+    assert.deepEqual(facesInAd(example, at), CLIENTS);
+    for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+    assert.deepEqual(bodiesOffCaption(example, at), CLIENTS);
+  }
 });
 
 test('desk with a person: the hand never jumps and does one thing at a time', () => {

@@ -5,16 +5,18 @@ import { join } from 'node:path';
 import { brands } from '../../src/brand/index.ts';
 import { wordFrames, type ResolvedWord } from '../../src/composition/types.ts';
 import { CLIENTS, linesOf, type ClientProps } from '../../src/elements/character/client/manifest.ts';
-import { CAST, handOnFrame, scaleOf, STAGE } from '../../src/elements/character/client/paint.ts';
-import { beatAt, moodTimeline, sentenceStarts } from '../../src/elements/character/client/timeline.ts';
+import { CAST, handOnFrame, inDrawing, scaleOf, STAGE } from '../../src/elements/character/client/paint.ts';
+import { beatAt, moodTimeline, sentenceStarts, type ClientMood } from '../../src/elements/character/client/timeline.ts';
 import { trunkBone } from '../../src/elements/character/team/figure.ts';
 import { linesOf as teamLines, type TeamProps } from '../../src/elements/character/team/manifest.ts';
 import { scaleOf as teamScale, TEAM } from '../../src/elements/character/team/paint.ts';
 import { bySentence, stanceOf } from '../../src/elements/character/team/pose.ts';
 import { lens, type V3 as Point } from '../../src/elements/character/team/space.ts';
+import type { Body } from '../../src/elements/scene/perspective/body.ts';
 import type { Camera } from '../../src/elements/scene/perspective/camera.ts';
 import { project, type V3 } from '../../src/elements/scene/perspective/camera.ts';
 import { standing, type Person } from '../../src/elements/scene/perspective/person.ts';
+import { place, type Solid } from '../../src/elements/scene/perspective/solid.ts';
 import { captionChunks, captionRules, captionSense, displayWord } from '../../src/elements/text/caption/chunks.ts';
 import { BRAND_CAPTION, brandCaptionLines } from '../../src/elements/text/caption/layout.ts';
 import { columnOf, lineLeft, type ColumnAlign, type TextArea } from '../../src/elements/text/shared/column.ts';
@@ -69,13 +71,57 @@ export function captioned(example: string, transcript: string) {
 type Example = ReturnType<typeof captioned>;
 type At = (frame: number) => { camera: Camera; person: Person };
 
-const insideAd = (what: string, box: { left: number; right: number; top: number; bottom: number }) => {
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const insideAd = (what: string, box: Box) => {
   const { left, right, top, bottom } = AD_FREE_AREA;
   assert.ok(box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom, `${what} fora da área de anúncio: x ${box.left.toFixed(0)} a ${box.right.toFixed(0)}, y ${box.top.toFixed(0)} a ${box.bottom.toFixed(0)}`);
 };
 
 /** From the top of the head to the end of the mouth, in heights of the figure, measured on the desk of Pixel. */
 const FACE: Record<ClientProps['who'], number> = { gecko: 0.25, 'pen-sketch': 0.3, 'pixel-person': 0.31, armadillo: 0.33, multimeter: 0.37, fuzzy: 0.53, anteater: 0.3, penguin: 0.38 };
+
+/** What a client covers beside its middle, facing right, by state and by band of the drawing from the floor up (measure-client-body.ts). */
+const BODY = JSON.parse(readFileSync(join(packageRoot, 'tests', 'helpers', 'client-body.json'), 'utf8')) as Record<ClientProps['who'], Record<ClientMood | 'reaching', readonly (readonly [number, number] | null)[]>>;
+const BAND = 20;
+/** Half of an arm, units of the drawing. */
+const ARM = 13;
+
+/** Gap between two boxes, px; 0 when they touch. */
+const apart = (a: Box, b: Box) => Math.hypot(Math.max(a.left - b.right, 0, b.left - a.right), Math.max(a.top - b.bottom, 0, b.top - a.bottom));
+
+/** Something of the scene that has a mark (`objectMark`), as groups of points: each group is one convex piece. */
+export interface Thing {
+  id: string;
+  pieces: readonly (readonly V3[])[];
+}
+export const thingsOfSolids = (solids: readonly Solid[]): Thing[] =>
+  solids.map((solid) => ({ id: solid.id, pieces: solid.parts.map((part) => part.outline.flatMap((v) => { const { x, y } = place(solid, v); return [part.z, part.z + part.h].map((z): V3 => [x, y, (solid.z ?? 0) + z]); })) }));
+export const thingsOfBodies = (bodies: readonly Body[]): Thing[] => bodies.map(({ id, hulls }) => ({ id, pieces: hulls.map(({ points }) => points) }));
+
+/** Does a convex piece on the frame touch the box? They are apart when a line of the box or of the piece is between them. */
+function touches(box: Box, points: readonly { x: number; y: number }[]): boolean {
+  const corners = [box.left, box.right].flatMap((x) => [box.top, box.bottom].map((y) => ({ x, y })));
+  const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }, ...points.flatMap((a, i) => points.slice(i + 1).map((b) => ({ x: a.y - b.y, y: b.x - a.x })))];
+  return axes.every(({ x, y }) => {
+    const [ours, theirs] = [corners, points].map((all) => all.map((p) => p.x * x + p.y * y));
+    return Math.max(...ours) >= Math.min(...theirs) && Math.max(...theirs) >= Math.min(...ours);
+  });
+}
+
+/** No marked object of the scene is under a caption, not even one bigger than the caption. */
+export function assertThingsOffCaption({ pills, frames }: Pick<Example, 'pills' | 'frames'>, camera: (frame: number) => Camera, things: (frame: number) => readonly Thing[]) {
+  // An object goes a few px per frame: every third one is enough, with the first and the last of each caption.
+  for (const pill of pills) for (let frame = pill.from; frame < Math.min(pill.until, frames); frame = frame + 3 < pill.until - 1 || frame === pill.until - 1 ? frame + 3 : pill.until - 1) {
+    const view = camera(frame);
+    for (const { id, pieces } of things(frame)) for (const piece of pieces) assert.ok(!touches(pill, piece.map((point) => project(view, point))), `quadro ${frame}: «${pill.text}» fica sobre ${id}`);
+  }
+}
 
 /** The clients whose whole face stays inside AD_FREE_AREA in every frame, in this place of the scene. */
 export const facesInAd = ({ frames }: Example, at: At): ClientProps['who'][] =>
@@ -109,7 +155,7 @@ function assertPillsInPost({ pills, area }: Example) {
   if (area === 'post') for (const pill of pills) assert.ok(pill.left >= left && pill.right <= FRAME_WIDTH - right && pill.bottom <= CAPTION_LIMIT_Y, `«${pill.text}» fora da área livre: x ${pill.left.toFixed(0)} a ${pill.right.toFixed(0)}, até y ${pill.bottom.toFixed(0)}`);
 }
 
-const off = (box: { left: number; right: number; top: number; bottom: number }, x: number, y: number) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+const off = (box: Box, x: number, y: number) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
 
 /**
  * What a main character covers, as circles of the drawing: head, trunk, legs and the arms to the tip of the finger. A little
@@ -156,24 +202,64 @@ export function assertTeamOffCaption(example: Example, at: At, hiddenBelow: (fra
   }
 }
 
-/** Every pill of a post is where nothing covers it (an ad: assertInAdArea), and the hand of the client never comes to one of them. */
-export function assertHandOffCaption(example: Example, at: At, who = example.client.who) {
-  assertPillsInPost(example);
-  const { words, pills, client, frames } = example;
+/** What a client does in the lines of the example, and where its body is on the frame. */
+function acting({ words, client }: Example, at: At, who: ClientProps['who']) {
   const lines = linesOf(client);
   const start = (index: number) => words.find((word) => word.index === index)!.startFrame;
   const end = (index: number) => words.find((word) => word.index === index)!.endFrame;
   const moods = moodTimeline([{ at: 0, mood: client.mood ?? 'worried' }, ...(client.moods ?? []).map(({ atWord, mood }) => ({ at: start(atWord), mood }))], lines.map(({ from, to }) => ({ start: start(from), end: end(to) })));
-  for (let frame = 0; frame < frames; frame += 1) {
-    const pill = pills.find(({ from, until }) => frame >= from && frame < until);
-    if (!pill) continue;
+  return (frame: number) => {
     const { camera, person } = at(frame);
     const { feet, scale } = standing(camera, person);
-    const place = { ...feet, scale: scaleOf(who, person.height * scale, person.room && person.room * scale), left: client.faces === 'left' };
+    const spot = { ...feet, scale: scaleOf(who, person.height * scale, person.room && person.room * scale), left: client.faces === 'left' };
     const goal = person.reach && project(camera, person.reach.at);
-    const reach = goal && { x: STAGE.middle + ((goal.x - place.x) / place.scale) * (place.left ? -1 : 1), y: STAGE.floor + (goal.y - place.y) / place.scale, amount: person.reach!.amount };
-    const hand = handOnFrame(who, { moods, frame, fps: 30, mouth: 0, beat: beatAt(words, lines, frame), graphite: false, ...(reach ? { reach } : {}) }, place);
+    const reach = goal && { ...inDrawing(spot, goal), amount: person.reach!.amount };
+    const hand = handOnFrame(who, { moods, frame, fps: 30, mouth: 0, beat: beatAt(words, lines, frame), graphite: false, ...(reach ? { reach } : {}) }, spot);
+    // On the way from one state to another the body is in the bands of the new one.
+    const { mood } = [...moods].reverse().find(({ at: since }) => since <= frame)!;
+    return { hand, spot, reaching: (reach?.amount ?? 0) > 0, mood };
+  };
+}
+
+/** Every pill of a post is where nothing covers it (an ad: assertInAdArea), and the hand of the client never comes to one of them. */
+export function assertHandOffCaption(example: Example, at: At, who = example.client.who) {
+  assertPillsInPost(example);
+  const { pills, frames } = example;
+  const now = acting(example, at, who);
+  for (const pill of pills) for (let frame = pill.from; frame < Math.min(pill.until, frames); frame += 1) {
+    const { hand } = now(frame);
     const gap = off(pill, hand.x, hand.y);
     assert.ok(gap >= HAND, `${who}, quadro ${frame}: a mão (${hand.x.toFixed(0)}, ${hand.y.toFixed(0)}) fica a ${gap.toFixed(0)} px de «${pill.text}» (x ${pill.left.toFixed(0)} a ${pill.right.toFixed(0)}, y ${pill.top.toFixed(0)} a ${pill.bottom.toFixed(0)})`);
   }
 }
+
+/**
+ * The clients whose body and front arm never come to a caption, in this place of the scene and with the captions of the
+ * example, which are made for its own client: with one that is not here the caption needs another place. The bands have
+ * the widest moment of a state, so a client left out may only pass very near. `hiddenBelow` is the y of the frame from
+ * where the scene covers the body.
+ */
+export const bodiesOffCaption = (example: Example, at: At, hiddenBelow: (frame: number) => number = () => Number.POSITIVE_INFINITY): ClientProps['who'][] =>
+  CLIENTS.filter((who) => {
+    const now = acting(example, at, who);
+    const { arm, cell = 1 } = CAST[who].look;
+    return example.pills.every((pill) => {
+      for (let frame = pill.from; frame < Math.min(pill.until, example.frames); frame += 1) {
+        const { hand, spot, reaching, mood } = now(frame);
+        const side = (x: number) => spot.x + x * spot.scale * (spot.left ? -1 : 1);
+        const up = (y: number) => spot.y - y * spot.scale;
+        if (reaching) {
+          const shoulder = { x: side(arm!.x * cell - STAGE.middle), y: up(STAGE.floor - arm!.y * cell) };
+          for (let k = 0; k < 1; k += 0.1) if (off(pill, shoulder.x + (hand.x - shoulder.x) * k, shoulder.y + (hand.y - shoulder.y) * k) <= ARM * spot.scale) return false;
+        }
+        const touched = BODY[who][reaching ? 'reaching' : mood].some((reach, i) => {
+          if (!reach) return false;
+          const [a, b] = reach.map(side);
+          const band = { left: Math.min(a, b), right: Math.max(a, b), top: up((i + 1) * BAND), bottom: Math.min(hiddenBelow(frame), up(i * BAND)) };
+          return band.top < band.bottom && apart(pill, band) <= 0;
+        });
+        if (touched) return false;
+      }
+      return true;
+    });
+  });

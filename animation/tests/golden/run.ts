@@ -50,6 +50,11 @@
 //   reception-counter-person examples/reception-counter-person-demo.json (a client behind the counter: its place and the hand on the bell)
 //   caption-blocks examples/caption-blocks-demo.json (text.caption v5: blocks of the author, highlight in the brand color)
 //   brand-color    examples/brand-color-demo.json (title band, badge, CTA, spec table and mascot v2: no yellow by default)
+//   surfaces-<brand> examples/surface-demo.json (the same title on every surface of each kit: a new surface is in at once)
+//   team-room, support-room, server-room, lab-room, reception-room  examples/<suite>-demo.json (the closed rooms, one frame
+//                  or more for each shot; the walk is in the first two)
+//   support-desk-ad examples/support-desk-ad-demo.json (scene.support-desk v4 in an ad: label across the drive, all in the free area)
+//   light-studio-v3 examples/light-studio-person-demo.json with the scene in v3 (the pad of notes inside the strict margin)
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
@@ -110,6 +115,10 @@ interface Suite {
    * revisions stays covered by its old hashes without a second copy of the example.
    */
   templateVersion?: number;
+  /** Moves one element of the document to a version, as `templateVersion` does for templates. */
+  elementVersion?: { id: string; version: number };
+  /** The one scene of the document again for each surface of the kit, in the order of the kit. */
+  surfaces?: boolean;
   /** Renders the document in another kit: the gestures share one example and each brand has its hashes. */
   brand?: string;
 }
@@ -170,6 +179,14 @@ const SUITES: Record<string, Suite> = {
   'story-v2': { frames: [100, 600], hashes: 'story-v2.hashes.json', doc: 'narrative-demo.json', templateVersion: 2 },
   'tech-stage-v3': { frames: [44, 130, 191, 260], hashes: 'tech-stage-v3.hashes.json', doc: 'tech-stage-demo.json', templateVersion: 3 },
   'dev-board-v2': { frames: [40, 160], hashes: 'dev-board-v2.hashes.json', doc: 'dev-board-demo.json', templateVersion: 2 },
+  ...Object.fromEntries(brands.map((brand) => [`surfaces-${brand.id}`, { frames: Object.keys(brand.surfaces).map((_, i) => i * 40 + 35), hashes: `surfaces-${brand.id}.hashes.json`, doc: 'surface-demo.json', brand: brand.id, surfaces: true }])),
+  'team-room': { frames: [0, 40, 80, 130, 190, 250, 340], hashes: 'team-room.hashes.json', doc: 'team-room-demo.json' },
+  'support-room': { frames: [0, 40, 80, 130, 190, 270, 360], hashes: 'support-room.hashes.json', doc: 'support-room-demo.json' },
+  'server-room': { frames: [0, 40, 80, 130, 190, 270, 370], hashes: 'server-room.hashes.json', doc: 'server-room-demo.json' },
+  'lab-room': { frames: [0, 40, 80, 130, 190, 270, 390], hashes: 'lab-room.hashes.json', doc: 'lab-room-demo.json' },
+  'reception-room': { frames: [0, 40, 80, 130, 190, 270, 370], hashes: 'reception-room.hashes.json', doc: 'reception-room-demo.json' },
+  'support-desk-ad': { frames: [0, 20, 112, 150, 261], hashes: 'support-desk-ad.hashes.json', doc: 'support-desk-ad-demo.json' },
+  'light-studio-v3': { frames: [112, 205, 216, 227], hashes: 'light-studio-v3.hashes.json', doc: 'light-studio-person-demo.json', elementVersion: { id: 'scene.light-studio', version: 3 } },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
@@ -235,9 +252,24 @@ async function goldenAssets(work: string, documentText: string, composition: unk
 
 function suiteDocument(source: string, suite: Suite): string {
   const text = suite.brand === undefined ? source : JSON.stringify({ ...JSON.parse(source), brand: suite.brand });
-  if (suite.templateVersion === undefined) return text;
-  const doc = JSON.parse(text) as { scenes: { kind: string; template?: { version: number } }[] };
-  for (const scene of doc.scenes) if (scene.kind === 'template' && scene.template) scene.template.version = suite.templateVersion;
+  if (suite.templateVersion === undefined && !suite.elementVersion && !suite.surfaces) return text;
+  interface SuiteLayer { id: string; element: { id: string; version: number }; props: Record<string, unknown> }
+  const doc = JSON.parse(text) as { brand: string; scenes: { id: string; name: string; kind: string; template?: { version: number }; layers?: SuiteLayer[] }[] };
+  if (suite.surfaces) {
+    const [scene] = doc.scenes;
+    // Ids are unique in a document: the first digits of each say which surface it is.
+    const own = (id: string, i: number) => `${i.toString(16).padStart(8, '0')}${id.slice(8)}`;
+    doc.scenes = Object.keys(brands.find(({ id }) => id === doc.brand)!.surfaces).map((surface, i) => ({
+      ...scene,
+      id: own(scene.id, i),
+      name: `Superfície ${surface}`,
+      layers: scene.layers!.map((layer) => ({ ...layer, id: own(layer.id, i), props: 'surface' in layer.props ? { ...layer.props, surface } : layer.props })),
+    }));
+  }
+  for (const scene of doc.scenes) {
+    if (suite.templateVersion !== undefined && scene.kind === 'template' && scene.template) scene.template.version = suite.templateVersion;
+    for (const layer of scene.layers ?? []) if (layer.element.id === suite.elementVersion?.id) layer.element.version = suite.elementVersion.version;
+  }
   return JSON.stringify(doc);
 }
 

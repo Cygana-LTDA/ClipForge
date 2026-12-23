@@ -56,8 +56,23 @@ export const supportDeskEntryV2 = defineEntry({
  */
 export const supportDeskEntryV3 = defineEntry({ ...supportDeskEntryV2, version: 3 });
 
+/**
+ * `scene.support-desk` v4: v3 with the label of the drive across its whole top, read on a phone, and `area`: in an ad the
+ * camera is farther and the drive and the notebook are whole inside AD_FREE_AREA.
+ */
+export const supportDeskEntryV4 = defineEntry({
+  ...supportDeskEntryV3,
+  version: 4,
+  props: {
+    ...supportDeskEntryV3.props,
+    area: { type: 'enum', required: false, default: 'post', values: ['post', 'ad'], label: 'Uso', description: 'ad: HD, notebook e rosto dentro da área que nenhum aplicativo cobre em anúncio (x 120 a 780, y 288 a 1248).' },
+  },
+});
+
 export interface SupportDeskPropsV2 extends SupportDeskProps {
   person?: string;
+  /** From v4 on. */
+  area?: 'post' | 'ad';
 }
 
 export interface SupportDeskProps {

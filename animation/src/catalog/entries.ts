@@ -89,11 +89,11 @@ import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.t
 import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-bench/manifest.ts';
-import { lightStudioEntry, lightStudioEntryV2 } from '../elements/scene/light-studio/manifest.ts';
+import { lightStudioEntry, lightStudioEntryV2, lightStudioEntryV3 } from '../elements/scene/light-studio/manifest.ts';
 import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { labRoomEntry, receptionRoomEntry, receptionRoomEntryV2, serverRoomEntry, serverRoomEntryV2, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
-import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
+import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3, supportDeskEntryV4 } from '../elements/scene/support-desk/manifest.ts';
 import { clientEntry, clientEntryV2 } from '../elements/character/client/manifest.ts';
 import { teamEntry } from '../elements/character/team/manifest.ts';
 import { eyeEntry } from '../elements/character/eye/manifest.ts';
@@ -215,6 +215,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   repairBenchEntryV2,
   lightStudioEntry,
   lightStudioEntryV2,
+  lightStudioEntryV3,
   meetingTableEntry,
   meetingTableEntryV2,
   teamRoomEntry,
@@ -228,6 +229,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   supportDeskEntry,
   supportDeskEntryV2,
   supportDeskEntryV3,
+  supportDeskEntryV4,
   clientEntry,
   clientEntryV2,
   teamEntry,

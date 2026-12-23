@@ -12,7 +12,7 @@ import { BASE, COOLER, TAG } from '../src/elements/scene/objects/repair.ts';
 import { benchCamera, benchSolids, NOTEBOOK, PERSON, personReach, SEAT, TABLE, VIEWS, VIEWS_WITH_PERSON } from '../src/elements/scene/repair-bench/logic.ts';
 import { BENCH_VIEWS } from '../src/elements/scene/repair-bench/manifest.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
-import { assertHandOffCaption, assertInAdArea, captioned, facesInAd } from './helpers/person-caption.ts';
+import { assertHandOffCaption, assertInAdArea, assertThingsOffCaption, bodiesOffCaption, captioned, facesInAd, thingsOfSolids } from './helpers/person-caption.ts';
 
 const tones: Tones = { top: '#ffffff', light: '#dddddd', mid: '#888888', dark: '#222222' };
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} != ${b}`);
@@ -160,25 +160,19 @@ test('bench with a person: it stands before the notebook, touches nothing, and i
 });
 
 test('bench with a person: nothing on the bench is under the caption beside its waist', () => {
-  const { pills } = captioned('repair-bench-person-demo', 'repair-bench');
-  for (const pill of pills) {
-    for (let frame = pill.from; frame < Math.min(pill.until, FRAMES); frame += 1) {
-      const camera = benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES);
-      for (const solid of solidsAt(frame, camera, CUES, true)) {
-        if (solid.id === 'etiqueta' && solid.z! > 0) continue;
-        for (const part of solid.parts) for (const v of part.outline) for (const z of [part.z, part.z + part.h]) {
-          const { x, y } = place(solid, v);
-          const p = project(camera, [x, y, (solid.z ?? 0) + z]);
-          assert.ok(p.x < pill.left || p.x > pill.right || p.y < pill.top || p.y > pill.bottom, `«${pill.text}», quadro ${frame}: ${solid.id} em (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
-        }
-      }
-    }
-  }
+  const camera = (frame: number) => benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES);
+  // While the label flies to its place it passes by the caption.
+  const still = (frame: number) => solidsAt(frame, camera(frame), CUES, true).filter(({ id, z }) => id !== 'etiqueta' || z! <= 0);
+  assertThingsOffCaption(captioned('repair-bench-person-demo', 'repair-bench'), camera, (frame) => thingsOfSolids(still(frame)));
+  // In the ad the tip of the handle of the screwdriver comes to the lower edge of the caption for some frames.
+  assertThingsOffCaption(captioned('repair-bench-person-ad-demo', 'repair-bench'), camera, (frame) => thingsOfSolids(still(frame).filter(({ id }) => id !== 'chave')));
 });
 
 test('bench with a person: the hand of every client stays off the caption', () => {
   const example = captioned('repair-bench-person-demo', 'repair-bench');
-  for (const who of CLIENTS) assertHandOffCaption(example, (frame) => ({ camera: benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES), person: { ...person, reach: personReach(frame, CUES) } }), who);
+  const at = (frame: number) => ({ camera: benchCamera(VIEWS_WITH_PERSON.low, VIEWS_WITH_PERSON.top, frame, FRAMES), person: { ...person, reach: personReach(frame, CUES) } });
+  for (const who of CLIENTS) assertHandOffCaption(example, at, who);
+  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS);
 });
 
 test('bench with a person, in an ad: title, caption, face and cooler are where no app covers them', () => {

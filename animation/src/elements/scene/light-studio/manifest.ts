@@ -58,6 +58,9 @@ export const lightStudioEntryV2 = defineEntry({
   },
 });
 
+/** `scene.light-studio` v3: v2 with the pad of notes inside the strict margin of the lint. Without a person it draws the same pixels as v1. */
+export const lightStudioEntryV3 = defineEntry({ ...lightStudioEntryV2, version: 3 });
+
 export interface LightStudioPropsV2 extends LightStudioProps {
   person?: string;
 }

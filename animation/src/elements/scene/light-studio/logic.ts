@@ -38,9 +38,12 @@ export interface Layout {
   pad?: Plane;
   lit: number;
 }
-export const LAYOUTS: { alone: Layout; person: Layout } = {
+const PERSON_SHEET = sized(leaning([-30, 1345, FLOOR], SHEET.h * 0.8, 70, 10), 0.8);
+export const LAYOUTS: { alone: Layout; person: Layout; personV3: Layout } = {
   alone: { sheet: SHEET_AT, lit: 640 },
-  person: { sheet: sized(leaning([-30, 1345, FLOOR], SHEET.h * 0.8, 70, 10), 0.8), pad: leaning([214, 420, FLOOR], NOTE.h, 24, 14), lit: 960 },
+  person: { sheet: PERSON_SHEET, pad: leaning([214, 420, FLOOR], NOTE.h, 24, 14), lit: 960 },
+  // Nearer to the character: the word of the note is never under the buttons of the apps.
+  personV3: { sheet: PERSON_SHEET, pad: leaning([130, 420, FLOOR], NOTE.h, 24, 14), lit: 960 },
 };
 
 const LAMP: V3 = [-300, 2400, 760];

@@ -4,7 +4,7 @@ Uma mesa com objetos sólidos vista por uma câmera, para os ambientes das marca
 ([`docs/identidade-animacao-lotus.md`](../../../docs/identidade-animacao-lotus.md#ambientes)). O código está em
 `animation/src/elements/scene/`: `perspective/` é a base, `objects/` os objetos por ofício e cada cena tem a sua pasta.
 
-Conteúdo: uma seção por cena pronta, [Montar outra cena](#montar-outra-cena),
+Conteúdo: uma seção por cena pronta, [Salas fechadas](#salas-fechadas), [Montar outra cena](#montar-outra-cena),
 [Personagem na cena](#personagem-na-cena) e as regras no fim.
 
 ## `scene.support-desk` (Pixel)
@@ -27,6 +27,9 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
   cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem, o bloco de notas desce para dar
   lugar à legenda e a câmera gira menos. Exemplo: `animation/examples/support-desk-person-demo.json`. A v2 tem o bloco mais
   alto e serve só a peças antigas.
+- **Use a v4 em peça nova.** A etiqueta ocupa o tampo do HD de lado a lado: «BACKUP» sai com uns 45 px no post, contra 31
+  na v3. Em `area: ad` a câmera fica mais longe, e o HD, o notebook e o rosto de qualquer cliente cabem na área livre de
+  anúncio; a etiqueta fica perto de 32 px. Exemplo: `animation/examples/support-desk-ad-demo.json`.
 
 ## `scene.repair-bench` (Shiva Labs)
 
@@ -92,6 +95,7 @@ com personagem, `animation/examples/light-studio-person-demo.json`.
 - Com `person`, a legenda vai embaixo do olho, em `x` 475, `y` 1400, `size` 46, e a folha desce para depois dela. O olho é
   mais largo que alto: não sobra lugar ao lado da cintura.
 - Com `person`, a mão sai para o bloco 26 quadros antes de `note`: não ponha outro gesto da mão direita ali.
+- Use a v3: o bloco de recados fica mais perto do olho, e o texto dele nunca passa da margem dos botões dos aplicativos.
 
 ## `scene.reception-counter` (IRISAC)
 
@@ -139,6 +143,45 @@ caso pousa no centro, a peça vermelha pousa nela, a borda da mesa acende e a fo
 - O IRISAC não tem aba: citado, entra pelo nome.
 - Com `person`, a mesa sobe e a legenda vai em `x` 661, `y` 1400, `size` 46. Os oito clientes cabem sem cobrir as abas; em
   chão preto, o tamanduá pede `rim`.
+
+## Salas fechadas
+
+Cinco salas com quatro paredes, filmadas na altura dos olhos e de vários lados. Um personagem principal (`character.team`)
+entra pela porta, anda até o lugar dele, mostra um objeto cujas quatro partes ficam prontas e fala com a câmera.
+
+| Cena | Marca | Aonde vai e o que mostra | Exemplo (`animation/examples/`) |
+|---|---|---|---|
+| `scene.team-room` | Lotus Squad | à mesa, a pasta do caso | `team-room-demo.json` |
+| `scene.support-room` | Pixel | à mesa, o HD de backup ligado ao notebook | `support-room-demo.json` |
+| `scene.server-room` v2 | AtomX | aos racks, o switch e o cabo do ponto | `server-room-demo.json` |
+| `scene.lab-room` | Shiva Labs | à bancada, o notebook aberto e a peça que falta | `lab-room-demo.json` |
+| `scene.reception-room` v2 | IRISAC | ao balcão, a campainha e a agenda | `reception-room-demo.json` |
+
+As props são as mesmas nas cinco:
+
+| Prop | O que faz |
+|---|---|
+| `person` | Camada `character.team` da mesma cena. A sala decide o caminho, o lugar, o lado, o tamanho e a sombra. |
+| `label`, `doneLabel` | Nome no objeto e o que entra no lugar dele no fim, até 14 letras cada. |
+| `shots` | De 1 a 8 tomadas, cada uma com `atWord` e `shot`. A primeira vale desde o quadro 0. |
+| `arriveAt`, `showAt`, `startAt`, `endAt` | Quadro em que ele chega, mostra o objeto, a primeira parte fica pronta e a última. |
+| `arriveAtWord`, `showAtWord`, `startAtWord`, `endAtWord` | O mesmo, na palavra da narração. Vale no lugar do quadro. |
+
+| `shot` | O que se vê |
+|---|---|
+| `door` | A sala com a porta: a entrada. |
+| `walk` | De lado, andando. |
+| `half` | Meio corpo, com o objeto. |
+| `opposite` | Do outro lado da sala. |
+| `detail` | O objeto de perto, sem o personagem. |
+
+- As tomadas são livres: qualquer ordem, repetidas ou só uma. O exemplo mostra uma de cada para servir de prova.
+- O andar sai do caminho e do tempo até `arriveAt`: o pé fica preso ao chão até o passo seguinte e, num caminho longo, os
+  passos ficam mais rápidos, não mais compridos. Mais tempo até a chegada dá um passo mais calmo (o padrão é 96 quadros).
+- A legenda dos exemplos fica embaixo (`y` 1540) e passa pelas pernas nas tomadas de corpo inteiro.
+- O personagem não senta, não se apoia nem carrega objeto.
+- O código comum está em `rooms/visit.ts` (tomadas e gestos) e `perspective/walk.ts` (andar); cada sala é um arquivo em
+  `rooms/`. Uma sala nova usa as mesmas peças e móveis de `objects/furniture.ts` e `objects/devices.ts`.
 
 ## Montar outra cena
 
@@ -214,6 +257,12 @@ Uma camada plana, sempre de frente para a câmera, de pé no tampo e entre os ob
   na espiral do bloco no começo da cena.
 - A mão fica a 36 px ou mais da pílula em todo quadro. Teste com `captioned` e `assertHandOffCaption`
   (`animation/tests/helpers/person-caption.ts`), como a mesa da Pixel faz com os oito clientes.
+- O corpo e o braço também não tocam a pílula: `bodiesOffCaption` diz com quais clientes a legenda do exemplo serve. Na mesa
+  da Pixel, só a lagartixa e o rabisco; na da Lotus, todos menos o `fuzzy`, o tamanduá e o pinguim; na sala da AtomX, todos
+  menos o multímetro e o tamanduá; no balcão, o rabisco, a `pixel-person`, o tatu e o multímetro. Com outro, afaste a
+  legenda e confira com `npm run sheet`. A medida pega o momento mais largo de cada estado: quem ficou de fora pode só
+  passar muito perto.
+- Nenhum objeto fica sob a legenda: `assertThingsOffCaption`, com `thingsOfSolids` ou `thingsOfBodies`.
 - **Não serve para anúncio**, que tem outro formato:
 
 **Legenda com personagem, em anúncio**
@@ -223,11 +272,11 @@ O que nenhum aplicativo cobre em anúncio vai de x 120 a 780 e de y 288 a 1248 (
 - Título `text.scene-title` v2 com `area: ad`, `top` 288 e `size` em torno de 74.
 - Legenda `text.caption` v4 logo abaixo dele, com `align: left`, sem `x`: as duas começam em x 120. Na mesa da Pixel, `y` 564 e
   `size` 48; na bancada da Shiva Labs, título 64 e legenda em `y` 516 e `size` 44, acima da chave de fenda.
-- O rosto precisa acabar acima de y 1248. Na mesa da Pixel, use `cameraTo: screen` e a lagartixa, o rabisco, a `pixel-person`
-  ou o tamanduá; nos outros o rosto desce demais. Na bancada, só o `fuzzy` não cabe.
-- Pernas, mesa e parte do notebook ficam fora: nada que a peça precise dizer pode estar só ali.
+- O rosto precisa acabar acima de y 1248. A mesa da Pixel v4, com `area: ad`, serve aos oito clientes. Na v3, use
+  `cameraTo: screen` e a lagartixa, o rabisco, a `pixel-person` ou o tamanduá. Na bancada, só o `fuzzy` não cabe.
+- Pernas e mesa ficam fora, e na v3 da mesa da Pixel também parte do notebook: nada que a peça precise dizer pode estar só ali.
 - Teste com `assertInAdArea` e `facesInAd` (`animation/tests/helpers/person-caption.ts`). Exemplos:
-  `animation/examples/support-desk-person-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.
+  `animation/examples/support-desk-ad-demo.json` e `animation/examples/repair-bench-person-ad-demo.json`.
 
 **Regras**
 

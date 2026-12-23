@@ -2,7 +2,7 @@
 import type { BrandMove } from '../../../brand/gesture.ts';
 import { cubicBezier, Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
-import { checklist, drive, DRIVE, keyboard, laptop, mouse, mug, pen, plug } from '../objects/office.ts';
+import { checklist, drive, DRIVE, WIDE_LABEL, keyboard, laptop, mouse, mug, pen, plug } from '../objects/office.ts';
 import { between, type Camera, type V3 } from '../perspective/camera.ts';
 import type { Solid } from '../perspective/solid.ts';
 import type { DESK_VIEWS } from './manifest.ts';
@@ -52,11 +52,24 @@ export function personReach(move: Pick<BrandMove, 'motion'>, frame: number, cues
   return { at: [LAPTOP_AT.x + 150, LAPTOP_AT.y, 150], amount: interpolate(frame, [shows, shows + HAND.go, opens, opens + HAND.back], [0, 1, 1, 0], smooth) };
 }
 
-/** By version of the scene: the cameras with a person, its place and the top of the notepad beside it. */
+/** In an ad the camera is farther and looks at the drive and the notebook together: the two are whole inside AD_FREE_AREA. */
+const SEEN_IN_AD = { screen: { x: 450, y: 930 }, focal: 1700, target: { x: 5, y: 60 } } as const;
+export const VIEWS_AD: typeof VIEWS_WITH_PERSON = {
+  wide: { ...SEEN_IN_AD, distance: 2660, pitch: 48, yaw: 0 },
+  left: { ...SEEN_IN_AD, distance: 2660, pitch: 48, yaw: 3 },
+  right: { ...SEEN_IN_AD, distance: 2640, pitch: 47, yaw: -2 },
+  screen: { ...SEEN_IN_AD, distance: 2640, pitch: 49, yaw: -1 },
+};
+
+const V3 = { views: VIEWS_V3, notes: 670, person: { ...PERSON, x: -180, room: 530 }, table: TABLE, panel: DRIVE.label } as const;
+/** By version of the scene: the cameras with a person, its place, the top of the notepad beside it, the table and the label of the drive. */
 export const BESIDE_PERSON = {
-  2: { views: VIEWS_WITH_PERSON, notes: 560, person: PERSON },
+  2: { ...V3, views: VIEWS_WITH_PERSON, notes: 560, person: PERSON },
   // The head of a tall character stays below the label of the drive.
-  3: { views: VIEWS_V3, notes: 670, person: { ...PERSON, x: -180, room: 530 } },
+  3: V3,
+  4: { ...V3, panel: WIDE_LABEL },
+  // Seen from farther, the table would end inside the frame.
+  ad: { ...V3, views: VIEWS_AD, table: { ...TABLE, box: { x: -1000, y: -640, w: 2100, d: 2300 } }, panel: WIDE_LABEL },
 } as const;
 
 export interface DeskCues {
@@ -82,7 +95,7 @@ const eased = (move: Pick<BrandMove, 'motion'>, frame: number, at: number, frame
 /** The plug is in on its frame: it leaves before, as the hand of who does it. */
 const plugAway = (move: Pick<BrandMove, 'motion'>, frame: number, plugAt: number) => 1 - eased(move, frame, plugAt - CLICK, CLICK);
 
-export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues: DeskCues, label: { text: string; size: number }, accent: string, person = false, notes: number = BESIDE_PERSON[3].notes): Solid[] {
+export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues: DeskCues, label: { text: string; size: number }, accent: string, person = false, notes: number = V3.notes, panel: typeof DRIVE.label | typeof WIDE_LABEL = DRIVE.label): Solid[] {
   const done = frame >= cues.done;
   // It is already coming down on frame 0, so the scene starts with something happening.
   const down = interpolate(frame, [0, LANDS], [0, 1], { easing: (t) => t * t });
@@ -93,7 +106,7 @@ export function deskSolids(move: Pick<BrandMove, 'motion'>, frame: number, cues:
   const files = frame < cues.files ? 0 : 1 + Math.floor((frame - cues.files) / 3);
   const checked = (away === 0 ? 1 : 0) + (tested > 0 ? 1 : 0) + (done ? 1 : 0);
   return [
-    drive({ ...at, z: 110 * (1 - down), turn: -8 * (1 - eased(move, frame, 3, LANDS - 3)) }, { ...label, prop: '/label' }, tested, done, accent),
+    drive({ ...at, z: 110 * (1 - down), turn: -8 * (1 - eased(move, frame, 3, LANDS - 3)) }, { ...label, prop: '/label' }, tested, done, accent, panel),
     plug(port, away, 14),
     laptop(LAPTOP_AT, files === 0 ? { on: false } : { on: true, files, chosen: frame >= cues.test, opened: done }, accent),
     ...(person ? [mug({ x: -340, y: 960, turn: 160 }), checklist({ x: 130, y: notes }, checked, accent), pen({ x: 84, y: notes + 30 })] : [

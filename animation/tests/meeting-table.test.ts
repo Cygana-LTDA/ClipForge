@@ -14,7 +14,7 @@ import { beside, LAYOUTS, leafDegrees, meetingBodies, PERSON, personReach, VIEWS
 import { MEETING_VIEWS } from '../src/elements/scene/meeting-table/manifest.ts';
 import { CLIENTS } from '../src/elements/character/client/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
-import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
+import { assertHandOffCaption, assertThingsOffCaption, bodiesOffCaption, captioned, thingsOfBodies } from './helpers/person-caption.ts';
 
 const near = (a: readonly number[], b: readonly number[], by = 1e-6) => a.forEach((value, i) => assert.ok(Math.abs(value - b[i]) <= by, `[${a}] != [${b}]`));
 const box = (points: readonly V3[]) => [0, 1, 2].flatMap((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
@@ -185,5 +185,9 @@ test('table: the hand goes to the folder and to the list on their words, one at 
 });
 
 test('table: the caption is free and off the hand, with any of the eight clients', () => {
-  for (const who of CLIENTS) assertHandOffCaption(demo, (frame) => ({ camera: cameraWith('left', 'right', frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } }), who);
+  const camera = (frame: number) => cameraWith('left', 'right', frame);
+  const at = (frame: number) => ({ camera: camera(frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } });
+  for (const who of CLIENTS) assertHandOffCaption(demo, at, who);
+  assert.deepEqual(bodiesOffCaption(demo, at), ['gecko', 'pen-sketch', 'pixel-person', 'armadillo', 'multimeter']);
+  assertThingsOffCaption(demo, camera, (frame) => thingsOfBodies(bodiesAt(frame, camera(frame), CUES, LAYOUTS.person)));
 });

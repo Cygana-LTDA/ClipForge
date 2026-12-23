@@ -10,7 +10,8 @@ import { OUTLET, RACK_SIZE, TAG } from '../src/elements/scene/objects/network.ts
 import { ALONE, beside, FLOOR, layoutOf, OUTLET_AT, PERSON, personReach, RACK_AT, roomBodies, roomPlaces, TAG_AT, TOGETHER, VIEWS, WALL } from '../src/elements/scene/network-room/logic.ts';
 import { ROOM_VIEWS } from '../src/elements/scene/network-room/manifest.ts';
 import { deskCamera as slowCamera } from '../src/elements/scene/support-desk/logic.ts';
-import { assertHandOffCaption, captioned } from './helpers/person-caption.ts';
+import { CLIENTS } from '../src/elements/character/client/manifest.ts';
+import { assertHandOffCaption, assertThingsOffCaption, bodiesOffCaption, captioned, thingsOfBodies } from './helpers/person-caption.ts';
 
 const camera: Camera = { target: { x: 0, y: 0 }, screen: { x: 540, y: 900 }, distance: 2000, focal: 1900, pitch: 82, yaw: 15 };
 const material: Material = { front: '#808080', up: '#ffffff', left: '#dddddd', right: '#333333', down: '#000000' };
@@ -177,7 +178,12 @@ test('room: wall and floor meet, and cover the frame', () => {
   }
 });
 
-test('room: the hand of the person of the example stays off the caption, from the first camera to the last', () => {
+test('room: the hand of the person of the example, every client and what is on the wall stay off the caption, from the first camera to the last', () => {
   const example = captioned('network-room-person-demo', 'network-room');
-  assertHandOffCaption(example, (frame) => ({ camera: slowCamera(beside(VIEWS.side), beside(VIEWS.outlet), frame, example.frames), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } }));
+  const camera = (frame: number) => slowCamera(beside(VIEWS.side), beside(VIEWS.outlet), frame, example.frames);
+  const at = (frame: number) => ({ camera: camera(frame), person: { layer: 'p', ...PERSON, reach: personReach(frame, CUES) } });
+  assertHandOffCaption(example, at);
+  // The tips of the wide ones come to the wall beside the rack.
+  assert.deepEqual(bodiesOffCaption(example, at), CLIENTS.filter((who) => who !== 'multimeter' && who !== 'anteater'));
+  assertThingsOffCaption(example, camera, (frame) => thingsOfBodies(bodiesAt(frame, true)));
 });

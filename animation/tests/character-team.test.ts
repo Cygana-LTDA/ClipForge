@@ -3,21 +3,24 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { atomx } from '../src/brand/atomx.ts';
+import { lotus } from '../src/brand/lotus.ts';
 import { pixel } from '../src/brand/pixel.ts';
+import { shivaLabs } from '../src/brand/shiva-labs.ts';
 import { trunkBone } from '../src/elements/character/team/figure.ts';
 import { MEMBERS, TEAM_MOODS } from '../src/elements/character/team/manifest.ts';
 import { TEAM } from '../src/elements/character/team/paint.ts';
 import { bySentence, stanceOf, type TeamMoment } from '../src/elements/character/team/pose.ts';
 import { lens } from '../src/elements/character/team/space.ts';
 import { project } from '../src/elements/scene/perspective/camera.ts';
-import { beside as besideTable, PERSON as TABLE_PERSON, personReach as tableReach, VIEWS as TABLE } from '../src/elements/scene/meeting-table/logic.ts';
-import { beside as besideRack, PERSON as ROOM_PERSON, personReach as roomReach, VIEWS as ROOM } from '../src/elements/scene/network-room/logic.ts';
+import { beside as besideTable, LAYOUTS, meetingBodies, PERSON as TABLE_PERSON, personReach as tableReach, VIEWS as TABLE } from '../src/elements/scene/meeting-table/logic.ts';
+import { beside as besideRack, layoutOf as rackLayout, roomBodies, PERSON as ROOM_PERSON, personReach as roomReach, VIEWS as ROOM } from '../src/elements/scene/network-room/logic.ts';
 import { COUNTER } from '../src/elements/scene/objects/reception.ts';
 import { layoutOf, PERSON as COUNTER_PERSON, personReach as counterReach, beside as besideCounter, VIEWS as COUNTER_VIEWS } from '../src/elements/scene/reception-counter/logic.ts';
-import { benchCamera, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
-import { BESIDE_PERSON, deskCamera, personReach } from '../src/elements/scene/support-desk/logic.ts';
+import { benchCamera, benchSolids, PERSON as BENCH_PERSON, personReach as benchReach, VIEWS_WITH_PERSON as BENCH } from '../src/elements/scene/repair-bench/logic.ts';
+import { BESIDE_PERSON, deskCamera, deskSolids, personReach } from '../src/elements/scene/support-desk/logic.ts';
 import { packageRoot } from './helpers/fixtures.ts';
-import { assertTeamOffCaption, captioned } from './helpers/person-caption.ts';
+import { assertTeamOffCaption, assertThingsOffCaption, captioned, thingsOfBodies, thingsOfSolids } from './helpers/person-caption.ts';
 
 const moment = (frame: number, extra: Partial<TeamMoment> = {}): TeamMoment => ({ moods: [{ at: 0, mood: 'doubt' }, { at: 30, mood: 'smile' }], frame, fps: 30, mouth: 0, beat: 0, left: false, tool: false, ...extra });
 const near = (a: readonly number[], b: readonly number[], by = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= by, `[${a}] != [${b}]`));
@@ -103,23 +106,28 @@ function example(scene: string, name: string) {
   return { ...read, cue: (prop: string) => read.words.find(({ index }) => index === props[prop])!.startFrame };
 }
 
-test('Pixel: the caption is off the hand and the body', () => {
+test('Pixel: the caption is off the hand, the body and the desk', () => {
   const desk = example('scene.support-desk', 'support-desk');
   const cues = { plug: desk.cue('plugAtWord'), files: desk.cue('filesAtWord'), test: desk.cue('testAtWord'), done: desk.cue('doneAtWord') };
   const { views, person } = BESIDE_PERSON[3];
   assertTeamOffCaption(desk, (frame) => ({ camera: deskCamera(views.left, views.right, frame, desk.frames), person: { layer: 'p', ...person, reach: personReach(pixel, frame, cues) } }));
+  assertThingsOffCaption(desk, (frame) => deskCamera(views.left, views.right, frame, desk.frames), (frame) => thingsOfSolids(deskSolids(pixel, frame, cues, { text: 'BACKUP', size: 46 }, pixel.colors.accent, true)));
 });
 
-test('Shiva Labs: the caption is off the hand and the body', () => {
+test('Shiva Labs: the caption is off the hand, the body and the bench', () => {
   const bench = example('scene.repair-bench', 'repair-bench');
   const cues = { name: bench.cue('nameAtWord'), seat: bench.cue('seatAtWord'), screw: bench.cue('screwAtWord'), plug: bench.cue('plugAtWord'), spin: bench.cue('spinAtWord') };
   assertTeamOffCaption(bench, (frame) => ({ camera: benchCamera(BENCH.low, BENCH.top, frame, bench.frames), person: { layer: 'p', ...BENCH_PERSON, reach: benchReach(frame, cues) } }));
+  const camera = (frame: number) => benchCamera(BENCH.low, BENCH.top, frame, bench.frames);
+  // While the label flies to its place it passes by the caption.
+  assertThingsOffCaption(bench, camera, (frame) => thingsOfSolids(benchSolids(shivaLabs, camera(frame), frame, cues, { text: 'COOLER', size: 66 }, shivaLabs.colors.accent, true).filter(({ id, z }) => id !== 'etiqueta' || z! <= 0)));
 });
 
-test('AtomX: the caption is off the hand and the body', () => {
+test('AtomX: the caption is off the hand, the body and what is on the wall', () => {
   const room = example('scene.network-room', 'network-room');
   const cues = { plug: room.cue('plugAtWord'), link: room.cue('linkAtWord'), signal: room.cue('signalAtWord'), done: room.cue('doneAtWord'), tag: room.cue('tagAtWord') };
   assertTeamOffCaption(room, (frame) => ({ camera: deskCamera(besideRack(ROOM.side), besideRack(ROOM.outlet), frame, room.frames), person: { layer: 'p', ...ROOM_PERSON, reach: roomReach(frame, cues) } }));
+  assertThingsOffCaption(room, (frame) => deskCamera(besideRack(ROOM.side), besideRack(ROOM.outlet), frame, room.frames), (frame) => thingsOfBodies(roomBodies(atomx, { layout: rackLayout(true), frame, cues, label: { text: 'MESA 04', size: 54 }, accent: atomx.colors.accent, tip: atomx.colors.accentHi })));
 });
 
 test('IRISAC: the caption is off the hand and off what the counter leaves in sight', () => {
@@ -135,8 +143,11 @@ test('IRISAC: the caption is off the hand and off what the counter leaves in sig
   );
 });
 
-test('Lotus Squad: the caption is off the hand and the body', () => {
+test('Lotus Squad: the caption is off the hand, the body and the table', () => {
   const table = example('scene.meeting-table', 'meeting-table');
   const cues = { open: [], gather: table.cue('gatherAtWord'), case: table.cue('caseAtWord'), owner: table.cue('ownerAtWord'), start: table.cue('startAtWord'), end: table.cue('endAtWord') };
   assertTeamOffCaption(table, (frame) => ({ camera: besideTable(deskCamera(TABLE.left, TABLE.right, frame, table.frames)), person: { layer: 'p', ...TABLE_PERSON, reach: tableReach(frame, cues) } }));
+  const camera = (frame: number) => besideTable(deskCamera(TABLE.left, TABLE.right, frame, table.frames));
+  const open = [0, 1, 2, 4].map((index) => table.words.find((word) => word.index === index)!.startFrame);
+  assertThingsOffCaption(table, camera, (frame) => thingsOfBodies(meetingBodies(lotus, camera(frame), { frame, cues: { ...cues, open }, label: { text: 'caso aberto', done: 'caso resolvido', size: 47 }, accent: lotus.colors.accent, layout: LAYOUTS.person })));
 });

@@ -165,16 +165,16 @@ import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
 import { TitlePop } from '../elements/text/title-pop/TitlePop.tsx';
 import { repairBenchEntry, repairBenchEntryV2 } from '../elements/scene/repair-bench/manifest.ts';
 import { RepairBench } from '../elements/scene/repair-bench/RepairBench.tsx';
-import { lightStudioEntry, lightStudioEntryV2 } from '../elements/scene/light-studio/manifest.ts';
-import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
+import { lightStudioEntry, lightStudioEntryV2, lightStudioEntryV3 } from '../elements/scene/light-studio/manifest.ts';
+import { LightStudio, LightStudioV3 } from '../elements/scene/light-studio/LightStudio.tsx';
 import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { MeetingTable } from '../elements/scene/meeting-table/MeetingTable.tsx';
 import { labRoomEntry, receptionRoomEntry, receptionRoomEntryV2, serverRoomEntry, serverRoomEntryV2, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
 import { LabRoom, ReceptionRoom, ReceptionRoomV2, ServerRoom, ServerRoomV2, SupportRoom, TeamRoom } from '../elements/scene/rooms/scenes.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
-import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
-import { SupportDesk, SupportDeskV3 } from '../elements/scene/support-desk/SupportDesk.tsx';
+import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3, supportDeskEntryV4 } from '../elements/scene/support-desk/manifest.ts';
+import { SupportDesk, SupportDeskV3, SupportDeskV4 } from '../elements/scene/support-desk/SupportDesk.tsx';
 import { clientEntry, clientEntryV2 } from '../elements/character/client/manifest.ts';
 import { eyeEntry } from '../elements/character/eye/manifest.ts';
 import { Eye } from '../elements/character/eye/Eye.tsx';
@@ -309,6 +309,7 @@ export const components: ComponentRegistry = {
     [repairBenchEntryV2, RepairBench],
     [lightStudioEntry, LightStudio],
     [lightStudioEntryV2, LightStudio],
+    [lightStudioEntryV3, LightStudioV3],
     [meetingTableEntry, MeetingTable],
     [meetingTableEntryV2, MeetingTable],
     [teamRoomEntry, TeamRoom],
@@ -322,6 +323,7 @@ export const components: ComponentRegistry = {
     [supportDeskEntry, SupportDesk],
     [supportDeskEntryV2, SupportDesk],
     [supportDeskEntryV3, SupportDeskV3],
+    [supportDeskEntryV4, SupportDeskV4],
     [clientEntry, Client],
     [clientEntryV2, Client],
     [teamEntry, Team],
