@@ -120,6 +120,12 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
     desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
 74. **Onde cai o vídeo quando o caminho de saída é relativo.** Hoje parte da raiz do projeto. Passar para a pasta da peça, com
     aviso? Indicação: sim. (PRO S16)
+93. **Cor da interface nos anúncios novos.** Desde 30/11 o vermelho `#BE1622` sai `#CB261E`, mais alaranjado. O conserto está
+    pronto, desligado: `overlay.color: "bt709"` no `edit.json`. Vira o padrão dos vídeos novos? Indicação: sim. Os aprovados
+    não mudam. A imagem da câmera desvia bem menos (3 níveis na pele) e fica como está, salvo se ele quiser. Comparação:
+    `artifacts/melhorias-ondas/medidas-4/cores/vermelho-hoje-e-manual.png`.
+94. **Marrom sobre o rosa.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) escrevem em marrom `#1B1200`, e o resto da
+    peça usa o preto do kit. Nos vídeos novos, trocar pelo preto? Indicação: sim.
 19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
 
 ### Clipes verticais de live
@@ -163,6 +169,11 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada. (MOT, «A conferir»)
 15. **IRISAC na mesa da Lotus.** A mesa tem quatro abas, sem o IRISAC, por proposta do documento de identidade. Confirmar.
     (MOT S65)
+
+### Carrossel em vídeo
+
+95. **Cor do carrossel exportado.** Tem o mesmo desvio dos anúncios: `#BE1622` sai `#CB261E`, e o arquivo não diz qual tabela de
+    cor usa. Consertar nos próximos? Indicação: sim, junto com a 93.
 
 ### Personagens
 

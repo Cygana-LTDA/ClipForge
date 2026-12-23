@@ -2,7 +2,7 @@
 name: clipforge-production-renderer
 description: Solicita, verifica ou retoma a prévia e o render de uma revisão da timeline narrativa do ClipForge pela API local: jobs, MP4, hashes e paridade com a prévia. Para ajustar a composição use clipforge-timeline-editor; para o pacote de saída, clipforge-publication-packager.
 metadata:
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Renderização narrativa local

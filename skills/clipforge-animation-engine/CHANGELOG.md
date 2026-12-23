@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Os testes citados passam pelo `scripts/run_tests.py` (23/12/2026).** Só texto.
+- **0.46.2 (2026-12-23).** **Os testes citados passam pelo `scripts/run_tests.py` (23/12/2026).** Só texto.
 
 - **0.46.1 (2026-12-23, trilhas que a máquina tem).** Nenhum desenho muda.
   - `GET /tracks` lista as trilhas e, sem o catálogo na máquina, diz os caminhos procurados (`references/api.md`).

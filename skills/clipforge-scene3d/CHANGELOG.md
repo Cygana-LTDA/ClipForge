@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.21.0 (2026-12-23)
+
 - `library inspect` mostra também o lado do modelo.
 - Sala-base com `title` (opcional): o nome com acento que a biblioteca mostra. Não muda documento nem hash.
 - `benchmarks.md`: a memória do N3 medida em três salas perto do limite. A declaração ao agendador não muda.
