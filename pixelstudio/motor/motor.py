@@ -401,6 +401,39 @@ class Sala:
                 if len(a)==3: a[0]['p'],a[0]['some']=a[1:]
                 else: a[0].c,a[0].R,a[0].est,a[0].some,a[0].tom,a[0].sombra=a[1:]
         return desfaz
+    def pendentes(s):
+        """(fios, peças, recortes) do que está pendurado no teto e tem luz: lustre, lâmpada, luminária. São achados pela forma, sem depender do nome:
+        um fio fino e comprido no alto (peça, ou recorte de 1 px), o que encosta nele e uma luz ali perto. Cano e cabo de rede ficam de fora."""
+        if getattr(s,'_pend',None) is None:
+            def cx(p): c=p.cantos()@p.R0.T+p.c0; return c.min(0),c.max(0)
+            alto=s.teto-.4 if s.teto<20 else 2.6; N=len(s.pecas); B=[(p.p.min(0),p.p.max(0)) if p.tipo=='cabo' else cx(p) for p in s.pecas]+[(np.asarray(r['p'],float),)*2 for r in s.recortes]
+            fio=lambda i: (s.pecas[i].tipo=='cil' and max(s.pecas[i].med[:2])<=.02 or s.pecas[i].tipo=='cabo' and s.pecas[i].r<=.02 and len(s.pecas[i].p)==2) and B[i][1][1]-B[i][0][1]>.12 and B[i][0][1]>1.1 and B[i][1][1]>alto if i<N else s.recortes[i-N]['m'].mean()<.06 and B[i][0][1]>1.6
+            fios=[i for i in range(len(B)) if fio(i)]; pode=[i for i in range(N) if B[i][0][1]>1.1 and np.linalg.norm(B[i][1]-B[i][0])<2.4]+[i for i in fios if i>=N]; todos=set(); ok=[]
+            for f in fios:
+                if f in todos: continue
+                seg={f}; fila=[f]
+                while fila:
+                    a,b=B[fila.pop()]
+                    for i in pode:
+                        if i not in seg and (B[i][0]<b+.05).all() and (B[i][1]>a-.05).all(): seg.add(i); fila.append(i)
+                for g in s.grupos.values():      # o que tem o mesmo nome vai junto: a rosca do teto não encosta no recorte do fio
+                    k={i for i,p in enumerate(s.pecas) if any(p is q for q in g.pecas)}
+                    if k&seg and all(p.raio<1.3 for p in g.pecas): seg|=k|{N+i for i,r in enumerate(s.recortes) if any(r is q for q in g.recortes)}
+                a,b=np.min([B[i][0] for i in seg],0)-.4,np.max([B[i][1] for i in seg],0)+.4
+                if any(i<N and s.pecas[i].mat in ACESAS for i in seg) or any((c>a).all() and (c<b).all() for c,*_ in s.pontos): todos|=seg; ok+=[f]
+            s._pend=([i for i in fios if i in todos],sorted(i for i in todos if i<N),[s.recortes[i-N] for i in sorted(todos) if i>=N],N)
+        return s._pend[:3]
+    def mascara(s,g,pecas,recs=()):
+        """Onde se veem, na geometria g, as peças (índices) e os recortes dados."""
+        m=np.isin(g['I'].reshape(H,W),list(pecas)); ids={id(r['m']) for r in recs}
+        for r in g['recs']:
+            if id(r['m']) in ids:
+                M=r['desenho'][1] if 'desenho' in r else r['m']; h,w=M.shape; a,b,c,d=max(r['y0'],0),min(r['y0']+h,H),max(r['x0'],0),min(r['x0']+w,W)
+                if a<b and c<d: m[a:b,c:d]|=M[a-r['y0']:b-r['y0'],c-r['x0']:d-r['x0']]&(g['T'][a:b,c:d]>r['z']-.02)
+        return m
+    def apoio(s,x,z,de):
+        """Altura da primeira superfície embaixo do ponto (x, de, z): tampo, bandeja ou chão. None se não há nada ali."""
+        o,d=np.array([[x,de,z]],float),np.array([[0.,-1.,0.]]); t=min((float(p.hit(o,d)[0][0]) for p in s.pecas if not p.some and p.tipo!='cabo'),default=np.inf); return de-t if np.isfinite(t) else None
     def _raios(s,cam,extra=()):
         """Fase 1: que peça cada pixel vê. Devolve dirs, T, F, I."""
         yy,xx=np.mgrid[0:H,0:W]; loc=np.stack([(xx+.5-cam.cx)/cam.f,-(yy+.5-cam.hz)/cam.f,np.ones((H,W))],-1); R=cam.R; O=cam.O
@@ -601,7 +634,9 @@ class Sala:
         for r in sorted(recs+at,key=lambda r:-r['z']):
             I,M=r['desenho'] if 'desenho' in r else (r['img'],r['m']); h,w=M.shape; y0,x0=r['y0'],r['x0']; a,b,c,d=max(y0,0),min(y0+h,H),max(x0,0),min(x0+w,W)
             if a>=b or c>=d or r['z']<.2: continue
-            m=M[a-y0:b-y0,c-x0:d-x0]&(prof[a:b,c:d]>r['z']-.02); img[a:b,c:d][m]=I[a-y0:b-y0,c-x0:d-x0][m]; prof[a:b,c:d][m]=r['z']
+            livre=prof[a:b,c:d]>r['z']-.02
+            if r.get('apoio') is not None: livre|=(np.abs(P[:,1].reshape(H,W)[a:b,c:d]-r['apoio'])<.02)&(prof[a:b,c:d]==g['T'][a:b,c:d])      # com a câmera inclinada, a superfície em que ele está vem na frente da metade de baixo do desenho
+            m=M[a-y0:b-y0,c-x0:d-x0]&livre; img[a:b,c:d][m]=I[a-y0:b-y0,c-x0:d-x0][m]; prof[a:b,c:d][m]=r['z']
         g['prof']=prof; return img
     def render(s,sem=(),cam=None,estado=None,atores=(),estavel=False):
         """Devolve a imagem (320,180,3). Sem argumentos sai idêntica à aprovada. `sem` esconde recortes: sem=('pessoa',) dá a sala vazia.

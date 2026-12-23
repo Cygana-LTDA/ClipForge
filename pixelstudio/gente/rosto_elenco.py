@@ -3,13 +3,6 @@ import numpy as np
 from rosto_traco import hexs
 import rosto_gente as G, rosto_lado as L
 from rosto_gente import PELE,PANO,CABELO,GENTE,TRONCO,DOBRAS,_braco_dir,_braco_esq,_perfil
-PELE.update(escura=hexs('#1C1018','#3A2022','#5A3429','#7A4C36','#966548'),rosada=hexs('#40242E','#824B46','#B0745F','#D3A184','#E6C2A0'),oriental=hexs('#3C2630','#7C5042','#B08058','#D6AC82','#E8C8A0'))
-PANO.update(azulclaro=hexs('#2B3044','#4E5A74','#7788A0','#A3B2BC','#C6CEC6'),mostarda=hexs('#38201C','#6A4020','#9C6726','#C28F36','#D9B257'),verde=hexs('#0E1A1A','#1B322C','#2E4E3E','#486B4F','#6E8A62'),
- oliva=hexs('#16160F','#2C2C1C','#46452A','#64623A','#86824F'),creme=hexs('#4A3C40','#83706A','#B9A48A','#D8C7A2','#E8DDBC'),terra=hexs('#2E1C1E','#4C2E26','#6E4632','#8C6042','#A98058'),
- amarelo=hexs('#4A2A1E','#8A5A22','#C08A2A','#E0B13C','#F0CF6A'),limao=hexs('#4E4038','#94804E','#CDB86A','#E6D68E','#F2E8B4'),menta=hexs('#25343A','#466458','#739A7C','#A2C29A','#C8DCB8'),
- cinzac=hexs('#33313C','#5A5862','#85838A','#AEABA6','#CBC7BA'),musgo=hexs('#141C18','#2A3626','#465234','#647046','#879060'),bege=hexs('#3C2E30','#6E5648','#A0836A','#C4A888','#DCC6A4'),azulesc=hexs('#0A0E1C','#141E38','#20305A','#32487C','#52699A'))
-CABELO.update(grisalho=('#2E2A34','#4E4852','#7A747A','#A49E9C','#C8C2B8'),branco=('#5A5560','#8A858A','#B8B2AE','#D8D2C6','#ECE6D8'),acaju=('#1C0C10','#38181A','#5E2A20','#8A4430','#AC6440'),castanho=('#170E10','#2C1A18','#4A2E22','#6E4A30','#8E6A46'),
- negro=('#08070C','#121017','#201D28','#363240','#524C5C'),cacheado2=('#0A070A','#181012','#2A1C1C','#46302A','#62483C'),trancas=('#0B080B','#1C1214','#34221E','#523829','#745238'))
 RED=PANO['red']
 def _vira(y): return y
 # ---------- roupa de frente
@@ -39,7 +32,6 @@ def _bib(c,cor,y=53,s=0.):
 def _colete(c,cor,ziper=True):
     T=c.T; c.pano([(35.6,40.4),(38,45),(41.4,51),(43,57),(43,76),(31.4,76),(31,60),(30.6,48),(33,42)],cor,-.04,[[(33,69),(37,70.4),(42,70)]]); c.pano([(53,40.4),(51,45),(48,51),(46.6,57),(46.6,76),(58,76),(59,60),(59.2,48),(56,42)],cor,.14,[[(48,70),(52,70.4),(57,69)]])
     T.traco([(35.8,41),(38.2,45.4),(41.6,51.2),(43,57),(43,76)],PANO[cor][4],.3); T.traco([(52.8,41),(50.8,45.4),(48,51.2),(46.8,57),(46.8,76)],PANO[cor][3],.3)
-PANO['metal2']=PANO['cinzac']; PANO['paleto']=hexs('#120F16','#231E26','#3A3138','#54464A','#70605C')
 def _paleto(c,cor='paleto'):
     T=c.T; _braco_dir(c,cor,'longa'); _braco_esq(c,cor,'longa')
     c.pano([(37.4,38.4),(38.4,45),(40.8,54),(42.4,64),(42,76),(31,76),(30.6,60),(30,47),(33.6,41)],cor,-.02,[[(33,60),(35.6,62.4),(39,63.4)]]); c.pano([(51.4,38.4),(50.4,45),(48,54),(46.6,64),(46.8,76),(58.6,76),(59.6,60),(60,47),(55.4,41)],cor,.14,[[(51.6,57),(54,59),(57.4,60)]])
@@ -96,6 +88,4 @@ _ROUPA_LADO={}      # a roupa de perfil de cada um
 def _r(nome,f):
     def g(c,v): return _ROUPA_LADO[nome](c) if v=='lado' else f(c,v)
     return g
-B=dict(bigode_b=('#5A5560','#A8A2A2','#D0CABF','#E6E0D2','#F4EFE2'))
-CABELO['bigode_branco']=B['bigode_b']
 APOIO=('padeira','fornecedor','zelador','dona_gato','estoquista_a','estoquista_b','mae','crianca','florista','encanador','namorada')

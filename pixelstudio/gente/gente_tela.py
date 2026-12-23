@@ -5,7 +5,7 @@ A escala E muda a grade, não o desenho: a geometria é a mesma e os detalhes (d
 Cada ponto guarda a rampa e o tom (0..1), para que uma parte possa fazer sombra em outra sem sair da paleta.
 """
 import numpy as np
-def hexs(*h): return np.array([[int(x[i:i+2],16) for i in (1,3,5)] for x in h],np.float32)/255
+from gente_cores import RAMPA,hexs      # a tabela é uma só: gente_cores.py
 CORTES=np.array([.12,.36,.66,.90],np.float32)
 X0,X1,Y0,Y1=-46,136,-34,150
 def _box(a):
@@ -16,25 +16,12 @@ def _ruido():
     for _ in range(3): n=_box(n)
     return ((n-n.mean())/n.std()).astype(np.float32)
 RUIDO=_ruido()
-RAMPA={}
 def _lima(m):
     """Tira dentes de 1 ou 2 px da borda: só fica o pixel que está numa coluna de 3 ou mais."""
     z=np.pad(m,((2,2),(0,0))); r=z[:-2]&z[1:-1]&z[2:]; return m&(r[:-2]|r[1:-1]|r[2:])
-def rampa(nome,*cores): RAMPA[nome]=hexs(*cores)
-for _n,_c in {'black':('#08090D','#111219','#1B1D27','#292B36','#403C40'),'pants':('#07080B','#0F1117','#181B22','#242830','#34363A'),
- 'slate':('#0B0E14','#171C25','#26303B','#374450','#505A5C'),'brown':('#120C12','#2A1A22','#452B28','#5C3D2B','#7A5932'),
- 'white':('#38333F','#665F68','#9A9189','#C2B89E','#DAD0B0'),'grey':('#201F28','#3C3B45','#5C5B60','#7F7C76','#9C9682'),
- 'navy':('#090B16','#141A30','#212B49','#34426A','#4C5B7A'),'jacket':('#0C0A10','#1A161E','#2A2429','#3D3532','#574A3A'),
- 'fair':('#3A2430','#74483F','#A06E55','#C49A78','#D9B592'),'tan':('#33202B','#643B34','#90583F','#B5805A','#CC9C72'),'browns':('#2B1A26','#54302C','#7C4933','#9E6A47','#B88659'),
- 'shoe':('#050608','#0D0E12','#1A1B21','#2B2C31','#45433F'),'sneak':('#45404A','#7A737A','#ACA496','#CFC5AA','#E0D7B8'),'red':('#2C0A12','#56111A','#8A1B23','#B02C2A','#C9493A'),
- # elenco de apoio e objetos
- 'escura':('#1C1018','#3A2022','#5A3429','#7A4C36','#966548'),'rosada':('#40242E','#824B46','#B0745F','#D3A184','#E6C2A0'),
- 'azulclaro':('#2B3044','#4E5A74','#7788A0','#A3B2BC','#C6CEC6'),'vinho':('#1C0912','#3A101E','#5C1A2B','#7E2C38','#A04A48'),
- 'lilas':('#2A2036','#4B3D5A','#71607E','#978499','#B8A6AC'),'mostarda':('#38201C','#6A4020','#9C6726','#C28F36','#D9B257'),
- 'verde':('#0E1A1A','#1B322C','#2E4E3E','#486B4F','#6E8A62'),'oliva':('#16160F','#2C2C1C','#46452A','#64623A','#86824F'),
- 'creme':('#4A3C40','#83706A','#B9A48A','#D8C7A2','#E8DDBC'),'terra':('#2A1218','#552423','#83402E','#AB623E','#C98855'),
- 'papelao':('#2E1E20','#5A3D2E','#8A6340','#B08856','#CCAA74'),'metal':('#1E212A','#3C424D','#666D76','#979B99','#C6C4B4'),
- 'ambar':('#3A1C10','#7A4412','#B87318','#E0A030','#F2CB66'),'azul':('#0C1530','#182B58','#28488A','#3F6CB4','#6E9AD0'),'coral':('#3A0C20','#7A1C38','#B4304C','#DE5262','#EE7E7C')}.items(): rampa(_n,*_c)
+def rampa(nome,*cores):
+    """Cor nova de pano ou pele, em 5 tons da sombra à luz. Vale no corpo e no close."""
+    RAMPA[nome]=hexs(*cores)
 
 class Tela:
     def __init__(s,E=1.):

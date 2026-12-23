@@ -1,14 +1,7 @@
 """Quem é cada um nos closes: pele, cabelo, traços e roupa. Coordenadas da roupa: as do corpo inteiro (e2.py)."""
 import numpy as np
 from rosto_traco import hexs
-PELE={'fair':hexs('#3A2430','#74483F','#A06E55','#C49A78','#D9B592'),'tan':hexs('#33202B','#643B34','#90583F','#B5805A','#CC9C72'),'browns':hexs('#2B1A26','#54302C','#7C4933','#9E6A47','#B88659')}
-PANO={'black':hexs('#08090D','#111219','#1B1D27','#292B36','#403C40'),'white':hexs('#38333F','#665F68','#9A9189','#C2B89E','#DAD0B0'),'grey':hexs('#201F28','#3C3B45','#5C5B60','#7F7C76','#9C9682'),
- 'navy':hexs('#090B16','#141A30','#212B49','#34426A','#4C5B7A'),'jacket':hexs('#0C0A10','#1A161E','#2A2429','#3D3532','#574A3A'),'slate':hexs('#0B0E14','#171C25','#26303B','#374450','#505A5C'),
- 'red':hexs('#2C0A12','#56111A','#8A1B23','#B02C2A','#C9493A')}
-# do mais escuro ao mais claro
-CABELO={'loiro':('#241617','#3E2A22','#5C442B','#80633A','#A07F48'),'loira_barba':('#4A3226','#5E4630','#7E6038','#96753F','#B8944F'),
- 'preto':('#08070C','#111017','#1E1C25','#34313A','#4A4650'),'cacheado':('#0A070A','#1A1316','#2D2224','#4A3932','#5E4A3C'),
- 'careca':('#3A2430','#74483F','#8A6A60','#A08070','#B09080'),'ruiva_barba':('#24130F','#3A231B','#553420','#6E4828','#8F6636'),'barba_preta':('#08070C','#131118','#26232B','#34313A','#4A4650')}
+from gente_cores import PELE,PANO,FIO_CLOSE as CABELO      # a mesma tabela do corpo
 
 def _braco_dir(c,cor,manga=None,pele=True):
     p=c.pano

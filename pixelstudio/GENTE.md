@@ -205,7 +205,7 @@ desenha('lotus','lado',**em(r,t))
 
 ## Elenco e cores (rampa: da sombra à luz)
 
-Rampas em `gente_tela.RAMPA` e `gente_elenco.py`; as cores de cada um, no arquivo dele em `acervo/personagens/`. Os personagens são chamados sempre pelo id.
+As cores estão numa tabela só, `gente/gente_cores.py`, que o corpo e o close leem. Cor nova: `rampa('nome', 5 tons)` para pano e pele, `cabelo('nome', 5 tons)` para cabelo e barba; as duas valem nos dois tamanhos. O que cada um usa está no arquivo dele em `acervo/personagens/`. Os personagens são chamados sempre pelo id.
 - Da casa, cada um preso à sua marca: `lotus`, `lotus_b`, `pixel`, `atomx`, `shiva`, `irisac`. Visual aprovado: não mude.
 - De apoio, inventados, livres para qualquer canal: a tabela.
 
@@ -237,4 +237,4 @@ Sempre num arquivo de `acervo/`, com a ficha ao lado; não é preciso editar nad
 
 - **Ação** (`acervo/acoes/`): função com `@acao(nome, duração, repete)`, devolvendo a pose (`chaves` interpola quadros-chave).
 - **Objeto na mão** (`acervo/objetos/na_mao_*.py`): função com `@mao(nome)` ou `@duas(nome)` e a pegada em `SEGURA`.
-- **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). `familia.py` é um bom exemplo.
+- **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). Pele, cabelo, íris e batom do close são os do corpo, a não ser que `rosto` diga outros. O que só aquela cabeça tem (óculos na gradinha, sorriso de dentes, sardas, barba longa) vai em `medida=dict(traco=dict(...))`; as opções estão em `TRACO`, no `gente_cabeca.py`. `familia.py` é um bom exemplo.

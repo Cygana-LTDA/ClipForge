@@ -127,7 +127,7 @@ Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor)
 - Móvel na frente cobre o ator pela distância de verdade. Se ele some atrás da mesa, o `z` dele é maior que o dela.
 
 ### Close: `Close(quem, vista, expressao, olhar, cabeca, x, y, fundo, **extra)`
-O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
+O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. Lustre ou luminária atrás do rosto perde o fio e vira pedaços soltos: `lustre='inteiro'` guarda o fio, `lustre='sem'` tira a peça e deixa a luz. O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
 
 ### Letra
 - Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
@@ -190,6 +190,8 @@ Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,
 - Matrizes de `gente` e `rosto` são só para leitura: `.copy()` antes de pintar.
 - `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa.
 - Só as ações de andar movem as pernas: em outra ação, mudar `pos` faz o corpo deslizar.
+- `Solto` que some com a câmera inclinada está, quase sempre, com o `y` abaixo da mesa ou da bandeja; `confere` diz quantos centímetros. `Solto(..., apoiado=True)` o põe em cima do
+  que houver naquele `(x, z)` e a superfície deixa de cortar a metade da frente dele.
 - `Solto` muito perto da câmera engrossa o contorno: prefira `Sobre` com o desenho no tamanho certo.
 - Mudar `estudio.py`, `motor/`, `gente/`, uma das cinco salas aprovadas ou um arquivo do acervo que eles importam refaz o cache de todos os vídeos; mudar outro arquivo do acervo refaz só os vídeos que o importam; mudar um comando não refaz nada. Ambientes e desenhos do vídeo ficam na pasta dele.
 - Mexeu na base? `python scripts/run_tests.py pixelstudio` (da raiz): as cinco salas, o elenco e os closes têm de sair iguais. Mudança que altere vídeo aprovado entra como opção desligada.

@@ -289,6 +289,13 @@ def _olha(p,info,leg,diz,caindo=()):
         for a in q['atores']:
             for tipo,k in q.get('tapa',()):
                 if a.get('vista')!='costas' and _dentro(k,caixas.rosto(a,q))>.2: diz(f"o efeito {tipo!r} cobre o rosto de {a['nome']}")
+    for q in info.get('quadros',[info]):
+        for nome,m in q.get('soterrados',()): diz(f"o desenho solto {nome!r} está {_num(m*100,0)} cm por baixo de uma superfície e não aparece: corrija o y ou use Solto(apoiado=True)")
+        if q.get('fio') is not None:
+            k=q['fio'].copy()
+            for a in q['atores']:
+                if a.get('close'): x0,y0,m=a['tela']; h,w=m.shape; a0,b0,c0,d0=max(y0,0),min(y0+h,H),max(x0,0),min(x0+w,W); k[a0:b0,c0:d0]&=~m[a0-y0:b0-y0,c0-x0:d0-x0]
+            if k.sum()>7: diz("no fundo do close o lustre perde o fio e vira pedaços: use Close(lustre='inteiro') ou Close(lustre='sem')")
     if 'quadros' in info: return      # tela dividida: corte de borda ali é normal
     for a in info['atores']:
         cx=caixas.rosto(a,info); nome=a['nome']

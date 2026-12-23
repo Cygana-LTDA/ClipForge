@@ -73,7 +73,7 @@ Close('gato', y=205, expressao='surpreso')
 ## Velocidade e arquivos
 
 Média de 0,023 s por desenho novo (pior 0,09 s); repetido, 0,0001 s. A memória guarda 1024 bustos.
-`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `rosto_gente.py` (cores e braços), `rosto_lado.py` (perfil), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
+`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
 
 ## Evite
 

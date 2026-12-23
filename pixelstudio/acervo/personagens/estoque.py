@@ -175,9 +175,9 @@ _ROUPA_LADO.update(
  estoquista_b=_lc('terra','longa',gola='terra',extra=_x_suspensorio))
 registra('estoquista_a',cabeca=CABECA['estoquista_a'],
  corpo=dict(skin='rosada',hair='acaju',iris='#4A5A3A',top='creme',baixo='verde',pants='brown',shoe='shoe',sleeve='short',kind='colete',larg=.84,ombro=12.2,alt=.88,membro=.84,batom='#A85048',sobr=0,bolinha='#4E8A62',cinto='leitor',cintura=.13),
- medida=dict(y0=16,boca=(16,6,9),bl=16,fio='onda',batom=True),
+ medida=dict(y0=16,boca=(16,6,9),bl=16,fio='onda',batom=True,traco=dict(sardas=True)),
  rosto=dict(pele='rosada',cabelo='acaju',iris='#6A7A4A',fem=1,sardas=1,sob=2.4,maxilar=-2,queixo=35,nariz=-1.4,labio='#A8453E',frente=cab_rabo,tras=tras_rabo,frente_lado=rabo_l,tras_lado=tras_rabo_l,roupa=_r('estoquista_a',r_estoquista_a),corpo=(.84,1.)))
 registra('estoquista_b',cabeca=CABECA['estoquista_b'],
  corpo=dict(skin='tan',hair='black',iris='#2A1812',top='xadrez',pants='slate',shoe='brown',sleeve='long',kind='suspensorio',larg=1.0,ombro=15.,alt=1.08,xadrez='#2A1A16',chapeu='palha',cinto='tablet'),
- medida=dict(y0=16,boca=(17,9,11),bl=17,fio='onda',dx={'frente':3,'costas':3,'3q_costas':3,'lado':4}),
+ medida=dict(y0=16,boca=(17,9,11),bl=17,fio='onda',dx={'frente':3,'costas':3,'3q_costas':3,'lado':4},traco=dict(sobr_forte=True)),
  rosto=dict(pele='browns',cabelo='preto',barba='bigode',barba_cor='barba_preta',iris='#2E1A12',sob=4.,rugas=.5,larg=1,maxilar=2,queixo=37,nariz=1,teto=-10.4,frente=palha,frente_lado=palha_l,roupa=_r('estoquista_b',r_estoquista_b)))

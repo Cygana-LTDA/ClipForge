@@ -652,25 +652,25 @@ def cab_shiva(s):
 
 registra('lotus',cabeca=CABECA['lotus'],
  corpo=dict(skin='fair',hair='blond',iris='#5F7F70',top='black',pants='pants',shoe='shoe',sleeve='short',pose='belt',kind='polo',tat='lotus'),
- medida=dict(y0=16,boca=(16,5,8),bl=16,fio='onda'),
+ medida=dict(y0=16,boca=(16,5,8),bl=16,fio='onda',traco=dict(cores=dict(b='#5A4030',B='#7E6038',y='#96753F'),barba_longa=True,barba_luz=True,labio_duplo=True)),
  rosto=dict(pele='fair',cabelo='loiro',barba='loira',barba_cor='loira_barba',iris='#5F8F80',sob_cor=CABELO['loira_barba'],sob=2.8,frente=cab_lotus,frente_lado=_perfil('lotus'),roupa=polo,queixo=36))
 registra('pixel',cabeca=CABECA['pixel'],
  corpo=dict(skin='tan',hair='curly',iris='#201018',top='white',pants='slate',shoe='sneak',sleeve='short',pose='laptop',kind='open',tat='pixel'),
- medida=dict(y0=15,boca=(17,5,9),bl=17,fio='cacho'),
+ medida=dict(y0=15,boca=(17,5,9),bl=17,fio='cacho',traco=dict(oculos='escuro')),
  rosto=dict(pele='tan',cabelo='cacheado',barba='mosca',iris='#2A161C',oculos='aviador',sob=3.2,sob_y=-2.2,frente=cab_pixel,frente_lado=_perfil('cacho'),roupa=aberta,larg=-1))
 registra('atomx',cabeca=CABECA['atomx'],
  corpo=dict(skin='tan',hair='black',iris='#3A2218',top='black',pants='slate',shoe='brown',sleeve='short',pose='cross',kind='vest'),
- medida=dict(y0=16,boca=(15,6,9),bl=16,fio='onda'),
+ medida=dict(y0=16,boca=(15,6,9),bl=16,fio='onda',traco=dict(sobr_forte=True)),
  rosto=dict(pele='tan',cabelo='preto',barba='cheia',barba_cor='barba_preta',iris='#5A3422',sob=3.6,frente=cab_curto,frente_lado=_perfil('curto'),roupa=colete))
 registra('shiva',cabeca=CABECA['shiva'],
  corpo=dict(skin='fair',hair='red',iris='#6A8C94',top='black',pants='grey',shoe='shoe',sleeve='long',pose='tool',kind='hood'),
- medida=dict(y0=14,boca=(15,7,9),bl=16,fio='onda'),
+ medida=dict(y0=14,boca=(15,7,9),bl=16,fio='onda',traco=dict(oculos='aro',barba_luz=True,topo_fixo=True)),
  rosto=dict(pele='fair',cabelo='careca',barba='longa',barba_cor='ruiva_barba',iris='#6A9CA8',sob=2.8,sob_y=-1.8,oculos='redondo',frente=cab_shiva,frente_lado=_perfil('raspado'),roupa=moletom))
 registra('irisac',cabeca=CABECA['irisac'],
  corpo=dict(skin='browns',hair='curly',iris='#2C1810',top='jacket',pants='navy',shoe='brown',sleeve='long',pose='cross',kind='jacket'),
- medida=dict(y0=14,boca=(17,6,10),bl=18,fio='cacho'),
+ medida=dict(y0=14,boca=(17,6,10),bl=18,fio='cacho',traco=dict(cores=dict(w='#DDD5BC'),sobr_forte=True,dentes=True)),
  rosto=dict(pele='browns',cabelo='cacheado',barba='cavanhaque',barba_cor='barba_preta',iris='#4A2A1C',sob=3.4,dentes=True,riso=1.6,nariz=1,frente=cab_irisac,frente_lado=_perfil('crespo'),roupa=jaqueta))
 registra('lotus_b',cabeca=CABECA['lotus_b'],
  corpo=dict(skin='fair',hair='black',iris='#2E1C14',top='black',pants='pants',shoe='shoe',sleeve='short',pose='belt',kind='tee',tat='lotus_b'),
- medida=dict(y0=16,boca=(16,5,8),bl=16,fio='onda'),
+ medida=dict(y0=16,boca=(16,5,8),bl=16,fio='onda',traco=dict(sobr_forte=True)),
  rosto=dict(pele='fair',cabelo='preto',barba='fina',barba_cor='barba_preta',iris='#4A2E22',sob=3.2,brinco=True,frente=cab_preto_solto,frente_lado=_perfil('solto'),roupa=camiseta))

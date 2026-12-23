@@ -86,12 +86,18 @@ class Ator:
     def onde(s,t,p): q=valor(s.pos,t,p,s.modo); return (float(q[0]),float(q[1]))
 class Close:
     """Rosto grande (rosto.busto) sobre o fundo do plano. x, y = pixel onde fica a base do pescoço (180 deixa a legenda no peito; suba y para mostrar menos corpo e ponha a legenda em outro lugar).
-    fundo: 0 = como está, 1 = um nível mais escuro e sem miudeza (padrão), 2 = bem escuro."""
-    def __init__(s,quem,vista='frente',x=90,y=180,expressao='neutro',olhar=(0,0),cabeca=(0,0),espelho=False,fundo=1,escala=1.,fala=True,visivel=True,cor=None,**extra): s.__dict__.update(quem=quem,vista=vista,x=x,y=y,expressao=expressao,olhar=olhar,cabeca=cabeca,espelho=espelho,fundo=fundo,escala=escala,fala=fala,visivel=visivel,cor=cor,nome=quem,extra=extra)
+    fundo: 0 = como está, 1 = um nível mais escuro e sem miudeza (padrão), 2 = bem escuro.
+    lustre: o que fazer com o que está pendurado no teto atrás do rosto, porque a perda da miudeza some com o fio: 'inteiro' guarda o fio, 'sem' tira a peça
+    e deixa a luz dela; None = nada."""
+    def __init__(s,quem,vista='frente',x=90,y=180,expressao='neutro',olhar=(0,0),cabeca=(0,0),espelho=False,fundo=1,escala=1.,fala=True,visivel=True,cor=None,lustre=None,**extra):
+        if lustre not in (None,'inteiro','sem'): raise ValueError(f"Close(lustre={lustre!r}): use 'inteiro', 'sem' ou None")
+        s.__dict__.update(quem=quem,vista=vista,x=x,y=y,expressao=expressao,olhar=olhar,cabeca=cabeca,espelho=espelho,fundo=fundo,escala=escala,fala=fala,visivel=visivel,cor=cor,lustre=lustre,nome=quem,extra=extra)
 class Solto:
     """Desenho em pixels solto no mundo (folha voando, bola, item): fazer = (img, m) ou f(t) -> (img, m), na escala 63 px por metro;
-    pos=(x, y, z) no tempo. Faz sombra e passa atrás dos móveis."""
-    def __init__(s,fazer,pos,escala=1.,sombra=True,visivel=True,ancora=None,espelho=False,nome='solto'): s.__dict__.update(fazer=fazer,pos=pos,escala=escala,sombra=sombra,visivel=visivel,ancora=ancora,espelho=espelho,nome=nome)
+    pos=(x, y, z) no tempo. Faz sombra e passa atrás dos móveis. ancora = (coluna, linha) do desenho que fica em pos; sem ela, o meio da base.
+    apoiado=True: fica em cima do que houver ali (mesa, bandeja, chão), mesmo que o y esteja baixo demais, e a superfície não corta a parte da frente
+    dele com a câmera inclinada; um y mais alto continua valendo, para cair ou quicar."""
+    def __init__(s,fazer,pos,escala=1.,sombra=True,visivel=True,ancora=None,espelho=False,nome='solto',apoiado=False): s.__dict__.update(fazer=fazer,pos=pos,escala=escala,sombra=sombra,visivel=visivel,ancora=ancora,espelho=espelho,nome=nome,apoiado=apoiado)
 class Sobre:
     """Desenho por cima da cena, em pixels da tela: fazer = (img, m) ou f(t) -> (img, m); pos = (coluna, linha) do CENTRO, no tempo.
     Serve para celular em close, folha legível, balão com desenho (ver cartelas.py)."""
@@ -276,15 +282,28 @@ class Video:
             q=p.quando(k[0])
             if q<=t+1e-6: r=q
         return max(r,0.)
-    def fundo(s,S,cam,est):
-        """A geometria de um ponto de vista, guardada enquanto a câmera e o estado não mudam."""
-        k=('g',S.nome_lugar,cam.tupla(),repr(est))
+    def _apoio(s,S,est,x,z,de):
+        """A superfície embaixo de um ponto, com os móveis onde o estado do plano os pôs."""
+        k=('apoio',S.nome_lugar,repr(est),round(x,3),round(z,3),round(de,3))
+        def f():
+            des=S._aplica(est)
+            try: return S.apoio(x,z,de)
+            finally: des()
+        return _guarda(k,f)
+    def fundo(s,S,cam,est,sem=False):
+        """A geometria de um ponto de vista, guardada enquanto a câmera e o estado não mudam. sem=True tira o que está pendurado no teto e deixa a luz."""
+        k=('g',S.nome_lugar,cam.tupla(),repr(est))+(('sem',) if sem else ())
         F=s.__dict__.setdefault('_fundos',{})
         if k not in F:
             while len(F)>=3: F.pop(next(iter(F)))
-            S.ativa(); des=S._aplica(est)
+            S.ativa(); des=S._aplica(est); L=S.pendentes() if sem else ((),(),()); some=[p for p in (S.pecas[i] for i in L[1]) if not p.some]; recs=[r for r in L[2] if not r.get('some')]
+            for p in some: p.some=True
+            for r in recs: r['some']=True
             try: F[k]=S.geometria(cam,True)
-            finally: des()
+            finally:
+                for p in some: p.some=False
+                for r in recs: r['some']=False
+                des()
         return F[k]
     def _busto(s,p,c,t):
         """(img, m, coluna, linha) do Close no instante t."""
@@ -312,27 +331,33 @@ class Video:
             Q,I=[],[]; C=[valor(q.centro,t,p) for q in p.quadros]
             for q in p.quadros: Q.append(s.cena(q,t)); I.append(s.info)
             s.info=dict(quadros=I,janelas=efeitos.janelas(len(Q),p.divisao,C)); return efeitos.divide(Q,p.divisao,C,_cor(s.estilo['cor']),t,p.dur)
-        info=dict(atores=[],cam=None,prof=None,fora=None,letras=[],tapa=[],placas=[])
+        info=dict(atores=[],cam=None,prof=None,fora=None,letras=[],tapa=[],placas=[],soterrados=[],fio=None)
         if p.sala is None: img=np.zeros((H,W,3),np.float32)+_cor(valor(p.cor_fundo,t,p))
         else:
-            S=sala(p.sala); cam=s.camera(p,t,S); est=_redondo(valor(p.estado,t,p)); g=s.fundo(S,cam,est); info['placas']=g['letras']; S.ativa(); at=[q for q in (s.resolve_ator(p,a,t,cam) for a in p.atores) if q]; tom=p.luz_ator or getattr(S,'luz_ator',None)
+            S=sala(p.sala); cam=s.camera(p,t,S); est=_redondo(valor(p.estado,t,p)); g=s.fundo(S,cam,est,any(c.lustre=='sem' and valor(c.visivel,t,p) for c in p.close)); info['placas']=g['letras']; S.ativa(); at=[q for q in (s.resolve_ator(p,a,t,cam) for a in p.atores) if q]; tom=p.luz_ator or getattr(S,'luz_ator',None)
             for q in at:
                 c=q.pop('cor') or tom
                 if c is not None: q['img']=np.clip(q['img']*np.array(valor(c,t,p),float),0,1)
             info['atores']=list(at)
             for o in p.soltos:
                 if not valor(o.visivel,t,p): continue
-                i,m=o.fazer(t) if callable(o.fazer) else o.fazer; q=valor(o.pos,t,p); X,Y,z=cam.ve(q)
+                i,m=o.fazer(t) if callable(o.fazer) else o.fazer; q=valor(o.pos,t,p); alto=s._apoio(S,est,q[0],q[2],max(cam.y,q[1])) if o.apoiado or s.anota else None
+                if s.anota and not o.apoiado and alto is not None and alto>q[1]+.03: info['soterrados'].append((o.nome,alto-q[1]))
+                if o.apoiado and alto is not None: q=(q[0],max(q[1],alto),q[2])
+                X,Y,z=cam.ve(q)
                 if z<.3: continue
                 e=cam.f/z/63.*valor(o.escala,t,p); e=round(e*25)/25 or .04
                 if abs(e-1)>.02: i,m=reescala(i,m,e)
                 if valor(o.espelho,t,p): i,m=i[:,::-1],m[:,::-1]
-                ax,ay=o.ancora or (m.shape[1]/2/e,m.shape[0]/e); at.append(dict(img=i,m=m,ancora=(ax*e,ay*e),p=q,ppm=cam.f/z,sombra=valor(o.sombra,t,p),elipse=False,nome=o.nome))
+                ax,ay=o.ancora or (m.shape[1]/2/e,m.shape[0]/e); at.append(dict(img=i,m=m,ancora=(ax*e,ay*e),p=q,ppm=cam.f/z,sombra=valor(o.sombra,t,p),elipse=False,nome=o.nome,apoio=alto if o.apoiado else None))
             img=S.compoe(g,at,(),[valor(f,t,p) for f in p.focos if valor(f,t,p).get('forca',.5)>0]); info.update(cam=cam,movel=g['T'],prof=g['prof'],fora=~np.isfinite(g['prof']),S=S)
         for c in p.close:
             if not valor(c.visivel,t,p): continue
             f=valor(c.fundo,t,p)
-            if f and p.sala: img=efeitos.simplifica(img,f)
+            if f and p.sala:
+                if s.anota and not c.lustre: fios,_,recs=S.pendentes(); info['fio']=S.mascara(g,fios,recs)
+                if c.lustre=='inteiro': _,tudo,recs=S.pendentes(); img=efeitos.simplifica(img,f,S.mascara(g,tudo,recs))
+                else: img=efeitos.simplifica(img,f)
             i,m,x0,y0=s._busto(p,c,t); efeitos.cola(img,i,m,x0,y0); info['atores'].append(dict(nome=c.nome,close=True,tela=(x0,y0,m)))
         for o in p.sobre: 
             if not o.frente: s._sobre(img,o,p,t)

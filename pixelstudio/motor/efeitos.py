@@ -23,12 +23,13 @@ def pontos(img,x,y,cor,z=None,info=None,tam=1):
             img[b[k],a[k]]=cor if np.ndim(cor)==1 else np.asarray(cor)[k]
     return img
 def reta(img,x0,y0,x1,y1,cor,**k): n=int(max(abs(x1-x0),abs(y1-y0)))+1; u=np.linspace(0,1,n+1); return pontos(img,x0+(x1-x0)*u,y0+(y1-y0)*u,cor,**k)
-def simplifica(img,n=1):
-    """Fundo de close: some a miudeza (cor mais comum em volta) e escurece em degrau, sem mudar o tamanho do pixel."""
+def simplifica(img,n=1,inteiro=None):
+    """Fundo de close: some a miudeza (cor mais comum em volta) e escurece em degrau, sem mudar o tamanho do pixel.
+    inteiro = máscara do que só escurece, sem perder os fios (o lustre, que sem eles vira pedaços soltos)."""
     k=(np.round(img*255).astype(np.int64)@np.array([65536,256,1])); P=np.pad(k,2,'edge'); v=np.stack([P[2+dy:H+2+dy,2+dx:W+2+dx] for dy in (-2,-1,0,1,2) for dx in (-2,-1,0,1,2) if abs(dx)+abs(dy)<3],-1)
     v.sort(-1); q=np.zeros(v.shape,np.int8); q[...,0]=1
     for i in range(1,v.shape[-1]): q[...,i]=np.where(v[...,i]==v[...,i-1],q[...,i-1]+1,1)
-    f=np.take_along_axis(v,q.argmax(-1)[...,None],-1)[...,0]; o=np.stack([f>>16&255,f>>8&255,f&255],-1)/255.; return (o*np.array([.68,.66,.74]) if n==1 else o*np.array([.40,.38,.46])).astype(np.float32)
+    f=np.take_along_axis(v,q.argmax(-1)[...,None],-1)[...,0]; f=f if inteiro is None else np.where(inteiro,k,f); o=np.stack([f>>16&255,f>>8&255,f&255],-1)/255.; return (o*np.array([.68,.66,.74]) if n==1 else o*np.array([.40,.38,.46])).astype(np.float32)
 def _bola(img,x,y,r,cores,z,info):
     if r<.6: return
     d=np.hypot(XX-x,YY-y); m=d<r
