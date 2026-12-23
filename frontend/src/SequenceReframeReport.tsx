@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { API, request } from './projectMedia'
 import type { Operation } from './sequenceAssembly'
+import SourceStage from './SourceStage'
+import { regionBetween } from './sequenceFraming'
+import type { RegionPercent } from './sequenceFraming'
 
 type ReframeOperation = Extract<Operation, { op: 'finish-video' }>
 export type StageReframe = (operation: ReframeOperation) => boolean
@@ -52,18 +55,27 @@ const labels = { safe: 'Região visível nas amostras', gap: 'Revisão manual', 
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
 
-export function ReframeRegionFields() {
+export function ReframeRegionFields({ projectId, seconds }: { projectId: string; seconds?: number }) {
   const [shown, setShown] = useState(false)
+  const [region, setRegion] = useState<RegionPercent>({ x: 25, y: 25, width: 50, height: 50 })
   return <fieldset className="sequence-reframe-region">
     <legend>Região de interesse no original</legend>
     <label className="sequence-audio-check"><input type="checkbox" name="useReframeRegion" checked={shown}
       onChange={event => setShown(event.target.checked)} /> Indicar uma região</label>
     <p>Sozinha, a região protege um detalhe parado. Com «seguir a pessoa», ela marca quem seguir no primeiro quadro do item.</p>
+    {shown && seconds !== undefined && <div className="sequence-reframe-pick">
+      <SourceStage projectId={projectId} seconds={seconds} label="Primeiro quadro do item no original. Arraste de um canto ao outro para marcar a região"
+        onDrag={(_, at, first) => { const box = regionBetween(first, at); if (box) setRegion(box) }}>
+        <span aria-hidden="true" className="sequence-reframe-outline" style={{ left: region.x + '%', top: region.y + '%',
+          width: region.width + '%', height: region.height + '%' }} />
+      </SourceStage>
+      <p>Arraste de um canto ao outro em volta da pessoa ou do detalhe. Os campos abaixo mostram e aceitam os mesmos números.</p>
+    </div>}
     {shown && <div className="sequence-reframe-fields">
-      {[['x', 'Esquerda (%)', 25], ['y', 'Topo (%)', 25], ['width', 'Largura (%)', 50], ['height', 'Altura (%)', 50]]
-        .map(([name, label, initial]) => <label key={name}>{label}
-          <input type="number" name={String(name)} min={name === 'x' || name === 'y' ? 0 : 0.1}
-            max="100" step="0.1" required defaultValue={initial} />
+      {([['x', 'Esquerda (%)'], ['y', 'Topo (%)'], ['width', 'Largura (%)'], ['height', 'Altura (%)']] as const)
+        .map(([name, label]) => <label key={name}>{label}
+          <input type="number" name={name} min={name === 'x' || name === 'y' ? 0 : 0.1}
+            max="100" step="0.1" required value={region[name]} onChange={event => setRegion({ ...region, [name]: event.target.value === '' ? '' : Number(event.target.value) })} />
         </label>)}
     </div>}
   </fieldset>

@@ -46,3 +46,30 @@ export function placePoint(points: FramingPoint[], frame: number, x: number, y: 
   return [...points.filter(point => point.frame !== frame), { frame, x, y, curve: previous?.curve ?? 'linear' }]
     .sort((a, b) => a.frame - b.frame)
 }
+
+/** A place on the picture, in fractions of it (0 to 1). */
+export type PicturePoint = { x: number; y: number }
+
+/** Pressing inside the window drags it from where it was held. Pressing outside brings its centre to the finger. */
+export function grabWindow(at: PicturePoint, window: FramingWindow, picture: { width: number; height: number }): PicturePoint {
+  const [x, y] = [at.x * picture.width, at.y * picture.height]
+  const inside = x >= window.left && x <= window.left + window.width && y >= window.top && y <= window.top + window.height
+  return inside ? { x: (window.left + window.width / 2) / picture.width - at.x, y: (window.top + window.height / 2) / picture.height - at.y } : { x: 0, y: 0 }
+}
+
+/** The centre closest to the asked one with the whole window inside the picture. */
+export function holdWindow(centre: PicturePoint, window: FramingWindow, picture: { width: number; height: number }): PicturePoint {
+  const [halfWidth, halfHeight] = [window.width / picture.width / 2, window.height / picture.height / 2]
+  return { x: clamp(centre.x, halfWidth, 1 - halfWidth), y: clamp(centre.y, halfHeight, 1 - halfHeight) }
+}
+
+export type RegionPercent = { x: number; y: number; width: number; height: number }
+
+/** The box between two corners, in tenths of a percent as the fields show it. Null while it is too small to be a box. */
+export function regionBetween(from: PicturePoint, to: PicturePoint): RegionPercent | null {
+  const tenths = (value: number) => Math.round(value * 1000)
+  const [left, right] = [tenths(Math.min(from.x, to.x)), tenths(Math.max(from.x, to.x))]
+  const [top, bottom] = [tenths(Math.min(from.y, to.y)), tenths(Math.max(from.y, to.y))]
+  // Whole tenths until the end: left + width must not pass 100 by a rounding error.
+  return right - left < 10 || bottom - top < 10 ? null : { x: left / 10, y: top / 10, width: (right - left) / 10, height: (bottom - top) / 10 }
+}

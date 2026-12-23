@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import JobWaitReason from './JobWaitReason'
 import { requestResponse } from './projectMedia'
 import { animationApi, apiRoot, errorText, isAbort } from './animation/animationApi'
 import type { AnimationProject, AnimationRevision, RenderStatus } from './animation/animationApi'
@@ -211,6 +212,7 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
         </div>
         {running && <p role="status">Overlay {job.job.status === 'queued' ? 'na fila' : stageLabels[job.job.stage ?? ''] ?? 'renderizando'}
           {' · '}<progress max={100} value={job.job.progress} aria-label="Progresso do overlay" /> {job.job.progress}%</p>}
+        {job && <JobWaitReason jobId={job.job.id} status={job.job.status} />}
         {job?.job.status === 'failed' && <p role="alert">O overlay falhou: {job.failure?.code ?? ''} {job.failure?.message ?? job.job.errorMessage}</p>}
         <div className="assembly-pair" key={item?.id ?? 'new'}>
           <label>Quadro inicial na sequência

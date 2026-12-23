@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { framedPicture, framingWindow, placePoint } from '../src/sequenceFraming.ts'
+import { framedPicture, framingWindow, grabWindow, holdWindow, placePoint, regionBetween } from '../src/sequenceFraming.ts'
 import type { FramingWindow, SourceFraming } from '../src/sequenceFraming.ts'
 import { readFinishing } from '../src/sequenceFinishForm.ts'
 
@@ -45,4 +45,24 @@ test('the form sends the framing or the edges, never both', () => {
   assert.ok(edges.op === 'finish-video' && edges.settings)
   assert.deepEqual(edges.settings.crop, { left: .1, top: 0, right: 0, bottom: 0 })
   assert.equal('framing' in edges.settings, false)
+})
+
+test('the window is dragged from where it was held and stops with the picture', () => {
+  const picture = { width: 1000, height: 500 }
+  const window = { left: 200, top: 0, width: 200, height: 500 }
+  // Held 50 pixels to the right of the centre: the centre stays 50 pixels behind the finger.
+  const grip = grabWindow({ x: .35, y: .5 }, window, picture)
+  assert.ok(Math.abs(grip.x + .05) < 1e-9 && grip.y === 0)
+  assert.deepEqual(grabWindow({ x: .8, y: .5 }, window, picture), { x: 0, y: 0 })
+  assert.deepEqual(holdWindow({ x: 1.4, y: .1 }, window, picture), { x: .9, y: .5 })
+  assert.deepEqual(holdWindow({ x: .5, y: .5 }, window, picture), { x: .5, y: .5 })
+})
+
+test('a box drawn from any corner gives the numbers of the fields and never leaves the picture', () => {
+  assert.deepEqual(regionBetween({ x: .8, y: .9 }, { x: .5, y: .25 }), { x: 50, y: 25, width: 30, height: 65 })
+  assert.equal(regionBetween({ x: .5, y: .5 }, { x: .505, y: .9 }), null)
+  for (let left = 0; left < 1; left += .0137) {
+    const box = regionBetween({ x: left, y: 0 }, { x: 1, y: 1 })
+    if (box) assert.ok(box.x / 100 + box.width / 100 <= 1 + 1e-9)
+  }
 })

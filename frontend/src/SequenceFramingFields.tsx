@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
-import { API } from './projectMedia'
+import type { ReactNode } from 'react'
+import SourceStage from './SourceStage'
+import type { Picture, StageMedia } from './SourceStage'
 import type { Segment } from './sequenceAssembly'
-import { framedPicture, framingWindow, placePoint } from './sequenceFraming'
-import type { FramingPoint, SourceFraming } from './sequenceFraming'
+import { framedPicture, framingWindow, grabWindow, holdWindow, placePoint } from './sequenceFraming'
+import type { FramingPoint, PicturePoint, SourceFraming } from './sequenceFraming'
 
 export type FramingCapabilities = { maxPoints: number; minSize: number; minAspect: number; maxAspect: number; canvasAspect: number }
 const aspects = [['full', 'Tela inteira (9:16)'], ['half', 'Meia tela (9:8)'], ['wide', 'Quadro largo (16:9)'], ['other', 'Outra']] as const
@@ -21,10 +22,13 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
   const [aspect, setAspect] = useState(initial?.aspect ?? capabilities.canvasAspect)
   const [customAspect, setCustomAspect] = useState(false)
   const [local, setLocal] = useState(0)
-  const [picture, setPicture] = useState<{ width: number; height: number } | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [picture, setPicture] = useState<Picture | null>(null)
+  const [still, setStill] = useState(false)
   const [playing, setPlaying] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
+  const shown = useRef<StageMedia>(null)
+  // Distance between the finger and the centre of the window, kept while it is dragged.
+  const grip = useRef<PicturePoint>({ x: 0, y: 0 })
   const result = useRef<HTMLCanvasElement>(null)
   const frame = local + offset
   const framing = { points: [...points].sort((a, b) => a.frame - b.frame), size, aspect }
@@ -34,13 +38,13 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
 
   function draw() {
     const context = result.current?.getContext('2d')
-    if (!context || !video.current || !frameWindow) return
-    const shown = framedPicture(aspect, false)
+    if (!context || !shown.current || !frameWindow) return
+    const size = framedPicture(aspect, false)
     const scale = context.canvas.width / 1080
     context.fillStyle = '#000'
     context.fillRect(0, 0, context.canvas.width, context.canvas.height)
-    context.drawImage(video.current, frameWindow.left, frameWindow.top, frameWindow.width, frameWindow.height,
-      (1080 - shown.width) / 2 * scale, (1920 - shown.height) / 2 * scale, shown.width * scale, shown.height * scale)
+    context.drawImage(shown.current, frameWindow.left, frameWindow.top, frameWindow.width, frameWindow.height,
+      (1080 - size.width) / 2 * scale, (1920 - size.height) / 2 * scale, size.width * scale, size.height * scale)
   }
   // The canvas mirrors the video element, which is outside React: redraw whenever the window or the frame changes.
   useEffect(draw)
@@ -61,22 +65,32 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
   }, [playing, length, segment.sourceStartSeconds])
 
   function seek(next: number) {
+    video.current?.pause()
+    setPlaying(false)
     setLocal(next)
-    if (!video.current) return
-    video.current.pause()
-    // Half a millisecond past the boundary, so rounding never shows the previous frame.
-    video.current.currentTime = segment.sourceStartSeconds + next / 30 + .0005
   }
   function play() {
     if (playing) { video.current?.pause(); return }
-    if (local >= length - 1) seek(0)
-    void video.current?.play().catch(() => setFailed(true))
+    if (local >= length - 1 && video.current) { setLocal(0); video.current.currentTime = segment.sourceStartSeconds + .0005 }
+    // A pause before the first frame rejects the promise; a file that cannot play is reported by the stage.
+    void video.current?.play().catch(() => undefined)
   }
-  function place(event: MouseEvent<HTMLButtonElement>) {
-    // A keyboard press has no position on the picture; the fields below cover that case.
-    if (event.detail === 0 || full && !points.some(point => point.frame === frame)) return
-    const area = event.currentTarget.getBoundingClientRect()
-    setPoints(placePoint(framing.points, frame, round((event.clientX - area.left) / area.width), round((event.clientY - area.top) / area.height)))
+  const closed = full && !points.some(point => point.frame === frame)
+  function centre(x: number, y: number) {
+    // The point stops where the window stops, so a drag that went past the edge comes back at once.
+    if (closed || !picture || !frameWindow) return
+    const at = holdWindow({ x, y }, frameWindow, picture)
+    setPoints(placePoint(framing.points, frame, round(at.x), round(at.y)))
+  }
+  function drag(phase: 'start' | 'move' | 'end', at: PicturePoint) {
+    if (!picture || !frameWindow) return
+    if (phase === 'start') {
+      video.current?.pause()
+      grip.current = grabWindow(at, frameWindow, picture)
+      // Holding the window is not a change yet: a tap on it must not leave a point behind.
+      if (grip.current.x || grip.current.y) return
+    }
+    centre(at.x + grip.current.x, at.y + grip.current.y)
   }
   function addHere() {
     if (!frameWindow || !picture) return
@@ -89,27 +103,27 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
   return <div className="framing-fields">
     <input type="hidden" name="framing" value={JSON.stringify(framing)} />
     <div className="framing-stage">
-      <button type="button" className="framing-source" onClick={place} aria-label="Imagem original: clique no centro do enquadramento neste quadro">
-        <video ref={video} src={`${API}/projects/${projectId}/video`} preload="auto" playsInline muted
-          onLoadedMetadata={event => {
-            setPicture({ width: event.currentTarget.videoWidth, height: event.currentTarget.videoHeight }); setFailed(false); seek(local)
-          }}
-          onSeeked={draw} onLoadedData={draw} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)} />
+      <SourceStage projectId={projectId} video={video} playing={playing} seconds={segment.sourceStartSeconds + local / 30}
+        label="Imagem original. Arraste a janela do recorte ou use as setas do teclado" onPicture={setPicture} onFrame={setStill}
+        onShown={media => { shown.current = media; draw() }} onPlaying={setPlaying} onDrag={drag}
+        onNudge={(x, y) => frameWindow && picture && centre((frameWindow.left + frameWindow.width / 2) / picture.width + x,
+          (frameWindow.top + frameWindow.height / 2) / picture.height + y)}>
         {frameWindow && picture && <span className="framing-window" style={{
           left: `${frameWindow.left / picture.width * 100}%`, top: `${frameWindow.top / picture.height * 100}%`,
           width: `${frameWindow.width / picture.width * 100}%`, height: `${frameWindow.height / picture.height * 100}%`,
         }} />}
-      </button>
+      </SourceStage>
       <canvas ref={result} width={270} height={480} className="framing-result" role="img" aria-label="Enquadramento resultante neste quadro" />
     </div>
-    {failed && <p role="alert">O navegador não abriu o vídeo original. Preencha os pontos pelos campos e confira na prévia da revisão.</p>}
     <label>Quadro no trecho · {local}<input type="range" min={0} max={Math.max(0, length - 1)} step={1} value={local}
       onChange={event => seek(Number(event.target.value))} /></label>
     <div className="assembly-actions">
-      <button type="button" className="secondary" disabled={!picture} onClick={play}>{playing ? 'Pausar' : 'Ver o movimento'}</button>
+      <button type="button" className="secondary" disabled={!picture || still} onClick={play}>{playing ? 'Pausar' : 'Ver o movimento'}</button>
       <button type="button" className="secondary" disabled={!picture || full} onClick={addHere}>Marcar ponto neste quadro</button>
     </div>
-    <p>Clique na imagem para pôr o centro ali. O recorte para na borda da imagem e nunca mostra fundo.</p>
+    <p>Arraste a janela sobre a imagem, ou toque fora dela para levá-la até ali. Isso marca ou muda o ponto deste quadro. O recorte para na borda da imagem.</p>
+    {still && <p>O navegador não toca este arquivo: a imagem é um quadro parado. Confira o movimento na prévia da revisão.</p>}
+    {closed && <p role="status">O limite de {capabilities.maxPoints} pontos foi atingido. Vá a um ponto que já existe ou remova um.</p>}
     <div className="assembly-pair">
       <label>Tamanho do recorte (fração)<input type="number" min={capabilities.minSize} max={1} step="any" required value={size}
         onChange={event => setSize(Number(event.target.value))} /></label>
@@ -130,6 +144,8 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
         <label>Centro vertical (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.y}
           onChange={event => edit(index, { y: Number(event.target.value) })} /></label>
         <label>Curva até o próximo ponto<select value={point.curve} onChange={event => edit(index, { curve: event.target.value })}>{curves}</select></label>
+        <button type="button" className="mini-button" disabled={point.frame < offset || point.frame >= offset + length}
+          aria-label={`Ir ao ponto ${index + 1}`} onClick={() => seek(point.frame - offset)}>Ir</button>
         <button type="button" className="mini-button" disabled={points.length === 1} aria-label={`Remover ponto ${index + 1}`}
           onClick={() => setPoints(points.filter((_, position) => position !== index))}>Remover</button>
       </div>)}

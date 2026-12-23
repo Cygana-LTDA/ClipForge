@@ -11,6 +11,7 @@ import { SequenceCaptionReport, TextProfileFields } from './SequenceCaptionRepor
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import { ReframeRegionFields, SequenceReframeReport } from './SequenceReframeReport'
 import type { StageReframe } from './SequenceReframeReport'
+import JobWaitReason from './JobWaitReason'
 import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 import SequenceAccountVariants from './SequenceAccountVariants'
@@ -243,7 +244,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         </select>
       </label>}
       {reframing && <label className="sequence-audio-check"><input type="checkbox" name="followPerson" /> Propor um recorte de tela cheia que segue a pessoa</label>}
-      {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} />}
+      {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} projectId={document.source.projectId}
+        seconds={document.segments.find(segment => segment.id === track.items.find(item => item.id === itemId)?.segmentId)?.sourceStartSeconds} />}
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
@@ -269,6 +271,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           </span>
           {active(job) && <button type="button" className="secondary" onClick={() => void cancel(job)}>Cancelar revisão</button>}
         </div>
+        <JobWaitReason jobId={job.id} status={job.status} />
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
         {job.result && job.spec.mode === 'perception' && <SequencePerception key={`perception-${job.id}`} path={`${path}/${job.id}/alerts`}
           revisionId={revision.revision.id} jobId={job.id} alertId={linkedAlert} prepareAudio={prepareAudio}
