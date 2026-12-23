@@ -152,6 +152,8 @@ def test_the_board_has_the_colour_of_the_ad_s_plate(tmp_path):
     assert got[20:60, 20:60].mean() < img[20:60, 20:60].mean() - 15          # the vignette and the contrast are there
     (tmp_path / "padrao.json").write_text("{}", encoding="utf-8")
     assert colour.grade_of(tmp_path / "padrao.json") == adlink.adlib().GRADES["lotus-dark"]
+    (tmp_path / "neutro.json").write_text('{"defaults": "neutral"}', encoding="utf-8")   # another channel: no Lotus colour
+    assert colour.grade_of(tmp_path / "neutro.json") == adlink.adlib().GRADES["neutral"]
     (tmp_path / "ruim.json").write_text('{"grade": "sepia"}', encoding="utf-8")
     with pytest.raises(ValueError):
         colour.grade_of(tmp_path / "ruim.json")
