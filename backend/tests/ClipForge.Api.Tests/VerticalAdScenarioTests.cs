@@ -20,9 +20,11 @@ public sealed class VerticalAdScenarioTests
     public async Task Cancel_button_stops_the_running_job_and_the_one_still_in_the_queue()
     {
         await using var sandbox = await VerticalAdSandbox.StartAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         sandbox.Runner.Behavior = async (_, output, ct) =>
         {
+            started.TrySetResult();
             output("PROGRESS 20");
             try { await Task.Delay(Timeout.Infinite, ct); }
             finally { stopped.TrySetResult(); }
@@ -30,6 +32,8 @@ public sealed class VerticalAdScenarioTests
         };
         var running = await CreateAsync(sandbox, "002 - Rodando.mp4", "running");
         await sandbox.WaitForAsync(async () => await StatusAsync(sandbox, running) == JobStatus.Running);
+        // The status is saved before the runner starts: a cancel in between ends the job without ever running it.
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(15));
         // This kind has one consumer, so the second request really waits behind the first.
         var queued = await CreateAsync(sandbox, "003 - Na fila.mp4", "queued");
         Assert.Equal(JobStatus.Queued, await StatusAsync(sandbox, queued));
