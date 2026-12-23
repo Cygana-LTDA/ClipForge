@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { headMark } from '../../../runtime/object-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
@@ -60,7 +61,7 @@ export function Team({ props }: { props: TeamProps }) {
           </g>
         </svg>
       )}
-      <canvas ref={ref} width={box.width} height={box.height} aria-hidden="true" style={{ position: 'absolute', left: box.left, top: box.top }} />
+      <canvas {...(laid ? {} : headMark(box, place, TEAM[props.who].tall * s))} ref={ref} width={box.width} height={box.height} aria-hidden="true" style={{ position: 'absolute', left: box.left, top: box.top }} />
       <FullFrameGuard />
     </>
   );

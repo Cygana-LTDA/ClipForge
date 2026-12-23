@@ -11,11 +11,12 @@ const MOODS = ['worried', 'listening', 'relieved'] as const;
 /** Floor below the feet and head at 1160 px: the place of the character in docs/identidade-animacao-lotus.md. */
 export const CLIENT_PLACE = { x: 610, y: 1760, height: 1160 } as const;
 
+/** The penguin is Tux: every piece with it carries this in its description (lint/credits.ts reminds it). */
+export const PENGUIN_CREDIT = 'Tux, por Larry Ewing e The GIMP';
+
 /**
  * `character.client`: one of eight clients of the group, drawn on a canvas as a flat figure that faces the camera.
  * Each one keeps its own style, line and rhythm on purpose. It talks during the words it says, and only then.
- *
- * The penguin is Tux: every piece with it carries the credit «Tux, por Larry Ewing e The GIMP» in its description.
  *
  * v1 has seven of them and v2 has the eight, with the armadillo in its new drawing. Everything else is the same.
  */

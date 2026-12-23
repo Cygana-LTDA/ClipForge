@@ -41,14 +41,17 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, math, motion, templates, lottie, transition] = await Promise.all([
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, credits, place] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
       import('../../src/lint/lottie-text.ts'),
       import('../../src/lint/transition.ts'),
+      import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'), import('../../src/lint/credits.ts'),
+      import('../../src/lint/horizontal-place.ts'),
     ]);
-    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues };
+    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, creditIssues: credits.creditIssues, horizontalPlace: place.horizontalPlace };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -115,7 +118,8 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
-  const layout = new analyzers.LayoutLint();
+  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition));
+  const captions = new analyzers.CaptionObjectsLint();
   const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
   const hashes = [];
@@ -155,6 +159,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         assertPageHealthy(state, at);
         hashes.push({ frame, sha256: sha256(bytes) });
         layout.add({ frame, texts, strokes }, decode(bytes, at));
+        captions.add({ frame, texts, strokes, objects: measured.objects });
         progress.add(1);
         activity[0] = now();
       }
@@ -194,7 +199,8 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   if (ctx.aborted) throw ctx.aborted;
 
   const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
-    ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition)]);
+    ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
+    ...captions.issues(), ...analyzers.captionToneIssues(composition), ...analyzers.creditIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
   const document = {

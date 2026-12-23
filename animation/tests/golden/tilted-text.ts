@@ -1,6 +1,7 @@
 // Corners of a text that is not upright (opt-in: `npm run test:tilted-text`, CPU only): the measurement of the layout
 // lint in the real browser, on a page made here. A rotated and a projected label sit each on its own light plate over a
 // dark ground. The upright box around them reaches the dark ground, which the slanted line never touches.
+// On the same page, what is behind a caption is read by what is drawn: an L has a big box and little in it.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { textContrast } from '../../src/lint/analyze.ts';
 import { withQuads, withStrokeQuad } from '../../src/lint/math.ts';
-import type { MeasuredStroke, MeasuredText, PixelImage, Quad } from '../../src/lint/types.ts';
+import type { MeasuredObject, MeasuredStroke, MeasuredText, PixelImage, Quad } from '../../src/lint/types.ts';
 import { packageRoot } from '../../scripts/lib/example-input.ts';
 
 const load = (file: string) => import(pathToFileURL(join(packageRoot, 'render', 'lib', file)).href);
@@ -28,6 +29,10 @@ const page = `<!doctype html><body style="margin:0;background:#000"><div data-cf
 <i style="${box};left:700px;top:700px;transform:rotateX(60deg);border-left:4px solid red"></i>
 <svg viewBox="0 0 200 100" style="position:absolute;left:100px;top:100px;width:400px;height:200px;transform:perspective(500px) rotateX(60deg)">
 <line x1="100" y1="4" x2="101" y2="4" stroke="red" stroke-width="4"/><path d="M100 96h1" fill="none" stroke="red" stroke-width="4"/></svg>
+<svg viewBox="0 0 1080 1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"><g data-cf-object="ele" data-cf-object-at="1 2 3"><path d="M600 1000h40v560h360v40H600z"/></g><g data-cf-object="chapa"><path d="M600 1700h400v100H600z"/></g></svg>
+<div data-cf-object="rosto" data-cf-object-key data-cf-object-box="10 20 30 40" style="position:absolute;left:800px;top:900px;width:200px;height:100px"></div>
+<div style="position:absolute;left:700px;top:1200px;font:700 60px Arial;color:#111"><span data-cf-text="/livre" data-cf-place="/livre" data-cf-role="caption">BACKUP</span></div>
+<div style="position:absolute;left:700px;top:1715px;font:700 60px Arial;color:#111"><span data-cf-text="/chapa" data-cf-place="/chapa" data-cf-role="caption">BACKUP</span></div>
 </div></div></body>`;
 
 let failures = 0;
@@ -47,7 +52,7 @@ try {
   const { page: tab, session } = await openPage(browser, { beginFrame: false, deviceScaleFactor: 1 });
   await tab.goto(pathToFileURL(file).href);
   await evaluate(session, `window.composition = ${JSON.stringify(composition)}; ${hooks}`);
-  const { texts: measured, strokes: rawStrokes } = (await evaluate(session, 'window.__clipforgeLint.measure()')) as { texts: MeasuredText[]; strokes: MeasuredStroke[] };
+  const { texts: measured, strokes: rawStrokes, objects } = (await evaluate(session, 'window.__clipforgeLint.measure()')) as { texts: MeasuredText[]; strokes: MeasuredStroke[]; objects: MeasuredObject[] };
   const strokes = (await withStrokeQuads(session, rawStrokes, { withStrokeQuad })) as MeasuredStroke[];
   const texts = (await withTiltedQuads(session, measured, { withQuads })) as MeasuredText[];
   await evaluate(session, 'window.__clipforgeLint.setTextHidden(true)');
@@ -83,6 +88,11 @@ try {
     const expected = 8 * Math.sqrt((500 / depth) * ((500 * 500 * 0.5) / depth ** 2));
     check(Math.abs(width(strokes, tag) - expected) < 0.05, `traço SVG em perspectiva <${tag}>: ${width(strokes, tag).toFixed(2)} px (${expected.toFixed(2)} na conta; ${width(rawStrokes, tag).toFixed(2)} sem a perspectiva)`);
   }
+
+  const [ell, plate, face] = objects;
+  check(ell.behind === undefined && ell.bounds.left === 600 && ell.bounds.right === 1000 && ell.at?.join() === '1,2,3', 'legenda no vão de um objeto em L: a caixa cobre, o desenho não');
+  check(plate.behind?.['/scenes/0/props/chapa'] === 1, 'legenda toda sobre um objeto');
+  check(face.key && Object.values(face.bounds).join() === '810,920,840,960', `parte que conta de um objeto: ${Object.values(face.bounds).join(', ')}`);
 } finally {
   await browser.close();
   rmSync(folder, { recursive: true, force: true });

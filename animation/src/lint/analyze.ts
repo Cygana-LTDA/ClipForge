@@ -89,6 +89,8 @@ interface Worst {
   value: number;
   frame: number;
   detail: string;
+  /** Safe areas: it goes past a side margin more than past the top or the bottom one. */
+  sideways?: boolean;
 }
 
 /** Safe-area result of one sample, kept until issues() because the entrance rule needs the later samples. */
@@ -100,11 +102,14 @@ interface Placement {
   /** Overrun of the conservative area, only for critical/caption text inside the minimum area. */
   conservative: number;
   detail: string;
+  sideways: boolean;
 }
 
 interface TextRecord {
   path: string;
   placePath: string;
+  /** Prop to change when the text goes over a side margin. */
+  sidePath: string;
   label: string;
   role: MeasuredText['role'];
   samples: TextSample[];
@@ -144,8 +149,8 @@ function describeMargins(margins: Margins): string {
   return `topo ${Math.round(margins.top)}, base ${Math.round(margins.bottom)}, esquerda ${Math.round(margins.left)}, direita ${Math.round(margins.right)} px`;
 }
 
-function keep(current: Worst | null, value: number, frame: number, detail: string): Worst {
-  return !current || value > current.value ? { value, frame, detail } : current;
+function keep(current: Worst | null, value: number, frame: number, detail: string, sideways?: boolean): Worst {
+  return !current || value > current.value ? { value, frame, detail, ...(sideways ? { sideways } : {}) } : current;
 }
 
 /** Background pixels behind the line boxes, every CONTRAST_STEP pixels, as per-pixel contrast with the text color. */
@@ -175,11 +180,19 @@ export function textContrast(text: MeasuredText, alpha: number, background: Pixe
   return values.length === 0 ? null : quantile(values, CONTRAST_QUANTILE);
 }
 
+type SidePlace = (text: Pick<MeasuredText, 'scene' | 'layer' | 'prop' | 'place'>) => string | null;
+
 export class LayoutLint {
   private readonly texts = new Map<string, TextRecord>();
   private readonly strokes = new Map<string, StrokeRecord>();
   private firstFrameText = false;
   private firstFrameMeasured = false;
+  private readonly sidePlace: SidePlace;
+
+  /** `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names. */
+  constructor(sidePlace: SidePlace = () => null) {
+    this.sidePlace = sidePlace;
+  }
 
   /**
    * Adds one sampled frame. `background` is the capture of the same frame with
@@ -215,6 +228,7 @@ export class LayoutLint {
       record = {
         path,
         placePath: placePath(text),
+        sidePath: placePath({ ...text, place: this.sidePlace(text) ?? text.place }),
         label: quote(text.text),
         role: text.role,
         samples: [],
@@ -231,11 +245,13 @@ export class LayoutLint {
 
     // Safe areas: the visible part of the text (an ancestor clip hides the rest; that is an overflow).
     // Judged in issues(), after the entrance rule has seen the later samples.
-    const minimum = worstOverrun(marginOverrun(visible, MINIMUM_MARGINS));
+    let overrun = marginOverrun(visible, MINIMUM_MARGINS);
+    const minimum = worstOverrun(overrun);
     let conservative = 0;
     if (minimum <= SAFE_AREA_TOLERANCE && (text.role === 'critical' || text.role === 'caption')) {
       const margins = text.role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
-      conservative = worstOverrun(marginOverrun(visible, margins));
+      overrun = marginOverrun(visible, margins);
+      conservative = worstOverrun(overrun);
     }
     record.placements.push({
       frame,
@@ -243,6 +259,7 @@ export class LayoutLint {
       minimum: minimum > SAFE_AREA_TOLERANCE ? minimum : 0,
       conservative: conservative > SAFE_AREA_TOLERANCE ? conservative : 0,
       detail: describeMargins(marginsOf(visible)),
+      sideways: Math.max(overrun.left, overrun.right) > Math.max(overrun.top, overrun.bottom),
     });
 
     // Overflow: lines cut by an ancestor (inside the frame; the frame edge is the safe area's job) and wrapped lines over maxLines.
@@ -291,15 +308,16 @@ export class LayoutLint {
 
     for (const record of byWorst((r) => r.minimum)) {
       const worst = record.minimum!;
+      const path = worst.sideways ? record.sidePath : record.placePath;
       push({
         severity: 'error',
         code: LintCodes.safeAreaMinimum,
-        path: record.placePath,
+        path,
         frame: worst.frame,
         message: `Texto ${record.label} fora da área segura mínima: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(MINIMUM_MARGINS) + ' ou mais',
         actual: worst.detail,
-        hint: `Altere ${record.placePath} para trazer o texto para dentro da área mínima; abaixo de y ${FRAME_RECT.bottom - MINIMUM_MARGINS.bottom} ou à direita de x ${FRAME_RECT.right - MINIMUM_MARGINS.right} ele fica sob a interface das redes.`,
+        hint: `Altere ${path} para trazer o texto para dentro da área mínima; abaixo de y ${FRAME_RECT.bottom - MINIMUM_MARGINS.bottom} ou à direita de x ${FRAME_RECT.right - MINIMUM_MARGINS.right} ele fica sob a interface das redes.`,
       });
     }
     for (const record of byWorst((r) => r.conservative)) {
@@ -308,7 +326,7 @@ export class LayoutLint {
       push({
         severity: 'warning',
         code: LintCodes.safeAreaConservative,
-        path: record.placePath,
+        path: worst.sideways ? record.sidePath : record.placePath,
         frame: worst.frame,
         message: `Texto ${record.label} fora da área segura conservadora: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(margins) + ' ou mais',
@@ -457,8 +475,8 @@ function settleSafeAreas(record: TextRecord): void {
   placements.forEach((placement, index) => {
     if (placement.minimum === 0 && placement.conservative === 0) return;
     if (isEntranceOvershoot(placements, index)) return;
-    if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail);
-    else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail);
+    if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail, placement.sideways);
+    else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail, placement.sideways);
   });
 }
 

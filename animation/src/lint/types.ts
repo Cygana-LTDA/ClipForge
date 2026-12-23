@@ -104,10 +104,26 @@ export interface MeasuredStroke {
   tilted?: TiltedStroke;
 }
 
+/** A drawing with an object mark (runtime/object-marks.ts); the elements of one layer with one name are one object. */
+export interface MeasuredObject {
+  scene: number;
+  layer: number | null;
+  name: string;
+  /** It matters even when it stands still. */
+  key: boolean;
+  /** Middle of it in the world of the scene, when the scene has one. */
+  at?: number[];
+  /** Share of each caption (by its place path) that has this object right behind it, by what is drawn and not by the box. */
+  behind?: Record<string, number>;
+  bounds: Rect;
+  opacity: number;
+}
+
 export interface FrameMeasurement {
   frame: number;
   texts: MeasuredText[];
   strokes: MeasuredStroke[];
+  objects?: MeasuredObject[];
 }
 
 export type LintSeverity = 'error' | 'warning';
@@ -143,6 +159,12 @@ export const LintCodes = {
   // What the entrance of a scene hides (lint/transition.ts), computed from the composition (warnings).
   transitionEventCovered: 'lint.transition.event_covered',
   transitionReadingTime: 'lint.transition.reading_time',
+  // The caption over something that matters or that moves (lint/caption-objects.ts), and its change of tone inside a
+  // sentence (lint/caption-tone.ts) (warnings).
+  captionObjectOverlap: 'lint.caption.object_overlap',
+  captionToneMidSentence: 'lint.caption.tone_mid_sentence',
+  // Credit a drawing asks for in the description (lint/credits.ts) (warning).
+  creditRequired: 'lint.credit.required',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',

@@ -5,6 +5,7 @@
 import { Fragment } from 'react';
 import { useFontFamily } from '../../../runtime/environment.tsx';
 import { HostedLayer } from '../../../runtime/hosted-layers.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { StandingPlaceContext, type StandingPlace } from '../../character/client/place.ts';
 import type { Pt } from '../../diagram/path.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
@@ -36,6 +37,13 @@ const AHEAD = 200;
 /** The part of a drawing the camera can see. Lines are left as they are: a long one on the floor is an area. */
 function inSight(camera: Camera, plane: Plane, marks: readonly Mark[]): Mark[] {
   return marks.map((mark) => (mark.kind === 'area' ? { ...mark, points: cut(mark.points, (p) => ahead(camera, on(plane, p)) - AHEAD) } : mark)).filter((mark) => mark.kind !== 'area' || mark.points.length > 2);
+}
+
+/** The middle of a body in the world, for the mark of the object. */
+function middleOf({ hulls }: Body): { at?: V3 } {
+  const points = hulls.flatMap((hull) => hull.points);
+  if (points.length === 0) return {};
+  return { at: [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length) as unknown as V3 };
 }
 
 function BodyView({ camera, body }: { camera: Camera; body: Body }) {
@@ -103,7 +111,11 @@ export function RoomStage({ camera, places, bodies, light, background, people = 
       groups.push({ bodies: [] });
     } else groups[groups.length - 1].bodies.push(body);
   }
-  const drawn = (list: readonly Body[]) => list.map((body) => <BodyView key={body.id} camera={camera} body={body} />);
+  const drawn = (list: readonly Body[]) => list.map((body) => (
+    <g key={body.id} {...objectMark({ name: body.id, ...middleOf(body) })}>
+      <BodyView camera={camera} body={body} />
+    </g>
+  ));
   const room = places.map(({ plane, area, fill, marks, shadow, casts = () => true }, i) => (
     <g key={i}>
       <Drawing camera={camera} plane={plane} marks={inSight(camera, plane, [{ kind: 'area', points: area, fill }, ...marks, ...shadowMarks(plane, area, bodies.filter(casts), light, shadow)])} face={face} fontFamily={fontFamily} />

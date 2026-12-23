@@ -11,9 +11,11 @@
  */
 
 import type { ResolvedComposition } from '../composition/types.ts';
+import { OBJECT_MARK_ATTRIBUTES } from '../runtime/object-marks.ts';
 import { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, type TextRole } from '../runtime/text-marks.ts';
+import { placePath } from './analyze.ts';
 import { groupLines, intersect, layoutScale } from './math.ts';
-import type { MeasuredStroke, MeasuredText, Rect, TiltedStroke } from './types.ts';
+import type { MeasuredObject, MeasuredStroke, MeasuredText, Rect, TiltedStroke } from './types.ts';
 
 const HIDE_ATTRIBUTE = 'data-cf-lint-hide';
 const HIDE_STYLE_ID = 'cf-lint-hide-style';
@@ -25,6 +27,7 @@ const UNBOUNDED = 1e6;
 export interface PageMeasurement {
   texts: MeasuredText[];
   strokes: MeasuredStroke[];
+  objects: MeasuredObject[];
 }
 
 function parseColor(value: string): [number, number, number, number] {
@@ -150,10 +153,10 @@ function readRole(value: string | null): TextRole {
 export function measurePage(doc: Document, composition: ResolvedComposition, keepTilted?: (index: number, nodes: Text[]) => void, tiltedElements: Element[] = []): PageMeasurement {
   const win = doc.defaultView!;
   const root = doc.querySelector('[data-cf-root]');
-  if (!root) return { texts: [], strokes: [] };
+  if (!root) return { texts: [], strokes: [], objects: [] };
   // During a transition two scenes are cut, moved or dissolved into each other: where their texts pass is not where
   // they are read. The frames before and after measure both scenes, and lint/transition.ts judges what the passage hides.
-  if (root.querySelector('[data-cf-transition]')) return { texts: [], strokes: [] };
+  if (root.querySelector('[data-cf-transition]')) return { texts: [], strokes: [], objects: [] };
   const origin = root.getBoundingClientRect();
 
   // Text nodes grouped by the marked element that owns them (or by their parent when unmarked).
@@ -214,7 +217,54 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     });
   }
   range.detach();
-  return { texts, strokes: measureStrokes(root, origin, composition, win, tiltedElements) };
+  return { texts, strokes: measureStrokes(root, origin, composition, win, tiltedElements), objects: measureObjects(root, origin, composition, win, texts) };
+}
+
+/** Points looked at in each word of a caption. */
+const CAPTION_GRID = { across: 8, down: 3 } as const;
+
+/** By marked element, the share of each caption where it is the first object behind the letters. An L-shaped cable has a big box and little in it. */
+function behindCaptions(root: Element, origin: DOMRect, texts: readonly MeasuredText[]): Map<Element, Record<string, number>> {
+  const points = new Map<string, number>();
+  const hits = new Map<Element, Record<string, number>>();
+  if (!root.querySelector(`[${OBJECT_MARK_ATTRIBUTES.name}]`)) return hits;
+  const { across, down } = CAPTION_GRID;
+  for (const text of texts.filter(({ role }) => role === 'caption')) {
+    const path = placePath(text);
+    for (const { left, top, right, bottom } of text.lines) {
+      for (let k = 0; k < across * down; k++) {
+        const x = left + ((right - left) * ((k % across) + 0.5)) / across;
+        const y = top + ((bottom - top) * (Math.floor(k / across) + 0.5)) / down;
+        points.set(path, (points.get(path) ?? 0) + 1);
+        const object = root.ownerDocument.elementsFromPoint(x + origin.left, y + origin.top).map((element) => element.closest(`[${OBJECT_MARK_ATTRIBUTES.name}]`)).find((element) => element !== null);
+        // A canvas is hit in its empty room too; the box of its mark says where the drawing is.
+        if (!object || object.hasAttribute(OBJECT_MARK_ATTRIBUTES.box)) continue;
+        const shares = hits.get(object) ?? {};
+        hits.set(object, { ...shares, [path]: (shares[path] ?? 0) + 1 });
+      }
+    }
+  }
+  for (const shares of hits.values()) for (const path of Object.keys(shares)) shares[path] /= points.get(path)!;
+  return hits;
+}
+
+function measureObjects(root: Element, origin: DOMRect, composition: ResolvedComposition, win: Window, texts: readonly MeasuredText[]): MeasuredObject[] {
+  const behind = behindCaptions(root, origin, texts);
+  return Array.from(root.querySelectorAll(`[${OBJECT_MARK_ATTRIBUTES.name}]`)).flatMap((element) => {
+    const place = placeOf(element, composition);
+    if (!place || win.getComputedStyle(element).visibility !== 'visible') return [];
+    let bounds = relative(element.getBoundingClientRect(), origin);
+    const box = element.getAttribute(OBJECT_MARK_ATTRIBUTES.box);
+    if (box) {
+      // In px of the element before its transforms.
+      const [x, y, width, height] = box.split(' ').map(Number);
+      const scale = drawnScale(element);
+      const [left, top] = [bounds.left + x * scale, bounds.top + y * scale];
+      bounds = { left, top, right: left + width * scale, bottom: top + height * scale };
+    }
+    const at = element.getAttribute(OBJECT_MARK_ATTRIBUTES.at)?.split(' ').map(Number);
+    return [{ ...place, ...(at ? { at } : {}), ...(behind.has(element) ? { behind: behind.get(element)! } : {}), name: element.getAttribute(OBJECT_MARK_ATTRIBUTES.name)!, key: element.hasAttribute(OBJECT_MARK_ATTRIBUTES.key), bounds, opacity: effectiveOpacity(element, root, win) }];
+  });
 }
 
 /** True when the way to the root has a 3D transform: getScreenCTM drops its perspective. */

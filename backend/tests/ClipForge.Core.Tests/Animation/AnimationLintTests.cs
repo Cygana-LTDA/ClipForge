@@ -153,6 +153,21 @@ public sealed class AnimationLintTests
     }
 
     [Theory]
+    [InlineData("lint.caption.object_overlap")]
+    [InlineData("lint.caption.tone_mid_sentence")]
+    [InlineData("lint.credit.required")]
+    public void The_checks_that_only_advise_are_accepted_as_warnings_and_refused_as_errors(string code)
+    {
+        // TS: LintCodes.captionObjectOverlap, captionToneMidSentence and creditRequired.
+        var composition = Composition();
+        string Issue(string severity) => $$"""{"severity":"{{severity}}","code":"{{code}}","path":"/scenes/0/layers/1/props/y","message":"m","frame":0,"expected":"a","actual":"b","hint":"c"}""";
+        var result = AnimationLint.ParseResult(Result(composition, Issue("warning")), composition);
+        Assert.Equal((0, 1), (result.Errors, result.Warnings));
+        Assert.False(AnimationLint.BlocksProfile("delivery", result.Issues));
+        Assert.Throws<InvalidDataException>(() => AnimationLint.ParseResult(Result(composition, Issue("error")), composition));
+    }
+
+    [Theory]
     [InlineData("""{"severity":"error","code":"lint.unknown","path":"/scenes/0","message":"m","frame":0}""")]
     [InlineData("""{"severity":"warning","code":"lint.flash","path":"/scenes/0","message":"m","frame":0}""")]
     [InlineData("""{"severity":"error","code":"lint.flash","path":"/data/0","message":"m","frame":0}""")]

@@ -1,11 +1,12 @@
 import { useContext, useId, type ReactNode } from 'react';
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { StandingPlaceContext } from '../client/place.ts';
-import { drawEye, shadowOf, TALL, type EyeMoment, type Shape } from './drawing.ts';
+import { drawEye, eyeBox, shadowOf, TALL, type EyeMoment, type Shape } from './drawing.ts';
 import type { EyeProps } from './manifest.ts';
 import { eyeAt, poseTimeline } from './timeline.ts';
 
@@ -72,9 +73,11 @@ export function Eye({ props }: { props: EyeProps }) {
   const [casts, figure] = [props.shadow && hosted?.pass !== 'figure', hosted?.pass !== 'shadow'];
   const shadow = shadowOf(moment);
   const shapes = figure ? drawEye(moment) : [];
+  const eye = eyeBox(moment);
+  const mark = figure && objectMark({ name: 'olho do personagem', key: true, box: { x: feet.x + eye.x * scale * side - (eye.width / 2) * scale, y: feet.y + eye.y * scale, width: eye.width * scale, height: eye.height * scale } });
   return (
     <>
-      <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'hidden' }}>
+      <svg {...mark} width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'hidden' }}>
         <g transform={place}>
           {casts && <ellipse cx={shadow.x} cy={0} rx={shadow.rx} ry={shadow.ry} fill={hosted?.shadow.color ?? cast} fillOpacity={hosted ? 1 : 0.14} />}
           {figure && props.rim && (

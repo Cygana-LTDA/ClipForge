@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { HostedLayer } from '../../../runtime/hosted-layers.tsx';
+import { objectMark } from '../../../runtime/object-marks.ts';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { StandingPlaceContext, type StandingPlace } from '../../character/client/place.ts';
 import type { Pt } from '../../diagram/path.ts';
@@ -75,6 +76,12 @@ export function Drawing({ camera, plane, marks, face, fontFamily }: { camera: Ca
   });
 }
 
+/** The middle of a part in the world, for the mark of the object. */
+function middleOf({ solid, part: { box }, low, high }: Placed): V3 {
+  const { x, y } = place(solid, { x: box.x + box.w / 2, y: box.y + box.d / 2 });
+  return [x, y, (low + high) / 2];
+}
+
 export function PartView({ camera, item, face, fontFamily }: { camera: Camera; item: Placed; face: TypeFace; fontFamily: string }) {
   const { solid, part, low, high } = item;
   const from = eye(camera);
@@ -141,7 +148,11 @@ export function Scenery({ camera, solids, people = [], shadow, under, background
       groups.push({ items: [] });
     } else groups[groups.length - 1].items.push(item);
   }
-  const parts = (items: readonly Placed[]) => items.map((item, i) => <PartView key={i} camera={camera} item={item} face={face} fontFamily={fontFamily} />);
+  const parts = (items: readonly Placed[]) => items.map((item, i) => (
+    <g key={i} {...objectMark({ name: item.solid.id, at: middleOf(item) })}>
+      <PartView camera={camera} item={item} face={face} fontFamily={fontFamily} />
+    </g>
+  ));
   const ground = (
     <>
       {under}

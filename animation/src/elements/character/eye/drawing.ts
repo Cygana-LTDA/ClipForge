@@ -269,6 +269,12 @@ export function drawEye(moment: EyeMoment): Shape[] {
   return [...limb(0), ...limb(1), { kind: 'group', move: `translate(${f(middle[0])} ${f(middle[1])}) rotate(${f((p.lean * 180) / Math.PI)}) scale(${f(p.sx)} ${f(p.sy)})`, shapes: lines(p, voice, seed) }];
 }
 
+/** What is the face of it, without the arms: middle of the width, top and size. */
+export function eyeBox(moment: EyeMoment): { x: number; y: number; width: number; height: number } {
+  const [x, y] = bodyOf(moment).middle;
+  return { x, y: y - 74, width: 210, height: 136 };
+}
+
 /** Its shadow on the floor: smaller when it is higher. */
 export function shadowOf(moment: EyeMoment): { x: number; rx: number; ry: number } {
   const [x, y] = bodyOf(moment).middle;

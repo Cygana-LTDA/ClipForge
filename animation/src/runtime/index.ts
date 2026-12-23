@@ -20,5 +20,7 @@ export { createRuntime, readBoot } from './lifecycle.ts';
 export type { RuntimeHost } from './lifecycle.ts';
 export { environmentFromBoot, installBrowserRuntime } from './browser.tsx';
 export type { BrowserRuntimeOptions } from './browser.tsx';
+export { OBJECT_MARK_ATTRIBUTES, objectMark } from './object-marks.ts';
+export type { ObjectMark } from './object-marks.ts';
 export { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, joinPointer, pointerSegment, textMark } from './text-marks.ts';
 export type { TextMark, TextMarkAttributes, TextRole } from './text-marks.ts';

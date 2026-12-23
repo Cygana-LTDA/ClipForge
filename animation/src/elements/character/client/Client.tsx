@@ -1,11 +1,12 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { headMark } from '../../../runtime/object-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { linesOf, type ClientProps } from './manifest.ts';
-import { frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame } from './paint.ts';
+import { CAST, frameOf, inDrawing, paint, paintShadow, scaleOf, shadowFrame } from './paint.ts';
 import { StandingPlaceContext } from './place.ts';
 import { beatAt, moodTimeline, mouthAt } from './timeline.ts';
 
@@ -59,7 +60,7 @@ export function Client({ props }: { props: ClientProps }) {
           </g>
         </svg>
       )}
-      <canvas ref={ref} width={box.width} height={box.height} aria-hidden="true" style={{ position: 'absolute', left: box.left, top: box.top }} />
+      <canvas {...(laid ? {} : headMark(box, place, CAST[props.who].tall * s))} ref={ref} width={box.width} height={box.height} aria-hidden="true" style={{ position: 'absolute', left: box.left, top: box.top }} />
       <FullFrameGuard />
     </>
   );
