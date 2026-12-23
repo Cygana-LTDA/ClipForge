@@ -118,6 +118,14 @@ class Servers:
             tree.close()
 
 
+def animation_dist(root: Path, copy: Path) -> None:
+    """The built animation engine, which Git ignores: without it the animation screens have no catalogue. Nothing is built
+    here; a worktree that never ran `npm run build` in animation/ goes on without it."""
+    built = root / "animation" / "dist"
+    if built.is_dir():
+        shutil.copytree(built, copy / "animation" / "dist")
+
+
 def api(options: argparse.Namespace, command: list[str], servers: Servers) -> int:
     python = rt.find_python()
     main_root = rt.main_checkout()
@@ -127,6 +135,7 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
             copy = outer / "repo"
             copy.mkdir()
             cc.copy_worktree(rt.ROOT, copy)
+            animation_dist(rt.ROOT, copy)
             missing = cc.node_modules(copy, [rt.ROOT] + ([main_root] if main_root else []))
             if options.web and "frontend" in missing:
                 raise rt.UsageError("falta frontend/node_modules para este package-lock.json")

@@ -62,6 +62,17 @@ def test_the_copy_of_the_worktree_has_what_git_knows_and_nothing_ignored(tmp_pat
     assert sorted(p.name for p in copy.rglob("*")) == [".gitignore", "a.py", "é novo.py"]
 
 
+def test_the_built_animation_engine_goes_along_when_there_is_one(tmp_path):
+    root, copy = tmp_path / "root", tmp_path / "copy"
+    copy.mkdir()
+    dev_server.animation_dist(root, copy)
+    assert not any(copy.iterdir())
+    (root / "animation" / "dist" / "runtime").mkdir(parents=True)
+    (root / "animation" / "dist" / "animation.manifest.json").write_text("{}", encoding="utf-8")
+    dev_server.animation_dist(root, copy)
+    assert (copy / "animation" / "dist" / "animation.manifest.json").read_text(encoding="utf-8") == "{}"
+
+
 def test_the_command_runs_with_the_addresses_and_gives_the_code(tmp_path):
     servers = dev_server.Servers(1)
     try:
