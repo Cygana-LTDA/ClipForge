@@ -25,34 +25,33 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 | Exigência | Como lidar |
 |---|---|
 | `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
-| Em `organic`, tela final só de 1,5 a 2,5 s, ou `"none"` | Tela final mais longa ou mais curta: use `ad`. |
 | `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
 | Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
 | Os climas do `musicgen.py` são três | Outro clima: faixa licenciada. |
 
 ## O que ele põe sozinho
 
-Sem o campo, sai a escolha dos primeiros vídeos aprovados. Escreva o campo para não herdá-la:
+Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutral"` na raiz do `edit.json` tira de uma vez o `grade` da Lotus e o corte de `frame` do que faltar; use em todo vídeo novo que não siga o perfil dela. O resto se escolhe campo a campo:
 
 | Campo ausente | O que sai | Para escolher |
 |---|---|---|
-| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"grade": "neutral"` é o ponto de partida sem look |
+| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, o ponto de partida sem look |
 | `endCard` em `organic` | tela final de 2,0 s | `"none"` ou `{"seconds": x}` |
-| `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690] | os quatro campos de `frame`, medidos no bruto |
-| `captions.style` | y 1180, 64 px, branco com sombra | `y`, `size`, `outline`, `shadow`, `box` |
+| `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690]: corta as laterais, o topo e as **mãos** | `"defaults": "neutral"` (quadro inteiro) ou os quatro campos de `frame`, medidos no bruto |
+| `captions.style` | y 1180, 64 px, branco, negrito, centrado, com sombra; cada palavra salta | [as opções de legenda](edit-json.md#posição-e-estilo-da-legenda) |
 | `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
-| palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | sem `*`, a legenda sai sem pílula |
+| palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
 O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; cada um só aparece se o `timeline.js` ou o `edit.json` o usar. Outro desenho vai em `overlay.html` e `overlay.css`.
 
 ## O que ele só avisa
 
-O `review.py` mede com os números do perfil da Lotus. São avisos, não bloqueiam. Se o estilo aprovado pede outra coisa, siga o estilo e diga isso na entrega:
+O `review.py` mede com os números do perfil da Lotus. São avisos, não bloqueiam. Se o estilo aprovado pede outra coisa, escreva o número dele em `review` no `edit.json`, por exemplo `"review": {"rhythm": {"minGap": 0.4, "maxGap": 12}, "glitchMax": 6, "musicUnderVoiceDb": 14}`:
 
-- **ritmo:** entradas de interface a menos de 1,2 s em média, ou mais de 4 s sem evento visual;
-- **glitch:** mais de duas janelas;
-- **trilha:** menos de 18 dB abaixo da voz. Aqui a clareza da fala é proteção: antes de ignorar, ouça e peça que o usuário ouça;
+- **ritmo:** entradas de interface a menos de 1,2 s em média, ou mais de 4 s sem evento visual (`review.rhythm`; `"off"` só mede);
+- **glitch:** mais de duas janelas (`review.glitchMax`, ou `"off"`);
+- **trilha:** menos de 18 dB abaixo da voz (`review.musicUnderVoiceDb`, de 6 a 60). Aqui a clareza da fala é proteção, por isso não há `"off"`: antes de baixar o número, ouça e peça que o usuário ouça;
 - **cor:** dominante no branco acima de 8 níveis e trecho que destoa da mediana.
 
 ## Imagem e som que todo vídeo recebe

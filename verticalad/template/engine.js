@@ -113,7 +113,7 @@ function fillContent(C) {
 // properties are cleared on every visible frame of a styled video before the group's own are set,
 // so a frame's DOM depends only on the group shown (frames are rendered out of order).
 const CAP_STYLE_PROPS = [['cap', 'top'], ['capLine', 'font-size'], ['capLine', '-webkit-text-stroke'],
-  ['capLine', 'paint-order'], ['capLine', 'text-shadow']];
+  ['capLine', 'paint-order'], ['capLine', 'text-shadow'], ['capLine', 'color'], ['capLine', 'font-weight'], ['capLine', 'text-transform']];
 let capStyled = false;
 function capStyle(s) {
   if (!s && !capStyled) return;
@@ -129,6 +129,9 @@ function capStyle(s) {
   if (s.size !== undefined) set('capLine', 'font-size', s.size + 'px');
   if (s.outline !== undefined) { set('capLine', '-webkit-text-stroke', s.outline); set('capLine', 'paint-order', 'stroke fill'); }
   if (s.shadow !== undefined) set('capLine', 'text-shadow', s.shadow);
+  if (s.color !== undefined) set('capLine', 'color', s.color);
+  if (s.weight !== undefined) set('capLine', 'font-weight', s.weight);
+  if (s.case !== undefined) set('capLine', 'text-transform', s.case === 'upper' ? 'uppercase' : 'none');
 }
 
 // ---------- captions (window.CAPS from captions.js)
@@ -145,17 +148,30 @@ function caption(t) {
     // captions.style / takes[].caption `box` (capstyle.box_css): a translucent box behind each
     // plain word, inline on its span; groups without it keep the same markup
     const box = g.s && g.s.box !== undefined ? '" style="' + g.s.box : '';
-    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? ' pill ' + g.c + pill : box}">${w[0]}</span>`).join('');
+    // `keyword` (capstyle.keyword_css): the keyword's own colours, or no pill at all (it then keeps the box and
+    // the outline of the plain words). `.pill.p` has no ink of its own: under a caption `color` it stays white.
+    const kw = [pill && '-webkit-text-stroke:0', g.s && g.s.color !== undefined && g.c === 'p' && 'color:#fff', g.s && g.s.kw]
+      .filter(Boolean).join(';');
+    const key = g.s && g.s.kwText ? '" style="' + (g.s.box !== undefined ? g.s.box + ';' : '') + g.s.kw
+      : ' pill ' + g.c + (kw ? '" style="' + kw : '');
+    line.innerHTML = g.w.map((w, i) => `<span class="w${g.k.includes(i) ? key : box}">${w[0]}</span>`).join('');
     capBuilt = gi;
   }
   capStyle(g.s);
   line.style.opacity = 1;
+  const enter = (g.s && g.s.enter) || 'pop';
   g.w.forEach((w, i) => {
+    if (enter !== 'pop') {
+      const from = enter === 'group' ? g.w[0][1] : w[1];
+      line.children[i].style.opacity = enter === 'fade' ? P(t, from, .16) : t >= from - 0.0001 ? 1 : 0;
+      return;
+    }
     const a = P(t, w[1], .16), sp = line.children[i];
     sp.style.opacity = clamp(a * 3);
     sp.style.transform = `translateY(${(1 - eOut(a)) * 18}px) scale(${lerp(.7, 1, eBack(a))})`;
   });
-  line.style.left = (540 - line.offsetWidth / 2) + 'px';
+  const align = (g.s && g.s.align) || 'center', x = g.s && g.s.x !== undefined ? g.s.x : 540;
+  line.style.left = (align === 'left' ? x : x - line.offsetWidth / (align === 'right' ? 1 : 2)) + 'px';
 }
 
 // ---------- glitch slices (compose.py applies an RGB shift to the video in the same windows)

@@ -1144,7 +1144,7 @@ def check_rhythm(ed, work: Path, timing: dict, rects: dict | None, report: dict)
         import preview                     # anchors parser; preview imports no build code
         anchors = preview.anchors_from_timeline(tl.read_text(encoding="utf-8")) if tl.exists() else []
         events, source = qc.anchor_events(timing, anchors), "anchors"
-    rep = qc.rhythm(timing, events, source)
+    rep = qc.rhythm(timing, events, source, (ed.data.get("review") or {}).get("rhythm"))
     report["rhythm"] = rep
     report["warnings"] += rep["warnings"]
     adlib.log(f"rhythm ({source}): {rep['events']} events, UI entries every {rep['meanUiGap']} s, long gaps {rep['longGaps'] or 'none'}")
@@ -1154,7 +1154,7 @@ def check_style(ed, report: dict):
     n = len(ed.data.get("glitch", []))
     report["style"] = {"variant": ed.variant, "endCard": ed.end_card_mode, "endCardSeconds": round(ed.end_frames / ed.fps, 3),
                        "glitches": n, "hook": (ed.hook or {}).get("id")}
-    w = qc.glitch_warning(n)
+    w = qc.glitch_warning(n, (ed.data.get("review") or {}).get("glitchMax"))
     if w:
         report["warnings"].append(w)
 
@@ -1229,14 +1229,15 @@ def check_audio_gap(ed, work: Path, rv: Path, report: dict):
         a["voiceMusic"] = {"music": None, "reason": f"voice.wav/{music.name} ausentes"}
         return
     vb, mb = qc.render_buses(voice, music, voice_music_filter(mix), rv / "buses")
-    gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb))
+    target = float((ed.data.get("review") or {}).get("musicUnderVoiceDb", qc.GAP_MIN))
+    gap = qc.voice_music_gap(qc.momentary(vb), qc.momentary(mb), target)
     gap["musicDb"] = mix["musicDb"]
     if music_from != "music.wav":
         gap["musicFile"] = str(music)         # additive: only when stems.json names the remix's track
     a["voiceMusic"] = gap
-    if gap.get("medianDb") is not None and gap["medianDb"] < qc.GAP_MIN:
-        report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {qc.GAP_MIN:.0f} dB): "
-                                  f"baixe mix.musicDb (hoje {mix['musicDb']}) em ~{qc.GAP_MIN + 1 - gap['medianDb']:.0f} dB")
+    if gap.get("medianDb") is not None and gap["medianDb"] < target:
+        report["warnings"].append(f"trilha {gap['medianDb']:.1f} dB sob a voz (mediana enquanto a voz fala; alvo >= {target:.0f} dB): "
+                                  f"baixe mix.musicDb (hoje {mix['musicDb']}) em ~{target + 1 - gap['medianDb']:.0f} dB")
     adlib.log(f"voice/music gap: {gap}")
 
 

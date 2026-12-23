@@ -51,8 +51,8 @@ def test_organic_defaults_to_two_seconds_and_none_ends_on_the_last_take(tmp_path
 
 
 @pytest.mark.parametrize("over,msg", [
-    ({"variant": "organic", "endCard": {"seconds": 3.5}}, "between 1.5 and 2.5"),
-    ({"variant": "organic", "endCard": {"seconds": 1.0}}, "between 1.5 and 2.5"),
+    ({"variant": "organic", "endCard": {"seconds": 0}}, "more than 0 and up to 60"),
+    ({"variant": "organic", "endCard": {"seconds": 61}}, "more than 0 and up to 60"),
     ({"endCard": "none"}, "only allowed with"),
     ({"variant": "reel"}, "variant must be"),
     ({"endCard": {"secs": 3}}, "endCard must be"),
@@ -63,6 +63,11 @@ def test_organic_defaults_to_two_seconds_and_none_ends_on_the_last_take(tmp_path
 def test_invalid_variant_end_card_and_destinations(tmp_path, over, msg):
     with pytest.raises(ValueError, match=msg):
         _load(tmp_path, _doc(**over))
+
+
+@pytest.mark.parametrize("seconds", [0.8, 2.0, 5.0])
+def test_an_organic_end_card_has_the_length_the_style_asks(tmp_path, seconds):
+    assert _load(tmp_path, _doc(variant="organic", endCard={"seconds": seconds})).end_frames == round(seconds * 30)
 
 
 def test_ads_still_require_the_end_card(tmp_path):

@@ -83,12 +83,14 @@ def merge_times(ts: list[float], window: float = MERGE) -> list[float]:
     return out
 
 
-def rhythm(timing: dict, events: list[dict], source: str = "rects") -> dict:
+def rhythm(timing: dict, events: list[dict], source: str = "rects", limits: dict | str | None = None) -> dict:
     """Rhythm of the edit (research rule: one new visual event every ~1.5-3 s, only with new
     information; caption changes do not count). Events = take cuts (punch-ins happen there), glitch
     windows, the end card and the UI events. Warns when UI entries in the talking part are closer
     than RHYTHM_MIN_MEAN s on average, or when RHYTHM_MAX_GAP s pass without any event before the
-    end card."""
+    end card. `limits` is `review.rhythm` of the edit ({minGap, maxGap} or "off": measured, no warning)."""
+    given = limits if isinstance(limits, dict) else {}
+    min_mean, max_gap_allowed = given.get("minGap", RHYTHM_MIN_MEAN), given.get("maxGap", RHYTHM_MAX_GAP)
     end = float(timing["endCard"])
     takes = timing.get("takes") or []
     body0 = float(takes[0]["out"]) if takes else 0.0
@@ -100,23 +102,29 @@ def rhythm(timing: dict, events: list[dict], source: str = "rects") -> dict:
     mean_ui = round(float(gaps_ui.mean()), 2) if len(gaps_ui) else None
     pts = [0.0] + [t for t in all_t if 0.0 < t < end] + [end]
     long_gaps = [{"start": round(a, 2), "end": round(b, 2), "seconds": round(b - a, 2)}
-                 for a, b in zip(pts, pts[1:]) if b - a > RHYTHM_MAX_GAP]
+                 for a, b in zip(pts, pts[1:]) if b - a > max_gap_allowed]
     body_events = [t for t in all_t if body0 <= t < end]
     max_gap = max((b - a for a, b in zip(pts, pts[1:])), default=0.0)
     rep = {"source": source, "events": len([t for t in all_t if t < end]), "uiEntries": len(entries),
            "meanUiGap": mean_ui, "meanEventGap": round((end - body0) / len(body_events), 2) if body_events else None,
            "maxGap": round(max_gap, 2), "longGaps": long_gaps, "warnings": []}
     approx = " (aproximado: âncoras do timeline.js)" if source != "rects" else ""
-    if mean_ui is not None and len(entries) >= 3 and mean_ui < RHYTHM_MIN_MEAN:
+    if limits == "off":
+        return rep
+    if mean_ui is not None and len(entries) >= 3 and mean_ui < min_mean:
         rep["warnings"].append(f"ritmo: {len(entries)} elementos de interface entram a cada {mean_ui:.2f} s em média nas falas "
-                               f"(< {RHYTHM_MIN_MEAN} s){approx}; um evento visual a cada ~1,5-3 s, só com informação nova")
+                               f"(< {min_mean} s){approx}; " + ("o limite é o review.rhythm.minGap do edit" if "minGap" in given else
+                                                                 "um evento visual a cada ~1,5-3 s, só com informação nova"))
     for g in long_gaps:
         rep["warnings"].append(f"ritmo: {g['seconds']:.1f} s sem evento visual ({g['start']:.2f}-{g['end']:.2f} s){approx}; "
                                "se há informação nova nesse trecho, mostre-a (corte, punch-in ou elemento); frase de impacto pode segurar o plano")
     return rep
 
 
-def glitch_warning(n: int) -> str | None:
+def glitch_warning(n: int, limit: int | str | None = None) -> str | None:
+    """`limit` is `review.glitchMax` of the edit (a number or "off")."""
+    if limit is not None:
+        return None if limit == "off" or n <= limit else f"glitch: {n} janelas, acima do review.glitchMax do edit ({limit})"
     if n > MAX_GLITCHES:
         return (f"glitch: {n} janelas; use no máximo {MAX_GLITCHES}, como assinatura rara nas viradas reais "
                 "(problema -> solução, entrada do CTA), e corte seco no resto")
@@ -339,7 +347,7 @@ def momentary(path: Path) -> np.ndarray:
     return np.array(out, dtype=np.float64).reshape(-1, 2)
 
 
-def voice_music_gap(voice_m: np.ndarray, music_m: np.ndarray) -> dict:
+def voice_music_gap(voice_m: np.ndarray, music_m: np.ndarray, target: float = GAP_MIN) -> dict:
     """Gap (dB) between the voice bus and the ducked music bus in the 100 ms steps where the voice
     is active (within VOICE_ACTIVE dB of its 90th percentile and above -45 LUFS). Median and 10th
     percentile (the closest moments)."""
@@ -354,7 +362,7 @@ def voice_music_gap(voice_m: np.ndarray, music_m: np.ndarray) -> dict:
     g = v[active] - np.maximum(m[active], -90.0)
     return {"music": True, "activeSteps": int(active.sum()), "medianDb": round(float(np.median(g)), 1),
             "p10Db": round(float(np.percentile(g, 10)), 1), "minDb": round(float(g.min()), 1),
-            "shareUnder": round(float((g < GAP_MIN).mean()), 3)}
+            "shareUnder": round(float((g < target).mean()), 3), **({} if target == GAP_MIN else {"targetDb": target})}
 
 
 def render_buses(voice: Path, music: Path, filter_graph: str, out_dir: Path) -> tuple[Path, Path]:
@@ -385,7 +393,7 @@ def format_summary(rep: dict) -> str:
     a = rep.get("audio") or {}
     gap = a.get("voiceMusic") or {}
     gap_txt = ("sem trilha" if gap.get("music") is False else
-               f"trilha {_fmt(gap.get('medianDb'))} dB sob a voz (p10 {_fmt(gap.get('p10Db'))}; alvo >= {GAP_MIN:.0f})"
+               f"trilha {_fmt(gap.get('medianDb'))} dB sob a voz (p10 {_fmt(gap.get('p10Db'))}; alvo >= {gap.get('targetDb', GAP_MIN):.0f})"
                if gap.get("medianDb") is not None else "trilha: não medida")
     L.append(f"som: {_fmt(rep.get('lufs'))} LUFS, pico {_fmt(rep.get('truePeak'))} dBTP; {gap_txt}")
     L.append(f"vídeo: {rep.get('frames', '-')} quadros; voz {_fmt(rep.get('voiceSimilarity'), '{:.2f}')}; "

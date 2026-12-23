@@ -4,7 +4,7 @@ Apresente no chat, antes de qualquer render:
 
 1. **Correções de premissa:** por exemplo, paleta do manual em vez da do briefing, ou uma frase do roteiro que o apresentador não gravou.
 2. **Estilo:** o da ficha do canal ou o que o usuário escolheu, em uma linha por decisão: estrutura, ritmo, legenda, elementos na tela, efeitos, trilha, cor, capa e final.
-3. **Variante e destinos:** anúncio (`ad`, tela final com CTA) ou orgânico (`organic`, tela final de 1,5–2,5 s ou loop sem tela final); onde o vídeo vai rodar (`destinations`: Reels, anúncio da Meta, TikTok, Shorts), porque isso define as áreas seguras.
+3. **Variante e destinos:** anúncio (`ad`, tela final com CTA) ou orgânico (`organic`, tela final da duração combinada, ou loop sem tela final); onde o vídeo vai rodar (`destinations`: Reels, anúncio da Meta, TikTok, Shorts), porque isso define as áreas seguras.
 4. **Enquadramento:** onde fica o apresentador e onde entram os elementos de interface (o lado para onde ele olha), dentro da área segura dos destinos (comum a todos: x 120–780 × y 288–1248).
 5. **Cortes:** os trechos do bruto, com a fala real de cada um e o motivo da escolha (fala completa, fim de frase, sem ditado).
 6. **Tabela**, uma linha por momento, do primeiro quadro ao último. Cada elemento, corte ou efeito tem um motivo que você consegue dizer. Coluna que o estilo não usa sai da tabela:

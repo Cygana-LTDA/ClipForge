@@ -379,6 +379,26 @@ DEFAULT_SOURCE_KIND = "camera"
 # fr.get("scale", 1.2) etc.) and are documented behaviour, not a repair.
 FRAME_DEFAULTS = {"scale": 1.2, "cropX": 0, "cropY": 220, "face": [648, 690]}
 FRAME_KEYS = tuple(FRAME_DEFAULTS)
+# `"defaults": "neutral"` (2026-12-23): what an absent field means in an edit that asks not to inherit the look of the
+# first approved videos, whose grade is Lotus's and whose frame was measured on one recording (it cuts hands and feet).
+# Without `defaults` nothing changes, ever: approved edits rely on the historical values.
+DEFAULTS = ("historical", "neutral")
+NEUTRAL_FRAME = {"scale": 1, "cropX": 0, "cropY": 0}
+
+
+def apply_defaults(d: dict) -> dict:
+    """The edit with the absent `grade` and `frame` fields written as `defaults` asks. Every reader of the loaded edit
+    then sees explicit values, so none has to know the field. Validates `defaults` itself."""
+    mode = d.get("defaults", DEFAULTS[0])
+    if mode not in DEFAULTS:
+        raise ValueError(f"edit.json defaults must be one of {', '.join(DEFAULTS)}, got {mode!r}")
+    if mode == DEFAULTS[0]:
+        return d
+    grade, frame = d.get("grade", "neutral"), d.get("frame", {})
+    if frame is None and d.get("version") == 1:
+        frame = {}                             # v1 reads null as absent; v2 refuses it (validate_frame)
+    return {**d, "grade": {"preset": "neutral", **grade} if isinstance(grade, dict) else grade,
+            "frame": {**NEUTRAL_FRAME, **frame} if isinstance(frame, dict) else frame}
 
 
 @dataclass
@@ -575,6 +595,8 @@ def validate_optional_fields(d: dict) -> None:
         capstyle.validate_style(cap["style"], "edit.json captions.style")
     if "scenes" in d:
         validate_scenes(d["scenes"])
+    if "review" in d:
+        validate_review(d["review"])
 
 
 # How the browser paints the interface frames (overlay.browser, 2026-12-22). Without the field it is "gpu", and that
@@ -586,6 +608,38 @@ def browser_args(ed) -> list[str]:
     """The frames.js option of the edit's mode; empty for gpu, so commands and receipts stay as before the field."""
     mode = (ed.data.get("overlay") or {}).get("browser", "gpu")
     return [] if mode == "gpu" else ["--browser", mode]
+
+
+# edit.json `review` (2026-12-23, v1 and v2): what the approved style asks of the warnings of review.py. The numbers
+# without the field are the ones of Lotus's profile (qc.py). `musicUnderVoiceDb` has a floor and no "off": a track that
+# hides the speech is a defect in any style.
+REVIEW_RANGES = {"minGap": (0.0, 60.0), "maxGap": (0.0, 600.0)}
+GLITCH_MAX_LIMIT = 100
+MUSIC_UNDER_VOICE_DB = (6.0, 60.0)
+
+
+def validate_review(v) -> dict:
+    if not isinstance(v, dict):
+        raise ValueError("edit.json review must be an object {rhythm, glitchMax, musicUnderVoiceDb}")
+    unknown = sorted(set(v) - {"rhythm", "glitchMax", "musicUnderVoiceDb"})
+    if unknown:
+        raise ValueError(f"edit.json review: unknown field(s) {', '.join(unknown)}; allowed: rhythm, glitchMax, musicUnderVoiceDb")
+    r = v.get("rhythm", "off")
+    if r != "off":
+        if not isinstance(r, dict) or not r or set(r) - set(REVIEW_RANGES):
+            raise ValueError("edit.json review.rhythm must be \"off\" or {\"minGap\": seconds, \"maxGap\": seconds}")
+        for key, x in r.items():
+            lo, hi = REVIEW_RANGES[key]
+            if not (_is_number(x) and lo <= x <= hi):
+                raise ValueError(f"edit.json review.rhythm.{key} must be {lo:.0f} to {hi:.0f} s, got {x!r}")
+    g = v.get("glitchMax", "off")
+    if g != "off" and not (isinstance(g, int) and not isinstance(g, bool) and 0 <= g <= GLITCH_MAX_LIMIT):
+        raise ValueError(f"edit.json review.glitchMax must be \"off\" or a whole number of 0-{GLITCH_MAX_LIMIT}, got {g!r}")
+    if "musicUnderVoiceDb" in v:
+        lo, hi = MUSIC_UNDER_VOICE_DB
+        if not (_is_number(v["musicUnderVoiceDb"]) and lo <= v["musicUnderVoiceDb"] <= hi):
+            raise ValueError(f"edit.json review.musicUnderVoiceDb must be {lo:.0f} to {hi:.0f} dB, got {v['musicUnderVoiceDb']!r}")
+    return v
 
 
 def validate_scenes(v) -> dict:
@@ -640,7 +694,8 @@ def validate_logo(v) -> str:
 VARIANTS = ("ad", "organic")
 # Safe-zone destinations (zones.py holds the rectangles). Kept here so load_edit does not import zones.
 DESTINATIONS = ("reels", "meta-ads", "tiktok", "shorts")
-ORGANIC_END_CARD = (1.5, 2.5, 2.0)     # allowed range and default of endCard.seconds in variant organic
+ORGANIC_END_CARD = 2.0                 # endCard.seconds of the variant organic when the edit has no endCard
+END_CARD_MAX = 60.0                    # both variants: longer than this is a typo (seconds written as frames)
 
 
 def validate_destinations(v) -> tuple:
@@ -656,8 +711,9 @@ def validate_destinations(v) -> tuple:
 
 def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
     """(seconds, mode) of the end card. Ads keep the CTA end card (`endCard.seconds`, required).
-    Organic videos default to a short card (2.0 s, allowed 1.5-2.5 s) or `"endCard": "none"`, a
-    loop-friendly ending where the last take runs to the last frame."""
+    Organic videos default to a short card (2.0 s) and take any length, or `"endCard": "none"`, a
+    loop-friendly ending where the last take runs to the last frame. Until 23/12/2026 an organic card
+    had to last 1.5-2.5 s: that is a choice of style, and the style is the channel's."""
     ec = d.get("endCard")
     if ec == "none":
         if variant != "organic":
@@ -665,15 +721,14 @@ def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
         return 0.0, "none"
     if ec is None and "endCard" not in d:
         if variant == "organic":
-            return ORGANIC_END_CARD[2], "card"
+            return ORGANIC_END_CARD, "card"
         raise ValueError("edit.json needs endCard {\"seconds\": ...}")
     if not isinstance(ec, dict) or not _is_number(ec.get("seconds")) or ec["seconds"] < 0:
         raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>}" + (" or \"none\"" if variant == "organic" else ""))
     s = float(ec["seconds"])
-    lo, hi, _ = ORGANIC_END_CARD
-    if variant == "organic" and not lo <= s <= hi:
-        raise ValueError(f"edit.json endCard.seconds must be between {lo} and {hi} s in variant organic "
-                         f"(a long end card drops completion), got {s:g}; or use \"endCard\": \"none\"")
+    if variant == "organic" and not 0 < s <= END_CARD_MAX:
+        raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "
+                         f"got {s:g}; for no end card use \"endCard\": \"none\"")
     return s, "card"
 
 
@@ -1001,6 +1056,7 @@ def load_edit(path: str | Path, hook: str | None = None) -> Edit:
     version = d.get("version")
     if isinstance(version, bool) or version not in EDIT_VERSIONS:
         raise ValueError(f"edit.json: unsupported version {version!r} of {EDIT_SCHEMA} (this Skill reads 1 and 2)")
+    d = apply_defaults(d)
     validate_optional_fields(d)
     hooks = validate_hooks(d)
     main = _edit_from_data(path, d, version, dups)

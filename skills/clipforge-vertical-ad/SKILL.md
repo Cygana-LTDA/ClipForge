@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.18.2"
+  version: "1.19.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -100,7 +100,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```
 6. **`edit.json` e `timeline.js`.** Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
-   variante e destinos. Declare `grade` sempre: sem o campo, o programa aplica o visual da Lotus
+   variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
    ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Zoom, virada, efeitos,
    glitch, palavra em pílula (`*`) e ganchos alternativos são opções. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
    ([references/scenes.md](references/scenes.md)). Confira a cor antes do render:

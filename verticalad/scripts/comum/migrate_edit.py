@@ -69,7 +69,7 @@ def migrate(d: dict, src_dir: Path, dst_dir: Path, source_width: int | None) -> 
         raise ValueError("decoded source width unknown")
     if source_width != 1080:
         fr = out.setdefault("frame", {})
-        scale = float(fr.get("scale", adlib.FRAME_DEFAULTS["scale"]))
+        scale = float(fr.get("scale", (adlib.NEUTRAL_FRAME if out.get("defaults") == "neutral" else adlib.FRAME_DEFAULTS)["scale"]))
         # v1: plate = W*scale wide; v2: plate = 1080*scale' wide -> scale' = scale * W / 1080
         fr["scale"] = round(scale * source_width / 1080, 6)
     return out

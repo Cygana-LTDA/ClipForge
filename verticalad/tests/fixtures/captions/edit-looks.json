@@ -1,0 +1,27 @@
+{
+  "about": "Look of the caption (captions.style and takes[].caption) in edit.json: `error` = refused, with a piece of the Python message. For every reader of the contract.",
+  "cases": [
+    {"name": "everything", "style": {"y": 900, "color": "#FFE100", "weight": 600, "case": "upper", "align": "left", "x": 120, "enter": "group", "keyword": {"look": "pill", "color": "#FFE100", "ink": "#101010", "radius": 0}}},
+    {"name": "keyword as text", "style": {"keyword": {"look": "text", "color": "#00E5FF"}}},
+    {"name": "the kit's pill", "style": {"keyword": {"look": "pill"}}},
+    {"name": "right, words cut in", "style": {"align": "right", "enter": "cut", "case": "none"}},
+    {"name": "centred elsewhere, fading", "style": {"align": "center", "x": 600.5, "enter": "fade"}},
+    {"name": "named colour", "style": {"color": "yellow"}, "error": "color must"},
+    {"name": "colour with alpha", "style": {"color": "#FFE10080"}, "error": "color must"},
+    {"name": "null colour", "style": {"color": null}, "error": "color must"},
+    {"name": "weight out of range", "style": {"weight": 1000}, "error": "weight must"},
+    {"name": "weight with a fraction", "style": {"weight": 650.5}, "error": "weight must"},
+    {"name": "weight true", "style": {"weight": true}, "error": "weight must"},
+    {"name": "unknown case", "style": {"case": "title"}, "error": "case must"},
+    {"name": "align as a list", "style": {"align": ["left"]}, "error": "align must"},
+    {"name": "unknown entrance", "style": {"enter": "bounce"}, "error": "enter must"},
+    {"name": "x outside the frame", "style": {"x": -1}, "error": "x must"},
+    {"name": "keyword as a name", "style": {"keyword": "text"}, "error": "keyword must"},
+    {"name": "keyword without look", "style": {"keyword": {"color": "#FFFFFF"}}, "error": "keyword must"},
+    {"name": "text keyword without colour", "style": {"keyword": {"look": "text"}}, "error": "color is required"},
+    {"name": "ink of a text keyword", "style": {"keyword": {"look": "text", "color": "#FFFFFF", "ink": "#000000"}}, "error": "unknown field"},
+    {"name": "round pill out of range", "style": {"keyword": {"look": "pill", "radius": 41}}, "error": "radius must"},
+    {"name": "null ink", "style": {"keyword": {"look": "pill", "ink": null}}, "error": "ink must"},
+    {"name": "typo", "style": {"colour": "#FFFFFF"}, "error": "unknown field"}
+  ]
+}

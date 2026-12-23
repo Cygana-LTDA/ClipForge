@@ -28,6 +28,10 @@ safe band whose background measured better on the same frames, or the translucen
 each word (`box` in takes[].caption or captions.style, capstyle.py). Groups whose take already
 has a box are measured but never flagged (row "box": true). Check the face (capface) before
 moving the caption.
+
+The text colour is the caption's own (`color`, and the keyword's when it has no pill): white and light words are
+flagged over a light background («claro»), dark ones over a dark background («escuro»). With a `color` AND a `box`,
+the words are measured over the box, which then may be the problem («caixa»).
 """
 from __future__ import annotations
 
@@ -50,6 +54,7 @@ EDGE_BUSY = 12.0           # mean |gradient| (luma per analysis px, 1/3 size) of
 MIN_FRAMES = 6             # a caption group shorter than this (0.2 s at 30 fps) is not measured
 SAMPLES = 3                # frames per group
 Y_STEP = 20                # candidate caption centres for the suggestion
+BOX_CONTRAST_MIN = 3.0     # chosen text colour over its own box, or over the pill of `keyword` (WCAG large text)
 OVER_UI = ("ui", "backdrop", "cta", "endcard", "decor")
 
 
@@ -93,6 +98,58 @@ def luminance(y: np.ndarray) -> np.ndarray:
 
 def contrast_white(y_p90: float) -> float:
     return round(1.05 / (float(luminance(np.array(y_p90))) + 0.05), 2)
+
+
+def hex_luminance(color: str) -> float:
+    r, g, b = (float(luminance(np.array(float(int(color[i:i + 2], 16))))) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def ratio(a: float, b: float) -> float:
+    """WCAG contrast of two relative luminances."""
+    return round((max(a, b) + 0.05) / (min(a, b) + 0.05), 2)
+
+
+def text_colors(style: dict) -> list[str]:
+    """The colours of the words drawn straight on the picture, from the edit's style (not resolved). Empty when the
+    edit sets none: the template's white, measured as always."""
+    kw = style.get("keyword") or {}
+    out = ([style["color"]] if "color" in style else []) + ([kw["color"]] if kw.get("look") == "text" else [])
+    return out + ["#FFFFFF"] if out and "color" not in style else out
+
+
+def color_issue(st: dict, colors: list[str], box: dict | None) -> tuple[float, str | None]:
+    """(contrast of the worst word colour, issue) for a caption with colours of its own."""
+    back = float(luminance(np.array(st["p50"])))
+    if box is not None:
+        b = {**capstyle.BOX_DEFAULTS, **box}
+        # mixed in encoded values, as the browser does
+        mix = [int(b["color"][i:i + 2], 16) * b["opacity"] + st["p50"] * (1 - b["opacity"]) for i in (1, 3, 5)]
+        back = float(sum(w * float(luminance(np.array(v))) for w, v in zip((0.2126, 0.7152, 0.0722), mix)))
+    worst = min(colors, key=lambda c: ratio(hex_luminance(c), back))
+    contrast = ratio(hex_luminance(worst), back)
+    if box is not None:
+        return contrast, "caixa" if contrast < BOX_CONTRAST_MIN else None
+    if contrast < CONTRAST_MIN:
+        return contrast, "claro" if back > 0.18 else "escuro"
+    if hex_luminance(worst) > 0.18:
+        return contrast, issue({**st, "contrast": contrast})
+    # bright strokes under dark words are not the white-on-white problem of `issue`: only the busy rule applies
+    return contrast, "carregado" if st["std"] >= STD_BUSY and st["edge"] >= EDGE_BUSY else None
+
+
+def pill_warnings(ed) -> list[str]:
+    """Keyword pills whose chosen colours cannot be read (both ends known: `color` and the ink)."""
+    default, out = (ed.data.get("captions") or {}).get("style") or {}, []
+    for k in ed.takes:
+        kw = {**default, **(k.caption or {})}.get("keyword") or {}
+        if k.audio != "voice" or kw.get("look") != "pill" or "color" not in kw:
+            continue
+        c = ratio(hex_luminance(kw.get("ink", "#FFFFFF")), hex_luminance(kw["color"]))
+        if c < BOX_CONTRAST_MIN:
+            out.append(f"pílula da palavra-chave no trecho {k.id}: contraste {c:.1f}:1 entre o texto e a cor (mínimo "
+                       f"{BOX_CONTRAST_MIN:.0f}:1); troque keyword.ink ou keyword.color")
+    return out
 
 
 def region_stats(img: np.ndarray, box, step: int = capface.STEP, pad: int = PAD) -> dict | None:
@@ -142,6 +199,8 @@ BOX_HINT = ("caixa escura translúcida atrás de cada palavra: \"box\": {\"opaci
 
 
 def suggestion(style: dict, better_y: int | None) -> str:
+    if style.get("_issue") == "caixa":
+        return "a cor da legenda some na própria caixa: troque \"color\" ou \"box\" em takes[].caption (ou captions.style)"
     has_outline = "outline" in style and not style["outline"].startswith("0px")
     if not has_outline:
         return ("contorno: \"outline\": {\"width\": 1.5} e \"shadow\": \"strong\" em takes[].caption "
@@ -171,7 +230,7 @@ def check(ed, work: Path, rects: dict | None, dests, decode=None) -> dict:
             continue
         plan.append((g, k, capface.sample(ok, SAMPLES)))
     if not plan:
-        return {"checked": True, "groups": [], "lines": []}
+        return {"checked": True, "groups": [], "lines": pill_warnings(ed)}
     by_take: dict[str, list[int]] = {}
     for _, k, fs in plan:
         by_take.setdefault(k.id, []).extend(fs)
@@ -186,24 +245,36 @@ def check(ed, work: Path, rects: dict | None, dests, decode=None) -> dict:
         st = combine(samples)
         style = capstyle.resolve(default, k.caption)
         # with a box (captions.style / takes[].caption) the words sit on their own dark background
+        written = {**(default or {}), **(k.caption or {})}
         kind = None if "box" in style else issue(st)
+        if colors := text_colors(written):
+            st["contrast"], kind = color_issue(st, colors, written["box"] if "box" in style else None)
+            style = {**style, "_issue": kind}
         box = g["boxes"][fs[0]]
         row = {"take": k.id, "start": round(g["frames"][0] / ed.fps, 2), "end": round((g["frames"][-1] + 1) / ed.fps, 2),
                "text": g["text"], "y": int(round((box[1] + box[3]) / 2)), **st, "issue": kind,
                **({"box": True} if "box" in style else {})}
         if kind:
-            row["suggest"] = suggestion(style, _better_y(imgs, g, fs, top, bottom))
+            # the search for a cleaner row measures white text: with another colour it could point the wrong way
+            row["suggest"] = suggestion(style, None if colors else _better_y(imgs, g, fs, top, bottom))
             flagged.setdefault(k.id, []).append(row)
         out.append(row)
     lines = []
     for tid, rows in flagged.items():
         total = sum(1 for r in out if r["take"] == tid)
-        what = ", ".join(f"«{r['text']}» ({'claro' if r['issue'] == 'claro' else 'carregado'}, "
+        what = ", ".join(f"«{r['text']}» ({r['issue']}, "
                          f"contraste {r['contrast']:.1f}:1, desvio {r['std']:.0f})" for r in rows[:3])
         more = f" e mais {len(rows) - 3}" if len(rows) > 3 else ""
-        lines.append(f"legenda sobre fundo {'claro' if all(r['issue'] == 'claro' for r in rows) else 'carregado'} no trecho "
+        lines.append(f"legenda sobre {_ground(rows)} no trecho "
                      f"{tid}: {len(rows)} de {total} grupo(s) ({what}{more}); sugestão: {rows[0]['suggest']}")
-    return {"checked": True, "groups": out, "lines": lines}
+    return {"checked": True, "groups": out, "lines": lines + pill_warnings(ed)}
+
+
+def _ground(rows: list[dict]) -> str:
+    kinds = {r["issue"] for r in rows}
+    if kinds == {"caixa"}:
+        return "a própria caixa"
+    return f"fundo {kinds.pop() if len(kinds) == 1 else 'carregado'}"
 
 
 def _better_y(imgs: dict, g: dict, fs: list[int], top: int, bottom: int) -> int | None:

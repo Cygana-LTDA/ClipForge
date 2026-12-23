@@ -27,6 +27,18 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
   that the outline did not fix (capcontrast.py suggests it). Keyword pills keep their own
   background. ``"none"`` in takes[].caption turns a box of captions.style off for the take.
 
+The rest of the look (2026-12-23; before, white bold centred words that pop one by one were the only caption):
+
+- ``color``: ``"#RRGGBB"`` of the words (template white). capcontrast.py measures with it.
+- ``weight``: font weight 100-900 (template 800); the kit's font must have it.
+- ``case``: ``"upper"`` or ``"none"``.
+- ``align``: ``"center"`` (template), ``"left"`` or ``"right"``, and ``x``: the output column of that edge or
+  centre (0-1080; without it 540, 120 and 780, the sides of the area safe in every destination).
+- ``enter``: ``"pop"`` (template: each word grows in as it is spoken), ``"fade"`` and ``"cut"`` (each word, without
+  movement) or ``"group"`` (the whole group with its first word).
+- ``keyword``: ``{"look": "pill", "color", "ink", "radius"}`` (background, text and corner of the pill; absent ones stay
+  the kit's) or ``{"look": "text", "color"}``: the keyword only changes colour, with no pill.
+
 `takes[].caption.faceChecked` ({"by", "at", "note"?}) is not a style: split_face_checked takes it
 out before validation and capface.py reports the take as checked instead of warning.
 
@@ -46,7 +58,14 @@ from __future__ import annotations
 
 import re
 
-STYLE_KEYS = ("y", "size", "outline", "shadow", "box")
+STYLE_KEYS = ("y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword")
+CASES = ("upper", "none")
+ALIGN_X = {"center": 540, "left": 120, "right": 780}      # the default x of each
+ENTERS = ("pop", "fade", "cut", "group")
+WEIGHT_RANGE = (100, 900)
+X_RANGE = (0.0, 1080.0)
+KEYWORD_KEYS = {"pill": ("look", "color", "ink", "radius"), "text": ("look", "color")}
+KEYWORD_RADIUS = (0.0, 40.0)
 Y_RANGE = (60.0, 1860.0)
 SIZE_RANGE = (24.0, 120.0)
 OUTLINE_WIDTH = (0.0, 12.0)            # exclusive minimum: use "none" for no outline
@@ -83,7 +102,7 @@ def validate_style(st, where: str) -> dict:
     """Type and range check of one style object (captions.style or takes[].caption). Unknown keys
     are errors: a typo such as `Y` would otherwise leave the caption where it was."""
     if not isinstance(st, dict):
-        raise ValueError(f"{where} must be an object {{y, size, outline, shadow, box}}")
+        raise ValueError(f"{where} must be an object {{{', '.join(STYLE_KEYS)}}}")
     unknown = sorted(set(st) - set(STYLE_KEYS))
     if unknown:
         per_take = [x for x in ("faceChecked", "hide") if x in unknown]
@@ -136,7 +155,56 @@ def validate_style(st, where: str) -> dict:
                 raise ValueError(f"{where}.box.padding must be {BOX_PADDING[0]:.0f} to {BOX_PADDING[1]:.0f} px")
             if "radius" in b and not _in(b["radius"], *BOX_RADIUS):
                 raise ValueError(f"{where}.box.radius must be {BOX_RADIUS[0]:.0f} to {BOX_RADIUS[1]:.0f} px")
+    if "color" in st:
+        _hex(st["color"], f"{where}.color")
+    if "weight" in st and not (isinstance(st["weight"], int) and _in(st["weight"], *WEIGHT_RANGE)):
+        raise ValueError(f"{where}.weight must be a whole font weight of {WEIGHT_RANGE[0]}-{WEIGHT_RANGE[1]}, got {st['weight']!r}")
+    for key, names in (("case", CASES), ("align", tuple(ALIGN_X)), ("enter", ENTERS)):
+        if key in st and not (isinstance(st[key], str) and st[key] in names):
+            raise ValueError(f"{where}.{key} must be one of {', '.join(names)}, got {st[key]!r}")
+    if "x" in st and not _in(st["x"], *X_RANGE):
+        raise ValueError(f"{where}.x must be an output column of {X_RANGE[0]:.0f}-{X_RANGE[1]:.0f} px, got {st['x']!r}")
+    if "keyword" in st:
+        _validate_keyword(st["keyword"], f"{where}.keyword")
     return st
+
+
+def _hex(v, where: str) -> None:
+    if not (isinstance(v, str) and BOX_COLOR_RE.match(v)):
+        raise ValueError(f"{where} must be \"#RRGGBB\", got {v!r}")
+
+
+def _validate_keyword(kw, where: str) -> None:
+    look = kw.get("look") if isinstance(kw, dict) else None
+    if not isinstance(look, str) or look not in KEYWORD_KEYS:
+        raise ValueError(f"{where} must be {{\"look\": \"pill\", color, ink, radius}} or {{\"look\": \"text\", \"color\": \"#RRGGBB\"}}")
+    extra = set(kw) - set(KEYWORD_KEYS[look])
+    if extra:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(sorted(extra))} for look {look}; allowed: {', '.join(KEYWORD_KEYS[look])}")
+    if look == "text" and "color" not in kw:
+        raise ValueError(f"{where}.color is required with look text: without it the keyword looks like any other word")
+    for key in ("color", "ink"):
+        if key in kw:
+            _hex(kw[key], f"{where}.{key}")
+    if "radius" in kw and not _in(kw["radius"], *KEYWORD_RADIUS):
+        raise ValueError(f"{where}.radius must be {KEYWORD_RADIUS[0]:.0f} to {KEYWORD_RADIUS[1]:.0f} px")
+
+
+def keyword_css(kw: dict | None) -> dict:
+    """{"kw": inline CSS of the keyword's span, "kwText": True when it has no pill}. A pill of a chosen colour has
+    white ink unless the edit says another: the kit's ink was picked for the kit's colour."""
+    if kw is None:
+        return {}
+    if kw["look"] == "text":
+        return {"kw": f"color:{kw['color']}", "kwText": True}
+    css = [f"background:{kw['color']};box-shadow:none"] if "color" in kw else []
+    if "ink" in kw:
+        css.append(f"color:{kw['ink']}")
+    elif "color" in kw:
+        css.append("color:#fff")
+    if "radius" in kw:
+        css.append(f"border-radius:{_px(kw['radius'])}")
+    return {"kw": ";".join(css)} if css else {}
 
 
 def box_css(b: dict) -> str:
@@ -175,7 +243,13 @@ def resolve(default: dict | None, take: dict | None) -> dict:
     if "box" in st and st["box"] != "none":
         # "none" leaves no key: the words are rebuilt per group, so there is nothing to clear
         out["box"] = box_css(st["box"])
-    return out
+    for key in ("color", "weight", "case", "enter"):
+        if key in st:
+            out[key] = st[key]
+    if "align" in st or "x" in st:
+        out["align"] = st.get("align", "center")
+        out["x"] = st.get("x", ALIGN_X[out["align"]])
+    return {**out, **keyword_css(st.get("keyword"))}
 
 
 def has_styles(ed) -> bool:
