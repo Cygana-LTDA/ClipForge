@@ -192,10 +192,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 O que falta: `docs/melhorias-skills-contexto.md`.
 
 
-3. **Conferência das cores dos manuais 2027.** Falta um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto; o `scenes-demo` sem
-   âmbar). Os valores antigos que restam no kit da Pixel do motor são de propósito: documentos antigos podem
-   citá-los. (SKI S26)
-
 ### Decisões do usuário
 
 1. **Cópias em `~/.codex/skills`** desatualizadas: sincronizar ou apagar.
@@ -233,7 +229,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Fila e testes
 
-5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
 ### Estúdio em pixel art

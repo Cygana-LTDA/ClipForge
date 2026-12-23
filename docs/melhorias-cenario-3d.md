@@ -33,7 +33,6 @@ Arquivos: `scene3d/validate/`, `scene3d/render/`, `scene3d/author/`. Esforço: ~
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S12 | A memória declarada passa da medida: na sala do limite, o N3 declarou 3.896 MiB de RAM e 4.921 de VRAM e usou 2.531 e 2.457. É seguro, mas segura outros trabalhos. | Rever `SCHEDULER_MODEL` com medição nova. | `scene3d/validate/registry.py` | máquina livre |
 | S13 | A luz da tela viva conta, na medida da pessoa, como no primeiro quadro do vídeo. | Medir em alguns instantes quando o vídeo muda muito de brilho. | `scene3d/builder/probe.py`, `scene3d/render/relight.py` | uma cena que peça |
 | S14 | Móvel na frente com órbita, deslize ou aproximação é recusado. | Máscara por quadro, em vez de uma por take. | `scene3d/validate/front.py`, `scene3d/builder/` | uma cena que peça |
 | S15 | Só o `carrinho-monitor` recebe vídeo na tela. | Campo `screen` nos outros props por código. | `scene3d/validate/registry.py` | uma cena que peça |
