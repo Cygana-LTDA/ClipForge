@@ -9,7 +9,7 @@ numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcio
 | `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes` e `efeitos`, um arquivo por assunto |
-| `comandos/` | `novo.py`, `acervo.py`, `folha.py`, `voz.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
 | `modelos/` | os arquivos com que uma história nova começa |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
@@ -145,7 +145,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 ### Efeitos, transições, tela dividida
 - `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira (forte: `forca=2, cheia=True` põe mais bolas em vez de bolas maiores), particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
 - Luz numa pessoa só, com `from acervo.efeitos import luz_na_pessoa`: `Efeito('luz_de_lado', quem='pixel', de=(1,0), borda='#F8CF72')` divide em claro e sombra (`de` aponta para a luz) e `Efeito('contraluz', quem='pixel')` risca a silhueta. Fica atrás dos outros efeitos se vier antes na lista.
-- `entra=('iris',.5)` no plano que chega: corte, chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao, fusao (`dict(lado=2)` = grão maior). Sem `entra=`, corta seco. O que cada passagem diz está na Skill, em `references/direcao.md`.
+- `entra=('iris',.5)` no plano que chega: corte, chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao, fusao (`dict(lado=2)` = grão maior). Sem `entra=`, corta seco. O que cada passagem diz está na Skill `clipforge-story-animation`, em `references/direcao.md`.
 - `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
 - `moldura='lembranca'` ou `'cinema'`.
 - Fecho: `v.plano(cartao_final('pixel', linha='...', entra=('iris',.6)))`. Canal sem logotipo: `cartao_final('cafe', nome='Café da Praça', fundo='#EFE7CB', cor='#26232B')`; a cor da letra é escolhida pelo fundo se faltar. A linha fica pelo menos 0,5 s inteira na tela. Dentro da cena, a peça `placa_marca` (também aceita `nome=`).

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The tests run through `scripts/run_tests.py` (23/12/2026).** `references/voice-workflow.md` no longer calls pytest directly.
+
 - **0.1.8 (23/12/2026).** **A trava de medição não espera de dentro de uma vez da máquina (23/12/2026).** `lib/lock.mjs` recusa com `LOCK_INSIDE_TURN` e diz como medir; antes, um esperava o outro.
 
 - **0.1.7 (2026-12-23).** `clone_audition.py --equivalences`: spellings of the same speech («9h30» for «nove e meia») no longer discard a good take; the list also works on an audition already transcribed.

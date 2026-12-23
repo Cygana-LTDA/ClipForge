@@ -4,7 +4,7 @@ Siga este padrão antes de criar ou mudar uma Skill. Ele existe porque as Skills
 até virar manuais (um `SKILL.md` de ~15 mil tokens) e mandavam ler a referência de
 arquitetura inteira (`docs/index.html#…`, ~86 mil tokens). O verificador
 `scripts/check_skills.py` faz cumprir as regras marcadas com ✔; ele roda em
-`pytest scripts/tests` e precisa passar.
+suíte `scripts` e precisa passar.
 
 Base: a orientação da Anthropic para Skills
 (<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>) e para
@@ -74,5 +74,5 @@ próprio `scripts/check_skills.py`, com o motivo. Nunca afrouxe o limite para to
 
 ```powershell
 & .venv/Scripts/python.exe scripts/check_skills.py
-& .venv/Scripts/python.exe -m pytest scripts/tests
+& .venv/Scripts/python.exe scripts/run_tests.py scripts -- test_check_skills.py
 ```

@@ -132,12 +132,12 @@ deixados como `queued` ou `running` por uma versão anterior são encerrados com
 
 A Skill versionada está em
 `skills/clipforge-editorial-selection/SKILL.md`. Use-a com o arquivo baixado na
-área **Pacotes e candidatos**. A versão atual 1.2.0 faz cobertura cronológica
+área **Pacotes e candidatos**. Ela faz cobertura cronológica
 completa em blocos e uma segunda passagem global para boundaries, diversidade,
 deduplicação e ranking; ela aceita
 `clipforge.analysis-package` v1 e responde somente com
 `clipforge.candidate-import` v2 contendo proveniência e `candidateDocument` v2;
-depois, importe esse JSON na mesma área. A v1.0.0 está arquivada para comparação.
+depois, importe esse JSON na mesma área.
 
 A Skill escolhe trechos e evidências por índices de palavras. O aplicativo
 valida o resultado, deriva os tempos localmente e mantém preview e aprovação
@@ -195,24 +195,8 @@ máquina (veja «Agendador da máquina»). Seção opcional
 
 Uso direto do renderer, para diagnóstico:
 `node animation/render/cli.mjs --input <render-input.json> [--dry-run]`.
-Testes:
-
-```powershell
-Push-Location animation
-npm run typecheck
-npm test                  # validador TS contra as fixtures compartilhadas
-npm run lint:determinism
-Pop-Location
-Push-Location animation/render
-npm test                  # unidade, sem navegador
-npm run test:integration  # render real com chrome-headless-shell e FFmpeg
-Pop-Location
-```
-
-Os validadores C# e TypeScript usam as mesmas fixtures de
-`animation/fixtures/`; os testes do Core rodam com `dotnet test`. O teste de
-ponta a ponta da API, que renderiza de verdade, só roda com
-`CLIPFORGE_ANIMATION_E2E=1`.
+Os testes são as suítes `animation*` do `scripts/run_tests.py` (veja
+[Validação](#validação)).
 
 ## Cenário 3D
 
@@ -293,7 +277,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 - Um arquivo inválido é erro, nunca conserto: a API não sobe e os scripts
   param com a mensagem.
 - A API lê o arquivo na partida, então reinicie-a depois de mudar o arquivo.
-- `render_lock.py --status` (ou `scheduler.py --status`) mostra:
+- `scheduler/scheduler.py --status` mostra:
   - a configuração lida e as vagas ocupadas;
   - o uso medido de CPU, RAM e VRAM da RX;
   - a trava de medição;
@@ -312,24 +296,20 @@ New-Item -ItemType Directory -Force $dir | Out-Null
   `history.jsonl` da pasta do agendador registra o início e o fim de cada vez
   e uma linha `hold` quando o limite de 3 é atingido.
 - Para medir um trabalho e preencher a linha dele, rode
-  `scheduler.py --measure -- <comando>` com a máquina parada.
+  `scheduler/scheduler.py --measure -- <comando>` com a máquina parada.
 
 ## Validação
 
 ```powershell
-dotnet build ClipForge.slnx
-dotnet test ClipForge.slnx --no-build
-
-Push-Location frontend
-npm run build
-npm run lint
-Pop-Location
-
-& .venv/Scripts/python.exe -m pytest worker/tests
-& .venv/Scripts/python.exe -m pytest scheduler/tests
-& .venv/Scripts/python.exe -m pytest verticalad/tests
-& .venv/Scripts/python.exe -m pytest scene3d
+& .venv/Scripts/python.exe scripts/run_tests.py --list         # as suítes
+& .venv/Scripts/python.exe scripts/run_tests.py scene3d        # uma suíte
+& .venv/Scripts/python.exe scripts/run_tests.py --changed      # as suítes do que você mexeu
+& .venv/Scripts/python.exe scripts/run_tests.py --full         # tudo, com os renders de verdade
 ```
+
+Rode os testes sempre por ele: `pytest` e `dotnet test` chamados direto não entram
+na fila da máquina e disputam o computador com um render
+(`docs/index.html#fila-recursos`).
 
 Os testes do núcleo cobrem leitura de snapshots, índices globais, contrato de
 candidatos, mapeamento para timestamps, refinamento de boundaries,

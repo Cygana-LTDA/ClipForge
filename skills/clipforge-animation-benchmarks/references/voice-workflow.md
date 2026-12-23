@@ -259,7 +259,7 @@ a new panel with a new order: never do it while the user is still answering the 
 ## Tests
 
 ```powershell
-& C:\Users\leona\OneDrive\Documents\ChatGPT\ClipForge\.venv\Scripts\python.exe -m pytest skills/clipforge-animation-benchmarks/tests/voice
+& .venv\Scripts\python.exe scripts/run_tests.py animation-benchmarks
 ```
 
 They cover the normalizers (with a num2words cross-check that is skipped when

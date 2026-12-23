@@ -82,15 +82,11 @@ com a RX 9060 XT.
 & .venv/Scripts/python.exe -m scene3d.author attach --document cena/scene.json --edit edit.json --profile N6
 & .venv/Scripts/python.exe verticalad/scripts/montagem/build.py edit.json --work <work>
 
-& .venv/Scripts/python.exe -m pytest scene3d
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_render.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_person.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_dolly.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_pilot.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_handover.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_skill.py -s
-$env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_cancel.py -s
+& .venv/Scripts/python.exe scripts/run_tests.py scene3d
 ```
+
+Os testes com Blender (`CLIPFORGE_SCENE3D_E2E=1`) rodam um arquivo por vez: a lista e o comando estão na Skill
+`clipforge-scene3d`, seção «Para quem muda o módulo».
 
 O render entra na fila da máquina (`scheduler/render_lock.py`):
 prévias (N1–N5) como trabalho curto e o rascunho completo e a entrega (N6, N7) com uma

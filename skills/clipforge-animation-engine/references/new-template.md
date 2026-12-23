@@ -125,7 +125,8 @@ Convenções de props, as mesmas dos templates existentes:
   (`src/validate/scene-frames.ts`) **e** no espelho em C#
   (`AnimationSceneFrames.Props`), com fixture em `animation/fixtures/documents/`;
   sem isso, valor além da cena some em silêncio em vez de dar
-  `template.frame_beyond_scene`. É mudança de contrato: rode também `dotnet test`.
+  `template.frame_beyond_scene`. É mudança de contrato: rode também
+  `run_tests.py core`.
 
 `durationRule`:
 
