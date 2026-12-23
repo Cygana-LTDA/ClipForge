@@ -2,7 +2,7 @@
   python comandos/esqueleto.py <pasta da história> [--saida video-do-roteiro.py] [--falas] [--nome <nome>]
 --falas grava também a próxima versão do arquivo de falas, com os textos da tabela «Falas em ordem». Nada é escrito por cima.
 O que a tabela diz em palavras (câmera, som, ação sem id) vira comentário; o que não deu para resolver vira `FALTA:`. O rascunho já roda em `planos` e `quadros`."""
-import os,sys,re,json,argparse,unicodedata
+import os,sys,re,json,argparse,importlib,unicodedata
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)
 VAZIO={'','·','-','–','—','nenhum','nenhuma','sem fala','nada'}
@@ -51,14 +51,14 @@ def le(texto,nome):
         q=_limpa(coluna(r,'quem')); i=re.search(r'`([a-z0-9_]+)`',coluna(r,'id')) or re.fullmatch(r'([a-z0-9_]+)',_limpa(coluna(r,'id')))
         if q or i: E[q or i[1]]=i[1] if i else None
     return P,F,E,tabela(texto,'Ações por personagem')
-def gera(texto,nome,canal,estilo,lugares,arquivos=None,vistas={}):
-    """O texto do video.py. lugares = ids que a história pode usar; arquivos = {id: módulo do acervo a importar}; vistas = {ação: vistas em que ela existe}. Devolve (código, [o que falta])."""
+def gera(texto,nome,canal,estilo,lugares,arquivos=None,vistas={},pessoas={}):
+    """O texto do video.py. lugares = ids que a história pode usar; arquivos = {id: módulo do acervo a importar}; vistas = {ação: vistas em que ela existe}; pessoas = {id: módulo} de quem o vídeo precisa importar. Devolve (código, [o que falta])."""
     import gente,efeitos; P,F,E,AC=le(texto,nome); arquivos=arquivos or {}; falta=[]; usa=set(); mapa={}; quem_fala={f['id']:f['quem'] for f in F}
     def pessoa(n):
         """O id no acervo de quem o roteiro chama de n; None para narrador e para quem ainda não existe."""
         for k,i in E.items():
             if norma(n) in (norma(k),i): n=i or k; break
-        n=norma(n).replace(' ','_'); return n if n in gente.ELENCO or n=='gato' else None
+        n=norma(n).replace(' ','_'); usa.add(pessoas.get(n)); return n if gente.existe(n) else None
     def lugar(c):
         c=c.strip(); m=re.search(r'`([a-z0-9_]+)`',c); k=norma(_limpa(c)).replace(' ','_')
         for i in (m and m[1],k,f'{nome}_{k}'):
@@ -98,7 +98,7 @@ def gera(texto,nome,canal,estilo,lugares,arquivos=None,vistas={}):
             for a in AC:
                 if n in _numeros(coluna(a,'plano')) and norma(_limpa(coluna(a,'quem'))) in nomes[p]:
                     m=re.search(r'[a-z][a-z0-9_]*',_limpa(coluna(a,'id')))
-                    if m and (m[0] in gente.ACOES or m[0] in gente.NOMES or m[0] in arquivos): usa.add(m[0]); return m[0]+(f"',vista='{vistas[m[0]][0]}" if vistas.get(m[0]) else '')
+                    if m and (m[0] in gente.acoes_de(p) or p not in gente.PROPRIOS and (m[0] in gente.NOMES or m[0] in arquivos)): usa.add(m[0]); return m[0]+(f"',vista='{vistas[m[0]][0]}" if vistas.get(m[0]) else '')
                     notas.append(f'ação de {p}: {_limpa(coluna(a,"acao"))}')
             return None
         close=re.search(r'\b(close|rosto|primeirissimo)\b',norma(enq)) is not None and gentes
@@ -119,7 +119,7 @@ def gera(texto,nome,canal,estilo,lugares,arquivos=None,vistas={}):
     for q,i in E.items():
         if not pessoa(i or q): falta.append(f'{q}: personagem que ainda não existe no acervo')
     falta+=[f'lugar {x!r} sem id: preencha LUGAR' for x in mapa.values()]
-    imp=sorted({arquivos[i] for i in usa if i in arquivos}); cab=[f'"""{nome} ({canal}): rascunho tirado do roteiro. Cada plano traz a linha dele em comentário; complete câmera, posições e o que diz FALTA.\npython <este arquivo> planos | quadros | folha | quadro 3.2 | previa | confere | final"""','import os,estudio_perto','from estudio import *','from voz import falas_atual','import ambientes                                               # registra os lugares desta história']
+    imp=sorted({arquivos[i] for i in usa if i in arquivos}|usa&set(pessoas.values())); cab=[f'"""{nome} ({canal}): rascunho tirado do roteiro. Cada plano traz a linha dele em comentário; complete câmera, posições e o que diz FALTA.\npython <este arquivo> planos | quadros | folha | quadro 3.2 | previa | confere | final"""','import os,estudio_perto','from estudio import *','from voz import falas_atual','import ambientes                                               # registra os lugares desta história']
     cab+=[f'from {m.rpartition(".")[0]} import {m.rpartition(".")[2]}' for m in imp]+['PASTA=os.path.dirname(os.path.abspath(__file__))',f'v=Video({canal!r},nome={nome!r},falas=falas_atual(PASTA,{nome!r}),estilo={estilo},alvo=None)']
     if mapa: cab.append('# o nome no roteiro -> o id do lugar; None = fundo liso, até ele existir\nLUGAR={'+',\n       '.join(f'{k!r}: None' for k in mapa)+'}')
     return '\n'.join(cab)+'\n\n'+'\n\n'.join(L)+"\n\nif __name__=='__main__': v.main()\n",falta
@@ -138,12 +138,13 @@ def escreve(pasta,saida='video-do-roteiro.py',nome=None,falas=False):
     import estudio,gente,acervo,salas; pasta=os.path.abspath(pasta); nome,canal,estilo,V=_historia(pasta,nome); texto=open(os.path.join(pasta,'roteiro.md'),encoding='utf-8').read(); alvo=os.path.join(pasta,saida)
     if os.path.basename(saida)!=saida or not saida.endswith('.py'): raise Erro('--saida é só um nome de arquivo .py, na pasta da história')
     if os.path.exists(alvo): raise Erro(f'{alvo} já existe; nada foi mudado. Use --saida com outro nome')
-    amb=os.path.join(pasta,'ambientes.py'); seus=set(re.findall(r"@ambiente\(\s*['\"]([^'\"]+)",open(amb,encoding='utf-8').read())) if os.path.isfile(amb) else set(); prontos=set(salas.AMBIENTES); arq={}; vis={}
+    amb=os.path.join(pasta,'ambientes.py'); seus=set(re.findall(r"@ambiente\(\s*['\"]([^'\"]+)",open(amb,encoding='utf-8').read())) if os.path.isfile(amb) else set(); prontos=set(salas.AMBIENTES); arq={}; vis={}; pes={}; citados={i for i in le(texto,nome)[2].values() if i}
     for d in acervo.fichas():
         m='.'.join(d['arquivo'][:-3].split('/')); i=d.get('codigo') or d['id']
         if d['tipo']=='acao' and d.get('vistas'): vis[i]=d['vistas']
         if d['tipo'] in ('lugar','acao') and i not in prontos and i not in gente.ACOES: arq[i]=m
-    codigo,falta=gera(texto,nome,canal,estilo,seus|prontos|{i for i,m in arq.items() if '.lugares.' in m},arq,vis); compile(codigo,alvo,'exec'); R=[alvo]; _,F,E,_=le(texto,nome); dono=lambda q:next((i for n,i in E.items() if i and norma(n)==norma(q)),None) or norma(q).replace(' ','_')      # a boca só mexe se `quem` for o id do ator
+        if d['tipo']=='personagem' and i in citados and m.rpartition('.')[2] not in gente.gente_elenco.DE_CASA: importlib.import_module(m); pes[i]=m      # só se registra ao ser importado
+    codigo,falta=gera(texto,nome,canal,estilo,seus|prontos|{i for i,m in arq.items() if '.lugares.' in m},arq,vis,pes); compile(codigo,alvo,'exec'); R=[alvo]; _,F,E,_=le(texto,nome); dono=lambda q:next((i for n,i in E.items() if i and norma(n)==norma(q)),None) or norma(q).replace(' ','_')      # a boca só mexe se `quem` for o id do ator
     velhas={f['id']:f['texto'] for f in _falas(V[max(V)])} if V else {}
     if falas and F:
         novo=os.path.join(pasta,f'{nome}.falas-v{max(V,default=1)+1}.json') if V else os.path.join(pasta,f'{nome}.falas.json'); D=[{k:v for k,v in dict(id=f['id'],quem=dono(f['quem']),texto=f['texto'],dur_estimada_s=f['dur'],intencao=f['intencao'] or None).items() if v is not None} for f in F]

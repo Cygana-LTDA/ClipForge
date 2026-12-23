@@ -228,7 +228,7 @@ def folha(v,saida=None,t0=0.,t1=None,n=24,procs=2,zoom=None,cols=None,passo=None
 def instante(v,p):
     """O segundo do plano que melhor o resume: longe das transições, com fala no meio, ação já feita e letra já escrita. Plano(chave=...) manda."""
     from estudio import valor,_eh_chaves
-    from gente import ACOES,NOMES
+    from gente import NOMES,PROPRIOS,acoes_de
     ult=p.dur-1/QPS
     if p.chave is not None: return min(max(p.quando(p.chave),0.),ult)
     prox=v.planos[p.i+1] if p.i+1<len(v.planos) else None; a=p.entra[1]/2 if p.entra and p.i else 0.; b=p.dur-(prox.entra[1]/2 if prox and prox.entra else 0.); melhor=(-1e9,p.dur/2)
@@ -241,7 +241,7 @@ def instante(v,p):
             for at in q.atores:
                 if not valor(at.visivel,t,q): continue
                 acao=v._acao(q,at,t)[0]; nota+=.1
-                if acao not in ('parado','em_pe') and at.quem!='gato': nota+=.5*min(1.,(t-v._desde(q,at.acao,t))/max(.4*ACOES.get(NOMES.get(acao,acao),{}).get('dur',1.),.1))
+                if acao not in ('parado','em_pe') and (at.quem not in PROPRIOS or PROPRIOS[at.quem]['passagem']): nota+=.5*min(1.,(t-v._desde(q,at.acao,t))/max(.4*acoes_de(at.quem).get(NOMES.get(acao,acao),{}).get('dur',1.),.1))
             for x in q.textos: d=t-q.quando(x.ini); nota+=.4 if d>=(len(x.texto)/28 if x.entra=='letras' else .2) and (x.fim is None or t<q.quando(x.fim)) else 0
             for x in q.baloes: nota+=.4 if t>=q.quando(x.ini)+.2 and (x.fim is None or t<q.quando(x.fim)) else 0
             for x in q.efeitos: nota+=.15 if x.ini and t>=q.quando(x.ini)+.1 and (x.fim is None or t<q.quando(x.fim)) else 0
@@ -289,9 +289,9 @@ def revisa(v):
             if q.sala is not None and q.sala not in salas.AMBIENTES: av.append(f'{n}: o lugar {q.sala!r} não existe; há {sorted(salas.AMBIENTES)}')
             for a in q.atores:
                 def acoes(x): return [nome_acao(c) for c in _constantes(x)]
-                if a.quem not in gente.ELENCO and a.quem!='gato': av.append(f'{n}: não conheço o personagem {a.quem!r}'); continue
+                if not gente.existe(a.quem): av.append(f'{n}: não conheço o personagem {a.quem!r}'); continue
                 av+=[f'{n}: a expressão {e!r} de {a.nome} não existe; há {gente.EXPRESSOES}' for e in _constantes(a.expressao) if e not in gente.EXPRESSOES]
-                A_=gente.ACOES_GATO if a.quem=='gato' else gente.ACOES; av+=[f'{n}: {a.nome} não tem a ação {c!r}' for c in acoes(a.acao) if gente.NOMES.get(c,c) not in A_]
+                A_=gente.acoes_de(a.quem); av+=[f'{n}: {a.nome} não tem a ação {c!r}' for c in acoes(a.acao) if gente.NOMES.get(c,c) not in A_]
             for c in q.close: av+=[f'{n}: a expressão {e!r} de {c.nome} não existe em Close; há {rosto.EXPRESSOES}' for e in _constantes(c.expressao) if e not in rosto.EXPRESSOES]
             for x in q.textos:
                 for l in x.texto.split('|'):

@@ -408,7 +408,10 @@ def _com_mao(k,maos):
     i,m,anc=_busto(*k,L if k[1]=='frente' else tuple(l for l in L if l=='dir')); e=EXPR['feliz' if k[5]=='rindo' else k[5]]['cab']; i,m,anc,C=rosto_mao.poe(i,m,anc,k[-1],k[0],maos,k[1],(k[6][0]+e[0],k[6][1]+e[1]),k[9],min(k[8],1),_traje(k[0],k[11])); i.setflags(write=False); m.setflags(write=False); return i,m,anc,C
 def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,mao=None,bigode=None,**_):
     """Close do personagem -> dict(img, m, ancora, maos). As matrizes vêm do cache: copie antes de alterar.
-    mao='queixo' (ou dict, ou lista deles: rosto_mao.py) põe a mão na frente; `maos` são as caixas (x0, y0, x1, y1) delas em img e `rosto`, a do rosto sem as mãos."""
+    mao='queixo' (ou dict, ou lista deles: rosto_mao.py) põe a mão na frente; `maos` são as caixas (x0, y0, x1, y1) delas em img e `rosto`, a do rosto sem as mãos.
+    Quem tem desenho próprio e registrou o seu close (gente_elenco.registra_proprio) responde por si."""
+    proprio=gente_elenco.PROPRIOS.get(quem,{}).get('close')
+    if proprio: return proprio(vista=vista,boca=boca,olhar=olhar,piscar=piscar,expressao=expressao,cabeca=cabeca,t=t,espelho=espelho,giro=giro,perto=perto,mao=mao,**_)
     r=(t%3.6)/3.6; resp=0 if r<.42 else 1 if r<.5 or r>.92 else 2
     cb=(int(round(cabeca[0])),int(round(cabeca[1]))); cl=cb if cabelo is None else (int(round(cabelo[0])),int(round(cabelo[1])))
     x=dict(extras) if isinstance(extras,dict) else {k:True for k in ([extras] if isinstance(extras,str) else extras)}; x=tuple(sorted((k,round(v,2) if isinstance(v,float) else v) for k,v in x.items()))

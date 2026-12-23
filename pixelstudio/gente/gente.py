@@ -9,12 +9,12 @@ from collections import OrderedDict
 from gente_tela import Tela,RAMPA,hexs
 from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,entre,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
 from gente_cabeca import desenha_cabeca
-from gente_elenco import ELENCO
+from gente_elenco import ELENCO,PROPRIOS,registra_proprio
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
 import gente_objetos as go, gente_elenco, gente_poses
 from gente_gato import desenha_gato
 CASA=('lotus','pixel','atomx','shiva','irisac','lotus_b')
-QUEM=tuple(ELENCO)+('gato',)
+QUEM=()      # todo mundo: as pessoas e quem tem desenho próprio (_atualiza)
 VISTAS=('frente','lado','costas','3q_costas')
 DE_CIMA='cima'      # a quinta vista: gente_cima.py. Fica fora de VISTAS porque nem toda peça de roupa e enfeite a tem
 EXPRESSOES=('neutro','feliz','preocupado','surpreso','bravo','cansado','confiante','desconfiado','rindo','segurando_riso','emocionado','faroeste','culpado')      # as mesmas do close
@@ -22,15 +22,23 @@ ACOES={'parado':dict(dur=3.2,repete=True,nota='a pose aprovada de cada um (t=0 d
 ACOES_GATO={'parado':dict(dur=3.,repete=True),'andar':dict(dur=.8,repete=True),'correr':dict(dur=.5,repete=True),'sentado':dict(dur=6.6,repete=True),'deitado':dict(dur=3.4,repete=True),'dormindo':dict(dur=3.4,repete=True),'pular':dict(dur=.75,repete=False),'caixa':dict(dur=3.,repete=True),'susto':dict(dur=.5,repete=True)}
 def _passo(acao,quem): return round(_A[acao]['passo']*ELENCO[quem].get('alt',1.),3)
 # metros por ciclo de cada pessoa e ação; velocidade = PASSO/ACOES[acao]['dur']
-PASSO={q:{a:_passo(a,q) for a,v in _A.items() if v['passo']} for q in ELENCO}; PASSO['gato']={'andar':.172,'correr':.291}
+PASSO={q:{a:_passo(a,q) for a,v in _A.items() if v['passo']} for q in ELENCO}
 def _atualiza():
     """Ação ou pessoa registrada depois daqui (outro arquivo do acervo, ou o vídeo) entra nas mesmas listas."""
-    global QUEM; QUEM=tuple(ELENCO)+('gato',)
+    global QUEM; QUEM=(*ELENCO,*PROPRIOS); PASSO.update({q:v['passo'] for q,v in PROPRIOS.items()})
     for k,v in _A.items(): ACOES.setdefault(k,dict(dur=v['dur'],repete=v['repete'],nota=v['nota']))
     for q in ELENCO:
         for a,v in _A.items():
             if v['passo']: PASSO.setdefault(q,{}).setdefault(a,_passo(a,q))
 gente_elenco.AO_REGISTRAR.append(_atualiza); gente_poses.AO_REGISTRAR.append(_atualiza)
+def _gato(vista,acao,t,boca,olhar,piscar,expressao,objeto,escala,espelho,x):
+    if acao not in ACOES_GATO: raise ValueError(f'o gato não faz {acao}: {tuple(ACOES_GATO)}')
+    T=Tela(escala); desenha_gato(T,acao,t,x,espelho,piscar); img,m,a,o=T.recorta(); return dict(img=img,m=m,ancora=a,maos={},cabeca=None)
+registra_proprio('gato',corpo=_gato,acoes=ACOES_GATO,passo={'andar':.172,'correr':.291},corre=.45)
+def existe(quem): return quem in ELENCO or quem in PROPRIOS      # pergunta na hora: um vídeo pode pôr gente direto em ELENCO, sem passar pelo registro que refaz QUEM
+def acoes_de(quem):
+    """As ações que este personagem faz: {nome: dict(dur, repete)}."""
+    return PROPRIOS[quem]['acoes'] if quem in PROPRIOS else ACOES
 def __getattr__(n):
     if n=='OBJETOS': return tuple(sorted(SEGURA))      # na hora: um arquivo de objetos na mão pode chegar depois
     raise AttributeError(n)
@@ -130,9 +138,10 @@ def conhecidos():
         _SABE[:]=len(_A),frozenset(w for f in fs if hasattr(f,'__code__') for w in _palavras(f.__code__))
     return _SABE[1]
 def _confere_extra(quem,x):
+    sabe=PROPRIOS.get(quem,{}).get('opcoes'); sabe=conhecidos() if sabe is None else {*sabe,'de','mix'}
     for k in x:
-        if k not in conhecidos():
-            import difflib; q=difflib.get_close_matches(k,sorted(conhecidos()|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
+        if k not in sabe:
+            import difflib; q=difflib.get_close_matches(k,sorted(sabe|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
             raise ValueError(f"{quem}: argumento desconhecido: {k}={x[k]!r}. {f'Você quis dizer {q[0]}=?' if q else 'Nenhuma ação, roupa ou objeto o lê.'}")
 _CACHE=OrderedDict(); LIMITE=1500
 def _chave(v):
@@ -157,10 +166,9 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
     if vista not in (*VISTAS,DE_CIMA): raise ValueError(f'vista desconhecida: {vista}')
     if expr not in EXPRESSOES: raise ValueError(f'expressão desconhecida: {expr}')
     if piscar=='auto': piscar=pisca(t,sum(map(ord,quem))%5)
-    T=Tela(E); acao=NOMES.get(acao,acao)
-    if quem=='gato':
-        if acao not in ACOES_GATO: raise ValueError(f'o gato não faz {acao}: {tuple(ACOES_GATO)}')
-        desenha_gato(T,acao,t,x,espelho,piscar); img,m,a,o=T.recorta(); return dict(img=img,m=m,ancora=a,maos={},cabeca=None)
+    acao=NOMES.get(acao,acao)
+    if quem in PROPRIOS: return PROPRIOS[quem]['corpo'](vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x)
+    T=Tela(E)
     if quem not in ELENCO: raise ValueError(f'não conheço {quem}: {QUEM}')
     if objeto and objeto!='nenhum' and objeto not in SEGURA: raise ValueError(f'objeto desconhecido: {objeto}. Existem: {tuple(sorted(SEGURA))}')
     if acao in SO_DE_LADO and vista not in('lado','3q_costas',DE_CIMA): raise ValueError(f"{acao} só existe em vista='lado' (de frente o corpo encobre a si mesmo)")
@@ -220,7 +228,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
 def emenda(quem,de,t,acao,**x):
     """O segundo de `acao` em que os braços e o quadril estão mais perto de onde a ação `de` os deixou no segundo t dela: começando ali, o braço não desce e sobe de novo.
     Só olha os primeiros 70% da ação, para ela ainda acontecer. Empate: o mais cedo."""
-    if quem=='gato': return 0.
+    if quem in PROPRIOS: return 0.
     c=_spec(quem,x); y=dict(x,vista=x.get('vista','frente'),objeto=None if x.get('objeto')=='nenhum' else x.get('objeto')); d=ACOES[NOMES.get(acao,acao)]['dur']
     def onde(a,u):
         a=NOMES.get(a,a); e=Esq(c,_pose(quem,c,a,u,dict(y,objeto=x.get('objeto')) if a=='parado' else y),20.,False); return np.concatenate([e.br['e'][2],e.br['d'][2],.6*np.array(e.br['e'][1]),.6*np.array(e.br['d'][1]),e.Q])

@@ -19,7 +19,7 @@ def test_acervo_bem_formado():
         assert d['tipo'] in acervo.TIPOS and re.fullmatch(r'[a-z0-9_]+',d['id']),d
         assert 5<=len(d['resumo'])<=100 and '\n' not in d['resumo'],d
         assert 2<=len(d.get('nome',d['id']))<=40 and d.get('nome')!=d['id'],d      # nome só quando diz mais do que o id
-        assert set(acervo.donos(d))<={'livre','lotus','pixel','atomx','shiva','irisac'} and acervo.donos(d),d
+        assert set(acervo.donos(d))<={'livre','lotus','pixel','atomx','shiva','irisac','cygana'} and acervo.donos(d),d
         assert os.path.isfile(os.path.join(P,d['arquivo'])),d
 def test_nenhum_item_sumiu_nem_mudou_de_ficha():
     """tests/fichas.json: o hash de cada ficha, sem o arquivo em que ela mora nem o nome escrito para gente, que não mudam o desenho. Item novo entra com `python tests/test_comandos.py grava`, que recusa mudar os antigos."""
@@ -76,8 +76,9 @@ for d in I: acervo.modulo(d); assert acervo.desenho(d,*acervo.CELAS[d['tipo']]) 
 assert 'vizinho' in gente.QUEM and gente.PASSO['vizinho']['teste'] and gente.PASSO['mae']['teste'] and 'tijolo' in gente.OBJETOS''',c,PIXELSTUDIO=str(c)); assert r.returncode==0,r.stderr
 def test_acervo_personagens_e_acoes():
     import gente,gente_elenco; pacote.todas()
-    assert _ids('personagem')==set(gente_elenco.ELENCO)|{'gato'}
+    assert _ids('personagem')==set(gente_elenco.ELENCO)|set(gente_elenco.PROPRIOS)=={*gente.QUEM}
     assert _ids('acao')==set(gente.ACOES)
+    for q,p in gente_elenco.PROPRIOS.items(): assert set(next(d for d in acervo.itens() if d['id']==q and d['tipo']=='personagem')['acoes'])==set(p['acoes']),q
     gato=next(d for d in acervo.itens() if d['id']=='gato' and d['tipo']=='personagem'); assert set(gato['acoes'])==set(gente.ACOES_GATO)
     assert _ids('objeto',pref='mao_')==set(gente.OBJETOS)
 def test_acervo_lugares():
@@ -171,6 +172,11 @@ def test_esqueleto_escreve_um_plano_por_linha_e_ele_roda(historia,capsys):
     assert {k:(historia/k).read_bytes() for k in antes}==antes      # nada que já existia mudou
     r=_py(historia/'video-do-roteiro.py','planos'); assert r.returncode==0,r.stderr; assert 'p4' in r.stdout and 'conto-f03' in r.stdout
     assert esqueleto.main([str(historia)])==2 and 'já existe' in capsys.readouterr().err
+def test_esqueleto_importa_quem_so_existe_no_proprio_arquivo(historia,capsys):
+    """Personagem sem esqueleto de gente: o rascunho traz o import, sem o qual o vídeo não o conhece."""
+    _roteiro(historia); a=historia/'roteiro.md'; a.write_text(a.read_text('utf-8').replace('`florista`','`cygana`'),'utf-8'); assert esqueleto.main([str(historia),'--falas'])==0
+    c=(historia/'video-do-roteiro.py').read_text('utf-8'); assert 'cygana' in c.split('v=')[0] and "Close('cygana'" in c and "Ator('cygana'" in c
+    r=_py(historia/'video-do-roteiro.py','planos'); assert r.returncode==0,r.stderr
 def test_esqueleto_recusa_roteiro_torto(historia,capsys):
     assert esqueleto.main([str(historia)])==2 and 'está vazia' in capsys.readouterr().err; _roteiro(historia); a=historia/'roteiro.md'; t=a.read_text('utf-8')
     a.write_text(t.replace('conto-f03 | | ·','conto-f09 | | ·'),'utf-8'); assert esqueleto.main([str(historia)])==2 and 'conto-f09' in capsys.readouterr().err

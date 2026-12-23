@@ -17,6 +17,7 @@ import estudio  # noqa: E402,F401  abre motor/ e gente/
 import gente  # noqa: E402
 import rosto  # noqa: E402
 import salas  # noqa: E402
+from acervo.personagens import cygana  # noqa: E402,F401  quem não tem esqueleto de gente entra no elenco ao ser importado
 
 GUARDADO = Path(__file__).with_name("desenhos.json")
 SALAS = ("lotus", "pixel", "atomx", "shiva", "irisac")
@@ -63,7 +64,7 @@ def tudo():
         sala_aprovada={n: sala_aprovada(n) for n in SALAS},
         sala_no_video={n: sala_no_video(n) for n in SALAS},
         corpo={q: corpo(q) for q in gente.QUEM},
-        close={q: close(q) for q in sorted(rosto.GENTE) + ["gato"]},
+        close={q: close(q) for q in sorted(rosto.GENTE) + ["gato", "cygana"]},
     )
 
 

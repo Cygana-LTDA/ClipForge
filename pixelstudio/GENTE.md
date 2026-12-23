@@ -1,6 +1,6 @@
 # gente.py: personagens de corpo inteiro
 
-Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado. São 59 ações (e mais 5 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
+Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado, mais a `cygana`, que é um olho com mãos e pés soltos. São 59 ações (e mais 5 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
 
 ```python
 from gente import desenha, em, ACOES, PASSO, OBJETOS
@@ -162,6 +162,7 @@ Velocidade = `PASSO[quem][acao] / ACOES[acao]['dur']`. Se a velocidade for outra
 | `namorada` | 0.96 | 0.75 | 1.79 |
 | `encanador` | 0.97 | 0.76 | 1.80 |
 | `gato` | 0.17 | · | 0.29 |
+| `cygana` | 0.44 | · | 0.84 |
 
 Medido: o pé de apoio desliza até 0,3 px nas pessoas da casa e até 1,1 px no elenco de apoio.
 
@@ -188,6 +189,24 @@ Só de lado e quase de frente quando sentado; `espelho` vira. `gato` também é 
 | `pular` | 0.75 | uma vez |
 | `caixa` | 3.00 | repete |
 | `susto` | 0.50 | repete |
+
+### Personagem sem esqueleto de gente
+
+O `gato` e a `cygana` registram o próprio desenho com `registra_proprio(id, corpo=, acoes=, close=, passo=, ...)` (`gente_elenco.py`). Daí em diante valem como os outros em `Ator`, `Close`, legenda, `confere` e `acervo.py`: o estúdio só consulta esse registro, sem condição por nome.
+
+**Cygana** (`from acervo.personagens import cygana` no `video.py`; só quem importa a carrega). O corpo é a linha do símbolo oficial e **nunca é espelhado**: `espelho=True` troca o lado das mãos, dos pés, do olhar e do pendor. Só visto de costas ele aparece ao contrário.
+
+- Ações: `parado`, `falar`, `andar`, `correr`, `frear`, `susto`, `panico`, `desconfiar`, `cansado`, `satisfeito`, `apontar`, `avisar`, `nao` (com o dedo), `digitar`, `digitar_dormindo`, `piscar`, `empurrar_arco`, `boiar`. As 13 expressões das pessoas mudam só a linha. `espelho` não vale em `empurrar_arco`, que depende da ponta solta do símbolo.
+- Lado, igual às pessoas: `vista='lado'` olha para a esquerda e `espelho=True`, para a direita. O mesmo vale para `andar`, `correr` e `frear` em qualquer vista. De frente, `apontar` e `avisar` usam a mão da direita da tela; `espelho=True` usa a outra.
+- Fala: não tem boca. O arco e o corpo se mexem um pouco no tempo das palavras, o mesmo da legenda, e param quando ela ouve.
+- Partes soltas: `corpo=False`, `maos=False`, `pes=False`; `maos=[None,'aviso']` diz [esquerda, direita] pela pose; `maos=[dict(p=(-8,30,0),ang=30,pose='junta'),None]` diz também o lugar, em pixels a partir do chão. Poses em `cygana.POSES`.
+- Encaixes: `reflexo='botao'` dentro do anel (`('botao',0.)` = apagado), `acessorio='boia'` preso ao corpo, `objeto='caneca'` na mão. O vídeo registra os dele com `@cygana.reflexo(nome)`, `@cygana.acessorio(nome, onde=, raio=)` e `@cygana.na_mao(nome)`.
+- Linha à mão, por cima da ação: `fecha` (0 a 1), `arco`, `furo`, `ponta`, `gira`, `pende`, `estica`, `pulo`, `treme`. `mesa=False` tira a mesa de `digitar`.
+- `Close('cygana', reflexo=, mao='aviso', acao=, pes=True)`: sem `mao` nem `acao`, só o corpo. O desenho é refeito no tamanho do close, sem ampliar pixel.
+- `acabamento='luz'` (padrão provisório) ou `'linha'`, uma cor chapada.
+- Ela é vermelha e vazada: em parede cheia ou vermelha some. Prefira fundo liso atrás do anel.
+
+A forma vem de `animation/src/brand/logos.data.ts` e fica copiada no item. `tests/test_cygana.py` falha se as duas se afastarem ou se o desenho em repouso mudar 1 pixel do aprovado (`tests/cygana.json`).
 
 ## Objetos
 
@@ -250,7 +269,7 @@ E o `gato`: caramelo, gordinho; pelo `pelegato` #3A1C14 #7A4020 #B86E2E #DC9A4A 
 
 ## Arquivos
 
-Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_cima.py` (o corpo visto de cima), `gente_gato.py`, `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
+Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_cima.py` (o corpo visto de cima), `gente_gato.py`, `gente_volume.py` (formas de volume com luz, para mão, pé e objeto da Cygana), `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
 
 `tests/test_desenho.py` guarda o hash de cada personagem em várias vistas. Ação nova: olhe a sequência inteira, não um desenho só; braço que cobre o rosto e mão que troca de lado só aparecem em movimento. Mostre-a num vídeo de teste e use `folha passo=1`.
 
@@ -261,3 +280,4 @@ Sempre num arquivo de `acervo/`, com a ficha ao lado; não é preciso editar nad
 - **Ação** (`acervo/acoes/`): função com `@acao(nome, duração, repete)`, devolvendo a pose (`chaves` interpola quadros-chave).
 - **Objeto na mão** (`acervo/objetos/na_mao_*.py`): função com `@mao(nome)` ou `@duas(nome)` e a pegada em `SEGURA`.
 - **Pessoa** (`acervo/personagens/`): `registra(id, corpo=, cabeca=, medida=, rosto=)`, com gradinhas de frente, lado e costas (a de 3/4 sai das costas se faltar). Pele, cabelo, íris e batom do close são os do corpo, a não ser que `rosto` diga outros. O que só aquela cabeça tem (óculos na gradinha, sorriso de dentes, sardas, barba longa) vai em `medida=dict(traco=dict(...))`; as opções estão em `TRACO`, no `gente_cabeca.py`. `familia.py` é um bom exemplo.
+- **Quem não é gente** (`acervo/personagens/`): `registra_proprio(...)`, em «Personagem sem esqueleto de gente». `cygana.py` é o exemplo.

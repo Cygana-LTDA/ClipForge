@@ -83,7 +83,7 @@ def _reduz(I,larg,alt,m=None):
 def _solto(i,m,larg,alt):
     """Desenho com máscara sobre a cor da cela."""
     l=np.where(m.any(1))[0]; c=np.where(m.any(0))[0]; q=np.s_[l[0]:l[-1]+1,c[0]:c[-1]+1]; i,m=_reduz(i[q],larg-2,alt-2,m[q]); o=np.zeros((*m.shape,3),np.float32)+CELA; o[m]=i[m]; return o
-def _pessoa(d,larg,alt,**k): import gente; r=gente.desenha(codigo(d),**k); return _solto(r['img'],r['m'],larg,alt)
+def _pessoa(d,larg,alt,**k): import gente; modulo(d); r=gente.desenha(codigo(d),**k); return _solto(r['img'],r['m'],larg,alt)
 def _acao(d,larg,alt):
     import gente; n=codigo(d); modulo(d); a=gente.ACOES[n]; t=(a.get('dur') or 1.)*(.45 if a.get('repete') else .8); r=gente.desenha('florista',(d.get('vistas') or ['frente'])[0],n,t); return _solto(r['img'],r['m'],larg,alt)
 def _na_mao(d,larg,alt):
@@ -182,9 +182,11 @@ def vistas(quem,saida,de=None,zoom=4):
     if de:
         s=importlib.util.spec_from_file_location('_de_quem',os.path.abspath(de)); m=importlib.util.module_from_spec(s); sys.path.insert(0,os.path.dirname(os.path.abspath(de))); s.loader.exec_module(m)
     if quem=='gato': raise SystemExit("gato: o corpo dele só existe em vista='lado', e o close, em 'frente'; não há as quatro vistas desta folha. Veja o gato com: acervo.py folha saida.png --busca gato. Ações dele: "+', '.join(gente.ACOES_GATO))
-    if quem not in gente.ELENCO: raise SystemExit(f"{quem}: não existe. Há {', '.join(sorted(gente.ELENCO))}; se a pessoa está no arquivo da história, diga --de arquivo.py")
+    d=next((d for d in itens() if d['tipo']=='personagem' and codigo(d)==quem),None)
+    if d: modulo(d)      # quem não é do elenco de sempre só se registra ao ser importado
+    if not gente.existe(quem): raise SystemExit(f"{quem}: não existe. Há {', '.join(sorted(gente.QUEM))}; se a pessoa está no arquivo da história, diga --de arquivo.py")
     corpo=[(n,gente.desenha(quem,v,'em_pe',.4)) for n,v in (('frente','frente'),('lado','lado'),('3/4 de costas','3q_costas'),('costas','costas'))]
-    perto=[(n,rosto.busto(quem,v,expressao=e)) for n,v,e in (('close','frente','neutro'),('close de lado','lado','neutro'),('feliz','frente','feliz'),('bravo','frente','bravo'))] if quem in rosto.GENTE else []
+    proprio=quem in gente.PROPRIOS; perto=[(n,rosto.busto(quem,v,expressao=e,perto=.6 if proprio else 1.)) for n,v,e in (('close','frente','neutro'),('close de lado','lado','neutro'),('feliz','frente','feliz'),('bravo','frente','bravo'))] if quem in rosto.GENTE or proprio else []
     B=[]
     for L,w,h in ((corpo,104,134),(perto,104,124)):
         if not L: continue
@@ -217,7 +219,9 @@ def chamada(d):
     """O texto de um exemplo: o import e a chamada com o nome de cada argumento, porque a ordem deles muda de um móvel para outro."""
     import inspect
     n=codigo(d); m=d['arquivo'][:-3].replace('/','.')
-    if d['tipo']=='personagem': return f"Ator({n!r}, pos=(0, 3.6), acao={'sentado' if n=='gato' else 'em_pe'!r})"
+    if d['tipo']=='personagem':
+        import gente      # quem já vem com o elenco não pede import
+        return ('' if m.split('.')[-1] in gente.gente_elenco.DE_CASA else f"from {m[:m.rindex('.')]} import {m.split('.')[-1]}\n")+f"Ator({n!r}, pos=(0, 3.6), acao={'sentado' if n=='gato' else 'em_pe'!r})"
     if d['tipo']=='lugar': return f"from {m[:m.rindex('.')]} import {m.split('.')[-1]}\nv.plano({n!r}, ...)" if '/sala_' not in d['arquivo'] else f"v.plano({n!r}, ...)"
     if d['tipo']=='acao': return f"Ator('florista', pos=(0, 3.6), acao={n!r}{'' if not d.get('vistas') else ', vista='+repr(d['vistas'][0])})"
     if d['id'].startswith('mao_'): return f"Ator('zelador', pos=(0, 3.6), acao='segurar', objeto={n!r})"

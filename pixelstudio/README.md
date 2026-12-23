@@ -32,7 +32,7 @@ desenha. As duas são lidas como texto, então só aceitam valores escritos por 
 `comandos/acervo.py listar`, e dois agentes criam ao mesmo tempo sem mexer no mesmo arquivo de desenho. Depois de criar:
 `python pixelstudio/tests/test_comandos.py grava` (na raiz) põe as fichas novas em `tests/fichas.json`, uma linha cada, e recusa mudar as antigas.
 
-- **Personagem:** `registra(id, corpo=, cabeca=, medida=, rosto=)`; veja `GENTE.md`. **Ação:** `@acao(...)`. **Objeto na mão:** `@mao(...)` ou `@duas(...)` e a pegada em `SEGURA`.
+- **Personagem:** `registra(id, corpo=, cabeca=, medida=, rosto=)`, ou `registra_proprio(...)` para quem não tem esqueleto de gente; veja `GENTE.md`. **Ação:** `@acao(...)`. **Objeto na mão:** `@mao(...)` ou `@duas(...)` e a pegada em `SEGURA`.
 - **Lugar:** `@ambiente(...)`; os móveis dele vão em `acervo/objetos/`. **Efeito:** `EFEITOS['nome']=f`; `TRANSICOES` e `MOLDURAS` funcionam igual.
 - O que `from estudio import *` já traz são os arquivos que `motor/` e `gente/` importam no fim. Arquivo novo é importado pelo vídeo que o usa: assim ele não
   refaz o cache dos outros.
@@ -97,7 +97,7 @@ O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama
 
 ### Canal
 `Video(marca, falas=None, nome=None, estilo=None, alvo=None)`.
-- `lotus`, `pixel`, `atomx`, `shiva` e `irisac` já têm cores e, menos a `lotus`, logotipo.
+- `lotus`, `pixel`, `atomx`, `shiva`, `irisac` e `cygana` já têm cores e, menos a `lotus`, logotipo.
 - Qualquer outro canal: `Video('cafe', estilo=dict(cor='#2E9A8A'))`. `cor` basta; `bloco` (palavra atual), `sobre` (letra dela), `placa` e `letra` da legenda são opcionais. Sem `estilo`, sai um neutro.
 - `falas='arquivo.json'` (na pasta do vídeo) ou uma lista; sem isso, procura `<nome>.falas.json` e `<marca>.falas.json`.
 - `alvo=(mínimo, máximo)` em segundos: `planos` e `confere` avisam fora dele. Sem alvo, não opinam.

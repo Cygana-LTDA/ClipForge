@@ -6,6 +6,7 @@ def rosto(a,info):
     if a.get('rosto'): return a['rosto']      # close com mão ou deitado: já vem medido
     if a.get('close'): x0,y0,m=a['tela']; l,c=np.where(m); c=c[l<l.min()+70]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+70
     X,Y,z=info['cam'].ve(a['p']); x0,y0=X-a['ancora'][0],Y-a['ancora'][1]
+    if a.get('caixa'): q=a['caixa']; return x0+q[0],y0+q[1],x0+q[2],y0+q[3]      # quem não tem cabeça de gente diz o que vale por rosto
     if a.get('cabeca'): e=a['ppm']/63*(.85 if a['quem']=='crianca' else 1.); cx,cy=x0+a['cabeca'][0],y0+a['cabeca'][1]; return cx-9*e,cy-11*e,cx+9*e,cy+10*e
     l,c=np.where(a['m']); alt=l.max()-l.min(); c=c[l<l.min()+alt*.2]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+alt*.2
 def maos(a,info):
