@@ -15,6 +15,7 @@ FICHAS=[
  {'id': 'transicao_empurra', 'resumo': 'um plano empurra o outro', 'canal': 'livre', 'codigo': 'empurra'},
  {'id': 'transicao_escurece', 'resumo': 'escurece e volta', 'canal': 'livre', 'codigo': 'escurece'},
  {'id': 'transicao_clarao', 'resumo': 'clareia e volta', 'canal': 'livre', 'codigo': 'clarao'},
+ {'id': 'transicao_fusao', 'resumo': 'um plano se dissolve no outro, em grãos de pixel', 'canal': 'livre', 'codigo': 'fusao'},
 ]
 
 def t_corte(A,B,u,cor,n,**k): return A if u<.5 else B
@@ -41,5 +42,8 @@ def t_empurra(A,B,u,cor,n,dir='cima',**k):
     return np.concatenate([A,B],1)[:,d:d+W] if dir=='esquerda' else np.concatenate([B,A],1)[:,W-d:2*W-d]
 def t_escurece(A,B,u,cor,n,**k): v=abs(2*u-1); return (A if u<.5 else B)*(np.ceil(v*4)/4)
 def t_clarao(A,B,u,cor,n,**k): v=1-abs(2*u-1); o=(A if u<.5 else B); return o+(CREME-o)*(np.round(v*4)/4)
+def t_fusao(A,B,u,cor,n,lado=1,**k):
+    """Dissolve sem misturar cores: cada pixel troca na sua vez, em ordem regular (matriz de Bayer 4x4). lado = tamanho do grão."""
+    M=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]); return np.where((u>(M[YY.astype(int)//lado%4,XX.astype(int)//lado%4]+.5)/16)[...,None],B,A)
 
-TRANSICOES.update(corte=t_corte,chicote=t_chicote,iris=t_iris,porta=t_porta,blocos=t_blocos,linha=t_linha,empurra=t_empurra,escurece=t_escurece,clarao=t_clarao)
+TRANSICOES.update(corte=t_corte,chicote=t_chicote,iris=t_iris,porta=t_porta,blocos=t_blocos,linha=t_linha,empurra=t_empurra,escurece=t_escurece,clarao=t_clarao,fusao=t_fusao)

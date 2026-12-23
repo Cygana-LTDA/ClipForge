@@ -108,13 +108,18 @@ class Face:
         if isinstance(soma,np.ndarray) or soma: s.dt[m]+=(soma[m] if isinstance(soma,np.ndarray) else soma)
         if cor is not None: s.r[m]=NOMES.index(cor[0]); s.fixo[m]=(np.array((0,)+CORTES)+.05)[cor[1]]
 
+    def ocupa(s,m,nome):
+        """Guarda onde caiu na tela um desenho que se lê (tela, cartaz, folha): a legenda automática desvia dele. Não entra na medida de letra pequena, que é só do `letreiro`."""
+        if getattr(s,'letras',None) is None: return
+        k=np.broadcast_to(m,len(s.u)); k=k if s.proj.all() else k&~s.proj
+        if k.any(): j=s.tela[k[:len(s.tela)]]; l,c=j//W,j%W; s.letras.append((nome,None,0.,0.,1.,(int(c.min()),int(l.min()),int(c.max())+1,int(l.max())+1)))
     rgb=None
     def imagem(s,m,img,mask=None,u0=0.,v0=0.,larg=None,alt=None):
         """Estica um desenho (h,w,3 em 0..1) na face, a partir do canto (u0, v0) de baixo: cartaz, folha. Recebe só sombra em degraus."""
         h,w=img.shape[:2]; larg=larg or float(np.max(s.w)); alt=alt or float(np.max(s.h)); c=np.floor((s.u-u0)/larg*w+1e-6).astype(int); l=np.floor((alt-(s.v-v0))/alt*h+1e-6).astype(int); k=m&(c>=0)&(c<w)&(l>=0)&(l<h)
         if mask is not None: k[k]=mask[l[k],c[k]]
         if s.rgb is None: s.rgb=np.full((len(s.u),3),np.nan)
-        s.rgb[k]=img[l[k],c[k]]; s.fixo[k]=.5; s.dt[k]+=.001*(l[k]*w+c[k]+1)
+        s.ocupa(k,'imagem'); s.rgb[k]=img[l[k],c[k]]; s.fixo[k]=.5; s.dt[k]+=.001*(l[k]*w+c[k]+1)
     def risco(s,a0,b0,a1,b1,a=None,b=None):
         """Reta de 1 px entre dois pontos. Sem a/b usa u e v da face; nas paredes passe a=q.x (ou q.z) e b=q.y."""
         a=s.u if a is None else a; b=s.v if b is None else b

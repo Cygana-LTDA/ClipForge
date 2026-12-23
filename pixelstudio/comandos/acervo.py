@@ -1,6 +1,7 @@
 """O que já existe para reusar: personagens, lugares, objetos, ações e efeitos (as fichas de acervo/).
   python comandos/acervo.py listar [--tipo T] [--canal C] [--busca PALAVRAS]
   python comandos/acervo.py folha saida.png [--tipo T] [--canal C] [--busca PALAVRAS] [--zoom N]
+  python comandos/acervo.py vistas ID saida.png [--de arquivo.py]      uma pessoa sozinha, em quatro vistas e close, para aprovar antes da história
   python comandos/acervo.py json saida.json
   python comandos/acervo.py exemplo ID...            uma chamada que funciona, com o nome de cada argumento, para copiar
 T: personagem, lugar, objeto, acao, efeito. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
@@ -173,6 +174,24 @@ def folha(saida,tipo=None,canal=None,busca=None,zoom=None):
     os.makedirs(os.path.dirname(saida),exist_ok=True); write(saida,o,z); print(saida,len(R),'itens',f'{o.shape[1]*z}x{o.shape[0]*z}')
     for r in ruins: print('NÃO DESENHOU:',*r)
     return ruins
+def vistas(quem,saida,de=None,zoom=4):
+    """Uma pessoa sozinha: em cima, o corpo em quatro vistas; embaixo, o close de frente, de lado e com duas expressões. `de` é o arquivo que a registra, se ela ainda não está no acervo."""
+    from io_ import write
+    import gente,rosto; saida=os.path.abspath(saida)
+    if os.path.exists(saida): raise SystemExit(f'{saida} já existe; escolha outro nome')
+    if de:
+        s=importlib.util.spec_from_file_location('_de_quem',os.path.abspath(de)); m=importlib.util.module_from_spec(s); sys.path.insert(0,os.path.dirname(os.path.abspath(de))); s.loader.exec_module(m)
+    if quem not in gente.ELENCO: raise SystemExit(f"{quem}: não existe. Há {', '.join(sorted(gente.ELENCO))}; se a pessoa está no arquivo da história, diga --de arquivo.py")
+    corpo=[(n,gente.desenha(quem,v,'em_pe',.4)) for n,v in (('frente','frente'),('lado','lado'),('3/4 de costas','3q_costas'),('costas','costas'))]
+    perto=[(n,rosto.busto(quem,v,expressao=e)) for n,v,e in (('close','frente','neutro'),('close de lado','lado','neutro'),('feliz','frente','feliz'),('bravo','frente','bravo'))] if quem in rosto.GENTE else []
+    B=[]
+    for L,w,h in ((corpo,104,134),(perto,104,124)):
+        if not L: continue
+        b=np.zeros((h+16,8+len(L)*(w+8),3),np.float32)+FUNDO
+        for i,(n,r) in enumerate(L):
+            x=8+i*(w+8); b[2:2+h,x:x+w]=CELA; I=_solto(r['img'],r['m'],w,h); a,c=I.shape[:2]; b[2+h-a:2+h,x+(w-c)//2:][:,:c]=I; _escreve(b,n,x,h+4,TINTA)
+        B.append(b)
+    os.makedirs(os.path.dirname(saida),exist_ok=True); write(saida,np.concatenate(B,0),zoom); print(saida); return saida
 def exporta(saida):
     if os.path.exists(saida): raise SystemExit(f'{saida} já existe; escolha outro nome')
     with open(saida,'x',encoding='utf-8',newline='\n') as f: f.write('{"versao":1,"itens":[\n'+',\n'.join(json.dumps(d,ensure_ascii=False) for d in itens())+'\n]}\n')
@@ -189,6 +208,10 @@ def lista(tipo=None,canal=None,busca=None):
             if isinstance(ac,list): x+=' · ações: '+', '.join(ac)
             if d.get('vistas') and tp!='personagem' or d['id']=='gato': x+=' · só de '+', '.join(d['vistas'])
             print(f"  {d['id']:<{n}}  {'/'.join(donos(d)):<7} {d['resumo']} [{d['arquivo']}]{x}")
+def _tinta(d):
+    """A linha que registra as cores do assunto, quando o item precisa dela: sem isso a sala recusa o nome da cor."""
+    if d['tipo']!='objeto' or not d.get('cores'): return ''
+    f=_cores(d); return f"from {f.__module__} import {f.__name__}; {f.__name__}({repr('pronta') if d['cores']=='padaria.tinge' else ''})      # as cores deste assunto, uma vez\n"
 def chamada(d):
     """O texto de um exemplo: o import e a chamada com o nome de cada argumento, porque a ordem deles muda de um móvel para outro."""
     import inspect
@@ -215,15 +238,17 @@ def main(argv=None):
         if n=='json': continue
         q.add_argument('--tipo',choices=TIPOS); q.add_argument('--canal',help='dono: mostra os itens dele e os livres; «livre» mostra só os livres'); q.add_argument('--busca',help='palavras no nome, no resumo ou no arquivo')
         if n=='folha': q.add_argument('--zoom',type=int,help='1 a 4; sem ele, escolhe pelo tamanho')
+    q=s.add_parser('vistas',help='uma pessoa em quatro vistas e close',description='uma pessoa em quatro vistas e close, para aprovar antes da história'); q.add_argument('id'); q.add_argument('saida',help='arquivo a criar (não sobrescreve)'); q.add_argument('--de',help='arquivo .py que registra a pessoa, se ela ainda não está no acervo')
     q=s.add_parser('exemplo',help='uma chamada que funciona, para copiar',description='uma chamada que funciona, para copiar'); q.add_argument('ids',nargs='+',help='nome do item, como em listar')
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     if a.comando=='listar': lista(a.tipo,a.canal,a.busca); return 0
+    if a.comando=='vistas': vistas(a.id,a.saida,a.de); return 0
     if a.comando=='exemplo':
         import difflib; ruim=0
         for i in a.ids:
             L=[d for d in itens() if d['id']==i] or [d for d in itens() if codigo(d)==i]
             if not L: print(f"{i}: não existe no acervo. Parecidos: {', '.join(difflib.get_close_matches(i,[d['id'] for d in itens()],4,.5)) or 'nenhum'}"); ruim=1
-            for d in L: print(f"# {d['id']} ({d['tipo']}): {d['resumo']}\n{chamada(d)}")
+            for d in L: print(f"# {d['id']} ({d['tipo']}): {d['resumo']}\n{_tinta(d)}{chamada(d)}")
         return ruim
     if a.comando=='json': exporta(a.saida); return 0
     return 1 if folha(a.saida,a.tipo,a.canal,a.busca,a.zoom) else 0

@@ -18,8 +18,7 @@ def tela_lista(q,f):
     if not f.any(): return
     est=q.est; t=telas.Quadro(q,f,.012); W_,H_=t.larg,t.alt; B=lambda x,y,w,h,c:t.ret(x,y,w,h,c)
     if W_<60: t.fundo(('ardosia',1)); B(2,2,W_-4,max(1,H_//8),('vermelho',3)); B(3,H_//3,W_-6,max(1,H_//5),('papel',3)); B(3,H_*2//3,W_-6,max(1,H_//5),('papel',3)); return
-    def esc(s,x,y,c,tam='p'):
-        m=fonte.escreve(s,tam); l,k=(t.l-y).astype(int),(t.c-x).astype(int); g=(l>=0)&(l<m.shape[0])&(k>=0)&(k<m.shape[1])&t.m; g[g]=m[l[g],k[g]]; t.pinta(g,c)
+    def esc(s,x,y,c,tam='p'): t.escreve(s,x,y,c,tam)
     t.fundo(('papel',4)); B(0,0,W_,17,('vermelho',3)); B(0,17,W_,1,('vermelho',1)); esc(est.get('titulo','IMPRESSORAS'),7,2,('alvo',5)); [B(W_-10-i*7,6,4,4,('vermelho',5 if i else 4)) for i in range(3)]
     opc=est.get('opcoes',('ESCRITÓRIO','CASA')); lin=est.get('linha',0.); hl=(H_-24)//2; y0=21
     for i in (0,1): B(4,y0+i*hl+1,W_-8,hl-4,('papel',3))

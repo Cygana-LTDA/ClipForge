@@ -61,7 +61,7 @@ def test_qualquer_arquivo_pode_ser_o_primeiro(tmp_path):
     for m in ("gente_poses", "gente_objetos", "rosto", "gente_elenco", "cartelas", "acervo.personagens.casa", "acervo.acoes.andar", "acervo.efeitos.cartelas", "acervo.objetos.na_mao_papel"):
         assert filho(
             f"import sys; sys.path.insert(0,sys.argv[1]); import estudio,{m},gente,rosto,efeitos\n"
-            "print(len(gente.ELENCO),len(gente.QUEM),len(gente.ACOES),len(gente.OBJETOS),len(efeitos.EFEITOS),len(efeitos.TRANSICOES),'cliente_e' in rosto.GENTE,'correr' in gente.PASSO['mae'])", BASE).strip() == "17 18 59 38 20 9 True True", m
+            "print(len(gente.ELENCO),len(gente.QUEM),len(gente.ACOES),len(gente.OBJETOS),len(efeitos.EFEITOS),len(efeitos.TRANSICOES),'cliente_e' in rosto.GENTE,'correr' in gente.PASSO['mae'])", BASE).strip() == "17 18 59 38 20 10 True True", m
 
 
 def test_um_modulo_por_arquivo():

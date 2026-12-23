@@ -3,7 +3,7 @@ import os,sys,re,json,inspect,subprocess,wave
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
-import estudio,novo,voz,acervo as pacote
+import estudio,novo,esqueleto,voz,acervo as pacote
 from comandos import acervo
 
 FICHAS=os.path.join(P,'tests','fichas.json')
@@ -78,7 +78,8 @@ def test_todo_movel_tem_exemplo_que_serve(capsys):
         if d['tipo']!='objeto' or d['id'].startswith(('mao_','desenho_')) and d['id']!='desenho_em': continue
         assert (d['tipo'],d['id']) in E,f"{d['id']}: falta o exemplo em EXEMPLOS, ao lado de FICHAS"
         a,k,e=acervo._args(d); inspect.signature(getattr(acervo.modulo(d),acervo.codigo(d))).bind(None,*([None] if e.get('folha') else []),*a,**k)
-    assert acervo.main(['exemplo','notebook','quadro'])==0; s=capsys.readouterr().out; assert 'notebook(S, x=0, z=3)' in s and "quadro(S, x=0, y=1.4, z=4.98, texto='AVISO')" in s
+    assert acervo.main(['exemplo','notebook','quadro'])==0; s=capsys.readouterr().out; assert 'notebook(S, x=0, z=3)' in s and 'cores()' not in s and "quadro(S, x=0, y=1.4, z=4.98, texto='AVISO')" in s
+    assert acervo.main(['exemplo','notebook_lista'])==0 and 'from acervo.objetos.casa import cores; cores()' in capsys.readouterr().out
     assert acervo.main(['exemplo','notbook'])==1 and 'Parecidos: notebook' in capsys.readouterr().out
 def test_cela_do_que_vai_na_mao_so_tem_o_objeto():
     import gente; f=gente.go.na_mao; d={x['id']:x for x in acervo.itens()}; I=acervo.desenho(d['mao_chave_fenda'],96,90); m=(I!=acervo.CELA).any(-1); l,c=np.where(m)
@@ -120,8 +121,41 @@ def test_modelos_tabelas():
     c=open(os.path.join(P,'modelos','contexto.md'),encoding='utf-8').read(); fim=c[c.index('## Aprovações'):]
     assert '| Portão | Data | Pergunta | Resposta literal do usuário |' in fim and re.findall(r'^\| (roteiro|visual|vídeo mudo|vídeo final) \|',fim,re.M)==['roteiro','visual','vídeo mudo','vídeo final']
     assert '| item | escolha (usar, adaptar, fazer novo) | id no acervo | motivo | trabalho (pequeno, médio, grande) |' in open(os.path.join(P,'modelos','reuso.md'),encoding='utf-8').read()
+def test_vistas_de_uma_pessoa(tmp_path):
+    a=tmp_path/'zelador.png'; assert acervo.main(['vistas','zelador',str(a)])==0 and a.stat().st_size>5000
+    with pytest.raises(SystemExit,match='já existe'): acervo.main(['vistas','zelador',str(a)])
+    with pytest.raises(SystemExit,match='--de'): acervo.main(['vistas','ninguem',str(tmp_path/'b.png')])
+    (tmp_path/'meus.py').write_text("import gente,rosto\ngente.ELENCO['copia_t']=dict(gente.ELENCO['zelador'],cabeca='zelador')\n",'utf-8')
+    try: assert acervo.main(['vistas','copia_t',str(tmp_path/'c.png'),'--de',str(tmp_path/'meus.py')])==0
+    finally: import gente; gente.ELENCO.pop('copia_t',None)
 @pytest.mark.render
 def test_novo_quadros(historia): r=_py(historia/'video.py','quadros','procs=2'); assert r.returncode==0,r.stderr; assert (historia/'conto-quadros.png').stat().st_size>5000
+
+# do roteiro ao rascunho ----------------------------------------------------------------------------------------------------------
+def _roteiro(d):
+    """Preenche as tabelas do modelo como um roteirista faria: nomes de gente, expressão em palavras, «(segue)» e uma pessoa que ainda não existe."""
+    a=d/'roteiro.md'; t=a.read_text('utf-8')
+    for x,y in (('| | | canal, apoio ou cliente | silhueta, duas cores, jeito |','| Seu Zeca | `zelador` | apoio | colete |\n| Rosa | `florista` | apoio | avental |\n| Faroleiro | NOVO | apoio | barba |'),
+        ('| | | | |\n\n## Planos','| Seu Zeca | dorme na cama | 1 | `deitado` |\n| Rosa | entrega a flor | 3 | NOVA |\n\n## Planos'),
+        ('| 1 | 0,0 | | | | | · | | · | | |','| 1 | 0,0 | 3,0 | `conto_sala` | aberto | Seu Zeca dorme | · | cansado | Terça, 6h | vento | iris |\n| 2 | 3,0 | 2 | Cozinha | close em Rosa | | conto-f01 | Rosa: preocupado | · | | corte |\n| 3 | 5,0 | 3 | Cozinha | médio | Rosa e Seu Zeca conversam | f01 (segue), f02 | Rosa: feliz; Seu Zeca: bravo | · | chaleira | |\n| 4 | 8,0 | 2 | Cozinha | aberto | Faroleiro acena | conto-f03 | | · | | |'),
+        ('| `conto-f01` | | | | |','| `conto-f01` | Rosa | Você esqueceu a luz acesa de novo. | 2,4 | bronca |\n| `conto-f02` | Seu Zeca | Foi de propósito! | 1,2 | |\n| `conto-f03` | narrador | E o navio voltou. | 1,4 | calma |')):
+        assert t.count(x)==1,x; t=t.replace(x,y)
+    a.write_text(t,'utf-8')
+def test_esqueleto_escreve_um_plano_por_linha_e_ele_roda(historia,capsys):
+    _roteiro(historia); antes={a.name:a.read_bytes() for a in historia.iterdir()}
+    assert esqueleto.main([str(historia),'--falas'])==0; s=capsys.readouterr().out; assert 'Faroleiro: personagem que ainda não existe' in s and "lugar 'Cozinha' sem id" in s and 'entrega a flor' in s
+    c=(historia/'video-do-roteiro.py').read_text('utf-8'); assert c.count('\nv.plano(')==4 and "acao='deitado',vista=" in c and "Close('florista',expressao='preocupado')" in c and "falas=['conto-f01#2/2', 'conto-f02']" in c and "entra='iris'" in c and "Texto('Terça, 6h')" in c
+    assert "Ator('zelador',pos=(-0.35,3.4),expressao='bravo')" in c and "Ator('florista',pos=(0.35,3.4),expressao='feliz')" in c
+    F=json.loads((historia/'conto.falas-v2.json').read_text('utf-8')); assert [(f['id'],f['quem']) for f in F]==[('conto-f01','florista'),('conto-f02','zelador'),('conto-f03','narrador')]
+    assert {k:(historia/k).read_bytes() for k in antes}==antes      # nada que já existia mudou
+    r=_py(historia/'video-do-roteiro.py','planos'); assert r.returncode==0,r.stderr; assert 'p4' in r.stdout and 'conto-f03' in r.stdout
+    assert esqueleto.main([str(historia)])==2 and 'já existe' in capsys.readouterr().err
+def test_esqueleto_recusa_roteiro_torto(historia,capsys):
+    assert esqueleto.main([str(historia)])==2 and 'está vazia' in capsys.readouterr().err; _roteiro(historia); a=historia/'roteiro.md'; t=a.read_text('utf-8')
+    a.write_text(t.replace('conto-f03 | | ·','conto-f09 | | ·'),'utf-8'); assert esqueleto.main([str(historia)])==2 and 'conto-f09' in capsys.readouterr().err
+    a.write_text(t.replace('Faroleiro acena | conto-f03','Faroleiro acena | conto-f01'),'utf-8'); assert esqueleto.main([str(historia)])==0      # a mesma fala em três planos seguidos
+    capsys.readouterr(); a.write_text(t.replace('conversam | f01 (segue), f02','conversam | f02').replace('Faroleiro acena | conto-f03','Faroleiro acena | conto-f01'),'utf-8'); assert esqueleto.main([str(historia),'--saida','b.py'])==2 and 'planos separados' in capsys.readouterr().err
+    assert esqueleto.main([str(historia),'--saida','../fora.py'])==2 and not (historia/'b.py').exists()
 
 # voz ---------------------------------------------------------------------------------------------------------------------------
 R=48000

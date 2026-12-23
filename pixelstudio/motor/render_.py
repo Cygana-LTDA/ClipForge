@@ -5,7 +5,8 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
   python video.py quadros [p1 p2] [cols=3]     um quadro por plano, com número, tempo, duração e fala: é o que se aprova antes de animar
   python video.py folha [t0 t1] [n=24] [passo=1] [zoom=2]
   python video.py quadro 3.2                   um desenho grande
-  python video.py previa [t0 t1]               mp4 pequeno, sem trava
+  python video.py previa [t0 t1]               mp4 pequeno, para mandar e ver no celular, sem trava. numeros=1 escreve plano e segundo no canto; som=voz.wav põe o áudio;
+                                               mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280)
   python video.py confere                      avisos
   python video.py final                        mp4 1080x1920 e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe
 Em todos, saida=arquivo troca o nome."""
@@ -125,8 +126,12 @@ def chaves(v):
         if p.entra: _desc(efeitos.TRANSICOES.get(p.entra[0]),h,set())
         r.append(h.hexdigest()[:16])
     v._K=r; return r
+def _chave(v,K,p):
+    """A chave do plano. A linha da legenda automática depende também do plano anterior: entra aqui, senão mexer nele deixaria este com a linha velha."""
+    auto=isinstance(p.legenda,dict) and p.legenda.get('y')=='auto' and p.trechos
+    return hashlib.sha1(f'{K[p.i]}{v.linha_legenda(p,0.)}'.encode()).hexdigest()[:16] if auto else K[p.i]
 def _arq(v,K,n):
-    p=v.em(n/QPS+1e-6); k=K[p.i]; viz=''.join(K[q.i-1]+K[q.i] for q in v.planos if q.entra and q.i>0 and abs(n/QPS-q.ini)<=q.entra[1]/2)
+    p=v.em(n/QPS+1e-6); k=_chave(v,K,p); viz=''.join(_chave(v,K,v.planos[q.i-1])+_chave(v,K,q) for q in v.planos if q.entra and q.i>0 and abs(n/QPS-q.ini)<=q.entra[1]/2)
     if viz: k=hashlib.sha1((k+viz).encode()).hexdigest()[:16]
     return os.path.join(v.pasta,'cache',v.nome,f'{k}-{n-int(round(p.ini*QPS)):04d}.npz')
 _V=None
@@ -135,7 +140,7 @@ def carrega(arquivo):
     s=importlib.util.spec_from_file_location('video_'+os.path.basename(arquivo)[:-3],arquivo); m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; sys.path.insert(0,os.path.dirname(arquivo)); s.loader.exec_module(m)
     import estudio
     return next(getattr(m,n) for n in ('v','video') if isinstance(getattr(m,n,None),estudio.Video))
-def _inicia(arq): global _V; baixa_prioridade(); _V=carrega(arq).monta()
+def _inicia(arq,linhas={}): global _V; baixa_prioridade(); _V=carrega(arq).monta(); _V._linhas.update(linhas)
 def _faz(tarefa):
     ns,arqs=tarefa; t=time.time()
     for n,a in zip(ns,arqs):
@@ -153,7 +158,7 @@ def desenhos(v,ns,procs=2,mudo=False):
             at.append(n)
         L.append(at); procs=max(1,min(procs,len(L))); vivo=sys.stdout.isatty(); marco=.25
         mudo or print(f'faltam {len(falta)} de {len(ns)} desenhos ({len(ns)-len(falta)} já prontos); {procs} processo{"s" if procs>1 else ""}',flush=True)
-        with ProcessPoolExecutor(procs,initializer=_inicia,initargs=(v.arquivo,)) as ex:
+        with ProcessPoolExecutor(procs,initializer=_inicia,initargs=(v.arquivo,{k:y for k,y in v._linhas.items() if isinstance(k,int)})) as ex:
             feitos=0
             for f in as_completed([ex.submit(_faz,(l,[R[n] for n in l])) for l in L]):
                 feitos+=len(f.result()[0]); u=feitos/len(falta); q=time.time()-t; linha=f'{feitos}/{len(falta)} desenhos, {q:.0f}s, faltam uns {q/u-q:.0f}s'
@@ -172,16 +177,21 @@ def _livre(a):
     b,e=os.path.splitext(a); n=2; c=a
     while os.path.exists(c): c=f'{b}-{n}{e}'; n+=1
     return c
-def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True):
+def _carimba(i,texto):
+    """O texto numa tarja no alto, à esquerda, por cima de uma cópia do desenho (uint8): é só da prévia."""
+    import fonte; m=fonte.escreve(texto); i=i.copy(); h,w=m.shape; i[2:4+h,2:6+w]=(17,18,25); i[3:3+h,4:4+w][m]=(255,217,102); return i
+def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True,numeros=False,som=None,mega=None):
+    if escala not in (3,4,5,6): raise SystemExit('escala: de 3 a 6')
+    if som and not os.path.isfile(som): raise SystemExit(f'som: não achei {som}')
     v.monta(); a=int(round(t0*QPS)); b=v.n if t1 is None else min(v.n,int(round(t1*QPS))); saida=saida or os.path.join(v.pasta,v.nome+'.mp4'); T=time.time()
     def vai():
-        R=desenhos(v,list(range(a,b)),procs); N=int(round((b-a)/QPS*30)); tmp=saida+'.parcial.mp4'
+        R=desenhos(v,list(range(a,b)),procs); N=int(round((b-a)/QPS*30)); tmp=saida+'.parcial.mp4'; taxa=int(max(float(mega)*8000/max(N/30,.1)*.92-(96 if som else 0),60)) if mega else 0
         # yuv444 perderia compatibilidade; em 6x cada pixel é um bloco par, então 4:2:0 não borra a cor
-        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-','-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==6 else '20','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
+        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-',*(['-ss',f'{a/QPS:.3f}','-i',som,'-map','0:v','-map','1:a','-c:a','aac','-b:a','96k','-af','apad','-t',f'{N/30:.3f}'] if som else []),'-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==6 else '20',*(['-maxrate',f'{taxa}k','-bufsize',f'{taxa*2}k'] if mega else []),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
         ant=-1
         for f in range(N):
             n=min(b-1,a+f*QPS//30)
-            if n!=ant: q=le(R[n]).tobytes(); ant=n
+            if n!=ant: q=le(R[n]); q=(_carimba(q,f'p{v.em(n/QPS+1e-6).i+1}  {n/QPS:.1f}s') if numeros else q).tobytes(); ant=n
             P.stdin.write(q)
         P.stdin.close()
         if P.wait(): raise RuntimeError('ffmpeg falhou')
@@ -191,7 +201,7 @@ def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True):
         with trava(v.nome): vai()
     else: vai()
     if a==0 and b==v.n: tempos(v,saida[:-4]+'-tempos.json')
-    print(f'{saida}  {(b-a)/QPS:.1f}s de vídeo em {time.time()-T:.0f}s'); return saida
+    print(f'{saida}  {(b-a)/QPS:.1f}s de vídeo em {time.time()-T:.0f}s, {os.path.getsize(saida)/1e6:.1f} MB'); return saida
 def tempos(v,saida):
     """Onde cada fala e cada plano caem no vídeo, em segundos: é o que a mixagem das vozes precisa."""
     F={}
@@ -313,6 +323,7 @@ def _placas(info,letra):
     """Junta em `letra` o maior tamanho que cada texto de placa teve: basta ler uma vez no plano. Placa vista quase de perfil não é para ler e não entra."""
     for q in info.get('quadros',[info]):
         for texto,linhas,a,l,parte,_ in q.get('placas',()):
+            if linhas is None: continue      # tela, cartaz ou folha: só a legenda usa
             if parte>.5 and l>.4*a: letra[texto]=max(letra.get(texto,(0,0)),(min(a,l*1.3),linhas))
 def _miuda(letra):
     """O aviso das placas do plano que ninguém consegue ler: cada pixel da letra tem de ganhar perto de um pixel da tela."""
@@ -375,7 +386,7 @@ def main(v,argv=None):
     if c=='folha': folha(v,n=int(op.get('n',24)),passo=int(op['passo']) if 'passo' in op else None,zoom=int(op['zoom']) if 'zoom' in op else None,procs=procs,**t,**k)
     elif c=='quadros': quadros(v,p0=int(r[0]) if r else 1,p1=int(r[1]) if len(r)>1 else int(r[0]) if r else None,cols=int(op.get('cols',3)),procs=procs,**k)
     elif c=='quadro': i=v.quadro(int(round((r[0] if r else 0)*QPS))); s=op.get('saida') or os.path.join(v.pasta,v.nome+'-quadro.png'); write(s,i,3); print(s)
-    elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=3,trancar=False,**t)
+    elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=int(op.get('escala',4)),trancar=False,numeros=op.get('numeros','').lower() in ('1','sim'),som=op.get('som'),mega=float(op['mega'].replace(',','.')) if 'mega' in op else None,**t)
     elif c=='final': mp4(v,_livre(op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4')),procs=procs)
     elif c=='confere': confere(v,procs)
     elif c=='planos':

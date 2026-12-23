@@ -19,11 +19,12 @@ import render_  # noqa: E402
 import rosto  # noqa: E402
 import rosto_mao  # noqa: E402
 import salas  # noqa: E402
+import telas  # noqa: E402
 from estudio import Ator, Close, Efeito, Plano, Solto, Video  # noqa: E402
 
 
 def video(tmp_path, *planos, **k):
-    v = Video("cafe", falas=[], pasta=str(tmp_path), **k)
+    v = Video("cafe", falas=k.pop("falas", []), pasta=str(tmp_path), **k)
     for p in planos:
         v.plano(p)
     return v.monta()
@@ -241,3 +242,84 @@ def test_luz_tem_nome_proprio_e_camisa_tambem(tmp_path):
     c = {n: f(f.__self__.planos[0], 0.5) for n, f in dict(sem=cena(), luz=cena(luz=(1, 0.7, 0.5)), cor=cena(cor=(1, 0.7, 0.5)), camisa=cena(camisa=1), lado=cena(efeitos=[Efeito("luz_de_lado", quem="fornecedor", de=(1, 0))]), contra=cena(efeitos=[Efeito("contraluz", quem="fornecedor")]), outro=cena(efeitos=[Efeito("contraluz", quem="pixel")])).items()}
     assert np.array_equal(c["luz"], c["cor"]) and np.array_equal(c["sem"], c["outro"])
     assert len({c[n].tobytes() for n in ("sem", "luz", "camisa", "lado", "contra")}) == 5
+
+
+# legenda que enxerga a letra das peças e não pula à toa -------------------------------------------------------------------------
+def _sala_t(nome, monkeypatch, peca):
+    def faz():
+        S = salas.Sala(cx=90, horiz=150)
+        S.comodo(esq=-2.2, dir=2.2, fundo=5, teto=2.9)
+        peca(S)
+        return S
+
+    monkeypatch.setitem(salas.AMBIENTES, nome, faz)
+
+
+def test_ator_com_tres_numeros_na_posicao_diz_onde_vai_a_altura():
+    with pytest.raises(ValueError, match="a altura vai em y=0.5"):
+        Ator("zelador", pos=(0, 0.5, 3.6))
+
+
+def test_fusao_troca_cada_pixel_uma_vez_sem_misturar_cor():
+    A, B = np.zeros((320, 180, 3), np.float32), np.ones((320, 180, 3), np.float32)
+    f = estudio.efeitos.TRANSICOES["fusao"]
+    n = [float(f(A, B, u, None, 5).mean()) for u in (0.0, 0.25, 0.5, 0.75, 1.0)]
+    assert n == [0.0, 0.25, 0.5, 0.75, 1.0] and set(np.unique(f(A, B, 0.4, None, 5, lado=3))) == {0.0, 1.0}
+
+
+def test_legenda_auto_sai_da_letra_de_tela_e_de_cartaz(tmp_path, monkeypatch):
+    img = np.zeros((40, 30, 3), np.float32) + 0.8
+
+    def tela(q):
+        f = q.face == "frente"
+        if f.any():
+            t = telas.Quadro(q, f, 0.012)
+            t.fundo(("papel", 4))
+            t.escreve("PEDIDO", 4, 4, ("preto", 2))
+
+    pecas = {
+        "auto_cartaz_t": lambda S: S.caixa(0, 0.55, 3.5, 0.7, 0.75, 0.03, "papel", tex=lambda q: q.imagem(q.face == "frente", img)),
+        "auto_tela_t": lambda S: S.caixa(0, 0.55, 3.5, 0.9, 0.6, 0.03, "metal", tex=tela),
+    }
+    for nome, peca in pecas.items():
+        _sala_t(nome, monkeypatch, peca)
+        v = video(tmp_path, Plano(nome, falas=["a"], legenda="auto", camera=dict(z=1.0)), falas=[dict(id="a", quem="zelador", texto="Olha o que está escrito ali na frente.", dur_s=1.4)])
+        p = v.planos[0]
+        v.legenda(v.cena(p, 0.8), p, 0.8)
+        caixas_ = v._placas_em(p, 0.8, v.info)
+        assert caixas_, nome
+        assert not any(caixas.toca(v._leg, c) for c in caixas_), nome
+
+
+def test_legenda_auto_fica_na_linha_do_plano_anterior_quando_ela_serve(tmp_path):
+    F = [dict(id=i, quem="zelador", texto="Quase pronto, falta só a água.", dur_s=1.2) for i in "abc"]
+    longe = dict(close=Close("zelador", y=120))
+    v = video(tmp_path, Plano(falas=["a"], legenda=dict(y=236), **longe), Plano(dur=0.5), Plano(falas=["b"], legenda="auto", **longe), Plano(falas=["c"], legenda="auto", close=Close("zelador", y=262)), falas=F)
+    assert v.linha_legenda(v.planos[2], 0) == 236      # serve: fica, mesmo com um plano mudo no meio
+    assert v.linha_legenda(v.planos[3], 0) != 236      # cobriria o rosto: sai
+    K = render_.chaves(v)
+    antes = render_._chave(v, K, v.planos[2])
+    v._linhas[2] = 230
+    assert render_._chave(v, K, v.planos[2]) != antes and render_._chave(v, K, v.planos[0]) == K[0]      # a linha herdada entra no nome do desenho guardado
+
+
+# prévia para o celular ------------------------------------------------------------------------------------------------------------
+@pytest.mark.render
+def test_previa_pequena_com_som_numeros_e_teto(tmp_path):
+    import json
+    import subprocess
+    import wave
+
+    a = tmp_path / "voz.wav"
+    with wave.open(str(a), "wb") as w:
+        w.setparams((1, 2, 48000, 0, "NONE", ""))
+        w.writeframes((np.sin(np.arange(24000) / 20) * 9000).astype("<i2").tobytes())
+    f = tmp_path / "video.py"
+    f.write_text("from estudio import *\nv=Video('cafe',falas=[],nome='mini')\nv.plano(dur=1.,close=Close('zelador'))\n", "utf-8")
+    v = render_.carrega(str(f))
+    s = render_.mp4(v, str(tmp_path / "p.mp4"), procs=1, escala=4, trancar=False, numeros=True, som=str(a), mega=0.05)
+    d = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,duration", "-of", "json", s], capture_output=True, text=True).stdout)["streams"]
+    assert (d[0]["width"], d[0]["height"]) == (720, 1280) and d[1]["codec_type"] == "audio" and abs(float(d[1]["duration"]) - 1) < 0.1
+    assert Path(s).stat().st_size < 60_000
+    with pytest.raises(SystemExit, match="não achei"):
+        render_.mp4(v, str(tmp_path / "q.mp4"), som="nada.wav", trancar=False)

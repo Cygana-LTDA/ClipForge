@@ -1,7 +1,7 @@
 """O que aparece nas telas (notebook, monitor, celular, tela de reunião). Uma tela é escolhida no estado da peça:
 estado={'notebook': dict(tela='erro')} ou dict(tela='barra', v=.4). Para criar outra: @tela('nome') numa função f(t, v), com t de Quadro."""
 import numpy as np
-TELAS={}
+TELAS={}; SEM_LEITURA={'off','ligada'}      # telas que são só cenário: a legenda pode passar por cima
 def tela(nome):
     def d(f): TELAS[nome]=f; return f
     return d
@@ -13,6 +13,9 @@ class Quadro:
         s.larg=max(4,int(round((W-2*b)/a))); s.alt=max(4,int(round((H-2*b)/c))); s.c=np.floor((q.u-b)/(W-2*b)*s.larg); s.l=np.floor((H-b-q.v)/(H-2*b)*s.alt)
     def pinta(s,m,cor): m=m&s.m; s.q.pinta(m,soma=.013*(cor[1]+1),cor=cor)
     def fundo(s,cor): s.pinta(s.m,cor)
+    def escreve(s,texto,x,y,cor,tam='p'):
+        """Texto em pixels da tela, com o canto de cima à esquerda em (x, y). A legenda automática passa a ver esta letra."""
+        import fonte; m=fonte.escreve(texto,tam); l,k=(s.l-y).astype(int),(s.c-x).astype(int); g=(l>=0)&(l<m.shape[0])&(k>=0)&(k<m.shape[1])&s.m; g[g]=m[l[g],k[g]]; s.pinta(g,cor); s.q.ocupa(g,texto)
     def ret(s,x,y,w,h,cor): s.pinta((s.c>=x)&(s.c<x+w)&(s.l>=y)&(s.l<y+h),cor)
     def desenho(s,x,y,linhas,cores):
         for j,l in enumerate(linhas.strip('\n').split('\n')):
@@ -22,7 +25,7 @@ class Quadro:
         L=linhas.strip('\n').split('\n'); n=max(1,int(min(s.larg*.45/max(map(len,L)),s.alt*.5/len(L)))); L=[''.join(c*n for c in l) for l in L for _ in range(n)]; linhas='\n'.join(L); s.desenho((s.larg-max(map(len,L)))//2,(s.alt-len(L))//2+dy,linhas,cores)
 def pinta_tela(q,f,nome,v=0.,borda=.02):
     t=Quadro(q,f,borda)
-    if t.m.any(): TELAS[nome](t,v)
+    if t.m.any(): TELAS[nome](t,v); nome in SEM_LEITURA or q.ocupa(t.m,f'tela {nome}')
 P=('preto',0); B=('papel',5); C=('papel',3); V=('vermelho',3); A=('ardosia',2)
 @tela('off')
 def _(t,v): t.fundo(('preto',1)); t.pinta(np.abs(t.c-t.l*.6-t.larg*.45)<1.5,('preto',2))

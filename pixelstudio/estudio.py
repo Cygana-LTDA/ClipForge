@@ -94,6 +94,7 @@ class Ator:
     entra_em_cena=True: entra, sai ou aparece cortado de propósito; desliza_ok=True: muda de lugar sem dar passos (carrinho, plataforma). `confere` não acusa."""
     def __init__(s,quem,pos=(0,4),acao='parado',vista=None,expressao='neutro',olhar=(0,0),objeto=None,espelho=None,y=0.,visivel=True,sombra=True,fala=True,nome=None,escala=1.,dz=0.,cor=None,anda='andar',t0=None,modo='linear',entra_em_cena=False,desliza_ok=False,luz=None,deita=None,**extra):
         _lado('Ator(deita=',deita)
+        if isinstance(pos,tuple) and len(pos)==3 and all(isinstance(q,(int,float)) for q in pos): raise ValueError(f'Ator({quem!r}, pos={pos}): pos é (x, z); a altura vai em y={pos[1]}')
         s.__dict__.update(luz=luz,deita=deita,entra_em_cena=entra_em_cena,desliza_ok=desliza_ok,quem=quem,pos=pos,acao=acao,vista=vista,expressao=expressao,olhar=olhar,objeto=objeto,espelho=espelho,y=y,visivel=visivel,sombra=sombra,fala=fala,nome=nome or quem,escala=escala,dz=dz,cor=cor,anda=anda,t0=t0,modo=modo,extra=extra)
     def onde(s,t,p): q=valor(s.pos,t,p,s.modo); return (float(q[0]),float(q[1]))
 class Close:
@@ -137,7 +138,7 @@ class Plano:
     camera = dict com x, y, z, giro, incl, f, cx, hz (o que faltar vem da câmera aprovada da sala), mais mira=(x, y, z) ou nome de ator
     com na_tela=(col, lin), e treme=pixels. entra=('iris', .5) ou 'iris': a transição do corte de ANTES deste plano.
     quadros=[Plano, ...] divide a tela (divisao='v', 'h' ou 'diag'); moldura='lembranca'.
-    legenda='auto' (ou dict(y='auto', ...)) põe a legenda onde não cobre rosto, mão nem letra, numa linha só para o plano inteiro.
+    legenda='auto' (ou dict(y='auto', ...)) põe a legenda onde não cobre rosto, mão nem letra, numa linha só para o plano inteiro; em empate, fica a do plano anterior.
     chave = o instante que o representa na folha de `quadros` (segundos, '50%', 'x-f03+.4'; sem ela o estúdio escolhe).
     corte_ok=True: gente cortada ou coberta neste plano é de propósito; parado_ok=True: nada mexer também. `confere` se cala."""
     def __init__(s,sala=None,dur=None,falas=(),antes=.12,folga=.3,pausa=.15,camera=None,atores=(),close=None,estado=None,soltos=(),sobre=(),baloes=(),textos=(),efeitos=(),focos=(),entra=None,legenda=True,quadros=None,divisao='v',moldura=None,cor_fundo='#111219',nome=None,parado_ok=False,letra_ok=False,luz_ator=None,centro=90,chave=None,corte_ok=False):
@@ -480,7 +481,7 @@ class Video:
         return s._linhas[p.i]
     def _linha_livre(s,p):
         """A linha em que a legenda menos cobre rosto, mão e letra durante o plano inteiro. É uma só: legenda que muda de lugar no meio da fala é pior de ler.
-        Só vê o próprio plano, porque a chave do cache é por plano. Fica entre as linhas 26 e 265, onde a rede não põe botões."""
+        Se a linha do plano anterior cobre tão pouco quanto a melhor, fica ela. Fica entre as linhas 26 e 265, onde a rede não põe botões."""
         k=p.legenda; A=[]
         for F,ta,tb,ini in p.trechos:
             n=max(2,int(np.ceil((tb-ta)/.25))+1)
@@ -488,12 +489,18 @@ class Video:
         C=[]; placas=[]; nome=11 if k.get('nome') else 0; topo=30+nome
         for t,pg,F in A:
             info=s.onde_estao(p,t); N=caixas.na_tela(info,p.divisao); P=F.texto.split(); placas=s._placas_em(p,t,info) if len(A)<4 or len(C)%max(1,len(A)//3)==0 else placas; x0,_,x1,_=efeitos.caixa_legenda([[P[i] for i in l] for l in pg],int(k.get('x',79)),0); C.append((x0,x1,len(pg),[f for _,f,_ in N if f],[m for *_,M in N for m in M],s._letreiros(p,t,info)+placas))
-        def custo(y):
+        def cobre(y):
             L=[]
             for x0,x1,n,R,M,T in C:
                 q=(x0-1,y-5-nome,x1+1,y+13+(n-1)*12); L.append(sum(4*caixas.toca(q,r)+20*caixas.parte(q,r)+caixas.toca((q[0],q[1]-6,q[2],q[3]+4),r) for r in R)+sum(3*caixas.parte(q,m)+.8*caixas.toca(q,m) for m in M)+sum(8*caixas.parte(b,q) for b in T))
-            return max(L)+np.mean(L)+abs(y-188)*.004+(.3 if y<150 else 0)      # empate: perto da linha de sempre, e embaixo antes de em cima
-        return min(range(topo,265-11-12*(max(n for _,_,n,*_ in C)-1)),key=custo) if C else 188
+            return float(max(L)+np.mean(L))
+        if not C: return 188
+        Y={y:cobre(y) for y in range(topo,265-11-12*(max(n for _,_,n,*_ in C)-1))}; antes=s._linha_antes(p)
+        if antes in Y and Y[antes]<=min(Y.values())+1e-6: return antes
+        return min(Y,key=lambda y:Y[y]+abs(y-188)*.004+(.3 if y<150 else 0))      # sem plano anterior que sirva: perto da linha de sempre, e embaixo antes de em cima
+    def _linha_antes(s,p):
+        """A linha em que acabou a legenda do último plano com fala antes deste; None se não houver."""
+        q=next((q for q in reversed(s.planos[:p.i]) if q.trechos and q.legenda is not False),None); return None if q is None else int(round(s.linha_legenda(q,q.dur)))
     def _queda(s,p,x,a):
         """De quantos pixels o texto 'cai_livre' chega sem passar por um rosto: de 40 a 8 por cima; negativo, por baixo; 0, aparece no lugar.
         O rosto que ele já cobre parado não conta: disso `confere` avisa."""
@@ -505,8 +512,9 @@ class Video:
                 s._linhas[k]=next((d for d in [*range(40,7,-1),*range(-40,-7)] if not any(caixas.toca((q[0],q[1]-max(d,0),q[2],q[3]-min(d,0)),f) for f in R)),0)
         return s._linhas[k]
     def _placas_em(s,p,t,info):
-        """Caixas do que está escrito nas peças da sala. Custa montar a geometria, então a legenda só pergunta em poucos instantes."""
-        return [] if p.quadros or p.sala is None or p.close else [q[-1] for q in s.fundo(sala(p.sala),info['cam'],_redondo(valor(p.estado,t,p)))['letras'] if q[4]>.3]
+        """Caixas do que se lê nas peças da sala: letra, tela e cartaz. Custa montar a geometria, então a legenda só pergunta em poucos instantes. O que toma quase
+        metade da tela é fundo, e não texto: não conta."""
+        return [] if p.quadros or p.sala is None or p.close else [q[-1] for q in s.fundo(sala(p.sala),info['cam'],_redondo(valor(p.estado,t,p)))['letras'] if q[4]>.3 and (q[-1][2]-q[-1][0])*(q[-1][3]-q[-1][1])<.45*W*H]
     def _letreiros(s,p,t,info):
         """Caixas do que já está escrito ou colado na tela no instante t: textos, balões e desenhos de Sobre."""
         R=[]

@@ -123,7 +123,7 @@ O vídeo as importa: `from acervo.acoes import deitar, abracar`.
 
 | Ação | Vista | Observação |
 |---|---|---|
-| `deitado` | `lado` | de costas, pés à esquerda; a âncora é o meio do corpo e `y`, a altura do colchão. `ergue=0..1` senta, `joelho=0..1` dobra as pernas, `maos='barriga'`, `'lado'` ou `'nuca'` |
+| `deitado` | `lado` | de costas, pés à esquerda; a âncora é o meio do corpo e a altura do colchão vai em `Ator(y=.5)`. `ergue=0..1` senta, `joelho=0..1` dobra as pernas, `maos='barriga'`, `'lado'` ou `'nuca'` |
 | `deitado_brucos` | `lado` | apoiado nos braços; `ergue=` levanta o peito, `joelho=1` balança os pés no ar |
 | `abracar_objeto` | todas | aperta no peito o que está em `objeto`; `forca=0..1`. Objeto pequeno: junte `mostra=2` |
 | `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros |

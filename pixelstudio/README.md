@@ -38,7 +38,9 @@ desenha. As duas são lidas como texto, então só aceitam valores escritos por 
   refaz o cache dos outros.
 
 O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
-o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/acervo.py` mostra o que já existe para reusar e `comandos/voz.py` mede e mistura as vozes.
+o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` mede e mistura as vozes.
+`python comandos/esqueleto.py <pasta>` lê «Elenco», «Ações por personagem», «Planos» e «Falas em ordem» de `roteiro.md` e grava `video-do-roteiro.py`, um plano por linha, que já roda em `planos` e `quadros`.
+O que ele não resolve (câmera, som, peça que ainda não existe) fica em comentário, com `FALTA:`. `--falas` grava a próxima versão das falas com o texto do roteiro. Nunca escreve por cima.
 `comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
 Na mistura, `{"fala": "x-f03", "volume_db": 4}` na lista de efeitos ajusta uma gravação só; nada é igualado sozinho, para não achatar sussurro.
 
@@ -51,12 +53,13 @@ python video.py planos                   # onde cada plano começa e as falas de
 python video.py quadros                  # um quadro por plano, para aprovar antes de animar
 python video.py folha 3 8 n=24           # folha de 3 s a 8 s; passo=1 mostra todos os desenhos; zoom=2
 python video.py quadro 4.2               # um desenho grande
-python video.py previa 0 10              # mp4 pequeno de um trecho, sem trava
+python video.py previa                   # mp4 pequeno, 720×1280, para mandar e ver no celular; `previa 0 10` faz um trecho
 python video.py confere                  # avisos
 python video.py final                    # mp4 1080×1920; também grava <nome>-tempos.json para a voz
 ```
 
 - `planos` termina em erro se houver nome que não existe em efeito, transição, moldura, câmera, curva ou `estado` (também parâmetro e chave), e diz o parecido: `'poera' não existe. Quis dizer 'poeira'?`. Rode-o antes de desenhar.
+- `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão).
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
 - Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária).
@@ -134,7 +137,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 
 ### Letra
 - Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
-- `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Vê as placas feitas com `letreiro`, mas não a letra de telas e cartazes nem a mão desenhada no close: nesses, olhe o quadro e, se preciso, ponha o número.
+- `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Vê também a mão do close, as placas de `letreiro` e o que se lê em telas, cartazes e folhas (`q.imagem`, `telas.Quadro.escreve`; numa textura sua, `q.ocupa(máscara, 'nome')`). Se a linha do plano anterior cobre tão pouco quanto a melhor, fica ela: a legenda não pula à toa. Tela que toma quase metade do quadro conta como fundo.
 - `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'cai_livre'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima; `cai_livre` desce só o que couber sem passar por um rosto, ou sobe de baixo, ou aparece no lugar. Letra escura em fundo claro: `contorno=False`.
 - `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
 - `Sobre(desenho, pos=(col,lin))` com `cartelas.celular([(s,'eu'|'ele','texto')], titulo, cor)`, `cartelas.papel(titulo, '+ feito|- por fazer|linha', carimbo='APROVADO')`, `cartelas.recado(texto)`, `cartelas.tela_cheia('erro')`.
@@ -142,7 +145,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 ### Efeitos, transições, tela dividida
 - `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira (forte: `forca=2, cheia=True` põe mais bolas em vez de bolas maiores), particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
 - Luz numa pessoa só, com `from acervo.efeitos import luz_na_pessoa`: `Efeito('luz_de_lado', quem='pixel', de=(1,0), borda='#F8CF72')` divide em claro e sombra (`de` aponta para a luz) e `Efeito('contraluz', quem='pixel')` risca a silhueta. Fica atrás dos outros efeitos se vier antes na lista.
-- `entra=('iris',.5)` no plano que chega: corte (padrão), chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao. Poucas por vídeo: o corte seco é o normal.
+- `entra=('iris',.5)` no plano que chega: corte, chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao, fusao (`dict(lado=2)` = grão maior). Sem `entra=`, corta seco. O que cada passagem diz está na Skill, em `references/direcao.md`.
 - `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
 - `moldura='lembranca'` ou `'cinema'`.
 - Fecho: `v.plano(cartao_final('pixel', linha='...', entra=('iris',.6)))`. Canal sem logotipo: `cartao_final('cafe', nome='Café da Praça', fundo='#EFE7CB', cor='#26232B')`; a cor da letra é escolhida pelo fundo se faltar. A linha fica pelo menos 0,5 s inteira na tela. Dentro da cena, a peça `placa_marca` (também aceita `nome=`).
