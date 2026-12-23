@@ -127,8 +127,10 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         bool includeCaptions = true,
         string captionStyle = CaptionStyles.Karaoke,
         CaptionStyleOptions? captionStyleOptions = null,
-        IReadOnlyList<EditCaptionCue>? editedCues = null)
+        IReadOnlyList<EditCaptionCue>? editedCues = null,
+        ClipAppearance? appearance = null)
     {
+        appearance ??= ClipAppearance.Classic;
         var visualStyle = CaptionStyles.Resolve(captionStyle, captionStyleOptions);
         TranscriptDocument? transcript = null;
         if (includeCaptions && editedCues is not { Count: 0 } && transcriptJson is not null && File.Exists(transcriptJson))
@@ -187,15 +189,19 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
 
         var introEnd = Math.Min(duration, 4.5);
         var safeTitle = FormatAssTitle(title);
-        builder.Append("Dialogue: 2,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
-            .Append(",Title,,0,0,0,,{\\fad(180,350)\\move(540,115,540,155,0,350)\\fscx92\\fscy92\\t(0,300,\\fscx100\\fscy100)}")
-            .AppendLine(safeTitle);
-        builder.Append("Dialogue: 3,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
-            .Append(",Badge,,0,0,0,,{\\an7\\pos(72,84)\\fad(120,300)\\c&H00E8FF&\\p1}m 0 0 l 148 0 148 62 0 62")
-            .AppendLine();
-        builder.Append("Dialogue: 4,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
-            .Append(",Badge,,0,0,0,,{\\an5\\pos(146,115)\\fad(120,300)\\c&H101010&}#")
-            .AppendLine(Math.Max(1, sequenceNumber).ToString("00", CultureInfo.InvariantCulture));
+        if (appearance.ShowTitle)
+            builder.Append("Dialogue: 2,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+                .Append(",Title,,0,0,0,,{\\fad(180,350)\\move(540,115,540,155,0,350)\\fscx92\\fscy92\\t(0,300,\\fscx100\\fscy100)}")
+                .AppendLine(safeTitle);
+        if (appearance.ShowNumber)
+        {
+            builder.Append("Dialogue: 3,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+                .Append(",Badge,,0,0,0,,{\\an7\\pos(72,84)\\fad(120,300)\\c&H00E8FF&\\p1}m 0 0 l 148 0 148 62 0 62")
+                .AppendLine();
+            builder.Append("Dialogue: 4,").Append(FormatAssTime(0)).Append(',').Append(FormatAssTime(introEnd))
+                .Append(",Badge,,0,0,0,,{\\an5\\pos(146,115)\\fad(120,300)\\c&H101010&}#")
+                .AppendLine(Math.Max(1, sequenceNumber).ToString("00", CultureInfo.InvariantCulture));
+        }
 
         foreach (var group in captions)
         {
@@ -217,7 +223,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         }
 
         const int progressSteps = 40;
-        for (var index = 0; index < progressSteps; index++)
+        for (var index = 0; appearance.ShowProgress && index < progressSteps; index++)
         {
             var start = duration * index / progressSteps;
             var end = duration * (index + 1) / progressSteps;

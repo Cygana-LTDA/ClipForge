@@ -467,6 +467,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var ass = Path.Combine(folder, "captions-and-motion.ass");
         var captionOptions = edit is null ? CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson) : edit.Captions.StyleOptions;
         var captionStyle = edit?.Captions.Style ?? clip.CaptionStyle;
+        // A saved edit is the whole document: without the field it is a classic cut, whatever the cut was created with.
+        var appearance = edit is null ? ClipAppearance.Parse(clip.AppearanceJson) : edit.Appearance;
         var captionsExpected = edit is null ? clip.SubtitlesEnabled : edit.Captions is { Enabled: true, Cues.Count: > 0 };
         var transcriptJsonPath = editRevision is null ? clip.Project.TranscriptJsonPath
             : captionsExpected ? await FindEditTranscriptPathAsync(db, clip.ProjectId, editRevision.CreatedAt, ct) : null;
@@ -481,18 +483,19 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             captionsExpected,
             captionStyle,
             captionOptions,
-            edit?.Captions.Cues);
+            edit?.Captions.Cues,
+            appearance);
         if (captionsExpected && !captionsGenerated)
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
         var renderTimer = PipelineTimings.Start();
         if (edit is null)
-            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct);
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance);
         else
             await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct);
         PipelineTimings.Record(job, "render", renderTimer.Elapsed);
         var validationTimer = PipelineTimings.Start();
         await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,
-            captionsExpected, ass, captionStyle, captionOptions, ct);
+            captionsExpected, ass, captionStyle, captionOptions, ct, appearance);
         PipelineTimings.Record(job, "validation", validationTimer.Elapsed);
         await db.Entry(clip).ReloadAsync(ct);
         if (clip.CurrentEditRevisionId == job.EditRevisionId)

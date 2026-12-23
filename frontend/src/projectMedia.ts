@@ -1,8 +1,10 @@
+import type { ClipAppearance } from './clipAppearance'
+
 export const API = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 
 export type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'
 export type CaptionStyleOptions = { fontName?: string; textColor?: string; highlightColor?: string; fontSize?: number; position?: 'top' | 'center' | 'bottom' }
-export type Clip = { id: string; sequenceNumber: number; title: string; description: string; startSeconds: number; endSeconds: number; subtitlesEnabled: boolean; captionStyle: CaptionStyle; captionStyleOptions: CaptionStyleOptions; status: string; hasOutput: boolean; errorMessage?: string }
+export type Clip = { id: string; sequenceNumber: number; title: string; description: string; startSeconds: number; endSeconds: number; subtitlesEnabled: boolean; captionStyle: CaptionStyle; captionStyleOptions: CaptionStyleOptions; appearance?: ClipAppearance | null; status: string; hasOutput: boolean; errorMessage?: string }
 export type Project = { id: string; name: string; originalFileName: string; durationSeconds: number; width: number; height: number; fps: number; videoCodec: string; audioCodec?: string; hasAudio: boolean; fileSizeBytes: number; hasTranscript: boolean; createdAt?: string; originalCreator?: string; sourceReference?: string; authorizationType?: string; authorizationNotes?: string; clips?: Clip[] }
 export type Job = { id: string; kind: string; status: string; progress: number; errorMessage?: string; projectId?: string; stage?: string; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; activityAt?: string }
 

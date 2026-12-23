@@ -159,7 +159,7 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message);
             }
         }
-        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => CutFraming(EditRevisionService.Parse(e.Value).Layout)) : null;
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance) : null!) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
             zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources));
@@ -209,13 +209,14 @@ public sealed partial class SequenceService
         return sources;
     }
 
-    internal static VideoFinish CutFraming(EditLayout layout)
+    internal static VideoFinish CutFraming(EditLayout layout, ClipAppearance? appearance = null)
     {
         // A saved cut keeps its static crop, fit, scale and normalized position when its
         // layout first becomes editable as sequence finishing. The saved cut stays pinned.
         var crop = new FinishCrop(layout.CropX, layout.CropY, Math.Max(0, 1 - layout.CropX - layout.CropWidth),
             Math.Max(0, 1 - layout.CropY - layout.CropHeight));
-        return new(Crop: crop, Keys: new Dictionary<string, FinishKey[]>
+        var fills = appearance is { FillsScreen: true };
+        return new(Fit: fills ? "fill" : "fit", Background: fills ? "black" : "blur", Crop: crop, Keys: new Dictionary<string, FinishKey[]>
         {
             ["x"] = [new(0, layout.PositionX * SequenceRenderPlan.Width / 2)],
             ["y"] = [new(0, layout.PositionY * SequenceRenderPlan.Height / 2)],

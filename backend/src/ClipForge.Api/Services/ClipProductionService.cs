@@ -128,6 +128,7 @@ public sealed class ClipProductionService(
             Description = metadata.Description,
             CaptionStyle = captionStyle,
             CaptionStyleOptionsJson = CaptionStyles.SerializeOptions(captionStyleOptions),
+            AppearanceJson = ClipAppearance.Serialize(request.Appearance),
             ProductionKey = productionKey,
             StartSeconds = request.StartSeconds,
             EndSeconds = request.EndSeconds,
@@ -177,6 +178,7 @@ public sealed class ClipProductionService(
             Math.Abs(existing.EndSeconds - request.EndSeconds) > .001 ||
             !string.Equals(existing.CaptionStyle, style, StringComparison.Ordinal) ||
             !string.Equals(existing.CaptionStyleOptionsJson, options, StringComparison.Ordinal) ||
+            !string.Equals(existing.AppearanceJson, ClipAppearance.Serialize(request.Appearance), StringComparison.Ordinal) ||
             titleDiffers)
             throw new InvalidOperationException("O requestId já foi usado com conteúdo diferente neste item.");
     }

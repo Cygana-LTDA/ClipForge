@@ -239,7 +239,7 @@ app.MapPut("/api/candidates/{id:guid}/review", async (Guid id, UpdateCandidateRe
         if (result.Candidate.ReviewState == CandidateReviewStates.Approved)
         {
             var promotion = await reviews.PromoteAsync(id,
-                new PromoteCandidateRequest(input.SubtitlesEnabled, input.CaptionStyle, input.CaptionStyleOptions), ct);
+                new PromoteCandidateRequest(input.SubtitlesEnabled, input.CaptionStyle, input.CaptionStyleOptions, input.Appearance), ct);
             await production.ScheduleRenderAsync(promotion.Clip.Id, ct);
             result.Candidate.PromotedClipId = promotion.Clip.Id;
         }

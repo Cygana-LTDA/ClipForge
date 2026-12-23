@@ -42,12 +42,12 @@ internal static class SequenceReframing
     }
 
     internal static (string Status, string? Reason, SetVideoFinish? Operation) Suggest(Guid segmentId, VideoFinish? finish,
-        EditLayout historical, IReadOnlyList<ReframeSample> samples, int width, int height, bool manual)
+        VideoFinish cut, IReadOnlyList<ReframeSample> samples, int width, int height, bool manual)
     {
         if (samples.Count == 0 || samples.Any(sample => sample.Region is null || sample.Gap is not null ||
             !manual && sample.Confidence is null or < MinConfidence))
             return Gap("confidence-loss");
-        var existing = finish ?? SequenceService.CutFraming(historical);
+        var existing = finish ?? cut;
         var keys = existing.Keys;
         double Value(string key) => keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
         if (existing.Framing is not null || keys is not null && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||

@@ -1,3 +1,5 @@
+import type { ClipAppearance } from './clipAppearance'
+
 export type CaptionCue = { id: string; startSeconds: number; endSeconds: number; text: string }
 export type CaptionStyle = 'karaoke' | 'minimal' | 'tiktok' | 'gaming' | 'mrbeast' | 'clean' | 'custom'
 export type CaptionStyleOptions = { fontName?: string; textColor?: string; highlightColor?: string; fontSize?: number; position?: 'top' | 'center' | 'bottom' }
@@ -8,6 +10,7 @@ export type EditDocument = {
   layout: { scale: number; positionX: number; positionY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number }
   audio: { volume: number; fadeInSeconds: number; fadeOutSeconds: number }
   captions: { enabled: boolean; cues: CaptionCue[]; style: CaptionStyle; styleOptions?: CaptionStyleOptions }
+  appearance?: ClipAppearance
 }
 
 /**
@@ -18,7 +21,7 @@ export function savedCommands(before: EditDocument, after: EditDocument): string
   const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
   const commands = [
     ...(before.startSeconds !== after.startSeconds || before.endSeconds !== after.endSeconds ? ['clip-cut'] : []),
-    ...(differs(before.layout, after.layout) ? ['clip-layout'] : []),
+    ...(differs(before.layout, after.layout) || differs(before.appearance, after.appearance) ? ['clip-layout'] : []),
     ...(differs(before.audio, after.audio) ? ['clip-audio'] : []),
     ...(differs(before.captions, after.captions) ? ['clip-captions'] : []),
   ]

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, SyntheticEvent } from 'react'
+import { boxStyle, chosenAppearance, classicAppearance, clipPicture } from './clipAppearance'
+import ClipAppearanceFields from './ClipAppearanceFields'
 import { savedCommands } from './clipEdits'
 import type { CaptionCue, CaptionStyle, CaptionStyleOptions, EditDocument } from './clipEdits'
 import { editorClientHeader, useActivityArea, useEditorActivity } from './editorActivity'
@@ -27,8 +29,8 @@ function timecode(seconds: number, precise = false) {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-export default function ClipEditor({ clipId, projectId, projectDuration, title, segments, hasAudio, onChanged }: {
-  clipId: string; projectId: string; projectDuration: number; title: string;
+export default function ClipEditor({ clipId, projectId, projectDuration, title, number, segments, hasAudio, onChanged }: {
+  clipId: string; projectId: string; projectDuration: number; title: string; number: number
   segments?: TranscriptSegment[]; hasAudio: boolean; onChanged: () => Promise<void>
 }) {
   const [current, setCurrent] = useState<EditRevision | null>(null)
@@ -43,10 +45,12 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   const [playing, setPlaying] = useState(false)
   const [mediaReady, setMediaReady] = useState(false)
   const [mediaError, setMediaError] = useState(false)
+  const [source, setSource] = useState({ width: 1920, height: 1080 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
+  const backdropRef = useRef<HTMLCanvasElement>(null)
   const studioRef = useRef<HTMLElement>(null)
   const record = useEditorActivity('clip', projectId)
   // A cut never saved has no revision yet: its own id stands for it (docs/index.html#atividade-editor).
@@ -68,6 +72,20 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void load().catch(reason => setError((reason as Error).message)) }, [load])
   useEffect(() => { studioRef.current?.scrollIntoView({ block: 'start' }) }, [])
+  const blurred = document !== null && (document.appearance ?? classicAppearance).background === 'blur'
+  useEffect(() => {
+    const video = videoRef.current, canvas = backdropRef.current
+    if (!blurred || !video?.requestVideoFrameCallback || !canvas) return
+    let pending = 0
+    // The blurred background of the render: the whole source covering the canvas, whatever the crop of the picture.
+    const draw = () => {
+      const width = Math.min(video.videoWidth, video.videoHeight * 9 / 16), height = width * 16 / 9
+      if (width) canvas.getContext('2d')?.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height)
+      pending = video.requestVideoFrameCallback(draw)
+    }
+    draw()
+    return () => video.cancelVideoFrameCallback(pending)
+  }, [blurred, projectId])
 
   const cutStart = document?.startSeconds ?? 0
   const cutEnd = document?.endSeconds ?? 0
@@ -223,6 +241,10 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
   })
   const sourceVideo = `${API}/projects/${projectId}/video`
   const layout = document.layout
+  const appearance = document.appearance ?? classicAppearance
+  const { picture, video } = clipPicture(layout, appearance.background, source.width, source.height)
+  const local = playhead - cutStart
+  const intro = local >= 0 && local < Math.min(4.5, duration)
   const layoutControls: { key: keyof EditDocument['layout']; label: string; min: number; max: number; step: number }[] = [
     { key: 'scale', label: 'Escala', min: 0.5, max: 3, step: 0.05 },
     { key: 'positionX', label: 'Posição horizontal', min: -1, max: 1, step: 0.02 },
@@ -262,14 +284,21 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
         <div className="studio-heading"><h4>Prévia</h4><span className="studio-format">9:16</span></div>
         <div className="studio-canvas">
           <div className="edit-stage" data-safe-area={showSafeArea}>
-            <video ref={videoRef} src={sourceVideo} preload="metadata" playsInline
-              style={{ transform: `translate(${layout.positionX * 45}%,${layout.positionY * 45}%) scale(${layout.scale})`, clipPath: `inset(${layout.cropY * 100}% ${(1 - layout.cropX - layout.cropWidth) * 100}% ${(1 - layout.cropY - layout.cropHeight) * 100}% ${layout.cropX * 100}%)` }}
-              onLoadedMetadata={() => { setMediaReady(true); setMediaError(false); seek(playhead) }}
+            {blurred && <canvas ref={backdropRef} className="edit-backdrop" width={54} height={96} aria-hidden="true"/>}
+            <div className="edit-picture" style={boxStyle(picture, { width: 1080, height: 1920 })}><video ref={videoRef} src={sourceVideo} preload="metadata" playsInline
+              style={boxStyle(video, picture)}
+              onLoadedMetadata={event => {
+                setSource({ width: event.currentTarget.videoWidth || 1920, height: event.currentTarget.videoHeight || 1080 })
+                setMediaReady(true); setMediaError(false); seek(playhead)
+              }}
               onPlay={() => { setPlaying(true); setMediaError(false) }}
               onPause={() => setPlaying(false)}
               onEnded={() => setPlaying(false)}
               onError={() => { setMediaReady(false); setMediaError(true) }}
-              onTimeUpdate={updatePlayback}/>
+              onTimeUpdate={updatePlayback}/></div>
+            {appearance.showProgress && <div className="edit-progress" style={{ width: `${clamp(duration ? local / duration : 0, 0, 1) * 100}%` }}/>}
+            {appearance.showNumber && intro && <div className="edit-number">#{String(number).padStart(2, '0')}</div>}
+            {appearance.showTitle && intro && <div className="edit-title"><span>{title}</span></div>}
             {document.captions.enabled && activeCue && <div className={`caption-preview style-${document.captions.style || 'karaoke'}`} style={customCaptionPreview}>{activeCue.text}</div>}
           </div>
           {mediaError && <p className="studio-note" role="alert">Não foi possível reproduzir o vídeo original.</p>}
@@ -300,6 +329,7 @@ export default function ClipEditor({ clipId, projectId, projectDuration, title, 
           {section === 'Vídeo' && <>
             <label className="check"><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)}/> Mostrar área segura</label>
             {layoutControls.slice(0, 3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
+            <ClipAppearanceFields value={appearance} onChange={next => update(value => ({ ...value, appearance: chosenAppearance(next) }))} />
             <details className="studio-advanced"><summary>Recorte do quadro</summary><div className="studio-fields">
               {layoutControls.slice(3).map(control => <label key={control.key}>{control.label}<output>{layout[control.key].toFixed(2)}</output><input type="range" min={control.min} max={control.max} step={control.step} value={layout[control.key]} onChange={event => update(value => ({ ...value, layout: { ...value.layout, [control.key]: Number(event.target.value) } }))}/></label>)}
             </div></details>

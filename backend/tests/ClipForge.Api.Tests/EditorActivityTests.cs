@@ -231,7 +231,8 @@ public sealed class EditorActivityTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root.FullName, "backups"), "");
         await Assert.ThrowsAnyAsync<IOException>(() => DatabaseUpgrade.ApplyAsync(db, now, default));
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
-            name => Assert.EndsWith("_AddEditorActivity", name), name => Assert.EndsWith("_AddEditRevisionClient", name));
+            name => Assert.EndsWith("_AddEditorActivity", name), name => Assert.EndsWith("_AddEditRevisionClient", name),
+            name => Assert.EndsWith("_AddClipAppearance", name));
     }
 
     public Task InitializeAsync()

@@ -219,7 +219,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 opacity = $"({opacity})*({(transition.Kind == "dissolve" ? progress : $"max(0,2*({progress})-1)")})";
             }
             var layout = edit?.Layout ?? new EditLayout();
-            if (entry?.VideoFinish is { } finish)
+            // A cut saved in full screen has the same composition as the fill/black finishing.
+            var finish = entry?.VideoFinish ?? (edit?.Appearance is { FillsScreen: true }
+                ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
+            if (finish is not null)
                 FinishVideo(graph, i, finish, from, to, opacity);
             else
             {

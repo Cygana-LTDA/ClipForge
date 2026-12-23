@@ -81,6 +81,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<Clip>().Property(c => c.Description).HasMaxLength(1000);
         model.Entity<Clip>().Property(c => c.CaptionStyle).HasMaxLength(30);
         model.Entity<Clip>().Property(c => c.CaptionStyleOptionsJson).HasMaxLength(1000);
+        model.Entity<Clip>().Property(c => c.AppearanceJson).HasMaxLength(300);
         model.Entity<Clip>().Property(c => c.ProductionKey).HasMaxLength(64);
         model.Entity<Clip>().HasIndex(c => new { c.ProjectId, c.SequenceNumber }).IsUnique();
         model.Entity<Clip>().HasIndex(c => c.ProductionKey).IsUnique().HasFilter("\"ProductionKey\" IS NOT NULL");

@@ -382,6 +382,10 @@ namespace ClipForge.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AppearanceJson")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("CaptionStyle")
                         .IsRequired()
                         .HasMaxLength(30)

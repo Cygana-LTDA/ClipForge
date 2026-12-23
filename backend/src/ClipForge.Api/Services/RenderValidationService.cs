@@ -24,7 +24,8 @@ public sealed class RenderValidationService(MediaService media)
         string assPath,
         string captionStyle,
         CaptionStyleOptions? captionStyleOptions,
-        CancellationToken ct)
+        CancellationToken ct,
+        ClipAppearance? appearance = null)
     {
         if (!File.Exists(output)) throw new InvalidOperationException("O render não gerou o MP4 esperado.");
         var size = new FileInfo(output).Length;
@@ -44,7 +45,7 @@ public sealed class RenderValidationService(MediaService media)
         if (Math.Abs(inspection.DurationSeconds - expectedDuration) > tolerance)
             throw new InvalidOperationException($"Duração incompatível: {inspection.DurationSeconds:0.###}s; esperado {expectedDuration:0.###}s.");
 
-        ValidateCaptionArtifact(assPath, expectCaptions, captionStyle, captionStyleOptions);
+        ValidateCaptionArtifact(assPath, expectCaptions, captionStyle, captionStyleOptions, appearance);
         await media.VerifyDecodableAsync(output, ct);
         return new(size, inspection.DurationSeconds, inspection.Width, inspection.Height, inspection.Fps,
             inspection.VideoCodec!, inspection.AudioCodec, expectCaptions, CaptionStyles.Normalize(captionStyle));
@@ -54,15 +55,18 @@ public sealed class RenderValidationService(MediaService media)
         string assPath,
         bool expectCaptions,
         string captionStyle,
-        CaptionStyleOptions? captionStyleOptions)
+        CaptionStyleOptions? captionStyleOptions,
+        ClipAppearance? appearance = null)
     {
+        appearance ??= ClipAppearance.Classic;
         if (!File.Exists(assPath)) throw new InvalidOperationException("O artefato de legendas/motion graphics não foi gerado.");
         var content = File.ReadAllText(assPath);
         if (!content.Contains("PlayResX: 1080", StringComparison.Ordinal) ||
             !content.Contains("PlayResY: 1920", StringComparison.Ordinal) ||
-            !content.Contains(",Title,", StringComparison.Ordinal) ||
-            !content.Contains("\\p1", StringComparison.Ordinal))
-            throw new InvalidOperationException("O artefato ASS não contém os elementos visuais obrigatórios.");
+            // The layers of CreateAnimatedClipAssAsync: 1 progress, 2 title, 3 and 4 number.
+            HasLayer(1) != appearance.ShowProgress || HasLayer(2) != appearance.ShowTitle ||
+            HasLayer(3) != appearance.ShowNumber || HasLayer(4) != appearance.ShowNumber)
+            throw new InvalidOperationException("O artefato ASS não contém exatamente os elementos visuais escolhidos.");
 
         var captionDialogues = content.Split('\n').Where(line => line.StartsWith("Dialogue:", StringComparison.Ordinal) &&
             line.Contains(",Caption,", StringComparison.Ordinal)).ToArray();
@@ -79,5 +83,7 @@ public sealed class RenderValidationService(MediaService media)
             !content.Contains(CaptionStyles.ToAssColor(style.TextColor), StringComparison.Ordinal) ||
             captionDialogues.Any(line => !line.Contains($"\\pos(540,{style.PositionY})", StringComparison.Ordinal)))
             throw new InvalidOperationException($"O ASS não corresponde ao caption style solicitado ({CaptionStyles.Normalize(captionStyle)}).");
+
+        bool HasLayer(int layer) => content.Contains($"\nDialogue: {layer},", StringComparison.Ordinal);
     }
 }

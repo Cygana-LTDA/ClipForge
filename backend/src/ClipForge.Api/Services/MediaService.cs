@@ -53,10 +53,13 @@ public sealed class MediaService(IExternalProcessRunner runner)
     public Task ExtractAudioAsync(string source, string output, CancellationToken ct) => runner.RunAsync("ffmpeg",
         ["-y", "-v", "error", "-i", source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output], ct).AsTask();
 
-    public async Task RenderVerticalAsync(string source, string output, double start, double end, string? subtitlesPath, CancellationToken ct)
+    public async Task RenderVerticalAsync(string source, string output, double start, double end, string? subtitlesPath, CancellationToken ct,
+        ClipAppearance? appearance = null)
     {
         var duration = (end - start).ToString("0.###", CultureInfo.InvariantCulture);
-        var filter = "[0:v]split=2[base][front];[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bg];" +
+        var filter = appearance is { FillsScreen: true }
+            ? "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1[composed]"
+            : "[0:v]split=2[base][front];[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bg];" +
                      "[front]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[composed]";
         var outputLabel = "composed";
         if (subtitlesPath is not null)
@@ -90,9 +93,16 @@ public sealed class MediaService(IExternalProcessRunner runner)
         var cropHeight = Number(edit.Layout.CropHeight);
         var cropX = Number(edit.Layout.CropX);
         var cropY = Number(edit.Layout.CropY);
+        // Full screen covers the canvas before the scale and the position, like the sequence's fill/black finishing. The black
+        // base comes from the source itself, so its clock and length are the ones of the picture; without setsar the stretch
+        // would leave a non-square pixel aspect in the MP4, which players show lying down.
+        var fills = edit.Appearance is { FillsScreen: true };
+        var background = fills ? "scale=1080:1920,setsar=1,drawbox=color=black:t=fill"
+            : "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10";
+        var fit = fills ? "increase,crop=1080:1920" : "decrease";
         var filter = "[0:v]split=2[base][front];" +
-                     "[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bg];" +
-                     $"[front]crop=iw*{cropWidth}:ih*{cropHeight}:iw*{cropX}:ih*{cropY},scale=1080:1920:force_original_aspect_ratio=decrease,scale=iw*{scale}:ih*{scale}[fg];" +
+                     $"[base]{background}[bg];" +
+                     $"[front]crop=iw*{cropWidth}:ih*{cropHeight}:iw*{cropX}:ih*{cropY},scale=1080:1920:force_original_aspect_ratio={fit},scale=iw*{scale}:ih*{scale}[fg];" +
                      $"[bg][fg]overlay=(W-w)/2+{x}:(H-h)/2+{y}[composed]";
         var videoLabel = "composed";
         if (subtitlesPath is not null)

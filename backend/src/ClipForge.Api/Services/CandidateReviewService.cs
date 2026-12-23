@@ -133,6 +133,7 @@ public sealed class CandidateReviewService(
                 Description = string.IsNullOrWhiteSpace(candidateDescription) ? metadata.Description : candidateDescription[..Math.Min(1000, candidateDescription.Length)],
                 CaptionStyle = captionStyle,
                 CaptionStyleOptionsJson = CaptionStyles.SerializeOptions(captionStyleOptions),
+                AppearanceJson = ClipAppearance.Serialize(request.Appearance),
                 StartSeconds = candidate.StartSeconds,
                 EndSeconds = candidate.EndSeconds,
                 SubtitlesEnabled = request.SubtitlesEnabled,

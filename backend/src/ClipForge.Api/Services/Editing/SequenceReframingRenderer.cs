@@ -112,8 +112,9 @@ public sealed partial class SequenceReviewRenderer
                     if (spec.ReframeRegion is { } region)
                         samples = anchors.Select(frame => new ReframeSample(start + frame, region, null, null)).ToArray();
                     else samples = await DetectAsync(detector, start, bursts, positions, folder, ct);
+                    var edit = plan.Edits.GetValueOrDefault(segment.EditRevisionId ?? Guid.Empty);
                     (status, reason, operation) = SequenceReframing.Suggest(segment.Id, entry.VideoFinish?.Settings,
-                        plan.Edits.GetValueOrDefault(segment.EditRevisionId ?? Guid.Empty)?.Layout ?? new(), samples,
+                        SequenceService.CutFraming(edit?.Layout ?? new(), edit?.Appearance), samples,
                         width, height, spec.ReframeRegion is not null);
                     var firstGap = samples.FirstOrDefault(sample => sample.Gap is not null ||
                         spec.ReframeRegion is null && sample.Confidence < SequenceReframing.MinConfidence);

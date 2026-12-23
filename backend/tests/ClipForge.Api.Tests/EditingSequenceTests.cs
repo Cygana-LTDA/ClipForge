@@ -58,13 +58,18 @@ public sealed class EditingSequenceTests : IAsyncLifetime
             db.Projects.Add(new() { Id = projectId, Name = "Legado", OriginalFileName = "source.mp4", SourcePath = sourcePath, DurationSeconds = 1.2 });
             db.TranscriptRevisions.Add(new() { Id = transcriptId, ProjectId = projectId, IsCurrent = true, IsWordAnalysisCompatible = true,
                 SourceFingerprint = sourceHash, ContentHash = transcriptHash, JsonPath = transcriptPath, DurationSeconds = 1.2, WordCount = 3 });
-            db.Clips.Add(new() { Id = clipId, ProjectId = projectId, Title = "Histórico", StartSeconds = .11, EndSeconds = .81, SubtitlesEnabled = true });
+            await db.SaveChangesAsync();
+            // Clips and EditRevisions are written as SQL: today's model has columns (AppearanceJson, Client) that this old schema does not.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO Clips (Id, ProjectId, SequenceNumber, Title, Description, CaptionStyle, CaptionStyleOptionsJson,
+                    StartSeconds, EndSeconds, SubtitlesEnabled, Status, CreatedAt)
+                VALUES ({clipId}, {projectId}, 0, 'Histórico', '', 'karaoke', {"{}"}, .11, .81, 1, 'draft', {DateTimeOffset.UtcNow})
+                """);
             var runId = Guid.NewGuid();
             db.AnalysisRuns.Add(new() { Id = runId, ProjectId = projectId, TranscriptRevisionId = transcriptId });
             db.ClipCandidates.Add(new() { Id = candidateId, AnalysisRunId = runId, TranscriptRevisionId = transcriptId,
                 PromotedClipId = clipId, StartWordIndex = 0, EndWordIndex = 0 });
             await db.SaveChangesAsync();
-            // Written as SQL: today's model has columns (Client) that this old schema does not.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO EditRevisions (Id, ClipId, RevisionNumber, DocumentSchemaVersion, DocumentJson, CreatedAt)
                 VALUES ({originalEditId}, {clipId}, 1, 1, {editJson}, {DateTimeOffset.UtcNow})

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Editing;
@@ -25,7 +26,8 @@ public sealed record EditDocument(
     double EndSeconds,
     EditLayout Layout,
     EditAudio Audio,
-    EditCaptions Captions);
+    EditCaptions Captions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClipAppearance? Appearance = null);
 public sealed record EditRevisionDto(
     Guid? Id,
     Guid ClipId,
@@ -156,6 +158,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
             document.Layout.CropX + document.Layout.CropWidth > 1.000001 ||
             document.Layout.CropY + document.Layout.CropHeight > 1.000001)
             throw new ArgumentException("O crop normalizado deve permanecer dentro do quadro e manter ao menos 10% em cada eixo.");
+        ClipAppearance.Validate(document.Appearance);
         if (document.Audio.Volume is < 0 or > 2)
             throw new ArgumentException("O volume deve ficar entre 0 e 2.");
         var duration = document.EndSeconds - document.StartSeconds;
@@ -208,6 +211,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
             clip.EndSeconds,
             new(),
             new(),
-            new(clip.SubtitlesEnabled, cues, clip.CaptionStyle, CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson)));
+            new(clip.SubtitlesEnabled, cues, clip.CaptionStyle, CaptionStyles.ParseOptions(clip.CaptionStyleOptionsJson)),
+            ClipAppearance.Parse(clip.AppearanceJson));
     }
 }

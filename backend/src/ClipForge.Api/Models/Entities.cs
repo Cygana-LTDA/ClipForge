@@ -309,6 +309,8 @@ public sealed class Clip
     public string Description { get; set; } = "";
     public string CaptionStyle { get; set; } = CaptionStyles.Karaoke;
     public string CaptionStyleOptionsJson { get; set; } = "{}";
+    /// <summary>Null keeps the classic look (<see cref="ClipAppearance"/>).</summary>
+    public string? AppearanceJson { get; set; }
     public string? ProductionKey { get; set; }
     public double StartSeconds { get; set; }
     public double EndSeconds { get; set; }
@@ -440,7 +442,7 @@ public static class DiscoveryOrdering
 
 public sealed record CaptionStyleOptions(string? FontName = null, string? TextColor = null, string? HighlightColor = null, int? FontSize = null, string? Position = null);
 public sealed record CreateClipRequest(string? Title, double StartSeconds, double EndSeconds, bool SubtitlesEnabled = true,
-    string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null);
+    string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null, ClipAppearance? Appearance = null);
 public sealed record CreateClipBatchRequest(IReadOnlyList<CreateClipRequest> Clips, string? RequestId = null);
 public sealed record YoutubeMetadataRequest(string Url);
 public static class DownloadFormats
@@ -457,9 +459,10 @@ public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeSh
 public sealed record DecideDiscoveryRequest(string State);
 public sealed record ApproveDiscoveryRequest(string Quality, bool AuthorizationConfirmed, string AuthorizationType, string AuthorizationNotes);
 public sealed record UpdateCandidateReviewRequest(string State, double StartSeconds, double EndSeconds,
-    bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null);
+    bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke, CaptionStyleOptions? CaptionStyleOptions = null,
+    ClipAppearance? Appearance = null);
 public sealed record PromoteCandidateRequest(bool SubtitlesEnabled = true, string CaptionStyle = CaptionStyles.Karaoke,
-    CaptionStyleOptions? CaptionStyleOptions = null);
+    CaptionStyleOptions? CaptionStyleOptions = null, ClipAppearance? Appearance = null);
 public sealed record SubmitEditorialQualityEvaluationRequest(
     int SchemaVersion,
     string Cohort,
@@ -481,10 +484,12 @@ public sealed record ProjectDetailsDto(Guid Id, string Name, string OriginalFile
     public static ProjectDetailsDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.OriginalCreator, p.SourceReference, p.AuthorizationType, p.AuthorizationNotes, p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 }
 public sealed record ClipDto(Guid Id, Guid ProjectId, int SequenceNumber, string Title, string Description, double StartSeconds, double EndSeconds,
-    bool SubtitlesEnabled, string CaptionStyle, CaptionStyleOptions CaptionStyleOptions, string Status, bool HasOutput, string? ErrorMessage, DateTimeOffset CreatedAt)
+    bool SubtitlesEnabled, string CaptionStyle, CaptionStyleOptions CaptionStyleOptions, string Status, bool HasOutput, string? ErrorMessage, DateTimeOffset CreatedAt,
+    ClipAppearance? Appearance = null)
 {
     public static ClipDto From(Clip c) => new(c.Id, c.ProjectId, c.SequenceNumber, c.Title, c.Description, c.StartSeconds, c.EndSeconds,
-        c.SubtitlesEnabled, c.CaptionStyle, CaptionStyles.ParseOptions(c.CaptionStyleOptionsJson), c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt);
+        c.SubtitlesEnabled, c.CaptionStyle, CaptionStyles.ParseOptions(c.CaptionStyleOptionsJson), c.Status, c.OutputPath is not null, c.ErrorMessage, c.CreatedAt,
+        ClipAppearance.Parse(c.AppearanceJson));
 }
 public sealed record JobDto(Guid Id, string Kind, string Status, Guid? ProjectId, Guid? ClipId, Guid? AnalysisRunId, int Progress, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     string? Stage = null, long? DownloadedBytes = null, long? TotalBytes = null, double? SpeedBytesPerSecond = null, int? EtaSeconds = null,

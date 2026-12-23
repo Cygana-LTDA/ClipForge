@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AutomationPanel from './AutomationPanel'
 import CandidateReviewPanel from './CandidateReviewPanel'
+import { chosenAppearance, classicAppearance } from './clipAppearance'
+import ClipAppearanceFields from './ClipAppearanceFields'
 import ClipEditor from './ClipEditor'
 import EditingSequence from './EditingSequence'
 import { API, formatTime, request } from './projectMedia'
@@ -42,6 +44,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
   const [editingClipId, setEditingClipId] = useState('')
   const [captionStyle, setCaptionStyle] = useState<CaptionStyle>('karaoke')
   const [captionOptions, setCaptionOptions] = useState(defaultCaptionOptions)
+  const [appearance, setAppearance] = useState(classicAppearance)
   const player = useRef<HTMLVideoElement>(null)
   const previewEnd = useRef<number | null>(null)
 
@@ -119,7 +122,8 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
-    const caption = { subtitlesEnabled: true, captionStyle, captionStyleOptions: captionStyle === 'custom' ? captionOptions : null }
+    const caption = { subtitlesEnabled: true, captionStyle, captionStyleOptions: captionStyle === 'custom' ? captionOptions : null,
+      appearance: chosenAppearance(appearance) ?? null }
     await run(async () => {
       const batch = String(data.get('batch') ?? '').trim()
       if (batch) {
@@ -238,10 +242,11 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
             <option value="top">Topo</option><option value="center">Centro</option><option value="bottom">Inferior</option>
           </select></label>
         </div>}
+        <ClipAppearanceFields value={appearance} onChange={setAppearance} />
         <label className="batch-input">Criar em lote <small>Uma linha por corte: início | fim | título opcional</small>
           <textarea name="batch" rows={4} placeholder={'0 | 28 | Abertura\n42.5 | 75 | Virada'} />
         </label>
-        <span className="automatic-features">Legendas animadas, destaque de palavras e elementos gráficos</span>
+        <span className="automatic-features">Legendas animadas com destaque de palavras</span>
         <button className="primary" disabled={busy}>Criar e renderizar</button>
       </form>
     </section>
@@ -278,7 +283,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
             </div>
           </article>
           {editingClipId === clip.id && <ClipEditor clipId={clip.id} projectId={projectId}
-            projectDuration={project.durationSeconds} title={clip.title} segments={transcript?.segments} hasAudio={project.hasAudio} onChanged={refresh} />}
+            projectDuration={project.durationSeconds} title={clip.title} number={clip.sequenceNumber} segments={transcript?.segments} hasAudio={project.hasAudio} onChanged={refresh} />}
         </Fragment>)}
         {!clips.length && <p className="empty-clips">Nenhum corte criado.</p>}
       </div>

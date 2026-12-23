@@ -188,7 +188,13 @@ public sealed class ProductionProjectServiceTests
                 Id = revisionId, ProjectId = projectId, JsonPath = "old-transcript.json", IsCurrent = true,
                 ContentHash = "historical-content-hash",
             });
-            historical.Clips.Add(new Clip { Id = clipId, ProjectId = projectId, Title = "Existing clip" });
+            await historical.SaveChangesAsync(ct);
+            // Today's model writes columns this schema did not have yet, so the row is written as the application of then did.
+            await historical.Database.ExecuteSqlAsync($"""
+                INSERT INTO Clips (Id, ProjectId, SequenceNumber, Title, Description, CaptionStyle, CaptionStyleOptionsJson,
+                    StartSeconds, EndSeconds, SubtitlesEnabled, Status, CreatedAt)
+                VALUES ({clipId}, {projectId}, 1, 'Existing clip', '', 'karaoke', {"{}"}, 0, 1, 0, 'completed', {DateTimeOffset.UtcNow})
+                """, ct);
             historical.Jobs.Add(new Job { Id = Guid.NewGuid(), ProjectId = projectId, ClipId = clipId,
                 Kind = JobKinds.Render, Status = JobStatus.Completed });
             await historical.SaveChangesAsync(ct);
@@ -201,7 +207,8 @@ public sealed class ProductionProjectServiceTests
 
         await using var migrated = new AppDbContext(TestStore.Options(store.DatabasePath));
         Assert.Equal("source.mp4", (await migrated.Projects.SingleAsync(ct)).SourcePath);
-        Assert.Equal("Existing clip", (await migrated.Clips.SingleAsync(ct)).Title);
+        var clip = await migrated.Clips.SingleAsync(ct);
+        Assert.Equal((clipId, "Existing clip", null), (clip.Id, clip.Title, clip.AppearanceJson));
         var transcript = await migrated.TranscriptRevisions.SingleAsync(ct);
         Assert.True(transcript.IsCurrent);
         Assert.Equal("historical-content-hash", transcript.ContentHash);
