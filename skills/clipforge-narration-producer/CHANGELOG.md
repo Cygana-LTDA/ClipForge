@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.12.0 (2026-12-23, apagar teste e ritmo da voz).** `references/narration-api.md`: `DELETE /narration-tests/{testId}`. Criado o perfil, `GET /script` traz `voiceDuration`, a duração do roteiro pelo ritmo daquela voz. `actor.skillVersion=1.12.0`.
+
 - **1.11.0 (2026-12-23, teste de voz).** `references/narration-api.md`: ouvir uma voz sem produção (`/narration-tests`, contrato `clipforge.narration-test`), que timeline, render e publicação recusam; `fixtures/narration-test.example.json`. Regra nova: a voz clonada é do usuário e só narra quando ele pede, para um vídeo dele. `references/voice-base.md`: `evaluate` sem `--project`, `--equivalences`, Whisper em lote e recusa quando falta a última palavra. `actor.skillVersion=1.11.0`.
 
 - **1.10.0 (2026-12-23).** Voz, estilo e velocidade vêm da ficha do canal ou da escolha do usuário; a voz padrão do idioma é só o que a API usa sem escolha. `actor.skillVersion=1.10.0`.

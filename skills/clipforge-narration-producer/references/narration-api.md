@@ -1,5 +1,7 @@
 # Narração pela API local
 
+Conteúdo: [Motores e vozes](#motores-e-vozes) · [Teste de voz sem produção](#teste-de-voz-sem-produção) · [Configuração da máquina](#configuração-da-máquina) · [Transcrição da narração](#transcrição-da-narração) · [Audição e aceite](#audição-e-aceite) · [Cenários reproduzíveis](#cenários-reproduzíveis).
+
 Base padrão `http://127.0.0.1:5187/api`. Use `GET /narration-models` para IDs, versões, hashes e vozes disponíveis. As rotas abaixo estão sob `/production-projects/{productionProjectId}/narration`.
 
 | Método | Recurso | Uso |
@@ -62,12 +64,13 @@ Para ouvir uma voz pelo caminho oficial (mesmo motor, normalização, pós-proce
 | GET | `/narration-tests` | Os 50 mais novos |
 | GET | `/narration-tests/{testId}` | `job`, `audio` (duração, loudness, pico, falas) e `transcript` |
 | GET | `/narration-tests/{testId}/audio` e `/segments/{number}/audio` | WAV inteiro e de cada fala |
+| DELETE | `/narration-tests/{testId}` | Apaga o teste e os áudios dele, sem volta; só a pedido do usuário |
 | GET | `/narration-tests/{testId}/transcript` | Palavras do Whisper, se o pedido trouxe `transcribe: true` |
 
 - `modelId`, `voice`, `language` e `texts` são obrigatórios: o teste não usa a voz padrão. De 1 a 30 falas, 600 caracteres cada, 6.000 no total. `speed`, `seed`, `style`, `pauseAfterMilliseconds` (padrão 500) e `actor` são opcionais, com as regras do perfil. Aqui a `seed` vale como escrita: não há revisões.
 - Para comparar vozes, faça um teste por voz com as mesmas falas e a mesma `seed`. Entregue os áudios; quem escolhe é o usuário.
 - O teste traz `kind: "test"` e não vira narração: não há aprovação, e o ID dele recebe `narration_test_not_allowed` da timeline, do render e da publicação. Escolhida a voz, crie o perfil na produção e gere a narração por lá; não copie o WAV do teste para uma peça.
-- Cancele com `POST /jobs/{jobId}/cancel`. Falha ou cancelamento não deixa áudio. Se a resposta se perdeu, reenvie com a mesma chave.
+- Cancele com `POST /jobs/{jobId}/cancel`. Falha ou cancelamento não deixa áudio. Para apagar, o teste precisa ter terminado (`narration_test_in_progress`) e nenhum áudio dele pode estar aberto (`narration_test_in_use`). Se a resposta se perdeu, reenvie com a mesma chave.
 - `invalid_narration_test`: campo ausente ou fora da faixa. `invalid_narration_test_text`: falas vazias ou acima do limite. Os demais códigos são os do perfil.
 
 ## Configuração da máquina

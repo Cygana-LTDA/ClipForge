@@ -89,6 +89,7 @@ export type NarrationTest = {
   document: { kind: 'test'; profile: NarrationProfile['document']; texts: string[]; pauseAfterMilliseconds: number; transcribe: boolean };
   job: { id: string; status: string; progress: number; errorMessage: string | null };
   audio: { durationMilliseconds: number; loudnessLufs: number; truePeakDb: number } | null;
+  transcript?: Pick<NarrationTranscriptStatus, 'status'>;
 }
 
 /** The voice is always named: a test has no default, which could be a real person's clone. */
@@ -113,6 +114,9 @@ export function narrationTestTexts(value: string): { texts: string[]; problem?: 
 export function readNarrationTests(signal?: AbortSignal) { return mediaRequest<NarrationTest[]>('/narration-tests', { signal }) }
 export function createNarrationTest(request: NarrationTestRequest, key: string) {
   return mediaPost<NarrationTest>('/narration-tests', { ...request, actor: { requestId: key } }, key)
+}
+export function deleteNarrationTest(testId: string) {
+  return mediaRequest<{ id: string; deleted: boolean }>(`/narration-tests/${encodeURIComponent(testId)}`, { method: 'DELETE' })
 }
 export function narrationTestAudio(testId: string, segment?: number) {
   const base = `${productionMediaApi}/narration-tests/${encodeURIComponent(testId)}`

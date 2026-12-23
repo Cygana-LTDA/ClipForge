@@ -78,7 +78,15 @@ public sealed record EnglishScriptState(Guid ProductionProjectId, Guid BriefRevi
     Guid? CurrentRevisionId, Guid? ApprovedRevisionId, Guid? EffectiveApprovedRevisionId,
     EnglishScriptCapabilities Capabilities, EnglishScriptHumanGate? PendingHumanGate,
     EnglishScriptRevisionDetail? CurrentRevision, IReadOnlyList<EnglishScriptRevisionSummary> Revisions,
-    IReadOnlyList<EnglishScriptAudit> Audit, IReadOnlyList<string> Blockers);
+    IReadOnlyList<EnglishScriptAudit> Audit, IReadOnlyList<string> Blockers,
+    EnglishScriptVoiceDuration? VoiceDuration = null);
+
+/// <summary>
+/// The current revision timed by the voice of the latest narration profile. The estimate stored in the revision is not
+/// rewritten: it keeps the rhythm it was imported with.
+/// </summary>
+/// <param name="Measured">False when this voice has no measured rhythm: the estimate uses the default one of the language.</param>
+public sealed record EnglishScriptVoiceDuration(string ModelId, string Voice, decimal Speed, bool Measured, EnglishScriptDuration Duration);
 
 public sealed record EnglishScriptAudit(string Action, Guid RevisionId, string RequestId, string? AgentRunId, string? Skill,
     string? SkillVersion, DateTimeOffset CreatedAt, bool? Confirmed, string? Reason);

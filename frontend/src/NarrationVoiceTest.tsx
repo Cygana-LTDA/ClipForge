@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import JobWaitReason from './JobWaitReason'
 import { compactSeconds, isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import {
-  cancelNarration, createNarrationTest, narrationJobActive, narrationTestAudio, narrationTestLimits, narrationTestTexts, readNarrationModels,
+  cancelNarration, createNarrationTest, deleteNarrationTest, narrationJobActive, narrationTestAudio, narrationTestLimits, narrationTestTexts, readNarrationModels,
   readNarrationTests, voiceLanguageLabels, voiceOptions,
 } from './productionNarrationApi'
 import type { NarrationLanguage, NarrationModel, NarrationTest, NarrationTestRequest } from './productionNarrationApi'
@@ -15,7 +15,8 @@ const statusLabels: Record<string, string> = {
 }
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
-function TestItem({ test, busy, onCancel }: { test: NarrationTest; busy: boolean; onCancel: () => void }) {
+function TestItem({ test, busy, onCancel, onDelete }: { test: NarrationTest; busy: boolean; onCancel: () => void; onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false)
   const { document, job, audio } = test
   const { profile } = document
   return <li className="production-media-item">
@@ -40,6 +41,13 @@ function TestItem({ test, busy, onCancel }: { test: NarrationTest; busy: boolean
           <audio controls preload="none" src={narrationTestAudio(test.id, index + 1)} aria-label={`Teste ${test.number}, fala ${index + 1}`} /></div>}
       </li>)}</ol>
     </details>
+    {!narrationJobActive(job) && !['queued', 'running'].includes(test.transcript?.status ?? '') && (confirming
+      ? <div className="production-actions" role="group" aria-label={`Apagar o teste ${test.number}`}>
+        <p>Apagar o teste {test.number} e os áudios dele? Não dá para desfazer.</p>
+        <button type="button" className="production-button is-danger" disabled={busy} onClick={onDelete}>Apagar de vez</button>
+        <button type="button" className="production-button" autoFocus disabled={busy} onClick={() => setConfirming(false)}>Voltar</button>
+      </div>
+      : <button type="button" className="production-button production-media-fit" disabled={busy} onClick={() => setConfirming(true)}>Apagar teste</button>)}
   </li>
 }
 
@@ -119,11 +127,11 @@ export default function NarrationVoiceTest() {
     }
   }
 
-  async function cancel(test: NarrationTest) {
+  async function change(action: () => Promise<unknown>) {
     setBusy(true)
     setError('')
     try {
-      await cancelNarration(test.job.id)
+      await action()
       setVersion(value => value + 1)
     } catch (failure) {
       setError(productionMediaError(failure))
@@ -163,7 +171,8 @@ export default function NarrationVoiceTest() {
       </form>}
       {pollError && <p role="status">Falha ao consultar os testes. Nova consulta em instantes. {pollError}</p>}
       {!!tests?.length && <ul className="production-media-list" aria-label="Testes de voz">
-        {tests.map(test => <TestItem key={test.id} test={test} busy={busy} onCancel={() => void cancel(test)} />)}
+        {tests.map(test => <TestItem key={test.id} test={test} busy={busy} onCancel={() => void change(() => cancelNarration(test.job.id))}
+          onDelete={() => void change(() => deleteNarrationTest(test.id))} />)}
       </ul>}
     </details>
   </section>

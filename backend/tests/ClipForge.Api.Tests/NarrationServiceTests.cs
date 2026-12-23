@@ -498,6 +498,46 @@ public sealed class NarrationServiceTests
         // The animation engine then reports audio.narration.not_found: no document with a test can be saved or rendered.
         Assert.Null(await store.OpenAnimationSource().FindNarrationAsync(done.Id, null, Ct));
         await Assert.ThrowsAsync<SqliteException>(() => store.ExecuteAsync("UPDATE NarrationTests SET Kind = 'narration'"));
+
+        // Deleting takes this test, its jobs and its folder. The other test and the production stay.
+        var other = await service.CreateTestAsync(input, "test-2", Ct);
+        async Task<string> Refused(Guid id) =>
+            (await Assert.ThrowsAsync<ProductionRequestException>(() => service.DeleteTestAsync(id, Ct))).Code;
+        Assert.Equal("narration_test_in_progress", await Refused(other.Id));
+        using (File.OpenRead((await service.GetTestAudioAsync(done.Id, null, Ct)).Path))
+            Assert.Equal("narration_test_in_use", await Refused(done.Id));
+        Assert.True(File.Exists((await service.GetTestAudioAsync(done.Id, null, Ct)).Path));
+        await service.DeleteTestAsync(done.Id, Ct);
+        Assert.Equal(other.Id, Assert.Single(await service.ListTestsAsync(Ct)).Id);
+        Assert.Empty(store.TestDirectories());
+        Assert.Empty(store.WorkDirectories());
+        await using (var db = store.OpenDb())
+            Assert.Equal(other.Job.Id, (await db.Jobs.SingleAsync(Ct)).Id);
+        Assert.Equal(profile.Id, Assert.Single((await service.GetAsync(script.ProjectId, Ct)).Profiles).Id);
+        Assert.Equal("narration_test_not_found", await Refused(done.Id));
+        Assert.Equal("narration_test_not_found", await Refused(profile.Id));
+    }
+
+    [Fact]
+    public async Task The_script_is_timed_by_the_chosen_voice_and_keeps_the_default_rhythm_without_a_measurement()
+    {
+        using var store = new Sandbox();
+        var script = await store.SeedAsync(approve: true);
+        var before = await store.OpenScripts().GetAsync(script.ProjectId, Ct);
+        Assert.Null(before.VoiceDuration);
+        var stored = before.CurrentRevision!.Duration;
+
+        // This fake model has no measured rhythm: the default one, at the speed of the profile.
+        await store.OpenNarration().CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1.1m), "fast", Ct);
+        var state = await store.OpenScripts().GetAsync(script.ProjectId, Ct);
+        Assert.Equal((false, 181.5m, "am_michael"), (state.VoiceDuration!.Measured, state.VoiceDuration.Duration.WordsPerMinute, state.VoiceDuration.Voice));
+        Assert.EndsWith("-x1.1", state.VoiceDuration.Duration.Baseline);
+        Assert.Equal(stored, state.CurrentRevision!.Duration);
+
+        var measured = EnglishScriptValidation.DurationFor(new(368, 1000, 0, 165m, "", 10m), "en",
+            new(NarrationEngines.KokoroModelId, "1", "", "", "af_heart", 1m, "en-us"));
+        Assert.Equal((true, 184m, 121_000, "kokoro-af_heart-f0-93-clips"),
+            (measured.Measured, measured.Duration.WordsPerMinute, measured.Duration.EstimatedMilliseconds, measured.Duration.Baseline));
     }
 
     [Fact]
@@ -562,6 +602,7 @@ public sealed class NarrationServiceTests
         public NarrationService OpenNarration() => new(factory, Worker, paths, TimeProvider.System, Transcriber);
         public AnimationNarrationSource OpenAnimationSource() => new(factory, paths, new TranscriptSnapshotReader());
         public string[] TranscriptDirectories() => ListUnder("transcripts", Directory.GetDirectories);
+        public AppDbContext OpenDb() => factory.CreateDbContext();
         public EnglishScriptService OpenScripts() => new(factory, OpenPlanning(), TimeProvider.System);
         private ProductionProjectService OpenProduction() => new(factory, new ProductionArtifactStore(paths), TimeProvider.System);
         private VideoPlanService OpenPlanning() => new(factory, OpenProduction(), TimeProvider.System);

@@ -34,13 +34,15 @@ export type ScriptDuration = {
   wordCount: number; pauseMilliseconds: number; estimatedMilliseconds: number; wordsPerMinute: number;
   baseline: string; tolerancePercent: number | null;
 }
+/** The current script timed by the voice of the latest narration profile; `measured` is false when that voice has no rhythm of its own. */
+export type ScriptVoiceDuration = { modelId: string; voice: string; speed: number; measured: boolean; duration: ScriptDuration }
 export type ScriptRevision = EditorialRevisionSummary & { researchRevisionId: string; document: ScriptDocument; duration: ScriptDuration }
 type ScriptRevisionSummary = Omit<ScriptRevision, 'document'> & { title: string; documentSha256: string }
 export type ScriptDetail = {
   productionProjectId: string; briefRevisionId: string | null; researchRevisionId: string | null; currentRevisionId: string | null;
   approvedRevisionId: string | null; effectiveApprovedRevisionId: string | null; currentRevision?: ScriptRevision | null;
   revisions: ScriptRevisionSummary[]; audit: EditorialAudit[]; blockers: string[]; capabilities: { canImport: boolean; canReview: boolean };
-  pendingHumanGate: { kind: 'script_review'; revisionId: string } | null;
+  pendingHumanGate: { kind: 'script_review'; revisionId: string } | null; voiceDuration?: ScriptVoiceDuration | null;
 }
 
 export type ResearchPreview = {

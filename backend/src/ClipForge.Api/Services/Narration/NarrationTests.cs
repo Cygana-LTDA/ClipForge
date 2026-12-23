@@ -65,6 +65,7 @@ public sealed record NarrationTestAudio(
 public sealed record NarrationTestDetail(
     Guid Id, int Number, DateTimeOffset CreatedAt, NarrationTestDocument Document, NarrationTestJob Job, NarrationTestAudio? Audio,
     NarrationTranscriptStatus Transcript, string RequestId, string? AgentRunId, string? Skill, string? SkillVersion);
+public sealed record NarrationTestDeletion(Guid Id, bool Deleted);
 public sealed record NarrationTestTranscript(
     Guid TestId, string Kind, string AudioSha256, string Language, string Model, int DurationMilliseconds,
     IReadOnlyList<NarrationTranscriptWord> Words);
@@ -152,6 +153,74 @@ public sealed partial class NarrationService
         var words = await ReadWordsAsync(row, ct);
         return new NarrationTestTranscript(test.Id, test.Kind, row.SourceSha256, row.Language, row.Model,
             checked((int)Math.Round(row.DurationSeconds * 1000, MidpointRounding.AwayFromZero)), words);
+    }
+
+    /// <summary>
+    /// Deletes one test: its row, its two jobs and its folder. Nothing else can point at a test, and its folder never holds a
+    /// narration (docs/index.html#narracao-teste).
+    /// </summary>
+    public async Task<NarrationTestDeletion> DeleteTestAsync(Guid testId, CancellationToken ct)
+    {
+        var folder = OwnTestFolder(testId);
+        // The folder leaves its place in one step before the row goes: a file still open (someone is listening) refuses the
+        // move and nothing is lost, and a commit that fails puts it back.
+        var discarded = paths.SafeUnderRoot(Path.Combine(paths.Root, "production", "narration", "work", $"deleted-test-{testId:N}-{Guid.NewGuid():N}"));
+        var moved = false;
+        try
+        {
+            await WithTransactionAsync(write: true, async (db, token) =>
+            {
+                var row = await db.Set<NarrationTest>().Include(item => item.Job).Include(item => item.TranscriptionJob)
+                    .SingleOrDefaultAsync(item => item.Id == testId, token)
+                    ?? throw NotFound("narration_test_not_found", "Teste de voz não encontrado.");
+                if (IsActive(row.Job) || row.TranscriptionJob is { } pass && IsActive(pass))
+                    throw Conflict("narration_test_in_progress", "Este teste ainda está na fila ou gerando. Cancele-o antes de apagar.");
+                if (Directory.Exists(folder))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(discarded)!);
+                    try { Directory.Move(folder, discarded); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        throw Conflict("narration_test_in_use", "Um áudio deste teste está aberto. Pare de ouvir e apague de novo.");
+                    }
+                    moved = true;
+                }
+                db.Remove(row);
+                db.Remove(row.Job);
+                if (row.TranscriptionJob is not null)
+                    db.Remove(row.TranscriptionJob);
+                await db.SaveChangesAsync(token);
+                return true;
+            }, ct);
+        }
+        catch when (moved)
+        {
+            Directory.Move(discarded, folder);
+            throw;
+        }
+        if (moved)
+        {
+            // Already out of every list; what a locked file keeps here is only disk space.
+            try { Directory.Delete(discarded, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return new NarrationTestDeletion(testId, true);
+
+        static bool IsActive(Job job) => job.Status is JobStatus.Queued or JobStatus.Running;
+    }
+
+    /// <summary>The folder of a test, checked before it is deleted: exactly tests/&lt;id&gt; under the data root, and no link on the way.</summary>
+    private string OwnTestFolder(Guid id)
+    {
+        var folder = TestFolder(id);
+        var tests = Path.GetFullPath(Path.Combine(paths.Root, "production", "narration", "tests"));
+        if (id == Guid.Empty || !string.Equals(Path.GetDirectoryName(folder), tests, StringComparison.OrdinalIgnoreCase)
+            || IsLink(tests) || IsLink(folder))
+            throw new InvalidOperationException("A pasta deste teste de voz não está onde deveria; nada foi apagado.");
+        return folder;
+
+        static bool IsLink(string path) => Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
     }
 
     /// <summary>Same synthesis and assembly as a narration job. The files appear in the test's folder only when complete.</summary>

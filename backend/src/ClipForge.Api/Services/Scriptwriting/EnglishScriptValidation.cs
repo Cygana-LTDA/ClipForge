@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
 
@@ -22,6 +23,40 @@ internal static partial class EnglishScriptValidation
 
     public static EnglishScriptDurationModel DurationModelFor(string language) =>
         language == ProductionLanguages.BrazilianPortuguese ? PortugueseDurationModel : DurationModel;
+
+    /// <summary>
+    /// Measured rhythm of each catalog voice: words of the text × 60 / seconds of audio, added over the 93 clips of the F0
+    /// benchmark that voice spoke (artifacts/animation-f0/voice/asr/*.jsonl). The default voices keep the calibration above.
+    /// A voice joins this table only with a number measured on it.
+    /// </summary>
+    private static readonly Dictionary<(string ModelId, string Voice), EnglishScriptDurationModel> VoiceModels = new()
+    {
+        [(NarrationEngines.KokoroModelId, "am_michael")] = DurationModel,
+        [(NarrationEngines.KokoroModelId, "af_heart")] = F0(184m, "kokoro-af_heart"),
+        [(NarrationEngines.QwenCustomVoiceModelId, NarrationEngines.QwenAiden)] = F0(169m, "qwen-aiden"),
+        [(NarrationEngines.QwenCustomVoiceModelId, NarrationEngines.QwenRyan)] = F0(147m, "qwen-ryan"),
+        [(NarrationEngines.QwenVoiceDesignModelId, NarrationEngines.QwenDesignedPtBr)] = F0(156m, "qwen-designed-pt-br"),
+        [(NarrationEngines.VoxCpmDesignModelId, NarrationEngines.VoxCpmDesignedPtBr)] = F0(181m, "voxcpm2-designed-pt-br"),
+        [(NarrationEngines.VoxCpmCloneModelId, NarrationEngines.VoxCpmCloneUser)] = PortugueseDurationModel,
+    };
+
+    private static EnglishScriptDurationModel F0(decimal wordsPerMinute, string voice) => new(wordsPerMinute, $"{voice}-f0-93-clips", 10m);
+
+    /// <summary>The script timed by the voice that will read it; a voice without a measured rhythm keeps the language's default.</summary>
+    public static EnglishScriptVoiceDuration DurationFor(EnglishScriptDuration script, string language, NarrationVoiceProfileDocument voice)
+    {
+        var measured = VoiceModels.TryGetValue((voice.ModelId, voice.Voice), out var model);
+        model ??= DurationModelFor(language);
+        // Only Kokoro takes a speed; the GPU engines are always at 1.
+        var rate = decimal.Round(model.WordsPerMinute * voice.Speed, 1);
+        var baseline = voice.Speed == 1m ? model.Baseline : FormattableString.Invariant($"{model.Baseline}-x{voice.Speed:0.##}");
+        return new EnglishScriptVoiceDuration(voice.ModelId, voice.Voice, voice.Speed, measured,
+            Estimate(script.WordCount, script.PauseMilliseconds, model with { WordsPerMinute = rate, Baseline = baseline }));
+    }
+
+    private static EnglishScriptDuration Estimate(int words, int pauses, EnglishScriptDurationModel model) =>
+        new(words, pauses, (int)Math.Round(words * 60_000m / model.WordsPerMinute + pauses, MidpointRounding.AwayFromZero),
+            model.WordsPerMinute, model.Baseline, model.TolerancePercent);
 
     public static EnglishScriptDocument ValidateEnvelope(Guid id, EnglishScriptImport input)
     {
@@ -85,11 +120,7 @@ internal static partial class EnglishScriptValidation
         }
 
         ValidateGlossary(document.Glossary);
-        var model = DurationModelFor(document.Language);
-        var spoken = wordCount * 60_000m / model.WordsPerMinute;
-        return new EnglishScriptDuration(wordCount, pauses,
-            (int)Math.Round(spoken + pauses, MidpointRounding.AwayFromZero), model.WordsPerMinute,
-            model.Baseline, model.TolerancePercent);
+        return Estimate(wordCount, pauses, DurationModelFor(document.Language));
     }
 
     private static IReadOnlyList<EnglishScriptSection> ValidateStructure(EnglishScriptDocument document)

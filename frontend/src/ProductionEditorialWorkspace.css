@@ -31,6 +31,7 @@
 .editorial-glossary { display: grid; gap: 8px; margin: 10px 0 0; }
 .editorial-glossary dt { color: var(--studio-accent); }
 .editorial-glossary p { margin: 3px 0 0; font-size: 13px; }
+.editorial-rhythm { overflow-wrap: anywhere; margin: 8px 0 0; color: var(--studio-muted); font-size: 12px; }
 .editorial-import-preview .editorial-duration { margin-bottom: 12px; }
 .editorial-history button, .editorial-review-actions { margin-top: 10px; }
 .editorial-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }

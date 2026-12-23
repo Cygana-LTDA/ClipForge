@@ -6,7 +6,7 @@ import {
 } from './productionEditorialApi'
 import type {
   EditorialDecision, EditorialRevisionSummary, EditorialStage, PendingEditorialCommand, ResearchDetail,
-  ResearchDocument, ResearchPreview, ResearchRevision, ScriptDetail, ScriptDuration, ScriptPreview, ScriptRevision,
+  ResearchDocument, ResearchPreview, ResearchRevision, ScriptDetail, ScriptDuration, ScriptPreview, ScriptRevision, ScriptVoiceDuration,
 } from './productionEditorialApi'
 import ScriptTextImport from './ScriptTextImport'
 import './ProductionEditorialWorkspace.css'
@@ -28,14 +28,22 @@ function durationText(milliseconds: number) {
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`
 }
 
-function Duration({ duration }: { duration: ScriptDuration }) {
-  return <dl className="editorial-duration">
+/** Where the rhythm came from, in words: the API's `baseline` names the measurement for whoever has to repeat it. */
+function rhythmSource(voice: ScriptVoiceDuration | null | undefined) {
+  if (!voice) return 'Ritmo padrão do idioma. Depois de escolher a voz da narração, a conta usa o ritmo dela.'
+  const speed = voice.speed === 1 ? '' : `, na velocidade ${voice.speed.toLocaleString('pt-BR')}×`
+  return voice.measured ? `Ritmo medido na voz ${voice.voice}${speed}. Fonte da medida: ${voice.duration.baseline}.` : `A voz ${voice.voice} ainda não tem ritmo medido: vale o padrão do idioma${speed}.`
+}
+
+function Duration({ duration: imported, voice }: { duration: ScriptDuration; voice?: ScriptVoiceDuration | null }) {
+  const duration = voice?.duration ?? imported
+  return <><dl className="editorial-duration">
     <div><dt>Duração estimada</dt><dd>{durationText(duration.estimatedMilliseconds)}</dd></div>
     <div><dt>Palavras</dt><dd>{duration.wordCount}</dd></div>
     <div><dt>Pausas</dt><dd>{durationText(duration.pauseMilliseconds)}</dd></div>
-    <div><dt>Ritmo estimado</dt><dd>{duration.wordsPerMinute} palavras/min</dd></div>
+    <div><dt>Ritmo estimado</dt><dd>{duration.wordsPerMinute.toLocaleString('pt-BR')} palavras/min</dd></div>
     {duration.tolerancePercent != null && <div><dt>Tolerância</dt><dd>{duration.tolerancePercent}%</dd></div>}
-  </dl>
+  </dl><p className="editorial-rhythm" title={duration.baseline}>{rhythmSource(voice)}</p></>
 }
 
 function ResearchContent({ document }: { document: ResearchDocument }) {
@@ -111,10 +119,10 @@ function ScriptEvidence({ projectId, revision }: { projectId: string; revision: 
   </details>
 }
 
-function ScriptContent({ projectId, revision }: { projectId: string; revision: ScriptRevision }) {
+function ScriptContent({ projectId, revision, voice }: { projectId: string; revision: ScriptRevision; voice?: ScriptVoiceDuration | null }) {
   return <div className="editorial-document">
     <h4 lang="en">{revision.document.title}</h4>
-    <Duration duration={revision.duration} />
+    <Duration duration={revision.duration} voice={voice} />
     <ol className="editorial-entries">
       {revision.document.sections.map(section => <li key={section.id}>
         <div className="editorial-entry-heading"><strong lang="en">{section.title}</strong><span className="production-status">{sectionKinds[section.kind]}</span></div>
@@ -389,7 +397,7 @@ function StagePanel({ stage, projectId, refreshKey, disabled, onChange }: {
       <div className="editorial-current">
         <RevisionHeading revision={current} />
         {'effectiveApprovedRevisionId' in state && state.approvedRevisionId && !state.effectiveApprovedRevisionId && <p>Existe uma aprovação histórica. A revisão vigente precisa passar pelos gates atuais.</p>}
-        {'duration' in current ? <ScriptContent projectId={projectId} revision={current} /> : <ResearchContent document={current.document} />}
+        {'duration' in current ? <ScriptContent projectId={projectId} revision={current} voice={'effectiveApprovedRevisionId' in state ? state.voiceDuration : undefined} /> : <ResearchContent document={current.document} />}
         {canReview && <div className="production-actions editorial-review-actions">
           <button className="production-button is-primary" type="button" disabled={locked || !canApprove} onClick={() => setConfirmation('approved')}>Aprovar {label}</button>
           <button className="production-button is-danger" type="button" disabled={locked} onClick={() => setConfirmation('rejected')}>Rejeitar {label}</button>

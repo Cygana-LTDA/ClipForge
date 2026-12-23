@@ -80,6 +80,8 @@ internal static class NarrationEndpoints
             .Accepts<CreateNarrationTestRequest>("application/json");
         tests.MapGet("/{testId:guid}", (Guid testId, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetTestAsync(testId, ct)));
+        tests.MapDelete("/{testId:guid}", (Guid testId, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => service.DeleteTestAsync(testId, ct)));
         tests.MapGet("/{testId:guid}/audio", (Guid testId, NarrationService service, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => service.GetTestAudioAsync(testId, null, ct), AudioResult));
         tests.MapGet("/{testId:guid}/segments/{number:int}/audio", (Guid testId, int number, NarrationService service, CancellationToken ct) =>

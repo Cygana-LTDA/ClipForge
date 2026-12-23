@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Narration;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
@@ -149,7 +150,23 @@ public sealed class EnglishScriptService(
             canReview ? new EnglishScriptHumanGate("script_review", current!.Id) : null, current is null ? null : Detail(current),
             revisions.Select(Summary).ToArray(), operations.Select(operation => new EnglishScriptAudit(operation.Action,
                 operation.RevisionId, operation.RequestId, operation.AgentRunId, operation.Skill, operation.SkillVersion,
-                operation.CreatedAt, operation.Confirmed, operation.Reason)).ToArray(), blockers);
+                operation.CreatedAt, operation.Confirmed, operation.Reason)).ToArray(), blockers,
+            current is null ? null : await VoiceDurationAsync(db, id, current, ct));
+    }
+
+    /// <summary>Null while no narration profile was made for the script's language: the stored estimate is the only one.</summary>
+    private static async Task<EnglishScriptVoiceDuration?> VoiceDurationAsync(AppDbContext db, Guid id, EnglishScriptRevision script,
+        CancellationToken ct)
+    {
+        var json = await db.Set<NarrationProfile>().AsNoTracking().Where(row => row.ProductionProjectId == id)
+            .OrderByDescending(row => row.Number).Select(row => row.DocumentJson).FirstOrDefaultAsync(ct);
+        if (json is null)
+            return null;
+        var voice = Deserialize<NarrationVoiceProfileDocument>(json);
+        var language = Document(script).Language;
+        // A profile left from another language of the briefing will not read this script.
+        return voice.Language.StartsWith(language == ProductionLanguages.English ? "en" : "pt", StringComparison.OrdinalIgnoreCase)
+            ? DurationFor(Duration(script), language, voice) : null;
     }
 
     private static async Task<ValidatedImport> ValidateImportAsync(AppDbContext db, Guid id, EnglishScriptImport input,
