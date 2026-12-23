@@ -114,7 +114,6 @@ def test_the_track_catalogue_follows_the_setting_of_the_api(tmp_path, monkeypatc
 def voice_files(tmp_path):
     write(tmp_path / voices.ENGINES, 'public const string A = "voxcpm2:clone-user";\npublic const string B = "qwen:ryan";\n')
     write(tmp_path / voices.SETTINGS, {"Narration": {"DefaultVoices": {"en-us": {"Voice": "am_michael"}, "pt-br": {"Voice": "voxcpm2:clone-user"}}}})
-    write(tmp_path / voices.MODELS, {"models": [{"id": "voxcpm2", "license": "x"}, {"id": "qwen3-tts-1.7b-customvoice", "license": "apache-2.0"}]})
     return tmp_path
 
 
