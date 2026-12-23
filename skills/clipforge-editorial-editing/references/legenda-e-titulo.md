@@ -23,7 +23,7 @@ O trecho vindo de **Original inteiro** entra sem legenda. Para criar, use `word-
 
 Vão em `finish-text`, no mesmo trecho:
 
-- `settings.highlight` com `color` e `scale` (1 a 1,5) acende só a palavra falada. Os dois campos são obrigatórios. Sem `highlight`, a legenda fica parada. As vizinhas não se afastam: uma palavra comprida muito ampliada encosta nelas, então veja um quadro com a palavra mais longa.
+- `settings.highlight` com `color` e `scale` (1 a 1,5) acende só a palavra falada. Os dois campos são obrigatórios. Sem `highlight`, a legenda fica parada. O espaço para a palavra crescer já fica reservado: a linha não treme e nada encosta. Em troca, quanto maior a escala, mais afastadas ficam as palavras, e a linha pode quebrar antes. Veja um quadro com a palavra mais longa.
 - `captionStyle.weight: "heavy"` pede um peso acima do negrito. Só ofereça se `capabilities.finishing.heavyFonts` listar a família. Nenhuma fonte é baixada.
 
 Depois de aplicar, rode **Legibilidade de legendas**: a medida já conta a palavra ampliada. Veja também um quadro em tamanho de celular.

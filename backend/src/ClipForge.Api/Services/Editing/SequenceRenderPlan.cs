@@ -151,7 +151,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         {
             var cues = !sourceVideo && tracks.Where(t => t.Kind is "captions" or "titles").SelectMany(t => t.Items)
                 .Any(i => i.Start < spec.EndFrame && i.End > spec.StartFrame);
-            var captions = cues ? $",setpts=PTS+{spec.StartFrame},subtitles=sequence.ass,setpts=PTS-STARTPTS" : "";
+            var words = cues && Text(spec).Events.Any(item => item.Words is not null) ? $"subtitles={WordsFile}," : "";
+            var captions = cues ? $",setpts=PTS+{spec.StartFrame},{words}subtitles={TextFile},setpts=PTS-STARTPTS" : "";
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";

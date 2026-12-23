@@ -276,7 +276,7 @@ public sealed partial class SequenceReviewRenderer
             wave: false, outputArguments: outputs);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph +
             $";\n[video]select='{Select(frames.Select(frame => frame - spec.StartFrame))}',scale=270:480:flags=area[stills]", ct);
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ass"), plan.Captions(spec), ct);
+        await plan.WriteTextAsync(spec, work, ct);
         await runner.RunAsync("ffmpeg", args, ct, work, TimeSpan.FromMinutes(4));
         if (Directory.EnumerateFiles(work, side + "-*.png").Count() != frames.Length)
             throw new InvalidDataException("A composição não cobriu os quadros de evidência.");

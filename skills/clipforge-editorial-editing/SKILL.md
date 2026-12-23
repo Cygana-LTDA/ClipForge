@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.17.0"
+  version: "1.17.1"
 ---
 
 # Edição editorial no ClipForge

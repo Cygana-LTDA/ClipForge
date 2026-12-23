@@ -26,7 +26,7 @@ public sealed class SequenceWordCaptionAssTests
         // The same words, in the same place, with the same line breaks, whichever is lit.
         var bodies = lines.Select(pair => Regex.Replace(pair[0].Split(",,", 3)[^1], @"\{\\alpha[^}]*\}", "")).ToArray();
         Assert.Single(bodies.Distinct());
-        Assert.Contains("Você avistou", bodies[0]);
+        Assert.Contains("Você avistou", Regex.Replace(bodies[0], @"\{\\fsp[^}]*\}", ""));
         if (!File.Exists(Arial)) return; // Without the font file the colour changes inside the block and there is no second line.
         Assert.All(lines, pair => Assert.Equal(2, pair.Length));
         Assert.Equal(["Você", "avistou", "a", "Terra", "inteira."], lines.Select(pair => pair[1][(pair[1].LastIndexOf('}') + 1)..]));
@@ -38,6 +38,91 @@ public sealed class SequenceWordCaptionAssTests
         Assert.Equal(6, measured.Dialogue(0, 1).TrimEnd('\n').Split('\n').Length);
         Assert.DoesNotContain(@"\alpha&HFF&", measured.Dialogue(0, 1));
         Assert.Equal(6, Regex.Matches(measured.Dialogue(0, 1, masked: true), @"\\alpha&HFF&").Count);
+    }
+
+    [Theory]
+    [InlineData("left", 1.5)]
+    [InlineData("center", 1.15)]
+    [InlineData("right", 1.3)]
+    public void TheSpaceBesideTheLitWordIsNeverNarrowerThanTheFonts(string align, double scale)
+    {
+        if (!File.Exists(Arial)) return;
+        var x = align switch { "left" => 70, "right" => 1010, _ => 540 };
+        var style = new FinishType(Size: 48, Align: align, Tracking: 2, X: x);
+        var events = Text(Document(Words, new SetTextFinish(Segment, new(CaptionStyle: style, Highlight: new("#FFE800", scale))))).Events;
+        var metrics = FontMetrics.Load(Arial)!;
+        double Width(string text) => metrics.Width(text, 48, 2)!.Value;
+        // Where each word rests, from the widened spaces of the block, and where it is while lit, from its own line.
+        var body = Regex.Replace(events[0].Dialogue(0, 9).Split('\n')[0].Split(",,", 3)[^1], @"\{\\(q2|alpha)[^}]*\}", "");
+        var pieces = Regex.Matches(body, @"(?<word>[^\s{}]+)(\{\\fsp(?<gap>[\d.]+)\} \{\\fsp2\})?");
+        var (at, rest) = (0d, new List<(double From, double To)>());
+        foreach (Match piece in pieces)
+        {
+            rest.Add((at, at + Width(piece.Groups["word"].Value)));
+            at = rest[^1].To + (piece.Groups["gap"].Success ? Width(" ") - 2 + double.Parse(piece.Groups["gap"].Value, System.Globalization.CultureInfo.InvariantCulture) : 0);
+        }
+        Assert.Equal(5, rest.Count);
+        var left = x - at * (align switch { "left" => 0, "right" => 1, _ => .5 });
+        for (var index = 0; index < 5; index++)
+        {
+            var lit = events[index].Dialogue(0, 9).Split('\n')[1];
+            var centre = double.Parse(Regex.Match(lit, @"\\pos\(([\d.]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) - left;
+            var half = (rest[index].To - rest[index].From) * scale / 2;
+            Assert.Equal((rest[index].From + rest[index].To) / 2, centre, 3);
+            if (index > 0) Assert.True(centre - half - rest[index - 1].To >= Width(" ") - .01);
+            if (index < 4) Assert.True(rest[index + 1].From - centre - half >= Width(" ") - .01);
+        }
+    }
+
+    [Fact]
+    public void TheBoxIsOneStretchAndIsTheSameWhicheverWordIsLit()
+    {
+        var events = Text(Document(Words, new SetTextFinish(Segment, new(CaptionStyle: new(Size: 64, Box: true), Highlight: new("#FFE800", 1.3))))).Events;
+        var boxes = events.Select(item => item.Dialogue(0, 9).Split('\n')[0]).Distinct().ToArray();
+        // One override at the start of the line and none among the words, so the box has no seams.
+        Assert.Matches(@"\{[^{}]*\\1a&HFF&\}\{\\fsp[\d.]+\}Você avistou a Terra inteira\.$", Assert.Single(boxes));
+        Assert.All(events, item => Assert.Contains(@"\3a&HFF&\4a&HFF&}", item.Dialogue(0, 9).Split('\n')[1]));
+        if (!File.Exists(Arial)) return;
+        // As wide as the letters, which have the room between the words instead of between the letters, plus the room
+        // for the last word, the longest at an end, to grow outwards on either side.
+        var room = FontMetrics.Load(Arial)!.Width("inteira.", 64, 0)!.Value * .3;
+        double Sum(string line) => Regex.Matches(line, @"\{\\fsp([\d.]+)\} ").Sum(match => double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+        var spread = double.Parse(Regex.Match(boxes[0], @"\\fsp([\d.]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(spread > 0);
+        Assert.Equal(Sum(events[0].Dialogue(0, 9).Split('\n')[1]) + room, spread * "Você avistou a Terra inteira.".Length, 3);
+    }
+
+    [Fact]
+    public void ALineThatOnlyFitsAtRestIsDividedAndAWordTooWideGrowsLess()
+    {
+        if (!File.Exists(Arial)) return;
+        var metrics = FontMetrics.Load(Arial)!;
+        // 940 pixels between the margins: the five words fit at rest and not with room to grow.
+        var size = (int)(930 / metrics.Width("Você avistou a Terra inteira.", 1, 0)!.Value);
+        SequenceAssEvent First(double scale, int size) => Text(Document(Words, new SetTextFinish(Segment,
+            new(CaptionStyle: new(Size: size), Highlight: new("#FFE800", scale))))).Events[1];
+        Assert.DoesNotContain("\\N", First(1, size).Dialogue(0, 1));
+        Assert.Contains("\\N", First(1.3, size).Dialogue(0, 1));
+
+        var wide = Text(Document(Words with { MaxWords = 1 }, new PutCaption(Segment, "w0", null, null, "Desproporcionadamente"),
+            new SetTextFinish(Segment, new(CaptionStyle: new(Size: 88), Highlight: new("#FFE800", 1.5))))).Events[0];
+        var grown = double.Parse(Regex.Match(wide.Dialogue(0, 1), @"\\fscx([\d.]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 100;
+        Assert.InRange(grown * metrics.Width("Desproporcionadamente", 88, 0)!.Value, 900, 940.01);
+        Assert.InRange(grown, 1, 1.49);
+    }
+
+    [Fact]
+    public void OnlyTheCaptionsWithALitWordGoToTheFileThatKeepsTheirColour()
+    {
+        var title = new PutTitle(Guid.NewGuid(), "Gancho", 0, 30, new());
+        var lit = Text(Document(Words, new SetTextFinish(Segment, new(Highlight: new("#FFE800", 1.2))), title));
+        Assert.Contains("YCbCr Matrix: None", lit.RenderWords());
+        Assert.DoesNotContain("Gancho", lit.RenderWords());
+        Assert.DoesNotContain("YCbCr", lit.RenderOthers());
+        Assert.Single(Regex.Matches(lit.RenderOthers(), "Dialogue:"));
+        var plain = Text(Document(Words, title));
+        Assert.Null(plain.RenderWords());
+        Assert.Equal(plain.Render(), plain.RenderOthers());
     }
 
     [Fact]

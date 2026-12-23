@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.17.1 (2026-12-23, espaço da palavra acesa).** O destaque com escala reserva o espaço: diz o que muda no afastamento e na quebra da linha.
+
 - **1.17.0 (2026-12-23, legenda por palavra e recorte que segue).** Nova reference de legenda e título; o reenquadramento pode seguir a pessoa e diz onde a perdeu; o que entra na sequência (uma gravação, sem legenda, B-roll mudo, sem música); perfil de volume para clipes.
 
 - **1.16.0 (2026-12-23, o estilo sai da regra).** Abertura, estrutura, ritmo, zoom e enquadramento viram opções escolhidas com o usuário pelo passo comum de `canais/README.md`; o piloto da picape fica como caso, não como calibração.

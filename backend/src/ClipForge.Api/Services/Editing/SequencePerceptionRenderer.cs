@@ -52,7 +52,7 @@ public sealed partial class SequenceReviewRenderer
             var (arguments, graph) = plan.Compile(sourcePath, spec, "", video: true, audio, measure: false, image: false,
                 wave: false, outputArguments: outputs);
             await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph + ";\n" + measurement, ct);
-            await File.WriteAllTextAsync(Path.Combine(work, "sequence.ass"), plan.Captions(spec), ct);
+            await plan.WriteTextAsync(spec, work, ct);
             await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
         }
     }

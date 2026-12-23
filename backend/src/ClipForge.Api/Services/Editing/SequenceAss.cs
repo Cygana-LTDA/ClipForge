@@ -6,7 +6,16 @@ namespace ClipForge.Api.Services.Editing;
 
 internal sealed record SequenceAssDocument(string Header, IReadOnlyList<SequenceAssEvent> Events)
 {
-    internal string Render() => Header + string.Concat(Events.Select(item => item.Dialogue(item.Start, item.End)));
+    internal string Render() => Render(Events);
+
+    /// <summary>The captions with a lit word, for a file of their own. FFmpeg reads a script without a matrix as the old
+    /// BT.601 convention, which shifts every colour drawn over BT.709 video (#FFD400 comes out as 255, 202, 0). Naming no
+    /// matrix keeps the colour that was asked for. The other captions and titles stay as they were delivered.</summary>
+    internal string? RenderWords() => Events.Any(item => item.Words is not null)
+        ? Render(Events.Where(item => item.Words is not null)).Replace("\nWrapStyle: 0\n", "\nWrapStyle: 0\nYCbCr Matrix: None\n", StringComparison.Ordinal) : null;
+
+    internal string RenderOthers() => Render(Events.Where(item => item.Words is null));
+    private string Render(IEnumerable<SequenceAssEvent> events) => Header + string.Concat(events.Select(item => item.Dialogue(item.Start, item.End)));
 }
 
 /// <summary>The same formatted event feeds the media composition and the alpha-mask probes.</summary>
@@ -27,7 +36,7 @@ internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start
         .Select((line, index) => $"{{\\1c{CaptionStyles.ToAssColor(LineColors[index])}&}}{EscapeText(line)}"));
 
     // The block is laid out once and keeps its line breaks and every other word in place: the lit word is hidden in the
-    // block and drawn again, centred on its own spot, so growing it never pushes the neighbours.
+    // block and drawn again, centred on its own spot. The gaps already hold the enlarged word, so nothing has to move.
     private string WordDialogue(SequenceWordLayer layer, long start, long end, bool masked)
     {
         var text = Uppercase ? Item.Text!.ToUpperInvariant() : Item.Text!;
@@ -37,11 +46,21 @@ internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start
         var color = CaptionStyles.ToAssColor(layer.Color);
         var overlays = new StringBuilder();
         var body = new List<string>();
+        var plate = new List<string>();
         var first = 0;
+        // The box also covers the first and last words of a line when they grow outwards.
+        var ends = 0d;
+        foreach (var line in lines)
+        {
+            ends = Math.Max(ends, layer.EndRoom(line, first));
+            first += line.Length;
+        }
+        first = 0;
         for (var index = 0; index < lines.Count; index++)
         {
             var line = lines[index];
             var shown = line.ToArray();
+            var gaps = layer.Gaps(line, first);
             foreach (var word in lit)
             {
                 var from = Math.Max(0, word.FirstPiece - first);
@@ -55,25 +74,48 @@ internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start
                 }
                 if (!layer.Measuring)
                 {
-                    // A box belongs to the block: only the letters leave it.
+                    // With a box, the block's outline is the box and is already hidden: only the letters have to leave.
                     shown[from] = (layer.Box ? @"{\1a&HFF&}" : @"{\alpha&HFF&}") + shown[from];
                     shown[to - 1] += layer.Box ? @"{\1a}" : @"{\alpha}";
                 }
                 var run = string.Join(' ', line[from..to]);
-                var left = Position!.X - layer.Width(string.Join(' ', line)) * (Align switch { "left" => 0, "right" => 1, _ => .5 });
-                var before = from == 0 ? 0 : layer.Width(string.Join(' ', line[..from]) + " ");
-                var scale = Number(layer.Scale * 100);
+                var left = Position!.X - (layer.Width(string.Join(' ', line)) + gaps.Sum()) * (Align switch { "left" => 0, "right" => 1, _ => .5 });
+                var before = from == 0 ? 0 : layer.Width(string.Join(' ', line[..from]) + " ") + gaps[..from].Sum();
+                var scale = Number(layer.ScaleOf(run) * 100);
                 overlays.Append($"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style}{SequenceWordLayer.StyleSuffix},,0,0,0,,")
                     .Append($"{{\\pos({Number(left + before + layer.Width(run) / 2)},{Number(Position.Y - (lines.Count - index - .5) * layer.Size)})")
                     .Append($"\\fscx{scale}\\fscy{scale}\\1c{color}&}}{(masked ? @"{\alpha&HFF&}" : "")}{run}\n");
             }
-            body.Add(string.Join(' ', shown));
+            body.Add(Spaced(shown, gaps, layer.Tracking));
+            var whole = string.Join(' ', line);
+            plate.Add($"{{\\fsp{Number(layer.Tracking + (gaps.Sum() + 2 * ends) / Math.Max(1, whole.Length))}}}{whole}");
             first += line.Length;
         }
         // A hidden peer keeps its place, so its own overrides must not bring any letter back.
-        var content = masked ? @"{\alpha&HFF&}" + string.Join("\\N", lines.Select(line => string.Join(' ', line))) : string.Join("\\N", body);
-        return $"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style},,0,0,0,,{{\\q2\\pos({Number(Position!.X)},{Number(Position.Y)})}}{content}\n{overlays}";
+        var content = masked ? @"{\alpha&HFF&}" + string.Join("\\N", Plain()) : string.Join("\\N", body);
+        string Block(double x) => $"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style},,0,0,0,,{{\\q2\\pos({Number(x)},{Number(Position!.Y)})";
+        var block = Block(Position!.X);
+        // libass draws one box for each stretch with its own overrides, and they overlap in darker stripes. So the box
+        // comes from hidden letters in a single stretch as wide as the line, and the visible letters bring none.
+        return layer.Box
+            ? $"{Block(Position.X + ends * (Align switch { "left" => -1, "right" => 1, _ => 0 }))}{(masked ? @"\alpha&HFF&" : @"\1a&HFF&")}}}{string.Join("\\N", plate)}\n{block}\\3a&HFF&\\4a&HFF&}}{content}\n{overlays}"
+            : $"{block}}}{content}\n{overlays}";
+
+        IEnumerable<string> Plain()
+        {
+            var at = 0;
+            foreach (var line in lines)
+            {
+                yield return Spaced(line, layer.Gaps(line, at), layer.Tracking);
+                at += line.Length;
+            }
+        }
     }
+
+    // The space itself is widened, so the letters keep their font and the line keeps its height.
+    private static string Spaced(string[] pieces, double[] gaps, double tracking) => string.Concat(pieces.Select((piece, index) =>
+        index == pieces.Length - 1 ? piece : gaps[index] < .01 ? piece + " " :
+            $"{piece}{{\\fsp{Number(tracking + gaps[index])}}} {{\\fsp{Number(tracking)}}}"));
 
     private static string Number(double value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
     private static string TextPosition(double x, double y, double opacity) =>
@@ -94,7 +136,18 @@ internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start
 
 internal sealed partial record SequenceRenderPlan
 {
+    internal const string TextFile = "sequence.ass";
+    internal const string WordsFile = "words.ass";
+
     internal string Captions(SequenceReviewSpec spec) => Text(spec).Render();
+
+    /// <summary>The files <see cref="Compile"/> names in the graph for the same window.</summary>
+    internal async Task WriteTextAsync(SequenceReviewSpec spec, string folder, CancellationToken ct)
+    {
+        var text = Text(spec);
+        await File.WriteAllTextAsync(Path.Combine(folder, TextFile), text.RenderOthers(), ct);
+        if (text.RenderWords() is { } words) await File.WriteAllTextAsync(Path.Combine(folder, WordsFile), words, ct);
+    }
 
     /// <param name="spec">The window being rendered.</param>
     /// <param name="measuring">One event for each caption with every word enlarged at once: the largest area the block can
@@ -247,11 +300,49 @@ internal sealed record SequenceWordLayer(IReadOnlyList<WordHighlight> Words, str
 
     internal double Width(string text) => Metrics!.Width(text, Size, Tracking) ?? 0;
 
+    /// <summary>The enlargement of one word: the one asked for, or less when that would not fit the safe width even alone.</summary>
+    internal double ScaleOf(string run) => Math.Max(1, Math.Min(Scale, MaxWidth / Math.Max(1, Width(run))));
+
+    /// <summary>What to add after each piece so that whichever word is lit, the space beside it is never narrower than the
+    /// font's own. Only one word grows at a time, so a gap holds the larger of its two sides, not both.</summary>
+    internal double[] Gaps(string[] line, int first)
+    {
+        var gaps = new double[line.Length];
+        if (!Measurable) return gaps;
+        foreach (var (from, to, growth) in Growth(line, first))
+        {
+            if (from > 0) gaps[from - 1] = Math.Max(gaps[from - 1], growth);
+            if (to < line.Length) gaps[to - 1] = Math.Max(gaps[to - 1], growth);
+        }
+        return gaps;
+    }
+
+    // How far each word of a line goes past its own place, on each side, while it is lit.
+    private IEnumerable<(int From, int To, double Growth)> Growth(string[] line, int first)
+    {
+        foreach (var word in Words)
+        {
+            var from = Math.Max(0, word.FirstPiece - first);
+            var to = Math.Min(line.Length, word.FirstPiece + word.Pieces - first);
+            if (from >= to) continue;
+            var run = string.Join(' ', line[from..to]);
+            yield return (from, to, (ScaleOf(run) - 1) * Width(run) / 2);
+        }
+    }
+
+    /// <summary>How far the first or the last word of a line goes past the line's own end while it is lit.</summary>
+    internal double EndRoom(string[] line, int first) => !Measurable ? 0 : Growth(line, first)
+        .Where(word => word.From == 0 || word.To == line.Length).Select(word => word.Growth).DefaultIfEmpty().Max();
+
+    // The width the line needs whichever word is lit: its ends may grow outwards, and the text stays on its point.
+    private double Reserved(string[] line, int first) => Width(string.Join(' ', line)) + Gaps(line, first).Sum() + 2 * EndRoom(line, first);
+
     /// <summary>Explicit lines stay; a line too wide is divided into the fewest lines, as even as possible.</summary>
     internal List<string[]> Lines(IEnumerable<string[]> lines)
     {
         if (!Measurable) return lines.ToList();
         var result = new List<string[]>();
+        var first = 0;
         foreach (var line in lines)
         {
             var count = line.Length;
@@ -262,13 +353,15 @@ internal sealed record SequenceWordLayer(IReadOnlyList<WordHighlight> Words, str
                 best[from] = (int.MaxValue, 0, from + 1);
                 for (var next = from + 1; next <= count; next++)
                 {
-                    var width = Width(string.Join(' ', line[from..next]));
-                    if (width > MaxWidth && next > from + 1) break;
+                    var width = Reserved(line[from..next], first + from);
+                    // Not a stop: the room kept at the ends depends on which word is there, so a longer line can need less.
+                    if (width > MaxWidth && next > from + 1) continue;
                     var option = (Lines: best[next].Lines + 1, Slack: best[next].Slack + Math.Pow(MaxWidth - width, 2), Next: next);
                     if (option.Lines < best[from].Lines || option.Lines == best[from].Lines && option.Slack < best[from].Slack) best[from] = option;
                 }
             }
             for (var from = 0; from < count; from = best[from].Next) result.Add(line[from..best[from].Next]);
+            first += count;
         }
         return result;
     }
