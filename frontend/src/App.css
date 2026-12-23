@@ -176,6 +176,9 @@ input[type='range'] { padding: 0; accent-color: var(--accent); }
 .exchange-actions { display: flex; gap: 7px; flex: 0 0 auto; }
 .exchange-upload, .performance-upload { position: relative; overflow: hidden; }
 .exchange-upload input, .performance-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.candidate-limits { margin-bottom: 12px; font-size: 13px; }
+.candidate-limits summary { cursor: pointer; }
+.candidate-limits label { display: inline-grid; gap: 4px; margin: 8px 12px 0 0; }
 .import-diagnostics { margin-bottom: 12px; padding: 13px; border: 1px solid #5a3d27; border-radius: 10px; background: #211811; color: #e5c5a9; }
 .import-diagnostics summary { display: flex; align-items: baseline; gap: 9px; cursor: pointer; }
 .import-diagnostics strong { font-size: 11px; }

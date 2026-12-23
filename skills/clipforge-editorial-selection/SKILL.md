@@ -2,7 +2,7 @@
 name: clipforge-editorial-selection
 description: Select editorial clip candidates from a ClipForge analysis package v1 and return only a ClipForge candidate import v2 containing versioned producer provenance and candidateDocument schema v2. Use when a user provides a clipforge.analysis-package export or asks for import-ready candidates; do not use to edit transcripts, invent timestamps, or integrate an LLM provider into ClipForge.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   input_contract: "clipforge.analysis-package/v1"
   output_contract: "clipforge.candidate-import/v2; candidateDocument/v2"
 ---
@@ -16,13 +16,29 @@ Before selecting candidates, read [references/editorial-rubric.md](references/ed
 ## Workflow
 
 1. Accept only an object whose `contract` is `clipforge.analysis-package`, whose `schemaVersion` is `1`, and whose `candidateLimits.candidateSchemaVersion` is `2`. If any differs, stop and request a supported export instead of guessing a migration.
-2. Start from `expectedImportIdentity` and preserve its contract, versions, project, revision, hash, and `producer` object exactly; replace only its empty `candidateDocument.candidates` array. Treat the ordered `words` array and its global `index` values as the only transcript evidence.
-3. Take what a good clip is from the user's request, then from the channel file ([where it lives](../../canais/README.md#a-ficha)): objective, audience, platform, preferred structure and length, what to leave out. When neither says it and you can ask, ask once. Otherwise infer the content type from the transcript and use the neutral objective “select the strongest self-contained excerpts”; do not invent audience or campaign facts. The channel's criterion outranks the rubric's preferences, never the contract, the exported limits, the literal hook, or the evidence.
+2. Start from `expectedImportIdentity` and preserve its contract, versions, project, revision, hash, and `producer` object exactly; replace only its empty `candidateDocument.candidates` array. When it carries `candidateLimits`, keep them: they are the limits chosen for this request, and the import is checked against them. Treat the ordered `words` array and its global `index` values as the only transcript evidence.
+3. Take what a good clip is from the user's request, then from the channel file ([where it lives](../../canais/README.md#a-ficha)): objective, audience, platform, preferred structure and length, what to leave out. When neither says it and you can ask, ask once, in one message; this skill has no style-building step beyond that question. When you cannot ask (the run is unattended or only the JSON may be returned), infer the content type from the transcript, use the neutral objective “select the strongest self-contained excerpts”, keep excerpts of different tones and paces, and do not invent audience or campaign facts. The JSON has no place for that assumption: state it outside the file when you can talk to the user, and otherwise let the `justification` say what each excerpt is good for. The channel's criterion outranks the rubric's preferences, never the contract, the exported limits, the literal hook, or the evidence.
 4. Perform the two-pass workflow. In pass one, cover the complete ordered word range in chronological blocks and extract a deliberately over-complete provisional pool from every block. In pass two, compare the full pool globally, refine boundaries only against official word indexes, remove duplicates, enforce chronological/topic/recipe diversity, rank, and keep no more than `maximumCandidates`.
 5. For every provisional and final candidate, verify editorially that the opening gives a reason to stay, the necessary context is inside the interval, and the excerpt delivers what its opening sets up before the end. Apply these elements according to content type and objective; do not mark every element `present` mechanically.
 6. Set `hook` to consecutive, literal transcript words near the candidate start. Set each evidence item to a literal word interval inside the candidate. Titles and justifications may summarize; they must not introduce unsupported claims.
 7. Prefer complete, distinct excerpts over filling a quota. An empty final `candidates` array is valid. Order the final array from strongest to weakest after the global pass; do not expose provisional candidates or block notes.
 8. Return exactly one JSON object matching the output shape below. Do not add Markdown fences, prose, comments, timestamps, durations, citations, confidence fields, total scores, intermediate-pass data, or unknown properties.
+
+## Limits of a request
+
+`candidateLimits` holds the length, word count, and share of speech an excerpt must meet. They are choices of the request, not a definition of a good clip. The program's own values (15 to 75 s, 8 words, 0.35 of speech) apply when nobody chose others.
+
+If the request asks for something the package does not allow (a 6-second reaction, a two-minute story, a slow passage with long silences), do not return a candidate that breaks the limits: the import refuses it. Ask for a new export with the limits the request needs:
+
+```text
+GET /api/projects/{id}/analysis-package?minimumDurationSeconds=5&maximumDurationSeconds=150&minimumSpokenWordCount=3&minimumSpeechCoverageRatio=0.1
+```
+
+Every parameter is optional; the ones left out keep the program's value. The same choice is under **Limites dos trechos** in the browser. Two limits do not move: 180 seconds, the longest clip ClipForge cuts, and one word, because times come from words.
+
+## Two versions, on purpose
+
+The version of this skill (`metadata.version`) counts every revision of its text. `producer.skillVersion` in the package is the version of the selection procedure the program exports for, and it changes only when the exchange or the procedure does. They may differ. Always copy the one in `expectedImportIdentity`; never replace it with this skill's version. An older package keeps its own number and is still accepted.
 
 ## External research
 

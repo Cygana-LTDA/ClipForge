@@ -143,11 +143,18 @@ app.MapAnimation();
 app.MapDownloadBatchEndpoints();
 
 app.MapGet("/api/projects/{id:guid}/analysis-package", async (
-    Guid id, AnalysisExchangeService exchange, CancellationToken ct) =>
+    Guid id, double? minimumDurationSeconds, double? maximumDurationSeconds, int? minimumSpokenWordCount,
+    double? minimumSpeechCoverageRatio, AnalysisExchangeService exchange, CancellationToken ct) =>
 {
     try
     {
-        var package = await exchange.ExportPackageAsync(id, ct);
+        // Any limit given makes this a package with chosen limits; the ones left out keep the program's values.
+        var known = CandidateLimits.Default;
+        var chosen = minimumDurationSeconds is null && maximumDurationSeconds is null && minimumSpokenWordCount is null
+            && minimumSpeechCoverageRatio is null ? null : new CandidateLimits(
+                minimumDurationSeconds ?? known.MinimumDurationSeconds, maximumDurationSeconds ?? known.MaximumDurationSeconds,
+                minimumSpokenWordCount ?? known.MinimumSpokenWordCount, minimumSpeechCoverageRatio ?? known.MinimumSpeechCoverageRatio);
+        var package = await exchange.ExportPackageAsync(id, chosen, ct);
         return Results.File(package.Content, "application/json; charset=utf-8", package.FileName);
     }
     catch (KeyNotFoundException) { return Results.NotFound(); }

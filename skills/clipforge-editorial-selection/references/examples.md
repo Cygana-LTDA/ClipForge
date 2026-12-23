@@ -2,6 +2,8 @@
 
 The complete positive fixtures are in [fixtures/informative.expected-candidate-import.json](fixtures/informative.expected-candidate-import.json) and [fixtures/storytelling.expected-candidate-import.json](fixtures/storytelling.expected-candidate-import.json). They are paired with analysis packages in the same directory and are validated by the ClipForge test suite.
 
+[fixtures/open-kiln.analysis-package.json](fixtures/open-kiln.analysis-package.json) is a longer synthetic package for practice. It has no expected answer on purpose: different requests should lead to different excerpts.
+
 ## Positive patterns
 
 ### Informative, objective: teach a decision process

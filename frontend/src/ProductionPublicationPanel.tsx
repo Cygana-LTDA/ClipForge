@@ -256,7 +256,7 @@ export default function ProductionPublicationPanel({ projectId, disabled = false
         <span className="production-status" data-status={revision.review?.decision ?? 'pending_review'}>{revision.review ? reviewLabel[revision.review.decision] : 'Aguardando checklist'}</span>
       </div>
       <p lang={language}><strong>{revision.document.titles[revision.document.selectedTitle]}</strong></p>
-      <p lang={language}>{revision.document.descriptions[revision.document.selectedDescription]}</p>
+      <p lang={language} style={{ whiteSpace: 'pre-line' }}>{revision.document.descriptions[revision.document.selectedDescription]}</p>
       <p lang={language}>{revision.document.keywords.join(', ')}</p>
       {revision.document.disclosure && <p lang={language}>{revision.document.disclosure}</p>}
       {!!revision.document.chapters?.length && <><p>Capítulos{state?.chapters.length ? '' : ' · os tempos aparecem com o vídeo aprovado'}</p>

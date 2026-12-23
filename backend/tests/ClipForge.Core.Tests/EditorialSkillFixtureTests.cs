@@ -69,6 +69,25 @@ public sealed class EditorialSkillFixtureTests
     }
 
     [Fact]
+    public void Long_practice_package_has_a_usable_transcript_and_no_answer_beside_it()
+    {
+        using var document = ReadJson("open-kiln.analysis-package.json");
+        var transcript = document.RootElement.GetProperty("transcriptRevision");
+        var words = document.RootElement.GetProperty("words").EnumerateArray().ToArray();
+        Assert.Equal(transcript.GetProperty("wordCount").GetInt32(), words.Length);
+        var end = 0d;
+        for (var index = 0; index < words.Length; index++)
+        {
+            Assert.Equal(index, words[index].GetProperty("index").GetInt32());
+            Assert.True(words[index].GetProperty("startSeconds").GetDouble() >= end);
+            end = words[index].GetProperty("endSeconds").GetDouble();
+        }
+        Assert.InRange(end, 240, transcript.GetProperty("durationSeconds").GetDouble());
+        // Whoever practises on it must choose alone: an expected import here would give the answer away.
+        Assert.False(File.Exists(Fixture("open-kiln.expected-candidate-import.json")));
+    }
+
+    [Fact]
     public void Editorial_catalog_covers_required_positive_and_negative_decisions()
     {
         using var catalogDocument = ReadJson("editorial-cases.json");

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -37,8 +38,15 @@ public sealed class AnalysisExchangeService(
     };
     private static readonly CandidateValidationOptions ValidationOptions = new();
 
-    public async Task<AnalysisPackageFile> ExportPackageAsync(Guid projectId, CancellationToken ct)
+    public Task<AnalysisPackageFile> ExportPackageAsync(Guid projectId, CancellationToken ct) =>
+        ExportPackageAsync(projectId, null, ct);
+
+    /// <param name="chosen">Limits of this request; null keeps the program's own and the package without the extra field.</param>
+    public async Task<AnalysisPackageFile> ExportPackageAsync(Guid projectId, CandidateLimits? chosen, CancellationToken ct)
     {
+        if (chosen?.Problem() is { } problem)
+            throw new InvalidOperationException(problem);
+        var limits = chosen ?? CandidateLimits.Default;
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(item => item.Id == projectId, ct)
             ?? throw new KeyNotFoundException("Projeto não encontrado.");
@@ -75,10 +83,10 @@ public sealed class AnalysisExchangeService(
             },
             candidateLimits = new
             {
-                minimumDurationSeconds = ValidationOptions.MinimumDurationSeconds,
-                maximumDurationSeconds = ValidationOptions.MaximumDurationSeconds,
-                minimumSpokenWordCount = ValidationOptions.MinimumSpokenWordCount,
-                minimumSpeechCoverageRatio = ValidationOptions.MinimumSpeechCoverageRatio,
+                minimumDurationSeconds = limits.MinimumDurationSeconds,
+                maximumDurationSeconds = limits.MaximumDurationSeconds,
+                minimumSpokenWordCount = limits.MinimumSpokenWordCount,
+                minimumSpeechCoverageRatio = limits.MinimumSpeechCoverageRatio,
                 maximumCandidates = ValidationOptions.MaximumCandidates,
                 candidateSchemaVersion = CandidateJsonContract.SchemaVersion
             },
@@ -120,7 +128,13 @@ public sealed class AnalysisExchangeService(
         var safeName = string.Concat(project.Name.Select(character =>
             Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim();
         if (string.IsNullOrWhiteSpace(safeName)) safeName = "projeto";
-        return new($"{safeName}-clipforge-analysis-v1.json", JsonSerializer.SerializeToUtf8Bytes(package, JsonOptions));
+        var fileName = $"{safeName}-clipforge-analysis-v1.json";
+        if (chosen is null)
+            return new(fileName, JsonSerializer.SerializeToUtf8Bytes(package, JsonOptions));
+        // The import is checked against the limits it brings back, so a package with chosen limits names them there too.
+        var json = JsonSerializer.SerializeToNode(package, JsonOptions)!;
+        json["expectedImportIdentity"]!["candidateLimits"] = JsonSerializer.SerializeToNode(chosen, JsonOptions);
+        return new(fileName, JsonSerializer.SerializeToUtf8Bytes(json, JsonOptions));
     }
 
     public async Task<CandidateImportResult> ImportCandidatesAsync(
@@ -169,8 +183,9 @@ public sealed class AnalysisExchangeService(
             snapshot.Words[^1].EndSeconds,
             0,
             snapshot.Words);
+        var options = reference.Limits?.Apply(ValidationOptions) ?? ValidationOptions;
         var validation = candidateValidator.ParseAndValidate(
-            reference.CandidateDocumentJson, snapshot, fullTranscript, ValidationOptions);
+            reference.CandidateDocumentJson, snapshot, fullTranscript, options);
         if (!validation.IsValid && !validation.HasUsableCandidateSubset)
             throw Rejected("Nenhum lote seguro pôde ser importado.", PrefixCandidateDocument(validation.Errors));
 
@@ -183,7 +198,8 @@ public sealed class AnalysisExchangeService(
             routeProjectId.ToString("N"),
             revision!.Id.ToString("N"),
             snapshot.ContentHash,
-            Hash(reference.CandidateDocumentJson)));
+            // Only imports with chosen limits add them: the fingerprint of every earlier import stays the same.
+            Hash(reference.CandidateDocumentJson) + (reference.Limits is null ? "" : "|" + JsonSerializer.Serialize(reference.Limits))));
         var existing = await db.AnalysisRuns.AsSplitQuery()
             .Include(item => item.Chunks)
             .Include(item => item.Candidates)
@@ -216,14 +232,14 @@ public sealed class AnalysisExchangeService(
                 importContract = AnalysisExchangeContract.CandidateImportContract,
                 importSchemaVersion = reference.ImportSchemaVersion,
                 producer = reference.Producer,
-                validation = ValidationOptions
+                validation = options
             }, JsonOptions),
             ConfigurationFingerprint = Hash(string.Join('|',
                 AnalysisExchangeContract.CandidateImportContract,
                 reference.ImportSchemaVersion,
                 reference.Producer?.SkillVersion ?? "unreported",
                 reference.Producer?.RubricVersion ?? "unreported",
-                CandidateJsonContract.SchemaVersion)),
+                CandidateJsonContract.SchemaVersion) + (reference.Limits is null ? "" : "|" + JsonSerializer.Serialize(reference.Limits))),
             AnalysisFingerprint = fingerprint,
             ErrorMessage = validation.Errors.Count == 0 ? null : $"{validation.Errors.Count} erro(s) de candidato foram rejeitados.",
             CreatedAt = now,
@@ -250,7 +266,7 @@ public sealed class AnalysisExchangeService(
         run.Chunks.Add(checkpoint);
 
         foreach (var candidate in validation.Candidates)
-            run.Candidates.Add(Materialize(run, snapshot, candidate));
+            run.Candidates.Add(Materialize(run, snapshot, candidate, options));
         ApplyDeduplication(run, snapshot);
         run.StageTimingsJson = PipelineTimings.Record(run.StageTimingsJson, "selection_import", importTimer.Elapsed,
             $"accepted={run.Candidates.Count};rejected={validation.Errors.Count}");
@@ -276,12 +292,13 @@ public sealed class AnalysisExchangeService(
     private ClipCandidate Materialize(
         AnalysisRun run,
         TranscriptSnapshot snapshot,
-        ValidatedCandidate candidate)
+        ValidatedCandidate candidate,
+        CandidateValidationOptions options)
     {
         var refined = boundaryRefiner.Refine(snapshot, candidate.WordRange);
         var refinedTime = WordTimestampMapper.Map(snapshot, refined);
-        if (refinedTime.DurationSeconds < ValidationOptions.MinimumDurationSeconds ||
-            refinedTime.DurationSeconds > ValidationOptions.MaximumDurationSeconds)
+        if (refinedTime.DurationSeconds < options.MinimumDurationSeconds ||
+            refinedTime.DurationSeconds > options.MaximumDurationSeconds)
         {
             refined = candidate.WordRange;
             refinedTime = candidate.TimeRange;

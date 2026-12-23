@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Excerpt limits are chosen per request: the export takes them, and the import returns them in the optional `candidateLimits`. Packages without a choice stay as they were.
+- Explains why the skill version and the package's `producer.skillVersion` may differ; packages now carry 1.4.0.
+- Says what to do when the criterion is unknown and nobody can be asked.
+- Adds a synthetic seven-minute package for practice, without an expected answer.
+
 ## 1.3.0
 
 - What a good clip is comes from the request or the channel file; the rubric is the neutral starting point. Contract, limits, literal hook and evidence do not change. `producer` is copied from the package, which still carries 1.2.0.

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -209,6 +210,35 @@ public sealed class AnalysisExchangeServiceTests : IAsyncLifetime
         await using var db = await _factory.CreateDbContextAsync();
         Assert.Single(await db.AnalysisRuns.ToListAsync());
         Assert.Equal(2, await db.ClipCandidates.CountAsync());
+    }
+
+    [Fact]
+    public async Task Limits_chosen_for_a_request_travel_with_the_package_and_rule_its_import()
+    {
+        // Ten words, 6.8 s: too short for the program's own limits.
+        var document = CandidateDocument(Candidate(0, 9));
+        var plain = Envelope(_project.Id, _revision.Id, _revision.ContentHash, document);
+        await Assert.ThrowsAsync<CandidateImportRejectedException>(() => _service.ImportCandidatesAsync(_project.Id, plain, default));
+
+        var limits = new CandidateLimits(5, 12, 3, 0.1);
+        var file = await _service.ExportPackageAsync(_project.Id, limits, default);
+        var package = JsonNode.Parse(file.Content)!;
+        Assert.Equal(5, (double)package["candidateLimits"]!["minimumDurationSeconds"]!);
+        var import = package["expectedImportIdentity"]!.DeepClone();
+        import["candidateDocument"] = JsonSerializer.SerializeToNode(document);
+        var result = await _service.ImportCandidatesAsync(_project.Id, import.ToJsonString(), default);
+        Assert.Single(result.Run.Candidates);
+        Assert.True((await _service.ImportCandidatesAsync(_project.Id, import.ToJsonString(), default)).AlreadyImported);
+
+        var untouched = JsonNode.Parse((await _service.ExportPackageAsync(_project.Id, default)).Content)!;
+        Assert.Null(untouched["expectedImportIdentity"]!["candidateLimits"]);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.ExportPackageAsync(_project.Id, limits with { MaximumDurationSeconds = 600 }, default));
+        Assert.Contains("3 minutos", refused.Message);
+        import["candidateLimits"]!["maximumDurationSeconds"] = 600;
+        var rejected = await Assert.ThrowsAsync<CandidateImportRejectedException>(() =>
+            _service.ImportCandidatesAsync(_project.Id, import.ToJsonString(), default));
+        Assert.Contains(rejected.Errors, error => error.Code == "invalid_candidate_limits");
     }
 
     private string Envelope(Guid projectId, Guid revisionId, string hash, object candidateDocument) =>

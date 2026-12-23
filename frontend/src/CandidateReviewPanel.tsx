@@ -21,6 +21,12 @@ type RankingComponent = { name: string; score: number; effectiveWeight: number; 
 type RankingExplanation = { components?: RankingComponent[]; rejectionReasons?: string[]; notes?: string[] }
 type Evidence = { text?: string; wordRange?: { startWordIndex: number; endWordIndex: number } }
 type ValidationError = { code: string; path: string; message: string }
+const limitFields = [
+  { name: 'minimumDurationSeconds', label: 'Duração mínima (s)', initial: '15', min: 1, max: 180, step: 1 },
+  { name: 'maximumDurationSeconds', label: 'Duração máxima (s)', initial: '75', min: 1, max: 180, step: 1 },
+  { name: 'minimumSpokenWordCount', label: 'Mínimo de palavras', initial: '8', min: 1, max: undefined, step: 1 },
+  { name: 'minimumSpeechCoverageRatio', label: 'Parte do trecho com fala (0 a 1)', initial: '0,35', min: 0, max: 1, step: 0.05 },
+]
 type ImportResponse = { analysis: AnalysisRun; errors: ValidationError[]; alreadyImported: boolean }
 type QualityEvaluationInput = {
   schemaVersion: 1; cohort: string; evaluator: string; completenessScore: number; hookStrengthScore: number
@@ -145,6 +151,7 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const [limits, setLimits] = useState<Record<string, string>>({})
   const [importNotice, setImportNotice] = useState('')
   const [importErrors, setImportErrors] = useState<ValidationError[]>([])
 
@@ -210,11 +217,19 @@ export default function CandidateReviewPanel({ projectId, onPreview, onPromoted 
     finally { setWorking(false) }
   }
 
+  const chosenLimits = Object.entries(limits).filter(([, value]) => value.trim())
+  const packageUrl = `${API}/projects/${projectId}/analysis-package${chosenLimits.length ? `?${new URLSearchParams(chosenLimits)}` : ''}`
   const activeRun = runs.find(run => run.id === activeRunId)
   const displayedImportErrors = importErrors.length ? importErrors : activeRun?.validationErrors || []
   return <section className="candidate-section">
-    <div className="candidate-section-heading"><div><span className="section-kicker">INTERCÂMBIO COM GPT</span><h2>Pacotes e candidatos</h2><p>Baixe a transcrição indexada, use-a com a Skill editorial e importe o JSON resultante. Os tempos serão sempre recalculados localmente.</p></div><div className="exchange-actions"><a className="secondary" href={`${API}/projects/${projectId}/analysis-package`} download>↓ Baixar pacote</a><label className="primary exchange-upload">↑ Importar candidatos<input type="file" accept="application/json,.json" disabled={working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importCandidates(file) }}/></label></div></div>
+    <div className="candidate-section-heading"><div><span className="section-kicker">INTERCÂMBIO COM GPT</span><h2>Pacotes e candidatos</h2><p>Baixe a transcrição indexada, use-a com a Skill editorial e importe o JSON resultante. Os tempos serão sempre recalculados localmente.</p></div><div className="exchange-actions"><a className="secondary" href={packageUrl} download>↓ Baixar pacote</a><label className="primary exchange-upload">↑ Importar candidatos<input type="file" accept="application/json,.json" disabled={working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importCandidates(file) }}/></label></div></div>
     {error && <div className="notice error">{error}<button onClick={() => setError('')}>×</button></div>}
+    <details className="candidate-limits"><summary><strong>Limites dos trechos</strong> · <span>{chosenLimits.length ? 'escolhidos para este pacote' : 'os do programa'}</span></summary>
+      <p>Valem para o próximo pacote baixado. Campo vazio fica com o valor do programa.</p>
+      {limitFields.map(field => <label key={field.name}>{field.label}
+        <input type="number" min={field.min} max={field.max} step={field.step} placeholder={field.initial} value={limits[field.name] ?? ''}
+          onChange={event => { const value = event.target.value; setLimits(current => ({ ...current, [field.name]: value })) }}/></label>)}
+    </details>
     {importNotice && <div className="notice">{importNotice}<button onClick={() => setImportNotice('')}>×</button></div>}
     {!!displayedImportErrors.length && <details className="import-diagnostics" open={importErrors.length > 0}><summary><strong>Diagnóstico da importação</strong><span>{displayedImportErrors.length} erro(s) rejeitado(s), sem correção automática.</span></summary><ul>{displayedImportErrors.map((item, index) => <li key={`${item.path}-${item.code}-${index}`}><code>{item.path}</code><span>{item.message}</span><small>{item.code}</small></li>)}</ul></details>}
     <>

@@ -684,8 +684,8 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
     <section class="doc-section" id="contratos" data-title="Contratos JSON schema candidate import performance edit document exemplos animação animation manifesto renderer runtime erros determinismo intercâmbio pacote importação guia marca cenário 3d scene3d blender sala catálogo assets">
       <h2>Contratos versionados</h2>
       <div class="table-wrap"><table><thead><tr><th>Contrato</th><th>Versão</th><th>Uso</th><th>Compatibilidade</th></tr></thead><tbody>
-        <tr><td><code>clipforge.analysis-package</code></td><td>1</td><td>Exporta contexto e palavras da revisão atual.</td><td>Atual.</td></tr>
-        <tr><td><code>clipforge.candidate-import</code></td><td>2</td><td>Importa proveniência e <code>candidateDocument</code>.</td><td>v1 aceita para histórico.</td></tr>
+        <tr><td><code>clipforge.analysis-package</code></td><td>1</td><td>Exporta contexto e palavras da revisão atual. A exportação aceita limites de trecho por pedido (<code>minimumDurationSeconds</code>, <code>maximumDurationSeconds</code>, <code>minimumSpokenWordCount</code>, <code>minimumSpeechCoverageRatio</code>).</td><td>Atual. Sem escolha, o pacote traz de 15 a 75 s, 8 palavras e 0,35 de fala.</td></tr>
+        <tr><td><code>clipforge.candidate-import</code></td><td>2</td><td>Importa proveniência, <code>candidateDocument</code> e, quando o pacote teve limites escolhidos, <code>candidateLimits</code>.</td><td>v1 aceita para histórico. Sem <code>candidateLimits</code>, valem os limites do programa.</td></tr>
         <tr><td><code>candidateDocument</code></td><td>2</td><td>Intervalos, evidências e avaliação editorial.</td><td>Schema fechado.</td></tr>
         <tr><td><code>clipforge.edit-document</code></td><td>1</td><td>Fonte única de preview e render editado. <code>appearance</code> é opcional (<a href="#aparencia-corte">regra</a>).</td><td>Clips legados continuam válidos. Sem <code>appearance</code>, o visual é o clássico e o campo não é gravado.</td></tr>
         <tr><td><code>clipforge.sequence-document</code></td><td>5, com leitura e restauração v1–v4</td><td>Projeção imutável. A v3 acrescenta <code>videoFinish</code>, <code>audioFinish</code>, <code>textFinish</code> e <code>mix</code>. Um cue pode guardar <code>position</code>. Legendas históricas sem o campo herdam a posição do estilo. Cada grupo de trecho guarda <code>settings</code> e o <code>offset</code> aplicado por aparos. <code>videoFinish.settings.framing</code> é opcional e só é gravado quando existe (<a href="#enquadramento-fonte">regra</a>), assim como <code>assembly.titles</code> (<a href="#titulo-tempo-proprio">Título com tempo próprio</a>). A v4 fixa mídia e créditos de B-roll acima do vídeo-base. A v5 acrescenta a faixa <code>graphics:overlay</code> e <code>graphics.items</code>: trechos de revisões do motor de animação com o overlay RGBA fixado por job e SHA-256 (<a href="#animacao-overlay">Modo overlay</a>).</td><td>A criação a partir de fontes grava v1, a montagem sem acabamento pode gravar v2 e o acabamento grava v3. A v4 preserva o relógio da projeção indicado em <code>broll.baseVersion</code>. A v5 só é gravada com pelo menos um gráfico: <code>graphics.baseVersion</code> (1–4) guarda a versão subjacente, e retirar o último gráfico regrava os bytes dessa versão. Documentos sem gráfico nunca viram v5.</td></tr>
@@ -762,7 +762,7 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
   "transcriptContentHash": "sha256-em-hexadecimal",
   "producer": {
     "skillName": "clipforge-editorial-selection",
-    "skillVersion": "1.2.0",
+    "skillVersion": "1.4.0",
     "rubricVersion": "1.0.0"
   },
   "candidateDocument": {
@@ -771,6 +771,7 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
   }
 }</code></pre></div>
       <p>Erros de envelope, identidade ou raiz impedem qualquer escrita. Erros restritos a um candidato podem preservar irmãos totalmente válidos; o inválido nunca é corrigido silenciosamente. O fingerprint torna a reimportação idempotente.</p>
+      <p><code>candidateLimits</code> é opcional na v2 e repete os quatro limites escolhidos na exportação; a importação confere os candidatos contra eles. A duração máxima vai até 180 s, o maior corte do programa, e o trecho precisa de pelo menos uma palavra. <code>producer.skillVersion</code> é a versão do procedimento de seleção para o qual o programa exporta, e pode ser menor que a <code>metadata.version</code> da Skill.</p>
 
       <h3>Métricas de desempenho</h3>
       <p>O contrato aceita de 1 a 500 observações de clips existentes: views, impressões, cliques, likes, comentários, compartilhamentos, tempo assistido e, opcionalmente, gasto e moeda. Valores negativos, clips inexistentes ou campos desconhecidos rejeitam o lote inteiro. <a href="../backend/tests/ClipForge.Core.Tests/PerformanceImportContractTests.cs">Exemplos do contrato nos testes</a></p>
