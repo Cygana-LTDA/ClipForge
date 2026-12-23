@@ -25,6 +25,8 @@ export interface PropContext {
   documentVersion: number | null;
   /** Color tokens of the document's brand; null when the brand is unknown (token check suppressed). */
   brandColors: ReadonlySet<string> | null;
+  /** Surfaces of the document's brand; null when the brand is unknown or its manifest does not list them (not checked). */
+  brandSurfaces: readonly string[] | null;
   /** Project assets by lowercase id -> kind; null means "no asset can be referenced" (manifest defaults). */
   assets: ReadonlyMap<string, string> | null;
   /**
@@ -210,6 +212,12 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
       if (!schema.values.includes(node.value)) {
         issues.error('props.enum.invalid', path, `"${node.value}" não está entre os valores aceitos.`, {
           expected: schema.values,
+          actual: node.value,
+        });
+      } else if (schema.brandSurface && ctx.brandSurfaces && !ctx.brandSurfaces.includes(node.value)) {
+        // `values` lists the surfaces of every kit: without this, the one of another brand only fails in the render.
+        issues.error('props.enum.invalid', path, `A marca do documento não tem a superfície "${node.value}".`, {
+          expected: ctx.brandSurfaces,
           actual: node.value,
         });
       }

@@ -24,7 +24,7 @@ export const brandGroundEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {
-    surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], label: 'Superfície', description: 'Fundo do kit em que a cena inteira é desenhada: texto, cards, linhas e logotipo das outras camadas seguem as cores dela. `dark` existe em toda marca; falha se o kit não tiver a pedida.' },
+    surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], brandSurface: true, label: 'Superfície', description: 'Fundo do kit em que a cena inteira é desenhada: texto, cards, linhas e logotipo das outras camadas seguem as cores dela. `dark` existe em toda marca; a que o kit não tem é recusada.' },
     pattern: { type: 'enum', required: false, default: 'brand', values: [...GROUND_PATTERNS], label: 'Textura' },
     glowCorner: { type: 'enum', required: false, default: 'brand', values: [...GROUND_CORNERS], label: 'Canto do brilho', description: 'Ponha o brilho longe do texto.' },
     glowRadius: { type: 'integer', required: false, min: 200, max: 1400, label: 'Raio do brilho (px)', description: 'Sem valor, o da marca.' },

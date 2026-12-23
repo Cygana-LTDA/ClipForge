@@ -45,7 +45,7 @@ public static class AnimationManifestParser
     private sealed class ManifestReader(AnimationIssueSink sink)
     {
         private static readonly string[] RootFields = ["contract", "version", "package", "runtime", "brands", "templates", "elements"];
-        private static readonly string[] BrandFields = ["id", "name", "colors", "fonts"];
+        private static readonly string[] BrandFields = ["id", "name", "colors", "fonts", "surfaces"];
         private static readonly string[] FontFields = ["token", "family", "file", "sha256", "weight", "style"];
         private static readonly string[] EntryFields = ["id", "version", "name", "description", "category", "durationRule", "constraints", "props"];
         private static readonly string[] CommonPropFields = ["type", "required", "default", "label", "description"];
@@ -194,9 +194,31 @@ public static class AnimationManifestParser
 
             var colors = ReadColors(brand, path);
             var fonts = ReadFonts(brand, path);
+            var surfaces = ReadSurfaces(brand, path);
             return sink.ErrorCount == errors && id is not null && name is not null && colors is not null && fonts is not null
-                ? new(id, name, colors, fonts)
+                ? new(id, name, colors, fonts, surfaces)
                 : null;
+        }
+
+        private List<string>? ReadSurfaces(JsonElement brand, string path)
+        {
+            if (!brand.TryGetProperty("surfaces", out var surfaces))
+            {
+                return null;
+            }
+
+            var names = surfaces.ValueKind == JsonValueKind.Array
+                ? surfaces.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.String ? item.GetString()! : "").ToList()
+                : [];
+            if (names.Count is < 1 or > 64 || names.Any(name => name.Length > AnimationFormats.SlugMaxLength || !AnimationFormats.IsSlug(name)) ||
+                names.Distinct(StringComparer.Ordinal).Count() != names.Count)
+            {
+                sink.Error(AnimationIssueCodes.ManifestBrandInvalid, AnimationJsonPointer.Append(path, "surfaces"),
+                    "surfaces precisa ter de 1 a 64 nomes únicos (slug).");
+                return null;
+            }
+
+            return names;
         }
 
         private Dictionary<string, string>? ReadColors(JsonElement brand, string path)
@@ -766,7 +788,7 @@ public static class AnimationManifestParser
                 AnimationPropSchema.Text => ["maxChars", "maxLines", "minChars"],
                 AnimationPropSchema.RichText => ["maxChars", "maxLines", "minChars", "maxKeywords"],
                 AnimationPropSchema.Number or AnimationPropSchema.Integer => ["min", "max"],
-                AnimationPropSchema.Enum => ["values"],
+                AnimationPropSchema.Enum => ["values", "brandSurface"],
                 AnimationPropSchema.Asset => ["kinds"],
                 AnimationPropSchema.List => ["of", "min", "max"],
                 AnimationPropSchema.Object => ["fields"],
@@ -810,6 +832,7 @@ public static class AnimationManifestParser
             IReadOnlyList<string>? values = null, kinds = null;
             AnimationPropSchema? of = null;
             IReadOnlyDictionary<string, AnimationPropSchema>? fields = null;
+            var brandSurface = false;
 
             switch (type)
             {
@@ -841,6 +864,15 @@ public static class AnimationManifestParser
                     break;
                 case AnimationPropSchema.Enum:
                     values = ConstraintStrings(element, path, "values", 1, 64);
+                    if (element.TryGetProperty("brandSurface", out var brandSurfaceElement))
+                    {
+                        brandSurface = brandSurfaceElement.ValueKind == JsonValueKind.True;
+                        if (brandSurfaceElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        {
+                            SchemaError(path + "/brandSurface", "brandSurface precisa ser true ou false.");
+                        }
+                    }
+
                     break;
                 case AnimationPropSchema.Asset:
                     kinds = ConstraintStrings(element, path, "kinds", 1, AnimationPropSchema.AssetKinds.Count);
@@ -895,7 +927,7 @@ public static class AnimationManifestParser
             }
 
             var schema = new AnimationPropSchema(type, required, null, label, description, maxChars, maxLines, minChars,
-                maxKeywords, min, max, values, kinds, of, fields);
+                maxKeywords, min, max, values, kinds, of, fields, brandSurface);
 
             if (isListItem || !element.TryGetProperty("default", out var defaultElement))
             {

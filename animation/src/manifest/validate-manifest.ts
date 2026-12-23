@@ -43,7 +43,7 @@ const TYPE_KEYS: Record<string, string[]> = {
   number: ['min', 'max'],
   integer: ['min', 'max'],
   boolean: [],
-  enum: ['values'],
+  enum: ['values', 'brandSurface'],
   color: [],
   asset: ['kinds'],
   dataRef: [],
@@ -116,7 +116,7 @@ function validateBrands(root: JsonObjectNode, read: Reader, issues: IssueList): 
     const path = `/brands/${i}`;
     const brand = read.object(item, path);
     if (!brand) return;
-    read.closed(brand, path, ['id', 'name', 'colors', 'fonts']);
+    read.closed(brand, path, ['id', 'name', 'colors', 'fonts', 'surfaces']);
     const id = read.string(brand, 'id', path, { required: true, minLength: 1, maxLength: 64, format: (v) => SLUG_PATTERN.test(v), formatName: 'slug' });
     if (id !== undefined) {
       if (ids.has(id)) issues.error('schema.duplicate', `${path}/id`, `A marca "${id}" se repete.`);
@@ -137,6 +137,14 @@ function validateBrands(root: JsonObjectNode, read: Reader, issues: IssueList): 
       const missing = BASE_COLOR_TOKENS.filter((t) => !colors.map.has(t));
       if (missing.length > 0) {
         issues.error('manifest.brand_invalid', `${path}/colors`, `Faltam tokens de cor base: ${missing.join(', ')}.`, { expected: BASE_COLOR_TOKENS });
+      }
+    }
+
+    const surfaces = brand.map.get('surfaces');
+    if (surfaces !== undefined) {
+      const names = surfaces.kind === 'array' ? surfaces.items.map((v) => (v.kind === 'string' && v.value.length <= 64 && SLUG_PATTERN.test(v.value) ? v.value : null)) : [];
+      if (names.length < 1 || names.length > 64 || names.includes(null) || new Set(names).size !== names.length) {
+        issues.error('manifest.brand_invalid', `${path}/surfaces`, 'surfaces precisa ter de 1 a 64 nomes únicos (slug).');
       }
     }
 
@@ -411,6 +419,8 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
       ) {
         invalid(`${path}/values`, 'values precisa ter de 1 a 64 strings únicas.');
       }
+      const brandSurface = node.map.get('brandSurface');
+      if (brandSurface !== undefined && brandSurface.kind !== 'boolean') invalid(`${path}/brandSurface`, 'brandSurface precisa ser booleano.');
       break;
     }
     case 'asset': {
@@ -464,7 +474,7 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
     defaultNode,
     toPlain(node) as ItemSchema,
     defaultPath,
-    { documentVersion: null, brandColors: null, assets: null, dataIds: null, siblingLayerIds: null, colorMode: 'manifest-default' },
+    { documentVersion: null, brandColors: null, brandSurfaces: null, assets: null, dataIds: null, siblingLayerIds: null, colorMode: 'manifest-default' },
     scratch,
   );
   if (defaultNode.kind === 'null' || scratch.errorCount > 0) {

@@ -5,7 +5,7 @@ import { box, join, type Light } from '../perspective/body.ts';
 import { line, rect, times, type Mark } from '../perspective/marks.ts';
 import { inShot, roomPlaces, wallPlane, type Furnished, type RoomLook, type RoomSize } from '../perspective/room.ts';
 import { mix } from '../perspective/solid.ts';
-import { band, doneAt, LENS, nameOf, on, tiles, type Room, type Shots } from './visit.ts';
+import { band, doneAt, LENS, nameOf, on, plain, tiles, type Room, type Shots } from './visit.ts';
 
 const ROOM: RoomSize = { left: -1250, right: 1250, back: -660, front: 1400, floor: -620, ceiling: 900 };
 const LIGHT: Light = [0.2, -0.34, -1];
@@ -93,4 +93,27 @@ export const serverRoom: Room = {
   shadow: '#262626',
   label: { w: RACK.tag.w - 16, size: 42 },
   at,
+};
+
+/** Version 2: the camera goes to the right, so the label is off the edge of the screen. */
+const SHOTS_V2: Shots = {
+  ...SHOTS,
+  half: [
+    { ...SHOTS.half[0], target: { x: 92, y: -80 } },
+    { ...SHOTS.half[1], target: { x: 92, y: -80 } },
+  ],
+  opposite: [
+    { ...SHOTS.opposite[0], target: { x: 82, y: -114 } },
+    { ...SHOTS.opposite[1], target: { x: 62, y: -120 } },
+  ],
+};
+
+/** Version 2, too: from the door the rack is at the edge and its label is not there to be read. */
+export const serverRoomV2: Room = {
+  ...serverRoom,
+  visit: { ...serverRoom.visit, shots: SHOTS_V2 },
+  at: (move, camera, now) => {
+    const { places, bodies } = at(move, camera, now);
+    return { places, bodies: now.shot === 'door' ? bodies.map((body) => plain(body)) : bodies };
+  },
 };

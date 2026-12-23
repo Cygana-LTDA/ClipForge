@@ -1,0 +1,18 @@
+{
+  "document": "surface-not-in-brand.json",
+  "context": "../../context/templates.context.json",
+  "note": "gray está em values, porque outra marca tem, mas o kit desta não tem. Sem valor, vale o padrão; accent existe nos dois.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/2/props/surface"
+    },
+    {
+      "severity": "error",
+      "code": "props.enum.invalid",
+      "path": "/scenes/0/layers/3/props/surface"
+    }
+  ]
+}

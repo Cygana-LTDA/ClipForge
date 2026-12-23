@@ -74,7 +74,7 @@
           "id": "9e3d5bb4-4c1a-4e27-8b60-2f7a8c9d4303",
           "element": {
             "id": "scene.server-room",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 400,

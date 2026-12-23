@@ -144,6 +144,9 @@ já visível, e deixe a entrada vazia como escolha de quem compõe.
   cena ou camada) com as primitivas de `src/time/`. Sem `useState`/`useRef`/
   efeito para animação, sem relógio, sem `Math.random` (use `random(seed)`), sem
   timer, sem rede, sem `transition:` CSS. `npm run lint:determinism` bloqueia.
+- O `transform` calculado existe só enquanto a peça se move:
+  `...(dy !== 0 && { transform: … })`. Deixado no estilo com a peça parada, o quadro sai diferente
+  conforme a ordem dos quadros, e o lint o recusa (`no-resting-transform`).
 - Durante uma transição, a mesma cena-tipo pode estar montada duas vezes. `id`
   de SVG (recorte, gradiente, máscara) sai de `useId()`, nunca fixo; e o que
   acompanha a narração, como uma legenda, não desenha quando `useSceneHeld()` é
@@ -212,6 +215,15 @@ npm run lint:example -- examples/<slug>-demo.json            # GPU (pega o lock 
 npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem lock
 npm run lint:example -- examples/<slug>-demo.json --out C:\temp\lint
 ```
+
+Um exemplo novo, ou mudado, também passa por testes que o teste do elemento não mostra. Rode-os
+antes de dar o exemplo por pronto, em `animation/`:
+
+| O que mudou | Teste |
+|---|---|
+| Qualquer `examples/*.json` | `node --test tests/transitions.test.ts`: valida e desenha **todos** os exemplos da pasta |
+| Uma transcrição em `examples/transcripts/` | O mesmo: todo exemplo carrega a pasta inteira, e um id repetido quebra os outros |
+| Exemplo com personagem numa cena | `node --test tests/character-team.test.ts tests/character-client.test.ts`, e o teste da cena: mão e rosto fora da legenda |
 
 Monta a mesma entrada que a API monta para `POST …/lint` (perfil `lint` do
 renderer: área segura, estouro, contraste, flash, trecho parado, gancho e as

@@ -93,6 +93,8 @@ export const serverRoomEntry = roomEntry({
   part: 'o ponto de rede',
   label: ['sem rede', 'rede no ar'],
 });
+/** v2: the label of the rack is only written where it can be read, not at the edge of the shot of the door. */
+export const serverRoomEntryV2 = defineEntry({ ...serverRoomEntry, version: 2 });
 export const labRoomEntry = roomEntry({
   id: 'scene.lab-room',
   name: 'Sala do laboratório',
@@ -111,6 +113,8 @@ export const receptionRoomEntry = roomEntry({
   part: 'o cliente',
   label: ['sem resposta', 'respondido'],
 });
+/** v2: the card with the name stays inside of the safe area in every shot. */
+export const receptionRoomEntryV2 = defineEntry({ ...receptionRoomEntry, version: 2 });
 
 export interface RoomProps {
   person: string;

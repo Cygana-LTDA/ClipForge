@@ -73,6 +73,19 @@ const at: Room['at'] = (_move, camera, { shot, frame, cues, label, ground, accen
   return { places: roomPlaces(ROOM, look, { walls, floor, ceiling: [...times(2, (i) => disc(cx, cy, 760 - i * 60, i ? look.ceiling : mix(ground, '#FFFFFF', 0.3))), rect(0, 0, 0, 0, look.ceiling)] }, camera), bodies: inShot(ROOM, pieces, camera) };
 };
 
+/** Version 2: the camera goes to the right, so the card is off the edge of the screen from the first frame of each shot. */
+const SHOTS_V2: Shots = {
+  ...SHOTS,
+  half: [
+    { ...SHOTS.half[0], target: { x: 192, y: -130 }, distance: 1330 },
+    { ...SHOTS.half[1], target: { x: 185, y: -130 }, distance: 1290 },
+  ],
+  detail: [
+    { ...SHOTS.detail[0], target: { x: 268, y: -70 } },
+    { ...SHOTS.detail[1], target: { x: 268, y: -70 } },
+  ],
+};
+
 export const receptionRoom: Room = {
   visit: {
     size: ROOM,
@@ -91,3 +104,5 @@ export const receptionRoom: Room = {
   label: { w: SIGN.label.w, size: 42 },
   at,
 };
+
+export const receptionRoomV2: Room = { ...receptionRoom, visit: { ...receptionRoom.visit, shots: SHOTS_V2 } };

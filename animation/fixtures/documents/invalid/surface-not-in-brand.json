@@ -1,0 +1,70 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000030",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000031",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "surface": "accent"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000032",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "surface": "gray"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000033",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "surface": "nenhuma"
+          }
+        }
+      ]
+    }
+  ]
+}

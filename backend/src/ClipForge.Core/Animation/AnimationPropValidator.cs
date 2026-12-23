@@ -20,6 +20,9 @@ internal sealed class AnimationPropEnvironment
     /// <summary>Colors of the document brand; null when the brand is unknown (token membership is then not checked).</summary>
     public IReadOnlyDictionary<string, string>? BrandColors { get; init; }
 
+    /// <summary>Surfaces of the document brand; null when the brand is unknown or its manifest does not list them (not checked).</summary>
+    public IReadOnlyList<string>? BrandSurfaces { get; init; }
+
     public IReadOnlyDictionary<Guid, string> Assets { get; init; } = new Dictionary<Guid, string>();
 
     /// <summary>Series ids of <c>data[]</c>; null when <c>data</c> itself is malformed, which suppresses the lookup.</summary>
@@ -140,6 +143,14 @@ internal static class AnimationPropValidator
                         $"\"{option}\" não é um valor aceito.",
                         expected: AnimationFieldReader.Strings(prop.Values!), actual: JsonValue.Create(option),
                         hint: "Use exatamente um destes valores: " + string.Join(", ", prop.Values!) + ".");
+                }
+                else if (prop.BrandSurface && environment.BrandSurfaces is { } surfaces && !surfaces.Contains(option, StringComparer.Ordinal))
+                {
+                    // Values lists the surfaces of every kit: without this, the one of another brand only fails in the render.
+                    sink.Error(AnimationIssueCodes.PropsEnumInvalid, path,
+                        $"A marca do documento não tem a superfície \"{option}\".",
+                        expected: AnimationFieldReader.Strings(surfaces), actual: JsonValue.Create(option),
+                        hint: "Use uma superfície desta marca: " + string.Join(", ", surfaces) + ".");
                 }
 
                 return JsonValue.Create(option);

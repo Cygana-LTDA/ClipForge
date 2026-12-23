@@ -135,6 +135,7 @@ internal sealed partial class AnimationDocumentValidation
         environment = new AnimationPropEnvironment
         {
             BrandColors = brand?.Colors,
+            BrandSurfaces = brand?.Surfaces,
             Assets = context.Assets
                 .GroupBy(asset => asset.AssetId)
                 .ToDictionary(group => group.Key, group => group.First().Kind),

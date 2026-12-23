@@ -20,6 +20,8 @@ export interface Rule {
   inStrings?: boolean;
   /** Folder prefixes (relative to src/, with /) the rule applies to; all when absent. */
   only?: string[];
+  /** Matches each file (relative to src/) already had when the rule came. Published versions keep their pixels, so they stay; one more is a finding. */
+  published?: Readonly<Record<string, number>>;
 }
 
 export interface Finding {
@@ -32,6 +34,37 @@ export interface Finding {
 }
 
 const FRAME_CODE = ['elements/', 'templates/'];
+
+/**
+ * Transforms from before `no-resting-transform`: the golden double render covers each one. The number only goes down
+ * (a new version of the element drops its transform at rest). A few never move: they only depend on the alignment. tests/lint-determinism.test.ts keeps it exact.
+ */
+export const PUBLISHED_TRANSFORMS: Readonly<Record<string, number>> = {
+  'elements/label/chip/ChipView.tsx': 1,
+  'elements/label/handle-watermark/HandleWatermark.tsx': 1,
+  'elements/label/speed-badge/SpeedBadge.tsx': 1,
+  'elements/text/caption/BrandCaption.tsx': 1,
+  'elements/text/caption/CaptionView.tsx': 2,
+  'elements/text/formula-block/FormulaBlock.tsx': 1,
+  'elements/text/number-badge/NumberBadge.tsx': 1,
+  'elements/text/selection-box/SelectionOutline.tsx': 1,
+  'elements/text/title-band/TitleBandView.tsx': 1,
+  'elements/text/typewriter/Typewriter.tsx': 1,
+  'elements/ui/cta-end-card/CtaEndCard.tsx': 2,
+  'elements/ui/device-mock/DeviceView.tsx': 1,
+  'elements/ui/menu-cursor/MenuCursor.tsx': 1,
+  'elements/ui/reaction-mascot/ReactionMascot.tsx': 1,
+  'elements/ui/spec-table/SpecTableView.tsx': 4,
+  'templates/basic/title-card/TitleCard.tsx': 1,
+  'templates/flow/handoff/Handoff.tsx': 1,
+  'templates/keyword-pill/KeywordPill.tsx': 1,
+  'templates/maps/compare/MapsCompare.tsx': 1,
+  'templates/maps/timeline/MapsTimeline.tsx': 1,
+  'templates/story/Countdown.tsx': 2,
+  'templates/story/HookReveal.tsx': 2,
+  'templates/story/MythTruth.tsx': 2,
+  'templates/story/RapidFacts.tsx': 1,
+};
 
 export const RULES: Rule[] = [
   { id: 'no-date', pattern: /\bDate\b/g, message: 'Date lê o relógio; use o quadro (useFrame) ou dados do documento.' },
@@ -57,6 +90,16 @@ export const RULES: Rule[] = [
     inStrings: true,
     only: FRAME_CODE,
     message: 'Transição CSS depende do quadro anterior e não é seekable; anime pelo quadro (interpolate/spring).',
+  },
+  {
+    // `transform: \`…${value}…\`` that is always in the style. One written only while the piece moves is fine:
+    // `...(dy !== 0 && { transform: … })`, `moving ? { transform: … } : {}` or `transform: moving ? … : undefined`.
+    id: 'no-resting-transform',
+    pattern: /(?<!(?:&&|\?|:)\s*\{\s*)\btransform\s*:\s*`[^`]*\$\{/g,
+    inStrings: true,
+    only: FRAME_CODE,
+    published: PUBLISHED_TRANSFORMS,
+    message: 'O transform continua depois da entrada e o quadro parado sai diferente conforme a ordem dos quadros; escreva-o só enquanto a peça se move (`...(dy !== 0 && { transform })`).',
   },
 ];
 
@@ -172,11 +215,14 @@ export function lintSource(source: string, file: string, srcPath: string, rules:
   for (const rule of rules) {
     if (rule.only && !rule.only.some((prefix) => srcPath.startsWith(prefix))) continue;
     const haystack = rule.inStrings ? masked.codeWithStrings : masked.code;
+    const found: Finding[] = [];
     for (const match of haystack.matchAll(rule.pattern)) {
       const { line, column } = position(starts, match.index ?? 0);
       if (allowed.get(line)?.has(rule.id)) continue;
-      findings.push({ file, line, column, rule: rule.id, message: rule.message, text: lines[line - 1].trim() });
+      found.push({ file, line, column, rule: rule.id, message: rule.message, text: lines[line - 1].trim() });
     }
+    // Which one is new cannot be told from the count, so all of them are shown.
+    if (found.length > (rule.published?.[srcPath] ?? 0)) findings.push(...found);
   }
   return findings.sort((a, b) => a.line - b.line || a.column - b.column || a.rule.localeCompare(b.rule));
 }

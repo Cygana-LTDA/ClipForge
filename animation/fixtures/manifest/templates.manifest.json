@@ -45,6 +45,10 @@
           },
           "style": "normal"
         }
+      ],
+      "surfaces": [
+        "dark",
+        "accent"
       ]
     }
   ],
@@ -391,6 +395,42 @@
         "second": {
           "type": "layerRef",
           "required": false
+        }
+      }
+    },
+    {
+      "id": "texture.brand-ground",
+      "version": 1,
+      "name": "Fundo da marca",
+      "description": "Só a prop que a regra da superfície lê.",
+      "category": "texture",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "surface": {
+          "type": "enum",
+          "required": false,
+          "default": "dark",
+          "values": [
+            "dark",
+            "light",
+            "accent",
+            "gray"
+          ],
+          "brandSurface": true
         }
       }
     }

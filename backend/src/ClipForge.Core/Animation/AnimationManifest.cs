@@ -26,12 +26,16 @@ public sealed record AnimationManifest(
 
 public sealed record AnimationManifestPackage(string Name, string Version);
 
-/// <summary>A brand kit. Every brand has the base color tokens and the display/body fonts.</summary>
+/// <summary>
+/// A brand kit. Every brand has the base color tokens and the display/body fonts. <see cref="Surfaces"/> are the names of
+/// its surfaces; null in a manifest from before the field, and a surface is then not checked.
+/// </summary>
 public sealed record AnimationBrand(
     string Id,
     string Name,
     IReadOnlyDictionary<string, string> Colors,
-    IReadOnlyList<AnimationBrandFont> Fonts);
+    IReadOnlyList<AnimationBrandFont> Fonts,
+    IReadOnlyList<string>? Surfaces = null);
 
 /// <summary>A local font file. <see cref="File"/> is relative to the repository root, with <c>/</c>.</summary>
 public sealed record AnimationBrandFont(
@@ -114,7 +118,8 @@ public sealed record AnimationPropSchema(
     IReadOnlyList<string>? Values = null,
     IReadOnlyList<string>? Kinds = null,
     AnimationPropSchema? Of = null,
-    IReadOnlyDictionary<string, AnimationPropSchema>? Fields = null)
+    IReadOnlyDictionary<string, AnimationPropSchema>? Fields = null,
+    bool BrandSurface = false)
 {
     public const string Text = "text";
     public const string RichText = "richText";

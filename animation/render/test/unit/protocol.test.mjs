@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RenderError, ERROR_CODES, exitCodeFor, toRenderError, untrustedTail } from '../../lib/errors.mjs';
+import { evaluate } from '../../lib/browser.mjs';
+import { RenderError, ERROR_CODES, exitCodeFor, toRenderError, untrustedHead, untrustedTail } from '../../lib/errors.mjs';
 import { ProgressCounter, Protocol, eventLine, progressLine } from '../../lib/protocol.mjs';
 
 // The API's MotionRendering parser: int.TryParse(line, NumberStyles.None).
@@ -85,4 +86,13 @@ test('erro inesperado vira código estável; saída de processo é truncada e li
   assert.equal(error.message, 'boom');
   assert.equal(untrustedTail('a\u0000b\u001bc'), 'a b c');
   assert.equal(untrustedTail('x'.repeat(10), 4), '…xxxx');
+});
+
+test('a exceção da página guarda o começo, onde está a causa, e não a pilha', async () => {
+  const cause = 'Error: runtime.render_failed: a marca pixel não tem a superfície "desk"';
+  const description = cause + '\n' + '    at render (file:///C:/runtime/runtime.js:1:234567)\n'.repeat(60);
+  assert.ok(untrustedHead(description, 600).startsWith(cause));
+  assert.equal(untrustedHead('x'.repeat(10), 4), 'xxxx…');
+  const session = { send: async () => ({ exceptionDetails: { exception: { description } } }) };
+  await assert.rejects(evaluate(session, 'x'), error => error.message.startsWith(cause) && error.message.length <= 601);
 });

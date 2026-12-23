@@ -1,0 +1,17 @@
+{
+  "manifest": "brand-surfaces.json",
+  "note": "surfaces é opcional, mas é uma lista de nomes sem repetição.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/0/surfaces"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.brand_invalid",
+      "path": "/brands/1/surfaces"
+    }
+  ]
+}

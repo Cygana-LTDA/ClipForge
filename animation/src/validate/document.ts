@@ -235,6 +235,7 @@ class DocumentValidator {
   private readonly templates: Map<string, CatalogEntry[]>;
   private readonly elements: Map<string, CatalogEntry[]>;
   private brandColors: Set<string> | null = null;
+  private brandSurfaces: readonly string[] | null = null;
   /** Version as written; decides the audio members and the composition shape. */
   private version: DocumentVersion = DOCUMENT_VERSION;
   private narration: NarrationState = { status: 'absent' };
@@ -343,6 +344,7 @@ class DocumentValidator {
       return undefined;
     }
     this.brandColors = new Set(Object.keys(brand.colors));
+    this.brandSurfaces = brand.surfaces ?? null;
     // Every font file of the brand must be on disk with the same hash. There is
     // no fallback family: a missing font fails instead of rendering in Arial.
     const reported = new Set<string>();
@@ -887,6 +889,7 @@ class DocumentValidator {
     return {
       documentVersion: this.version,
       brandColors: this.brandColors,
+      brandSurfaces: this.brandSurfaces,
       assets: this.assets,
       dataIds: this.dataIds,
       siblingLayerIds,

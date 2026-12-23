@@ -28,7 +28,8 @@ export type RichTextPropSchema = {
 export type NumberPropSchema = { type: 'number'; min: number; max: number };
 export type IntegerPropSchema = { type: 'integer'; min: number; max: number };
 export type BooleanPropSchema = { type: 'boolean' };
-export type EnumPropSchema = { type: 'enum'; values: string[] };
+/** `brandSurface`: the value names a surface, so it must be one the brand of the document has (`ManifestBrand.surfaces`). */
+export type EnumPropSchema = { type: 'enum'; values: string[]; brandSurface?: boolean };
 export type ColorPropSchema = { type: 'color' };
 export type AssetKind = 'image' | 'video' | 'audio' | 'lottie';
 export type AssetPropSchema = { type: 'asset'; kinds: AssetKind[] };
@@ -123,6 +124,8 @@ export interface ManifestBrand {
   /** Token -> #RRGGBB. Every brand has at least bg, fg, accent and muted. */
   colors: Record<string, string>;
   fonts: ManifestBrandFont[];
+  /** Names of the surfaces of the kit. Absent in a manifest from before the field: a surface is then not checked. */
+  surfaces?: string[];
 }
 
 export interface AnimationManifest {

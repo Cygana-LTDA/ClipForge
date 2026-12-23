@@ -82,9 +82,18 @@ export function toRenderError(error, fallbackCode = 'render.io_failed') {
   return new RenderError(fallbackCode, message, { cause: error instanceof Error ? error : undefined });
 }
 
+const withoutControls = text => String(text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
+
 // Process output (FFmpeg stderr, Chromium exceptions) is untrusted: keep a
 // bounded tail without control characters before it goes into an event.
 export function untrustedTail(text, max = 1500) {
-  const clean = String(text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
+  const clean = withoutControls(text);
   return clean.length > max ? '…' + clean.slice(-max) : clean;
+}
+
+// A JavaScript exception says what went wrong in its first line and then lists the stack: its beginning is
+// what to keep, unlike the output of a process, whose cause comes last.
+export function untrustedHead(text, max = 1500) {
+  const clean = withoutControls(text);
+  return clean.length > max ? clean.slice(0, max) + '…' : clean;
 }

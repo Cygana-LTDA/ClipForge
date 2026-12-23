@@ -1,7 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { formatFinding, lintSource, lintTree, mask } from '../scripts/lib/determinism.ts';
+import { readFileSync } from 'node:fs';
+import { formatFinding, lintSource, lintTree, mask, PUBLISHED_TRANSFORMS, RULES } from '../scripts/lib/determinism.ts';
 import { packageRoot } from './helpers/fixtures.ts';
 
 const lint = (source: string, srcPath = 'templates/x/X.tsx') => lintSource(source, `src/${srcPath}`, srcPath);
@@ -50,6 +51,28 @@ describe('determinism lint', () => {
     assert.deepEqual(rules("const style = { transitionDuration: '1s' };", 'elements/a/A.tsx'), ['no-css-transition']);
     // The composition model has a `transition` field: not CSS, outside frame code.
     assert.deepEqual(rules("const scene = { transition: { kind: 'cut' } };", 'runtime/composition.tsx'), []);
+  });
+
+  test('a transform written on every frame is blocked; one that ends with the movement is not', () => {
+    const moved = '`translateY(${dy.toFixed(3)}px)`';
+    assert.deepEqual(rules(`const style = { opacity, transform: ${moved} };`), ['no-resting-transform']);
+    assert.deepEqual(rules(`const style = { transform: ${moved}, opacity };`), ['no-resting-transform']);
+    for (const ends of [`{ top, ...(dy !== 0 && { transform: ${moved} }) }`, `moving ? { transform: ${moved} } : {}`, `resting ? {} : { transform: ${moved} }`, `{ transform: moving ? ${moved} : undefined }`]) {
+      assert.deepEqual(rules(`const style = ${ends};`), [], ends);
+    }
+    assert.deepEqual(rules("const style = { transform: 'translate(-50%, -50%)' };"), [], 'the same on every frame');
+    assert.deepEqual(rules(`const style = { transform: ${moved} };`, 'runtime/x.tsx'), [], 'outside of the frame code');
+  });
+
+  test('a published transform stays, one more in the same file does not, and the list has no slack', () => {
+    const [path, count] = Object.entries(PUBLISHED_TRANSFORMS)[0];
+    const line = 'const s = { transform: `scale(${k})` };\n';
+    assert.deepEqual(rules(line.repeat(count), path), []);
+    assert.equal(rules(line.repeat(count + 1), path).length, count + 1);
+    const rule = { ...RULES.find(({ id }) => id === 'no-resting-transform')!, published: {} };
+    for (const [file, published] of Object.entries(PUBLISHED_TRANSFORMS)) {
+      assert.equal(lintSource(readFileSync(join(packageRoot, 'src', file), 'utf8'), file, file, [rule]).length, published, file);
+    }
   });
 
   test('allow comment with a reason silences one rule on the next line', () => {

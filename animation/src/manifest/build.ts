@@ -33,6 +33,7 @@ const PROP_KEY_ORDER = [
   'min',
   'max',
   'values',
+  'brandSurface',
   'kinds',
   'of',
   'fields',
@@ -97,6 +98,7 @@ function orderedBrand(brand: Brand): ManifestBrand {
       weight: { min: font.weight.min, max: font.weight.max },
       style: font.style,
     })),
+    surfaces: Object.keys(brand.surfaces),
   };
 }
 

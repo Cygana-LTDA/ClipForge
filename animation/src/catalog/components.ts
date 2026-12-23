@@ -169,8 +169,8 @@ import { lightStudioEntry, lightStudioEntryV2 } from '../elements/scene/light-st
 import { LightStudio } from '../elements/scene/light-studio/LightStudio.tsx';
 import { meetingTableEntry, meetingTableEntryV2 } from '../elements/scene/meeting-table/manifest.ts';
 import { MeetingTable } from '../elements/scene/meeting-table/MeetingTable.tsx';
-import { labRoomEntry, receptionRoomEntry, serverRoomEntry, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
-import { LabRoom, ReceptionRoom, ServerRoom, SupportRoom, TeamRoom } from '../elements/scene/rooms/scenes.ts';
+import { labRoomEntry, receptionRoomEntry, receptionRoomEntryV2, serverRoomEntry, serverRoomEntryV2, supportRoomEntry, teamRoomEntry } from '../elements/scene/rooms/entry.ts';
+import { LabRoom, ReceptionRoom, ReceptionRoomV2, ServerRoom, ServerRoomV2, SupportRoom, TeamRoom } from '../elements/scene/rooms/scenes.ts';
 import { particlesEntry } from '../elements/texture/particles/manifest.ts';
 import { Particles } from '../elements/texture/particles/Particles.tsx';
 import { supportDeskEntry, supportDeskEntryV2, supportDeskEntryV3 } from '../elements/scene/support-desk/manifest.ts';
@@ -299,8 +299,10 @@ export const components: ComponentRegistry = {
     [teamRoomEntry, TeamRoom],
     [supportRoomEntry, SupportRoom],
     [serverRoomEntry, ServerRoom],
+    [serverRoomEntryV2, ServerRoomV2],
     [labRoomEntry, LabRoom],
     [receptionRoomEntry, ReceptionRoom],
+    [receptionRoomEntryV2, ReceptionRoomV2],
     [particlesEntry, Particles],
     [supportDeskEntry, SupportDesk],
     [supportDeskEntryV2, SupportDesk],

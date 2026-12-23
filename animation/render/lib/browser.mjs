@@ -3,7 +3,7 @@
 // integration test (test/integration/run.mjs), not by unit tests.
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { RenderError, untrustedTail } from './errors.mjs';
+import { RenderError, untrustedHead, untrustedTail } from './errors.mjs';
 import { LAYOUT_HEIGHT, LAYOUT_WIDTH } from './flags.mjs';
 import { WEBGL_INFO_EXPRESSION } from './gpu.mjs';
 import { imageSize } from './image.mjs';
@@ -99,7 +99,7 @@ export async function evaluate(session, expression) {
   const response = await session.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   if (response.exceptionDetails) {
     const details = response.exceptionDetails;
-    throw new Error(untrustedTail(details.exception?.description ?? details.exception?.value ?? details.text, 600));
+    throw new Error(untrustedHead(details.exception?.description ?? details.exception?.value ?? details.text, 600));
   }
   return response.result.value;
 }
@@ -120,7 +120,7 @@ export async function guardPage(session, allowedRoots) {
   await session.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   session.on('Runtime.exceptionThrown', event => {
     const details = event.exceptionDetails ?? {};
-    state.exceptions.push(untrustedTail(details.exception?.description ?? details.text, 600));
+    state.exceptions.push(untrustedHead(details.exception?.description ?? details.text, 600));
   });
   await session.send('Runtime.enable');
   await session.send('Page.enable');

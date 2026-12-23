@@ -14,8 +14,8 @@ import { bodyOrder, box, facing, join, swung } from '../src/elements/scene/persp
 import { eye, project } from '../src/elements/scene/perspective/camera.ts';
 import { bodyAt, feetAt, stagedAt, type Mark } from '../src/elements/scene/perspective/walk.ts';
 import { labRoom } from '../src/elements/scene/rooms/lab.ts';
-import { receptionRoom } from '../src/elements/scene/rooms/reception.ts';
-import { serverRoom } from '../src/elements/scene/rooms/servers.ts';
+import { receptionRoomV2 as receptionRoom } from '../src/elements/scene/rooms/reception.ts';
+import { serverRoomV2 as serverRoom } from '../src/elements/scene/rooms/servers.ts';
 import { supportRoom } from '../src/elements/scene/rooms/support.ts';
 import { teamRoom } from '../src/elements/scene/rooms/team.ts';
 import { reachOf, shotAt, walkerOf, type RoomCues } from '../src/elements/scene/rooms/visit.ts';
