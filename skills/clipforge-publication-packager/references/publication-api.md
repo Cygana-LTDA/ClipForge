@@ -1,6 +1,6 @@
 # API de empacotamento editorial v1
 
-Conteúdo: [Rotas](#rotas) · [Limites](#limites) · [Capítulos](#capítulos) · [Gravar e exportar](#gravar-e-exportar) · [No navegador](#no-navegador)
+Conteúdo: [Rotas](#rotas) · [Limites](#limites) · [Capítulos](#capítulos) · [Disclosure](#disclosure) · [Gravar e exportar](#gravar-e-exportar) · [No navegador](#no-navegador)
 
 ## Rotas
 
@@ -35,9 +35,21 @@ Outra rede pode aceitar menos (uma legenda curta, por exemplo). O pacote é para
 
 O YouTube só mostra capítulos se houver pelo menos três, o primeiro em 0:00 e todos com 10 segundos ou mais. Quando a lista não cumpre isso, ou não cabe na descrição, o estado avisa em `warnings`. O aviso não bloqueia, porque o destino pode ser outro. Um pacote sem o campo continua como antes.
 
+## Disclosure
+
+Um texto curto que diz ao público o que ele pode não perceber. Preencha quando o vídeo tiver:
+
+- voz gerada ou clonada;
+- imagem ou som gerado por IA, ou cena realista de algo que não aconteceu;
+- parceria paga, produto recebido ou outro interesse que o usuário informar.
+
+Confira na narração, nos créditos e com o usuário; na dúvida, pergunte. Nada disso: `null`. Escreva só o que é verdade neste vídeo, no idioma dos metadados («A narração é sintética.»).
+
+O texto segue em `metadata.json` e `provenance.json`. O ClipForge não o põe na descrição nem marca a opção da plataforma: avise o usuário, que faz isso no upload e confere a regra atual do destino.
+
 ## Gravar e exportar
 
-Mutações usam `Idempotency-Key`. Registre primeiro chave, rota, corpo e o manifesto do comando local. Agentes usam `actor.requestId` igual à chave e incluem `agentRunId`, `skill=clipforge-publication-packager` e `skillVersion=1.2.0`. O evento de auditoria fixa o ID resultante. Para erro transitório ou resposta perdida, consulte e repita o mesmo comando. Em conflito de versão, recarregue a produção antes de propor outra revisão. Nunca reclassifique vídeo histórico como vigente.
+Mutações usam `Idempotency-Key`. Registre primeiro chave, rota, corpo e o manifesto do comando local. Agentes usam `actor.requestId` igual à chave e incluem `agentRunId`, `skill=clipforge-publication-packager` e `skillVersion=1.2.1`. O evento de auditoria fixa o ID resultante. Para erro transitório ou resposta perdida, consulte e repita o mesmo comando. Em conflito de versão, recarregue a produção antes de propor outra revisão. Nunca reclassifique vídeo histórico como vigente.
 
 O ZIP guarda `video.mp4`, `metadata.json`, `thumbnail.png`, `provenance.json` e `manifest.json`. O [manifesto v1](../fixtures/publication-manifest.example.json) fixa as revisões editoriais, o hash do documento da timeline, o output, a aprovação de vídeo, checklist e aprovação editorial e os hashes SHA-256 das quatro entradas referenciadas. O recibo registra o hash do ZIP inteiro, pois este não pode fazer parte do conteúdo que ele próprio identifica. Use `python scripts/check_package.py pacote.zip --sha256 HASH_DO_RECIBO` em uma pasta local.
 

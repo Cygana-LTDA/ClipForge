@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # Animação com história
@@ -24,7 +24,7 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 - **Opção não é regra.** Passagem entre planos, primeira imagem, final, ritmo, legenda e som são escolhas desta história, feitas no roteiro. Repetir a do vídeo anterior também é
   escolha: diga por quê.
 - **Referência antes de estilo.** Personagem principal ou estilo novo começa por uma referência do usuário, nunca por tentativa. A referência dá o
-  estilo; a arte dela não é copiada.
+  estilo; a arte dela não é copiada. Sem referência, sem protagonista fixo ou com um elenco: [quem conduz a história](references/elenco-e-reuso.md#quem-conduz-a-história).
 - **Nada de pessoa real no Git:** nome, foto e descrição de traços ficam fora de código, roteiro e documento. Pessoa retratada precisa concordar antes de publicar.
 - **Ficção é ficção.** Sem dado de cliente, preço, prazo ou promessa que o canal não faça.
 - **Entrega sempre com nome novo**, na pasta da história em `artifacts/historias/<nome>/`. Nada é baixado. Aprovar não autoriza publicar.
@@ -37,8 +37,9 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 
 Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pelo [passo comum](../../canais/README.md) ([contexto](references/contexto.md)): gênero e estrutura,
 ritmo, som e fecho, não só o visual. As opções daqui dizem **como o canal conta**; que história contar é do passo 2 ([o que cada escolha decide](references/contexto.md#estilo-ou-história)).
-O teste pequeno é um quadro parado com uma fala, feito com gente e lugar que já existem no acervo. Se o estilo pede alguém que ainda não existe, aqui fica só a escolha em palavras, e o teste
+O teste pequeno é um quadro parado com uma fala, feito com gente e lugar que já existem no acervo. O lugar pedido não existe? Use o mais parecido e diga que é provisório: o teste mostra o jeito de contar, não o lugar. Se o estilo pede alguém que ainda não existe, aqui fica só a escolha em palavras, e o teste
 passa a ser a primeira parte do portão 2; a ficha do canal é escrita depois desse sim. Abra a pasta da história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
+Pergunte já aqui quem faz cada voz, porque isso decide quem pode falar. O estilo e o plano da série se aprovam antes dos portões ([o que vai em cada mensagem](references/contexto.md#o-que-aprovar-e-em-que-mensagem)).
 
 ```powershell
 & $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>
@@ -61,7 +62,7 @@ Para cada personagem, lugar, objeto e ação do roteiro, decida **usar, adaptar 
 & $py pixelstudio/comandos/acervo.py vistas <id> artifacts/historias/<nome>/protagonista.png    # só ele, em quatro vistas e close
 ```
 
-> **Portão 2, primeira parte, só com protagonista novo.** Mande a folha dele sozinho, antes de desenhar os planos. «Você aprova este personagem, ou quer mudar algo?» Quem já foi aprovado não passa por aqui.
+> **Portão 2, primeira parte, só com protagonista novo.** Mande a folha dele sozinho, antes de desenhar os planos. «Você aprova este personagem, ou quer mudar algo?» Quem já foi aprovado para este canal não passa por aqui. O gato não tem as quatro vistas ([como mostrá-lo](references/elenco-e-reuso.md#quem-conduz-a-história)).
 
 ### 4. Quadros parados
 
@@ -97,7 +98,7 @@ Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md
 
 ### 7. Voz e som
 
-Consiga um áudio por fala, meça, renderize de novo e só então misture trilha e efeitos ([voz e som](references/voz-e-som.md)). A duração da voz manda: planos,
+Com as vozes combinadas no passo 1, consiga um áudio por fala, meça, renderize de novo e só então misture trilha e efeitos ([voz e som](references/voz-e-som.md)). A duração da voz manda: planos,
 boca e legenda se ajustam a ela.
 
 ```powershell

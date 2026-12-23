@@ -4,7 +4,7 @@
 
 ## 1. Conseguir as falas
 
-Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. Antes de tudo, pergunte ao usuário **quem faz cada voz**.
+Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. **Quem faz cada voz** se pergunta no passo 1, com o contexto, e fica escrito no roteiro; aqui, só confirme. Se ninguém perguntou, pergunte antes de tudo.
 
 - **Gravadas:** mande a lista das falas com a intenção de cada uma. Peça duas versões das que são piada. Quem grava precisa concordar com o uso.
 - **Geradas:** pela Skill [`clipforge-narration-producer`](../../clipforge-narration-producer/SKILL.md), com o motor e o perfil do idioma. Ela é feita para um narrador; numa conversa, gere

@@ -16,7 +16,7 @@ história vale para um vídeo só. Roteiro sem as duas é palpite.
 - Quem assiste e o que essa pessoa quer sentir ou entender?
 - Que tipo de vídeo: história solta, série, anúncio, explicação encenada, história real?
 - Onde vai passar e com que duração?
-- Existe elenco ou apresentador fixo? Pode ter fala?
+- Existe elenco ou apresentador fixo? Pode ter fala? Quem faz cada voz: alguém grava, voz gerada, um narrador, ou ninguém fala ([opções](voz-e-som.md#1-conseguir-as-falas))?
 - Tem uma referência de visual, um vídeo que gosta e um que não quer parecer?
 
 Mostre ao usuário o que você entendeu e siga o [passo comum](../../../canais/README.md#construir-o-estilo): referências, opções diferentes, escolha, teste pequeno e ficha.
@@ -34,6 +34,18 @@ O passo comum pede opções, e o roteiro também. São perguntas diferentes:
 - Canal novo e tema dado: cada opção de estilo pode usar o mesmo tema como exemplo; diga que é exemplo.
 - Vídeo solto, sem canal que continue: uma pergunta só, com opções que juntam as duas coisas. A resposta vale para o estilo, e o portão 1 mostra o roteiro escrito.
 - A ficha guarda o que se escolheu e o que ficou aberto. Campo aberto é decidido história a história.
+
+## O que aprovar, e em que mensagem
+
+| Ordem | O que o usuário aprova | Mensagem |
+|---|---|---|
+| 1 | **Estilo**: a escolha entre as opções e, depois, o teste pequeno | Duas: opções; teste |
+| 2 | **Plano da série**, se houver: uma linha por episódio | Uma, sozinha ou junto do roteiro do primeiro episódio |
+| 3 | **Os quatro portões**, a cada vídeo | Uma por portão; com protagonista novo, a folha dele vai antes, sozinha |
+
+- Estilo e plano da série não são portões e não os substituem. Depois de aprovados, não se perguntam de novo a cada vídeo. As frases literais ficam na ficha do canal; as dos portões, no `contexto.md` da história.
+- Numa mensagem com duas aprovações, faça uma pergunta para cada. «Sim» vale só para o que foi mostrado e perguntado; se não der para saber a qual responde, pergunte.
+- Não peça numa mensagem algo que depende da resposta anterior: o visual espera o roteiro, e o vídeo mudo espera o visual.
 
 ## O que muda conforme o tipo
 

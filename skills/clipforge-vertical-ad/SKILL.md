@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.20.0"
+  version: "1.20.1"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -25,8 +25,11 @@ depois de ver o material (passo 1) e antes do plano (passo 4). O teste pequeno a
 `preview.py` ou um trecho de 3 a 5 s com `build.py --range`. **Mostre a legenda e a trilha antes de
 escolher:** sem os campos, todo vídeo sai com a mesma legenda branca de 3 palavras e sem música.
 `caption_options.py` desenha oito legendas no quadro do vídeo
-([opções](references/edit-json.md#posição-e-estilo-da-legenda)); as trilhas estão em
+([opções, inclusive antes de o bruto chegar](references/edit-json.md#posição-e-estilo-da-legenda)); as trilhas estão em
 [trilha.md](references/trilha.md).
+
+Título de abertura e tela final do template têm desenho de anúncio. Num post orgânico calmo, veja antes as
+[saídas](references/limites-do-programa.md#post-orgânico-sem-cara-de-anúncio).
 
 O pedido é da Lotus ou de um braço dela? Leia também o perfil [references/style.md](references/style.md),
 que o usuário pode aceitar, ajustar ou trocar. Em qualquer outro caso, não o use.

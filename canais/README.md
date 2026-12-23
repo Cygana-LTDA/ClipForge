@@ -1,7 +1,8 @@
 # Construir e guardar o estilo de um canal
 
 As Skills ensinam a usar o sistema. O estilo (gancho, estrutura, ritmo, duração, legenda, trilha, imagem, capa e final) vem
-do canal e do usuário, e é construído antes de produzir. Toda Skill que cria passa por este passo; ele só está escrito aqui.
+do canal e do usuário, e é construído antes de produzir. Toda Skill que cria passa por este passo; ele só está escrito aqui. As que escolhem, narram ou
+empacotam algo que já tem estilo não criam: usam a ficha do canal ou fazem uma pergunta.
 
 Conteúdo: [Por onde começar](#por-onde-começar) · [Construir o estilo](#construir-o-estilo) · [A ficha](#a-ficha) · [O que não é estilo](#o-que-não-é-estilo)
 
@@ -10,10 +11,13 @@ Conteúdo: [Por onde começar](#por-onde-começar) · [Construir o estilo](#cons
 | Situação | O que fazer |
 |---|---|
 | O pedido é só operar (renderizar estes tempos, corrigir uma cena, trocar uma palavra) | Não construa estilo. Mantenha o da peça e pergunte só a opção que muda o resultado e que ninguém disse. |
+| A Skill só escolhe trechos, narra um roteiro pronto ou escreve título, descrição e capa para o pacote | Use a ficha do canal. Sem ela, uma pergunta só, com um palpite. Não passe pelos seis passos. |
 | A ficha do canal tem estilo aprovado para este tipo de vídeo | Ofereça em uma linha, com a data: seguir, ajustar ou fazer outro. Se o usuário já pediu «o de sempre», vá direto à produção. |
 | O usuário já trouxe o estilo decidido | Escreva o que entendeu e vá ao [teste pequeno](#construir-o-estilo) (passo 5). |
 | Não há estilo aprovado, ou o pedido é diferente | Construa, do passo 1. |
 | «Faça do seu jeito» | A escolha é dele: diga em uma linha o que escolheu e por quê, e mostre o teste pequeno. |
+
+**Canal ainda sem nome:** os passos são os mesmos; use um id provisório na ficha e na pasta, escreva «nome não definido» e deixe para depois só o que mostra o nome (logotipo, assinatura, tela final).
 
 A ficha é um ponto de partida, nunca uma obrigação. O perfil da Lotus e os exemplos das Skills só entram quando o pedido for da
 Lotus ou o usuário os citar; não os ofereça como padrão a outro canal.

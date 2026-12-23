@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- `pacing` is rhythm that suits the channel and the request, not density; paused speech no longer loses points by itself. Field, scale, contract and `producer.skillVersion` (1.4.0) do not change.
+- Says where an explanation goes (the conversation, outside the JSON), what to ask when “short” or “long” has no number, and when to request a new package.
+- Choosing excerpts uses the channel file or one question, not the shared style steps.
+
 ## 1.4.0
 
 - Excerpt limits are chosen per request: the export takes them, and the import returns them in the optional `candidateLimits`. Packages without a choice stay as they were.

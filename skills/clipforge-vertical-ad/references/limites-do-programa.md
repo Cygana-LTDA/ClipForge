@@ -1,6 +1,6 @@
 # Limites do programa: o que é regra, o que ele põe sozinho e o que só avisa
 
-Conteúdo: [Áreas seguras](#áreas-seguras-por-destino) · [O que ele exige](#o-que-ele-exige-hoje) · [O que ele põe sozinho](#o-que-ele-põe-sozinho) · [O que ele só avisa](#o-que-ele-só-avisa) · [Imagem e som](#imagem-e-som-que-todo-vídeo-recebe)
+Conteúdo: [Áreas seguras](#áreas-seguras-por-destino) · [O que ele exige](#o-que-ele-exige-hoje) · [O que ele põe sozinho](#o-que-ele-põe-sozinho) · [Post orgânico](#post-orgânico-sem-cara-de-anúncio) · [O que ele só avisa](#o-que-ele-só-avisa) · [Imagem e som](#imagem-e-som-que-todo-vídeo-recebe)
 
 Leia antes de oferecer opções de estilo: conte ao usuário a limitação que afeta a escolha dele.
 
@@ -17,6 +17,7 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 
 - **Área comum aos quatro:** x 120–780 × y 288–1248. Ponha ali o que precisa ser lido em todos os destinos.
 - **Declare `destinations` em todo vídeo novo.** Com Meta, TikTok ou Shorts, o template usa o layout seguro: título de abertura em y 305, flash do logo em x 130 e tela final compacta (botão centrado em y 978; o `timeline.js` mira o cursor em `END_BTN_Y`). Sem o campo, vale o layout histórico, com título e tela final em áreas cobertas.
+- **Só `reels` não é defeito:** o template mantém o desenho anterior (título em y 228, botão em y 1112) porque ele já cabe nas zonas do Reels; o layout seguro só entra com um dos outros três.
 - **Pode ficar fora** só o que não precisa ser lido: elementos marcados com `data-safe="decor"` ou `"ignore"`.
 - **Legenda:** no TikTok, um grupo com mais de ~480 px de largura sai da área; use grupos curtos ou `captions.fitSafe`. Ela não cobre rosto nem o detalhe de que a fala trata.
 
@@ -43,7 +44,19 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
 | palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
-O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; cada um só aparece se o `timeline.js` ou o `edit.json` o usar. Outro desenho vai em `overlay.html` e `overlay.css`.
+O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; o `timeline.js` decide o que se vê e esconde o resto com `S($(id), 0)` em todo quadro (`examples/scenes-demo/` mostra como). Outro desenho vai em `overlay.html` e `overlay.css`.
+
+## Post orgânico sem cara de anúncio
+
+As saídas que existem hoje, para misturar conforme o estilo escolhido:
+
+| Parte | Saídas |
+|---|---|
+| Abertura | `"intro": {"seconds": 0}` e nenhum `CONTENT.hook`: começa na gravação, sem título. Com título: outro tamanho, peso ou lugar para `#hook` em `overlay.css` (com `!important`, que o template também usa), sem `*` para não ter pílula. |
+| Final | `"variant": "organic"` com `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
+| Desenho próprio | `overlay.html` e `overlay.css`, com o `timeline.js` mostrando os seus elementos no lugar dos do template. |
+
+Vazio não esconde: sem `CONTENT.endButton`, o botão aparece sem texto. Confira num quadro do `preview.py`.
 
 ## O que ele só avisa
 

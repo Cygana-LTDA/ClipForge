@@ -4,7 +4,7 @@
 
 ## Quadros parados (portão 2)
 
-- [ ] Protagonista novo já aprovado sozinho, com a frase do usuário guardada.
+- [ ] Protagonista novo (ou cada um do elenco principal) já aprovado antes dos quadros, com a frase do usuário guardada.
 - [ ] A história se entende só pelas imagens, na ordem; se é narrada, pelas imagens com o texto embaixo.
 - [ ] Nenhum rosto cortado, coberto por móvel ou por legenda.
 - [ ] Cada lugar tem frente, meio e fundo, e não se confunde com outro.

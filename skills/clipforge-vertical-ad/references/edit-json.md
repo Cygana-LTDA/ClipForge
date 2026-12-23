@@ -91,13 +91,15 @@ Campo desconhecido ou valor fora da faixa é erro (nunca é limitado em silênci
 
 ![Oito legendas do mesmo quadro](legendas.png)
 
-A imagem é um boneco desenhado com o kit da Pixel; as opções estão em `verticalad/caption-looks.json`. Para mostrar as mesmas opções **no quadro, na fonte e nas cores do vídeo**, com os campos prontos para colar:
+A imagem é um boneco desenhado com o kit da Pixel: use-a só para falar de forma (caixa, tamanho, posição), nunca de cor ou fonte, e avise o usuário. A prévia que vale para escolher é a feita com o kit do cliente. As opções estão em `verticalad/caption-looks.json`. Para mostrar as mesmas opções **no quadro, na fonte e nas cores do vídeo**, com os campos prontos para colar:
 
 ```powershell
 & .venv\Scripts\python.exe verticalad/scripts/revisao/caption_options.py <edit.json> --work artifacts/vertical-ad/<slug> [--take R1] [--at 4.2]
 ```
 
 Precisa das etapas `words` e `overlay`; com a `base`, o fundo é a gravação. Grava `review/legendas.png` e `review/legendas.json`. A lista é ponto de partida: mude qualquer campo, ou passe a sua com `--looks`. O jeito de entrar é movimento: mostre num trecho de 3 a 5 s com `build.py --range`.
+
+**Antes de o bruto chegar**, faça a mesma folha com o kit do cliente e uma gravação de exemplo: rode o [`sample_ad.py`](build-e-previas.md#exemplo-que-roda-sem-gravação), troque `brand` no `edit.json` da pasta criada, rode `build.py` com `--stages words,overlay` e depois o comando acima. O fundo sai cinza e as palavras são de exemplo; repita no quadro real quando a gravação chegar, porque o fundo muda a leitura. Sem kit, [monte um](../brands/README.md#novo-cliente) antes.
 
 | O pedido pede | Campos que mais mudam |
 |---|---|
@@ -184,7 +186,17 @@ As âncoras valem em `at`, `until`, `dropOn`, `problemUntil` e nos `glitch` do `
 - **Funções puras de `t`:** não use transições CSS, timers ou estado entre quadros. Os quadros são renderizados fora de ordem, por vários processos.
 - **Âncoras:** ancore os eventos em palavras (`word('R1','recado')`) e não em segundos fixos.
 - **Áreas seguras:** `data-safe="ignore"` tira um elemento decorativo das conferências; `data-safe="decor"` conta para o ritmo mas não para as áreas seguras; `data-safe="ui|cta|endcard|caption"` força o papel.
-- **Textos:** vêm de `CONTENT`. As listas (`chatHistory`, `tabs`, `rows`, `toggles`) são montadas por `engine.js`.
+- **Textos:** vêm de `CONTENT`. As listas (`chatHistory`, `tabs`, `rows`, `toggles`) são montadas por `engine.js`. As chaves de título, chamada e tela final:
+
+  | Chave | Onde aparece |
+  |---|---|
+  | `hook` | Título de abertura (`#hook`): lista de linhas, cada uma uma lista de palavras; `*` põe a pílula |
+  | `endTitle` | Frase da tela final (`#eT1`) |
+  | `endButton` | Texto do botão da tela final (`#eBtn`) |
+  | `endSub` | Linha abaixo do botão (`#eSub`), por exemplo o endereço |
+  | `ctaTitle`, `ctaSub`, `toggles`, `ctaButton`, `ctaUrl` | Card de chamada (`#cta`), antes da tela final: título, subtítulo, lista de itens, botão e endereço |
+
+  O logo da tela final (`#eLogo`) vem do kit. Aceitam HTML simples (`<br>`, `<span class="hl-accent">`). Preencher o texto não mostra o elemento: quem mostra, anima e esconde é o `timeline.js` (`examples/irisac-003/timeline.js`, «end card»). As outras chaves são os `data-k` de `verticalad/template/overlay.html`.
 - **Helpers de `engine.js`:**
   - `S(el, opacidade, x, y, escala)` posiciona e mostra o elemento;
   - `popWin(t, t0, t1)` faz entrada e saída;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 23/12/2026
+
+- Diz o que fazer sem protagonista fixo (antologia), com elenco de dois ou três e com personagem livre do acervo num canal ainda sem referência.
+- Ordem das aprovações: estilo e plano da série antes dos quatro portões, e o que cabe em cada mensagem.
+- Teste pequeno quando o lugar pedido não existe; como mostrar o gato, que não tem as quatro vistas; quem faz cada voz é pergunta do passo 1.
+
 ## 0.4.0 — 23/12/2026
 
 - Passagem entre planos, abertura, capa e final viram tabelas de opções, com o que cada uma diz. Antes o texto levava sempre ao corte seco, ao quadro 0 como capa e à volta do primeiro quadro.

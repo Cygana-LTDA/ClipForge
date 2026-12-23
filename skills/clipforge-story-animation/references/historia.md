@@ -81,7 +81,7 @@ A **capa** é outra decisão: pode ser um quadro do meio ou uma imagem feita par
 - **Tipo:** cada episódio fecha sozinho, ou um continua o outro. No segundo, escreva antes o fim da história inteira.
 - **Retomada:** uma frase, uma imagem do anterior, um objeto que ficou, ou nenhuma. Teste: quem nunca viu entende este episódio?
 - **O que fica aberto** no fim, se ficar, é decidido no roteiro do episódio seguinte também.
-- Aprove o plano da série uma vez, em uma linha por episódio. Cada episódio continua com os quatro portões.
+- Aprove o plano da série uma vez, em uma linha por episódio, antes ou junto do roteiro do primeiro ([mensagens](contexto.md#o-que-aprovar-e-em-que-mensagem)). Cada episódio continua com os quatro portões.
 
 ## Falas
 
@@ -101,7 +101,7 @@ A **capa** é outra decisão: pode ser um quadro do meio ou uma imagem feita par
 
 1. A história em uma linha, quem a conta, como abre e como termina, com o motivo.
 2. Por que combina com o canal, com a fonte.
-3. Elenco: id, papel, jeito.
+3. Elenco: id, papel, jeito e quem faz a voz.
 4. Lugares: pronto ou novo, luz e cor dominante.
 5. **Ações por personagem e objetos que importam**, marcando o que não existe no acervo. É o item que mais economiza trabalho: gesto descoberto na animação vira remendo.
 6. Tabela de planos: tempo, lugar, câmera, ação, fala, expressão, texto na tela, som, saída.

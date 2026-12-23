@@ -22,6 +22,17 @@ objeto da virada merece, mesmo que dê trabalho.
 
 `reuso.md` traz uma linha por item: `item | escolha | id no acervo | motivo | trabalho (pequeno, médio, grande)`.
 
+## Quem conduz a história
+
+| Situação | O que fazer |
+|---|---|
+| **Protagonista fixo do canal** | É o «principal do canal», abaixo. |
+| **Antologia:** cada episódio com gente diferente | Não há principal, e a ficha diz isso. O que se repete (lugar, objeto, narrador, jeito de contar) é escolha do estilo. Quem conduz um episódio pode vir do acervo; se for desenhado para ele, vale a regra do principal: referência do usuário (uma pode servir à série toda, se ele disser) e primeira parte do portão 2. |
+| **Elenco de dois ou três** | Todos são principais. Mande as folhas na mesma mensagem, com os nomes, e pergunte por todos; quem não for aprovado volta sozinho. Uma referência pode servir ao elenco inteiro, se o usuário disser. |
+| **Canal novo, ainda sem referência** | Um personagem `livre` do acervo pode fazer o teste e conduzir a história, porque já está desenhado. Mostre a folha dele e guarde o sim. Ele só vira o principal do canal se o usuário o escolher para isso; avise que outros canais também podem usá-lo. Desenhar um principal novo continua esperando a referência. |
+
+**O gato** tem corpo só de lado (sentado, quase de frente) e close só de frente, e `acervo.py vistas` o recusa. Mostre-o com `acervo.py folha <saida.png> --busca gato` e, se o roteiro pedir, um quadro com o close; diga que não há costas nem 3/4 e planeje os planos assim.
+
 ## Personagem novo
 
 - **Apoio** (cliente, vizinho, gente de fundo): pode ser criado direto e mostrado no portão 2.

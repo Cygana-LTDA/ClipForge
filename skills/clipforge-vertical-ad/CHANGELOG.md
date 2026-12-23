@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.20.1 — o que confundia quem lê pela primeira vez (23/12/2026).** Chaves de `CONTENT` do título, da chamada e da tela final; a folha de legendas de exemplo vale só pela forma, e como fazê-la com o kit do cliente antes de o bruto chegar; saídas para um post orgânico sem cara de anúncio; por que declarar só `reels` mantém o desenho anterior. Corrige o texto que dizia que o elemento do template não usado some sozinho: quem esconde é o `timeline.js`.
+
 - **1.20.0 — opções de legenda à vista (23/12/2026).** `caption_options.py` desenha as legendas de `verticalad/caption-looks.json` lado a lado no quadro do vídeo e escreve os campos; `references/legendas.png` mostra as oito. A Skill também diz: onde fica `brands/` e o que fazer com cliente sem manual, que o `zoom` centra no rosto, que o corte padrão tira as mãos, para que serve `captions.problemUntil`, o corte 3:4 da capa na grade do perfil, e que a trilha se pergunta sempre.
 
 - **1.19.0 — as escolhas da Lotus no programa viram campos opcionais (23/12/2026).** `defaults: "neutral"` (cor e enquadramento sem look nem corte), `endCard.seconds` livre no orgânico, `captions.style` com `color`, `weight`, `case`, `align`, `x`, `enter` e `keyword`, e `review` com os limites de ritmo, glitch e trilha dos avisos. O contraste da legenda é medido com a cor dela. Um `edit.json` sem os campos sai igual, quadro a quadro.

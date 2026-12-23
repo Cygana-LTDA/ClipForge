@@ -19,7 +19,7 @@ Choose one contiguous inclusive interval `[startWordIndex, endWordIndex]`.
 - Start early enough to resolve pronouns, comparisons, responses, and references such as “isso”, “ele”, “depois”, or “como eu disse”. Do not start on a dependent clause merely because it sounds energetic.
 - End after the answer, punchline, result, consequence, or usable takeaway. Do not cut immediately before the explanation completes.
 - Keep only context required for comprehension and payoff. Remove greetings, housekeeping, repeated setup, and unrelated trailing material when the remaining interval stays coherent.
-- Respect every exported `candidateLimits` field. Use the package's local word timings only to screen intervals against minimum/maximum duration, keep at least `minimumSpokenWordCount`, prefer speech-dense material compatible with `minimumSpeechCoverageRatio`, never exceed `maximumCandidates`, and keep `candidateSchemaVersion` unchanged. Do not emit timestamps or treat a derived time as authoritative; ClipForge validates the interval and derives final times locally.
+- Respect every exported `candidateLimits` field. Use the package's local word timings only to screen intervals against minimum/maximum duration, keep at least `minimumSpokenWordCount`, keep the share of speech at or above `minimumSpeechCoverageRatio` (above it, denser is not better), never exceed `maximumCandidates`, and keep `candidateSchemaVersion` unchanged. Do not emit timestamps or treat a derived time as authoritative; ClipForge validates the interval and derives final times locally.
 - Avoid candidates that substantially overlap in wording and deliver the same payoff. Distinct excerpts may share brief framing only when they deliver materially different value.
 
 ## Literal hook and evidence
@@ -76,7 +76,7 @@ Score each dimension independently from 0 to 10. Use 0–2 for absent or activel
 - `payoff`: degree to which the interval fulfills its opening expectation.
 - `clarity`: intelligibility of wording and progression.
 - `value`: entertainment, insight, emotion, or practical usefulness actually delivered.
-- `pacing`: density and forward motion without essential gaps.
+- `pacing`: rhythm that suits the channel and the request, without empty stretches that serve nothing. Slow speech and meaningful pauses are not a defect in a calm channel; dense speech is not a merit by itself.
 - `contentFit`: fit to the inferred content type and the user's stated objective.
 
 Scores describe editorial qualities; they are not predicted views, reach, conversion, or virality.
