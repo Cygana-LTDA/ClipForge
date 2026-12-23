@@ -9,13 +9,11 @@ estrutura que comporta uma biblioteca».
 
 ## Medido em 22/12/2026
 
-- `skills/clipforge-vertical-ad` tem 26 mil linhas de código. A API, o `scene3d`, o `worker` e o `scripts/run_tests.py` usam
-  arquivos dela, inclusive o agendador da máquina; 43 arquivos de fora citam a pasta `scripts/`.
 - Os catálogos não conversam: `scene3d/library/library.json` (87, com licença, tamanho e SHA-256), o manifesto da animação
   (93 ids, versões imutáveis), `pixelstudio/acervo/` (328, montado por `comandos/acervo.py json`, com busca e folha, sem versão, estilo ou aprovação), as salas
   3D (3), as marcas (6) e as trilhas.
-- As cores das marcas estão escritas em três lugares: `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/` e
-  `pixelstudio/estudio.py`. A mesma `Exo2-VF.ttf` está cinco vezes no Git.
+- As cores das marcas estão escritas em quatro lugares: `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/`,
+  `motion_base.py` e `pixelstudio/estudio.py`. A mesma `Exo2-VF.ttf` está cinco vezes no Git.
 - `Clips/_trilhas/catalogo.json`, que a API lê, não existe na máquina onde isto foi medido.
 
 ## Regras para todas as fases
@@ -26,27 +24,14 @@ estrutura que comporta uma biblioteca».
 - Uma pasta por assunto, não por item: 328 pastas de um arquivo pequeno seriam piores do que o que existe.
 - O catálogo de cada módulo continua sendo a autoridade. A biblioteca lê todos; ninguém escreve nela à mão.
 
-## Fase B: programa fora das Skills (delicada, um agente, sem outra frente nesses arquivos)
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-| S4 | O agendador, usado por todos os módulos, mora numa Skill. | Módulo `scheduler/` na raiz, com `scheduler.py`, `jobqueue.py`, `machine_usage.py`, `render_lock.py`, `whisper_lock.py`, `job-resources.json` e o `measure_lock.py` das medições. As travas e filas em `%USERPROFILE%\.cache\clipforge\` e o protocolo não mudam: outra cópia do repositório, no caminho antigo, tem de continuar dividindo a mesma fila. Troca com a fila vazia. | `skills/clipforge-vertical-ad/scripts/`, `skills/clipforge-animation-benchmarks/`, `scripts/run_tests.py`, `scene3d/render/queue.py`, API (`Scheduling`, `.csproj`) | fila vazia |
-| S5 | O programa dos anúncios também mora na Skill. | Módulo `verticalad/` na raiz, com `scripts/`, `renderer/`, `template/` e os testes, separados por assunto: montagem, legenda, trilha, recorte e revisão. A Skill fica com `SKILL.md` e references. | `skills/clipforge-vertical-ad/`, `scene3d/person/adlink.py`, API, `worker/`, `scripts/` | S4 |
-| S6 | Comandos com o caminho antigo estão em documentos, em outras cópias do repositório e em pastas de vídeo já montadas. | No caminho antigo, um arquivo curto que chama o novo, só para os comandos citados na documentação. Condição de saída escrita nele: quando as três máquinas estiverem na versão nova. | `skills/clipforge-vertical-ad/scripts/` | S4, S5 |
-| S7 | Nada impede que isso volte. | Regra no `skills/README.md`: script de Skill só serve a ela; o que outro módulo importa mora num módulo. O `check_skills.py` recusa código de fora que aponte para `skills/*/scripts`. `motion-composer`, `animation-composer` e `clip-producer` podem ficar como estão, porque ninguém de fora importa os scripts deles. | `skills/README.md`, `scripts/check_skills.py` | S5 |
-| S8 | A suíte `vertical-ad` leva de 12 a 15 min e roda inteira por qualquer arquivo da pasta. | Com os assuntos separados, o `CHANGE_RULES` roda só o assunto que mudou e quem depende dele. Nenhum teste sai por isso; o `--full` continua com todos. | `scripts/run_tests.py` | S5 |
-
-Pronto quando: `scripts`, `vertical-ad`, `scene3d`, `worker`, `core` e `api` passam; um pedido feito pelo caminho antigo e um pelo
-novo entram na mesma fila; e um anúncio de exemplo sai igual antes e depois.
-
 ## Fase C: biblioteca (trabalho novo)
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S9 | Cada catálogo descreve o item de um jeito. | Ficha comum `clipforge.library-item` v1: `id`, `module`, `kind`, `title`, `summary`, `tags`, `style`, `owner` (canal ou livre), `license`, `version`, `source`, `preview`, `approval`. Cada módulo exporta a sua a partir do catálogo que já tem. Campo que ele não sabe sai vazio, nunca inventado; `approval` só com as palavras literais do usuário. | novo `library/`, exportador em cada módulo, `docs/index.html#contratos` | S2 |
+| S9 | Cada catálogo descreve o item de um jeito. | Ficha comum `clipforge.library-item` v1: `id`, `module`, `kind`, `title`, `summary`, `tags`, `style`, `owner` (canal ou livre), `license`, `version`, `source`, `preview`, `approval`. Cada módulo exporta a sua a partir do catálogo que já tem. Campo que ele não sabe sai vazio, nunca inventado; `approval` só com as palavras literais do usuário. | novo `library/`, exportador em cada módulo, `docs/index.html#contratos` | nenhuma |
 | S10 | Não dá para procurar em tudo. | `python -m library list`, `search`, `sheet` (folha com imagens) e `check`. O índice é gerado e fica fora do Git. | `library/` | S9 |
 | S11 | Só o pixel art tem imagem de cada item. | Prévia por item, feita pelo comando de cada módulo (`acervo.py folha`, quadro solto do motor, `scene3d.library inspect`), guardada fora do Git pelo hash do item: só refaz o que mudou. Blender e motor pela fila, em lotes. | módulos, `library/` | S10; o quadro solto do motor é da onda 1 |
-| S12 | Marca repetida em quatro lugares: a pasta de marcas da Skill, `animation/src/brand/`, `motion_base.py` e `pixelstudio/estudio.py`. | `brands/<marca>/` na raiz com cor, fonte e logotipo, lida por anúncio, motor e estúdio; a `Exo2-VF.ttf` uma vez só. Os valores de cada módulo não mudam ao juntar: diferença encontrada vai para as pendências. Estilo, tom e slogan da Lotus ficam no `lotus-brain`. | `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/`, `pixelstudio/`, `motion_base.py`; e quem lê a pasta: `MotionTools.cs`, `VerticalAdContracts.cs`, `frontend/vite.config.ts`, `frontend/src/motion/canvas.mjs`, `scene3d/boards/draw.py` | S5, MOT S19 |
+| S12 | Marca repetida em quatro lugares: a pasta de marcas da Skill, `animation/src/brand/`, `motion_base.py` e `pixelstudio/estudio.py`. | `brands/<marca>/` na raiz com cor, fonte e logotipo, lida por anúncio, motor e estúdio; a `Exo2-VF.ttf` uma vez só. Os valores de cada módulo não mudam ao juntar: diferença encontrada vai para as pendências. Estilo, tom e slogan da Lotus ficam no `lotus-brain`. | `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/`, `pixelstudio/`, `motion_base.py`; e quem lê a pasta: `MotionTools.cs`, `VerticalAdContracts.cs`, `frontend/vite.config.ts`, `frontend/src/motion/canvas.mjs`, `scene3d/boards/draw.py`; a pasta dos kits está em `adlib.BRANDS_DIR`, em `verticalad/covers/cover.js` e em `VerticalAds:BrandsRoot` | MOT S19 |
 | S13 | A trilha some da lista sem explicação quando o catálogo não está na máquina. A tela do anúncio já avisa; a da animação e a biblioteca, não. | A biblioteca e a API dizem «catálogo de trilhas não encontrado nesta máquina», com o caminho. Nada em `Clips/` é movido. | API, `library/` | S10 |
 | S14 | Ver a biblioteca exige terminal. | Tela no app, só leitura: imagem, busca e filtro por tipo, estilo, dono e licença, com botão para copiar o id. | API, `frontend/` | S11 |
 
