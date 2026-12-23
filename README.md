@@ -14,7 +14,7 @@ validados integralmente contra a revisão local.
 - Windows 10/11;
 - .NET SDK 10;
 - Python 3.12;
-- Node.js e npm;
+- Node.js 24 ou mais novo, com npm;
 - FFmpeg e ffprobe no `PATH`;
 - Deno 2+ recomendado para yt-dlp; Node.js é o fallback.
 
@@ -29,7 +29,34 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 ```
 
 Abra `http://127.0.0.1:5173`. A API usa
-`http://127.0.0.1:5187`.
+`http://127.0.0.1:5187`. O primeiro `start.ps1` compila a API: se ele disser que
+não respondeu a tempo, rode de novo.
+
+Isso basta para importar, transcrever e cortar. O resto se prepara quando for usar
+(os `.ps1` com o mesmo `powershell -ExecutionPolicy Bypass -File`):
+
+| Para usar | Rode uma vez |
+|---|---|
+| Anúncio vertical | `npm install --prefix verticalad/renderer`, com Chrome ou Edge instalado |
+| Motor de animação e a página Acervo | `scripts/setup-animation.ps1` e o build ([Motor de animação](#motor-de-animação)) |
+| Cenário 3D (só no desktop) | `scripts/setup-scene3d.ps1 -Download` e `python -m scene3d.library fetch --download` |
+| Narração | `scripts/setup-narration.ps1` (abaixo) |
+
+### Atualizar uma instalação
+
+Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/scheduler.py --status`):
+
+1. Puxe a versão nova.
+2. Só ao vir de uma versão sem a pasta `verticalad/`: mova
+   `skills/clipforge-vertical-ad/renderer/node_modules` para
+   `verticalad/renderer/node_modules`. Quem trocou `VerticalAds__SkillRoot` por
+   variável de ambiente passa a usar `VerticalAds__ProgramRoot` e
+   `VerticalAds__BrandsRoot`.
+3. Rode `dotnet build ClipForge.slnx -m:2` e, em `animation/`, `npm run build`.
+4. Abra com `scripts/start.ps1`. Se o banco precisar de migração, a API o copia
+   para `data\database\backups` e confere a cópia antes; sem a cópia, ela não sobe.
+5. Pacote de animação exportado antes e ainda não importado: exporte de novo, porque
+   o catálogo mudou.
 
 Para prévias compostas, o FFmpeg precisa aceitar grafos com
 `-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
