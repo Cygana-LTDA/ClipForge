@@ -325,7 +325,7 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
-    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"], {"scripts": [], "vertical-ad": []}),
+    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"], {"scripts": [], "library": [], "vertical-ad": []}),
     (["verticalad/README.md"], {"scripts": []}),
     (["README.md"], {}),
 ])
@@ -784,3 +784,17 @@ def test_only_arguments_that_choose_tests_of_the_tree_allow_reuse(tmp_path):
         assert run_tests.reusable_args(fine), fine
     for unsafe in (["--lf"], ["-s"], ["--junitxml=x.xml"], [str(tmp_path / "fora.py")], ["../fora.py"], ["-p", "x"]):
         assert not run_tests.reusable_args(unsafe), unsafe
+
+
+# --- the library reads the catalogues of the other modules ------------------------------------------
+
+def test_a_catalogue_the_library_reads_also_runs_the_library():
+    own = {"scene3d/library/library.json": "scene3d", "pixelstudio/acervo/objetos/casa.py": "pixelstudio",
+           "verticalad/caption-looks.json": "vertical-ad", "skills/clipforge-vertical-ad/references/scenes.md": "scripts",
+           "skills/clipforge-vertical-ad/brands/pixel/brand.json": "vertical-ad",
+           "backend/src/ClipForge.Api/Services/Narration/NarrationEngines.cs": "api"}
+    for path, suite in own.items():
+        assert (run_tests.ROOT / path).parent.is_dir(), path
+        plan, _ = run_tests.plan_changed([path])
+        assert plan["library"] == [] and suite in plan, path
+    assert "library" not in run_tests.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]

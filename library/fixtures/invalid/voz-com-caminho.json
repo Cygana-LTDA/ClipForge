@@ -1,0 +1,17 @@
+{
+  "contract": "clipforge.library-item",
+  "contractVersion": 1,
+  "id": "voices/voice/motor:clone-user",
+  "module": "voices",
+  "kind": "voice",
+  "title": "Voz do usuário",
+  "summary": "",
+  "tags": [],
+  "style": "",
+  "owner": "usuario",
+  "license": "",
+  "version": "",
+  "source": "exemplo/gravacao",
+  "preview": "",
+  "approval": null
+}

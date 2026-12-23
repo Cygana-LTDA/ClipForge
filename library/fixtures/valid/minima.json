@@ -1,0 +1,17 @@
+{
+  "contract": "clipforge.library-item",
+  "contractVersion": 1,
+  "id": "exemplo/object/balcao",
+  "module": "exemplo",
+  "kind": "object",
+  "title": "balcão",
+  "summary": "",
+  "tags": [],
+  "style": "",
+  "owner": "",
+  "license": "",
+  "version": "",
+  "source": "",
+  "preview": "",
+  "approval": null
+}

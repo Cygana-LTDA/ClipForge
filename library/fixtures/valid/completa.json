@@ -1,0 +1,24 @@
+{
+  "contract": "clipforge.library-item",
+  "contractVersion": 1,
+  "id": "exemplo/place/recepcao.sala@2",
+  "module": "exemplo",
+  "kind": "place",
+  "title": "Recepção",
+  "summary": "Sala clara, com balcão",
+  "tags": [
+    "sala",
+    "dia"
+  ],
+  "style": "pixel art",
+  "owner": "canal-de-exemplo",
+  "license": "CC0-1.0",
+  "version": "2",
+  "source": "https://example.com/recepcao",
+  "preview": "exemplo/recepcao.png",
+  "approval": {
+    "words": "pode usar essa",
+    "date": "2026-12-22",
+    "where": "exemplo, item 1"
+  }
+}
