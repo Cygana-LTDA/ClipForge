@@ -460,6 +460,15 @@ def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(mo
     assert run_tests.end_to_end({"scripts": []})
 
 
+def test_a_render_suite_takes_the_whole_machine(monkeypatch):
+    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+        monkeypatch.delenv(switch)
+    assert all(run_tests.end_to_end({suite: []}) and run_tests.takes_heavy_lock({suite: []}) for suite in run_tests.RENDER_SUITES)
+    assert not run_tests.takes_heavy_lock({"api": []})
+    monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")       # the lint end to end inside `api` takes the lock too
+    assert run_tests.takes_heavy_lock({"api": []})
+
+
 def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     row = {"ramMiB": 900, "vramMiB": 90, "stages": {"core": {"ramMiB": 400, "vramMiB": 0},
                                                     "scripts": {"ramMiB": 200, "vramMiB": 5}}}
@@ -467,3 +476,302 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     assert run_tests.machine_need({"core": []}, False) == {}
     assert run_tests.machine_need({"core": [], "scripts": []}, False) == {"declare": {"ramMiB": 400, "vramMiB": 5}}
     assert run_tests.machine_need({"core": [], "api": []}, False) == {"declare": {"ramMiB": 900, "vramMiB": 90}}
+
+
+# --- the suites that render with the real browser: only --full or their name ---------------------
+
+def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatch, capsys):
+    changed = ["animation/src/a.ts", "animation/render/lib/a.mjs", "backend/src/ClipForge.Api/Services/Animation/X.cs"]
+    plan, _ = run_tests.plan_changed(changed)
+    assert plan and not run_tests.RENDER_SUITES & set(plan)
+    assert run_tests.render_suites_of(changed) == ["animation-golden", "animation-integration", "animation-e2e"]
+    assert run_tests.render_suites_of(["animation/README.md", "scene3d/a.py"]) == []
+    run_tests.summarize({"animation": 0}, {"animation": []}, 0, True, touched=["animation-golden"])
+    out = capsys.readouterr().out
+    assert "só o --full roda: animation-golden, animation-integration, animation-e2e" in out
+    assert "O que mudou passa por animation-golden" in out
+
+
+def test_the_end_to_end_suite_turns_its_switch_on_and_keeps_its_filter():
+    step = run_tests.SUITES["animation-e2e"][1]
+    assert dict(step.env) == {"CLIPFORGE_ANIMATION_E2E": "1"}
+    assert run_tests.command_for(step, [], None)[-2:] == ["--filter", "FullyQualifiedName~EndToEnd"]
+    assert run_tests.command_for(step, ["--filter", "A|B"], None)[-2:] == ["--filter", "(FullyQualifiedName~EndToEnd)&(A|B)"]
+
+
+def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_stops(monkeypatch):
+    codes, ran = {}, []
+
+    def run_process(cmd, *args, **kwargs):
+        ran.append(cmd[-1])
+        return codes.get(cmd[-1], 0)
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    run = lambda: run_tests.run_suite("animation-golden", [], None, 0, {}, None)
+    codes["tests/golden/run.ts"] = 1
+    assert run() == 1 and ran[-2:] == ["tests/golden/transitions.ts", "tests/golden/tilted-text.ts"]
+    codes["build"] = 2
+    ran.clear()
+    assert run() == 2 and ran == ["build"]
+
+
+def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():
+    """A filter that matches nothing passes: a renamed class would leave the suite without a word."""
+    tests = run_tests.ROOT / "backend" / "tests" / "ClipForge.Api.Tests"
+    found = 0
+    for source in tests.glob("*.cs"):
+        lines = source.read_text(encoding="utf-8-sig").splitlines()
+        for number, line in enumerate(lines):
+            if line.strip().startswith("[AnimationEndToEndFact]"):
+                found += 1
+                assert "EndToEnd" in source.stem and f"class {source.stem}" in "\n".join(lines), source.name
+                assert run_tests.RENDER_TRAIT in "\n".join(lines[number - 1:number + 2]), f"{source.name}:{number + 1}"
+    assert found >= 4
+
+
+def test_the_full_level_says_what_it_could_not_run_and_the_name_alone_is_refused(monkeypatch, capsys):
+    monkeypatch.setattr(run_tests, "missing_for_render", lambda: "o navegador")
+    monkeypatch.setattr(run_tests, "SUITES", {"animation-golden": run_tests.SUITES["animation-golden"]})
+    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    assert run_tests.main(["animation-golden"]) == 2
+    assert "falta o navegador" in capsys.readouterr().out
+    assert run_tests.main(["--full"]) == 0
+    out = capsys.readouterr().out
+    assert "validação INCOMPLETA: animation-golden não rodaram, falta o navegador" in out and "validação completa" not in out
+
+
+def test_the_heavy_lock_is_never_waited_for_with_the_machine_in_hand(monkeypatch):
+    """Its holder may be waiting for the machine to get quiet: the runner gives the machine back and only then
+    waits. Here another process takes the lock between the look and the turn, once."""
+    lock = Path(os.environ["CLIPFORGE_HEAVY_MEASURE_LOCK"])
+    events, holder = [], subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    real = run_tests.machine_place
+
+    @run_tests.contextmanager
+    def place(*args, **need):
+        with real(*args, **need) as ticket:
+            events.append("máquina")
+            if len(events) == 1:
+                lock.write_text(json.dumps({"owner": "outro", "pid": holder.pid,
+                                            "startedAt": "2999-01-01T00:00:00Z"}), encoding="utf-8")
+            yield ticket
+        events.append("devolvida")
+
+    def sleep(seconds):
+        assert events == ["máquina", "devolvida"], "esperou a trava com a máquina na mão"
+        events.append("esperou")
+        lock.unlink()
+
+    try:
+        monkeypatch.setattr(run_tests, "machine_place", place)
+        monkeypatch.setattr(run_tests.time, "sleep", sleep)
+        with run_tests.heavy_place("teste") as (ticket, pid):
+            assert ticket and pid == os.getpid()
+            assert json.loads(lock.read_text(encoding="utf-8"))["owner"] == "run_tests"
+        assert events == ["máquina", "devolvida", "esperou", "máquina", "devolvida"]
+        assert not lock.exists()
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_a_run_inside_a_measurement_uses_its_lock_and_leaves_it(monkeypatch):
+    lock = Path(os.environ["CLIPFORGE_HEAVY_MEASURE_LOCK"])
+    lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": os.getpid()}), encoding="utf-8")
+    with run_tests.heavy_place("medida") as (_, pid):
+        assert pid == os.getpid()
+    assert "scheduler-measure" in lock.read_text(encoding="utf-8")
+
+
+# --- reuse of a result that passed ---------------------------------------------------------------
+
+def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    git(repo, "config", "core.autocrlf", "true")
+    (repo / ".gitignore").write_text("dist/\nnode_modules/\n*.wav\nartifacts/\n", encoding="utf-8")
+    (repo / "a.py").write_bytes(b"1\r\n")
+    (repo / "package-lock.json").write_text("{}", encoding="utf-8")
+    dist = repo / "animation" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "runtime.js").write_text("1", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "x")
+    base = run_tests.tree_state(repo)
+    assert base == run_tests.tree_state(repo)
+    seen = {base.content}
+
+    def changed(what: str) -> None:
+        state = run_tests.tree_state(repo)
+        assert state.content not in seen, what
+        seen.add(state.content)
+
+    (repo / "a.py").write_bytes(b"1\n")                     # `git diff` shows nothing here
+    changed("fim de linha")
+    (repo / "a.py").write_bytes(b"2\r\n")
+    changed("diff")
+    (repo / "nova pasta").mkdir()
+    (repo / "nova pasta" / "é.py").write_text("x", encoding="utf-8")
+    changed("arquivo novo")
+    git(repo, "add", ".")
+    changed("índice")
+    git(repo, "commit", "-m", "y")
+    changed("HEAD")
+    (repo / "voz.wav").write_bytes(b"1")
+    changed("ignorado que um teste pode ler")
+    (repo / "node_modules").mkdir()
+    (repo / "node_modules" / ".package-lock.json").write_text("{}", encoding="utf-8")
+    changed("pacotes instalados")
+    (repo / "a.py").unlink()
+    changed("arquivo apagado")
+
+    before = run_tests.tree_state(repo)
+    (dist / "runtime.js").write_text("2", encoding="utf-8")
+    after = run_tests.tree_state(repo)
+    assert after.content == before.content and after.dist != before.dist
+    (repo / "artifacts").mkdir()
+    (repo / "artifacts" / "log.txt").write_text("x", encoding="utf-8")
+    assert run_tests.tree_state(repo) == after              # what the tests only write
+
+    lock = repo / "package-lock.json"                       # edited and put back during a run: same content, other time
+    os.utime(lock, ns=(1, 1))
+    back = run_tests.tree_state(repo)
+    assert back.content == after.content and back.stamps != after.stamps
+    assert run_tests.tree_state(tmp_path / "nada") is None
+
+
+@pytest.fixture
+def sample(tmp_path, monkeypatch):
+    """A suite of one test that counts its runs outside the tree and fails while `fail` exists. `state` is the
+    tree the runner sees; the tools are not asked, to keep it quick."""
+    own_root(tmp_path)
+    case = script(tmp_path, "test_sample.py", f"""
+        from pathlib import Path
+        def test_x():
+            here = Path({str(tmp_path)!r})
+            with open(here / "runs", "a") as stream:
+                stream.write("x")
+            assert not (here / "fail").exists()
+    """)
+
+    class Sample:
+        state = run_tests.TreeState("a", "d", "s")
+        fail = tmp_path / "fail"
+
+        def runs(self) -> int:
+            return len((tmp_path / "runs").read_text()) if (tmp_path / "runs").exists() else 0
+
+    it = Sample()
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    monkeypatch.setattr(run_tests, "tree_state", lambda: it.state)
+    monkeypatch.setattr(run_tests, "_answer", lambda *a: "x")
+    for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+        monkeypatch.delenv(switch)
+    return it
+
+
+def test_a_result_that_passed_is_reused_and_said_so(sample, monkeypatch, capfd):
+    assert run_tests.main(["amostra"]) == 0 and sample.runs() == 1
+    assert "REAPROVEITADO" not in capfd.readouterr().out
+    with monkeypatch.context() as m:
+        m.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+        assert run_tests.main(["amostra"]) == 0
+        # the whole suite asked by name is what --full runs
+        assert run_tests.main(["--full"]) == 0
+    out = capfd.readouterr().out
+    assert "REAPROVEITADO" in out and "--no-reuse" in out and "amostra [reaproveitado]" in out
+    assert sample.runs() == 1
+    assert run_tests.main(["amostra", "--no-reuse"]) == 0 and sample.runs() == 2
+
+
+def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
+    runs = 0
+
+    def ran(*argv: str) -> None:
+        nonlocal runs
+        assert run_tests.main(list(argv)) == 0
+        runs += 1
+        assert sample.runs() == runs, argv
+
+    ran("amostra")
+    ran("amostra", "--", "-q")
+    ran("amostra", "--ram-mib", "3000")
+    monkeypatch.setattr(run_tests, "CHANGE_RULES", [("x", {"amostra": None})])
+    ran("--changed", "x")
+    sample.state = run_tests.TreeState("b", "d", "s")
+    ran("amostra")
+    sample.state = run_tests.TreeState("b", "e", "s")
+    ran("amostra")
+    monkeypatch.setenv("CLIPFORGE_FFMPEG", "outro")
+    ran("amostra")
+    monkeypatch.setattr(run_tests, "_answer", lambda *a: "outra versão")
+    ran("amostra")
+    ran("amostra", "--", "--tb=short")                      # an argument that is not only a choice of tests
+    ran("amostra", "--", "--tb=short")
+    monkeypatch.setattr(run_tests.time, "time", lambda now=time.time: now() + run_tests.REUSE_MAX_AGE_S + 60)
+    ran("amostra")
+
+
+def test_a_failure_is_never_reused_and_takes_the_old_pass_with_it(sample):
+    sample.fail.touch()
+    assert run_tests.main(["amostra"]) == 1 and run_tests.main(["amostra"]) == 1 and sample.runs() == 2
+    sample.fail.unlink()
+    assert run_tests.main(["amostra"]) == 0 and sample.runs() == 3
+    sample.fail.touch()
+    assert run_tests.main(["amostra", "--no-reuse"]) == 1
+    assert run_tests.main(["amostra"]) == 1 and sample.runs() == 5
+
+
+def test_a_tree_that_changed_during_the_run_or_an_interrupted_run_is_not_reused(sample, monkeypatch, capfd):
+    real = run_tests.run_suite
+
+    def touches(*args, **kwargs):
+        code = real(*args, **kwargs)
+        sample.state = run_tests.TreeState("a", "d", "outra hora")     # edited and put back
+        return code
+
+    monkeypatch.setattr(run_tests, "run_suite", touches)
+    assert run_tests.main(["amostra"]) == 0
+    assert "a árvore mudou durante a rodada" in capfd.readouterr().out
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_tests, "run_suite", interrupted)
+    assert run_tests.main(["amostra"]) == 130
+    monkeypatch.setattr(run_tests, "run_suite", real)
+    assert run_tests.main(["amostra"]) == 0 and sample.runs() == 2
+    sample.state = None                                     # a tree that could not be read
+    assert run_tests.main(["amostra"]) == 0 and sample.runs() == 3
+
+
+def test_who_waited_in_the_queue_looks_again_when_its_turn_comes(sample, monkeypatch, capfd):
+    real = run_tests.test_turn
+
+    @run_tests.contextmanager
+    def after_an_equal_run(*args, **kwargs):
+        monkeypatch.setattr(run_tests, "test_turn", real)
+        assert run_tests.main(["amostra"]) == 0             # the run it was waiting for
+        with real(*args, **kwargs) as ticket:
+            yield ticket
+
+    monkeypatch.setattr(run_tests, "test_turn", after_an_equal_run)
+    assert run_tests.main(["amostra"]) == 0
+    assert sample.runs() == 1 and "REAPROVEITADO" in capfd.readouterr().out
+
+
+def test_what_renders_with_the_gpu_and_what_is_measured_always_runs(sample, monkeypatch, tmp_path):
+    assert not any(run_tests.Reuse.allowed(suite, []) for suite in run_tests.RENDER_SUITES)
+    assert run_tests.main(["amostra"]) == 0
+    assert run_tests.main(["amostra", "--measure", "--report", str(tmp_path / "m")]) == 0 and sample.runs() == 2
+    monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
+    assert run_tests.main(["amostra"]) == 0 and run_tests.main(["amostra"]) == 0 and sample.runs() == 4
+
+
+def test_only_arguments_that_choose_tests_of_the_tree_allow_reuse(tmp_path):
+    for fine in ([], ["a.py::test_x", "-k", "--lf", "-q"], ["--filter", "A|B"], ["--test-name-pattern=a"]):
+        assert run_tests.reusable_args(fine), fine
+    for unsafe in (["--lf"], ["-s"], ["--junitxml=x.xml"], [str(tmp_path / "fora.py")], ["../fora.py"], ["-p", "x"]):
+        assert not run_tests.reusable_args(unsafe), unsafe

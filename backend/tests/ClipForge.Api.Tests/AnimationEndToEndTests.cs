@@ -18,6 +18,7 @@ namespace ClipForge.Api.Tests;
 public sealed class AnimationEndToEndTests
 {
     [AnimationEndToEndFact]
+    [Trait("Category", "Render")]
     public async Task A_title_card_draft_renders_probes_and_repeats_identically()
     {
         var root = AnimationEndToEndFactAttribute.Root()!;

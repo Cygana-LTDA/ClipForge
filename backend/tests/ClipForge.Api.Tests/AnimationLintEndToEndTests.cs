@@ -20,6 +20,7 @@ namespace ClipForge.Api.Tests;
 public sealed class AnimationLintEndToEndTests(ITestOutputHelper output)
 {
     [AnimationEndToEndFact]
+    [Trait("Category", "Render")]
     public async Task The_data_sound_demo_lints_with_bottom_errors_in_reference_and_none_in_safe()
     {
         var root = AnimationEndToEndFactAttribute.Root()!;

@@ -27,6 +27,7 @@ public sealed class SequenceGraphicsEndToEndTests
     private const long SequenceStart = 30;
 
     [AnimationEndToEndFact]
+    [Trait("Category", "Render")]
     public async Task An_overlay_rendered_with_alpha_is_composed_over_the_sequence_by_ffmpeg()
     {
         var root = AnimationEndToEndFactAttribute.Root()!;

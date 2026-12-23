@@ -18,6 +18,7 @@ namespace ClipForge.Api.Tests;
 public sealed class AnimationAudioEndToEndTests
 {
     [AnimationEndToEndFact]
+    [Trait("Category", "Render")]
     public async Task The_sonified_data_sound_demo_renders_with_normalized_audio()
     {
         var root = AnimationEndToEndFactAttribute.Root()!;

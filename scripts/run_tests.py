@@ -11,6 +11,7 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
+  --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
 - one run at a time on the machine: a FIFO queue with an OS lock, shared by every worktree; the lock
@@ -33,14 +34,24 @@ those files (CHANGE_RULES), with both sides of a shared contract, leaving out th
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
 
+The suites of RENDER_SUITES (golden frames, renderer integration, animation end to end) drive a real browser and
+the GPU: only --full or their own name runs them, never --changed, which says so. They run after the others, in a
+machine turn of their own that takes the whole machine and the heavy-measure lock (heavy_place).
+
+A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
+reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
+changed meanwhile and RENDER_SUITES are never reused.
+
 Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv of the main checkout
 (a worktree has none of its own).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import signal
@@ -82,10 +93,12 @@ DOTNET_ENV = {"DOTNET_CLI_USE_MSBUILD_SERVER": "0", "MSBUILDDISABLENODEREUSE": "
 
 @dataclass(frozen=True)
 class Step:
-    kind: str                       # pytest | dotnet | node | npm
+    kind: str                       # pytest | dotnet | node | npm | script (a test program run by node itself)
     target: str                     # test path, project or npm script, relative to cwd
     cwd: str = "."
     tests: bool = True              # False: build or lint, skipped on a focused run
+    filter: str = ""                # dotnet: always applied, joined to the filter of a focused run
+    env: tuple[tuple[str, str], ...] = ()
 
 
 SUITES: dict[str, tuple[Step, ...]] = {
@@ -106,7 +119,26 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
     "frontend": (Step("node", "tests/**/*.test.ts", "frontend"),       # what its `npm test` runs
                  Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
+    # RENDER_SUITES. The build comes first where the test reads animation/dist: it is not versioned
+    "animation-golden": (Step("npm", "build", "animation", tests=False),
+                         Step("script", "tests/golden/run.ts", "animation"),
+                         Step("script", "tests/golden/transitions.ts", "animation", tests=False),
+                         Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
+    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),),
+    "animation-e2e": (Step("npm", "build", "animation", tests=False),
+                      Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
+                           filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
 }
+# The suites whose every test renders with the real browser, most of them on the GPU: the `render` mark of a
+# whole suite. Only --full, or their name, runs them.
+RENDER_SUITES = {"animation-golden", "animation-integration", "animation-e2e"}
+# What a change should make its author run by hand (--changed names them; it never runs them).
+RENDER_SUITE_RULES: list[tuple[str, tuple[str, ...]]] = [
+    (r"animation/render/", ("animation-integration", "animation-golden", "animation-e2e")),
+    (r"animation/(?!render/|.*\.md$)", ("animation-golden", "animation-e2e")),
+    (r"backend/src/ClipForge\.Api/Services/Animation/", ("animation-e2e",)),
+    (r"backend/tests/ClipForge\.Api\.Tests/[^/]*EndToEnd", ("animation-e2e",)),
+]
 
 
 # --- two levels (docs/index.html#fila-recursos, «Suítes de teste») ------------------------------
@@ -177,6 +209,13 @@ def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
         else:
             plan[suite] = list(dict.fromkeys(a for args in focused for a in args))
     return plan, unmapped
+
+
+def render_suites_of(files: list[str]) -> list[str]:
+    """The RENDER_SUITES the changed files reach, in the order of SUITES."""
+    touched = {suite for name in files for pattern, suites in RENDER_SUITE_RULES
+               if re.match(pattern, name.replace("\\", "/")) for suite in suites}
+    return [suite for suite in SUITES if suite in touched]
 
 
 def git_lines(root: Path, *args: str) -> list[str]:
@@ -338,7 +377,12 @@ def command_for(step: Step, args: list[str], python: str | None, report: Path | 
     if step.kind == "npm":
         npm = shutil.which("npm") or "npm"
         return [npm, "run", step.target]
+    if step.kind == "script":
+        return [shutil.which("node") or "node", step.target, *args]
     if step.kind == "dotnet":
+        if step.filter:
+            at = args.index("--filter") + 1 if "--filter" in args else 0
+            args = [*args[:at], f"({step.filter})&({args[at]})", *args[at + 1:]] if at else [*args, "--filter", step.filter]
         cmd = ["dotnet", "test", step.target, "-m:2"]
         if report is not None:
             cmd += ["--logger", f"trx;LogFileName={report.name}", "--results-directory", str(report.parent)]
@@ -703,6 +747,269 @@ def test_turn(description: str, focused: bool, directory: Path | None = None, po
         yield turn.ticket
 
 
+@contextmanager
+def try_heavy_lock():
+    """heavy-measure.lock, without waiting: the pid the children may treat as its holder, or None when someone
+    else has it. Yields the measurement around this run when there is one (it already covers the children)."""
+    outer = scheduler.measuring_tree()
+    if outer is not None:
+        yield outer
+        return
+    path = scheduler.measure_lock_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+    except FileExistsError:
+        yield None
+        return
+    record = {"owner": "run_tests", "pid": os.getpid(), "startedAt": datetime.now().astimezone().isoformat(timespec="milliseconds")}
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(json.dumps(record) + "\n")
+    try:
+        yield os.getpid()
+    finally:
+        if scheduler._read_measure_lock() == record:        # never the lock of whoever came after
+            scheduler._try_delete(path, attempts=50)
+
+
+def wait_heavy_lock_free(poll: float = 2.0) -> None:
+    """Wait, holding nothing of the machine, until nobody else has heavy-measure.lock."""
+    said = None
+    while scheduler.measuring_tree() is None and (holder := scheduler._read_measure_lock()) is not None:
+        if scheduler.reclaim_lock(scheduler.measure_lock_path(), holder):
+            continue
+        if holder != said:
+            say(f"esperando a trava de medição pesada ({holder.get('owner', '?')}, pid {holder.get('pid', '?')}); se o dono "
+                f"morreu e ela não sair, apague {scheduler.measure_lock_path()}")
+            said = holder
+        time.sleep(poll)
+
+
+@contextmanager
+def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, **need):
+    """(machine ticket, pid that holds heavy-measure.lock) for the tests that take that lock themselves (golden
+    frames, renderer integration, lint end to end). A test must not wait for it inside the machine turn: its
+    holder may be waiting for the machine to get quiet, and the two would wait for each other. So the runner
+    takes it for them, only once the machine is its own and without waiting; when someone else has it, the
+    machine is given back before waiting. The children get the pid in CLIPFORGE_HEAVY_MEASURE_HELD."""
+    while True:
+        wait_heavy_lock_free(poll)
+        with machine_place(description, stage, **need) as place, try_heavy_lock() as pid:
+            if pid is not None:
+                yield place, pid
+                return
+        say("a trava de medição pesada foi tomada por outro: devolvi a máquina e volto à fila")
+
+
+# --- reuse of a result that passed (docs/index.html#fila-recursos, «Suítes de teste») -------------
+#
+# One hash of the whole tree, not one per suite: the suites read far outside their folders (the Skill checker
+# reads the docs, xUnit runs the Python scripts, the ad reads the animation), and a dependency forgotten in a
+# list would turn into a false «ok».
+
+REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
+RUNNER_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()    # the code running, not the file of later
+# Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+               scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
+ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
+ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
+BROWSERS = tuple(f"C:/Program Files{x86}/{app}.exe" for x86 in ("", " (x86)")
+                 for app in ("Google/Chrome/Application/chrome", "Microsoft/Edge/Application/msedge"))
+# Ignored by Git and either rebuilt from the tree by the suite that uses it or never read by a test.
+GENERATED = {"node_modules", "bin", "obj", "__pycache__", ".pytest_cache", "artifacts", ".venv", ".venv-narration",
+             ".cache", ".vs", ".vscode", ".idea", "data", "Clips", "videos", "pacotes"}
+DIST = "animation/dist"             # ignored, and read by suites that do not build it
+REBUILDS_DIST = {"animation"}       # its first step builds it: the old content does not matter
+
+
+@dataclass(frozen=True)
+class TreeState:
+    """What the tests can see of the checkout. `content` and `dist` go to the key; `stamps` (size and time of every
+    file) only tells whether something was written during a run, even if it was put back."""
+    content: str
+    dist: str
+    stamps: str
+
+
+def tree_state(root: Path = ROOT) -> TreeState | None:
+    """None when it cannot be read whole (not a Git checkout, a file in use): then nothing is reused."""
+    content, dist, stamps = hashlib.sha256(), hashlib.sha256(), hashlib.sha256()
+
+    def add(name: str, digest, path: Path) -> None:
+        # the bytes on disk, not `git diff`: that one hides line endings and files marked assume-unchanged
+        info = path.stat()
+        digest.update(f"{name}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode("utf-8"))
+        stamps.update(f"{name}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
+
+    try:
+        # HEAD, the index, what differs from both and the new files; then the content of every one of them
+        for part in (git_lines(root, "rev-parse", "HEAD"), git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+            content.update("\0".join(part).encode("utf-8") + b"\n")
+        for name in sorted(set(git_lines(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))):
+            path = root / name
+            if path.is_file():
+                add(name, content, path)
+            else:                                           # deleted, or another checkout inside this one
+                content.update(f"{name}\0-\n".encode("utf-8"))
+        ignored = git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+        for name in sorted(ignored):
+            path = root / name
+            if GENERATED & set(Path(name).parts):
+                continue
+            # a voice, a model, a recording: too large to read each time, dated instead
+            for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
+                inside = file.relative_to(root)
+                if file.is_file() and not GENERATED & set(inside.parts) and not inside.is_relative_to(DIST):
+                    info = file.stat()
+                    content.update(f"{inside}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
+        for file in sorted((root / DIST).rglob("*")):
+            if file.is_file():
+                dist.update(f"{file.relative_to(root)}\0{hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode("utf-8"))
+        for lock in sorted(git_lines(root, "ls-files", "-z", "--", "*package-lock.json")):
+            installed = (root / lock).parent / "node_modules" / ".package-lock.json"      # what npm really installed
+            content.update(f"{lock}\0{hashlib.sha256(installed.read_bytes()).hexdigest() if installed.is_file() else '-'}\n"
+                           .encode("utf-8"))
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return TreeState(content.hexdigest(), dist.hexdigest(), stamps.hexdigest())
+
+
+def _file_identity(path: str | Path | None) -> list | None:
+    try:
+        info = Path(path).stat()
+        return [str(path), info.st_size, info.st_mtime_ns]
+    except (OSError, TypeError):
+        return None
+
+
+def _answer(*cmd: str) -> str:
+    try:
+        done = subprocess.run(cmd, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"sem resposta: {type(error).__name__}"
+    return f"{done.returncode} {done.stdout.decode('utf-8', 'replace').strip()}"
+
+
+def tools_identity(python: str | None, env: dict[str, str]) -> dict:
+    """Everything outside the tree that decides what a test does here: machine, tools and variables."""
+    packages = ("import sys, importlib.metadata as m; print(sys.version); "
+                "print(sorted({f\"{d.metadata['Name']}=={d.version}\" for d in m.distributions()}))")
+    programs = [shutil.which(name) for name in ("node", "npm", "dotnet", "ffmpeg", "ffprobe", "git")]
+    shell = Path.home() / ".cache" / "clipforge" / "chrome-headless-shell" / "browser.json"
+    return {"runner": RUNNER_SHA, "root": str(ROOT), "machine": [platform.node(), platform.platform(), os.cpu_count()],
+            "python": [_file_identity(python), _answer(python, "-c", packages) if python else None],
+            "node": _answer(shutil.which("node") or "node", "--version"),
+            "dotnet": _answer(shutil.which("dotnet") or "dotnet", "--version"),
+            "programs": [_file_identity(p) for p in (*programs, *BROWSERS, os.environ.get("CHROME_PATH"), shell)],
+            "env": {k: v for k, v in sorted(env.items())
+                    if (k.upper().startswith(ENV_PREFIXES) or k.upper() in ENV_NAMES) and k.upper() not in NEUTRAL_ENV}}
+
+
+def reusable_args(args: list[str]) -> bool:
+    """Whether the focused arguments only choose tests of this tree. Anything else (a report to write, `-s` to look
+    at the output, `--lf`, which reads the last run, a file outside the tree) always runs."""
+    value_next = False
+    for arg in args:
+        if value_next:
+            value_next = False
+        elif arg in ("-k", "-m", "--filter"):
+            value_next = True
+        elif arg.startswith("-"):
+            if arg not in ("-q", "-v", "-vv", "-x") and not arg.startswith("--test-name-pattern="):
+                return False
+        elif Path(arg.partition("::")[0]).is_absolute() or ".." in Path(arg.partition("::")[0]).parts:
+            return False
+    return True
+
+
+class Reuse:
+    """The results that passed, one small file per key under lock_dir()/passed. Never keeps a value of the
+    environment, only the hash of the key."""
+
+    def __init__(self, identity: dict, quick: bool, ram_mib: int, read: bool, write: bool, directory: Path | None = None):
+        self.identity, self.quick, self.ram_mib = identity, quick, ram_mib
+        self.read, self.write = read, write
+        self.directory = directory or lock_dir() / "passed"
+
+    def path(self, suite: str, args: list[str], state: TreeState) -> Path:
+        key = {"identity": self.identity, "suite": suite, "steps": repr(SUITES[suite]), "args": args,
+               "level": "quick" if self.quick else "full", "ramMiB": self.ram_mib, "tree": state.content,
+               "dist": None if suite in REBUILDS_DIST else state.dist}
+        return self.directory / (hashlib.sha256(json.dumps(key, sort_keys=True).encode("utf-8")).hexdigest() + ".json")
+
+    @staticmethod
+    def allowed(suite: str, args: list[str]) -> bool:
+        # RENDER_SUITES depend on the GPU, its driver and what else the machine draws: they always run
+        return suite not in RENDER_SUITES and reusable_args(args)
+
+    def find(self, suite: str, args: list[str], state: TreeState | None) -> dict | None:
+        if not self.read or state is None or not self.allowed(suite, args):
+            return None
+        try:
+            record = json.loads(self.path(suite, args, state).read_text(encoding="utf-8"))
+            age = time.time() - record["finished"]
+            return record if 0 <= age <= REUSE_MAX_AGE_S and record["suite"] == suite else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def keep(self, suite: str, args: list[str], before: TreeState | None, after: TreeState | None, code: int,
+             seconds: float, deselected: int) -> None:
+        if not self.write or before is None or not self.allowed(suite, args):
+            return
+        path = self.path(suite, args, before)
+        if code:
+            path.unlink(missing_ok=True)            # it passed before and fails now: that pass proves nothing
+            return
+        if after is None or (before.content, before.stamps) != (after.content, after.stamps) \
+                or (suite not in REBUILDS_DIST and before.dist != after.dist):
+            say(f"{suite}: a árvore mudou durante a rodada, então este resultado não será reaproveitado")
+            return
+        self.directory.mkdir(parents=True, exist_ok=True)
+        for old in self.directory.iterdir():
+            try:
+                if time.time() - old.stat().st_mtime > REUSE_MAX_AGE_S:
+                    old.unlink()
+            except OSError:
+                pass                                # another worktree's runner removed it first
+        record = {"suite": suite, "finished": time.time(), "seconds": round(seconds, 1), "deselected": deselected}
+        temporary = path.with_suffix(f".{os.getpid()}.tmp")
+        temporary.write_text(json.dumps(record), encoding="utf-8")
+        os.replace(temporary, path)
+
+
+def say_reused(suite: str, record: dict) -> None:
+    minutes = (time.time() - record["finished"]) / 60
+    say(f"{suite}: REAPROVEITADO, não rodou agora. Passou em {datetime.fromtimestamp(record['finished']):%d/%m %H:%M} "
+        f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s) com a mesma árvore, os mesmos argumentos e as mesmas "
+        "ferramentas. Para rodar de novo: --no-reuse")
+
+
+def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
+    """Whether a test of the plan takes heavy-measure.lock by itself (see heavy_place)."""
+    return any(suite in RENDER_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
+
+
+def missing_for_render() -> str | None:
+    """What this machine lacks to run RENDER_SUITES, None when nothing: a test that skips itself is not a pass."""
+    shell = Path.home() / ".cache" / "clipforge" / "chrome-headless-shell" / "browser.json"
+    try:
+        browser = json.loads(shell.read_text(encoding="utf-8"))["executable"]["path"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "o chrome-headless-shell (scripts/setup-animation.ps1)"
+    render = ROOT / "animation" / "render"
+    if not Path(browser).is_file():
+        return "o chrome-headless-shell (scripts/setup-animation.ps1)"
+    if not (render / "node_modules" / "puppeteer-core").is_dir():
+        return "animation/render/node_modules (scripts/setup-animation.ps1)"
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        return "o FFmpeg no PATH"
+    # the renderer's integration test asks for this adapter by name
+    if "RX 9060" not in _answer(shutil.which("node") or "node", str(render / "tools" / "gpu-adapter.mjs"), "RX 9060").partition('"adapters"')[0]:
+        return "a RX 9060 XT (o desktop)"
+    return None
+
+
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False) -> int:
     peaks = Peaks()
@@ -713,7 +1020,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if args and not step.tests:
             say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
-        report = report_dir / report_name(name, index, step) if report_dir and step.kind != "npm" else None
+        report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
         if quick and step.tests:
             step_args = quick_args(step, step_args)
@@ -721,14 +1028,15 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if quick and step.kind == "pytest":
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
-        code = run_process(cmd, root / step.cwd, env, ram_mib, peaks, sample=report_dir is not None)
-        if quick and step.kind == "pytest" and code == 5:
+        step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks, sample=report_dir is not None)
+        if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
-            code = 0
+            step_code = 0
         if report is not None and report.exists():
             reports.append(report)
-        if code:
-            break                       # a failed build makes the next steps meaningless
+        code = code or step_code
+        if step_code and step.kind != "script":
+            break                       # a failed build makes the next steps meaningless; test programs are independent
     seconds = time.monotonic() - started
     if report_dir is not None:
         write_measure(report_dir, name, seconds, code, peaks, reports)
@@ -754,7 +1062,8 @@ def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
 def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
     file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
-    return any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()) \
+    return any(suite in RENDER_SUITES for suite in plan) \
+        or any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()) \
         or any("e2e" in p.name for p in focused_files(plan, root)) \
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
 
@@ -779,21 +1088,30 @@ def machine_need(plan: dict[str, list[str]], e2e: bool) -> dict:
     return {"declare": {key: max(r[key] for r in rows) for key in scheduler.DECLARE_KEYS}}
 
 
-def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool) -> None:
+def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
+              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = ()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
     failed = [s for s, code in results.items() if code]
     say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
-        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') for s in results)})")
+        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else '') for s in results)})")
     if not quick:
-        say("validação completa das suítes. Os testes ligados por variável de ambiente (E2E com navegador, "
-            "Blender ou GPU) continuam à parte")
+        if left_out:
+            say(f"validação INCOMPLETA: {', '.join(s for s in SUITES if s in RENDER_SUITES)} não rodaram, falta {left_out}")
+        else:
+            say("validação completa das suítes. Os testes ligados por variável de ambiente (Blender do Cenário 3D, "
+                "narração na GPU, aceites do agendador) continuam à parte")
         return
     marks = sum(dotnet_render_marks(s) for s in plan)
     say(f"validação RÁPIDA, não é a completa. Pulados por serem de render (FFmpeg, navegador ou Blender de "
         f"verdade): {deselected} teste(s) do pytest e {marks} marca(s) «Category=Render» do .NET")
-    missing = [s for s in SUITES if s not in plan]
+    missing = [s for s in SUITES if s not in plan and s not in RENDER_SUITES]
     if missing:
         say(f"suítes que não rodaram: {', '.join(missing)}. Antes de integrar, quem coordena roda --full")
+    render = [s for s in SUITES if s in RENDER_SUITES]
+    if render:
+        say(f"suítes de render, que só o --full roda: {', '.join(render)}"
+            + (f". O que mudou passa por {', '.join(touched)}: se mexeu no renderer, no runtime ou no visual, rode-as pelo nome"
+               if touched else ""))
 
 
 def parser() -> argparse.ArgumentParser:
@@ -805,6 +1123,8 @@ def parser() -> argparse.ArgumentParser:
                     help="validação rápida: as suítes do que mudou (git), sem os testes marcados render")
     ap.add_argument("--base", metavar="REF", help="com --changed: inclui o que os commits desde REF mudaram")
     ap.add_argument("--full", action="store_true", help="validação completa: todas as suítes, com os testes de render")
+    ap.add_argument("--no-reuse", action="store_true",
+                    help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
     ap.add_argument("--list", action="store_true", help="mostra as suítes e o que cada uma roda")
     ap.add_argument("--status", action="store_true", help="mostra quem está testando e quem espera")
     ap.add_argument("--ram-mib", type=int, metavar="MIB",
@@ -837,6 +1157,8 @@ def main(argv: list[str] | None = None) -> int:
         code = jq.status(lock_dir() / "queue", "suítes de teste")
         say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
         return code
+    touched: list[str] = []
+    left_out = ""
     try:
         if options.changed and options.full:
             raise UsageError("escolha --changed ou --full")
@@ -852,12 +1174,15 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 files, origin = changed_files(options.base)
             plan, unmapped = plan_changed(files)
+            touched = render_suites_of(files)
             say(f"{len(files)} arquivo(s) ({origin}): "
                 + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
             if unmapped:
                 say(f"sem suíte: {', '.join(unmapped[:8])}{f' e mais {len(unmapped) - 8}' if len(unmapped) > 8 else ''}")
             if not plan:
                 return 0
+            if left := {s for s in plan if s in RENDER_SUITES}:
+                raise UsageError(f"CHANGE_RULES não pode escolher suíte de render: {', '.join(left)}")
         elif options.full:
             plan = {name: [] for name in SUITES}
         else:
@@ -873,8 +1198,10 @@ def main(argv: list[str] | None = None) -> int:
             if lost := missing_paths(plan):
                 raise UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
                                  "da pasta de testes dela)")
-        e2e = end_to_end(plan)
-        ram_mib = ram_ceiling(options.ram_mib, e2e)
+        if any(name in RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
+            if not options.full:
+                raise UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in RENDER_SUITES)} não pode rodar aqui")
+            plan = {name: args for name, args in plan.items() if name not in RENDER_SUITES}
         kinds = {step.kind for s in plan for step in SUITES[s]}
         python = find_python() if "pytest" in kinds else None
         if python is None:
@@ -896,32 +1223,85 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     what = "--changed: " if options.changed else "--full: " if options.full else ""
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
-    # the first word is the suite (its row in the table); the whole label keys the history
-    mode = "focada" if args else "completa" if options.full else "rapida" if options.changed else ""
-    stage = f"{next(iter(plan)) if len(plan) == 1 else '+'.join(plan)} {mode}".strip()
-    failed, results, deselected = 0, {}, 0
+    env = child_env(python_for_env)
+    e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
     try:
+        # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
+        phases = [(part, end_to_end(part)) for part in ({s: a for s, a in plan.items() if s not in RENDER_SUITES},
+                                                        {s: a for s, a in plan.items() if s in RENDER_SUITES}) if part]
+        ceilings = [ram_ceiling(options.ram_mib, e2e) for _, e2e in phases]
+    except UsageError as error:
+        say(str(error))
+        return 2
+    mode = "focada" if args else "completa" if options.full else "rapida" if options.changed else ""
+    results: dict[str, int] = {}
+    reused: set[str] = set()
+    deselected = 0
+    # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
+    may_reuse = not e2e_switched and any(Reuse.allowed(s, a) for s, a in plan.items())
+    identity = tools_identity(python_for_env, env) if may_reuse else {}
+    reuses = [Reuse(identity, options.changed, ram, read=may_reuse and not options.no_reuse and report_dir is None and not e2e,
+                    write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
+
+    def take_what_passed() -> None:
+        nonlocal deselected
+        state = tree_state() if any(r.read for r in reuses) else None
+        for (part, _), reuse in zip(phases, reuses):
+            for name, focused in part.items():
+                if name not in results and (record := reuse.find(name, focused, state)):
+                    say_reused(name, record)
+                    results[name] = 0
+                    reused.add(name)
+                    deselected += int(record.get("deselected") or 0)
+
+    try:
+        take_what_passed()
         short = (bool(args) or options.changed) and not renders_for_real(plan)
-        with test_turn(description, focused=short) as ticket, \
-                machine_place(description, stage, **machine_need(plan, e2e)) as place:
-            env = {**child_env(python_for_env), HELD_ENV: ticket, scheduler.HELD_ENV: place}
-            with tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
-                counter = Path(scratch) / "deselected"
-                if options.changed:
-                    env[DESELECTED_ENV] = str(counter)
-                    env["PYTHONPATH"] = os.pathsep.join(
-                        p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
-                for name, focused in plan.items():
-                    results[name] = run_suite(name, focused, python, ram_mib, env, report_dir, quick=options.changed)
-                    failed = failed or results[name]
-                if counter.exists():
-                    deselected = sum(int(line) for line in counter.read_text().split())
+        if len(results) < len(plan):
+            with test_turn(description, focused=short) as ticket:
+                take_what_passed()                  # the run this one waited for may have been the same
+                for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
+                    todo = {name: focused for name, focused in part.items() if name not in results}
+                    if not todo:
+                        continue
+                    # the first word is the suite (its row in the table); the whole label keys the history
+                    stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
+                    heavy = takes_heavy_lock(todo)
+                    place = heavy_place if heavy else machine_place
+                    with place(description, stage, **machine_need(todo, e2e)) as granted, \
+                            tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
+                        ticket_env = {HELD_ENV: ticket}
+                        if heavy:
+                            ticket_env |= {scheduler.HELD_ENV: granted[0], scheduler.MEASURE_HELD_ENV: str(granted[1])}
+                            # the integration test would write into the main checkout of a worktree
+                            env.setdefault("CLIPFORGE_F1_RENDER_OUT", str(
+                                ROOT / "artifacts" / "test-runs" / f"{datetime.now():%Y%m%d-%H%M%S}-animation-integration"))
+                        else:
+                            ticket_env[scheduler.HELD_ENV] = granted
+                        counter = Path(scratch) / "deselected"
+                        if options.changed:
+                            ticket_env[DESELECTED_ENV] = str(counter)
+                            ticket_env["PYTHONPATH"] = os.pathsep.join(
+                                p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
+                        state = tree_state() if reuse.write else None
+                        for name, focused in todo.items():
+                            counter.unlink(missing_ok=True)
+                            started = time.monotonic()
+                            results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
+                                                      quick=options.changed)
+                            seconds = time.monotonic() - started
+                            skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
+                            deselected += skipped
+                            after = tree_state() if reuse.write else None
+                            reuse.keep(name, focused, state, after, results[name], seconds, skipped)
+                            state = after
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
         return 130
+    results = {name: results[name] for name in plan}
     if options.changed or options.full:
-        summarize(results, plan, deselected, quick=options.changed)
-    return failed
+        summarize(results, plan, deselected, options.changed, reused, left_out, touched)
+    return next((code for code in results.values() if code), 0)
 
 
 if __name__ == "__main__":

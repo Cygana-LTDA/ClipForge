@@ -13,7 +13,7 @@ the sections of `docs/index.html#conteudo`.
 - `animation`: animation engine (validator, frame runtime, templates, manifest); Node
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
-- `pixelstudio`: pixel-art studio in Python for story videos with characters (rooms, cast, camera, render).
+- `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands and `acervo/`, the reusable library (one file per subject).
 - `worker`: Python transcription and narration worker.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
 - `radar`: Content Radar instructions and package model.
@@ -168,12 +168,13 @@ python scripts/run_tests.py --full                 # whoever coordinates, once, 
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
 not a full validation. Agents sharing a worktree pass their own paths. `dotnet build -m:2` before
-`--full` if the solution must compile as a whole.
+`--full` if the solution must compile as a whole. A suite that passed is reused while the tree, tools
+and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
-  `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the
-  runtime or the render job changes, also `npm run test:integration` in `animation/render`
-  and the API test enabled by `CLIPFORGE_ANIMATION_E2E=1` (real browser and GPU).
+  `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the runtime
+  or the render job changes, also `run_tests.py animation-golden animation-integration animation-e2e`
+  (real browser and GPU: only `--full` or their names run them).
 - Cenário 3D builder, profiles or render command: the Blender E2E tests in the
   `clipforge-scene3d` Skill (section «Para quem muda o módulo»).
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
