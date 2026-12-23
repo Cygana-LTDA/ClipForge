@@ -2,9 +2,17 @@
 
 **Gênero:** <qual>. **Duração:** <s> em <n> planos. **Falas:** <n>, com <n> palavras (uns <s> de voz).
 
-**A história em uma linha.** <Quem, onde, o que dá errado e o que essa pessoa precisa fazer.>
+**A história em uma linha.** <Quem, onde e o que acontece.>
 
-**A pergunta que segura até o fim.** <A dúvida que nasce nos três primeiros segundos e só se resolve na virada.>
+**O que faz continuar vendo.** <O que esta história usa: uma dúvida, um personagem, o clima, o ritmo, uma escalada...>
+
+**Quem conta.** <Personagens em cena, narrador, os dois, ou ninguém fala.>
+
+**Como abre.** <O que se vê e se ouve primeiro, e por que serve a esta história.>
+
+**Como passa de um plano ao outro.** <A passagem ou as passagens, e o que cada uma quer dizer aqui.>
+
+**Como termina.** <A última imagem e o que ela deixa.>
 
 ## Por que combina com o canal
 
@@ -35,7 +43,8 @@ O que cada um faz com o corpo, na ordem em que aparece. Procure cada linha em `c
 
 ## Planos
 
-Tempo em segundos. «(segue)» é a mesma fala por cima do corte. «MESMO quadro» repete a câmera de propósito.
+Tempo em segundos. «(segue)» é a mesma fala no plano seguinte. «Saída» é como este plano passa ao próximo: `corte`, `fusao`, `escurece`... (`comandos/acervo.py listar --busca transicao`)
+ou em palavras. Id entre crases, no lugar e na ação, entra pronto no rascunho que `comandos/esqueleto.py` escreve.
 
 | Nº | Início | Dur. | Lugar | Enquadramento e câmera | Ação | Fala | Expressão | Texto na tela | Som (depois) | Saída |
 |---|---|---|---|---|---|---|---|---|---|---|

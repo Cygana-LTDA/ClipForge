@@ -1,35 +1,52 @@
 # Direção: câmera, ritmo e legenda
 
-Conteúdo: [Ritmo](#ritmo) · [Câmera](#câmera) · [Personagens](#personagens) · [Legenda e texto](#legenda-e-texto) · [Som ausente](#sem-som) · [As voltas](#as-voltas) · [Armadilhas](#armadilhas)
+Conteúdo: [Ritmo](#ritmo) · [De um plano ao outro](#de-um-plano-ao-outro) · [Câmera](#câmera) · [Personagens](#personagens) · [Legenda e texto](#legenda-e-texto) · [Som ausente](#sem-som) · [As voltas](#as-voltas) · [Armadilhas](#armadilhas)
 
 ## Ritmo
 
 O ritmo é o do estilo aprovado. Ferramentas:
 
 - Plano curto acelera, plano longo dá tempo de olhar; o contraste entre os dois é o que se sente.
-- Corte seco, fusão ou transição desenhada: escolha uma linguagem e mantenha.
 - A fala pode passar por cima do corte quando a reação importa mais que quem fala.
 - Trecho parado de propósito se escreve no roteiro; o `confere` pode avisar, e o aviso se explica no relatório.
-- O quadro 0 vira a capa em muitos destinos: se ele começa vazio, combine outra capa.
+- A primeira imagem e a capa são duas decisões ([história](historia.md#abrir-e-terminar)). Em destino que usa o quadro 0 de capa, olhe esse quadro sozinho e combine com o usuário.
+
+## De um plano ao outro
+
+Sem `entra=`, o programa corta seco. É só o que acontece quando ninguém escolhe: decida cada passagem pelo que ela diz.
+
+| O que a passagem diz | Opções |
+|---|---|
+| Mesmo momento, outro olhar | Corte seco; corte no meio de um gesto que continua no plano seguinte |
+| A fala ou o som puxa a próxima cena | Fala por cima do corte (`falas=['x-f08#1/2']`); som do lugar seguinte entrando antes |
+| Passou tempo, mudou o lugar | `fusao`, `escurece`, `iris`, `porta`, `empurra`; um plano sem gente; a luz da mesma sala mudando |
+| Ligação entre duas coisas | Forma, cor ou posição igual nos dois planos; objeto que sai de um e entra no outro |
+| Pressa, susto, piada | `chicote`, `blocos`, `clarao`, `linha`; vários planos curtos |
+| Nada interrompe | Um plano longo com a câmera andando; pessoas entram e saem; tela dividida (`quadros=[...]`) |
+
+Uma história pode usar uma só ou misturar; o que confunde é a mesma passagem com dois sentidos. As passagens com nome estão em `acervo.py listar --busca transicao`; outra sua é `efeitos.TRANSICOES['nome']=f`.
+Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a lê.
 
 ## Câmera
 
 - Dê ao movimento um começo e um fim. Plano parado também é escolha.
 - O estúdio faz aberto, médio, close, detalhe, por cima do ombro, câmera baixa e câmera alta. Variar ou repetir é linguagem: decida.
 - Nos planos médios, suba a linha do horizonte: teto demais esvazia o quadro.
-- Gesto pequeno não se lê no plano aberto. Objeto entregue, dedo apontando e cartão na mão pedem **close ou mão grande na frente da câmera**.
+- Gesto pequeno não se lê no plano aberto. Para objeto entregue, dedo apontando ou cartão na mão, há close, mão no close (`Close(..., mao='queixo')`), mão grande na frente da câmera e, no corpo inteiro, `mostra=True`, que ergue e aumenta o objeto.
 
 ## Personagens
 
 - Dê a cada pessoa em cena algo para fazer, mesmo que seja esperar.
 - Cada pessoa entra em cena por algum lugar; não aparece de repente.
 - Na emenda entre planos, confira lado, objeto na mão e direção do olhar.
-- Emoção forte vai no close. Bigode, óculos e capuz escondem expressão: ajude com o corpo.
+- Bigode, óculos e capuz escondem expressão: ajude com o corpo, com a mão ou com `bigode='caido'`. O corpo e o close aceitam as mesmas expressões.
 
 ## Legenda e texto
 
 - Decida onde a legenda cabe **antes** de posicionar o ator. É o que mais obriga a refazer.
 - Nunca sobre rosto nem sobre a mão que importa; a altura fica estável entre planos seguidos.
+- `legenda='auto'`, no plano ou no vídeo todo, escolhe a linha que não cobre rosto, mão (também a do close), placa, tela, cartaz nem texto, e fica na do plano anterior quando ela serve. É opção: quem prefere uma altura fixa põe o número.
+- Texto que cai e passa por um rosto: `entra='cai_livre'` desce só o que couber. Poeira forte sem virar fila de bolas: `Efeito('poeira', ponto, forca=2, cheia=True)`.
 - As linhas 0 a 25 e de 265 para baixo (de 320) ficam sem nada essencial: a interface da rede cobre.
 - Texto que conta a história precisa ser lido no tempo em que fica na tela, em letra grande: conte 1 s para umas cinco palavras.
 
@@ -45,7 +62,10 @@ Muita gente assiste sem som: por isso o portão 3 é o vídeo mudo. Se o estilo 
 
 ## Armadilhas
 
-- Pessoa vista de cima ou deitada não existe no estúdio. Use câmera inclinada, a pessoa na borda, ou só o detalhe.
-- Abraço em volta de um objeto não fecha os braços. Corte para o close dos dois.
+- Pessoa vista de cima: `vista='cima'` serve a toda ação, com a câmera olhando o chão. Deitada: ações `deitado` e `deitado_brucos`; no close, `deitado='dir'`. A altura da cama vai em `y=`.
+- Abraço em objeto: `abracar_objeto` (algo que se carrega) e `abracar_movel` (algo maior, parado). Entre duas pessoas, `abracar`.
+- Braço que desce entre duas ações seguidas: `(1.2, ('levantar_objeto', 'emenda'))` continua de onde a mão estava.
+- Pessoa fora da luz da cena: `Ator(luz=...)` ou o efeito `contraluz`. Confira pele e roupa depois.
+- Exemplos de cada um em `pixelstudio/GENTE.md` e `ROSTO.md`. Todo desenho novo se olha em movimento antes de aprovar.
 - Objeto que aparece ou cai sozinho parece erro: mostre a mão que o põe.
-- Cartão final curto demais não dá tempo de ler. Conte 1 s depois do texto completo.
+- Se houver cartão no fim, dê tempo de ler: conte 1 s depois do texto completo.

@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Animação com história
@@ -21,6 +21,8 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 - **Quatro portões:** roteiro, visual, vídeo mudo e vídeo final. Só a mensagem do usuário aprova; silêncio, pedido antigo ou «ok» de outro
   agente não valem. Guarde a frase literal na tabela «Aprovações» do `contexto.md` da história.
 - **Juntar portões** só se o usuário pedir. Vale oferecer quando tudo o que aparece já foi aprovado antes.
+- **Opção não é regra.** Passagem entre planos, primeira imagem, final, ritmo, legenda e som são escolhas desta história, feitas no roteiro. Repetir a do vídeo anterior também é
+  escolha: diga por quê.
 - **Referência antes de estilo.** Personagem principal ou estilo novo começa por uma referência do usuário, nunca por tentativa. A referência dá o
   estilo; a arte dela não é copiada.
 - **Nada de pessoa real no Git:** nome, foto e descrição de traços ficam fora de código, roteiro e documento. Pessoa retratada precisa concordar antes de publicar.
@@ -34,8 +36,9 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 ### 1. Contexto
 
 Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pelo [passo comum](../../canais/README.md) ([contexto](references/contexto.md)): gênero e estrutura,
-ritmo, som e fecho, não só o visual. O teste pequeno aqui é um quadro parado com uma fala. Abra a pasta da
-história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
+ritmo, som e fecho, não só o visual. As opções daqui dizem **como o canal conta**; que história contar é do passo 2 ([o que cada escolha decide](references/contexto.md#estilo-ou-história)).
+O teste pequeno é um quadro parado com uma fala, feito com gente e lugar que já existem no acervo. Se o estilo pede alguém que ainda não existe, aqui fica só a escolha em palavras, e o teste
+passa a ser a primeira parte do portão 2; a ficha do canal é escrita depois desse sim. Abra a pasta da história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
 
 ```powershell
 & $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>
@@ -44,9 +47,9 @@ história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar,
 ### 2. Roteiro
 
 Escreva `roteiro.md` e `<nome>.falas.json` a partir do contexto e na estrutura escolhida ([história](references/historia.md)), com a lista
-de **ações e objetos por personagem**, que decide o trabalho dos passos seguintes.
+de **ações e objetos por personagem**, que decide o trabalho dos passos seguintes. Encenada, narrada ou as duas: a escolha muda as falas e os planos.
 
-> **Portão 1.** Mostre a história em poucas linhas e as falas em ordem. «Você aprova este roteiro para eu passar ao visual, ou quer mudar algo?»
+> **Portão 1.** Mostre a história em poucas linhas, como abre, como termina e as falas em ordem. Não pergunte de novo o estilo já escolhido; se a opção escolhida já era esta história, mostre só o que falta. «Você aprova este roteiro para eu passar ao visual, ou quer mudar algo?»
 
 ### 3. Reusar ou criar
 
@@ -55,14 +58,18 @@ Para cada personagem, lugar, objeto e ação do roteiro, decida **usar, adaptar 
 ```powershell
 & $py pixelstudio/comandos/acervo.py listar --busca <palavra>
 & $py pixelstudio/comandos/acervo.py folha artifacts/historias/<nome>/acervo.png --canal <canal>
+& $py pixelstudio/comandos/acervo.py vistas <id> artifacts/historias/<nome>/protagonista.png    # só ele, em quatro vistas e close
 ```
+
+> **Portão 2, primeira parte, só com protagonista novo.** Mande a folha dele sozinho, antes de desenhar os planos. «Você aprova este personagem, ou quer mudar algo?» Quem já foi aprovado não passa por aqui.
 
 ### 4. Quadros parados
 
-Uma imagem por plano, já com elenco, lugar, câmera e legenda. O que é novo entra só no acabamento que a imagem pede; os movimentos ficam para o passo 5
+O rascunho do vídeo sai das tabelas do roteiro; complete câmera e posições. Uma imagem por plano, já com elenco, lugar, câmera e legenda. O que é novo entra só no acabamento que a imagem pede; os movimentos ficam para o passo 5
 ([ambientes](references/ambientes.md), [direção](references/direcao.md)).
 
 ```powershell
+& $py pixelstudio/comandos/esqueleto.py artifacts/historias/<nome>    # grava video-do-roteiro.py; não mexe no video.py
 & $py artifacts/historias/<nome>/video.py quadros
 ```
 
@@ -79,9 +86,10 @@ Anime, critique como o espectador deste canal e refaça até não achar defeito 
 Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md)).
 
 ```powershell
-& $py artifacts/historias/<nome>/video.py planos    # tempo de cada plano, sem desenhar
+& $py artifacts/historias/<nome>/video.py planos    # tempo de cada plano, sem desenhar; recusa nome errado de efeito, parâmetro ou estado e diz o certo
 & $py artifacts/historias/<nome>/video.py folha     # quadros do vídeo todo, para olhar
 & $py artifacts/historias/<nome>/video.py confere   # avisos
+& $py artifacts/historias/<nome>/video.py previa numeros=1    # MP4 pequeno, para ver no celular em movimento
 & $py artifacts/historias/<nome>/video.py final     # MP4 1080 × 1920 e o arquivo de tempos; nunca sobrescreve
 ```
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 23/12/2026
+
+- Passagem entre planos, abertura, capa e final viram tabelas de opções, com o que cada uma diz. Antes o texto levava sempre ao corte seco, ao quadro 0 como capa e à volta do primeiro quadro.
+- `historia.md`: história narrada ao lado da encenada, e série (o que volta, retomada, o que fica aberto).
+- O passo 1 decide como o canal conta; o portão 1, o que se conta. Protagonista novo é aprovado sozinho na primeira parte do portão 2, com `acervo.py vistas`.
+- Desenhos novos do estúdio (mão no close, vista de cima, deitado, abraço em objeto), `esqueleto.py` (rascunho do vídeo a partir do roteiro), prévia para celular e legenda automática que vê tela, cartaz e mão.
+- Elenco de apoio que vira fixo, criança em cena e voz de criança.
+
 ## 0.3.0 — 23/12/2026
 
 - Gênero, estrutura, ritmo, número de falas e de lugares, som e fecho viram opções. A pixel art aparece como o único visual pronto hoje, não como regra. A

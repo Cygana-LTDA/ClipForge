@@ -18,12 +18,18 @@ objeto da virada merece, mesmo que dê trabalho.
 - Não use o mesmo lugar em dois vídeos seguidos do canal sem mudar luz, câmera ou arrumação, a não ser que seja de propósito.
 - Se mais da metade dos itens for nova, avise o usuário no portão 2 e diga o que dá para trocar.
 
+- `acervo.py exemplo <id>` escreve a chamada pronta de qualquer item, com o nome de cada argumento. A ordem muda de um móvel para outro: chame pelo nome.
+
 `reuso.md` traz uma linha por item: `item | escolha | id no acervo | motivo | trabalho (pequeno, médio, grande)`.
 
 ## Personagem novo
 
 - **Apoio** (cliente, vizinho, gente de fundo): pode ser criado direto e mostrado no portão 2.
-- **Principal do canal:** só com referência do usuário, e aprovado sozinho, em quatro vistas, antes de entrar numa história.
+- **Principal do canal:** só com referência do usuário. É a **primeira parte do portão 2**: depois do roteiro aprovado e antes dos quadros, mande a folha dele sozinho (`acervo.py vistas <id> saida.png`; com
+  `--de ambientes.py` se ele ainda mora na pasta da história) e guarde a frase na linha «protagonista» das aprovações. Aprovado uma vez, vale para os próximos vídeos, até mudar.
+- **De apoio a fixo:** quem agradou pode voltar. Pergunte ao usuário, guarde a frase na ficha do canal e, se virar o principal, mostre as quatro vistas dele como a de qualquer protagonista. Se a figura é `livre`
+  no acervo, outro canal também pode usá-la: para ser só deste, faça uma variação com id próprio.
+- **Criança:** corpo e close próprios, no acervo. Quando contracena com adulto, confira a altura do olhar e o que cabe no quadro. A voz dela é decidida antes do roteiro ([voz](voz-e-som.md#1-conseguir-as-falas)).
 - Cada pessoa precisa ser reconhecida pela **silhueta e por duas cores**, já no plano aberto. Varie idade, corpo, tom de pele, cabelo e roupa.
 - Corpo inteiro, close e cores saem da mesma tabela. Compare os dois lado a lado antes de filmar.
 - Rosto de pessoa real só com o aceite dela, sempre desenhado, nunca com pedaço de foto.

@@ -15,10 +15,12 @@ Preencha antes do roteiro. O que não souber fica «não sei» e vira pergunta p
 
 ## Este vídeo
 
-- **Tipo:** história solta, série, anúncio, caso real, clipe...
+- **Tipo:** história solta, série (qual episódio e o que volta), anúncio, caso real, clipe...
+- **Quem conta:** personagens em cena, narrador, os dois, ou ninguém fala.
+- **Capa:** de onde sai (um quadro do vídeo, qual; uma imagem à parte; não precisa).
 - **Objetivo:** o que a pessoa deve sentir, lembrar ou fazer no fim.
 - **Onde passa:** plataforma, com ou sem som, formato.
-- **Duração pedida:** em segundos. Escreva o roteiro para uns 85% dela.
+- **Duração:** quanto, ou livre; se é fixa, quanto de folga fica para a voz e a montagem.
 - **Prazo e limites:** o que não dá para fazer desta vez.
 
 ## O que já foi contado
@@ -41,6 +43,7 @@ Copie as palavras do usuário como ele escreveu. Sem resposta, a linha fica vazi
 | Portão | Data | Pergunta | Resposta literal do usuário |
 |---|---|---|---|
 | roteiro | | | |
+| protagonista, em quatro vistas (só se for novo) | | | |
 | visual | | | |
 | vídeo mudo | | | |
 | vídeo final | | | |

@@ -21,6 +21,20 @@ história vale para um vídeo só. Roteiro sem as duas é palpite.
 
 Mostre ao usuário o que você entendeu e siga o [passo comum](../../../canais/README.md#construir-o-estilo): referências, opções diferentes, escolha, teste pequeno e ficha.
 
+## Estilo ou história
+
+O passo comum pede opções, e o roteiro também. São perguntas diferentes:
+
+| Escolha | Decide | Vale para | Onde fica |
+|---|---|---|---|
+| **Estilo** (passo 1) | Como o canal conta: encenado ou narrado, ritmo, luz, passagens, texto na tela, som, jeito de abrir e de acabar | Os vídeos deste tipo, até o usuário mudar | Ficha do canal |
+| **História** (passo 2) | O que acontece, com quem, onde e o que se diz | Este vídeo | `roteiro.md` |
+
+- Canal com estilo aprovado: vá direto às ideias de história.
+- Canal novo e tema dado: cada opção de estilo pode usar o mesmo tema como exemplo; diga que é exemplo.
+- Vídeo solto, sem canal que continue: uma pergunta só, com opções que juntam as duas coisas. A resposta vale para o estilo, e o portão 1 mostra o roteiro escrito.
+- A ficha guarda o que se escolheu e o que ficou aberto. Campo aberto é decidido história a história.
+
 ## O que muda conforme o tipo
 
 | Tipo | O que o roteiro prioriza | Cuidado |

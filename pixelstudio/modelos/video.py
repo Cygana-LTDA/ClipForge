@@ -9,7 +9,8 @@ PASTA=os.path.dirname(os.path.abspath(__file__))
 # alvo=(35,50) faz `planos` e `confere` avisarem quando a duração sai do pedido.
 v=Video('{{canal}}',nome='{{nome}}',falas=falas_atual(PASTA,'{{nome}}'),estilo={{estilo}},alvo=None)
 
-# Exemplo de quatro planos: apague e escreva os do roteiro.
+# Exemplo de quatro planos, só para mostrar as chamadas: apague e escreva os do roteiro. `comandos/esqueleto.py` tira o rascunho das tabelas dele.
+# Abertura, passagens (`entra=`; sem nada, corta seco) e final são os da história; o cartão é um final possível.
 v.plano('{{nome}}_sala',falas=['{{nome}}-f01'],atores=Ator('zelador',pos=(-.35,3.3),acao='olhar_em_volta',expressao='preocupado'),
         camera=dict(z=[(0,0.),(-.01,.35)]),estado={'lampada':dict(luz=0)},efeitos=Efeito('escuro','zelador',r=80))
 v.plano('{{nome}}_sala',falas=['{{nome}}-f02'],atores=[Ator('florista',pos=(.45,3.3),acao='apontar',expressao='confiante'),Ator('zelador',pos=(-.55,3.5),expressao='surpreso')],
