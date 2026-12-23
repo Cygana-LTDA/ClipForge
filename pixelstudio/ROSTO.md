@@ -54,22 +54,25 @@ Close('gato', y=205, expressao='surpreso')
 
 ## Mãos
 
-`mao='queixo'` põe a mão pronta; `mao=dict(...)` ajusta; uma lista põe duas. É desenhada por cima do busto, na pele e na manga da pessoa.
+`mao='queixo'` põe a mão pronta; `mao=dict(...)` ajusta; uma lista põe duas (uma de cada lado). O braço inteiro gesticula, com a pele e a manga da pessoa, e toma o lugar do que estava parado daquele lado.
 
 | pose | como fica |
 |---|---|
-| `queixo` · `silencio` · `boca` · `testa` | pensando · dedo nos lábios · tapa a boca · mão na testa |
+| `queixo` · `silencio` · `boca` · `testa` | pensando, com o indicador no queixo (de perfil, o queixo no punho) · dedo nos lábios · tapa a boca · mão na testa (cobre um olho em parte) |
 | `peito` | mão no peito; não acompanha a cabeça, como `segura` |
-| `telefone` · `mostra` · `segura` | celular na orelha · cartão à frente · caneca |
-| `aceno` · `aponta` · `punho` | tchau · indicador erguido · punho fechado |
+| `telefone` · `mostra` · `segura` | celular na orelha · cartão ao lado do rosto · caneca na altura do peito |
+| `aceno` · `aponta` · `punho` | tchau · indicador erguido · punho fechado. Os dois primeiros abrem para fora do busto: dê folga desse lado (`x=70`), como na `testa` (`x=66`) e no `telefone`, que abrem o cotovelo |
 
-- No dict: `pose` (obrigatória), `gesto` (`aberta plana punho aponta pensa segura pinca`, para trocar os dedos), `lado='esq'`, `x` e `y` (pixels), `ang` (graus), `k` (tamanho), `objeto` e `sobe` (0 = fora do quadro, 1 = no lugar).
+O braço tem ombro, cotovelo e punho de comprimento fixo por pessoa (`rosto_braco.py`). A pose só diz onde o punho fica, para onde a mão aponta e quanto ela está à frente; o cotovelo mais natural sai da conta, para cada altura e largura de pessoa, e a pose pode dizer onde o quer (`cotovelo=(x, y)` a partir do ombro). `sobe` gira o ombro e o cotovelo do braço solto até a pose: nada desliza, e com menos de meio segundo o movimento fica brusco.
+Pose nova: faça-a com o próprio corpo antes, olhe-a ampliada em gente larga, magra e na criança, de frente e de lado, e no meio da subida. `tests/test_bracos.py` mede comprimento, cotovelo e punho; se ficou natural, só o olho diz.
+
+- No dict: `pose` (obrigatória), `gesto` (`aberta plana punho aponta cala pensa segura ouvido pinca`, para trocar os dedos), `lado='esq'` (lado da tela; de perfil é o braço de lá, que passa por trás do corpo), `x` e `y` (pixels: o punho anda e o braço acompanha até onde alcança), `ang` (graus), `k` (tamanho), `objeto` e `sobe` (0 = braço solto, 1 = na pose).
 - Tudo anda no tempo: `mao=dict(pose='testa', sobe=[(0,0),(.4,1)])`; `mao=[(0,None),(1.2,'boca')]`.
 - Objetos: `celular`, `celular_aceso`, `caneca`, `cartao`, `papel`, `flores`, `chave`; `objeto='nenhum'` tira o da pose. O seu: `@rosto_mao.objeto('nome')` sobre uma função `f(M)`.
-- `rosto_mao.mao_solta('florista', gesto='aponta', ang=-30, objeto=None)` devolve só a mão, para `Sobre`: dedo que entra de fora, mão que entrega.
+- `rosto_mao.mao_solta('florista', gesto='aponta', ang=-30, objeto=None)` devolve a mão com o antebraço, para `Sobre`: dedo que entra de fora, mão que entrega.
 - O gato não tem mão. A legenda `'auto'` e o `confere` veem essas mãos.
 
-`Close(deitado='dir')` (ou `'esq'`) vira o busto um quarto de volta, com a cabeça para esse lado e o corpo saindo pelo outro; `x` e `y` continuam na base do pescoço.
+`Close(deitado='dir')` (ou `'esq'`) vira o busto um quarto de volta, com a cabeça para esse lado e o corpo saindo pelo outro; `x` e `y` continuam na base do pescoço. Quem gesticula é o braço de cima; `lado=` escolhe outro.
 
 ## Fala e movimento (`rosto_fala.py`, tudo acessível por `rosto`)
 
@@ -94,7 +97,7 @@ Close('gato', y=205, expressao='surpreso')
 ## Velocidade e arquivos
 
 Média de 0,023 s por desenho novo (pior 0,09 s); repetido, 0,0001 s. A memória guarda 1024 bustos.
-`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_mao.py` (mãos grandes), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
+`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_mao.py` (gestos, poses e o braço vestido), `rosto_braco.py` (as juntas do braço, só geometria), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
 
 ## Evite
 

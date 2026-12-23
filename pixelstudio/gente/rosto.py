@@ -356,8 +356,8 @@ def _arco(T,c,r,th):
 
 # ---- corpo
 class Corpo:
-    def __init__(s,T,q,resp):
-        s.T,s.q,s.g=T,q,GENTE[q]; s.S=PELE[s.g['pele']]
+    def __init__(s,T,q,resp,sem=()):
+        s.T,s.q,s.g=T,q,GENTE[q]; s.sem,s.mangas,s.xadrez,s.barra=sem,{},False,None; s.S=PELE[s.g['pele']]
         def f(p):
             kx,ky=s.g.get('corpo',(1,1)); x=(p[:,0]-44)*K; x=np.where(np.abs(x)<22,x*(1-(1-kx)*.45),np.sign(x)*(22*(1-(1-kx)*.45)+(np.abs(x)-22)*(kx*1.0 if kx<1 else kx))); y=(p[:,1]-39)*K; y=np.where(y>0,y*ky+np.maximum(0,y-95)*(1-ky)*4,y); return np.stack([x,y-resp*np.clip(1-y/90,0,1)],1)*T.z
         T.f=f; T.u=K
@@ -383,23 +383,29 @@ def _tela(espelho,perto):
     if perto<=1.: return Tela(W,H,ANC[0],ANC[1],espelho)
     d=round(2*perto); T=Tela(W+40,400,110+(d if not espelho else -d),round(142+43*perto),espelho); T.z=perto; return T
 @lru_cache(maxsize=256)
-def _corpo(q,vista,resp,espelho,traje,perto):
-    T=_tela(espelho,perto); c=Corpo(T,q,resp); GENTE[q]['roupa'+traje](c,vista); return T.img,T.m
+def _corpo(q,vista,resp,espelho,traje,perto,sem=()):
+    T=_tela(espelho,perto); c=Corpo(T,q,resp,sem); GENTE[q]['roupa'+traje](c,vista); return T.img,T.m
+def _traje(q,extras): return next(('_'+k for k,_ in extras if 'roupa_'+k in GENTE[q]),'')
+def mangas(q,vista,traje=''):
+    """{'dir', 'esq'}: (cor, manga comprida?, xadrez?, rampa do friso da manga ou None) de cada braço que a roupa desenha."""
+    c=Corpo(_tela(False,1.),q,0,('dir','esq')); GENTE[q]['roupa'+traje](c,vista); return {k:(*v,c.xadrez,c.barra) for k,v in c.mangas.items()}
 
 @lru_cache(maxsize=1024)
-def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras,sobr,giro,perto):
+def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras,sobr,giro,perto,sem=()):
     if q=='gato':
         import rosto_gato as RG; i,m=RG.gato(W,H,ANC,expr,boca,olhar,piscar,cab,resp//2,espelho,extras); i.setflags(write=False); m.setflags(write=False); return i,m,ANC
     T=_tela(espelho,perto); E=dict(EXPR['feliz' if expr=='rindo' else expr],nome=expr); E['ang']=E['ang']+giro; cb=(cab[0]+E['cab'][0],cab[1]+E['cab'][1]); cc=(cabelo[0]+E['cab'][0],cabelo[1]+E['cab'][1])
     if vista=='lado': from rosto_lado import Perfil as C
     else: C=Cabeca
     h=C(T,q,E,cb,cc,boca,olhar,piscar,boca==0 and not falando,-(resp>1),extras,sobr)
-    h.base(); h.cabelo_tras(); tr=next(('_'+k for k,_ in extras if 'roupa_'+k in GENTE[q]),''); bi,bm=_corpo(q,vista,min(resp,1),espelho,tr,perto); T.img[bm]=bi[bm]; T.m|=bm
+    h.base(); h.cabelo_tras(); bi,bm=_corpo(q,vista,min(resp,1),espelho,_traje(q,extras),perto,sem); T.img[bm]=bi[bm]; T.m|=bm
     h.tudo(); T.img.setflags(write=False); T.m.setflags(write=False); return T.img,T.m,(T.ox,T.oy)
 
 @lru_cache(maxsize=512)
 def _com_mao(k,maos):
-    import rosto_mao; i,m,anc=_busto(*k); e=EXPR['feliz' if k[5]=='rindo' else k[5]]['cab']; i,m,C=rosto_mao.poe(i,m,anc,k[-1],k[0],maos,k[1],(k[6][0]+e[0],k[6][1]+e[1]),k[9]); i.setflags(write=False); m.setflags(write=False); return i,m,anc,C
+    import rosto_mao; L=rosto_mao.lados(maos)
+    if not L: return (*_busto(*k),())
+    i,m,anc=_busto(*k,L if k[1]=='frente' else tuple(l for l in L if l=='dir')); e=EXPR['feliz' if k[5]=='rindo' else k[5]]['cab']; i,m,anc,C=rosto_mao.poe(i,m,anc,k[-1],k[0],maos,k[1],(k[6][0]+e[0],k[6][1]+e[1]),k[9],min(k[8],1),_traje(k[0],k[11])); i.setflags(write=False); m.setflags(write=False); return i,m,anc,C
 def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,mao=None,bigode=None,**_):
     """Close do personagem -> dict(img, m, ancora, maos). As matrizes vêm do cache: copie antes de alterar.
     mao='queixo' (ou dict, ou lista deles: rosto_mao.py) põe a mão na frente; `maos` são as caixas (x0, y0, x1, y1) delas em img e `rosto`, a do rosto sem as mãos."""
@@ -412,7 +418,7 @@ def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cab
     k=(quem,vista,int(boca),ol,int(piscar),expressao,cb,cl,resp,bool(espelho),bool(falando),x,tuple(int(round(v)) for v in sobrancelha),int(round(giro)),1. if vista=='lado' else round(float(perto)*20)/20); i,m,anc=_busto(*k); r=dict(img=i,m=m,ancora=anc,maos=())
     if mao:
         if quem=='gato': raise ValueError('mao: o close do gato não tem mão')
-        import rosto_mao; l,c=np.where(m); n=l.min()+int(70*k[-1]); c=c[l<n]; r['rosto']=(int(c.min()),int(l.min()),int(c.max()),int(n)); r['img'],r['m'],_,r['maos']=_com_mao(k,rosto_mao.normaliza(mao))
+        import rosto_mao; l,c=np.where(m); n=l.min()+int(70*k[-1]); c=c[l<n]; r['rosto']=(int(c.min()),int(l.min()),int(c.max()),int(n)); r['img'],r['m'],r['ancora'],r['maos']=_com_mao(k,rosto_mao.normaliza(mao)); d=int(round(r['ancora'][0]-anc[0])); r['rosto']=(r['rosto'][0]+d,r['rosto'][1],r['rosto'][2]+d,r['rosto'][3])
     return r
 
 def falar(quem,texto,t,dur,palavras=None,**k):

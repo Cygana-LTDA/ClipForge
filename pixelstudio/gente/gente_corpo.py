@@ -23,6 +23,9 @@ def _ry(v,a):
     l,y,f=v; c,s=cos(radians(a)),sin(radians(a)); return np.array([l*c-f*s,y,l*s+f*c])
 def _rz(v,a):
     l,y,f=v; c,s=cos(radians(a)),sin(radians(a)); return np.array([l*c+y*s,-l*s+y*c,f])
+def entre(a,b,u):
+    """A direção no caminho de a para b, girando."""
+    c=float(np.clip(a@b,-1,1)); g=acos(c); return b if g<1e-3 else (np.sin((1-u)*g)*a+np.sin(u*g)*b)/np.sin(g) if g<3.1 else (b if u>=.5 else a)
 def ik(A,B,la,lb,polo):
     """Duas barras de A até B dobrando para o lado do polo. Devolve (junta, ponta) com a ponta no alcance."""
     A,B=np.asarray(A,float),np.asarray(B,float); d=B-A; n=np.linalg.norm(d); n=max(n,1e-6); e=d/n; mx=(la+lb)*.999; mn=abs(la-lb)+1.; m=min(max(n,mn),mx); B=A+e*m
@@ -47,7 +50,10 @@ class Esq:
             esc=(s.lb[0]+s.lb[1])/(BRACO[0]+BRACO[1]); mv=np.array(P['m'+L],float); base=np.array([sg*14.7,-7.5,0.]); mv=np.array([sg*om,-7.5*s.tr/TRONCO,0])+(mv-base)*esc
             alvo=(N+R1(mv))*(1-P['w'+L])+np.array(P['M'+L],float)*P['w'+L]
             v=alvo-O; sobe=max(0.,v[1]/(np.linalg.norm(v)+1e-6)); O2=O+np.array([-sg*1.5*sobe,3.5*sobe,0])
-            C,H=ik(O2,alvo,*s.lb,R1(P['c'+L])); s.br[L]=(O2,C,H)
+            if P.get('folga'): v=alvo-O2; n=np.linalg.norm(v); alvo=O2+v*min(1.,P['folga']*(s.lb[0]+s.lb[1])/max(n,1e-6))      # o cotovelo guarda uma dobra: a mão para antes do braço esticar
+            C,H=ik(O2,alvo,*s.lb,R1(P['c'+L]))
+            if P.get('rumos'): a,b=P['rumos'][L]; C=O2+R1(a)*s.lb[0]; H=C+R1(b)*s.lb[1]      # braço e antebraço dados pelo rumo no tronco: ver gente.passa
+            s.br[L]=(O2,C,H)
         s.pn={}
         for L,sg,Qj in(('e',-1,s.qe),('d',1,s.qd)):
             p=np.array(P['p'+L],float); a=P['p'+L+'a']; out=P['ab'+L]*(-sg); dirf=_ry((0,0,1),out+g); fp=s.fp
@@ -85,8 +91,8 @@ def mao(T,E,p2,p1,kind,pele,shade,ang=None,ini=-1.2,m=1.):
         return q(4,0)
 def dedos_na_borda(T,E,y,f,pele):
     """Quatro dedos dobrados na borda de lá de uma coisa que a pessoa abraça, vista de lado: y e f = altura e distância à frente, em px do corpo."""
-    p=lambda a,b: E.tela(np.array([0.,y+b,f+a]))[0]
-    for i,(b,l) in enumerate(((3.4,3.6),(1.2,4.6),(-1.,4.4),(-3.2,3.2))): T.tubo([p(.9,b),p(-l,b-.5)],[(0,1.25),(1,.95)],pele,.02+.05*i,sombra=.16)
+    k=E.fp; p=lambda a,b: E.tela(np.array([0.,y+b*k,f+a*k]))[0]      # a mão tem o tamanho da pessoa
+    for i,(b,l) in enumerate(((3.4,3.6),(1.2,4.6),(-1.,4.4),(-3.2,3.2))): T.tubo([p(.9,b),p(-l,b-.5)],[(0,1.25*k),(1,.95*k)],pele,.02+.05*i,sombra=.16)
     return p(-2,0)
 # braço ---------------------------------------------------------------------------------------------------------------
 def braco(T,E,L,shade,parte='tudo'):

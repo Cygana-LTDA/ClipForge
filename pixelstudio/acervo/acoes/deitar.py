@@ -7,8 +7,8 @@ FICHAS=[
  {'id': 'deitado', 'resumo': 'deitado de costas; ergue= senta na cama, joelho= dobra as pernas', 'canal': 'livre', 'vistas': ['lado']},
  {'id': 'deitado_brucos', 'nome': 'deitado de bruços', 'resumo': 'deitado de bruços, apoiado nos braços; ergue= levanta o peito, joelho= sobe os pés', 'canal': 'livre', 'vistas': ['lado']},
 ]
-MAOS={'barriga':dict(me=(-4,-26,9.5),md=(4,-22,10.5),ce=(-1,-.2,-.3),cd=(1,-.2,-.3),he='plana',hd='plana',ve=172,vd=168),'lado':dict(me=(-15,-34,3),md=(15,-34,5),ce=(-.6,-.1,-1.),cd=(.6,-.1,-1.),he='solta',hd='solta'),
- 'nuca':dict(me=(-8,8,-5),md=(8,8,-5),ce=(-1.,.6,.4),cd=(1.,.6,.4),he='plana',hd='plana')}
+MAOS={'barriga':dict(me=(-4,-26,9.5),md=(4,-22,10.5),ce=(-1,-.2,-.3),cd=(1,-.2,-.3),he='plana',hd='plana',ve=172,vd=168),'lado':dict(me=(-16,-37.5,2),md=(16,-37.5,2),ce=(-.6,-.1,-1.),cd=(.6,-.1,-1.),he='solta',hd='solta'),
+ 'nuca':dict(me=(-6,5,-2.5),md=(6,5,-2.5),ce=(-1.,.6,.4),cd=(1.,.6,.4),he='plana',hd='plana')}
 def deitado(t,c,x):
     k=c.get('alt',1.); e=min(max(float(x.get('ergue',0.)),0.),1.); j=min(max(float(x.get('joelho',0.)),0.),1.); b=gp.respira(t); m=x.get('maos','barriga')
     if m not in MAOS: raise ValueError(f"deitado: maos={m!r}; use {', '.join(MAOS)}")

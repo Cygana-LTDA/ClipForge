@@ -129,14 +129,14 @@ O vídeo as importa: `from acervo.acoes import deitar, abracar`.
 | `deitado` | `lado` | de costas, pés à esquerda; a âncora é o meio do corpo e a altura do colchão vai em `Ator(y=.5)`. `ergue=0..1` senta, `joelho=0..1` dobra as pernas, `maos='barriga'`, `'lado'` ou `'nuca'` |
 | `deitado_brucos` | `lado` | apoiado nos braços; `ergue=` levanta o peito, `joelho=1` balança os pés no ar |
 | `abracar_objeto` | todas | aperta no peito o que está em `objeto`; `forca=0..1`. Objeto pequeno: junte `mostra=2` |
-| `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros. As duas mãos ficam do lado de cá |
-| `abracar_em_volta` | `lado` | abraço fechado em poste, armário ou pilha de caixas: o braço de cá passa pela frente e os dedos da outra mão aparecem na borda de lá. `larg=` é a largura que a câmera vê, `perto=` a distância do meio da pessoa à face de cá (0,22) e `altura=`, em metros. Acima de 0,6 m de largura a outra mão fica escondida |
+| `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros. De lado, peito e rosto encostam, o braço de cá dobra na face da frente e, se alcançam (como em `abracar_em_volta`), os dedos do de lá aparecem na borda; `perto=` é a distância do meio da pessoa à face de cá (0,2): encoste a pessoa no móvel |
+| `abracar_em_volta` | `lado` | abraço fechado em poste, armário ou pilha de caixas: o braço de cá passa pela frente e os dedos da outra mão aparecem na borda de lá. `larg=` é a largura que a câmera vê, `perto=` a distância do meio da pessoa à face de cá (0,22) e `altura=`, em metros. Os dedos só aparecem se o braço chega lá: `perto + larg` até uns 0,68 m no adulto e 0,43 m na criança |
 
 `Ator(deita='dir')` vira qualquer desenho de pé um quarto de volta, com a cabeça para esse lado: quem dorme visto de cima, com `piscar=True`. `vista='cima'` serve a qualquer ação; com `rosto=1` a pessoa ergue a cabeça e o rosto aparece, com todas as expressões e a boca da fala.
 
 ### Começar no meio e emendar
 
-`acao=('levantar_objeto', .4)` começa 0,4 s adiantada. `acao=[(0,'puxar'), (1.,('levantar_objeto','emenda'))]` começa no ponto em que braços e quadril estão mais perto de onde a ação anterior os deixou: o braço não desce e sobe de novo. `emenda` procura nos primeiros 70% da ação; ação sem pose parecida continua dando um salto pequeno, que a passagem suaviza.
+`acao=('levantar_objeto', .4)` começa 0,4 s adiantada. `acao=[(0,'puxar'), (1.,('levantar_objeto','emenda'))]` começa no ponto em que braços e quadril estão mais perto de onde a ação anterior os deixou: o braço não desce e sobe de novo. `emenda` procura nos primeiros 70% da ação; ação sem pose parecida continua dando um salto pequeno, que a passagem suaviza. No primeiro meio segundo, ombro e cotovelo giram direto da pose de antes para a nova, sem o impulso que a ação tem quando começa de braço baixo.
 
 ### Andar sem escorregar
 

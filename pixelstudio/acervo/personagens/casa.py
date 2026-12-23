@@ -563,8 +563,9 @@ HyHHHHHhHHHhHhhhhh
 # close: roupa, cabelo e chapéu
 def polo(c,v):
     if v=='lado': return LADO['polo'](c)
-    T=c.T; _braco_dir(c,'black'); _braco_esq(c,'black'); c.pesco(5.2,47)
-    T.pinta(T.mask([(57.6,56.8),(62,57.6),(66,56.8),(66.1,57.9),(62,58.8),(57.5,57.9)]),RED[1]); T.pinta(T.mask([(23.2,56.4),(28,58),(32.6,57.4),(32.4,58.5),(28,59.2),(23.1,57.5)]),RED[2])
+    T=c.T; _braco_dir(c,'black'); _braco_esq(c,'black'); c.barra=RED; c.pesco(5.2,47)
+    if 'dir' not in c.sem: T.pinta(T.mask([(57.6,56.8),(62,57.6),(66,56.8),(66.1,57.9),(62,58.8),(57.5,57.9)]),RED[1])
+    if 'esq' not in c.sem: T.pinta(T.mask([(23.2,56.4),(28,58),(32.6,57.4),(32.4,58.5),(28,59.2),(23.1,57.5)]),RED[2])
     # o que fica por baixo da gola
     ink=c.S[2]*.4+hexs('#3F4C50')[0]*.6
     m=c.mp; T.traco([(42.6,41.4),(44.2,42.4),(46,41.2)],ink,None,m); T.traco([(43.4,43),(44.2,42.2),(45.2,43.2),(44.3,44.4),(43.4,43)],ink,None,m); T.traco([(41.6,42.4),(42.4,43.4)],ink,None,m); T.traco([(46.6,42.4),(46,43.6)],ink,None,m)

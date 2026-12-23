@@ -148,8 +148,8 @@ def test_mao_do_close_muda_o_desenho_e_diz_onde_ficou():
             (x0, y0, x1, y1), = b["maos"]
             assert difere(b, rosto.busto("zelador", vista=vista)) and 0 <= x0 < x1 <= b["m"].shape[1] and 0 <= y0 < y1 <= b["m"].shape[0], (pose, vista)
     assert sem["maos"] == () and "rosto" not in sem
-    a, b = (rosto.busto("mae", mao=dict(pose="aceno", lado=q))["maos"][0] for q in ("dir", "esq"))
-    assert a[0] > 90 > b[2]
+    a, b = (rosto.busto("mae", mao=dict(pose="aceno", lado=q)) for q in ("dir", "esq"))
+    assert a["maos"][0][0] > a["ancora"][0] and b["ancora"][0] > b["maos"][0][2]      # cada mão do seu lado do pescoço
     assert len(rosto.busto("mae", mao=["testa", dict(pose="peito", lado="esq")])["maos"]) == 2
     for errada in ("pescoco", dict(pose="queixo", dedo=1), dict(pose="segura", objeto="nada"), dict(pose="queixo", gesto="garra")):
         with pytest.raises(ValueError):
@@ -356,14 +356,14 @@ def test_vistas_do_gato_diz_o_que_ele_tem(tmp_path):
 
 
 def test_abraco_em_volta_mostra_os_dedos_na_borda_de_la():
-    from acervo.acoes import abracar
+    from acervo.acoes import abracar  # noqa: F401
 
     d = lambda larg, **k: gente.desenha("lotus", "lado", "abracar_em_volta", 1.0, espelho=True, larg=larg, **k)  # noqa: E731
-    for larg in (0.35, 0.55):
+    for larg in (0.35, 0.45):
         r = d(larg)
         borda = r["ancora"][0] + 63 * (0.22 + larg)
         assert abs(r["m"].shape[1] - borda) < 3      # o desenho acaba na borda, nos dedos
-    largo = d(abracar.MAX_VOLTA + 0.2)
+    largo = d(0.8)
     assert largo["m"].shape[1] < largo["ancora"][0] + 63 * 0.8      # longe demais: a mão fica escondida, não solta no ar
     assert gente.desenha("lotus", "frente", "abracar_em_volta", 1.0)["m"].any()
 

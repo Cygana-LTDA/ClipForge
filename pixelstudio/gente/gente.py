@@ -7,7 +7,7 @@ import os,sys
 import numpy as np
 from collections import OrderedDict
 from gente_tela import Tela,RAMPA,hexs
-from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
+from gente_corpo import BASE,TETA,mao,dedos_na_borda,Esq,entre,monta_pessoa,desenha_tronco,cos_cinto,INK,CX
 from gente_cabeca import desenha_cabeca
 from gente_elenco import ELENCO
 from gente_poses import A as _A,NOMES,SEGURA,lerp,sua,respira,em_pe,segundo,_cruza,um,dois,_vivo
@@ -177,6 +177,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             H=(Q.get('qy') is None)!=(P.get('qy') is None)
             if u<1 and ((_pose(quem,c,a0,t0,pose_px).get('qy') is None)!=(_pose(quem,c,acao,t,y).get('qy') is None)):
                 from gente_poses import alto; q0=_pose(quem,c,a0,t0,pose_px)['qy']; q1=_pose(quem,c,acao,t,y)['qy']; P['qy']=lerp(alto(c) if q0 is None else q0,alto(c) if q1 is None else q1,u)
+        if x.get('segue') and x['segue'][2]<PASSA: P['rumos']=passa(quem,c,acao,t,x,y)
         P['teta']=0. if vista==DE_CIMA else TETA[vista] if not (vista=='frente' and acao in('andar','andar_devagar','correr')) else 8.
         if x.get('girar'): P['teta']+=x['girar']
         if P.get('bo') is not None and not boca: boca=P['bo']
@@ -198,7 +199,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             if P.get('volta') is not None:      # abraço em volta: o braço de lá está atrás do que ele abraça; dele só se veem os dedos na borda
                 L=min('ed',key=lambda q:e.tela(e.br[q][0])[1])
                 if fase=='fundo': i['pula']={L}
-                if fase=='frente' and P['volta']: i['maos'][L]=dedos_na_borda(T,e,*P['volta'],c['skin'])
+                if fase=='frente' and P['volta'] and P['volta'][1]-e.br[L][0][2]<=sum(e.lb)+PALMA*e.fp: i['maos'][L]=dedos_na_borda(T,e,*P['volta'],c['skin'])
             if fase=='corpo' and c.get('avental') and vista!=DE_CIMA: go.avental_extra(T,i['V'],vista if vista in('frente','lado') else 'costas')
             if ob in go.DUAS and fase==('atras' if vista in('costas','3q_costas') else 'frente' if ob=='gato' else 'corpo'):
                 go.nas_duas(T,e,ob,t,P)
@@ -224,6 +225,16 @@ def emenda(quem,de,t,acao,**x):
     def onde(a,u):
         a=NOMES.get(a,a); e=Esq(c,_pose(quem,c,a,u,dict(y,objeto=x.get('objeto')) if a=='parado' else y),20.,False); return np.concatenate([e.br['e'][2],e.br['d'][2],.6*np.array(e.br['e'][1]),.6*np.array(e.br['d'][1]),e.Q])
     fim=onde(de,t); return min((round(float(np.linalg.norm(onde(acao,u)-fim)),2),round(float(u),3)) for u in np.arange(0,d*.7+1e-6,1/24))[1]
+PALMA=6.      # do pulso à dobra dos dedos, em px do corpo
+PASSA=.5
+def passa(quem,c,acao,t,x,y):
+    """{'e','d'}: rumo do braço e do antebraço, no referencial do tronco, enquanto uma ação continua a outra: x['segue']=(ação de antes, segundo em que ela parou, segundos desde a troca).
+    Ombro e cotovelo giram direto da pose de antes para a que a nova ação tem no fim da passagem; seguir o caminho dela, feito para quem começa de braço baixo, levava a mão por cima da cabeça."""
+    de,t0,u=x['segue']; r=sua(u/PASSA)
+    def rumos(a,q):
+        P=_pose(quem,c,NOMES.get(a,a),q,y); e=Esq(c,P,20.,False); M=np.array([e.R1(np.eye(3)[i]) for i in range(3)])
+        return {L:[M@((B-A)/np.linalg.norm(B-A)) for A,B in ((O,C),(C,H))] for L,(O,C,H) in e.br.items()}
+    a,b=rumos(de,t0),rumos(acao,t+PASSA-u); return {L:tuple(entre(p,q,r) for p,q in zip(a[L],b[L])) for L in a}
 def em(roteiro,t,passagem=.25):
     """roteiro = [(início, ação, {opções})]. Devolve os argumentos de desenha() no instante t, com a troca de ação suavizada."""
     i=max([k for k,r in enumerate(roteiro) if r[0]<=t] or [0]); r=roteiro[i]; op=dict(r[2]) if len(r)>2 else {}; op.update(acao=r[1],t=t-r[0])

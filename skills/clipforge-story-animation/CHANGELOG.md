@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A mão no close pede meio segundo de `sobe`: agora é o braço inteiro que gira.
+
 ## 0.5.1 — 23/12/2026
 
 - O `final` pede a vez da máquina sozinho (23/12/2026).

@@ -19,6 +19,7 @@ def camisa(c,cor,manga='curta',gola=True,botao=True,larg=5.2,xadrez=False):
     if botao:
         T.traco([(44.7,47.6),(44.8,56),(44.8,76)],PANO[cor][1],.3)
         for y in(52,58,64): T.ponto(45.6,y,PANO[cor][4]); T.ponto(45.6,y+.27,PANO[cor][0])
+    c.xadrez=xadrez
     if xadrez:   # só o pano, nunca a pele
         r=PANO[cor]; m=np.zeros_like(T.m)
         for n in range(5): m|=T.m&(np.abs(T.img-r[n]).sum(2)<1e-3)

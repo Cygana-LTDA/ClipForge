@@ -276,8 +276,18 @@ class Video:
         if len(x)!=2 or not (x[1]=='emenda' or isinstance(x[1],(int,float)) and x[1]>=0): raise ValueError(f"acao={x!r}: use (nome, segundos) ou (nome, 'emenda')")
         if x[1]!='emenda': return float(x[1])
         if not antes: return 0.
-        de=nome_acao(antes[-1][1]) or 'parado'; u=max(ini-p.quando(antes[-1][0]),0.)+s._adianta(p,a,antes[-1][1],antes[:-1],p.quando(antes[-1][0])); k={q:v for q,v in _extra(a,ini,p).items() if q not in ('de','mix')}
+        de,u=s._parou(p,a,antes,ini); k={q:v for q,v in _extra(a,ini,p).items() if q not in ('de','mix','segue')}
         return _guarda(('emenda',a.quem,de,round(u,3),x[0],repr(sorted(k.items())),valor(a.objeto,ini,p)),lambda:_gente().emenda(a.quem,de,u,x[0],objeto=valor(a.objeto,ini,p),**k))
+    def _parou(s,p,a,antes,ini):
+        """(ação, segundo dela) em que o ator estava quando a de agora entrou, em `ini`."""
+        return nome_acao(antes[-1][1]) or 'parado',max(ini-p.quando(antes[-1][0]),0.)+s._adianta(p,a,antes[-1][1],antes[:-1],p.quando(antes[-1][0]))
+    def _segue(s,p,a,t):
+        """(ação de antes, segundo em que ela parou, segundos desde a troca) enquanto o braço passa de uma ação para a outra com 'emenda'; None fora disso."""
+        ch=a.acao
+        if not _eh_chaves(ch): return None
+        i=max([j for j,k in enumerate(ch) if p.quando(k[0])<=t+1e-6] or [0]); x=ch[i][1]; ini=p.quando(ch[i][0])
+        if not i or not isinstance(x,tuple) or x[1]!='emenda' or t-ini>=_gente().PASSA: return None
+        return (*s._parou(p,a,ch[:i],ini),round(t-ini,3))
     def atua(s,p,a,t,giro):
         """(acao, segundos dentro dela, vista, espelho) do ator no instante t. Ao andar, a fase vem da distância: o pé não patina."""
         g=_gente(); dt=1/QPS; x1,z1=a.onde(min(t+dt,p.dur),p); x0,z0=a.onde(max(t-dt,0),p); h=min(t+dt,p.dur)-max(t-dt,0); vx,vz=(x1-x0)/h,(z1-z0)/h; v=np.hypot(vx,vz); acao,adianta=s._acao(p,a,t); vista=valor(a.vista,t,p); esp=valor(a.espelho,t,p); gato=a.quem=='gato'; vy=0.
@@ -307,6 +317,8 @@ class Video:
                 q=s.atua(p,a,t-i/QPS,cam.giro)
                 if q[2:]!=(vista,esp): break
                 if q[0]!=acao: k.update(de=(q[0],q[1]),mix=round((i-.35)/3,2)); break
+        q=s._segue(p,a,t) if a.quem!='gato' and 'segue' not in k else None
+        if q and acao==s._acao(p,a,t)[0]: k['segue']=q
         d=corpo(a.quem,e,**k); r=dict(img=d['img'],m=d['m'],ancora=d['ancora'],p=(x,y,z),ppm=cam.f/prof,sombra=valor(a.sombra,t,p),elipse=True,cabeca=d.get('cabeca'),vista=vista,entra_em_cena=a.entra_em_cena,quem=a.quem,nome=a.nome,dz=a.dz,cor=a.cor if a.luz is None else a.luz,maos=d.get('maos'),fala=falando)
         if a.deita: M=r['maos'] or {}; r['img'],r['m'],(c_,*q)=_tomba(r['img'],r['m'],[r['cabeca'],*M.values()],a.deita); r.update(cabeca=c_,maos=dict(zip(M,q)),ancora=(r['m'].shape[1]/2,r['m'].shape[0]))      # a âncora vira o meio de baixo do corpo deitado
         if a.deita or vista=='cima': r['apoio']=y      # visto de cima, o chão em que ele está não corta o desenho
@@ -352,6 +364,7 @@ class Video:
         """(img, m, coluna, linha, {'maos', 'rosto'} em pixels da tela) do Close no instante t. O dict vem vazio quando não há mão nem corpo deitado."""
         import rosto
         boca,fal=s._boca(p,t,c) if c.fala else (0,False); k=dict(vista=valor(c.vista,t,p),boca=boca,olhar=tuple(round(q,1) for q in valor(c.olhar,t,p)),piscar=_piscada(c.nome,p.ini+t),expressao=valor(c.expressao,t,p),cabeca=tuple(int(round(q)) for q in valor(c.cabeca,t,p)),t=round(t*QPS)/QPS,espelho=c.espelho,falando=fal); k.update(_extra(c,t,p))
+        if c.deitado and k.get('mao'): k['mao']=[{'lado':'esq' if c.vista=='frente' and not c.espelho else 'dir',**(dict(pose=q) if isinstance(q,str) else q)} for q in (k['mao'] if isinstance(k['mao'],(list,tuple)) else [k['mao']]) if q]      # deitado, gesticula o braço que está por cima
         d=_guarda(('rosto',c.quem,repr(sorted(k.items()))),lambda:rosto.busto(c.quem,**k)); i,m,(ax,ay)=d['img'],d['m'],d['ancora']; e=round(valor(c.escala,t,p)*50)/50
         if abs(e-1)>.01: i,m=reescala(i,m,e); ax,ay=ax*e,ay*e
         luz=c.cor if c.luz is None else valor(c.luz,t,p); mede={}; X,Y=valor(c.x,t,p),valor(c.y,t,p)
