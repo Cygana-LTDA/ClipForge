@@ -28,6 +28,18 @@ def test_nenhum_item_sumiu_nem_mudou_de_ficha():
 def test_acervo_json(tmp_path):
     a=tmp_path/'a.json'; assert acervo.main(['json',str(a)])==0 and json.loads(a.read_text('utf-8'))==dict(versao=1,itens=acervo.itens())
     with pytest.raises(SystemExit): acervo.main(['json',str(a)])
+def test_imagens_para_a_biblioteca(tmp_path,capsys,monkeypatch):
+    """O carimbo só muda com o que muda o desenho; a imagem sai fora do estúdio e o item sem figura diz o motivo."""
+    from comandos import imagens
+    d=next(d for d in acervo.itens() if d['id']=='mao_caneta'); c=imagens.carimbo(d)
+    assert c==imagens.carimbo({**d,'nome':'outro','resumo':'outro'})!=imagens.carimbo({**d,'codigo':'outro'})
+    monkeypatch.setitem(imagens._L,d['arquivo'],imagens._le(d['arquivo'])+'#'); assert imagens.carimbo(d)!=c
+    assert imagens.main(['--lista'])==0; L=[json.loads(l) for l in capsys.readouterr().out.splitlines()]; assert len({l['item'] for l in L})==len(acervo.itens()) and all(len(l['stamp'])==24 for l in L)
+    monkeypatch.setitem(acervo._E,('objeto','mesa'),{'sem_imagem':True})
+    assert imagens.main(['--pasta',str(tmp_path/'i'),'--item','objeto/mao_caneta','--item','objeto/mesa'])==0; a,b=[json.loads(l) for l in capsys.readouterr().out.splitlines()]
+    assert os.path.getsize(a['file'])>100 and b=={'item':'objeto/mesa','why':imagens.SEM}
+    for ruim in (['--pasta',os.path.join(P,'x')],['--pasta',str(tmp_path),'--item','objeto/nada']):
+        with pytest.raises(SystemExit): imagens.main(ruim)
 def test_arquivo_novo_entra_sem_editar_outro(tmp_path):
     """Uma pessoa, um objeto na mão, uma ação e um móvel, cada um num arquivo novo."""
     import shutil; c=tmp_path/'pixelstudio'; shutil.copytree(P,c,ignore=shutil.ignore_patterns('tests','__pycache__'))

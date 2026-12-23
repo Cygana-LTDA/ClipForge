@@ -30,7 +30,8 @@
     "compare:hashes": "node scripts/compare-hashes.ts",
     "moments": "node scripts/moments.ts",
     "poses": "node scripts/poses.ts",
-    "sheet": "node scripts/sheet.ts"
+    "sheet": "node scripts/sheet.ts",
+    "preview": "node scripts/preview.ts"
   },
   "engines": {
     "node": ">=24"

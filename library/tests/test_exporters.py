@@ -30,15 +30,15 @@ def entry(name, category, description="x", props=None, version=1, **more):
 def test_the_owner_of_an_engine_item_is_what_the_entry_declares_and_never_a_guess(tmp_path):
     team = {"who": {"type": "enum", "values": ["lotus", "pixel", "irisac"]}}
     write(tmp_path / "animation/dist/animation.manifest.json", {"brands": [], "templates": [entry("maps.compare", "maps")], "elements": [
-        entry("scene.lab-room", "scene", "Sala fechada.", owner="shiva-labs"), entry("character.team", "character", "O principal de cada marca", team, owner="lotus"),
+        entry("scene.lab-room", "scene", "Sala fechada.", owner="shiva-labs"), entry("character.cast", "character", "Um por marca", team, owner="lotus"),
         entry("scene.other", "scene", "Cita a AtomX, sem dizer de quem é"), entry("text.pill", "text", owner="livre"), entry("scene.shop", "scene", owner="padaria"),
-        entry("character.client", "character", "Cliente", {"style": {"type": "enum", "values": ["traço", "pixel"]}}),
+        entry("character.guest", "character", "Visita", {"style": {"type": "enum", "values": ["traço", "pixel"]}}),
         entry("texture.grain", "texture", "Grão de 2 pixels"), entry("texture.grain", "texture", "Grão", version=2)]})
     write(tmp_path / "animation/src/elements/scene/lab-room/manifest.ts", "export const x = defineEntry({\n  id: 'scene.lab-room',\n")
     out = animation.export(tmp_path)
     cards = by_name(out)
     assert {n: (c["kind"], c["owner"]) for n, c in cards.items()} == {
-        "scene.lab-room": ("place", "lotus"), "character.team": ("character", "lotus"), "character.client": ("character", ""),
+        "scene.lab-room": ("place", "lotus"), "character.cast": ("character", "lotus"), "character.guest": ("character", ""),
         "scene.other": ("place", ""), "text.pill": ("element", "livre"), "scene.shop": ("place", "padaria"),
         "texture.grain": ("element", ""), "maps.compare": ("template", "")}
     assert cards["scene.lab-room"]["tags"] == ["scene", "shiva-labs"] and cards["scene.other"]["tags"] == ["scene", "atomx"]

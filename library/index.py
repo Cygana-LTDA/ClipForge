@@ -11,9 +11,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import contract
+from . import contract, previews
 from .exporters import ALL
-from .paths import ROOT, is_url, resolve
+from .paths import ROOT, is_url, resolve, written
 
 ENV = "CLIPFORGE_LIBRARY_INDEX"
 HERE = Path(__file__).resolve().parent
@@ -24,6 +24,7 @@ class Library:
     cards: list = field(default_factory=list)              # as exported, the wrong ones too: check() names them
     notices: list[str] = field(default_factory=list)       # what this machine lacks
     failures: list[str] = field(default_factory=list)      # modules that could not be read
+    without: dict[str, str] = field(default_factory=dict)  # {card id: why it has no picture}, only what a run of `previews` said
 
     @property
     def items(self) -> list[dict]:
@@ -76,7 +77,16 @@ def load(root: Path = ROOT, exporters=ALL) -> Library:
         out.notices += entry["notices"]
     if modules != saved:
         _write(path, modules)
+    _illustrate(out, root)
     return out
+
+
+def _illustrate(library: Library, root: Path) -> None:
+    """The pictures made by `python -m library previews`. They stay out of the saved index, which keeps the cards as the
+    modules export them."""
+    pictures, library.without = previews.known(root)
+    library.cards = [{**c, "preview": written(pictures[c["id"]], root)} if isinstance(c, dict) and c.get("id") in pictures else c
+                     for c in library.cards]
 
 
 def _write(path: Path, modules: dict) -> None:

@@ -9,7 +9,7 @@ numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcio
 | `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes` e `efeitos`, um arquivo por assunto |
-| `comandos/` | `novo.py`, `acervo.py`, `folha.py` e `voz.py` |
+| `comandos/` | `novo.py`, `acervo.py`, `folha.py`, `voz.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
 | `modelos/` | os arquivos com que uma história nova começa |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie

@@ -1,0 +1,874 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "pontos",
+      "label": "Pontos do exemplo",
+      "unit": "pontos",
+      "curve": "linear",
+      "points": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          24
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-23",
+        "title": "Números inventados para o exemplo"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "fc5f491e-2fed-4b5e-a3b6-337fc88713b6",
+      "name": "Texto",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "f792c59d-dc7f-4571-96e5-6e48405613de",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "text": "Texto do ClipForge",
+            "size": 96
+          }
+        }
+      ]
+    },
+    {
+      "id": "e2de89d8-2ece-49b0-ad31-0c69273fbe8c",
+      "name": "Ícone de fundo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "11afe6f5-a747-4039-ae59-68ae4ffba4de",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "icon": "globe",
+            "opacity": 1,
+            "size": 520,
+            "strokeWidth": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "36ec459d-0494-41b6-acba-b729b2f8f79a",
+      "name": "Gráfico de linha",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a4081925-ad05-46dd-ab38-7ba7f2446789",
+          "element": {
+            "id": "data.line-chart",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "dataRef": "pontos",
+            "fill": true,
+            "lang": "pt-BR",
+            "xFormat": "number"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9582bdf9-334e-445d-bd96-358dd2418680",
+      "name": "Número que sobe",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "35c583b6-37a0-47f7-8bd9-91fc260c7ac4",
+          "element": {
+            "id": "data.number-ticker",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "to": 1250,
+            "lang": "pt-BR",
+            "notation": "plain",
+            "size": 200,
+            "holdFrames": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "15f8d9aa-afb1-4d0d-a2a1-b44b1e7c0b70",
+      "name": "Pontos de página",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "4b7262fb-850a-4920-a38f-49b2827e8c8a",
+          "element": {
+            "id": "data.pagination-dots",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "count": 5,
+            "active": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "e5932a52-1fc5-4ef1-834a-fb5f5cd30ce4",
+      "name": "Enxame de ícones",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a0974a39-883a-4dc6-9421-b594d125885a",
+          "element": {
+            "id": "data.sprite-swarm",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "count": 160,
+            "icon": "dot",
+            "region": "BR",
+            "projection": "mercator",
+            "fillFrames": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "fa7324d0-69a9-4bf6-a861-c4dc717fb568",
+      "name": "Seta",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "91b1aaf6-db9a-47df-bfa0-1f2d1575d97d",
+          "element": {
+            "id": "diagram.arrow",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "x1": 240,
+            "y1": 1180,
+            "x2": 820,
+            "y2": 760
+          }
+        }
+      ]
+    },
+    {
+      "id": "c597f06a-444d-42ad-82f5-1c6ad6024b8a",
+      "name": "Caixas de bits",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "46538f13-aeb9-41bd-977d-7f20c32451f4",
+          "element": {
+            "id": "diagram.bit-boxes",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "bits": "10110010",
+            "groupSize": 4,
+            "highlights": [
+              {
+                "from": 0,
+                "to": 3,
+                "label": "rede"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fcee09dd-b653-4eda-9df9-096edfae9057",
+      "name": "Seta curva",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "0a1a10b7-ce48-4e03-9201-7d2ab86e23ea",
+          "element": {
+            "id": "diagram.curved-arrow",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "x1": 220,
+            "y1": 1100,
+            "x2": 860,
+            "y2": 1100,
+            "bend": -320,
+            "strokeWidth": 12,
+            "counter": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cee168ca-bcc5-4a80-abee-91e83285cb0f",
+      "name": "Fluxograma",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "101a55fa-58f2-41b9-9efc-a937405892fa",
+          "element": {
+            "id": "diagram.flowchart",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "nodes": [
+              {
+                "label": "Liga?",
+                "shape": "start"
+              },
+              {
+                "label": "Tem luz?",
+                "shape": "decision"
+              },
+              {
+                "label": "Testar fonte"
+              },
+              {
+                "label": "Pronto",
+                "shape": "end"
+              }
+            ],
+            "edges": [
+              {
+                "from": 0,
+                "to": 1
+              },
+              {
+                "from": 1,
+                "to": 2,
+                "label": "não"
+              },
+              {
+                "from": 2,
+                "to": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "0e176c0e-56b6-49d2-bac2-97a4f1ba1d38",
+      "name": "Marca à mão",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "723db1f9-e7b9-4d87-8dd7-891ecbe827b0",
+          "element": {
+            "id": "diagram.hand-annotation",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "kind": "circle",
+            "x": 300,
+            "y": 860,
+            "width": 480,
+            "height": 220,
+            "strokeWidth": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "10466860-620e-473c-a573-383728ab5e10",
+      "name": "Ícone desenhado",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "d6c3b8fe-a153-497b-800e-7edeeaae534a",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "name": "server",
+            "label": "servidor",
+            "size": 360,
+            "strokeWidth": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "ef5662ed-00fd-4f19-a3fc-d4d057a81099",
+      "name": "Linha",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "5ca5ceb1-6564-4caf-b66d-e3199535e9c5",
+          "element": {
+            "id": "diagram.line-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "points": [
+              {
+                "x": 160,
+                "y": 1100
+              },
+              {
+                "x": 400,
+                "y": 820
+              },
+              {
+                "x": 640,
+                "y": 1040
+              },
+              {
+                "x": 900,
+                "y": 720
+              }
+            ],
+            "arrow": "end"
+          }
+        }
+      ]
+    },
+    {
+      "id": "267bfa94-0192-49c0-852e-d2e07c9b240d",
+      "name": "Caneta",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "dc3e839a-0ad0-4a69-bd57-da0d21f3d358",
+          "element": {
+            "id": "diagram.pen-cursor",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "points": [
+              {
+                "x": 240,
+                "y": 1080
+              },
+              {
+                "x": 520,
+                "y": 880
+              },
+              {
+                "x": 760,
+                "y": 1040
+              }
+            ],
+            "trail": true,
+            "strokeWidth": 10,
+            "size": 240,
+            "drawFrames": 40,
+            "holdFrames": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "d58fe1cc-cddc-4985-845d-538dac555de8",
+      "name": "Tabela",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "e56ba578-5f89-4c69-939a-c72be9c401a7",
+          "element": {
+            "id": "diagram.table-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "columns": [
+              "Porta",
+              "Uso"
+            ],
+            "rows": [
+              {
+                "cells": [
+                  "80",
+                  "site"
+                ]
+              },
+              {
+                "cells": [
+                  "443",
+                  "site seguro"
+                ]
+              },
+              {
+                "cells": [
+                  "22",
+                  "acesso"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "1a44a090-1a5f-4a1e-a554-8440147bb2e0",
+      "name": "Árvore",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "b66ae21b-301d-482a-b207-1cc38d46627d",
+          "element": {
+            "id": "diagram.tree",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "nodes": [
+              {
+                "label": "Internet"
+              },
+              {
+                "label": "Roteador",
+                "parent": 0
+              },
+              {
+                "label": "Câmeras",
+                "parent": 1
+              },
+              {
+                "label": "Notebook",
+                "parent": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b3bc65be-41a0-44fb-9df5-0bb4f358974e",
+      "name": "Arroba",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "878a3bd9-af9e-40f6-ae2b-bc80f40d0bce",
+          "element": {
+            "id": "label.handle-watermark",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "handle": "@exemplo",
+            "size": 56,
+            "opacity": 100,
+            "y": 960
+          }
+        }
+      ]
+    },
+    {
+      "id": "065ed0a7-0057-4fb5-895d-fbe5b0ed6d40",
+      "name": "Imagem",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "3e0fe61b-8f93-4f7f-8c59-87ab5b580733",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000001",
+            "x": 90,
+            "y": 610,
+            "width": 900,
+            "height": 700
+          }
+        }
+      ]
+    },
+    {
+      "id": "115bdfcb-e467-491c-a2cf-c12a404f19cb",
+      "name": "Imagem com movimento",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "bbe65764-d4b5-46a4-9037-c0d84007196b",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000002",
+            "x": 90,
+            "y": 610,
+            "width": 900,
+            "height": 700,
+            "zoomTo": 1.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "dee1529b-46f9-4dd9-bd44-89600dda3e86",
+      "name": "Vídeo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "618c80af-b3d6-4381-a700-1dc504792561",
+          "element": {
+            "id": "media.video",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000004",
+            "x": 90,
+            "y": 610,
+            "width": 900,
+            "height": 700
+          }
+        }
+      ]
+    },
+    {
+      "id": "ad07aeb3-5cbf-4ff2-adfc-5817ee78ae5c",
+      "name": "Número em destaque",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "1b5d12d0-300d-4788-aca3-1636b3906651",
+          "element": {
+            "id": "text.number-badge",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "text": "3",
+            "size": 320
+          }
+        }
+      ]
+    },
+    {
+      "id": "43f62319-bd15-48d9-94c1-3dbb6e63b478",
+      "name": "Pílula",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "7c537993-2436-4de6-bf1f-798051f4289c",
+          "element": {
+            "id": "text.pill",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "text": "Com som",
+            "icon": "sound",
+            "y": 900,
+            "height": 130
+          }
+        }
+      ]
+    },
+    {
+      "id": "900fd67b-bd80-4027-8db7-39dcb375a465",
+      "name": "Máquina de escrever",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "a857c601-e164-4b87-aa1f-30c7a6c0c7c3",
+          "element": {
+            "id": "text.typewriter",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "text": "Escrito palavra por palavra",
+            "y": 820,
+            "size": 90,
+            "underline": true,
+            "framesPerWord": 4,
+            "caret": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "613e93e6-2d68-4ba8-8256-7274593af6fc",
+      "name": "Granulado",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "beb84311-2b38-45bb-9f40-c384bb765ac4",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {
+            "color": "#5A6472"
+          }
+        },
+        {
+          "id": "f493a587-9c75-4df9-8389-03d7c871eb9e",
+          "element": {
+            "id": "texture.grain",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "opacity": 0.4,
+            "grainSize": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "4a898ee2-6fe3-4e4a-9186-aad347b01da0",
+      "name": "Menu",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "217102b5-a63e-489b-8761-f5391eae3985",
+          "element": {
+            "id": "ui.menu-cursor",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "items": [
+              "Abrir",
+              "Copiar",
+              "Renomear",
+              "Excluir"
+            ],
+            "selected": 2,
+            "menuWidth": 640,
+            "fontSize": 44
+          }
+        }
+      ]
+    },
+    {
+      "id": "ffddd11a-70df-440a-b2db-9d12e2351476",
+      "name": "Terminal",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "7bf826a2-a1b6-442b-82dc-487597db7b96",
+          "element": {
+            "id": "ui.terminal",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "lines": [
+              {
+                "text": "ping 192.168.0.1"
+              },
+              {
+                "text": "resposta em 2 ms",
+                "kind": "output"
+              },
+              {
+                "text": "cabo desconectado",
+                "kind": "error"
+              }
+            ],
+            "title": "terminal",
+            "fontSize": 36
+          }
+        }
+      ]
+    },
+    {
+      "id": "bc68f2c4-8b9a-45f2-a8fa-435590b8f8e2",
+      "name": "Métrica",
+      "kind": "template",
+      "timing": {
+        "durationFrames": 90
+      },
+      "template": {
+        "id": "data-sound.metric",
+        "version": 2
+      },
+      "props": {
+        "dataRef": "pontos",
+        "title": "Exemplo de métrica",
+        "lang": "pt-BR",
+        "icon": "chart",
+        "page": 1,
+        "pageCount": 3,
+        "pillText": "Ligue o som",
+        "xFormat": "number"
+      }
+    }
+  ]
+}

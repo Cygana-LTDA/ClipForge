@@ -1,5 +1,5 @@
 """The sheet of a search: one HTML file with the pictures inside, made to be read on a phone. It shows the pictures that
-exist and lists the items still without one; it never draws a picture (each module does, in its own command)."""
+exist and lists the items still without one, with the reason when it is known; `python -m library previews` makes them."""
 from __future__ import annotations
 
 import base64
@@ -49,17 +49,18 @@ def _smaller(path: Path) -> bytes:
     return done.stdout if done.returncode == 0 else b""
 
 
-def _card(card: dict, image: str | None) -> str:
+def _card(card: dict, image: str | None, why: str = "") -> str:
     e = html.escape
     facts = [KINDS[card["kind"]], card["style"], f"versão {card['version']}" if card["version"] else "",
              f"dono: {card['owner'] or 'não dito'}", f"licença: {card['license'] or 'não dita'}"]
     top = f'<img src="{image}" alt="{e(card["title"])}">' if image else ""
     summary = f"<p>{e(card['summary'])}</p>" if card["summary"] else ""
-    return (f'<article>{top}<div><h3>{e(card["title"])}</h3>{summary}<p class="meta">{e(" · ".join(f for f in facts if f))}</p>'
+    reason = f'<p class="meta">sem imagem: {e(why)}</p>' if why and not image else ""
+    return (f'<article>{top}<div><h3>{e(card["title"])}</h3>{summary}<p class="meta">{e(" · ".join(f for f in facts if f))}</p>{reason}'
             f'<code>{e(card["id"])}</code></div></article>')
 
 
-def page(cards: list[dict], title: str, lead: str, notices: list[str], root: Path = ROOT) -> tuple[str, list[str]]:
+def page(cards: list[dict], title: str, lead: str, notices: list[str], root: Path = ROOT, without: dict[str, str] | None = None) -> tuple[str, list[str]]:
     """(the page, the ids without a picture)."""
     images = [(c, picture(c, root)) for c in cards]
     drawn, bare = [(c, i) for c, i in images if i], [c for c, i in images if not i]
@@ -69,7 +70,7 @@ def page(cards: list[dict], title: str, lead: str, notices: list[str], root: Pat
     if drawn:
         parts.append(f'<h2>Com imagem ({len(drawn)})</h2><div class="grid">{"".join(_card(c, i) for c, i in drawn)}</div>')
     if bare:
-        parts.append(f'<h2>Ainda sem imagem ({len(bare)})</h2><div class="grid">{"".join(_card(c, None) for c in bare)}</div>')
+        parts.append(f'<h2>Ainda sem imagem ({len(bare)})</h2><div class="grid">{"".join(_card(c, None, (without or {}).get(c["id"], "")) for c in bare)}</div>')
     if notices:
         parts.append("<h2>O que falta nesta máquina</h2>" + "".join(f'<p class="note">{e(n)}</p>' for n in notices))
     body = "\n".join(parts)

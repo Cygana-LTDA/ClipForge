@@ -100,6 +100,20 @@ def test_the_command_filters_and_says_what_is_missing(tiny, capsys):
     assert cli.main(["search", "helicóptero"]) == 0 and "nada encontrado" in capsys.readouterr().out
 
 
+def test_what_the_app_reads_is_ascii_and_keeps_paths_apart_from_the_cards(tiny, capsys):
+    tiny.cards[0]["preview"], tiny.without = "library/__init__.py", {"a/track/noite@2": "não há"}
+    assert cli.main(["app"]) == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert out.isascii() and [c["id"] for c in data["items"]] == ["a/object/balcao", "a/track/noite@2"] and data["kinds"]["track"]
+    assert all(c["preview"] == "" for c in data["items"]) and data["pictures"]["a/object/balcao"].endswith("__init__.py")
+    assert data["without"] == tiny.without and data["notices"] == tiny.notices
+    for text, ids, notice in (("balcões", ["a/object/balcao"], False), ("de", [], True)):
+        assert cli.main(["app", "--search", text]) == 0
+        found = json.loads(capsys.readouterr().out)
+        assert found["ids"] == ids and bool(found["notice"]) == notice
+
+
 def test_the_check_ends_in_one_only_with_a_problem_and_a_missing_catalogue_is_none(tiny, capsys):
     assert cli.main(["check"]) == 1 and "sem licença (2)" in capsys.readouterr().out
     tiny.cards = tiny.cards[:1]
