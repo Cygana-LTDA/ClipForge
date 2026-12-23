@@ -11,7 +11,8 @@ import type { AssemblyResult, AvKind, FinishCapabilities, Operation, SequenceDoc
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
-import { isFinishing, readFinishing } from './sequenceFinishForm'
+import SequenceTitleFields from './SequenceTitleFields'
+import { isFinishing, readFinishing, readTitle } from './sequenceFinishForm'
 import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
@@ -32,8 +33,10 @@ const labels: Record<Operation['op'], string> = {
   zoom: 'Aplicar preset de zoom',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
+  'put-title': 'Inserir ou editar título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
 }
-const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track'
+const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
+  op !== 'put-title' && op !== 'delete-title'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
 const maxFrame = Math.floor(Number.MAX_SAFE_INTEGER / 1600)
@@ -86,6 +89,8 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'layout-caption': return readCaptionLayout(data, segmentId, cueId)
     case 'delete-caption': return { op, segmentId, cueId }
     case 'zoom': return readZoom(segmentId, data, usesWords)
+    case 'put-title': return readTitle(data)
+    case 'delete-title': return { op, id: value(data, 'titleId') }
     case 'undo': return { op }
     default: throw new Error('Use o painel de B-roll para esta operação.')
   }
@@ -200,6 +205,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
+            {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-graphics' && ` · animação ${operation.fromFrame}–${operation.toFrame} no quadro ${operation.startFrame}`}
             {'word' in operation && ` · palavra ${operation.word.index}`}
             {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
@@ -263,8 +269,10 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
     startSeconds: (cue.start - from) / 30, endSeconds: (cue.end - from) / 30, text: cue.text ?? '',
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
+  const titles = document.assembly?.titles ?? []
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
-    ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!isFinishing(op) || Boolean(finishing)) &&
+    ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!(isFinishing(op) || op === 'put-title') || Boolean(finishing)) &&
+    (op !== 'delete-title' || titles.length > 0) &&
     (op !== 'zoom' || Boolean(zoom && (entry ? entry.video : selected)))
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -284,7 +292,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
           type !== 'put-graphics' && type !== 'delete-graphics').map(type =>
           (type !== 'undo' || canUndo) && <option value={type} key={type}
-            disabled={(withSegment(type) && !document.segments.length) || (isFinishing(type) && !finishing) || (type === 'zoom' && !zoom)}>
+            disabled={(withSegment(type) && !document.segments.length) || ((isFinishing(type) || type === 'put-title') && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
             {labels[type]}</option>)}
       </select></label>
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
@@ -336,6 +344,10 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
           entry={entry} document={document} segment={selected} length={length} />}
+        {op === 'put-title' && finishing && <SequenceTitleFields document={document} capabilities={finishing} />}
+        {op === 'delete-title' && <label>Título para remover<select name="titleId" required>
+          {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}
+        </select></label>}
         {op === 'zoom' && selected && zoom && (entry && !entry.video ? <p>Associe o trecho a uma faixa de vídeo para aplicar o zoom.</p> :
           <SequenceZoomFields segment={selected} capabilities={zoom} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
       </div>

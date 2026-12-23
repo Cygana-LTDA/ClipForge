@@ -333,10 +333,11 @@ public sealed partial class SequenceService
                     after.Assembly?.Segments.SingleOrDefault(s => s.Input.Id == b.Id))),
             Changes(before.Tracks, after.Tracks, t => t.Id, (a, b) => a.Kind == b.Kind && a.Unit == b.Unit &&
                 a.Items.SequenceEqual(b.Items) &&
+                (a.Id != SequenceTitles.TrackId || StructuralEqual(before.Assembly?.Titles, after.Assembly?.Titles)) &&
                 before.Assembly?.Tracks.SingleOrDefault(t => t.Id == a.Id)?.Mix ==
                 after.Assembly?.Tracks.SingleOrDefault(t => t.Id == b.Id)?.Mix));
 
-    private static bool StructuralEqual(AssemblySegment? a, AssemblySegment? b) =>
+    private static bool StructuralEqual<T>(T a, T b) =>
         JsonSerializer.SerializeToUtf8Bytes(a, Json).AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, Json));
 
     private static AssemblyChangeSet<TKey> Changes<TValue, TKey>(IReadOnlyList<TValue> before, IReadOnlyList<TValue> after,

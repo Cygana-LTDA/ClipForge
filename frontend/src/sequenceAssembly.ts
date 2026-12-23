@@ -39,10 +39,16 @@ export type FinishType = {
 }
 export type TrackMix = { gain: number; pan: number; muted: boolean }
 export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys }
+/** Title that owns frames [startFrame, endFrame) of the sequence and crosses cuts. */
+export type TimedTitle = {
+  id: string; text: string; startFrame: number; endFrame: number; style: FinishType
+  lineColors?: string[]; fadeInFrames?: number; fadeOutFrames?: number
+}
 export type FinishParameter = { default: number; min: number; max: number; unit: string }
 export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
   curves: string[]; transitions: string[]; fonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
+  maxTimedTitles: number; maxTitleFade: number
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
   framing: FramingCapabilities
 }
@@ -78,7 +84,7 @@ export type GraphicsOperation = {
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[] }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[] }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
@@ -116,6 +122,8 @@ export type Operation =
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
   | BrollOperation
   | GraphicsOperation
+  | ({ op: 'put-title' } & TimedTitle)
+  | { op: 'delete-title'; id: string }
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }

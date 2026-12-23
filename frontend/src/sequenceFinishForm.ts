@@ -1,4 +1,4 @@
-import type { FinishKeys, FinishType, Operation } from './sequenceAssembly'
+import type { FinishKeys, FinishType, Operation, TimedTitle } from './sequenceAssembly'
 import type { SourceFraming } from './sequenceFraming'
 
 export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
@@ -33,6 +33,21 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
         ...(checked(data, 'customCaptions') && { captionStyle: readType(data, 'caption') }),
       } }
     }
+  }
+}
+
+export const titleLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
+
+export function readTitle(data: FormData): { op: 'put-title' } & TimedTitle {
+  // A form field turns line breaks into CRLF; the outer blanks would shift the colours of the lines.
+  const text = titleLines(string(data, 'titleText').trim()).join('\n')
+  const fadeInFrames = number(data, 'titleFadeIn')
+  const fadeOutFrames = number(data, 'titleFadeOut')
+  return {
+    op: 'put-title', id: string(data, 'titleId') || crypto.randomUUID(), text,
+    startFrame: number(data, 'titleStart'), endFrame: number(data, 'titleEnd'), style: readType(data, 'title'),
+    ...(checked(data, 'titleLineColors') && { lineColors: data.getAll('titleLineColor').map(String) }),
+    ...(fadeInFrames > 0 && { fadeInFrames }), ...(fadeOutFrames > 0 && { fadeOutFrames }),
   }
 }
 

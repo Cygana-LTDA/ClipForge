@@ -180,6 +180,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 fonts.Resolve(title.Font, title.Bold);
             }
         }
+        foreach (var title in (document.Assembly?.Titles ?? []).Concat(reference?.Document.Assembly?.Titles ?? []))
+            fonts.Resolve(title.Style.Font, title.Style.Bold);
         var recipe = spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,

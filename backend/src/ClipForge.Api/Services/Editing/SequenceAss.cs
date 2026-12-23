@@ -11,15 +11,19 @@ internal sealed record SequenceAssDocument(string Header, IReadOnlyList<Sequence
 
 /// <summary>The same formatted event feeds the media composition and the alpha-mask probes.</summary>
 internal sealed record SequenceAssEvent(SequenceItem Item, int Layer, long Start, long End, string Style,
-    CaptionPosition? Position, bool Uppercase, string Align, double Opacity)
+    CaptionPosition? Position, bool Uppercase, string Align, double Opacity, string[]? LineColors = null)
 {
     internal string Dialogue(long start, long end, bool masked = false)
     {
         var text = Uppercase ? Item.Text!.ToUpperInvariant() : Item.Text!;
         var position = Position is { } pos ? TextPosition(pos.X, pos.Y, Opacity) : "";
         var mask = masked ? @"{\alpha&HFF&}" : "";
-        return $"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style},,0,0,0,,{position}{mask}{EscapeText(text)}\n";
+        return $"Dialogue: {Layer},{AssTime(start)},{AssTime(end)},{Style},,0,0,0,,{position}{mask}{Colored(text)}\n";
     }
+
+    // Validation guarantees one colour for each explicit line; a line that wraps keeps its own colour.
+    private string Colored(string text) => LineColors is null ? EscapeText(text) : string.Join("\\N", SequenceTitles.Lines(text)
+        .Select((line, index) => $"{{\\1c{CaptionStyles.ToAssColor(LineColors[index])}&}}{EscapeText(line)}"));
 
     private static string Number(double value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
     private static string TextPosition(double x, double y, double opacity) =>
@@ -53,6 +57,7 @@ internal sealed partial record SequenceRenderPlan
         var segments = Document.Segments.ToDictionary(s => s.Id);
         var finishing = Document.Assembly?.Segments.Where(s => s.TextFinish is not null)
             .ToDictionary(s => s.Input.Id, s => s.TextFinish!);
+        var timed = (Document.Assembly?.Titles ?? []).ToDictionary(SequenceTitles.ItemId, StringComparer.Ordinal);
         var styles = captions.Select(c => c.SegmentId).Distinct().Select((id, index) => (id, name: $"Caption{index}", style: CaptionStyle(segments[id])))
             .ToDictionary(item => item.id);
         var ass = new StringBuilder("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\n")
@@ -78,6 +83,11 @@ internal sealed partial record SequenceRenderPlan
         }
         foreach (var title in titles)
         {
+            if (timed.TryGetValue(title.Id, out var own))
+            {
+                events.AddRange(TimedTitle(title, own));
+                continue;
+            }
             var finish = finishing![title.SegmentId];
             var style = TypeFor(title);
             var keys = finish.Settings.Keys;
@@ -97,8 +107,25 @@ internal sealed partial record SequenceRenderPlan
         }
         return new(ass.ToString(), events);
 
-        string TitleStyle(SequenceItem title) => $"Title{title.SegmentId:N}";
-        FinishType TypeFor(SequenceItem title) =>
+        // One event while the opacity is constant and one per frame along each ramp, on the same clock as every other layer.
+        IEnumerable<SequenceAssEvent> TimedTitle(SequenceItem item, TimedTitle title)
+        {
+            var start = Math.Max(title.StartFrame, spec.StartFrame);
+            var end = Math.Min(title.EndFrame, spec.EndFrame);
+            for (var frame = start; frame < end;)
+            {
+                var opacity = title.OpacityAt(frame);
+                var next = frame + 1;
+                while (next < end && title.OpacityAt(next) == opacity) next++;
+                if (opacity > 0)
+                    yield return new(item, 1, frame, next, TitleStyle(item), new(title.Style.X, title.Style.Y), false,
+                        title.Style.Align, opacity, title.LineColors);
+                frame = next;
+            }
+        }
+
+        string TitleStyle(SequenceItem title) => $"{(timed.ContainsKey(title.Id) ? "Timed" : "Title")}{title.SegmentId:N}";
+        FinishType TypeFor(SequenceItem title) => timed.TryGetValue(title.Id, out var own) ? own.Style :
             finishing![title.SegmentId].Settings.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
     }
 

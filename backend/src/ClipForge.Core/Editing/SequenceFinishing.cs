@@ -105,9 +105,7 @@ public static partial class SequenceFinishing
 
     public static void Validate(TextFinish finish, long length)
     {
-        if (finish.Title is { } title && (string.IsNullOrWhiteSpace(title) || title.Length > 200 ||
-            title.Any(c => char.IsControl(c) && c is not ('\n' or '\r'))))
-            throw new ArgumentException("O título deve ter de 1 a 200 caracteres e pode conter quebras de linha.");
+        if (finish.Title is { } title) ValidateTitle(title);
         if (finish.Title is null && (finish.TitleStyle is not null || finish.Keys is { Count: > 0 }))
             throw new ArgumentException("Informe um título para usar estilo ou animação de título.");
         if (finish.Keys?.Values.Any(keys => keys is { Length: > 1 }) == true && length > MaxAnimatedTitle)
@@ -125,10 +123,18 @@ public static partial class SequenceFinishing
         Range(mix.Pan, -1, 1, "Balanço da faixa");
     }
 
-    private static void Validate(FinishType style)
+    internal static void ValidateTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 200 || title.Any(c => char.IsControl(c) && c is not ('\n' or '\r')))
+            throw new ArgumentException("O título deve ter de 1 a 200 caracteres e pode conter quebras de linha.");
+    }
+
+    internal static bool IsColor(string? value) => value is not null && Color().IsMatch(value);
+
+    internal static void Validate(FinishType style)
     {
         if (style.Font is not { Length: >= 1 and <= 60 } || !FontName().IsMatch(style.Font) ||
-            style.Color is null || !Color().IsMatch(style.Color) || style.Align is not ("left" or "center" or "right"))
+            !IsColor(style.Color) || style.Align is not ("left" or "center" or "right"))
             throw new ArgumentException("Fonte, cor RGB ou alinhamento inválido.");
         Range(style.Size, 24, 140, "Tamanho em pixels");
         Range(style.Outline, 0, 12, "Contorno em pixels");

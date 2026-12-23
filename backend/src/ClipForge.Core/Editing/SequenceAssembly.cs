@@ -23,7 +23,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 /// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>.</remarks>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
-    [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null);
+    [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -52,6 +53,8 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(DeleteBroll), "delete-broll")]
 [JsonDerivedType(typeof(PutGraphics), "put-graphics")]
 [JsonDerivedType(typeof(DeleteGraphics), "delete-graphics")]
+[JsonDerivedType(typeof(PutTitle), "put-title")]
+[JsonDerivedType(typeof(DeleteTitle), "delete-title")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -110,6 +113,7 @@ public static class SequenceAssembler
         var segments = original.Segments.ToList();
         var broll = (original.Broll ?? []).ToList();
         var graphics = (original.Graphics ?? []).ToList();
+        var timedTitles = (original.Titles ?? []).ToList();
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
         for (var index = 0; index < commands.Count; index++)
@@ -224,6 +228,9 @@ public static class SequenceAssembler
                     case PutBroll or DeleteBroll:
                         SequenceBroll.Change(broll, commands[index], visualAssets?.GetValueOrDefault(index));
                         break;
+                    case PutTitle or DeleteTitle:
+                        SequenceTitles.Change(timedTitles, commands[index]);
+                        break;
                     case PutGraphics or DeleteGraphics:
                         SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index));
                         break;
@@ -234,10 +241,12 @@ public static class SequenceAssembler
                 ValidatePlacement(segments, duration);
                 SequenceBroll.Validate(broll, duration);
                 SequenceGraphics.Validate(graphics, duration);
+                SequenceTitles.Validate(timedTitles, duration);
             }
             catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }
-        return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics);
+        return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
+            timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray());
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -274,7 +283,8 @@ public static class SequenceAssembler
             items[t.Id].OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray())).ToList();
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
-        var hasFinishing = assembly.Tracks.Any(t => t.Mix is not null) ||
+        if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
+        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.

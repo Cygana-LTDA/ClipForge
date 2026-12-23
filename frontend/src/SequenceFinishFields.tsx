@@ -153,7 +153,7 @@ function TextFields({ entry, capabilities, initialKeys, length }: {
   </>
 }
 
-function Typography({ prefix, label, fonts, initial }: { prefix: string; label: string; fonts: string[]; initial: FinishType }) {
+export function Typography({ prefix, label, fonts, initial }: { prefix: string; label: string; fonts: string[]; initial: FinishType }) {
   return <details className="finish-details" open>
     <summary>{label}</summary>
     <div className="assembly-pair">

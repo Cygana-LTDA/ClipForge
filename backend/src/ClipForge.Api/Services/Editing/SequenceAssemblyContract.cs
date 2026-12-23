@@ -54,7 +54,9 @@ public static class SequenceAssemblyContract
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
             ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
-            ["delete-graphics"] = ["id"]
+            ["delete-graphics"] = ["id"],
+            ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?"],
+            ["delete-title"] = ["id"]
         },
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
         avKinds = new[] { "video", "audio" },
@@ -79,6 +81,7 @@ public static class SequenceAssemblyContract
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts,
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
             SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
+            maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };
