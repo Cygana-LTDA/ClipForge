@@ -127,10 +127,8 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 Pedido do repositório Content Creation em 22/12, com sete clipes de referência feitos fora do ClipForge. Detalhes e critérios
 no plano, em «Clipes verticais de live». Em ordem de prioridade:
 
-2. Legenda com só a palavra falada em destaque, e troca de palavra sem perder o tempo. (PRO S18)
 3. Um documento único de montagem, com tela cheia, tela dividida e câmera com jogo. (PRO S19)
 6. Live longa: usar sem copiar, baixar só um intervalo e guardar só os trechos. (PRO S22)
-7. Reenquadramento assistido que acompanha a pessoa. (PRO S23)
 9. Skill curta de clipe de live, depois das S18 e S19. (PRO S25)
 
 ## Motor de animação
@@ -187,6 +185,8 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     poupa poucos segundos e perde uma conferência daquele instante. Tira ou fica? Até a resposta, fica. (MOT S52)
 88. **Poses parecidas do personagem da Lotus.** Neutro, concentrado e ouvindo têm quase a mesma silhueta; só o rosto muda. Folha em
     `artifacts/melhorias-ondas/motor-2/s27-poses-lotus.jpg`. Manter, ou dar um gesto próprio a cada um?
+89. **Cor das legendas e dos títulos dos clipes.** O amarelo pedido (`#FFD400`) sai um pouco alaranjado (255, 202, 0). Na legenda por
+    palavra, que é nova, a cor já sai certa. Corrigir também as outras? Um clipe antigo exportado de novo mudaria um pouco de cor.
 83. **Voz padrão do programa em português.** Hoje é a clonada do usuário, quando ninguém escolhe. Passar para nenhuma, com a pessoa
     escolhendo sempre? Indicação: sim. (VOZ S13)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
