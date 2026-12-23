@@ -60,7 +60,7 @@ export function weakText(weak: WeakPair & { frames: number }, measured: number) 
   const part = { 'spoken-box': 'A palavra falada', 'spoken-video': 'A palavra falada', 'text-video': 'O texto da legenda',
     'box-video': 'A caixa', 'border-video': 'O contorno da caixa' }[weak.pair]
   return weak.pair === 'spoken-box' ? `${part} quase some na cor da caixa (contraste ${contrast}, e abaixo de 3 fica difícil de ler).`
-    : `${part} quase some no fundo do vídeo em ${weak.frames} de ${measured} quadros medidos (contraste ${contrast}).`
+    : `${part} quase some no fundo do vídeo ${measured === 1 ? 'no quadro medido' : `em ${weak.frames} de ${measured} quadros medidos`} (contraste ${contrast}).`
 }
 
 /** Median of each channel, as the server measures the picture behind the block. */

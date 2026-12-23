@@ -1,13 +1,26 @@
 ---
 name: clipforge-clip-producer
-description: Creates and renders ClipForge cuts through the local API from reviewed candidates or given timestamps, with batches and caption styles. Use to create, approve, render, export or restyle clips; not to choose editorial moments, import candidate JSON, alter transcripts or delete project data.
+description: Creates and renders vertical clips through the ClipForge local API, as one composed clip (split screen, camera with game, window that follows, captions, titles) or a batch of simple cuts. Use to make, approve, render or restyle clips from given moments; not to choose the moments, import candidate JSON or alter transcripts.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # ClipForge clip producer
 
 Operate ClipForge through its local API and the deterministic helper script. Never write directly to SQLite or reproduce the FFmpeg/ASS pipeline outside ClipForge.
+
+## Two kinds of clip
+
+Settle this first, with the user, because the result looks different:
+
+| The user wants | Use |
+|---|---|
+| A finished vertical clip of a stream, game or recording: chosen moments joined, each with its own framing | **One composed clip**: [references/composed-clip.md](references/composed-clip.md) and `scripts/compose_clip.py` |
+| Many cuts at once, each a single interval, with one look for all | **Simple cuts**: the rest of this file and `scripts/produce_clips.py` |
+
+A simple cut shows the whole picture over a blurred background, or fills the screen and loses the sides. It cannot split the screen, enlarge a camera, follow a person or join moments. If the reference the user gave does any of that, it is a composed clip. Neither kind is a default: say which one you understood.
+
+## Simple cuts
 
 Creating or approving a cut now enqueues its render automatically. Do not ask for a second render confirmation. A saved edit revision also enqueues a replacement render; obsolete revisions must not replace the current output.
 
@@ -77,7 +90,7 @@ The styles above are examples of syntax, not suggestions. Use `--no-subtitles` w
 - Downloaded source videos belong in `Clips\Originais`; treat them as inputs, never as completed clip outputs.
 - Available styles are `karaoke`, `minimal`, `tiktok`, `gaming`, `mrbeast`, `clean`, and `custom`.
 - For style behavior and customization constraints, read [references/caption-styles.md](references/caption-styles.md).
-- For endpoint contracts or when changing the helper, read [references/api.md](references/api.md).
+- For endpoint contracts of simple cuts or when changing the helper, read [references/api.md](references/api.md).
 
 ## Boundaries
 

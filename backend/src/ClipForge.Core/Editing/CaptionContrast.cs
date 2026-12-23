@@ -69,7 +69,7 @@ public static class CaptionContrast
         var ratio = weak.Contrast.ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"));
         return weak.Pair == "spoken-box"
             ? $"{part} ({weak.Color}) quase some na cor da caixa ({weak.Against}): contraste {ratio}, e abaixo de 3 fica difícil de ler. Veja o quadro antes de decidir a cor."
-            : $"{part} ({weak.Color}) quase some no fundo do vídeo (perto de {weak.Against}) em {frames} de {measured} quadros medidos: contraste {ratio}. Veja o quadro antes de decidir a cor.";
+            : $"{part} ({weak.Color}) quase some no fundo do vídeo (perto de {weak.Against}) {(measured == 1 ? "no quadro medido" : $"em {frames} de {measured} quadros medidos")}: contraste {ratio}. Veja o quadro antes de decidir a cor.";
     }
 
     private static double Luminance(string color)

@@ -14,7 +14,8 @@ Record the observable result of each stage before mutating anything:
 | Transcript | project transcript state and `GET /projects/{id}/transcript` | Reuse the current promoted revision. Start `POST /projects/{id}/transcribe` only when missing or explicitly retranscribing. |
 | Analysis package | `GET /projects/{id}/analysis-package` | Export after transcript completion and preserve the returned identity/hash unchanged. |
 | Candidate import | `GET /projects/{id}/analyses` | Reuse the matching imported batch; the importer reports idempotent re-imports. |
-| Clips | `GET /projects/{id}/clips` | Reuse completed/promoted items and follow queued/rendering jobs. |
+| Simple cuts | `GET /projects/{id}/clips` | Reuse completed/promoted items and follow queued/rendering jobs. |
+| Composed clips | `GET /projects/{id}/sequence` and the saved documents | The same document returns the same version. Export again only what has no confirmed MP4. |
 
 Job terminal states are `completed`, `failed`, and `cancelled`. Poll at a measured interval and report state changes rather than emitting unchanged snapshots.
 
@@ -30,7 +31,11 @@ Use `skills/clipforge-candidate-importer/scripts/import_candidates.py` first wit
 
 ### Clip production
 
-Use `skills/clipforge-clip-producer/scripts/produce_clips.py` first without `--apply`, then repeat the same arguments with `--apply --wait` when completed MP4s are requested. Supply an explicit caption style; use `--approve-pending` only under the producer skill's reviewed-import rule.
+Settle the kind of clip with the user first.
+
+**Composed clips.** For each approved moment, write one `clipforge.clip-montage` document and use `skills/clipforge-clip-producer/scripts/compose_clip.py`, as in the clip producer Skill. A candidate gives the moment and its word indexes; what to join, the framing, the captions and the titles come from the approved style. The exported files stay where you chose to save them. Keep the documents with the audit artifacts: they are what makes a clip reproducible.
+
+**Simple cuts.** Use `skills/clipforge-clip-producer/scripts/produce_clips.py` first without `--apply`, then repeat the same arguments with `--apply --wait` when completed MP4s are requested. Supply an explicit caption style; use `--approve-pending` only under the producer skill's reviewed-import rule.
 
 The server's batch endpoint is pipelined: successful items are persisted and enqueued individually, so rendering may overlap preparation of later items. The client should submit the stable batch once and observe its per-item successes/failures rather than recreating the batch sequentially.
 

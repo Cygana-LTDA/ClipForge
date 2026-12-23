@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.17.1"
+  version: "1.18.0"
 ---
 
 # Edição editorial no ClipForge
@@ -23,6 +23,8 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 
 Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.
 
+**Clipe novo inteiro** (trechos, tela dividida, câmera com jogo, legenda e título de uma vez): escreva um documento só, pela [Skill de clipes](../clipforge-clip-producer/references/composed-clip.md). Esta Skill serve para ajustar o que já está montado e para o que o documento não cobre, como B-roll e gráficos.
+
 ## Trabalhe com a revisão certa
 
 No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editing/{id}. Pela API, confirme os mesmos IDs de projeto, transcrição e revisão antes de editar.
@@ -37,6 +39,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 ## O que entra na sequência
 
 - **Uma gravação por sequência.** Todos os trechos vêm do original do projeto. Uma gravação nova entra como projeto novo: **Projetos** na tela, ou `POST /api/projects` com `file`, `name`, `authorizationType` e `authorizationConfirmed`. Transcreva antes de editar pela fala.
+- **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
 - **Música e som externo não entram.** A sequência só tem o som da própria gravação. Se o pedido incluir trilha, diga isso antes de montar.

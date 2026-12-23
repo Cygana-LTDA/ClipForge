@@ -47,3 +47,4 @@ A simulação e a aplicação devolvem `warnings`. Conte à pessoa, não esconda
 
 - `font-missing`: a fonte ou o peso pedido não existe nesta máquina, e outra foi usada.
 - `highlight-without-words`: há destaque pedido, mas a legenda não tem tempo por palavra. Gere com `word-captions`.
+- `caption-contrast`: uma cor da legenda quase some na caixa ou no fundo do vídeo. Mostre o quadro à pessoa e ofereça outra cor, um contorno ou outra altura. Nenhuma cor é padrão, e ela pode manter a que escolheu ([`#legenda-contraste`](../../../docs/index.html#legenda-contraste)).

@@ -1,0 +1,96 @@
+"""The composed-clip helper simulates unless told to save, repeats without duplicating and says what the API refused."""
+import importlib.util
+import io
+import json
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "compose_clip.py"
+PROJECT = "11111111-1111-4111-8111-111111111111"
+SEGMENTS = [{"index": 0, "startSeconds": 5, "endSeconds": 7, "startFrame": 0, "endFrame": 60, "words": 4, "segmentIds": ["s"]}]
+WARNINGS = [{"code": "caption-contrast", "message": "A caixa quase some.", "segmentId": "s"}, {"code": "font-missing", "message": "Outra fonte."}]
+
+
+@pytest.fixture
+def clip(monkeypatch, tmp_path):
+    spec = importlib.util.spec_from_file_location("compose_clip", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    sent = []
+
+    class Answer(io.BytesIO):
+        pass
+
+    def urlopen(request, timeout):
+        body = json.loads(request.data) if request.data else None
+        path = request.full_url.split("/sequence")[1]
+        sent.append((path, body))
+        if path == "":
+            answer = {"currentRevisionId": "atual"}
+        elif path.startswith("/montage"):
+            if not body.get("segments"):
+                problem = {"problems": [{"field": "segments", "message": "Envie de 1 a 50 trechos."}]}
+                raise urllib.error.HTTPError(request.full_url, 400, "", {}, io.BytesIO(json.dumps(problem).encode()))
+            answer = {"revision": {"id": "r", "number": 3} if path.endswith("apply") else None, "segments": SEGMENTS, "warnings": WARNINGS}
+        elif path.endswith("/reviews"):
+            answer = {"id": body["mode"], "status": "queued"}
+        elif "/wait" in path:
+            answer = {"id": path.split("/")[-2], "status": "completed"}
+        elif path.endswith("audio-level/artifact"):
+            answer = {"before": {}, "measuredAfter": {}}
+        else:
+            return Answer(b"bytes:" + path.encode())
+        return Answer(json.dumps(answer).encode())
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", urlopen)
+
+    def run(document, *extra):
+        file = tmp_path / "clipe.json"
+        file.write_text(json.dumps(document), encoding="utf-8")
+        return module.main([str(file), "--project-id", PROJECT, *extra])
+    return run, sent, tmp_path
+
+
+DOCUMENT = {"expectedCurrentRevisionId": None, "segments": [{"startSeconds": 5, "endSeconds": 7}]}
+
+
+def test_it_only_simulates_and_repeats_with_the_same_id(clip, capsys):
+    run, sent, _ = clip
+    run(DOCUMENT)
+    printed = capsys.readouterr().out
+    assert "aviso trecho 0: A caixa quase some." in printed and "aviso texto: Outra fonte." in printed
+    run(DOCUMENT, "--apply")
+    run({**DOCUMENT, "name": "Outro"})
+    assert [path for path, _ in sent] == ["/montage/preview", "/montage/apply", "/montage/preview"]
+    first, again, other = [body["requestId"] for _, body in sent]
+    assert first == again != other
+
+
+def test_a_refusal_names_the_field_and_a_missing_version_is_never_guessed(clip):
+    run, sent, _ = clip
+    with pytest.raises(SystemExit, match="segments: Envie"):
+        run({**DOCUMENT, "segments": []})
+    with pytest.raises(SystemExit, match='"atual"'):
+        run({"segments": DOCUMENT["segments"]}, "--apply")
+    assert [path for path, _ in sent] == ["/montage/preview", ""]
+
+
+def test_frames_and_the_file_come_from_the_saved_version(clip):
+    run, sent, folder = clip
+    run({**DOCUMENT, "volume": {"loudness": {"targetLufs": -14}}}, "--apply", "--frames", str(folder / "q"), "--export", str(folder / "a.mp4"))
+    assert [body["startFrame"] for _, body in sent if body and body.get("mode") == "frame"] == [0, 30, 59]
+    assert sorted(path.name for path in (folder / "q").iterdir()) == ["v3-00000.png", "v3-00030.png", "v3-00059.png"]
+    assert (folder / "a.mp4").read_bytes().endswith(b"audio-level/mp4?download=true")
+    with pytest.raises(SystemExit):
+        run(DOCUMENT, "--apply", "--export", str(folder / "a.mp4"))
+    with pytest.raises(SystemExit):
+        run(DOCUMENT, "--export", str(folder / "b.mp4"))
+
+
+def test_the_plain_export_is_kept_when_the_document_sets_no_loudness(clip):
+    run, sent, folder = clip
+    run(DOCUMENT, "--apply", "--export", str(folder / "a.mp4"))
+    assert (folder / "a.mp4").read_bytes() == b"bytes:/revisions/r/reviews/export/artifact"
+    assert not any(body and body.get("mode") == "audio-level" for _, body in sent)

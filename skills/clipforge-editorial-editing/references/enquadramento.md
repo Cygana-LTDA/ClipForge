@@ -10,7 +10,7 @@ Decida plano a plano o que o público precisa enxergar. Se o estilo aprovado usa
 
 Zoom é opcional: nenhum, discreto ou marcado, conforme o estilo. Em conteúdo de tela, use o quadro original para decidir se o detalhe tolera crop. Para a webcam já embutida, remova a borda do layout da transmissão quando houver resolução suficiente. Se aproximar demais comprometer nitidez ou cortar o rosto, abra o plano.
 
-Mídia em quadro cheio, moldura ou fundo desfocado também são escolha. Em qualquer uma, reserve área para as legendas sem cobrir rosto, carro, UI ou outro detalhe que a fala pede para ver. Confira a versão exportada em tamanho de celular, principalmente o primeiro plano, todas as mudanças de layout e o momento do desfecho. Verifique o zoom em reprodução e inspecione frames antes e depois das emendas para perceber saltos.
+Mídia em quadro cheio, moldura ou fundo desfocado também são escolha. O programa parte da imagem inteira sobre o fundo desfocado, então quem não escolhe recebe isso: em **Compor e tratar imagem**, **Fundo** aceita também preto e transparente, e **Encaixe** ou o recorte da fonte enchem a tela. Em qualquer uma, reserve área para as legendas sem cobrir rosto, carro, UI ou outro detalhe que a fala pede para ver. Confira a versão exportada em tamanho de celular, principalmente o primeiro plano, todas as mudanças de layout e o momento do desfecho. Verifique o zoom em reprodução e inspecione frames antes e depois das emendas para perceber saltos.
 
 ## Revise o reenquadramento assistido
 
@@ -32,7 +32,9 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 4. Se vier `confidence-loss`, a pessoa foi vista em menos da metade da tomada. Divida o trecho onde ela some e tente de novo, ou escreva os pontos.
 5. Aplique a operação devolvida e assista ao resultado em movimento. [Regras](../../../docs/index.html#seguir-pessoa)
 
-Para escrever ou corrigir os pontos, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
+Na tela, **Compor e tratar imagem → Recorte da fonte → Enquadramento que se move na fonte** mostra o original com a janela por cima: arraste a janela em cada quadro que importa e confira ao lado o que vai aparecer. Em **Indicar uma região**, arraste de um canto ao outro em volta de quem seguir. Os campos numéricos continuam valendo.
+
+Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
 
 ## Aplique um preset de zoom na sequência
 

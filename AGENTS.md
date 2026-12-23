@@ -149,7 +149,7 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 | Narration jobs | `clipforge-narration-producer` |
 | Editing a sequence in Edição | `clipforge-editorial-editing` |
 | Clip pipeline end to end | `clipforge-end-to-end` |
-| Clip steps: select, import, render | `clipforge-editorial-selection`, `clipforge-candidate-importer`, `clipforge-clip-producer` |
+| Clip steps: select, import, compose or render | `clipforge-editorial-selection`, `clipforge-candidate-importer`, `clipforge-clip-producer` |
 | Trend research (Radar) | `clipforge-content-radar` |
 | Narrative production end to end | `clipforge-production-end-to-end` |
 | Narrative production steps | `clipforge-production-manager`, `clipforge-opportunity-researcher`, `clipforge-video-planner`, `clipforge-research-dossier`, `clipforge-english-scriptwriter`, `clipforge-visual-asset-curator`, `clipforge-timeline-editor`, `clipforge-production-renderer`, `clipforge-publication-packager` |
