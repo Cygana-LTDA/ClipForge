@@ -421,6 +421,12 @@ public static class SequenceMontage
             }
             var spoken = transcript.Words.Where(word => word.StartSeconds >= start && word.EndSeconds <= end).ToArray();
             if (own?.Enabled == false) return spoken.Length;
+            // A cut through a word takes it out of the caption. A word the transcript only grazes says nothing worth a note.
+            foreach (var word in transcript.Words.Where(word => word.StartSeconds < end && word.EndSeconds > end && end - word.StartSeconds >= .1m ||
+                word.StartSeconds < start && word.EndSeconds > start && word.EndSeconds - start >= .1m))
+                notes.Add(new("word-cut", field, FormattableString.Invariant(
+                    $"O corte passa no meio de «{word.Text}» (palavra {word.Index}, de {word.StartSeconds} a {word.EndSeconds}), que fica sem legenda. ") +
+                    "Mude o corte para incluir a palavra inteira, se ela deve aparecer."));
             if (spoken.Length == 0)
             {
                 notes.Add(new("no-speech", field, "Não há palavras da transcrição neste trecho: ele fica sem legenda."));

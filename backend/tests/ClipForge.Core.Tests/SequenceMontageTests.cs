@@ -53,6 +53,17 @@ public sealed class SequenceMontageTests
     }
 
     [Fact]
+    public void ACutThroughAWordSaysWhichOneLeavesTheCaption()
+    {
+        var montage = Montage(Seconds(1, 1.8m), Seconds(5.45m, 6)) with { Captions = new(3, null, null, null) };
+        var notes = SequenceMontage.Compile(montage, Context).Notes;
+        // The second cut only grazes «speede» by a twentieth of a second.
+        var note = Assert.Single(notes);
+        Assert.Equal(("word-cut", "segments[0]"), (note.Code, note.Field));
+        Assert.Contains("«isso» (palavra 1, de 1.4 a 2)", note.Message);
+    }
+
+    [Fact]
     public void ASplitIsTwoLayersOfTheSameMomentWithOneSound()
     {
         var layout = Layout("split") with { Top = Centre, Bottom = new([new(4m, .2, .5, null), new(6m, .8, .5, "ease-out")], .5), DividerY = 960, Gap = 8 };
