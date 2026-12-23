@@ -1,0 +1,18 @@
+{
+  "about": "Portuguese word -> words a catalogue may use for the same thing, most of them English (Poly Haven and Sketchfab titles). It only widens a search; it never changes a card.",
+  "words": {
+    "aco": ["steel", "metal"], "almofada": ["pillow"], "armario": ["cabinet"], "arvore": ["tree"], "balcao": ["counter", "reception"],
+    "banco": ["bench", "stool"], "bancada": ["bench", "workbench"], "banqueta": ["stool"], "bule": ["kettle", "tea"], "cabo": ["cable"],
+    "cadeira": ["chair"], "caixa": ["box", "crate"], "caixote": ["crate"], "calculadora": ["calculator"], "calma": ["lofi", "tranquilo", "calm"],
+    "carpete": ["carpet"], "carrinho": ["cart", "trolley"], "cesta": ["basket"], "chaleira": ["kettle"], "chao": ["floor", "flooring", "piso"],
+    "computador": ["computer", "notebook", "laptop"], "concreto": ["concrete"], "duto": ["airduct", "duct"], "engradado": ["crate"], "escrivaninha": ["desk"],
+    "estante": ["shelf", "shelves", "bookshelf"], "extintor": ["extinguisher"], "fogao": ["stove"], "forro": ["ceiling"], "gaveta": ["drawer"],
+    "geladeira": ["fridge", "refrigerator"], "ilha": ["island"], "impressora": ["printer"], "ladrilho": ["tile"], "azulejo": ["tile"], "lixeira": ["trash", "trashcan"],
+    "lixo": ["trash", "trashbag"], "lousa": ["chalkboard", "blackboard"], "luminaria": ["lamp", "light"], "luz": ["light", "lamp"], "lampada": ["lamp", "light"],
+    "madeira": ["wood", "wooden"], "marmore": ["marble"], "mesa": ["table", "desk"], "metal": ["steel"], "microondas": ["microwave"], "ondas": ["microwave"],
+    "parede": ["wall", "plaster"], "persiana": ["shutter"], "pia": ["sink"], "piso": ["floor", "flooring", "chao", "carpet"], "placa": ["sign"], "planta": ["plant", "potted"],
+    "poltrona": ["armchair", "arm", "lounge"], "porta": ["door"], "prateleira": ["shelf", "shelves"], "projetor": ["projector"], "quadro": ["frame", "picture", "chalkboard"],
+    "reboco": ["plaster"], "recepcao": ["reception"], "relogio": ["clock"], "sofa": ["couch"], "suporte": ["support"], "tabua": ["board"], "tapete": ["carpet", "rug"],
+    "teto": ["ceiling"], "tijolo": ["brick"], "vaso": ["vase", "potted"], "vassoura": ["broom"], "vidro": ["glass"]
+  }
+}

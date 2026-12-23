@@ -1691,6 +1691,14 @@ window.__clipforge = {
         <li><strong><code>approval</code></strong> é <code>{words, date, where}</code>: a frase literal do usuário, o dia (AAAA-MM-DD) e onde ela está registrada.</li>
         <li><strong>A voz do usuário</strong> tem só a ficha. Caminho em <code>voices/</code>, ou qualquer caminho numa ficha com dono <code>usuario</code>, é erro.</li>
       </ul>
+      <p>Comandos, na raiz do repositório e com o Python do <code>.venv</code>:</p>
+      <ul>
+        <li><strong><code>python -m library search &lt;palavras&gt;</code></strong> procura em português, sem ligar para acento, plural nem terminação. Um glossário (<code>library/glossary.json</code>) liga a palavra ao título em inglês dos catálogos. Se nenhum item tem todas as palavras, mostra os que têm a mais rara e diz qual foi. Só aparece a última versão de cada item, a menos que se peça <code>--all-versions</code>.</li>
+        <li><strong><code>list</code></strong> mostra tudo. <code>search</code>, <code>list</code> e <code>sheet</code> aceitam <code>--module</code>, <code>--kind</code>, <code>--owner</code> e <code>--license</code>; os dois primeiros aceitam <code>--json</code>, com as fichas inteiras.</li>
+        <li><strong><code>sheet &lt;saída.html&gt; [palavras]</code></strong> grava uma página para ler no celular, com as imagens dentro dela, e lista os itens que ainda não têm imagem. Não desenha nada e não sobrescreve.</li>
+        <li><strong><code>check</code></strong> acusa módulo que não pôde ser lido, ficha fora do contrato, id repetido, item sem licença e caminho que não existe, e termina em 1. Catálogo que não está na máquina é aviso com o caminho procurado, não erro.</li>
+      </ul>
+      <p>O índice fica em <code>%USERPROFILE%\.cache\clipforge\library\</code>, um por checkout (<code>CLIPFORGE_LIBRARY_INDEX</code> escolhe outro arquivo). Cada módulo é lido de novo quando um arquivo do catálogo dele muda, e apagar o índice não perde nada.</p>
     </section>
 
     <section class="doc-section" id="api" data-title="API endpoints rotas projetos clips jobs downloads editorial performance">
