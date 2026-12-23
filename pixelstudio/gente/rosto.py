@@ -30,7 +30,7 @@ EXPR={
  'culpado':     dict(si=-2.8,so=1.2,sy=-.6,ab=.88,inf=.3,c=-.6,lb=14,tor=1.6,ang=4,cab=(-1,2),d=0,olhar=(1,.3),boch=.5),
  'desconfiado': dict(si=1.2,so=0,sy=.6,ab=.6,inf=1.,c=-.6,lb=16,tor=-1.2,ang=3,cab=(1,0),d=-3.8,olhar=(.7,0),boch=0),
 }
-EXPRESSOES=tuple(EXPR)
+EXPRESSOES=(*EXPR,'rindo')
 #         abre  queixo larg  dentes língua
 BOCAS={0:(0,0,0),1:(2.2,1.2,-1),2:(5.8,3.4,-1),3:(5.4,2.6,-9),4:(2.2,.8,-3)}
 
@@ -161,8 +161,12 @@ class Cabeca:
         if tipo in('bigode','bigodao'):
             g2=tipo=='bigodao'; w,h,yb=(18,11.,17) if g2 else (13.5,7.,17.4); sp=max(-2.,s.E['c'])*.5 if s.boca!=3 else 0
             p=[(-1,yb-1),(-6,yb-2.4),(-w*.75,yb),(-w,yb+h*.6-sp),(-w-1.5,yb+h-sp),(-w*.7,yb+h*.98-sp*.5),(-6,yb+h*.62),(-1,yb+h*.52),(4,yb+h*.62),(w*.7-2,yb+h*.98-sp*.5),(w-.5,yb+h-sp),(w-2,yb+h*.6-sp),(w*.75-2,yb),(4,yb-2.4)]
+            if s.x.get('bigode')=='caido':      # as pontas passam dos cantos da boca e descem com a tristeza, e o meio abre: não se confunde com um sorriso claro
+                w,h=max(w,15.),max(h,8.6); c_=min(0.,s.E['c'])*1.3; sobe=max(0.,s.E['c'])*.55 if s.boca!=3 else 0; b_=yb+h+2.6-c_-sobe
+                p=[(-1.6,yb-.6),(-6,yb-2.2),(-w*.8,yb+1.2),(-w-1.2,yb+h*.62-c_*.6),(-w-2.4,b_),(-w+1.6,b_-.4),(-w*.62,yb+h*.72),(-5.6,yb+h*.5),(-1.6,yb+h*.36),(1.,yb+h*.36),(4.6,yb+h*.5),(w*.62-1.4,yb+h*.72),(w-3.6,b_-.4),(w+.4,b_),(w-.8,yb+h*.62-c_*.6),(w*.8-1.4,yb+1.2),(4.4,yb-2.2),(1.,yb-.6)]
             m=T.mask(p); T.pinta(m,P[2]); x=T.tr([(5,0)])[0][0]; T.pinta(m&(T.xx>x),P[1]); T.pinta(m&~np.roll(m,-1,0),P[1]); T.pinta(m&(T.xx>x)&~np.roll(m,-1,0),P[0])
             s.pelos(m,P,[(-3,yb-1,-5,h*.7,3),(-7,yb-1,-5,h*.8,3),(-11,yb,-4,h*.8,3),(-5,yb+1,-7,h*.8,1),(1,yb-1,5,h*.7,1 if not g2 else 2),(5,yb-1,5,h*.8,1 if not g2 else 2),(9,yb,4,h*.8,1)],1.4)
+            if s.x.get('bigode')=='caido': T.pinta(T.mask([(-1.6,yb-1.4),(1.,yb-1.4),(.2,yb+h*.4),(-.8,yb+h*.4)],False),P[0],m)
         if tipo=='mosca':
             m=T.mask([(-6,29.4),(4,29.4),(5.4,33),(3,q+1.6),(-4,q+1.6),(-7,33)]); T.pinta(m,P[1]); s.pelos(m,P,[(-5,29.5,1,5,2),(-2,29.5,.5,6,2),(3,30,-.5,6,0)],1.6)
         if tipo=='fina':
@@ -393,13 +397,23 @@ def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras
     h.base(); h.cabelo_tras(); tr=next(('_'+k for k,_ in extras if 'roupa_'+k in GENTE[q]),''); bi,bm=_corpo(q,vista,min(resp,1),espelho,tr,perto); T.img[bm]=bi[bm]; T.m|=bm
     h.tudo(); T.img.setflags(write=False); T.m.setflags(write=False); return T.img,T.m,(T.ox,T.oy)
 
-def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,**_):
-    """Close do personagem -> dict(img, m, ancora). As matrizes vêm do cache: copie antes de alterar."""
+@lru_cache(maxsize=512)
+def _com_mao(k,maos):
+    import rosto_mao; i,m,anc=_busto(*k); e=EXPR['feliz' if k[5]=='rindo' else k[5]]['cab']; i,m,C=rosto_mao.poe(i,m,anc,k[-1],k[0],maos,k[1],(k[6][0]+e[0],k[6][1]+e[1]),k[9]); i.setflags(write=False); m.setflags(write=False); return i,m,anc,C
+def busto(quem,vista='frente',boca=0,olhar=(0,0),piscar=0,expressao='neutro',cabeca=(0,0),t=0.,espelho=False,cabelo=None,falando=False,extras=(),sobrancelha=(0,0),giro=0,perto=1.,mao=None,bigode=None,**_):
+    """Close do personagem -> dict(img, m, ancora, maos). As matrizes vêm do cache: copie antes de alterar.
+    mao='queixo' (ou dict, ou lista deles: rosto_mao.py) põe a mão na frente; `maos` são as caixas (x0, y0, x1, y1) delas em img e `rosto`, a do rosto sem as mãos."""
     r=(t%3.6)/3.6; resp=0 if r<.42 else 1 if r<.5 or r>.92 else 2
     cb=(int(round(cabeca[0])),int(round(cabeca[1]))); cl=cb if cabelo is None else (int(round(cabelo[0])),int(round(cabelo[1])))
     x=dict(extras) if isinstance(extras,dict) else {k:True for k in ([extras] if isinstance(extras,str) else extras)}; x=tuple(sorted((k,round(v,2) if isinstance(v,float) else v) for k,v in x.items()))
+    if bigode not in (None,'caido'): raise ValueError(f"bigode={bigode!r}: use 'caido' ou None")
+    if bigode: x=tuple(sorted({**dict(x),'bigode':bigode}.items()))
     ol=(round(float(olhar[0])*3)/3,round(float(olhar[1])*2)/2)
-    i,m,anc=_busto(quem,vista,int(boca),ol,int(piscar),expressao,cb,cl,resp,bool(espelho),bool(falando),x,tuple(int(round(v)) for v in sobrancelha),int(round(giro)),1. if vista=='lado' else round(float(perto)*20)/20); return dict(img=i,m=m,ancora=anc)
+    k=(quem,vista,int(boca),ol,int(piscar),expressao,cb,cl,resp,bool(espelho),bool(falando),x,tuple(int(round(v)) for v in sobrancelha),int(round(giro)),1. if vista=='lado' else round(float(perto)*20)/20); i,m,anc=_busto(*k); r=dict(img=i,m=m,ancora=anc,maos=())
+    if mao:
+        if quem=='gato': raise ValueError('mao: o close do gato não tem mão')
+        import rosto_mao; l,c=np.where(m); n=l.min()+int(70*k[-1]); c=c[l<n]; r['rosto']=(int(c.min()),int(l.min()),int(c.max()),int(n)); r['img'],r['m'],_,r['maos']=_com_mao(k,rosto_mao.normaliza(mao))
+    return r
 
 def falar(quem,texto,t,dur,palavras=None,**k):
     """Close falando: boca no ritmo do texto, cabeça viva, piscada. Os argumentos de busto passam direto e mandam mais."""

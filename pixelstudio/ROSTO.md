@@ -24,7 +24,7 @@ b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t,
 | nome | valores |
 |---|---|
 | `quem` | `lotus pixel atomx shiva irisac lotus_b` · `padeira fornecedor fornecedor_verde fornecedor_bege zelador dona_gato estoquista_a estoquista_b mae crianca florista encanador namorada` · `gato` |
-| `expressao` | `neutro feliz preocupado surpreso bravo cansado confiante desconfiado` · `segurando_riso emocionado faroeste culpado` (o gato entende as oito primeiras; nas outras fica neutro) |
+| `expressao` | `neutro feliz preocupado surpreso bravo cansado confiante desconfiado` · `rindo segurando_riso emocionado faroeste culpado` (o gato entende as oito primeiras; nas outras fica neutro) |
 | `boca` | 0 fechada, 1 entreaberta, 2 aberta, 3 O, 4 F/V. Queixo e barba acompanham |
 | `falando` | `True` faz a boca 0 fechar os lábios. Sem isso, o «feliz» parado mostra o sorriso com dentes. Use durante toda a fala (`falar` já usa) |
 | `olhar` | (x,y) de -1 a 1. x positivo = direita do rosto sem espelho; com `espelho=True` ele também inverte |
@@ -35,6 +35,8 @@ b = R.busto('zelador', expressao='preocupado', piscar=R.pisca(t,'zelador'), t=t,
 | `sobrancelha` | (esquerda,direita) em pixels; negativo sobe. `(0,-3)` é a sobrancelha da namorada |
 | `t` | respiração dos ombros |
 | `perto` | 1 = close; 2 a 2,4 = close dos olhos, REDESENHADO nesse tamanho (só de frente) |
+| `mao` | a mão na frente do rosto; ver «Mãos» |
+| `bigode` | `'caido'`: pontas para baixo da boca, que acompanham a expressão; sem isso, o bigode aprovado |
 | `extras` | ver abaixo |
 
 `extras` aceita texto, lista ou dicionário: `'fone'` (pixel), `{'lupa':'baixa'}` ou `'alta'` (shiva), `'farinha'` (lotus), `'farelo'` (shiva), `{'suor':0..1}` e `{'lagrima':0..1}` (posição da gota), `{'vento':0..1}` (cabelo), `{'flor':n}` (flor da florista caída n px; `False` tira), `{'capuz':'baixo'}` (criança), `'paleto'` (florista), `'gravata'` (encanador).
@@ -49,6 +51,25 @@ Close('gato', y=205, expressao='surpreso')
 ```
 
 `gesto_close` devolve `cabeca`, `cabelo` e `giro` como funções do tempo do plano. Prefira trocar `perto` entre planos a usar `escala` no close.
+
+## Mãos
+
+`mao='queixo'` põe a mão pronta; `mao=dict(...)` ajusta; uma lista põe duas. É desenhada por cima do busto, na pele e na manga da pessoa.
+
+| pose | como fica |
+|---|---|
+| `queixo` · `silencio` · `boca` · `testa` | pensando · dedo nos lábios · tapa a boca · mão na testa |
+| `peito` | mão no peito; não acompanha a cabeça, como `segura` |
+| `telefone` · `mostra` · `segura` | celular na orelha · cartão à frente · caneca |
+| `aceno` · `aponta` · `punho` | tchau · indicador erguido · punho fechado |
+
+- No dict: `pose` (obrigatória), `gesto` (`aberta plana punho aponta pensa segura pinca`, para trocar os dedos), `lado='esq'`, `x` e `y` (pixels), `ang` (graus), `k` (tamanho), `objeto` e `sobe` (0 = fora do quadro, 1 = no lugar).
+- Tudo anda no tempo: `mao=dict(pose='testa', sobe=[(0,0),(.4,1)])`; `mao=[(0,None),(1.2,'boca')]`.
+- Objetos: `celular`, `celular_aceso`, `caneca`, `cartao`, `papel`, `flores`, `chave`; `objeto='nenhum'` tira o da pose. O seu: `@rosto_mao.objeto('nome')` sobre uma função `f(M)`.
+- `rosto_mao.mao_solta('florista', gesto='aponta', ang=-30, objeto=None)` devolve só a mão, para `Sobre`: dedo que entra de fora, mão que entrega.
+- O gato não tem mão. A legenda `'auto'` e o `confere` veem essas mãos.
+
+`Close(deitado='dir')` (ou `'esq'`) vira o busto um quarto de volta, com a cabeça para esse lado e o corpo saindo pelo outro; `x` e `y` continuam na base do pescoço.
 
 ## Fala e movimento (`rosto_fala.py`, tudo acessível por `rosto`)
 
@@ -73,7 +94,7 @@ Close('gato', y=205, expressao='surpreso')
 ## Velocidade e arquivos
 
 Média de 0,023 s por desenho novo (pior 0,09 s); repetido, 0,0001 s. A memória guarda 1024 bustos.
-`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
+`rosto.py` (rosto e interface), `rosto_traco.py` (traço), `gente_cores.py` (a tabela de cores, a mesma do corpo), `rosto_gente.py` (braços do busto), `rosto_lado.py` (perfil), `rosto_mao.py` (mãos grandes), `rosto_elenco.py` (peças de roupa e cabelo que servem a vários), `rosto_gato.py`, `rosto_fala.py`. Cada pessoa está em `acervo/personagens/`. `tests/test_desenho.py` guarda o hash de cada um.
 
 ## Evite
 

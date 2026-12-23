@@ -103,7 +103,7 @@ O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama
 Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor), (quando, valor, 'curva'), ...]`.
 - `quando`: segundos do plano; negativo conta do fim (`-.01` = fim); `'50%'`; `'pixel-f03'` = começo da fala; `'pixel-f03.fim-.2'`.
 - Curvas: `suave` (padrão), `linear`, `entra`, `sai`, `forte`, `mola`, `corta`. A posição do `Ator` é linear.
-- Ação que troca por quadros-chave conta do instante da troca. `t0=` no `Ator` fixa o começo de TODAS as ações dele: `t0=-.5` já começa meio segundo adiantada.
+- Ação que troca por quadros-chave conta do instante da troca. `t0=` no `Ator` fixa o começo de TODAS as ações dele: `t0=-.5` já começa meio segundo adiantada. Uma só: `(1.2, ('acenar', .3))`, ou `('levantar_objeto', 'emenda')` para o braço continuar de onde a ação anterior o deixou.
 - Texto (ação, expressão, tela) troca no instante. Dicionários podem ter chaves animadas por dentro.
 - `falas=[...]` manda na duração: `antes` (.12) + falas com `pausa` (.15) + `folga` (.3). `dur=` junto vira mínimo. Mudou `dur_s` no JSON, tudo se ajusta.
 - A fala passa por cima do corte com `falas=['x-f08#1/2']` num plano e `['x-f08#2/2']` no seguinte (ou `'x-f08#0-.4'`, `'x-f08#.4-1'`): quebra entre palavras.
@@ -122,12 +122,15 @@ Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor)
 - `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro.
 - `acao` com quadros-chave reinicia a ação em cada troca e faz a passagem. Ações de uma vez param no fim. Lista em `GENTE.md`.
 - `vista`: `frente`, `lado` (olha para a ESQUERDA; `espelho=True` olha para a direita), `costas`, `3q_costas`.
+- `vista='cima'`: o corpo visto de cima, virado para onde anda (`girar=` manda), para câmera com `incl` perto de -60. `deita='dir'` ou `'esq'`: o desenho de pé, deitado. De lado, na cama: ações `deitado` e `deitado_brucos` (`GENTE.md`).
+- `luz=(r, g, b)` multiplica as cores da pessoa: a tinta da luz do lugar, também no `Close`. `cor=` é o nome antigo da mesma coisa. Cor da camisa do `fornecedor`: `camisa=`.
+- `mostra=True`: o objeto pequeno na mão sai maior e com mais detalhe.
 - Quem tem fala no plano mexe a boca e gesticula sozinho; piscar e respirar também são sozinhos.
 - Sentar: ponha a âncora no centro do assento, um dedo à frente (`z` menor .02) ou use `dz=-.1`. Subir: `acao='subir_escada'` com `y` animado.
 - Móvel na frente cobre o ator pela distância de verdade. Se ele some atrás da mesa, o `z` dele é maior que o dela.
 
 ### Close: `Close(quem, vista, expressao, olhar, cabeca, x, y, fundo, **extra)`
-O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. Lustre ou luminária atrás do rosto perde o fio e vira pedaços soltos: `lustre='inteiro'` guarda o fio, `lustre='sem'` tira a peça e deixa a luz. O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
+O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. Lustre ou luminária atrás do rosto perde o fio e vira pedaços soltos: `lustre='inteiro'` guarda o fio, `lustre='sem'` tira a peça e deixa a luz. `mao='queixo'` põe a mão na frente e `deitado='dir'` deita o rosto (`ROSTO.md`, «Mãos»). O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
 
 ### Letra
 - Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
@@ -138,6 +141,7 @@ O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo
 
 ### Efeitos, transições, tela dividida
 - `efeitos=[Efeito('chuva', forca=1.), Efeito('exclama','pixel',ini=1.2), Efeito('fumaca',em=(x,y,z))]`. Há: chuva (`so_fora`, `longe`), respingo, fumaca, poeira (forte: `forca=2, cheia=True` põe mais bolas em vez de bolas maiores), particulas, faisca, linhas (`lado=True`), exclama (`texto='?'`), brilho, coracao, nota, zzz, gota, confete, feixe (`para=(col,lin)`), tremor, clarao, escuro, onda, sinal (`v=0..4`).
+- Luz numa pessoa só, com `from acervo.efeitos import luz_na_pessoa`: `Efeito('luz_de_lado', quem='pixel', de=(1,0), borda='#F8CF72')` divide em claro e sombra (`de` aponta para a luz) e `Efeito('contraluz', quem='pixel')` risca a silhueta. Fica atrás dos outros efeitos se vier antes na lista.
 - `entra=('iris',.5)` no plano que chega: corte (padrão), chicote, iris (`('iris',.6,dict(em=(90,120)))`), porta, blocos, linha, empurra, escurece, clarao. Poucas por vídeo: o corte seco é o normal.
 - `Plano(quadros=[Plano(...),Plano(...)], divisao='v'|'h'|'diag', falas=[...])`: de 2 a 3 quadros; em cada um, `centro=` escolhe a coluna (ou a linha, em 'h') que aparece.
 - `moldura='lembranca'` ou `'cinema'`.
@@ -184,11 +188,11 @@ Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,
 ## Armadilhas
 - Letra em placa só se lê com `alt*252/z >= 7` pixels (14 com `tam='g'`), e quase de frente: `confere` mede toda placa feita com `letreiro`. Logotipo na cena: `placa_marca` avisa quando está pequena.
 - A `lotus` não tem símbolo em vetor no repositório: o fecho e a placa dela escrevem só o nome.
-- Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use rápido ou sem gente.
+- Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use `vista='cima'`; móveis e plantas em recorte continuam com o defeito.
 - Plantas, árvores e pessoas são recortes: sempre de frente para a câmera.
 - Não use `escala` em close nem aproxime além de 1,5× da distância original nas salas aprovadas: a textura mostra blocos.
 - Matrizes de `gente` e `rosto` são só para leitura: `.copy()` antes de pintar.
-- `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa.
+- `Ator(cor=)` é tinta de luz sobre a pessoa, não a cor da camisa: prefira escrever `luz=` e `camisa=`.
 - Só as ações de andar movem as pernas: em outra ação, mudar `pos` faz o corpo deslizar.
 - `Solto` que some com a câmera inclinada está, quase sempre, com o `y` abaixo da mesa ou da bandeja; `confere` diz quantos centímetros. `Solto(..., apoiado=True)` o põe em cima do
   que houver naquele `(x, z)` e a superfície deixa de cortar a metade da frente dele.

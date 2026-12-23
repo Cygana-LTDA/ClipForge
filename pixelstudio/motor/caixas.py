@@ -3,13 +3,15 @@ import numpy as np
 from motor import W,H
 def rosto(a,info):
     """Caixa (x0, y0, x1, y1) do rosto na tela. No corpo vem do pescoço, não do alto do desenho: braço erguido não conta."""
+    if a.get('rosto'): return a['rosto']      # close com mão ou deitado: já vem medido
     if a.get('close'): x0,y0,m=a['tela']; l,c=np.where(m); c=c[l<l.min()+70]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+70
     X,Y,z=info['cam'].ve(a['p']); x0,y0=X-a['ancora'][0],Y-a['ancora'][1]
     if a.get('cabeca'): e=a['ppm']/63*(.85 if a['quem']=='crianca' else 1.); cx,cy=x0+a['cabeca'][0],y0+a['cabeca'][1]; return cx-9*e,cy-11*e,cx+9*e,cy+10*e
     l,c=np.where(a['m']); alt=l.max()-l.min(); c=c[l<l.min()+alt*.2]; return x0+c.min(),y0+l.min(),x0+c.max(),y0+l.min()+alt*.2
 def maos(a,info):
-    """Caixas das mãos, com folga para o que elas seguram. O close não diz onde pôs as mãos: devolve vazio."""
-    if a.get('close') or not a.get('maos'): return []
+    """Caixas das mãos, com folga para o que elas seguram. No close são as que Close(mao=...) desenhou; as de uma peça de roupa do elenco não são contadas."""
+    if a.get('close'): return list(a.get('maos') or ())
+    if not a.get('maos'): return []
     X,Y,z=info['cam'].ve(a['p']); x0,y0=X-a['ancora'][0],Y-a['ancora'][1]; r=7*a['ppm']/63; return [(x0+c-r,y0+l-r,x0+c+r,y0+l+r) for c,l in filter(None,a['maos'].values())]
 def na_tela(info,divisao='v'):
     """[(ator, caixa do rosto, caixas das mãos)] em pixels da tela inteira. Na tela dividida, cada caixa anda com o quadro dela e perde o que a divisória corta."""

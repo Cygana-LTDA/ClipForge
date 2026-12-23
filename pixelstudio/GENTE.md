@@ -1,6 +1,6 @@
 # gente.py: personagens de corpo inteiro
 
-Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado. São 59 ações, 4 vistas, 38 objetos e 18 personagens. Só numpy.
+Pessoas e gato em pixel art, no estilo 2 aprovado, com esqueleto articulado. São 59 ações (e mais 4 em arquivos à parte), 4 vistas mais a de cima, 38 objetos e 18 personagens. Só numpy.
 
 ```python
 from gente import desenha, em, ACOES, PASSO, OBJETOS
@@ -17,12 +17,12 @@ O resultado vem de cache: **não escreva em cima dele, copie**. Em `estudio.py`,
 | Nome | O que é |
 |---|---|
 | `quem` | um id da tabela do elenco |
-| `vista` | `frente`, `lado`, `3q_costas`, `costas`. `lado` e `3q_costas` olham para a ESQUERDA; `espelho=True` olha para a direita |
+| `vista` | `frente`, `lado`, `3q_costas`, `costas`. `lado` e `3q_costas` olham para a ESQUERDA; `espelho=True` olha para a direita. `cima`: o corpo visto de cima, com `girar` para o rumo |
 | `acao`, `t` | nome da tabela e segundos dentro dela. Quem repete dá a volta sozinho; quem é «uma vez» segura a última pose |
 | `boca` | 0 a 3 |
 | `olhar` | (x, y) de −1 a 1 |
 | `piscar` | `True`, `False` ou `'auto'` |
-| `expressao` | `neutro`, `feliz`, `preocupado`, `surpreso`, `bravo`, `cansado`, `confiante`, `desconfiado` |
+| `expressao` | `neutro`, `feliz`, `preocupado`, `surpreso`, `bravo`, `cansado`, `confiante`, `desconfiado`, `rindo`, `segurando_riso`, `emocionado`, `faroeste`, `culpado`: as mesmas do close |
 | `objeto` | um nome da lista de objetos; `'nenhum'` tira o objeto da pose aprovada (chave da Shiva, notebook da Pixel) |
 | `escala` | 1,0 = 63 px por metro. Testado de 0,6 a 2,0. Entre 0,97 e 1,03 vale 1,0 |
 
@@ -30,7 +30,9 @@ O resultado vem de cache: **não escreva em cima dele, copie**. Em `estudio.py`,
 
 | Nome | Para quê |
 |---|---|
-| `cor=0,1,2` | camisa e boné do `fornecedor`: cinza, verde-musgo, bege |
+| `camisa=0,1,2` | camisa e boné do `fornecedor`: cinza, verde-musgo, bege. Aqui, em `desenha`, o nome antigo `cor` também vale; no `Ator`, `cor` é a tinta de luz |
+| `mostra=True` ou 1 a 4 | o objeto de uma mão sai maior (`True` = 1,8 vez), desenhado de novo com mais detalhe e com a mão por cima; também em `abracar_objeto` |
+| `bigode='caido'` | bigode com as pontas para baixo da boca (`zelador`, `encanador`, `estoquista_b`): não se confunde com um sorriso; vale também no close |
 | `roupa='paleto'`, `'gravata'`, `'avental'` | paletó do `florista`, gravata-borboleta do `encanador`, avental de padaria em qualquer pessoa |
 | `farinha=0..1` | respingos de farinha |
 | `fone`, `capacete`, `arnes` = `True` | fone de atendimento, capacete e cinto de segurança (AtomX no alto) |
@@ -115,6 +117,23 @@ O resultado vem de cache: **não escreva em cima dele, copie**. Em `estudio.py`,
 
 Apelidos aceitos: `carregar` (= `andar` com objeto), `neutro` (= `em_pe`), `ajoelhar_estender`, `abraçar`, `coçar_cabeça`, `cruzar_braços`, `aplaudir`, `comemorar_parado`.
 
+### Ações em arquivo à parte
+
+O vídeo as importa: `from acervo.acoes import deitar, abracar`.
+
+| Ação | Vista | Observação |
+|---|---|---|
+| `deitado` | `lado` | de costas, pés à esquerda; a âncora é o meio do corpo e `y`, a altura do colchão. `ergue=0..1` senta, `joelho=0..1` dobra as pernas, `maos='barriga'`, `'lado'` ou `'nuca'` |
+| `deitado_brucos` | `lado` | apoiado nos braços; `ergue=` levanta o peito, `joelho=1` balança os pés no ar |
+| `abracar_objeto` | todas | aperta no peito o que está em `objeto`; `forca=0..1`. Objeto pequeno: junte `mostra=2` |
+| `abracar_movel` | `lado` é a melhor | braços em volta de algo da sala, à frente da pessoa; `altura=` e `larg=` em metros |
+
+`Ator(deita='dir')` vira qualquer desenho de pé um quarto de volta, com a cabeça para esse lado: quem dorme visto de cima, com `piscar=True`. `vista='cima'` serve a qualquer ação.
+
+### Começar no meio e emendar
+
+`acao=('levantar_objeto', .4)` começa 0,4 s adiantada. `acao=[(0,'puxar'), (1.,('levantar_objeto','emenda'))]` começa no ponto em que braços e quadril estão mais perto de onde a ação anterior os deixou: o braço não desce e sobe de novo. `emenda` procura nos primeiros 70% da ação; ação sem pose parecida continua dando um salto pequeno, que a passagem suaviza.
+
 ### Andar sem escorregar
 
 Velocidade = `PASSO[quem][acao] / ACOES[acao]['dur']`. Se a velocidade for outra, mude o `t`, não a posição: `t = distancia / PASSO * dur`.
@@ -190,15 +209,15 @@ desenha('lotus','lado',**em(r,t))
 
 ## Limites: o que evitar
 
-- **`engatinhar`** só em `lado` e `3q_costas`; nas outras vistas dá erro de propósito. **Não existe vista de cima.** Para «visto de cima», mostre a folha grande e o personagem pequeno na borda, ou faça a câmera alta e inclinada.
+- **`engatinhar`** só em `lado` e `3q_costas`; de frente e de costas dá erro de propósito, como as ações deitadas.
+- **`vista='cima'`** foi feita para a câmera com `incl` perto de -60 e serve de -45 a -80. Não tem expressão nem boca: a fala pede outro plano.
 - **`cabeca_na_mesa`** só de lado; de frente parece que a pessoa caiu.
 - **`encostar_ouvido`** é debruçar para escutar: a cabeça não deita na peça. O gesto exato pede o close.
 - **`sovar`**, `morder`, `ajoelhar`, `estender`, `sacar`, `puxar`, `pegar_chao`: de lado se entende melhor.
 - **`apontar` de lado**: use `para='frente'` (o padrão nessa vista). `para='lado'` com `vista='lado'` aponta para a câmera e não se lê.
 - **Escada no ombro**: de lado é ótima; de frente fica curta.
-- **Objetos pequenos** (`cartao`, `celular`, `bolacha`, `lanterna`, `pinca`) somem em parte atrás da mão, de frente e em escala 1. Se o objeto é a piada, use close, `cartelas.py` ou escala 1,6.
-- **Bigode branco** (`zelador`, `encanador`) parece um sorriso em escala pequena. Em cena de medo ou tristeza, use o gesto do corpo e o close.
-- **Deitado de bruços** foi feito, ficou feio e saiu. Use `agachado_mexer` ou `engatinhar`.
+- **Objetos pequenos** (`cartao`, `celular`, `bolacha`, `lanterna`, `pinca`) somem em parte atrás da mão, de frente e em escala 1. Se o objeto é a piada, use `mostra=`, close (`Close(mao=dict(pose='mostra', objeto=...))`), `cartelas.py` ou escala 1,6.
+- **Bigode branco** (`zelador`, `encanador`) parece um sorriso em escala pequena. Em cena de medo ou tristeza, `bigode='caido'` resolve.
 - **Braço para o alto** ocupa cerca de 0,4 m acima da cabeça: deixe espaço no quadro.
 - Fora da escala 1,0 a cabeça é ampliada com contorno refeito e muda um pouco. Evite zoom contínuo cruzando 1,0 no meio de um plano parado.
 - `sim` e `nao` são discretos no corpo inteiro (1 a 2 px); para valerem como resposta, use close.
@@ -227,7 +246,7 @@ E o `gato`: caramelo, gordinho; pelo `pelegato` #3A1C14 #7A4020 #B86E2E #DC9A4A 
 
 ## Arquivos
 
-Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_gato.py`, `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
+Em `gente/`: `gente.py` (interface), `gente_poses.py` (ferramentas das ações), `gente_corpo.py` (esqueleto e roupa), `gente_cabeca.py` com `gente_grades.py` e `gente_grades_apoio.py` (cabeças), `gente_elenco.py` (registro), `gente_objetos.py` (ferramentas do que vai na mão), `gente_cima.py` (o corpo visto de cima), `gente_gato.py`, `gente_tela.py` (pintura), `traco.py` (fios de cabelo e barba). `e2.py` e `heads2.py` guardam os seis da casa como foram aprovados, para as salas e para a comparação. Em `acervo/`: `personagens/` (cada pessoa, corpo e close), `acoes/` e `objetos/na_mao_*.py`.
 
 `tests/test_desenho.py` guarda o hash de cada personagem em várias vistas. Ação nova: olhe a sequência inteira, não um desenho só; braço que cobre o rosto e mão que troca de lado só aparecem em movimento. Mostre-a num vídeo de teste e use `folha passo=1`.
 

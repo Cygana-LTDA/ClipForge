@@ -114,9 +114,9 @@ def test_confere_acusa_corte_e_movel_mas_cala_o_que_e_de_proposito(tmp_path):
 
 
 def test_revisa_acusa_sem_desenhar(tmp_path):
-    v = video(tmp_path, Plano("pixel", falas=["a"], atores=Ator("lotus", expressao=[(0, "feliz"), (1, "faroeste")], acao="voar")), Plano("lua", dur=1.0), alvo=(35, 50))
+    v = video(tmp_path, Plano("pixel", falas=["a"], atores=Ator("lotus", expressao=[(0, "feliz"), (1, "eufórico")], acao="voar")), Plano("lua", dur=1.0), alvo=(35, 50))
     r = "\n".join(render_.revisa(v))
-    for pedaco in ("fora do alvo de 35 a 50", "fala b não aparece", "'faroeste' de lotus só existe em Close", "'voar'", "'lua' não existe"):
+    for pedaco in ("fora do alvo de 35 a 50", "fala b não aparece", "'eufórico' de lotus não existe", "'voar'", "'lua' não existe"):
         assert pedaco in r
     assert not any("alvo" in a for a in render_.revisa(video(tmp_path, Plano(dur=1.0))))
 

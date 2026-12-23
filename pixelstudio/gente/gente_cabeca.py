@@ -20,11 +20,13 @@ TRACO=dict(cores={},        # letra da gradinha -> cor, por cima das do cabelo e
  barba_luz=False,           # a barba tem o tom mais claro do cabelo
  topo_fixo=False,           # sem mecha que balança: careca, gorro
  sardas=False)
+# expressões que o close tem e a gradinha desenha com outro jeito de sobrancelha, olho e boca; de perfil e ao falar valem as da coluna do meio
+PARECIDA=dict(rindo=('feliz',''),segurando_riso=('confiante','^'),emocionado=('feliz','^'),faroeste=('bravo','f'),culpado=('preocupado','^'))
 def traco(quem,n): return META[quem].get('traco',{}).get(n,TRACO[n])
 def paleta(quem,spec):
     S=RAMPA[spec['skin']]; hc={a:hexs(v)[0] for a,v in CABELO[spec['hair']].items()}
     p={**hc,'S':S[4]*.35+S[3]*.65,'s':S[2],'d':S[1],'D':S[0],'r':S[2]*.8+np.array([.12,.0,.0]),'k':hexs('#120C10')[0],'i':hexs(spec['iris'])[0],'w':hexs('#C9C2AA')[0],
-       'g':hexs('#2A2022')[0],'G':hexs('#7A3F3C')[0],'o':hexs('#2A1418')[0],'c':S[2]*.6+hexs('#6E6460')[0]*.4,'f':hexs('#C6C4B4')[0],'l':hexs('#A03A3C')[0]}
+       'A':hexs('#B9D4D6')[0],'g':hexs('#2A2022')[0],'G':hexs('#7A3F3C')[0],'o':hexs('#2A1418')[0],'c':S[2]*.6+hexs('#6E6460')[0]*.4,'f':hexs('#C6C4B4')[0],'l':hexs('#A03A3C')[0]}
     p.update({a:hexs(c)[0] for a,c in traco(quem,'cores').items()})
     p['l']=hexs(spec['batom'])[0] if spec.get('batom') else p['r']
     pano=spec.get('lenco') or spec.get('chapeu') or spec.get('cap') or spec.get('boneramp') or (spec['top'] if spec.get('bone') else None)
@@ -39,6 +41,23 @@ def grade(quem,vista):
     L=linhas(G[quem][vista])
     w=max(map(len,L)); w=max(w,22); return tuple(q.ljust(w,'.') for q in L)
 PELE='DdsS'; FIO='hHy'; PANO='XQPY'
+def bigode_caido(quem):
+    """Outra cabeça da mesma pessoa, com as pontas do bigode abaixo da boca: de longe, uma faixa reta e clara parece um sorriso. Devolve o nome dela."""
+    n=quem+'~caido'
+    if n in G: return n
+    g={}
+    for v,q in G[quem].items():
+        L=[list(l) for l in linhas(q)]; bl=META[quem]['boca'][0] if v=='frente' else META[quem]['bl']; pel=lambda j:[i for i,ch in enumerate(L[j]) if ch in 'bB']
+        if v in('frente','lado'):
+            F=[j for j in range(bl-3,bl+1) if len(pel(j))>=5]
+            if F:
+                k=pel(F[-1]); pontas=(k[0],k[0]+1,k[-1]-1,k[-1]) if v=='frente' else (k[-1]-1,k[-1])
+                for d in (1,2):
+                    for i in (pontas if d==1 else (pontas[0],pontas[-1])):
+                        if F[-1]+d<len(L) and i<len(L[F[-1]+d]) and L[F[-1]+d][i] in PELE+'r': L[F[-1]+d][i]='b'
+                if v=='frente': m=(k[0]+k[-1])//2; L[F[0]][m]=L[F[0]][m+1]='b'
+        g[v]='\n'.join(''.join(l) for l in L)
+    G[n]=g; META[n]=META[quem]; return n
 def _olhos(L):
     """[(linha, coluna da íris, tipo)] a partir da própria gradinha."""
     o=[]
@@ -65,6 +84,9 @@ def _face(quem,vista,boca,olhar,piscar,expr):
     if vista in('costas','3q_costas'): return M,info
     ox=int(np.sign(round(olhar[0]))); oy=int(np.sign(round(olhar[1]))); oculos=traco(quem,'oculos'); lente,aro=oculos=='escuro',oculos=='aro'; dentes=traco(quem,'dentes'); armacao=bool(meta.get('lentes')); alto=2 if armacao or meta.get('olho2') else 1
     jeito={'bravo':'v','preocupado':'^','surpreso':'n','cansado':'-','confiante':'c','desconfiado':'d'}.get(expr,'')
+    ex0=expr; expr,jeito=PARECIDA.get(expr,(expr,jeito)); novo=ex0!=expr
+    if ex0=='culpado' and not ox and not oy: ox=1
+    if ex0=='rindo': piscar=True; boca=boca or (0 if dentes else 1)
     for k,(j,i,tipo) in enumerate(O):
         dentro=1 if k==0 else -1                     # lado do nariz
         sb=None if lente or aro else _acha_sobr(L,j,i)
@@ -77,13 +99,13 @@ def _face(quem,vista,boca,olhar,piscar,expr):
         if sb:
             a,b=sb; sobe=0; info['sobr'].append((js,a,b,dentro,jeito))
             ch='k' if traco(quem,'sobr_forte') else 'b'
-            if jeito in('v','^','n','c','d'):
+            if jeito in('v','^','n','c','d','f'):
                 if not lente:
                     for c in range(a,b+1): M[js][c]=_pele([list(q) for q in L],js,c)
                 for c in range(a,b+1):
                     u=(c-a)/max(b-a,1); p=u if dentro>0 else 1-u   # p=1 junto do nariz
                     dy=0
-                    if jeito=='v': dy=-1 if p<.4 else 0
+                    if jeito in 'vf': dy=-1 if p<.4 else 0
                     if jeito=='^': dy=-1 if p>.55 else 0
                     if jeito=='n': dy=-1
                     if jeito=='c': dy=-1 if k==1 else 0
@@ -96,7 +118,7 @@ def _face(quem,vista,boca,olhar,piscar,expr):
         elif vista=='frente':
             trio=[M[j][i-1],M[j][i],M[j][i+1]]
             if fechado: trio=['s','D','D'] if k==0 else ['D','D','s']
-            elif jeito=='-' or oy>0: trio=['d','k','k']
+            elif jeito in('-','f') or oy>0: trio=['d','k','k']
             elif jeito=='d': trio=['d','i','k']
             elif ox<0: trio=['i','k','w'] if not aro else ['i','k','s']
             elif ox>0: trio=['w','w','k'] if not aro else ['s','i','k']
@@ -111,6 +133,7 @@ def _face(quem,vista,boca,olhar,piscar,expr):
             elif ox>0: M[j][i],M[j][i+1]='w','k'
             if jeito=='n' and not aro and not armacao and not fechado: M[j-1][i],M[j-1][i+1]='w','w'
             if alto==2 and not armacao and fechado: M[j-1][i],M[j-1][i+1]='S','S'
+        if ex0=='emocionado' and tipo!='o' and not fechado and M[j+1][i] in PELE: M[j+1][i]='A'
         info['olhos'].append((j,i,tipo,k))
     # boca
     if vista=='frente':
@@ -124,7 +147,14 @@ def _face(quem,vista,boca,olhar,piscar,expr):
             a,b=7,9
             for c in range(a,b+1): poe(m,c,'r')
         L2=b-a+1
-        if f==0:
+        if f==0 and novo and not dentes:
+            c=(a+b)//2; k_='r' if barba else 'k'
+            for q in range(a,b+1): poe(m,q,_pele(M,m,q) if not barba else 'b')
+            if ex0=='segurando_riso': poe(m,c,'k'); poe(m,c+1,'k'); poe(m,a-1,'r'); poe(m,b+1,'r'); poe(m-1,b+1,k_)
+            elif ex0=='emocionado': [poe(m,q,'k' if a<q<b else 'r') for q in range(a,b+1)]; poe(m-1,a-1,k_); poe(m-1,b+1,k_)
+            elif ex0=='faroeste': [poe(m,q,'k') for q in range(a,b+1)]; poe(m-1,b+1,k_)
+            else: poe(m,b-1,'k'); poe(m,b,'k'); poe(m+1,b+1 if not barba else b,'d' if not barba else 'k')
+        elif f==0:
             if expr=='feliz' and not dentes:
                 for c in range(a,b+1): poe(m,c,'r')
                 poe(m-1,a-1,'k' if not barba else 'r'); poe(m-1,b+1,'k' if not barba else 'r'); poe(m,a,'k'); poe(m,b,'k')
@@ -154,7 +184,7 @@ def _face(quem,vista,boca,olhar,piscar,expr):
             else:
                 for c in range(a,b+1): poe(m,c,'w'); poe(m+1,c,'k' if a<c<b or L2<5 else 'r')
             if riso: poe(m-1,a-1,'k' if not barba else 'r'); poe(m-1,b+1,'k' if not barba else 'r')
-        info['boca']=(m,a,b,f,expr,barba)
+        info['boca']=(m,a,b,f,ex0 if f==0 and not dentes else expr,barba)
     else:
         m=meta['bl']; q=''.join(M[m]); a=len(q)-len(q.lstrip('.')); f=boca
         if dentes and (f or expr not in('neutro','feliz')):
@@ -245,7 +275,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
     for j in range(h):
         for i in range(w):
             ch=L[j][i]
-            if ch in 'wikgGof' or (ch in 'kb' and lin_o-4<=j<=lin_o+1 and vista in('frente','lado')):
+            if ch in 'wikgGofA' or (ch in 'kb' and lin_o-4<=j<=lin_o+1 and vista in('frente','lado')):
                 if ch in 'gGw' or ch=='o': oculos.append((j,i,ch))
                 viz=[L[j+dj][i+di] for dj,di in ((1,0),(-1,0),(0,1),(0,-1),(2,0),(0,2),(0,-2)) if 0<=j+dj<h and 0<=i+di<w and L[j+dj][i+di] in 'SsdbBhHy']
                 pel=[v for v in viz if v in 'Ssd']; L[j][i]=(pel or viz or ['S'])[0]
@@ -265,6 +295,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
                 if grupo[j,i]==1: grupo[j,i]=3
     # 2. campo suave na grade nova
     R=int(np.ceil(16*E))+4; X,Y=T.tela(x,y); c0,l0=int(X)-R,int(Y)-int(27*E)-3; c1,l1=int(X)+R,int(Y)+int(8*E)
+    if abs(ang)>1.05: R=int(np.ceil(27*E))+4; c0,l0,c1,l1=int(X)-R,int(Y)-R,int(X)+R,int(Y)+R      # cabeça de quem está deitado: a caixa em pé cortaria a nuca
     c0,l0=max(c0,0),max(l0,0); c1,l1=min(c1,T.w),min(l1,T.h)
     if c1<=c0 or l1<=l0: return
     px=((np.arange(c0,c1)+.5-X)/E)[None,:]; py=((np.arange(l0,l1)+.5-Y)/E)[:,None]; ca,sa=np.cos(ang),np.sin(ang)
@@ -280,7 +311,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
     m=g>0
     # 3. fios na grade nova
     from traco import curls,waves,whisker
-    sem=int(sum(map(ord,quem)))+len(vista); fio=np.zeros(g.shape); cab=g==1; bar=g==3
+    sem=int(sum(map(ord,quem.split('~')[0])))+len(vista); fio=np.zeros(g.shape); cab=g==1; bar=g==3
     if cab.any():
         if META[quem]['fio']=='cacho': fio=curls(cab,2.6*max(E,1)/1.3,sem,(1.3*E/1.3,2.3*E/1.3))
         else: fio=waves(cab,(X-c0-1*E,Y-l0-20*E),2.6*max(E,1)/1.3,sem,(int(5*E),int(11*E)))
@@ -321,6 +352,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
             u=q/n_; pp=u if den>0 else 1-u; dy=0.
             if z=='v': dy=(-1.0+1.5*pp)*.9*E
             elif z=='^': dy=(.35-1.35*pp)*.9*E
+            elif z=='f': dy=(-.4+1.*pp)*.9*E
             elif z=='n': dy=-1.25*E
             elif z=='c': dy=-1.0*E if den<0 else 0
             elif z=='d': dy=(-1.0*E if den<0 else .35*E)
@@ -370,6 +402,7 @@ def _grande(T,quem,M,info,P,x,y,cx,cy,vista,ang,spec,espelho):
     for j,q in enumerate(M):
         for i,ch in enumerate(q):
             if ch=='f': p(*pos(j,i),'f')
+            if ch=='A': x_,y_=pos(j,i); [p(x_,y_+q,'A') for q in range(1 if not grande else 3)]
             if ch=='n' and 'N' not in P: p(*pos(j,i),'n'); p(pos(j,i)[0],pos(j,i)[1]+1,'n')
             if ch=='r' and traco(quem,'sardas') and j<(info['boca'] or (99,))[0]-1: p(*pos(j,i),'r')
 def _retalho(p,x0,y0,linhas):
@@ -392,7 +425,8 @@ def _boca(b,M,P,p,pos,E,vista,espelho,quem,grande):
         if espelho: q=[s[::-1] for s in q]
         x0=x1-.5 if not espelho else x2-len(q[0])+1.5; _retalho(p,x0,y1-(1 if len(q)>1 and (q[0].startswith('.') or len(q[0])>4) else 0),q); return
     fechada={'neutro':['.kkkkk.','..rrr..'],'feliz':['k.....k','.kkkkk.','..rrr..'],'confiante':['......k','.kkkkk.','..rr...'],'preocupado':['..kkk..','.k...k.','..rr...'],'cansado':['.kkkkk.','k.....k'],
-      'bravo':['.kkkkk.','k.rrr.k'],'surpreso':['..kkk..','..kkk..','..rrr..'],'desconfiado':['.kkkk..','..rr.k.']}
+      'bravo':['.kkkkk.','k.rrr.k'],'surpreso':['..kkk..','..kkk..','..rrr..'],'desconfiado':['.kkkk..','..rr.k.'],
+      'segurando_riso':['r.....k','rrkkkrr','..rrr..'],'emocionado':['k.....k','.kkkkk.','.rrrrr.'],'faroeste':['......k','kkkkkk.','..rrr..'],'culpado':['...kkk.','..r...k']}
     if f==0:
         q=fechada[ex]
         if dentes and ex in('neutro','feliz'): q=['.wwwwww.','.wwwwww.','..wwww..']

@@ -222,7 +222,7 @@ def instante(v,p):
         for q in [p]+list(p.quadros or []):
             for at in q.atores:
                 if not valor(at.visivel,t,q): continue
-                acao=valor(at.acao,t,q) or 'parado'; nota+=.1
+                acao=v._acao(q,at,t)[0]; nota+=.1
                 if acao not in ('parado','em_pe') and at.quem!='gato': nota+=.5*min(1.,(t-v._desde(q,at.acao,t))/max(.4*ACOES.get(NOMES.get(acao,acao),{}).get('dur',1.),.1))
             for x in q.textos: d=t-q.quando(x.ini); nota+=.4 if d>=(len(x.texto)/28 if x.entra=='letras' else .2) and (x.fim is None or t<q.quando(x.fim)) else 0
             for x in q.baloes: nota+=.4 if t>=q.quando(x.ini)+.2 and (x.fim is None or t<q.quando(x.fim)) else 0
@@ -262,7 +262,7 @@ def _constantes(x):
     return [q for k in x for q in _constantes(k[1])] if _eh_chaves(x) else [] if callable(x) or x is None else [x]
 def revisa(v):
     """O que dá para acusar sem desenhar nada: duração fora do alvo, fala esquecida, palavra que não cabe, expressão ou ação que não existe."""
-    import fonte,gente,rosto,salas; v.monta(); av=[]
+    import fonte,gente,rosto,salas; from estudio import nome_acao; v.monta(); av=[]
     if v.alvo and not v.alvo[0]<=v.dur<=v.alvo[1]: av.append(f'o vídeo tem {_num(v.dur)} s, fora do alvo de {v.alvo[0]} a {v.alvo[1]} s')
     usadas={f.split('#')[0] for p in v.planos for f in p.falas}; av+=[f'fala {i} não aparece em nenhum plano' for i in v.tab if i not in usadas]
     for p in v.planos:
@@ -270,9 +270,10 @@ def revisa(v):
         for q in [p]+list(p.quadros or []):
             if q.sala is not None and q.sala not in salas.AMBIENTES: av.append(f'{n}: o lugar {q.sala!r} não existe; há {sorted(salas.AMBIENTES)}')
             for a in q.atores:
+                def acoes(x): return [nome_acao(c) for c in _constantes(x)]
                 if a.quem not in gente.ELENCO and a.quem!='gato': av.append(f'{n}: não conheço o personagem {a.quem!r}'); continue
-                av+=[f'{n}: a expressão {e!r} de {a.nome} só existe em Close; no corpo há {gente.EXPRESSOES}' for e in _constantes(a.expressao) if e not in gente.EXPRESSOES]
-                A_=gente.ACOES_GATO if a.quem=='gato' else gente.ACOES; av+=[f'{n}: {a.nome} não tem a ação {c!r}' for c in _constantes(a.acao) if gente.NOMES.get(c,c) not in A_]
+                av+=[f'{n}: a expressão {e!r} de {a.nome} não existe; há {gente.EXPRESSOES}' for e in _constantes(a.expressao) if e not in gente.EXPRESSOES]
+                A_=gente.ACOES_GATO if a.quem=='gato' else gente.ACOES; av+=[f'{n}: {a.nome} não tem a ação {c!r}' for c in acoes(a.acao) if gente.NOMES.get(c,c) not in A_]
             for c in q.close: av+=[f'{n}: a expressão {e!r} de {c.nome} não existe em Close; há {rosto.EXPRESSOES}' for e in _constantes(c.expressao) if e not in rosto.EXPRESSOES]
             for x in q.textos:
                 for l in x.texto.split('|'):

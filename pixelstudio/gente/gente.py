@@ -16,7 +16,8 @@ from gente_gato import desenha_gato
 CASA=('lotus','pixel','atomx','shiva','irisac','lotus_b')
 QUEM=tuple(ELENCO)+('gato',)
 VISTAS=('frente','lado','costas','3q_costas')
-EXPRESSOES=('neutro','feliz','preocupado','surpreso','bravo','cansado','confiante','desconfiado')
+DE_CIMA='cima'      # a quinta vista: gente_cima.py. Fica fora de VISTAS porque nem toda peça de roupa e enfeite a tem
+EXPRESSOES=('neutro','feliz','preocupado','surpreso','bravo','cansado','confiante','desconfiado','rindo','segurando_riso','emocionado','faroeste','culpado')      # as mesmas do close
 ACOES={'parado':dict(dur=3.2,repete=True,nota='a pose aprovada de cada um (t=0 difere do desenho original em 2 a 10 pixels)'),**{k:dict(dur=v['dur'],repete=v['repete'],nota=v['nota']) for k,v in _A.items()}}
 ACOES_GATO={'parado':dict(dur=3.,repete=True),'andar':dict(dur=.8,repete=True),'correr':dict(dur=.5,repete=True),'sentado':dict(dur=6.6,repete=True),'deitado':dict(dur=3.4,repete=True),'dormindo':dict(dur=3.4,repete=True),'pular':dict(dur=.75,repete=False),'caixa':dict(dur=3.,repete=True),'susto':dict(dur=.5,repete=True)}
 def _passo(acao,quem): return round(_A[acao]['passo']*ELENCO[quem].get('alt',1.),3)
@@ -104,13 +105,15 @@ def bracos_cruzados(T,V,c):
     if not longa: T.risca(N([(28,64),(36,66),(54,66)]),S[1])
 def _spec(quem,x):
     c=dict(ELENCO[quem])
-    if 'cores' in c: c['top']=c['cores'][int(x.get('cor',0))%3]
+    if 'cores' in c: c['top']=c['cores'][int(x.get('camisa',x.get('cor',0)))%3]
     r=x.get('roupa')
     if r=='paleto': c.update(paleto=True,sleeve='long',manga='jacket')
     if r=='gravata': c.update(gravata=True)
     if r=='avental': c.update(avental=True)
     if quem=='crianca' and x.get('capuz')=='baixo': c.update(cabeca='mae',cap=None,dino=None)
     if x.get('sem_flor'): c['sem_flor']=True
+    if x.get('bigode') not in (None,'caido'): raise ValueError(f"bigode={x['bigode']!r}: use 'caido' ou None")
+    if x.get('bigode'): from gente_cabeca import bigode_caido; c['cabeca']=bigode_caido(c.get('cabeca',quem))
     return c
 _CACHE=OrderedDict(); LIMITE=1500
 def _chave(v):
@@ -131,7 +134,7 @@ def pisca(t,semente=0):
     """Piscar natural: a cada 2,5 a 4 s, por 2 desenhos."""
     p=(t+semente*1.37)%6.7; return p<.17 or 2.9<p<3.07 or 3.25<p<3.36
 def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
-    if vista not in VISTAS: raise ValueError(f'vista desconhecida: {vista}')
+    if vista not in (*VISTAS,DE_CIMA): raise ValueError(f'vista desconhecida: {vista}')
     if expr not in EXPRESSOES: raise ValueError(f'expressão desconhecida: {expr}')
     if piscar=='auto': piscar=pisca(t,sum(map(ord,quem))%5)
     T=Tela(E); acao=NOMES.get(acao,acao)
@@ -140,9 +143,9 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
         desenha_gato(T,acao,t,x,espelho,piscar); img,m,a,o=T.recorta(); return dict(img=img,m=m,ancora=a,maos={},cabeca=None)
     if quem not in ELENCO: raise ValueError(f'não conheço {quem}: {QUEM}')
     if objeto and objeto!='nenhum' and objeto not in SEGURA: raise ValueError(f'objeto desconhecido: {objeto}. Existem: {tuple(sorted(SEGURA))}')
-    if acao in SO_DE_LADO and vista not in('lado','3q_costas'): raise ValueError(f"{acao} só existe em vista='lado' (de frente o corpo encobre a si mesmo)")
+    if acao in SO_DE_LADO and vista not in('lado','3q_costas',DE_CIMA): raise ValueError(f"{acao} só existe em vista='lado' (de frente o corpo encobre a si mesmo)")
     c=_spec(quem,x); y=dict(x,vista=vista,objeto=None if objeto=='nenhum' else objeto)
-    pose_px=dict(y,objeto=objeto)
+    pose_px=dict(y,objeto=objeto); acima=np.array([0,-10.])
     orig=vista=='frente' and acao=='parado' and quem in CASA and not objeto and not any(x.get(k_) for k_ in('de','girar','roupa','objeto2'))
     if orig:
         info=_original(T,quem,c,t,espelho,boca,olhar,piscar,expr); 
@@ -154,7 +157,7 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
             H=(Q.get('qy') is None)!=(P.get('qy') is None)
             if u<1 and ((_pose(quem,c,a0,t0,pose_px).get('qy') is None)!=(_pose(quem,c,acao,t,y).get('qy') is None)):
                 from gente_poses import alto; q0=_pose(quem,c,a0,t0,pose_px)['qy']; q1=_pose(quem,c,acao,t,y)['qy']; P['qy']=lerp(alto(c) if q0 is None else q0,alto(c) if q1 is None else q1,u)
-        P['teta']=TETA[vista] if not (vista=='frente' and acao in('andar','andar_devagar','correr')) else 8.
+        P['teta']=0. if vista==DE_CIMA else TETA[vista] if not (vista=='frente' and acao in('andar','andar_devagar','correr')) else 8.
         if x.get('girar'): P['teta']+=x['girar']
         if P.get('bo') is not None and not boca: boca=P['bo']
         if P.get('olh') is not None and tuple(olhar)==(0,0): olhar=P['olh']
@@ -164,20 +167,39 @@ def _desenha(quem,vista,acao,t,boca,olhar,piscar,expr,objeto,E,espelho,x):
         if P.get('vira_cab') and 'cabeca_espelho' not in x: P['esp_cab']=True
         if x.get('cabeca_baixa') is not None: P['cabv']=x['cabeca_baixa']
         if espelho: olhar=olhar
-        P['itens']=x.get('itens'); ob=P.get('obj'); L_ob=P.get('obj_L') or 'd'; info={}
+        P['itens']=x.get('itens'); ob=P.get('obj'); L_ob=P.get('obj_L') or 'd'; info={}; meio=P.get('abraca'); atras=vista in('costas','3q_costas'); grande=go.vezes(x.get('mostra')); espera=[]
+        def na_mao(L,h2,c2,e):
+            n,quem_=(ob,L in L_ob) if ob and ob not in go.DUAS and ob!='escada' and L in L_ob else (P.get('obj2'),L=='e')
+            if not n or not quem_ or meio and n==ob: return
+            if grande and not atras and vista!=DE_CIMA: espera.append((n,L,h2,c2,e)); return      # maior que o normal: sai por último, com a mão por cima
+            go.na_mao(T,e,n,L,h2,c2,t,P)
         def gancho(fase,i):
             info.update(i); e=i['E']
-            if fase=='corpo' and c.get('avental'): go.avental_extra(T,i['V'],vista if vista in('frente','lado') else 'costas')
+            if fase=='corpo' and c.get('avental') and vista!=DE_CIMA: go.avental_extra(T,i['V'],vista if vista in('frente','lado') else 'costas')
             if ob in go.DUAS and fase==('atras' if vista in('costas','3q_costas') else 'frente' if ob=='gato' else 'corpo'):
                 go.nas_duas(T,e,ob,t,P)
                 if ob=='gato': h2,c2=e.tela(e.br['d'][2])[0],e.tela(e.br['d'][1])[0]; mao(T,e,h2,c2,'segura',c['skin'],.14)
             if ob=='escada' and fase==('cabeca' if vista!='lado' else 'corpo'): go.escada_ombro(T,e,t)
+            if ob and meio and ob not in go.DUAS and ob!='escada' and fase==('atras' if atras else 'corpo'): go.no_peito(T,e,ob,meio,t,P,grande)
+            if fase=='frente':
+                for n,L,h2,c2,e2 in espera: go.maior(T,h2,grande,lambda F:go.na_mao(F,e2,n,L,h2,c2,t,P)); mao(T,e2,h2,c2,'segura',c['skin'],.05)
+            if vista==DE_CIMA: return
             if fase=='cabeca': go.enfeites(T,i,quem,c,x,vista,espelho)
             if fase=='corpo' and P.get('cruzado') and vista=='frente' and c.get('alt',1.)>.9 and c.get('larg',1.)>=.95: bracos_cruzados(T,i['V'],{**c,'top':c.get('manga',c['top'])}); i['pula']={'e','d'}
-        c['_mao']=(lambda L,h2,c2,e: go.na_mao(T,e,ob,L,h2,c2,t,P) if ob and ob not in go.DUAS and ob!='escada' and L in L_ob else go.na_mao(T,e,P['obj2'],L,h2,c2,t,P) if P.get('obj2') and L=='e' else None)
-        monta_pessoa(T,quem,c,P,vista,espelho,boca,olhar,piscar,expr,gancho)
+        c['_mao']=na_mao
+        if vista==DE_CIMA: from gente_cima import monta_cima; monta_cima(T,quem,c,P,espelho,piscar,expr,gancho)
+        else: monta_pessoa(T,quem,c,P,vista,espelho,boca,olhar,piscar,expr,gancho)
+        if abs(P['cabi'])>60: g_=np.radians(P['cabi']*info['E'].esp); acima=np.array([10*np.sin(g_),-10*np.cos(g_)])      # deitado: o meio do rosto fica ao lado do pescoço, e não em cima
     img,m,a,o=T.recorta(); f=lambda p:(float((p[0]+46)*E-o[0]),float((p[1]+34)*E-o[1])); M=info['maos']
-    return dict(img=img,m=m,ancora=a,maos={'esq':f(M['e']) if 'e' in M else None,'dir':f(M['d']) if 'd' in M else None},cabeca=f(info['cabeca']+np.array([0,-10.])))
+    return dict(img=img,m=m,ancora=a,maos={'esq':f(M['e']) if 'e' in M else None,'dir':f(M['d']) if 'd' in M else None},cabeca=f(info['cabeca']+acima))
+def emenda(quem,de,t,acao,**x):
+    """O segundo de `acao` em que os braços e o quadril estão mais perto de onde a ação `de` os deixou no segundo t dela: começando ali, o braço não desce e sobe de novo.
+    Só olha os primeiros 70% da ação, para ela ainda acontecer. Empate: o mais cedo."""
+    if quem=='gato': return 0.
+    c=_spec(quem,x); y=dict(x,vista=x.get('vista','frente'),objeto=None if x.get('objeto')=='nenhum' else x.get('objeto')); d=ACOES[NOMES.get(acao,acao)]['dur']
+    def onde(a,u):
+        a=NOMES.get(a,a); e=Esq(c,_pose(quem,c,a,u,dict(y,objeto=x.get('objeto')) if a=='parado' else y),20.,False); return np.concatenate([e.br['e'][2],e.br['d'][2],.6*np.array(e.br['e'][1]),.6*np.array(e.br['d'][1]),e.Q])
+    fim=onde(de,t); return min((round(float(np.linalg.norm(onde(acao,u)-fim)),2),round(float(u),3)) for u in np.arange(0,d*.7+1e-6,1/24))[1]
 def em(roteiro,t,passagem=.25):
     """roteiro = [(início, ação, {opções})]. Devolve os argumentos de desenha() no instante t, com a troca de ação suavizada."""
     i=max([k for k,r in enumerate(roteiro) if r[0]<=t] or [0]); r=roteiro[i]; op=dict(r[2]) if len(r)>2 else {}; op.update(acao=r[1],t=t-r[0])

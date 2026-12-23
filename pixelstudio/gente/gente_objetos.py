@@ -1,7 +1,7 @@
 """O que se carrega na mão e o que se veste por cima. Peças em 3D simples (blocos e tubos) no referencial do corpo: valem para todas as vistas."""
 import numpy as np
 from math import sin,cos,pi,radians
-from gente_tela import RAMPA,hexs
+from gente_tela import RAMPA,hexs,Tela,X0,Y0
 from gente_corpo import _ry,_rx,_rz,_quadros
 DUAS=set()
 def _cor(h): return hexs(h)[0]
@@ -42,9 +42,27 @@ def na_mao(T,E,nome,L,h2,c2,t,P):
     """Objeto de uma mão, desenhado antes da mão (que fecha por cima)."""
     O,C,H=E.br[L]; H=np.array(H); s=-1 if L=='e' else 1; ex=E.esp; f=lambda l,y,z=0.:E.tela(H+_ry(np.array([l*s,y,z],float),E.g))[0]; lado=abs(E.teta-90)<30
     if nome in MAO: MAO[nome](T,E,nome,H,s,ex,f,lado,t,P)
+def vezes(mostra):
+    """mostra=True ou um número de 1 a 4 -> quantas vezes maior sai o objeto de uma mão; 0 = do tamanho de sempre."""
+    if mostra is True: return 1.8
+    if not mostra or mostra==1: return 0
+    if not 1<=float(mostra)<=4: raise ValueError(f'mostra={mostra!r}: use True ou um número de 1 a 4')
+    return float(mostra)
+def maior(T,h2,k,desenha):
+    """O objeto de uma mão k vezes maior, no pixel da cena: é desenhado numa tela mais fina, e não esticado, então ganha detalhe."""
+    F=Tela(T.E*k); desenha(F); l,c=np.where(F.m)
+    if not len(l): return
+    l0,c0=l.min(),c.min(); i,m=F.img[l0:l.max()+1,c0:c.max()+1],F.m[l0:l.max()+1,c0:c.max()+1]
+    y=int(round((h2[1]-Y0)*T.E-(h2[1]-Y0)*F.E+l0)); x=int(round((h2[0]-X0)*T.E-(h2[0]-X0)*F.E+c0)); a,b=max(-y,0),max(-x,0); i,m=i[a:a+max(T.h-y-a,0),b:b+max(T.w-x-b,0)],m[a:a+max(T.h-y-a,0),b:b+max(T.w-x-b,0)]; y+=a; x+=b
+    q=T.img[y:y+len(m),x:x+m.shape[1]]; q[m]=i[m]; T.m[y:y+len(m),x:x+m.shape[1]]|=m
+def no_peito(T,E,nome,onde,t,P,k=0):
+    """O objeto de uma mão preso ao peito, e não à mão: abraço. onde = (lado, altura, frente) a partir do pescoço."""
+    H=E.N+E.R1(np.array(onde,float)*(1. if E.k>.7 else .72)); f=lambda l,y,z=0.:E.tela(H+_ry(np.array([l,y,z],float),E.g))[0]
+    poe=lambda F: MAO[nome](F,E,nome,H,1,E.esp,f,abs(E.teta-90)<30,t,P)
+    if nome in MAO: maior(T,E.tela(H)[0],k,poe) if k else poe(T)
 def nas_duas(T,E,nome,t,P):
     """Objeto grande, entre as duas mãos."""
-    A,B=np.array(E.br['e'][2]),np.array(E.br['d'][2]); M=(A+B)/2; m=lambda l,y,f: M+_ry(np.array([l,y,f],float),E.g); kk=1. if E.k>.7 else .7
+    A,B=np.array(E.br['e'][2]),np.array(E.br['d'][2]); M=(A+B)/2 if not P.get('abraca') else E.N+E.R1(np.array(P['abraca'],float)); m=lambda l,y,f: M+_ry(np.array([l,y,f],float),E.g); kk=1. if E.k>.7 else .7
     if nome in NAS_DUAS: NAS_DUAS[nome](T,E,nome,M,m,kk,t,P)
 def escada_ombro(T,E,t,longe=False):
     """Escada carregada de lado sobre o ombro 'dir'. longe=True desenha só a parte que passa por trás da cabeça."""
