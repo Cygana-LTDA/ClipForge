@@ -58,13 +58,15 @@ Ele renderiza só esses quadros numa única sessão do navegador (`verticalad/re
 - **Fila:** com `words` nas etapas, passe pela fila do Whisper como no build; sem `words`, as palavras vêm do `timing.js` já gerado. Na fila de render, o `--range` é um trabalho curto: entra antes dos builds longos que esperam, inclusive entre duas etapas de um deles, sem interromper quem está rodando. O log mostra a posição, quem está à frente e, no fim, `tempos: fila … · range … s`.
 - Para comparar 2 ou 3 opções, salve cada edit numa pasta própria ou renomeie a prévia antes de gerar a seguinte.
 
-**Determinismo.** Dois builds do mesmo edit dão o mesmo áudio, amostra por amostra (compare o PCM do `mix.wav`, não o AAC). A interface não é idêntica bit a bit: de uma sessão do Chrome para outra, bordas e degradês mudam até 1 nível por canal. Tolerância aceita entre dois renders dos mesmos quadros: PSNR de 45 dB ou mais e nenhuma diferença visível. Medido em 21/12/2026 no desktop, 24 quadros de cada exemplo (`irisac-003` e `scenes-demo`), sobre cinza:
+**Determinismo.** Dois builds do mesmo edit dão o mesmo áudio, amostra por amostra (compare o PCM do `mix.wav`, não o AAC); a exceção medida em 23/12/2026 são os últimos 0,08 s, que às vezes saem em silêncio, com a cauda já perto de −45 dB. A interface não é idêntica bit a bit: de uma sessão do Chrome para outra, bordas e degradês mudam até 1 nível por canal. Tolerância aceita entre dois renders dos mesmos quadros: PSNR de 45 dB ou mais e nenhuma diferença visível. Medido em 21/12/2026 no desktop, 24 quadros de cada exemplo (`irisac-003` e `scenes-demo`), sobre cinza:
 
 | Configuração (`verticalad/renderer/determinism.cjs`) | Quadros idênticos | Pior PSNR | Tempo por quadro | Contra a atual |
 |---|---|---|---|---|
 | `current`, a do `frames.js` | 21 e 24 de 24 | 98,4 dB (1 nível) | 1,04 e 0,94 s | — |
 | `software`, Chrome sem GPU nem texto subpixel | 24 e 24 de 24 | idêntico | 0,22 e 0,17 s | muda o serrilhado de todo texto (36,6 dB) |
 | `shell`, `chrome-headless-shell` com BeginFrame | 24 e 21 de 24 | 81,0 dB (7 níveis) | 0,15 e 0,11 s | muda o serrilhado de todo texto (36,6 dB) |
+
+A medida acima é de 24 quadros numa sessão só. Num build inteiro, o `software` também varia: no `irisac-003`, o mesmo programa rodado duas vezes mudou 50 de 592 quadros, sem diferença visível (23/12/2026).
 
 O padrão continua `current`, porque as outras duas mudariam a borda das letras de vídeos já aprovados. Um vídeo novo pode pedir a segunda com `overlay.browser: "software"` no `edit.json`; o modo fica gravado no documento, e sem o campo é sempre a atual (`"gpu"`). Para medir de novo (um turno curto da fila; não baixa nada):
 ```powershell
