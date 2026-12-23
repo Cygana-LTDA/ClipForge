@@ -9,12 +9,10 @@ estrutura que comporta uma biblioteca».
 
 ## Medido em 22/12/2026
 
-- `pixelstudio/` tem 42 scripts soltos na raiz. O acervo tem 328 itens: 232 moram nesses scripts e 96 em `pecas/`. Só
-  `moveis.py` guarda 66 objetos, então dois agentes que criam móveis editam o mesmo arquivo.
 - `skills/clipforge-vertical-ad` tem 26 mil linhas de código. A API, o `scene3d`, o `worker` e o `scripts/run_tests.py` usam
   arquivos dela, inclusive o agendador da máquina; 43 arquivos de fora citam a pasta `scripts/`.
 - Os catálogos não conversam: `scene3d/library/library.json` (87, com licença, tamanho e SHA-256), o manifesto da animação
-  (93 ids, versões imutáveis), `pixelstudio/acervo.json` (328, com busca e folha, sem versão, estilo ou aprovação), as salas
+  (93 ids, versões imutáveis), `pixelstudio/acervo/` (328, montado por `comandos/acervo.py json`, com busca e folha, sem versão, estilo ou aprovação), as salas
   3D (3), as marcas (6) e as trilhas.
 - As cores das marcas estão escritas em três lugares: `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/` e
   `pixelstudio/estudio.py`. A mesma `Exo2-VF.ttf` está cinco vezes no Git.
@@ -27,18 +25,6 @@ estrutura que comporta uma biblioteca».
 - Use `git mv`, para o histórico acompanhar o arquivo.
 - Uma pasta por assunto, não por item: 328 pastas de um arquivo pequeno seriam piores do que o que existe.
 - O catálogo de cada módulo continua sendo a autoridade. A biblioteca lê todos; ninguém escreve nela à mão.
-
-## Fase A: Pixel Studio (tranquila, um agente)
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-| S1 | Ferramenta, desenho e sala de marca estão misturados na raiz. | Pastas `motor/` (câmera, tela, efeitos de base, render), `gente/` (corpo e rosto), `comandos/` (acervo, folha, novo, voz), `modelos/` e `acervo/`. `estudio.py` continua na raiz como a única porta de entrada: `from estudio import *` tem de continuar valendo no `video.py` das histórias. | `pixelstudio/` | antes dos outros itens de pixel art (MOT S54 a S61) |
-| S2 | O acervo mora em arquivos grandes, junto com o código que desenha. | `acervo/personagens`, `lugares`, `objetos`, `acoes` e `efeitos`, com um arquivo por assunto (`objetos/cozinha.py`), e a ficha dos itens ao lado do desenho. O `acervo.json` passa a ser montado das fichas, e um teste confere que nada sumiu. | `pixelstudio/` | S1 |
-| S3 | O cache e o `acervo.py` acham o código listando a raiz e pelo nome do arquivo (`FERRAMENTAS` em `render_.py`). Movido sem cuidado, o cache serviria desenho velho. | Cobrir as pastas novas no hash do código e testar: mudar um desenho em cada pasta invalida o cache; mudar um comando, não. | `pixelstudio/render_.py`, `tests/` | junto da S1 |
-
-Pronto quando: a suíte `pixelstudio` passa com os hashes de `tests/desenhos.json` **sem regravar**, `demo.py` e uma pasta criada
-por `novo.py` funcionam, e as Skills citam os caminhos novos. Os cinco vídeos aprovados usam uma cópia do estúdio em
-`artifacts/`, que não é tocada.
 
 ## Fase B: programa fora das Skills (delicada, um agente, sem outra frente nesses arquivos)
 

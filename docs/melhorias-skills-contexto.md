@@ -18,10 +18,7 @@ Nenhum teste sai sem perder uma regra hoje. O que se ganharia e o que se perderi
 | `SequenceReviewTests.FinishingShares…(False, "dip-white")` | 19 s | É o único que confere o pixel da transição para o branco. |
 | `test_site_tools::test_scroll_refuses_to_replace_a_changed_video_without_overwrite` | 7 s | Não sai; dá para juntar ao `test_scroll_redoes_only_what_changed`, que já grava a mesma página. |
 
-Sem remover: o primeiro build de `test_build_blocks.py` e `test_build_plan.py` se repete em cinco
-testes (de 8 a 10 s cada) e é o candidato a fixture compartilhada, copiando a pasta de trabalho
-pronta; o `SetupAsync` das `SequenceReviewTests` gera a mesma fonte sintética a cada teste.
-`ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s; só o quadro poderia ser menor.
+Sem remover: `ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s; só o quadro poderia ser menor.
 
 ## Itens em aberto
 
@@ -82,18 +79,15 @@ só em inglês (`PublicationEditorial.cs`); `lotus-dark` quando o `edit.json` n�
 | S4 | Um benchmark que pega a trava de medição de dentro de outra vez ainda pode travar. | Recusar com mensagem quando o processo já descende de uma vez que não é `--measure`. | `measure_lock.py`, `lock.mjs` | nenhuma |
 | S5 | Ninguém encerra um trabalho travado; o `--status` só diz «sem sinal de CPU». Trabalho que usa só GPU também aparece assim. | Manter sem corte automático; avisar na hora em que passa da estimativa e olhar a GPU antes de dizer «sem sinal». | `scheduler.py` | nenhuma |
 | S7 | Pytest ou `dotnet test` chamados direto não passam pela fila. | Só a regra do `AGENTS.md`; um aviso no `conftest.py` é possível. | `conftest.py` das suítes | nenhuma |
-| S8 | Rodadas iguais esperam juntas. | Reaproveitar o resultado que passou, com a mesma árvore (hash de `HEAD`, diff e arquivos novos), dizendo que reaproveitou; `--no-reuse` roda de novo. Cerca de 40 linhas. | `scripts/run_tests.py` | nenhuma |
 | S9 | Medições de frentes diferentes disputam a mesma máquina livre. | Uma janela única para as medidas do Cenário 3D e da paridade, uma por vez. | nenhum | máquina livre |
 
 ### Rodador e testes
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S10 | `test:integration` do renderer, os quadros dourados e o E2E da animação não são suítes do rodador, então o `--full` não os roda. | Suítes próprias, só no `--full`, com a marca `render`. | `scripts/run_tests.py`, `AGENTS.md` | nenhuma |
 | S11 | `foundation-smoke.mjs` do `production-manager` exige a API no ar e não é suíte do rodador. A reference já diz que precisa da API, mas não que ele fica de fora do `--full`. | Uma frase na Skill, ou subir a API de teste. | `skills/clipforge-production-manager/` | nenhuma |
 | S13 | `test_starvation_guard...` falhou uma vez com a máquina cheia e passou nas duas rodadas seguintes. | Trocar a espera por tempo por um evento, se voltar. | `test_render_queue.py` | reaparecer |
 | S14 | `dotnet build` numa pasta de saída fora do repositório quebra os testes que sobem as pastas atrás do `ClipForge.slnx`. Com a API aberta, a pasta padrão fica presa. | Um helper único que aceita a raiz por variável de ambiente. | `backend/tests/` | nenhuma |
-| S22 | Os casos rápidos de `SequenceReviewTests` ficam fora do `--changed`, porque a marca `Category=Render` é na classe inteira. | Marcar só os testes lentos. | `backend/tests/` | nenhuma |
 
 ### Trabalho de vários agentes
 

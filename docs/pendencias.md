@@ -235,16 +235,13 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 1. Trabalho grande no começo da fila ainda segura os pequenos atrás dele. (SKI S1)
 2. Lint e quadros dourados do motor, que não usam a placa de vídeo, esperam na fila dela. (MOT S25)
-3. Os testes de integração do render, os quadros dourados e o teste de ponta a ponta da animação não rodam na rodada
-   completa. (SKI S10)
 4. Um trabalho travado não é encerrado nem avisa ninguém. (SKI S5)
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
 6. A gravação sintética dos testes do Cenário 3D é lenta, usa muita memória e não pede vaga. (C3D S8)
 7. O teste do Cenário 3D falha no cache se alguém muda o construtor durante a rodada. (C3D S9)
 8. O teste de integração do render grava na pasta do projeto principal, mesmo rodando de outra cópia. (MOT S30)
 44. Com o programa aberto, compilar a API fica preso; e compilar em outra pasta quebra os testes. (SKI S14)
-45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg, e os casos rápidos de sequência ficam
-    fora da rodada curta. (SKI fase J e S22)
+45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
 
 ### Vários agentes na mesma pasta
 
