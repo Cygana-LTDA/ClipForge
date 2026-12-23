@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { API, request } from './projectMedia'
 import type { Operation } from './sequenceAssembly'
 import type { ReviewJob } from './sequenceReviewApi'
@@ -6,12 +6,13 @@ import type { ReviewJob } from './sequenceReviewApi'
 export type LevelAdjustment = 'measure' | 'gain' | 'normalize'
 export type StagePause = (operations: Operation[]) => boolean
 type Profile = { targetLufs: number; toleranceLufs: number; maxTruePeakDbtp: number }
+type Limit = { reason: 'true-peak' | 'gain-range'; desiredGainDb: number; shortfallLu: number }
 type Reading = { integratedLufs: number | null; truePeakDbtp: number | null }
 type Check = { withinLoudness: boolean | null; withinPeak: boolean | null }
 type LevelReport = {
   exportJobId: string; exportSha256: string; profile: Profile; before: Reading; beforeCheck: Check
   appliedGainDb: number | null; estimatedAfter: Reading | null; measuredAfter: Reading | null; afterCheck: Check | null
-  startSample: number; endSample: number; sampleRate: number
+  startSample: number; endSample: number; sampleRate: number; limit?: Limit; limiterApplied?: boolean
 }
 type Word = { index: number; startSeconds: number; endSeconds: number; text: string }
 type PauseReport = {
@@ -20,14 +21,16 @@ type PauseReport = {
 }
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const format = (value: number | null, unit: string) => value === null ? 'Sem leitura' : `${number.format(value)} ${unit}`
+const describe = (profile: Profile) => `${format(profile.targetLufs, 'LUFS')} ± ${format(profile.toleranceLufs, 'LU')}, teto ${format(profile.maxTruePeakDbtp, 'dBTP')}`
 const assessment = (value: boolean | null) => value === null ? 'Sem leitura' : value ? 'Dentro do perfil' : 'Fora do perfil'
 
 export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adjustment, setAdjustment }: {
   path: string; jobs: ReviewJob[]; exportJobId: string; setExportJobId: (id: string) => void
   adjustment: LevelAdjustment; setAdjustment: (adjustment: LevelAdjustment) => void
 }) {
-  const { report: profile, failure } = useReport<{ audioLevel: { profile: Profile } }>(path)
-  const [custom, setCustom] = useState(false)
+  const { report: profile, failure } = useReport<{ audioLevel: { profile: Profile; profiles: { id: string; profile: Profile }[] } }>(path)
+  const [choice, setChoice] = useState('local')
+  const start = profile?.audioLevel.profiles.find(entry => entry.id === choice)?.profile ?? profile?.audioLevel.profile
   return <>
     <label>MP4 confirmado
       <select name="exportJobId" required value={exportJobId} onChange={event => setExportJobId(event.target.value)}>
@@ -44,23 +47,27 @@ export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adju
       </select>
     </label>
     {adjustment === 'gain' && <label>Ganho em dB<input name="gainDb" type="number" min="-24" max="24" step="0.01" defaultValue="0" required /></label>}
+    {adjustment === 'normalize' && <label className="sequence-audio-check"><input type="checkbox" name="limiter" />
+      Segurar os picos com limitador se o teto impedir de chegar ao alvo
+    </label>}
     {failure && <p role="alert">{failure}</p>}
-    {profile && <fieldset className="sequence-audio-profile">
-      <legend>Perfil local de entrega</legend>
-      <p>{format(profile.audioLevel.profile.targetLufs, 'LUFS')} ± {format(profile.audioLevel.profile.toleranceLufs, 'LU')}
-        {' · teto '}{format(profile.audioLevel.profile.maxTruePeakDbtp, 'dBTP')}</p>
-      <label className="sequence-audio-check">
-        <input type="checkbox" name="customAudioProfile" checked={custom} onChange={event => setCustom(event.target.checked)} />
-        Usar outros valores nesta execução
-      </label>
-      {custom && <>
+    {profile && start && <fieldset className="sequence-audio-profile">
+      <legend>Perfil de entrega</legend>
+      <label>Perfil<select value={choice} onChange={event => setChoice(event.target.value)}>
+        <option value="local">Padrão local · {describe(profile.audioLevel.profile)}</option>
+        {profile.audioLevel.profiles.map(entry => <option key={entry.id} value={entry.id}>
+          {entry.id === 'clips' ? 'Clipes' : entry.id} · {describe(entry.profile)}</option>)}
+        <option value="custom">Outros valores</option>
+      </select></label>
+      {choice !== 'local' && <Fragment key={choice}>
+        <input type="hidden" name="customAudioProfile" value="1" />
         <label>Alvo em LUFS<input required name="targetLufs" type="number" min="-36" max="-8" step="0.01"
-          defaultValue={profile.audioLevel.profile.targetLufs} /></label>
+          defaultValue={start.targetLufs} /></label>
         <label>Tolerância em LU<input required name="toleranceLufs" type="number" min="0.1" max="6" step="0.01"
-          defaultValue={profile.audioLevel.profile.toleranceLufs} /></label>
+          defaultValue={start.toleranceLufs} /></label>
         <label>Teto em dBTP<input required name="maxTruePeakDbtp" type="number" min="-9" max="-0.1" step="0.01"
-          defaultValue={profile.audioLevel.profile.maxTruePeakDbtp} /></label>
-      </>}
+          defaultValue={start.maxTruePeakDbtp} /></label>
+      </Fragment>}
     </fieldset>}
   </>
 }
@@ -88,6 +95,8 @@ export function AudioLevelReport({ path, link }: { path: string; link: string })
     <LevelValues label="MP4 de exportação" reading={before} check={beforeCheck} />
     {estimatedAfter && <p>Ganho de {format(report.appliedGainDb, 'dB')} · estimativa linear de{' '}
       {format(estimatedAfter.integratedLufs, 'LUFS')} e {format(estimatedAfter.truePeakDbtp, 'dBTP')}.</p>}
+    {report.limiterApplied && <p>Ganho de {format(report.appliedGainDb, 'dB')} com limitador segurando os picos abaixo do teto.</p>}
+    {report.limit && <p role="alert">{limitMessage(report.limit, profile, afterCheck)}</p>}
     {measuredAfter && afterCheck && <>
       <LevelValues label="MP4 ajustado, medido após AAC" reading={measuredAfter} check={afterCheck} />
       <p>Escuta de {format(report.startSample / report.sampleRate, 's')} a {format(report.endSample / report.sampleRate, 's')}.</p>
@@ -99,6 +108,15 @@ export function AudioLevelReport({ path, link }: { path: string; link: string })
       <p>Exportação <code>{report.exportJobId}</code></p><p>SHA-256 <code>{report.exportSha256}</code></p>
     </details>
   </div>
+}
+
+/** The reading alone says "out of profile"; this says why the gain stopped and what can be done about it. */
+function limitMessage(limit: Limit, profile: Profile, check: Check | null) {
+  const reach = check?.withinLoudness ? 'ainda dentro da tolerância' : 'fora da tolerância'
+  const gap = `O volume parou ${format(limit.shortfallLu, 'LU')} antes do alvo de ${format(profile.targetLufs, 'LUFS')}, ${reach}`
+  return limit.reason === 'true-peak'
+    ? `${gap}: um ganho de ${format(limit.desiredGainDb, 'dB')} faria os picos passarem do teto de ${format(profile.maxTruePeakDbtp, 'dBTP')}. Para chegar ao alvo, repita com o limitador ou baixe os picos na mixagem.`
+    : `${gap}: o ajuste vai no máximo a 24 dB, e o alvo pede ${format(limit.desiredGainDb, 'dB')}.`
 }
 
 function LevelValues({ label, reading, check }: { label: string; reading: Reading; check: Check }) {

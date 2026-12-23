@@ -12,6 +12,9 @@ public sealed record SequenceAudioDeliveryProfile(
 {
     internal static SequenceAudioDeliveryProfile Default { get; } = new(-16, 1, -1.5m);
 
+    /// <summary>Named choices offered next to the local profile. None of them is applied unless the request sends its values.</summary>
+    internal static IReadOnlyList<SequenceAudioPreset> Presets { get; } = [new("clips", new(-14, 1, -1.5m))];
+
     internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration) =>
         configuration.GetSection("SequenceAudio:DeliveryProfile").Get<SequenceAudioDeliveryProfile>() ?? Default;
 
@@ -22,10 +25,12 @@ public sealed record SequenceAudioDeliveryProfile(
     }
 }
 
+public sealed record SequenceAudioPreset(string Id, SequenceAudioDeliveryProfile Profile);
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SequenceAudioLevelRequest(
     [property: JsonRequired] Guid ExportJobId, [property: JsonRequired] string Adjustment,
-    decimal? GainDb = null, SequenceAudioDeliveryProfile? Profile = null)
+    decimal? GainDb = null, SequenceAudioDeliveryProfile? Profile = null, bool Limiter = false)
 {
     internal SequenceAudioLevelSpec Resolve(SequenceAudioDeliveryProfile localProfile)
     {
@@ -33,21 +38,29 @@ public sealed record SequenceAudioLevelRequest(
             throw new ArgumentException("Informe o job de exportação MP4 e o ajuste measure, gain ou normalize.");
         if ((Adjustment == "gain") != GainDb.HasValue || GainDb is < -24 or > 24)
             throw new ArgumentException("O modo gain exige um ganho de −24 a 24 dB.");
+        if (Limiter && Adjustment != "normalize")
+            throw new ArgumentException("O limitador só vale para a normalização.");
         var profile = Profile ?? localProfile;
         profile.Validate();
-        return new(ExportJobId, Adjustment, GainDb, profile);
+        return new(ExportJobId, Adjustment, GainDb, profile, Limiter);
     }
 }
 
-public sealed record SequenceAudioLevelSpec(Guid ExportJobId, string Adjustment, decimal? GainDb, SequenceAudioDeliveryProfile Profile);
+/// <remarks>The limiter is written only when chosen: a request without it keeps the spec, signature and cache it always had.</remarks>
+public sealed record SequenceAudioLevelSpec(Guid ExportJobId, string Adjustment, decimal? GainDb, SequenceAudioDeliveryProfile Profile,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Limiter = false);
 public sealed record SequenceAudioLevelReading(decimal? IntegratedLufs, decimal? TruePeakDbtp);
 public sealed record SequenceAudioLevelCheck(bool? WithinLoudness, bool? WithinPeak);
+/// <summary>Why a normalization stopped short of its target: <c>true-peak</c> or <c>gain-range</c>.</summary>
+public sealed record SequenceAudioLevelLimit(string Reason, decimal DesiredGainDb, decimal ShortfallLu);
 public sealed record SequenceAudioLevelReport(string Schema, int Version, Guid RevisionId, string Signature,
     Guid ExportJobId, string ExportSha256, string Method, SequenceAudioDeliveryProfile Profile, string Adjustment,
     long StartSample, long EndSample, int SampleRate, SequenceAudioLevelReading Before, SequenceAudioLevelCheck BeforeCheck,
     decimal? AppliedGainDb, SequenceAudioLevelReading? EstimatedAfter, SequenceAudioLevelReading? MeasuredAfter,
     SequenceAudioLevelCheck? AfterCheck, SequenceReviewArtifact? BeforeWave, SequenceReviewArtifact? AfterWave,
-    SequenceReviewArtifact? AdjustedMovie);
+    SequenceReviewArtifact? AdjustedMovie,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAudioLevelLimit? Limit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LimiterApplied = false);
 
 public sealed partial class SequenceReviewRenderer
 {
@@ -57,6 +70,9 @@ public sealed partial class SequenceReviewRenderer
     internal const string LevelBeforeWave = "nivel-antes.wav";
     internal const string LevelAfterWave = "nivel-depois.wav";
     internal const string LevelMovie = "sequencia-nivel-ajustado.mp4";
+    // The limiter works on 4x samples, where most of the true peak is visible. What the way back to 48 kHz and the AAC
+    // still add stays inside this margin below the ceiling; the delivery check always uses the decoded file.
+    private const decimal LimiterMargin = .6m;
     private const string LevelMethod = "ffmpeg-loudnorm-input-ebu-r128";
 
     internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, long duration,
@@ -75,6 +91,14 @@ public sealed partial class SequenceReviewRenderer
             before, Check(before, profile), null, null, null, null, null, null, null);
         if (level.Adjustment == "measure") return report;
         var gain = level.Adjustment == "gain" ? level.GainDb!.Value : NormalizationGain(before, profile);
+        var limit = level.Adjustment == "normalize" ? NormalizationLimit(before, profile, gain) : null;
+        // Asking for the limiter changes nothing when plain gain already reaches the target.
+        var limited = level.Limiter && limit is { Reason: "true-peak" };
+        if (limited)
+        {
+            gain = Math.Clamp(limit!.DesiredGainDb, -24, 24);
+            limit = gain == limit.DesiredGainDb ? null : new("gain-range", limit.DesiredGainDb, Math.Abs(limit.DesiredGainDb - gain));
+        }
         var adjusted = Path.Combine(publish, LevelMovie);
         await progress(40);
         if (gain == 0)
@@ -87,7 +111,9 @@ public sealed partial class SequenceReviewRenderer
         else
         {
             var samples = duration * SequenceRenderPlan.SamplesPerFrame;
-            var filter = FormattableString.Invariant($"volume={gain}dB,apad,atrim=end_sample={samples},asetpts=N/SR/TB");
+            var limiter = limited ? FormattableString.Invariant(
+                $"aresample=192000,alimiter=limit={Math.Pow(10, (double)(profile.MaxTruePeakDbtp - LimiterMargin) / 20):0.######}:attack=5:release=50:level=disabled:latency=1,aresample=48000,") : "";
+            var filter = FormattableString.Invariant($"volume={gain}dB,{limiter}apad,atrim=end_sample={samples},asetpts=N/SR/TB");
             await RunAudioLevelAsync(["-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", filter,
                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", adjusted], work, ct);
         }
@@ -99,7 +125,10 @@ public sealed partial class SequenceReviewRenderer
         return report with
         {
             AppliedGainDb = gain,
-            EstimatedAfter = new(before.IntegratedLufs + gain, before.TruePeakDbtp + gain),
+            // Adding the gain to the reading only predicts a linear change.
+            EstimatedAfter = limited ? null : new(before.IntegratedLufs + gain, before.TruePeakDbtp + gain),
+            Limit = limit,
+            LimiterApplied = limited,
             MeasuredAfter = measured,
             AfterCheck = Check(measured, profile),
             AdjustedMovie = await SequenceReviewService.DescribeArtifactAsync(adjusted, LevelMovie, "video/mp4", ct),
@@ -117,6 +146,14 @@ public sealed partial class SequenceReviewRenderer
         var desired = profile.TargetLufs - integrated;
         var allowed = profile.MaxTruePeakDbtp - peak - .3m;
         return Math.Clamp(decimal.Floor(Math.Min(desired, allowed) * 100) / 100, -24, 24);
+    }
+
+    /// <summary>What kept the gain below the one the target asks for, or null when nothing did.</summary>
+    internal static SequenceAudioLevelLimit? NormalizationLimit(SequenceAudioLevelReading before, SequenceAudioDeliveryProfile profile, decimal gain)
+    {
+        var desired = decimal.Floor((profile.TargetLufs - before.IntegratedLufs!.Value) * 100) / 100;
+        if (desired == gain) return null;
+        return new(gain is -24 or 24 ? "gain-range" : "true-peak", desired, Math.Abs(desired - gain));
     }
 
     private static SequenceAudioLevelCheck Check(SequenceAudioLevelReading value, SequenceAudioDeliveryProfile profile) =>

@@ -71,6 +71,7 @@ public static class SequenceAssemblyContract
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,
+            profiles = SequenceAudioDeliveryProfile.Presets, limiter = "normalize",
             adjustments = new[] { "measure", "gain", "normalize" }, minGainDb = -24, maxGainDb = 24 },
         pauseCut = new { SequencePauseRequest.DefaultMarginFrames, SequencePauseRequest.MinMarginFrames,
             SequencePauseRequest.MaxMarginFrames },

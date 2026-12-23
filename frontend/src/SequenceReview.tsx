@@ -98,6 +98,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         exportJobId, adjustment, gainDb: adjustment === 'gain' ? Number(fields.get('gainDb')) : undefined,
         profile: fields.has('customAudioProfile')
           ? Object.fromEntries(['targetLufs', 'toleranceLufs', 'maxTruePeakDbtp'].map(key => [key, Number(fields.get(key))])) : undefined,
+        limiter: fields.has('limiter') || undefined,
       } : undefined
       await enqueue(mode, {
         startFrame: useWindow && start !== '' ? Number(start) : undefined,

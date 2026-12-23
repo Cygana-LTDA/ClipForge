@@ -206,6 +206,57 @@ public sealed partial class SequenceReviewTests
             .Resolve(SequenceAudioDeliveryProfile.Default));
     }
 
+    [Fact]
+    public void AShortNormalizationSaysWhatStoppedItAndTheLimiterIsOnlyWrittenWhenChosen()
+    {
+        var clips = Assert.Single(SequenceAudioDeliveryProfile.Presets, preset => preset.Id == "clips").Profile;
+        Assert.Equal(new(-14, 1, -1.5m), clips);
+        Assert.Equal(-16, SequenceAudioDeliveryProfile.Default.TargetLufs);
+
+        Assert.Equal(new("true-peak", 6, 6.8m), Limit(new(-20, -1), clips));
+        Assert.Equal(new("gain-range", 36, 12), Limit(new(-50, -40), clips));
+        Assert.Null(Limit(new(-20.005m, -12), clips));
+
+        var plain = new SequenceAudioLevelRequest(Guid.NewGuid(), "normalize").Resolve(clips);
+        Assert.DoesNotContain("limiter", SequenceReviewJson.Write(plain));
+        Assert.Contains("\"limiter\":true", SequenceReviewJson.Write(plain with { Limiter = true }));
+        foreach (var adjustment in new[] { "measure", "gain" })
+            Assert.Throws<ArgumentException>(() => new SequenceAudioLevelRequest(Guid.NewGuid(), adjustment,
+                adjustment == "gain" ? 1 : null, Limiter: true).Resolve(clips));
+
+        static SequenceAudioLevelLimit? Limit(SequenceAudioLevelReading before, SequenceAudioDeliveryProfile profile) =>
+            SequenceReviewRenderer.NormalizationLimit(before, profile, SequenceReviewRenderer.NormalizationGain(before, profile));
+    }
+
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task ThePeakCeilingIsReportedAndTheOptionalLimiterReachesTheClipsTarget()
+    {
+        // A steady tone with one loud 10 ms burst per second: the bursts set the peak, the tone sets the loudness.
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=s=96x160:r=30:d=4",
+            "aevalsrc=0.15*sin(2*PI*997*t)+0.7*sin(2*PI*997*t)*lt(mod(t\\,1)\\,0.01):s=48000:d=4", 4);
+        var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Picos", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
+        var service = Service(factory, paths);
+        var export = await RunAsync(service, factory, project, revision, Request("export"));
+        var clips = SequenceAudioDeliveryProfile.Presets[0].Profile;
+
+        var linear = await NormalizeAsync(false);
+        Assert.Equal("true-peak", linear.Limit!.Reason);
+        Assert.False(linear.AfterCheck!.WithinLoudness);
+        Assert.True(linear.AfterCheck.WithinPeak);
+        Assert.InRange(linear.MeasuredAfter!.IntegratedLufs!.Value, clips.TargetLufs - linear.Limit.ShortfallLu - .5m,
+            clips.TargetLufs - linear.Limit.ShortfallLu + .5m);
+
+        var limited = await NormalizeAsync(true);
+        Assert.True(limited.LimiterApplied);
+        Assert.Null(limited.Limit);
+        Assert.Equal(new(true, true), limited.AfterCheck);
+
+        async Task<SequenceAudioLevelReport> NormalizeAsync(bool limiter) => await ReadReportAsync<SequenceAudioLevelReport>(service, project, revision,
+            (await RunAsync(service, factory, project, revision, Request("audio-level") with
+                { RequestId = Guid.NewGuid(), AudioLevel = new(export.Id, "normalize", Profile: clips, Limiter: limiter) })).Id);
+    }
+
     private static string HashFile(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
 
     private static async Task<T> ReadReportAsync<T>(SequenceReviewService service, Guid project, Guid revision, Guid jobId)
