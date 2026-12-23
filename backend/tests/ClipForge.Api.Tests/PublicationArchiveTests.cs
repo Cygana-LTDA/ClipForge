@@ -211,9 +211,7 @@ public sealed class PublicationArchiveTests
     [InlineData("publication-revision.pt-BR.example.json", "pt-BR")]
     public void Skill_fixtures_are_accepted(string name, string language)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(directory!.FullName, "AGENTS.md"))) directory = directory.Parent;
-        var input = JsonSerializer.Deserialize<CreatePublicationRevisionRequest>(File.ReadAllText(Path.Combine(directory.FullName,
+        var input = JsonSerializer.Deserialize<CreatePublicationRevisionRequest>(File.ReadAllText(RepositoryRoot.PathOf(
             "skills", "clipforge-publication-packager", "fixtures", name)), ProductionJson.Options)!;
         var paragraphs = input.Document.Thumbnails.Select(item => item.ParagraphId)
             .Concat(input.Document.Chapters?.Select(item => item.ParagraphId) ?? []).Distinct()

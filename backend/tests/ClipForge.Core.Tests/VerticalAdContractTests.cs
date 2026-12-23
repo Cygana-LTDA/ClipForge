@@ -359,12 +359,7 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
     internal static string Read(string name) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "vertical-ad", name), Encoding.UTF8);
 
-    internal static string? FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
-        return null;
-    }
+    internal static string? FindRepositoryRoot() => RepositoryRoot.Find();
 }
 
 public sealed class SpeakerMapContractTests

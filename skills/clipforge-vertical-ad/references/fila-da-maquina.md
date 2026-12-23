@@ -103,4 +103,26 @@ Vale para qualquer agente, em qualquer Skill.
   commit funciona sozinho, sem o que ficou na worktree; antes do commit, `--changed --alone <caminhos
   seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
-  («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu.
+  («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu. Uma conferência feita
+  à mão também: quem confere um item de «A conferir» escreve a data e o resultado na linha dele, ou, se
+  a lista é de outro agente, manda os dois a quem coordena.
+- **Servidor de uma tarefa.** `python scripts/dev_server.py api [--web] [-- comando]` sobe a API com
+  banco vazio, numa cópia temporária da worktree, e a tela apontada para ela; roda o comando com
+  `CLIPFORGE_API_URL` e `CLIPFORGE_WEB_URL` e fecha tudo. O banco real nem fica ao alcance. Outro
+  servidor, como o Vite: `dev_server.py run --port N -- <comando>`. Os dois param quando a tarefa é
+  parada, porque vigiam o terminal que os abriu, e recusam uma porta ocupada.
+- **Mostrar uma tela ou uma prancha.** `node scripts/page_to_png.mjs --out <pasta> --sheet <folha.png>
+  <páginas ou imagens>` fotografa páginas locais, em um ou mais tamanhos, e monta a folha de contato,
+  com o navegador que o renderer já usa.
+
+### Bloco para o pedido de cada agente
+
+Quem coordena cola isto no pedido de cada frente e troca `<frente>`:
+
+```text
+- Temporário só em %USERPROFILE%\.cache\clipforge\<trabalho>\<frente>\, uma pasta por frente.
+- Antes de abrir uma porta, confira que está livre; servidor, só por scripts/dev_server.py. Pare só o que você iniciou, pelo PID.
+- Comando que pode esperar teclado leva </dev/null; comando longo roda em segundo plano, com tempo-limite.
+- Pedido a outra frente vai para «Pedidos a outras frentes» do relatório e também na resposta à coordenação, que o entrega.
+- Skill compartilhada: entrada do CHANGELOG sem número; a coordenação numera ao integrar.
+```

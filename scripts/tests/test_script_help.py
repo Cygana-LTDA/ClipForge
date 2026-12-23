@@ -66,10 +66,11 @@ def script_options(source: str) -> set[str]:
 
 def split_command(text: str) -> list[tuple[str, list[str]]]:
     """(script, options) for each script named in a command. Options belong to the last script before
-    them, so ``whisper_lock.py -- python build.py --stages words`` checks --stages against build.py."""
+    them, so ``whisper_lock.py -- python build.py --stages words`` checks --stages against build.py; what
+    follows `` -- `` is another command, checked only when it is one of these scripts."""
     found = list(SCRIPT_RE.finditer(text))
-    return [(m.group(1), OPTION_RE.findall(text[m.end():(found[i + 1].start() if i + 1 < len(found) else len(text))]))
-            for i, m in enumerate(found)]
+    ends = [m.start() for m in found[1:]] + [len(text)]
+    return [(m.group(1), OPTION_RE.findall(text[m.end():end].split(" -- ")[0])) for m, end in zip(found, ends)]
 
 
 def cited_options(markdown: str) -> list[tuple[int, str | None, str]]:
@@ -172,7 +173,7 @@ def test_reader_finds_missing_help_and_generated_negatives():
 
 def test_reader_gives_each_option_to_its_script():
     md = ("```powershell\n& $py scheduler/whisper_lock.py --status -- python.exe $va/montagem/build.py e.json `\n  --stages words\n"
-          "npm install --prefix x\n```\nRode `scripts/sheet.py --grid 100` e `ffmpeg --nada`.\n"
+          "npm install --prefix x\n```\nRode `scripts/sheet.py --grid 100 -- node x.mjs --dela` e `ffmpeg --nada`.\n"
           "O `review.py` aceita `--summary`; use `--range 0:5` no `build.py`.\nSem script: `--solta`.\n")
     assert cited_options(md) == [
         (2, "whisper_lock.py", "--status"), (2, "build.py", "--stages"),

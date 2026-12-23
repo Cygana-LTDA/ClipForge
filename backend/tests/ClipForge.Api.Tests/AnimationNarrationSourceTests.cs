@@ -83,14 +83,5 @@ public sealed class AnimationNarrationSourceTests
         }
         """;
 
-    internal static string Fixture(params string[] parts)
-    {
-        // From this source file, not the output folder: a build with --artifacts-path runs outside the repository.
-        for (var directory = Directory.GetParent(SourcePath()); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx")))
-                return Path.Combine([directory.FullName, "animation", "fixtures", .. parts]);
-        throw new InvalidOperationException("Raiz do repositório não encontrada.");
-    }
-
-    private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+    internal static string Fixture(params string[] parts) => RepositoryRoot.PathOf(["animation", "fixtures", .. parts]);
 }

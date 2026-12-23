@@ -325,12 +325,7 @@ public sealed class MotionRenderingTests
             return await System.IO.File.ReadAllBytesAsync(raw);
         }
 
-        public static string? Root()
-        {
-            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-                if (System.IO.File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
-            return null;
-        }
+        public static string? Root() => RepositoryRoot.Find();
 
         public static string? Chrome() => new[]
         {

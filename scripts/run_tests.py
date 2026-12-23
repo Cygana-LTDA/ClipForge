@@ -195,6 +195,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Core/", {"core": None, "api": None}),
     (r"backend/src/ClipForge\.Api/", {"api": None}),
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
+    (r"backend/tests/Shared/", {"core": None, "api": None}),
     (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
     (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
     (r"frontend/", {"frontend": None}),

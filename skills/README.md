@@ -43,7 +43,10 @@ Base: a orientação da Anthropic para Skills
 10. ✔ **Versão e `CHANGELOG.md` em toda mudança**: `metadata.version` no frontmatter (patch
     para texto, minor para fluxo novo) e uma entrada no `CHANGELOG.md` ao lado. O verificador
     exige que a primeira entrada com versão seja a do frontmatter. Se a Skill
-    grava `skillVersion` numa proveniência, o texto acompanha a versão.
+    grava `skillVersion` numa proveniência, o texto acompanha a versão. **Com vários agentes na
+    mesma branch, ninguém escolhe o número:** cada um põe a sua entrada em `## Unreleased`, sem
+    versão (`- **O que mudou (data).** …`), e não mexe no `metadata.version`; quem integra junta as
+    entradas, dá um número só e atualiza o frontmatter.
 11. ✔ **Toda Skill entra na tabela de roteamento do `AGENTS.md`** («Skill routing»), e o
     `name` do frontmatter é o nome da pasta.
 12. Não mova nem renomeie uma reference que código cite pelo caminho (`git grep` antes).

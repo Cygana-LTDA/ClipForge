@@ -143,12 +143,7 @@ internal sealed class SchedulerSandbox : IDisposable
 
 internal static class SchedulerRepository
 {
-    public static string Root()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
-        throw new DirectoryNotFoundException("raiz do repositório (ClipForge.slnx) não encontrada");
-    }
+    public static string Root() => RepositoryRoot.Require();
 
     public static string Fixtures => Path.Combine(Root(), "scheduler", "tests", "fixtures", "scheduler");
 

@@ -222,16 +222,8 @@ public sealed class VisualAssetServiceTests
 
     private static MemoryStream OpenPng() => new(Png, writable: false);
 
-    private static async Task<string> FixtureAsync(string name)
-    {
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var path = Path.Combine(directory.FullName, "skills", "clipforge-visual-asset-curator", "fixtures", name);
-            if (File.Exists(path))
-                return await File.ReadAllTextAsync(path, Ct);
-        }
-        throw new FileNotFoundException(name);
-    }
+    private static Task<string> FixtureAsync(string name) =>
+        File.ReadAllTextAsync(RepositoryRoot.PathOf("skills", "clipforge-visual-asset-curator", "fixtures", name), Ct);
 
     private sealed class AssetSandbox : IDisposable
     {

@@ -1,11 +1,13 @@
 # Validação da fundação narrativa
 
-Use uma instância descartável com API em uma porta de teste e um `Storage:DataRoot` novo. Mantenha a referência desta instância durante todo o cenário. Em `apply`, o smoke cria um projeto sintético, exerce as duas identidades do protocolo e o cancela ao final.
+Use uma instância descartável com API em uma porta de teste e um `Storage:DataRoot` novo. Mantenha a referência desta instância durante todo o cenário. O smoke precisa da API no ar, por isso não é uma suíte do `run_tests.py`: nem o `--full` o roda. Em `apply`, o smoke cria um projeto sintético, exerce as duas identidades do protocolo e o cancela ao final.
 
 ```powershell
 node skills/clipforge-production-manager/tests/foundation-smoke.mjs --api http://127.0.0.1:5295/api --mode dry-run
 node skills/clipforge-production-manager/tests/foundation-smoke.mjs --api http://127.0.0.1:5295/api --mode apply
 ```
+
+Num comando só, com banco vazio, porta livre e tudo fechado no fim: `python scripts/dev_server.py api -- node skills/clipforge-production-manager/tests/foundation-smoke.mjs --api {api} --mode apply` (`{api}` vira o endereço dela).
 
 | Cenário | Evidência esperada |
 | --- | --- |

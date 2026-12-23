@@ -144,17 +144,8 @@ public sealed class OpportunityServiceTests
     private static byte[] Edit(byte[] bytes, string oldValue, string newValue) =>
         Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace(oldValue, newValue, StringComparison.Ordinal));
 
-    private static async Task<byte[]> FixtureAsync(string name)
-    {
-        for (var path = new DirectoryInfo(AppContext.BaseDirectory); path is not null; path = path.Parent)
-        {
-            var file = Path.Combine(path.FullName, "skills", "clipforge-opportunity-researcher", "fixtures", name);
-            if (File.Exists(file))
-                return await File.ReadAllBytesAsync(file, Ct);
-        }
-
-        throw new FileNotFoundException($"Fixture de oportunidades não encontrado: {name}");
-    }
+    private static Task<byte[]> FixtureAsync(string name) =>
+        File.ReadAllBytesAsync(RepositoryRoot.PathOf("skills", "clipforge-opportunity-researcher", "fixtures", name), Ct);
 
     private sealed class TestStore : IDisposable
     {

@@ -93,10 +93,5 @@ internal sealed class AnimationEndToEndFactAttribute : FactAttribute
             Skip = "Requer animation/dist, animation/render/node_modules e o chrome-headless-shell (scripts/setup-animation.ps1).";
     }
 
-    public static string? Root()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) return directory.FullName;
-        return null;
-    }
+    public static string? Root() => RepositoryRoot.Find();
 }

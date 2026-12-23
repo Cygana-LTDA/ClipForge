@@ -1,7 +1,9 @@
 # Changelog
 
 ## Unreleased
+
 - O vídeo final pede a vez da máquina: `pixelstudio/comandos/final.py <pasta>/video.py` (23/12/2026).
+
 ## 0.5.0 — 23/12/2026
 
 - `Sala(limpa=True)` para lugar novo; lugar aprovado continua igual.
