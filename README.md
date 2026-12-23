@@ -42,6 +42,19 @@ Isso basta para importar, transcrever e cortar. O resto se prepara quando for us
 | Cenário 3D (só no desktop) | `scripts/setup-scene3d.ps1 -Download` e `python -m scene3d.library fetch --download` |
 | Narração | `scripts/setup-narration.ps1` (abaixo) |
 
+Para prévias compostas, o FFmpeg precisa aceitar grafos com
+`-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
+o runtime JavaScript, confira Deno e o setup do worker. O extrator de TikTok
+usa o extra `pin-curl-cffi` do yt-dlp.
+
+A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
+ONNX v1.0 FP32 e seu catálogo de vozes, execute
+`scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
+O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
+As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
+`scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
+nunca baixa modelos.
+
 ### Atualizar uma instalação
 
 Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/scheduler.py --status`):
@@ -57,19 +70,6 @@ Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/schedule
    para `data\database\backups` e confere a cópia antes; sem a cópia, ela não sobe.
 5. Pacote de animação exportado antes e ainda não importado: exporte de novo, porque
    o catálogo mudou.
-
-Para prévias compostas, o FFmpeg precisa aceitar grafos com
-`-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
-o runtime JavaScript, confira Deno e o setup do worker. O extrator de TikTok
-usa o extra `pin-curl-cffi` do yt-dlp.
-
-A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
-ONNX v1.0 FP32 e seu catálogo de vozes, execute
-`scripts/setup-narration.ps1 -ModelFile CAMINHO_ONNX -VoicesFile CAMINHO_BIN`.
-O script valida os hashes e prepara `.venv-narration` e `models/kokoro`.
-As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
-`scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
-nunca baixa modelos.
 
 ### Configuração da narração nesta máquina
 
