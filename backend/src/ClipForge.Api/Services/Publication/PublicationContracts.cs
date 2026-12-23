@@ -54,7 +54,10 @@ public sealed record PublicationRevisionSummary(Guid Id, Guid ScriptRevisionId, 
 public sealed record PublicationRevisionDetail(Guid Id, Guid ScriptRevisionId, int Number, PublicationEditorialDocument Document,
     string DocumentSha256, DateTimeOffset CreatedAt, PublicationReviewDetail? Review);
 public sealed record PublicationProposals(Guid ScriptRevisionId, Guid ResearchRevisionId, PublicationEditorialDocument Document,
-    IReadOnlyList<ResearchSource> Sources, IReadOnlyList<PublicationVisualCredit> Credits);
+    IReadOnlyList<ResearchSource> Sources, IReadOnlyList<PublicationVisualCredit> Credits,
+    IReadOnlyList<PublicationScriptParagraph> Paragraphs);
+/// <param name="Excerpt">The beginning of the paragraph, only to recognise it in a list.</param>
+public sealed record PublicationScriptParagraph(Guid ParagraphId, string SectionTitle, string Excerpt);
 public sealed record PublicationOutput(Guid Id, Guid TimelineRevisionId, Guid ScriptRevisionId, string VideoSha256);
 public sealed record PublicationPackageSummary(Guid Id, Guid RevisionId, Guid OutputId, Guid TimelineRevisionId,
     string ArchiveSha256, long ArchiveLength, DateTimeOffset CreatedAt);

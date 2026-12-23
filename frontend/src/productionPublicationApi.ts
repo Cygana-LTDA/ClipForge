@@ -30,7 +30,9 @@ type VisualCredit = {
   assetId: string; selectionId: string; paragraphId: string; title: string; creator: string; provider: string;
   sourceUrl: string | null; license: string; authorization: string; restrictions: string | null; reviewFlags: string[];
 }
-export type PublicationProposals = { scriptRevisionId: string; researchRevisionId: string; document: PublicationDocument; sources: SourceCredit[]; credits: VisualCredit[] }
+/** A paragraph of the approved script, in script order: the places where a chapter can start. */
+export type ScriptPlace = { paragraphId: string; sectionTitle: string; excerpt: string }
+export type PublicationProposals = { scriptRevisionId: string; researchRevisionId: string; document: PublicationDocument; sources: SourceCredit[]; credits: VisualCredit[]; paragraphs: ScriptPlace[] }
 export type PublicationProvenance = {
   outputId: string; research: { sources: SourceCredit[] }; credits: VisualCredit[];
   music: { assetId: string; title: string; creator: string; license: string; authorization: string } | null;

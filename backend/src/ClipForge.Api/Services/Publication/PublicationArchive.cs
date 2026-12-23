@@ -23,6 +23,17 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
     internal static readonly IReadOnlyList<string> EntryNames = [VideoName, MetadataName, ThumbnailName, CreditsName, ManifestName];
     private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+    private const int ThumbnailLongSide = 1280;
+
+    /// <summary>The cover keeps the shape of the video, with 1280 px on the longer side: 1280 × 720 for 16:9, 720 × 1280 for 9:16.</summary>
+    internal static (int Width, int Height) ThumbnailSize(int videoWidth, int videoHeight)
+    {
+        if (videoWidth < 1 || videoHeight < 1)
+            throw Conflict("publication_thumbnail_frame_invalid", "O vídeo aprovado não informa um tamanho válido.");
+        var scale = (double)ThumbnailLongSide / Math.Max(videoWidth, videoHeight);
+        return (Math.Max(1, (int)Math.Round(videoWidth * scale)), Math.Max(1, (int)Math.Round(videoHeight * scale)));
+    }
+
     internal async Task<PreparedArchive> CreateAsync(TimelineApprovedOutput output, Guid projectId, PublicationRevisionDetail revision,
         PublicationProvenance provenance, int thumbnailFrame, CancellationToken ct)
     {
@@ -74,6 +85,7 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
     {
         if (output.FramesPerSecond < 1 || frame < 0 || frame >= output.DurationFrames)
             throw Conflict("publication_thumbnail_frame_invalid", "A proposta não aponta para um frame válido do vídeo aprovado.");
+        var (width, height) = ThumbnailSize(output.Width, output.Height);
         var temporary = StagingPath(".png");
         try
         {
@@ -81,14 +93,14 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
             var timestamp = (Math.Max(0m, frame - 0.05m) / output.FramesPerSecond).ToString("0.000000", CultureInfo.InvariantCulture);
             await processes.RunAsync("ffmpeg", ["-hide_banner", "-v", "error", "-nostdin", "-n", "-protocol_whitelist", "file",
                 "-ss", timestamp, "-i", paths.SafeUnderRoot(output.AbsolutePath), "-map", "0:v:0", "-an", "-sn", "-frames:v", "1",
-                "-vf", "scale=1280:720:flags=lanczos", "-threads:v", "1", "-c:v", "png", "-update", "1", temporary], ct,
+                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height}:flags=lanczos"), "-threads:v", "1", "-c:v", "png", "-update", "1", temporary], ct,
                 timeout: TimeSpan.FromSeconds(30));
             var info = new FileInfo(temporary);
             if (!info.Exists || info.Length is < 33 or > 8 * 1024 * 1024)
                 throw Conflict("publication_thumbnail_invalid", "O FFmpeg não produziu a thumbnail esperada.");
             var image = await File.ReadAllBytesAsync(temporary, ct);
-            if (!IsThumbnail(image))
-                throw Conflict("publication_thumbnail_invalid", "O FFmpeg não produziu um PNG válido de 1280 × 720.");
+            if (!IsThumbnail(image, width, height))
+                throw Conflict("publication_thumbnail_invalid", $"O FFmpeg não produziu um PNG válido de {width} × {height}.");
             return image;
         }
         catch (ProcessFailedException)
@@ -98,9 +110,9 @@ public sealed class PublicationArchive(AppPaths paths, IExternalProcessRunner pr
         finally { File.Delete(temporary); }
     }
 
-    private static bool IsThumbnail(byte[] bytes) => bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
-        && bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8) && BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4)) == 1280
-        && BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4)) == 720 && bytes.AsSpan(bytes.Length - 8, 4).SequenceEqual("IEND"u8);
+    private static bool IsThumbnail(byte[] bytes, int width, int height) => bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+        && bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8) && BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4)) == width
+        && BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4)) == height && bytes.AsSpan(bytes.Length - 8, 4).SequenceEqual("IEND"u8);
 
     internal async Task PublishAsync(PreparedArchive stage, CancellationToken ct)
     {

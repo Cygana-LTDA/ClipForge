@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -64,6 +65,15 @@ public sealed class PublicationArchiveTests
                 Assert.Equal(output.Id, doc.RootElement.GetProperty("outputId").GetGuid());
                 Assert.Equal(4, doc.RootElement.GetProperty("files").GetArrayLength());
             }
+
+            var portraitPath = Path.Combine(paths.Root, "portrait.mp4");
+            await process.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=royalblue:s=180x320:r=30:d=1",
+                "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", portraitPath], default);
+            var portrait = await archive.GetThumbnailAsync(output with
+            {
+                AbsolutePath = portraitPath, Width = 180, Height = 320, VideoSha256 = Hash(await File.ReadAllBytesAsync(portraitPath)),
+            }, 15, default);
+            Assert.Equal((720, 1280), (BinaryPrimitives.ReadInt32BigEndian(portrait.AsSpan(16, 4)), BinaryPrimitives.ReadInt32BigEndian(portrait.AsSpan(20, 4))));
 
             var tamperedVideo = await Assert.ThrowsAsync<ProductionRequestException>(() => archive.CreateAsync(output with
             {
@@ -159,6 +169,33 @@ public sealed class PublicationArchiveTests
         Assert.Contains("A vila", warning);
         Assert.Equal("publication_chapter_scene_missing", Assert.Throws<ProductionRequestException>(() =>
             PublicationChapters.Resolve(output with { SceneSpans = [] }, document)).Code);
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 1280, 720)]
+    [InlineData(1080, 1920, 720, 1280)]
+    [InlineData(1080, 1350, 1024, 1280)]
+    [InlineData(1080, 1080, 1280, 1280)]
+    public void Thumbnail_keeps_the_shape_of_the_video(int width, int height, int expectedWidth, int expectedHeight) =>
+        Assert.Equal((expectedWidth, expectedHeight), PublicationArchive.ThumbnailSize(width, height));
+
+    [Fact]
+    public void Synthetic_narration_without_disclosure_is_a_warning_and_not_a_refusal()
+    {
+        var script = PortugueseScript();
+        var document = PublicationEditorial.Propose(script);
+        PublicationEditorial.Validate(document, script);
+        Assert.Contains("disclosure", Assert.Single(PublicationEditorial.DisclosureWarnings(document)));
+        Assert.Empty(PublicationEditorial.DisclosureWarnings(document with { Disclosure = "A narração é sintética." }));
+    }
+
+    [Fact]
+    public void Chapter_places_follow_the_script()
+    {
+        var script = PortugueseScript();
+        var places = PublicationEditorial.ScriptParagraphs(script);
+        Assert.Equal(script.Sections.SelectMany(section => section.Paragraphs).Select(item => item.Id), places.Select(item => item.ParagraphId));
+        Assert.Equal("A rotina antiga", places[0].SectionTitle);
     }
 
     [Fact]

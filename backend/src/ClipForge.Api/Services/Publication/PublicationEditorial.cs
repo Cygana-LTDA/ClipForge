@@ -63,6 +63,11 @@ internal static partial class PublicationEditorial
         return new PublicationEditorialDocument(script.Language, titles, descriptions, keywords, thumbnails, 0, 0, 0);
     }
 
+    /// <summary>The places a chapter can start at, in script order.</summary>
+    internal static IReadOnlyList<PublicationScriptParagraph> ScriptParagraphs(EnglishScriptDocument script) => script.Sections
+        .SelectMany(section => section.Paragraphs.Select(paragraph => new PublicationScriptParagraph(paragraph.Id, section.Title,
+            Shorten(paragraph.Text, 80)))).ToArray();
+
     internal static void Validate(PublicationEditorialDocument? document, EnglishScriptDocument script)
     {
         // Either supported language is accepted, not only the script's: a pt-BR video may carry English metadata, and revisions
@@ -100,6 +105,15 @@ internal static partial class PublicationEditorial
             Text(document.Disclosure, 500, "disclosure", multiline: true);
         ValidateChapters(document.Chapters, script);
     }
+
+    /// <summary>
+    /// Every narration of a production comes from a speech engine, so an approved video always carries a synthetic voice. Saying it
+    /// to the public is the person's decision (the rule depends on the destination): this only points at the empty field.
+    /// </summary>
+    internal static IReadOnlyList<string> DisclosureWarnings(PublicationEditorialDocument document) =>
+        string.IsNullOrWhiteSpace(document.Disclosure)
+            ? ["A narração deste vídeo é uma voz gerada e o aviso ao público (disclosure) está vazio. Você decide se o destino pede o aviso."]
+            : [];
 
     private static void ValidateChapters(IReadOnlyList<PublicationChapter>? chapters, EnglishScriptDocument script)
     {

@@ -41,7 +41,7 @@ public sealed partial class PublicationService(IDbContextFactory<AppDbContext> d
         {
             var document = Detail(latest).Document;
             chapters = PublicationChapters.Resolve(output, document);
-            warnings = PublicationChapters.Warnings(output, document, chapters);
+            warnings = [.. PublicationChapters.Warnings(output, document, chapters), .. DisclosureWarnings(document)];
         }
         return new PublicationState(projectId, script?.Id, latest is null ? null : Detail(latest),
             output is null ? null : new(output.Id, output.TimelineRevisionId, output.ScriptRevisionId, output.VideoSha256),
@@ -60,7 +60,7 @@ public sealed partial class PublicationService(IDbContextFactory<AppDbContext> d
         var currentChoices = selections.GroupBy(item => item.SceneId).Select(group => group.MaxBy(row => row.Number)!)
             .Where(row => row.AssetId.HasValue).OrderBy(row => row.SceneId).ToArray();
         return new PublicationProposals(script.Id, script.ResearchRevisionId, Propose(script.Document), research.Sources,
-            await CreditsAsync(db, projectId, currentChoices, token));
+            await CreditsAsync(db, projectId, currentChoices, token), ScriptParagraphs(script.Document));
     }, ct);
 
     public Task<PublicationRevisionDetail> GetRevisionAsync(Guid projectId, Guid revisionId, CancellationToken ct) =>

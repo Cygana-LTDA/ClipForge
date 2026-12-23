@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import { getApprovedProvenance, getPublication, getPublicationProposals, packageUrl, thumbnailUrl, writePublication } from './productionPublicationApi'
-import type { EditorialChecklist, PublicationDocument, PublicationIntent, PublicationOperation, PublicationProposals, PublicationProvenance, PublicationState } from './productionPublicationApi'
+import type { EditorialChecklist, PublicationDocument, PublicationIntent, PublicationOperation, PublicationProposals, PublicationProvenance, PublicationState, ScriptPlace } from './productionPublicationApi'
+import PublicationChapters from './ProductionPublicationChapters'
 import './ProductionMediaPanels.css'
 
 const checklistItems: { key: keyof EditorialChecklist; label: string }[] = [
@@ -14,8 +15,8 @@ const checklistItems: { key: keyof EditorialChecklist; label: string }[] = [
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const reviewLabel = { approved: 'Aprovada', rejected: 'Rejeitada' }
 
-function PublicationDraft({ document, disabled, onChange, onSave }: {
-  document: PublicationDocument; disabled: boolean;
+function PublicationDraft({ document, places, disabled, onChange, onSave }: {
+  document: PublicationDocument; places: ScriptPlace[]; disabled: boolean;
   onChange: (document: PublicationDocument) => void; onSave: (document: PublicationDocument) => void;
 }) {
   const [keywordText, setKeywordText] = useState(document.keywords.join(', '))
@@ -58,13 +59,8 @@ function PublicationDraft({ document, disabled, onChange, onSave }: {
           {document.thumbnails.map((thumbnail, index) => <option key={thumbnail.paragraphId} value={index}>{index + 1} · {thumbnail.overlay || 'sem texto'}</option>)}
         </select></label>
       </div>
-      {!!document.chapters?.length && <div className="production-media-local-fields">
-        {document.chapters.map((chapter, index) => <label key={chapter.paragraphId}>Capítulo {index + 1}
-          <input value={chapter.title} required maxLength={100} lang={document.language} onChange={event => onChange({ ...document,
-            chapters: document.chapters?.map((item, position) => position === index ? { ...item, title: event.target.value } : item),
-          })} />
-        </label>)}
-      </div>}
+      <PublicationChapters chapters={document.chapters ?? []} places={places} language={document.language}
+        onChange={chapters => onChange({ ...document, chapters: chapters.length ? chapters : undefined })} />
       <label>Disclosure para o upload manual<textarea value={document.disclosure || ''} rows={2} maxLength={500} lang={document.language}
         onChange={event => onChange({ ...document, disclosure: event.target.value || null })} /></label>
       <button className="production-button is-primary production-media-fit" type="submit">Salvar revisão editorial</button>
@@ -241,7 +237,7 @@ export default function ProductionPublicationPanel({ projectId, disabled = false
         {revision ? 'Preparar nova revisão editorial' : 'Preparar metadados sugeridos'}
       </button>}
       {draft && <>
-        <PublicationDraft document={draft.document} disabled={locked} onChange={document => setDraft({ ...draft, document })}
+        <PublicationDraft document={draft.document} places={proposals?.paragraphs ?? []} disabled={locked} onChange={document => setDraft({ ...draft, document })}
           onSave={document => start({ action: 'save', body: { expectedRevisionId: draft.expectedRevisionId, expectedScriptRevisionId: draft.scriptRevisionId, document } })} />
         <button className="production-button production-media-spacing" type="button" disabled={locked} onClick={() => setDraft(undefined)}>Fechar edição</button>
       </>}
