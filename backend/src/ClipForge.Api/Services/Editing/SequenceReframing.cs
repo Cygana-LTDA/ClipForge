@@ -17,7 +17,8 @@ public sealed record SequenceReframeRegion([property: JsonRequired] double X, [p
 internal sealed record ReframeSample(long Frame, SequenceReframeRegion? Region, double? Confidence, string? Gap);
 internal sealed record ReframeFinding(Guid? SegmentId, string? ItemId, string? TrackId, string? Label,
     long StartFrame, long EndFrame, string Status, string? Reason, long[] Cuts, ReframeSample[] Samples,
-    long[] EvidenceFrames, AssemblyOperation? Operation);
+    long[] EvidenceFrames, AssemblyOperation? Operation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FollowReview[]? Review = null);
 internal sealed record ReframeEvidence(long Frame, SequenceReviewArtifact? Source,
     SequenceReviewArtifact Current, SequenceReviewArtifact? Proposed);
 internal sealed record SequenceReframeReport(string Schema, int Version, Guid RevisionId, string Signature,
@@ -33,13 +34,50 @@ internal static class SequenceReframing
     private const double H = SequenceRenderPlan.Height;
     private static readonly string[] Geometry = ["x", "y", "scaleX", "scaleY", "anchorX", "anchorY", "rotation"];
 
-    internal static long[][] Bursts(long length)
+    // A person who turns or walks needs closer observations than a still frame does.
+    internal const int FollowStep = 8;
+
+    internal static long[][] Bursts(long length, int step = 15)
     {
         if (length < 7) return [Enumerable.Range(0, (int)length).Select(frame => (long)frame).ToArray()];
         // Cover either boundary with short bursts and take regular observations throughout.
-        return Enumerable.Range(0, (int)((length - 7) / 15) + 1).Select(i => 15L * i)
+        return Enumerable.Range(0, (int)((length - 7) / step) + 1).Select(i => (long)step * i)
             .Append(length - 7).Distinct().Select(start => new[] { start, start + 3, start + 6 }).ToArray();
     }
+
+    /// <summary>A full-screen window that travels with the person. Null when there is no path to propose: too few
+    /// observations, a picture without room to travel, or a movement someone already made.</summary>
+    internal static (SetVideoFinish Operation, FollowReview[] Review)? Follow(Guid segmentId, TimedFinish<VideoFinish>? finish,
+        VideoFinish cut, IReadOnlyList<ReframeSample> samples, long start, long length, int width, int height)
+    {
+        var existing = finish?.Settings ?? cut;
+        if (HasManualGeometry(existing)) return null;
+        var path = SequenceFollow.Plan(samples.Select(sample => sample.Region is { } region && sample.Gap is null && sample.Confidence >= MinConfidence
+            ? new FollowObservation(sample.Frame - start, region.X, region.Y, region.Right, region.Bottom)
+            : new(sample.Frame - start, 0, 0, 0, 0, sample.Gap switch
+            {
+                "multiple-candidates" => SequenceFollow.MoreThanOne, "discontinuous-subject" => SequenceFollow.FastMove, _ => SequenceFollow.PersonLost
+            })).ToArray(), length, width, height);
+        if (path is null) return null;
+        var offset = finish?.Offset ?? 0;
+        var settings = existing with
+        {
+            Fit = "fill", Background = "black", Crop = null, Keys = existing.Keys?.Where(entry => !Geometry.Contains(entry.Key)).ToDictionary(),
+            // The points share the clock of the keys that stay.
+            Framing = path.Framing with { Points = path.Framing.Points.Select(point => point with { Frame = point.Frame + offset }).ToArray() }
+        };
+        return (new(segmentId, settings, PreserveClock: finish is not null),
+            path.Review.Select(mark => mark with { StartFrame = mark.StartFrame + start, EndFrame = mark.EndFrame + start }).ToArray());
+    }
+
+    private static double Value(VideoFinish finish, string key) =>
+        finish.Keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
+
+    private static bool HasManualGeometry(VideoFinish finish) => finish.Framing is not null ||
+        finish.Keys is { } keys && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
+        Math.Abs(Value(finish, "rotation")) > .00001 || Math.Abs(Value(finish, "anchorX") - .5) > .00001 ||
+        Math.Abs(Value(finish, "anchorY") - .5) > .00001 ||
+        finish.Keys?.GetValueOrDefault("opacity")?.Any(point => point.Value < .9) == true;
 
     internal static (string Status, string? Reason, SetVideoFinish? Operation) Suggest(Guid segmentId, VideoFinish? finish,
         VideoFinish cut, IReadOnlyList<ReframeSample> samples, int width, int height, bool manual)
@@ -49,12 +87,7 @@ internal static class SequenceReframing
             return Gap("confidence-loss");
         var existing = finish ?? cut;
         var keys = existing.Keys;
-        double Value(string key) => keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
-        if (existing.Framing is not null || keys is not null && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
-            Math.Abs(Value("rotation")) > .00001 || Math.Abs(Value("anchorX") - .5) > .00001 ||
-            Math.Abs(Value("anchorY") - .5) > .00001 ||
-            keys?.GetValueOrDefault("opacity")?.Any(point => point.Value < .9) == true)
-            return Gap("manual-geometry");
+        if (HasManualGeometry(existing)) return Gap("manual-geometry");
 
         var regions = samples.Select(sample => sample.Region!).ToArray();
         var left = regions.Min(r => r.X);
@@ -67,7 +100,7 @@ internal static class SequenceReframing
             return Gap("subject-movement");
 
         var current = new Placement(width, height, existing.Crop ?? new(), existing.Fit == "fill",
-            Value("x"), Value("y"), Value("scaleX"), Value("scaleY"));
+            Value(existing, "x"), Value(existing, "y"), Value(existing, "scaleX"), Value(existing, "scaleY"));
         if (regions.All(region => current.Safe(region, manual)))
             return ("safe", null, null);
 

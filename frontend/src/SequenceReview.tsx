@@ -94,6 +94,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       const textProfile = custom ? Object.fromEntries(Array.from(fields, ([key, value]) => [key, Number(value)])) : undefined
       const reframeRegion = reframing && fields.has('useReframeRegion') ?
         Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(fields.get(key)) / 100])) : undefined
+      const followPerson = reframing && fields.has('followPerson') || undefined
       const audioLevel = audioLevelReview ? {
         exportJobId, adjustment, gainDb: adjustment === 'gain' ? Number(fields.get('gainDb')) : undefined,
         profile: fields.has('customAudioProfile')
@@ -105,7 +106,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         endFrame: interval && end !== '' ? Number(end) : undefined,
         boardCount: mode === 'board' ? Number(count) : undefined,
         trackId: track?.id, itemId: track?.items.some(item => item.id === itemId) ? itemId : undefined,
-        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion, audioLevel,
+        referenceRevisionId: mode === 'comparison' && reference ? reference : undefined, textProfile, reframeRegion, audioLevel, followPerson,
       })
     } catch (error) { setFailure((error as Error).message) }
     finally { setPending(false) }
@@ -241,6 +242,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           </option>)}
         </select>
       </label>}
+      {reframing && <label className="sequence-audio-check"><input type="checkbox" name="followPerson" /> Propor um recorte de tela cheia que segue a pessoa</label>}
       {reframing && track?.items.some(item => item.id === itemId) && <ReframeRegionFields key={itemId} />}
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}

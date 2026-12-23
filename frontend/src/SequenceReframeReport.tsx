@@ -11,6 +11,8 @@ type Finding = {
   label?: string; itemId?: string; startFrame: number; endFrame: number
   status: 'safe' | 'gap' | 'proposal'; reason?: string; cuts: number[]
   samples: Sample[]; evidenceFrames: number[]; operation?: ReframeOperation
+  /** Stretches of a followed path where the person was not seen or moved too fast. The end is exclusive. */
+  review?: { startFrame: number; endFrame: number; reason: string }[]
 }
 type Report = {
   method: string; minConfidence: number; omittedItems: number; omittedGaps: number; externalTextGeometryPreserved: boolean
@@ -23,7 +25,7 @@ const reasons: Record<string, string> = {
   'overlapping-video': 'Há faixas de vídeo sobrepostas neste trecho. Revise a composição manualmente.',
   'transition-or-fade': 'O trecho tem transição ou fade de vídeo. Confira a emenda no enquadramento manual.',
   'internal-cut': 'Há uma possível troca de plano dentro do trecho. Confira as bordas e divida o trecho na Montagem antes de reanalisar.',
-  'detector-unavailable': 'O detector local está indisponível. Confira a configuração do Python e NumPy ou marque uma região do original.',
+  'detector-unavailable': 'O detector local está indisponível. Confira a configuração do Python e NumPy ou marque uma região para um detalhe parado.',
   'unsupported-aspect': 'A proporção da origem ficou fora da faixa de análise.',
   'manual-geometry': 'O enquadramento contém rotação, âncora personalizada, transparência ou movimento manual. Revise o trecho na Montagem.',
   'subject-movement': 'A região variou demais para um enquadramento estático confiável.',
@@ -37,7 +39,14 @@ const gaps: Record<string, string> = {
   'no-face': 'Sem sinal facial confiável',
   'multiple-candidates': 'Mais de uma região candidata',
   'source-edge': 'Região próxima à borda do original',
+  'subject-lost': 'A pessoa indicada não foi encontrada',
   'discontinuous-subject': 'A região mudou abruptamente entre amostras',
+}
+const reviewReasons: Record<string, string> = {
+  'person-lost': 'a pessoa não foi vista',
+  'more-than-one': 'há mais de uma pessoa possível',
+  'fast-move': 'movimento rápido demais para a câmera',
+  'person-outside': 'a pessoa sai do recorte',
 }
 const labels = { safe: 'Região visível nas amostras', gap: 'Revisão manual', proposal: 'Proposta estática' }
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
@@ -47,8 +56,9 @@ export function ReframeRegionFields() {
   const [shown, setShown] = useState(false)
   return <fieldset className="sequence-reframe-region">
     <legend>Região de interesse no original</legend>
-    <label><input type="checkbox" name="useReframeRegion" checked={shown}
-      onChange={event => setShown(event.target.checked)} /> Usar uma região fixa</label>
+    <label className="sequence-audio-check"><input type="checkbox" name="useReframeRegion" checked={shown}
+      onChange={event => setShown(event.target.checked)} /> Indicar uma região</label>
+    <p>Sozinha, a região protege um detalhe parado. Com «seguir a pessoa», ela marca quem seguir no primeiro quadro do item.</p>
     {shown && <div className="sequence-reframe-fields">
       {[['x', 'Esquerda (%)', 25], ['y', 'Topo (%)', 25], ['width', 'Largura (%)', 50], ['height', 'Altura (%)', 50]]
         .map(([name, label, initial]) => <label key={name}>{label}
@@ -75,7 +85,7 @@ export function SequenceReframeReport({ path, link, stage, prepareLegibility }: 
   const evidence = new Map(report.evidence.map(frame => [frame.frame, frame]))
   return <section className="sequence-reframe-report" aria-label="Resultado de reenquadramento">
     <p>{report.method === 'explicit-source-region-v1' ? 'Região fixa informada para o item.' :
-      `Sinal facial local amostrado para uma pessoa por tomada. Limiar ${percent.format(report.minConfidence)}.`}</p>
+      `Observações locais de uma pessoa por tomada. Limiar ${percent.format(report.minConfidence)}.`}</p>
     {report.omittedItems > 0 && <p role="status">{report.omittedItems} item(ns) fora do limite. Execute janelas menores.</p>}
     {report.omittedGaps > 0 && <p role="status">{report.omittedGaps} lacuna(s) fora do limite. Execute janelas menores.</p>}
     {report.findings.map((finding, index) =>
@@ -102,11 +112,17 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
   const entry = evidence.get(frame)
   const observation = finding.samples.find(sample => sample.frame === frame)
   const region = observation?.region
-  const settings = finding.operation?.settings?.keys
+  const framing = finding.operation?.settings?.framing
+  const settings = framing ? undefined : finding.operation?.settings?.keys
   return <details className="sequence-reframe-finding">
-    <summary>{labels[finding.status]} · {finding.startFrame}–{finding.endFrame}{finding.label && ` · ${finding.label}`}</summary>
+    <summary>{framing ? 'Proposta que segue a pessoa' : labels[finding.status]} · {finding.startFrame}–{finding.endFrame}{finding.label && ` · ${finding.label}`}</summary>
     {finding.reason && <p>{reasons[finding.reason]}</p>}
     {finding.cuts.length > 0 && <p>Possíveis cortes nos quadros {finding.cuts.join(', ')}.</p>}
+    {framing && <p>Tela cheia, {framing.points.length} ponto(s) de enquadramento.</p>}
+    {!!finding.review?.length && <>
+      <p>Confira estes trechos antes de aceitar. Neles o recorte continua, mas pode não mostrar a pessoa:</p>
+      <ul>{finding.review.map(mark => <li key={mark.startFrame}>Quadros {mark.startFrame}–{mark.endFrame}: {reviewReasons[mark.reason] ?? mark.reason}</li>)}</ul>
+    </>}
     {settings && <p>Posição {number.format(settings.x[0].value)} px × {number.format(settings.y[0].value)} px ·
       escala {number.format(settings.scaleX[0].value)}×</p>}
     {entry && <label>Quadro de evidência

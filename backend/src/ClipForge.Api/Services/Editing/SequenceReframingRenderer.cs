@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json;
 using System.Security.Cryptography;
 using ClipForge.Core.Editing;
@@ -91,7 +92,10 @@ public sealed partial class SequenceReviewRenderer
                 var folder = Path.Combine(work, $"source-{index:00}");
                 Directory.CreateDirectory(folder);
                 var itemSpec = spec with { StartFrame = start, EndFrame = end, TrackId = track.Id, ItemId = item.Id };
-                var bursts = SequenceReframing.Bursts(end - start);
+                var follow = spec.FollowPerson == true;
+                // With both, the region says who to follow, as they are in the first frame, instead of holding a still detail.
+                var still = spec.ReframeRegion is not null && !follow;
+                var bursts = follow ? SequenceReframing.Bursts(end - start, SequenceReframing.FollowStep) : SequenceReframing.Bursts(end - start);
                 var anchors = bursts.Select(Middle).ToArray();
                 var positions = bursts.SelectMany(burst => burst).Concat(evidence.Select(frame => frame - start))
                     .Distinct().Order().ToArray();
@@ -100,6 +104,7 @@ public sealed partial class SequenceReviewRenderer
                 var status = "gap";
                 string? reason;
                 SetVideoFinish? operation = null;
+                FollowReview[]? review = null;
                 if (cuts.Length > 0)
                 {
                     reason = "internal-cut";
@@ -109,16 +114,25 @@ public sealed partial class SequenceReviewRenderer
                 else if (Math.Min(width, height) < 24) reason = "unsupported-aspect";
                 else
                 {
-                    if (spec.ReframeRegion is { } region)
-                        samples = anchors.Select(frame => new ReframeSample(start + frame, region, null, null)).ToArray();
-                    else samples = await DetectAsync(detector, start, bursts, positions, folder, ct);
+                    if (still) samples = anchors.Select(frame => new ReframeSample(start + frame, spec.ReframeRegion, null, null)).ToArray();
+                    else samples = await DetectAsync(detector, start, bursts, positions, folder, spec.ReframeRegion, ct);
                     var edit = plan.Edits.GetValueOrDefault(segment.EditRevisionId ?? Guid.Empty);
-                    (status, reason, operation) = SequenceReframing.Suggest(segment.Id, entry.VideoFinish?.Settings,
-                        SequenceService.CutFraming(edit?.Layout ?? new(), edit?.Appearance), samples,
-                        width, height, spec.ReframeRegion is not null);
+                    var cut = SequenceService.CutFraming(edit?.Layout ?? new(), edit?.Appearance);
+                    if (follow && SequenceReframing.Follow(segment.Id, entry.VideoFinish, cut, samples, start, end - start, width, height) is { } path)
+                        (status, reason, operation, review) = ("proposal", null, path.Operation, path.Review);
+                    else (status, reason, operation) = SequenceReframing.Suggest(segment.Id, entry.VideoFinish?.Settings, cut, samples,
+                        width, height, still);
                     var firstGap = samples.FirstOrDefault(sample => sample.Gap is not null ||
-                        spec.ReframeRegion is null && sample.Confidence < SequenceReframing.MinConfidence);
-                    if (firstGap is not null) evidence = evidence.Append(firstGap.Frame).Distinct().Order().ToArray();
+                        !still && sample.Confidence < SequenceReframing.MinConfidence);
+                    if (review is not null)
+                    {
+                        // The widest swing of the path and one sampled frame of each marked stretch.
+                        var seen = samples.Where(sample => sample.Region is not null).ToArray();
+                        evidence = evidence.Append(seen.MinBy(s => s.Region!.X)!.Frame).Append(seen.MaxBy(s => s.Region!.Right)!.Frame)
+                            .Concat(review.Take(SequenceReframing.MaxItems).Select(mark => samples.MinBy(sample =>
+                                Math.Abs(sample.Frame - (mark.StartFrame + mark.EndFrame) / 2))!.Frame)).Distinct().Order().ToArray();
+                    }
+                    else if (firstGap is not null) evidence = evidence.Append(firstGap.Frame).Distinct().Order().ToArray();
                     else if (samples.Length > 0)
                     {
                         var left = samples.MinBy(s => s.Region!.X)!.Frame;
@@ -126,14 +140,14 @@ public sealed partial class SequenceReviewRenderer
                         evidence = new[] { start, left, right, end - 1 }.Distinct().Order().ToArray();
                     }
                 }
-                Add(status, reason, cuts, samples, evidence, operation);
+                Add(status, reason, cuts, samples, evidence, operation, review);
                 await SaveSourceEvidenceAsync(evidence, positions, start, folder, publish, sourceFiles, ct);
             }
             await progress(15 + 45 * (index + 1) / selected.Length);
 
             void Add(string status, string? reason, long[] cuts, ReframeSample[] samples, long[] frames,
-                SetVideoFinish? operation = null) =>
-                findings.Add(new(segment.Id, item.Id, track.Id, segment.Label, start, end, status, reason, cuts, samples, frames, operation));
+                SetVideoFinish? operation = null, FollowReview[]? review = null) =>
+                findings.Add(new(segment.Id, item.Id, track.Id, segment.Label, start, end, status, reason, cuts, samples, frames, operation, review));
         }
 
         var operations = findings.Select(item => item.Operation).OfType<AssemblyOperation>().ToArray();
@@ -153,7 +167,7 @@ public sealed partial class SequenceReviewRenderer
             {
                 proposed = null;
                 findings = findings.Select(item => item.Operation is null ? item :
-                    item with { Status = "gap", Reason = "historical-projection", Operation = null }).ToList();
+                    item with { Status = "gap", Reason = "historical-projection", Operation = null, Review = null }).ToList();
             }
         }
 
@@ -214,20 +228,23 @@ public sealed partial class SequenceReviewRenderer
     }
 
     private async Task<ReframeSample[]> DetectAsync(ReframeDetector detector, long start, long[][] bursts,
-        long[] positions, string work, CancellationToken ct)
+        long[] positions, string work, SequenceReframeRegion? person, CancellationToken ct)
     {
         const string input = "bursts.json";
         await File.WriteAllTextAsync(Path.Combine(work, input),
             SequenceReviewJson.Write(bursts.Select(burst => burst.Select(frame => Array.BinarySearch(positions, frame)))), ct);
-        var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "detect.py"), input],
-            ct, work, TimeSpan.FromMinutes(2));
+        string[] target = person is null ? [] : ["--follow", .. new[] { person.X, person.Y, person.Width, person.Height }
+            .Select(value => value.ToString("R", CultureInfo.InvariantCulture))];
+        // Searching the whole picture for someone who left costs about a third of a second per frame of the scan.
+        var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "detect.py"), input, .. target],
+            ct, work, TimeSpan.FromMinutes(person is null ? 2 : 5));
         if (result.StandardOutput.Length > bursts.Length * 512)
             throw new InvalidDataException("O detector excedeu o tamanho previsto.");
         var detected = JsonSerializer.Deserialize<Detection[]>(result.StandardOutput, SequenceReviewRequest.RequestJson);
         if (detected is null || detected.Length != bursts.Length || detected.Any(sample => sample is null ||
             sample.Region is { IsValid: false } || sample.Confidence is < 0 or > 1 ||
             sample.Region is not null && sample.Confidence is null || sample.Gap is not
-                (null or "short-shot" or "no-face" or "multiple-candidates" or "source-edge" or "discontinuous-subject") ||
+                (null or "short-shot" or "no-face" or "multiple-candidates" or "source-edge" or "discontinuous-subject" or "subject-lost") ||
             sample.Region is null && sample.Gap is null))
             throw new InvalidDataException("O detector devolveu observações inválidas.");
         return detected.Select((sample, index) => new ReframeSample(start + Middle(bursts[index]), sample.Region,

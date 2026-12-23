@@ -97,6 +97,8 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(id, (await sequences.GetStateAsync(project, default)).CurrentRevisionId);
         Assert.Throws<ArgumentException>(() => (input with { ReframeRegion = new(.85, .34, .17, .38) }).Resolve(basis.Document, null));
         Assert.Throws<ArgumentException>(() => (input with { TrackId = null, ItemId = null }).Resolve(basis.Document, null));
+        Assert.Throws<ArgumentException>(() => (input with { Mode = "frame", ReframeRegion = null, FollowPerson = true }).Resolve(basis.Document, null));
+        Assert.DoesNotContain("followPerson", SequenceReviewJson.Write(input));
     }
 
     [Fact]
@@ -179,6 +181,28 @@ public sealed partial class SequenceReviewTests
             [samples[0], samples[2]], 240, 160, false);
         Assert.Equal("manual-geometry", framed.Reason);
         Assert.Null(framed.Operation);
+    }
+
+    [Fact]
+    public void FollowingThePersonIsAChoiceThatKeepsTheClockAndMarksWhatWasNotSeen()
+    {
+        ReframeSample[] samples = [.. Enumerable.Range(0, 30).Select(index => new ReframeSample(100 + index * 8,
+            index is > 10 and < 16 ? null : new(.2 + index * .015, .3, .08, .2), index is > 10 and < 16 ? .2 : .9, index is > 10 and < 16 ? "no-face" : null))];
+        var finish = new TimedFinish<VideoFinish>(new(Fit: "fit", Keys: new Dictionary<string, FinishKey[]>
+            { ["scaleX"] = [new(0, 1.2)], ["brightness"] = [new(0, .1)] }), 40);
+        var (operation, review) = SequenceReframing.Follow(Guid.NewGuid(), finish, new(), samples, 100, 240, 240, 134)!.Value;
+        var settings = operation.Settings!;
+        Assert.Equal(("fill", "black"), (settings.Fit, settings.Background));
+        Assert.Equal(["brightness"], settings.Keys!.Keys);
+        Assert.True(operation.PreserveClock);
+        // The points live on the clock of the finish that is already there, and the marks on the frames of the sequence.
+        Assert.Equal((40, 279), (settings.Framing!.Points[0].Frame, settings.Framing.Points[^1].Frame));
+        SequenceFinishing.Validate(settings, 240, 40);
+        Assert.Equal(new FollowReview(181, 228, SequenceFollow.PersonLost), Assert.Single(review));
+
+        // Someone's own path, or a person seen in less than half of the shot, never becomes a proposal.
+        Assert.Null(SequenceReframing.Follow(Guid.NewGuid(), new(settings), new(), samples, 100, 240, 240, 134));
+        Assert.Null(SequenceReframing.Follow(Guid.NewGuid(), null, new(), samples[9..17], 100, 240, 240, 134));
     }
 
     [Fact]

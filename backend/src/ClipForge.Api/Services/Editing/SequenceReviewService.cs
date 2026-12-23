@@ -188,7 +188,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             _ => SequenceReviewRenderer.Recipe
         };
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
-            await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null, ct) : null;
+            await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
         SequenceReviewReceipt? perception = null;
         SequencePausePlan? pausePlan = null;

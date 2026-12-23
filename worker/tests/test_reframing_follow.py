@@ -1,0 +1,57 @@
+"""Following the person someone pointed at: small synthetic pictures, no video and no face."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "worker" / "reframing"), str(ROOT / "verticalad" / "scripts" / "comum")]
+import detect  # noqa: E402
+
+W, H = 120, 68
+rng = np.random.default_rng(7)
+GROUND = np.repeat(np.repeat(rng.integers(90, 200, (17, 30, 3), np.uint8), 4, 0), 4, 1)
+CHOSEN, OTHER = (np.repeat(np.repeat(np.random.default_rng(seed).integers(0, 255, (6, 4, 3), np.uint8), 5, 0), 4, 1) for seed in (1, 2))
+
+
+def picture(chosen, other=None):
+    frame = GROUND.copy()
+    for person, x in ((OTHER, other), (CHOSEN, chosen)):
+        if x is not None:
+            frame[20:50, x:x + 16] = person
+    return frame
+
+
+def centre(result):
+    region = result[0]
+    return region and (region["x"] + region["width"] / 2) * W
+
+
+REGION = dict(x=10 / W, y=20 / H, width=16 / W, height=30 / H)
+
+
+def test_the_chosen_person_is_followed_past_somebody_else():
+    path = [10 + 3 * index for index in range(25)]
+    result = detect.track([picture(x, 50) for x in path], REGION)
+    assert all(abs(centre(item) - (x + 8)) <= 3 for item, x in zip(result, path))
+
+
+def test_somebody_else_never_takes_the_place_of_a_person_who_left():
+    path = [10, 12, 14, 16] + [None] * 12 + [80, 82, 84]
+    result = detect.track([picture(x, 50) for x in path], REGION)
+    assert [centre(item) is None for item in result] == [x is None for x in path]
+    assert abs(centre(result[-1]) - 92) <= 3
+
+
+def test_the_command_reads_the_scan_and_reports_one_observation_per_burst(tmp_path, monkeypatch, capsys):
+    for index, x in enumerate([10, 13, 16, None, None, None]):
+        header = f"P6\n{W} {H}\n255\n".encode()
+        (tmp_path / f"scan-{index:03d}.ppm").write_bytes(header + picture(x, 50).tobytes())
+    (tmp_path / "bursts.json").write_text("[[0,1,2],[3,4,5]]", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["detect.py", str(tmp_path / "bursts.json"), "--follow", *(repr(value) for value in REGION.values())])
+    detect.main()
+    seen, gone = json.loads(capsys.readouterr().out)
+    assert seen["gap"] is None and seen["region"]["x"] == pytest.approx(13 / W, abs=.02)
+    assert gone["region"] is None and gone["gap"] == "subject-lost"

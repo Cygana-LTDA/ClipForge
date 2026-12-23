@@ -10,7 +10,8 @@ public sealed record SequenceReviewRequest(
     [property: JsonRequired] Guid RequestId, [property: JsonRequired] string Mode,
     long? StartFrame, long? EndFrame, int? BoardCount, string? TrackId, string? ItemId, Guid? ReferenceRevisionId,
     SequenceReelsProfile? TextProfile = null, SequenceReframeRegion? ReframeRegion = null,
-    SequenceAudioLevelRequest? AudioLevel = null, SequencePauseRequest? Pause = null)
+    SequenceAudioLevelRequest? AudioLevel = null, SequencePauseRequest? Pause = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null)
 {
     public const string Contract = "clipforge.sequence-review";
     public const int MaxPreviewFrames = 900;
@@ -52,6 +53,8 @@ public sealed record SequenceReviewRequest(
         profile?.Validate();
         if (ReframeRegion is not null && (Mode != ReframingMode || ItemId is null || !ReframeRegion.IsValid))
             throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento e um item de vídeo.");
+        if (FollowPerson == true && Mode != ReframingMode)
+            throw new ArgumentException("Seguir a pessoa exige o modo reenquadramento.");
         if (document.DurationFrames <= 0)
             throw new SequenceMediaException("A sequência vazia não tem quadros para revisar.");
         if ((Mode != "comparison" && ReferenceRevisionId is not null) || ReferenceRevisionId == Guid.Empty)
@@ -96,7 +99,7 @@ public sealed record SequenceReviewRequest(
         var frames = Mode == "board" && count > 1
             ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()
             : Mode is "board" or "frame" or "comparison" ? [start] : Array.Empty<long>();
-        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion, audioLevel, Pause);
+        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion, audioLevel, Pause, FollowPerson == true ? true : null);
     }
 }
 
@@ -105,7 +108,8 @@ public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReelsProfile? TextProfile = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReframeRegion? ReframeRegion = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAudioLevelSpec? AudioLevel = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequencePauseRequest? Pause = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequencePauseRequest? Pause = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null);
 
 public sealed record SequenceReviewInputs(string Recipe, string RevisionSha256, string SourceSha256,
     IReadOnlyList<SequenceDependency> Cuts, IReadOnlyList<SequenceDependency> Transcripts,
