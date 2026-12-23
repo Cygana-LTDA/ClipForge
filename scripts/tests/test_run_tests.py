@@ -139,7 +139,7 @@ def test_usage_errors_do_not_start_anything(capsys, monkeypatch):
     monkeypatch.setitem(run_tests.SUITES, "so-build", (run_tests.Step("npm", "build", "frontend", tests=False),))
     assert run_tests.main([]) == 2
     assert run_tests.main(["nada"]) == 2
-    assert run_tests.main(["core", "api", "--", "--filter", "x"]) == 2
+    assert run_tests.main(["core", "scripts", "--", "--filter", "x"]) == 2      # the .NET suites do take one filter together
     assert run_tests.main(["so-build", "--", "x"]) == 2
     assert run_tests.main(["scripts", "--ram-mib", "-1"]) == 2
     assert "suíte desconhecida: nada" in capsys.readouterr().out
@@ -419,10 +419,19 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     # the vertical ad runs the subject that changed and the ones that import it
     (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "material", "montagem"], "motion-composer": []}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "revisao"]}),
+    (["canais/lotus.md"], {"scripts": []}),
+    (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/README.md"], {"pixelstudio": ["test_organizacao.py"]}),
+    (["skills/clipforge-publication-packager/fixtures/a.json"],
+     {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
+    (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
+    (["backend/tests/ClipForge.Core.Tests/Fixtures/source-framing.json"], {"core": [], "frontend": ["tests/sequenceFraming.test.ts"]}),
+    (["worker/reframing/detect.py"], {"worker": [], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["verticalad/scripts/montagem/build.py"], {"scripts": [], "vertical-ad": [], "scene3d": run_tests.AD_USERS_SCENE3D}),
     (["verticalad/covers/cover.js"], {"scripts": [], "vertical-ad": ["recorte"]}),
     (["verticalad/renderer/frames.js"], {"scripts": [], "vertical-ad": []}),
-    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"], {"scripts": [], "library": [], "vertical-ad": []}),
+    (["skills/clipforge-vertical-ad/brands/pixel/brand.json"],
+     {"scripts": [], "library": [], "vertical-ad": [], "scene3d": ["test_registry.py"]}),
     (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
     (["README.md"], {}),
@@ -431,6 +440,21 @@ def test_changed_files_choose_their_suites(files, expected):
     plan, unmapped = run_tests.plan_changed(files)
     assert plan == expected
     assert unmapped == (files if not expected else [])
+
+
+def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
+    files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z")
+    _, unmapped = run_tests.plan_changed(files)
+    lost = [f for f in unmapped if not run_tests.NO_SUITE.match(f)]
+    assert not lost, f"dê uma regra em CHANGE_RULES (ou NO_SUITE, se for só texto) a: {lost[:10]}"
+    # and the focused side of every rule points at a test that is there
+    for _, suites in run_tests.CHANGE_RULES:
+        for suite, args in suites.items():
+            assert not run_tests.missing_paths({suite: args or []}), suite
+            for name in "|".join(args[1:]).split("|") if args and args[0] == "--filter" else []:
+                word = name.partition("~")[2]
+                tests = [f for f in files if f.startswith("backend/tests/") and word in Path(f).stem]
+                assert tests, f"nenhum arquivo de teste de .NET lembra {word}"
 
 
 def test_two_contract_filters_of_one_project_are_joined():
@@ -471,6 +495,64 @@ def test_changed_reads_git_status_and_falls_back_to_the_branch(tmp_path):
     assert files == ["a.py", "c.py", "pasta nova/d.py"] and "desde o main" in origin
 
 
+def test_a_folder_means_what_changed_inside_it_and_a_wrong_path_is_refused(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "a" / "b").mkdir(parents=True)
+    git(repo, "init", "-b", "main")
+    for name in ("a/x.py", "a/b/y.py", "ab.py"):
+        (repo / name).write_text("1", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "x")
+    git(repo, "checkout", "-b", "work")
+    with pytest.raises(run_tests.UsageError, match="nada mudou em a"):
+        run_tests.named_files(["a"], repo)
+    (repo / "a" / "b" / "y.py").write_text("2", encoding="utf-8")
+    (repo / "ab.py").unlink()
+    git(repo, "commit", "-am", "y")
+    assert run_tests.named_files(["a"], repo) == ["a/b/y.py"]               # from the commits of the branch
+    (repo / "a" / "novo.py").write_text("x", encoding="utf-8")
+    assert run_tests.named_files(["a/", str(repo / "a" / "x.py")], repo) == ["a/novo.py", "a/x.py"]
+    assert run_tests.named_files(["ab.py"], repo) == ["ab.py"]              # deleted, and git knows it
+    for wrong in ("a/nada.py", "../fora.py"):
+        with pytest.raises(run_tests.UsageError):
+            run_tests.named_files([wrong], repo)
+
+
+def test_a_file_no_rule_knows_is_not_an_ok(sample, monkeypatch, capfd):
+    monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
+    monkeypatch.setattr(run_tests, "uncommitted", lambda: ["mudou/a.py", "de/outro.py"])
+    assert run_tests.main(["--changed", "README.md"]) == 0
+    assert "nada a testar: README.md" in capfd.readouterr().out
+    assert run_tests.main(["--changed", "pasta/nova.py"]) == run_tests.NO_RULE and sample.runs() == 0
+    assert run_tests.main(["--changed", "mudou/a.py", "pasta/nova.py"]) == run_tests.NO_RULE and sample.runs() == 1
+    out = capfd.readouterr().out
+    assert "NADA testou pasta/nova.py" in out.splitlines()[-1] and "de/outro.py" not in out
+    sample.fail.touch()
+    assert run_tests.main(["--changed", "mudou/a.py", "--no-reuse"]) == 1
+    assert "fora dos caminhos que você passou" in (out := capfd.readouterr().out) and "de/outro.py" in out
+
+
+def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
+    trx = '<TestRun><Results>{}</Results></TestRun>'
+    found = {"core": 0, "api": 0}
+
+    def run_process(cmd, *args, **kwargs):
+        suite = "core" if "Core.Tests" in cmd[2] else "api"
+        folder = Path(cmd[cmd.index("--results-directory") + 1])
+        name = next(a for a in cmd if a.startswith("trx;")).partition("=")[2]
+        (folder / name).write_text(trx.format('<UnitTestResult testName="x"/>' * found[suite]), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    ask = ["core", "api", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]
+    assert run_tests.main(ask) == run_tests.NO_TEST_FOUND
+    assert "nenhum teste rodou" in capfd.readouterr().out
+    found["api"] = 2                                        # one of the two suites is enough, and the other is named
+    assert run_tests.main(ask) == 0
+    assert "core: o filtro não achou NENHUM teste" in capfd.readouterr().out
+
+
 def test_changed_and_full_do_not_mix_with_other_selections():
     assert run_tests.main(["--changed", "--full"]) == 2
     assert run_tests.main(["--full", "scripts"]) == 2
@@ -491,6 +573,7 @@ def test_the_quick_run_says_how_many_render_tests_it_left_out(tmp_path, monkeypa
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),),
                                               "outra": (run_tests.Step("pytest", str(case)),)})
     monkeypatch.setattr(run_tests, "CHANGE_RULES", [(r"mudou/", {"amostra": None})])
+    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
     assert run_tests.main(["--changed", "mudou/a.py"]) == 0
     out = capfd.readouterr().out
@@ -840,6 +923,7 @@ def test_anything_the_result_depends_on_makes_it_run_again(sample, monkeypatch):
     ran("amostra", "--", "-q")
     ran("amostra", "--ram-mib", "3000")
     monkeypatch.setattr(run_tests, "CHANGE_RULES", [("x", {"amostra": None})])
+    monkeypatch.setattr(run_tests, "named_files", lambda paths: paths)
     ran("--changed", "x")
     sample.state = run_tests.TreeState("b", "d", "s")
     ran("amostra")

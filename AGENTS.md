@@ -170,7 +170,7 @@ python scripts/run_tests.py --full                 # whoever coordinates, once, 
 ```
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
-not a full validation. Agents sharing a worktree pass their own paths. `dotnet build -m:2` before
+not a full validation. Agents sharing a worktree pass their own paths (files or folders). `dotnet build -m:2` before
 `--full` if the solution must compile as a whole. A suite that passed is reused while the tree, tools
 and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 

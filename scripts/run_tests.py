@@ -2,9 +2,11 @@
 
 usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py SUITE [SUITE ...]        the whole suite(s), one at a time
-  python scripts/run_tests.py SUITE -- ARGS...         focused: paths, -k, --filter... for that suite
-  python scripts/run_tests.py --changed [PATH ...]     quick: the suites of what changed, without
-                                                       the render tests (every agent's default)
+  python scripts/run_tests.py SUITE -- ARGS...         focused: paths, -k, --filter... for that suite (one, or
+                                                       the .NET ones together: api core -- --filter X)
+  python scripts/run_tests.py --changed [PATH ...]     quick: the suites of what changed (files, or folders
+                                                       with changes inside), without the render tests
+                                                       (every agent's default)
   python scripts/run_tests.py --full                   every suite, render tests too (whoever
                                                        coordinates, once, before integrating)
   python scripts/run_tests.py --list                   suites and what each one runs
@@ -34,6 +36,8 @@ or the branch against main when nothing is uncommitted; or the PATHs given) and 
 those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
+A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A filter that finds
+no .NET test fails too: `dotnet test` alone would call it a pass.
 
 The suites of RENDER_SUITES (golden frames, transitions, renderer integration, animation end to end) drive a real
 browser: only --full or their own name runs them, never --changed, which says so. They run after the others. Those of
@@ -173,6 +177,9 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
     "material": ["material", "comum", "legenda", "revisao"],
     "revisao": ["revisao", "comum", "legenda", "montagem", "recorte", "trilha"],
 }
+# The api tests that read the fixtures of a production Skill.
+SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
+                      "publication-packager": "PublicationArchiveTests", "visual-asset-curator": "VisualAssetServiceTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
@@ -217,6 +224,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"skills/clipforge-(clip-producer)/(?!.*\.md$)", {"clip-producer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
     (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
+    *((rf"skills/clipforge-{skill}/fixtures/", {"api": ["--filter", f"FullyQualifiedName~{tests}"]})
+      for skill, tests in SKILL_FIXTURES_API.items()),
+    (r"skills/clipforge-vertical-ad/brands/", {"scene3d": ["test_registry.py"]}),
+    # the texts that name the studio's files
+    (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
     # contracts shared by Python and C#: both sides, even in the quick level
     (r"scheduler/((scheduler|jobqueue)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
@@ -226,9 +238,20 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
+    (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
+    # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
+    (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
+     {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     # the Skill checker reads these
-    (r"(skills/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
+    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
 ]
+# What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
+# rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
+NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
+                      r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
+NO_RULE = 3                         # exit code: a changed file no rule knows
+NO_TEST_FOUND = 5                   # exit code: the filter found no test (pytest's own number for it)
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -267,6 +290,49 @@ def render_suites_of(files: list[str]) -> list[str]:
     return [suite for suite in SUITES if suite in touched]
 
 
+def named_files(paths: list[str], root: Path = ROOT) -> list[str]:
+    """The files of the paths given to --changed. A folder means what changed inside it: not committed or, with
+    nothing uncommitted there, in the commits of the branch. A path nobody knows is an error, not a pass."""
+    git_view: list[list[str]] = []
+
+    def changed_in(test) -> list[str]:
+        if not git_view:
+            git_view.extend([uncommitted(root), []])
+            try:
+                base = git_lines(root, "merge-base", "main", "HEAD")[0].strip()
+                git_view[1] = git_lines(root, "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD")
+            except (OSError, subprocess.CalledProcessError, IndexError):
+                pass                                    # no main here: only what is not committed
+        return next((hit for view in git_view if (hit := [f for f in view if test(f)])), [])
+
+    out = []
+    for name in paths:
+        full = Path(os.path.normpath(root / name))
+        try:
+            path = full.relative_to(root).as_posix()
+        except ValueError:
+            raise UsageError(f"{name} está fora do repositório") from None
+        if full.is_dir():
+            inside = changed_in(lambda f: path == "." or f.startswith(path + "/"))
+            if not inside:
+                raise UsageError(f"nada mudou em {name}: nem sem commit, nem nos commits do ramo")
+            out += inside
+        elif full.is_file() or changed_in(lambda f: f == path):
+            out.append(path)
+        else:
+            raise UsageError(f"não existe: {name}")
+    return list(dict.fromkeys(out))
+
+
+def uncommitted(root: Path = ROOT) -> list[str]:
+    files, entries = [], iter(git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+    for entry in entries:
+        files.append(entry[3:])
+        if entry[0] in "RC":
+            files.append(next(entries))                 # the old name of a rename
+    return files
+
+
 def git_lines(root: Path, *args: str) -> list[str]:
     out = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
     return [part for part in out.decode("utf-8", "replace").split("\0") if part]
@@ -276,11 +342,7 @@ def changed_files(base: str | None, root: Path = ROOT) -> tuple[list[str], str]:
     """(files, where they came from): what is not committed; with `base`, also what the commits since
     it changed; with nothing uncommitted and no base, what the branch changed against main."""
     try:
-        files, entries = [], iter(git_lines(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
-        for entry in entries:
-            files.append(entry[3:])
-            if entry[0] in "RC":
-                files.append(next(entries))             # the old name of a rename
+        files = uncommitted(root)
         origin = "arquivos não commitados"
         if base is None and not files:
             base = git_lines(root, "merge-base", "main", "HEAD")[0].strip()
@@ -321,7 +383,10 @@ class UsageError(Exception):
 
 
 def say(message: str) -> None:
-    print(f"[run_tests] {message}", flush=True)
+    try:
+        print(f"[run_tests] {message}", flush=True)
+    except OSError:                         # the reader closed the pipe (`| head`): the run goes on without it
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- environment
@@ -664,6 +729,7 @@ class Peaks:
     working_set_mib: float = 0.0        # physical memory of the tree, sampled (--measure)
     processes: int = 0                  # processes alive together, sampled (--measure)
     total_processes: int = 0
+    tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen (--measure)
 
@@ -740,6 +806,14 @@ def test_times(report: Path) -> list[tuple[str, float]]:
         name = f"{case.get('classname', '')}::{case.get('name', '?')}".strip(":")
         out.append((name, float(case.get("time") or 0)))
     return out
+
+
+def ran_tests(report: Path) -> int:
+    """How many tests a TRX lists; no file means that none ran."""
+    try:
+        return sum(1 for item in ET.parse(report).getroot().iter() if item.tag.endswith("UnitTestResult"))
+    except (OSError, ET.ParseError):
+        return 0
 
 
 def slowest_table(times: list[tuple[str, float]], limit: int = SLOWEST) -> str:
@@ -1221,7 +1295,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         step_args = args if step.tests else []
         if quick and step.tests:
             step_args = quick_args(step, step_args)
-        cmd = command_for(step, step_args, python, report, root, lane)
+        counted = None
+        if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
+            counted = report or Path(tempfile.mkdtemp(prefix="run-tests-trx-")) / report_name(name, index, step)
+        cmd = command_for(step, step_args, python, report or counted, root, lane)
         if quick and step.kind == "pytest":
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
@@ -1230,6 +1307,12 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
+        if counted is not None:
+            peaks.tests = (peaks.tests or 0) + ran_tests(counted)
+            if report is None:
+                shutil.rmtree(counted.parent, ignore_errors=True)
+            if not peaks.tests and not step_code:
+                say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)")
         if report is not None and report.exists():
             reports.append(report)
         code = code or step_code
@@ -1369,11 +1452,16 @@ def main(argv: list[str] | None = None) -> int:
                                              for s in steps))
         return 0
     if options.status:
-        for lane, label in ((GENERAL, "suítes de teste, faixa geral"), (QUICK, "suítes de teste, faixa rápida")):
-            code = jq.status(lane_queue(lane), label)
-        say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
-        return code
+        try:
+            for lane, label in ((GENERAL, "suítes de teste, faixa geral"), (QUICK, "suítes de teste, faixa rápida")):
+                jq.status(lane_queue(lane), label)
+            say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
+        except OSError:                                         # `--status | head` closed the pipe
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        return 0
     touched: list[str] = []
+    no_rule: list[str] = []
+    others: list[str] = []
     left_out = ""
     try:
         if options.changed and options.full:
@@ -1386,17 +1474,24 @@ def main(argv: list[str] | None = None) -> int:
             raise UsageError("--full roda todas as suítes: não diga quais")
         if options.changed:
             if options.suites:
-                files, origin = [p.replace("\\", "/") for p in options.suites], "caminhos informados"
+                files, origin = named_files(options.suites), "caminhos informados"
+                try:
+                    others = [f for f in uncommitted() if f not in files]
+                except (OSError, subprocess.CalledProcessError):
+                    pass                                # only for a hint after a failure
             else:
                 files, origin = changed_files(options.base)
             plan, unmapped = plan_changed(files)
+            no_rule = [f for f in unmapped if not NO_SUITE.match(f)]
             touched = render_suites_of(files)
             say(f"{len(files)} arquivo(s) ({origin}): "
                 + (", ".join(f"{s}{' (só o contrato)' if a else ''}" for s, a in plan.items()) or "nenhuma suíte"))
-            if unmapped:
-                say(f"sem suíte: {', '.join(unmapped[:8])}{f' e mais {len(unmapped) - 8}' if len(unmapped) > 8 else ''}")
+            if texts := [f for f in unmapped if f not in no_rule]:
+                say(f"nada a testar: {some(texts)}")
+            if no_rule:
+                say_no_rule(no_rule)
             if not plan:
-                return 0
+                return NO_RULE if no_rule else 0
             if left := {s for s in plan if s in RENDER_SUITES}:
                 raise UsageError(f"CHANGE_RULES não pode escolher suíte de render: {', '.join(left)}")
         elif options.full:
@@ -1406,8 +1501,9 @@ def main(argv: list[str] | None = None) -> int:
             if unknown or not options.suites:
                 raise UsageError((f"suíte desconhecida: {unknown[0]}. " if unknown else "diga a suíte. ")
                                  + f"Suítes: {', '.join(SUITES)}")
-            if args and len(options.suites) > 1:
-                raise UsageError("argumentos depois de «--» valem para uma suíte só")
+            if args and len(options.suites) > 1 and any(
+                    step.tests and step.kind != "dotnet" for s in options.suites for step in SUITES[s]):
+                raise UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
             if args and not any(step.tests for step in SUITES[options.suites[0]]):
                 raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
             plan = {name: args for name in options.suites}
@@ -1451,6 +1547,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     mode = "focada" if args else "completa" if options.full else "rapida" if options.changed else ""
     results: dict[str, int] = {}
+    counts: list[int | None] = []
     reused: set[str] = set()
     deselected = 0
     # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
@@ -1509,11 +1606,14 @@ def main(argv: list[str] | None = None) -> int:
                             results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
                                                       quick=options.changed, lane=lane, peaks=peaks)
                             seconds = time.monotonic() - started
-                            keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib)
+                            counts.append(peaks.tests)
+                            if peaks.tests != 0:                # a filter that found nothing took no time
+                                keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             deselected += skipped
                             after = tree_state() if reuse.write else None
-                            reuse.keep(name, focused, state, after, results[name], seconds, skipped)
+                            if peaks.tests != 0:
+                                reuse.keep(name, focused, state, after, results[name], seconds, skipped)
                             state = after
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
@@ -1521,7 +1621,24 @@ def main(argv: list[str] | None = None) -> int:
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
         summarize(results, plan, deselected, options.changed, reused, left_out, touched)
-    return next((code for code in results.values() if code), 0)
+    code = next((code for code in results.values() if code), 0)
+    if code and others:
+        say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {some(others)}")
+    if counts and not any(count is None or count for count in counts) and not reused and not code:
+        say("nenhum teste rodou: o filtro não achou nada. Isto não é um «ok»")
+        return NO_TEST_FOUND
+    if no_rule:
+        say_no_rule(no_rule)
+    return code or (NO_RULE if no_rule else 0)
+
+
+def some(names: list[str], limit: int = 8) -> str:
+    return ", ".join(names[:limit]) + (f" e mais {len(names) - limit}" if len(names) > limit else "")
+
+
+def say_no_rule(files: list[str]) -> None:
+    say(f"NADA testou {some(files)}: nenhuma regra conhece esse caminho. Rode a suíte dele pelo nome e peça a regra a quem "
+        "cuida de scripts/run_tests.py (CHANGE_RULES, ou NO_SUITE se for só texto)")
 
 
 if __name__ == "__main__":
