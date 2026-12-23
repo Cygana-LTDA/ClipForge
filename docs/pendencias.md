@@ -197,8 +197,8 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 O que falta: `docs/melhorias-skills-contexto.md`.
 
 5. **Skills só como ferramenta (prioridade).** As daqui ensinam a usar o sistema; o que cria constrói o estilo antes, em vez de
-   trazê-lo pronto; e o que é da Lotus vai para o `lotus-brain`. O mapa das 24 está no plano. Falta fechar a conversa sobre os
-   casos de dúvida. (SKI S24)
+   trazê-lo pronto; e o que é da Lotus vai para o `lotus-brain`. O mapa das 24 e as cinco
+   indicações, aprovadas em 22/12, estão no plano. Falta aplicar. (SKI S24)
 6. **Papel do ClipForge no `AGENTS.md`.** Dizer, na abertura, que ele é a ferramenta de produção, que o hub criativo é o
    repositório vizinho Content Creation e que os pedidos chegam na pasta «Relatórios do ClipForge» dele. Decisão criativa
    e regra de canal ficam lá. O arquivo tem 197 linhas e o limite é 200: enxugar antes. Os repositórios continuam separados.

@@ -34,7 +34,7 @@ lista está em `docs/skills-video-da-lotus.md` do `lotus-brain`, e nada sai daqu
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S24 | Escolhas de um vídeo aprovado viraram regra da Skill ou padrão do programa. | Cada regra vai para um destino: **ferramenta e proteção** (fica fixa: comando, contrato, área segura, leitura, licença, aprovação, segurança, tempo da transcrição), **marca ou canal** (sai para o repositório ou a ficha dele) ou **estilo** (sai da regra; vira opção). Skill que cria ganha um passo antes de produzir: contexto, referências, opções diferentes, escolha, teste pequeno e ficha aprovada. Enquanto a Skill da Lotus não existir, o que é dela vira perfil opcional, lido só quando o pedido for da Lotus: a Skill já fica livre sem perder nada. | `skills/*/`, `skills/README.md`, `scripts/check_skills.py`, padrões no código | as cinco indicações abaixo, à espera do usuário |
+| S24 | Escolhas de um vídeo aprovado viraram regra da Skill ou padrão do programa. | Cada regra vai para um destino: **ferramenta e proteção** (fica fixa: comando, contrato, área segura, leitura, licença, aprovação, segurança, tempo da transcrição), **marca ou canal** (sai para o repositório ou a ficha dele) ou **estilo** (sai da regra; vira opção). Skill que cria ganha um passo antes de produzir: contexto, referências, opções diferentes, escolha, teste pequeno e ficha aprovada. Enquanto a Skill da Lotus não existir, o que é dela vira perfil opcional, lido só quando o pedido for da Lotus: a Skill já fica livre sem perder nada. | `skills/*/`, `skills/README.md`, `scripts/check_skills.py`, padrões no código | nenhuma: indicações aprovadas |
 
 Mapa de 22/12, com as 24 Skills lidas:
 
@@ -49,7 +49,7 @@ Mapa de 22/12, com as 24 Skills lidas:
 
 Só a `story-animation` tem um passo que constrói o estilo, e ele cobre apenas o visual.
 
-Indicações apresentadas ao usuário em 22/12 e ainda sem resposta:
+Decisão do usuário (22/12/2026), literal: «As cinco indicações da SKI S24 estão aprovadas.» São elas:
 
 1. O estilo aprovado mora numa ficha por canal, fora das Skills.
 2. A ficha é ponto de partida oferecido, nunca imposto.
