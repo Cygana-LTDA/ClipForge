@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.11.0 (2026-12-23, teste de voz).** `references/narration-api.md`: ouvir uma voz sem produção (`/narration-tests`, contrato `clipforge.narration-test`), que timeline, render e publicação recusam; `fixtures/narration-test.example.json`. Regra nova: a voz clonada é do usuário e só narra quando ele pede, para um vídeo dele. `references/voice-base.md`: `evaluate` sem `--project`, `--equivalences`, Whisper em lote e recusa quando falta a última palavra. `actor.skillVersion=1.11.0`.
+
 - **1.10.0 (2026-12-23).** Voz, estilo e velocidade vêm da ficha do canal ou da escolha do usuário; a voz padrão do idioma é só o que a API usa sem escolha. `actor.skillVersion=1.10.0`.
 
 - **1.9.1 (2026-12-21, cópia antiga de referência regravada).** A regravação leva junto as cópias preparadas para `anteriores/`, e o `evaluate` recusa cópia substituída ou fora do manifesto da base. `actor.skillVersion=1.9.1`.

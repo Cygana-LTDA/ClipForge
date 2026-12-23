@@ -52,6 +52,24 @@ O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambo
 
 O job recebe `scriptRevisionId`, `profileId`, `expectedRevisionId` e `regenerateParagraphIds` opcional. Use `null` explícito para a base na primeira geração. A regeneração seletiva exige o mesmo perfil e roteiro da revisão atual. A seleção usa IDs de parágrafo, e a audição e as decisões usam IDs de trecho da revisão gerada. Pronúncias do glossário são aplicadas ao texto de síntese. Pausas são aplicadas durante a montagem do WAV completo.
 
+## Teste de voz sem produção
+
+Para ouvir uma voz pelo caminho oficial (mesmo motor, normalização, pós-processamento e fila) sem briefing, pesquisa nem roteiro. As rotas ficam em `/api/narration-tests`, fora de qualquer produção; na tela, «Ouvir uma voz (teste)» na lista de produções (`/production`).
+
+| Método | Recurso | Uso |
+| --- | --- | --- |
+| POST | `/narration-tests` | Agenda o teste ([exemplo](../fixtures/narration-test.example.json)); pede `Idempotency-Key` |
+| GET | `/narration-tests` | Os 50 mais novos |
+| GET | `/narration-tests/{testId}` | `job`, `audio` (duração, loudness, pico, falas) e `transcript` |
+| GET | `/narration-tests/{testId}/audio` e `/segments/{number}/audio` | WAV inteiro e de cada fala |
+| GET | `/narration-tests/{testId}/transcript` | Palavras do Whisper, se o pedido trouxe `transcribe: true` |
+
+- `modelId`, `voice`, `language` e `texts` são obrigatórios: o teste não usa a voz padrão. De 1 a 30 falas, 600 caracteres cada, 6.000 no total. `speed`, `seed`, `style`, `pauseAfterMilliseconds` (padrão 500) e `actor` são opcionais, com as regras do perfil. Aqui a `seed` vale como escrita: não há revisões.
+- Para comparar vozes, faça um teste por voz com as mesmas falas e a mesma `seed`. Entregue os áudios; quem escolhe é o usuário.
+- O teste traz `kind: "test"` e não vira narração: não há aprovação, e o ID dele recebe `narration_test_not_allowed` da timeline, do render e da publicação. Escolhida a voz, crie o perfil na produção e gere a narração por lá; não copie o WAV do teste para uma peça.
+- Cancele com `POST /jobs/{jobId}/cancel`. Falha ou cancelamento não deixa áudio. Se a resposta se perdeu, reenvie com a mesma chave.
+- `invalid_narration_test`: campo ausente ou fora da faixa. `invalid_narration_test_text`: falas vazias ou acima do limite. Os demais códigos são os do perfil.
+
 ## Configuração da máquina
 
 Os caminhos da máquina (`Narration:PythonExecutable` do venv de narração, `Narration:Gpu:CloneReferenceWav` e `Narration:Gpu:CloneReferenceText` da voz clonada, e `Narration:ModelPath`/`VoicesPath` quando o Kokoro não está em `models/kokoro`) ficam em variáveis de ambiente do usuário (`Narration__PythonExecutable`, `Narration__Gpu__CloneReferenceWav`, ...), nunca no repositório; o procedimento está no `README.md`. A referência da voz do usuário fica fora do repositório. Se o catálogo listar `voxcpm2:clone-user` em `unavailableVoices`, informe o motivo ao operador e pare: não crie perfil com outra voz sem pedido.

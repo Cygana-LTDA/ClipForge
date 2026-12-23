@@ -40,8 +40,9 @@ Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem
 - A saída tem o desenho de `voices/pt-BR` (`prepare --base <saída>` roda nela), com
   `relatorio-importacao.md`: serve, serve com ressalva ou regravar, por arquivo. Cópia alterada por fora
   não é sobrescrita.
-- Só peça regravação pelo que o relatório marca como «regravar» (som cortado na borda ou primeira
-  palavra perdida) ou pelas frases que faltam. Antes, olhe a borda na forma de onda. Diferença de
+- Só peça regravação pelo que o relatório marca como «regravar» (som cortado na borda, primeira
+  palavra perdida ou última palavra que ninguém ouviu) ou pelas frases que faltam. Antes, olhe a borda na forma de onda; se
+  é a última palavra, peça ao usuário que ouça o fim, porque o Whisper também se engana. Diferença de
   transcrição, volume, formato com perdas e filtro de ruído não pedem regravação.
 - A importação não revisa texto nem aprova voz: o `.txt` continua «para-revisar».
 
@@ -53,7 +54,10 @@ Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem
 2. Variantes de fim, para o teste da medição: `--tail-mode silencio` (padrão, 300 ms),
    `--tail-mode seco`, `--tail-ms`, `--head-ms`, `--keep-final-breath`.
 3. `--whisper` rascunha o texto que faltar e confere as referências com o Whisper (`small`, `pt`)
-   pela fila da máquina. O Whisper erra: discordância é para o usuário ouvir, não para corrigir o texto.
+   pela fila da máquina, todos os arquivos numa carga só do modelo. O Whisper erra: discordância é para o usuário ouvir, não para corrigir o texto.
+   A exceção é a **última palavra**: se ninguém a ouviu, a cópia não é gerada, porque o fim dela é
+   cortado por essa palavra. Peça ao usuário que ouça o fim: se a palavra não estiver inteira, ele
+   regrava; se estiver, a revisão do texto (item 4) libera a cópia no próximo `prepare`.
 4. O texto fica «para-revisar» até o usuário conferir, palavra por palavra, contra o áudio. Só então
    `review --user-words "<o que ele disse, literalmente>" referencias/neutro-v1.wav ...`. Nunca rode
    `review` sem essa fala do usuário. Mudar o `.txt` ou regravar o áudio volta para «para-revisar».
@@ -63,16 +67,19 @@ Quando o usuário grava tudo com o Gravador do Windows (`Gravando (n).m4a`), sem
 A candidata é uma cópia de `preparado/<variante>/referencias/` (ou `voices/pt-BR/clone-reference.24k.wav`,
 a voz de hoje: meça-a como `atual`, é a linha de base). Gera pela API e pela fila, nunca direto no motor.
 
-1. **Roteiro de teste, uma vez:** numa produção própria para a avaliação (pt-BR), importe
-   `roteiro/avaliacao-documento.json` como `document` de um `clipforge.script-import` v2. A aprovação é do
-   usuário.
+1. Não precisa de produção: sem `--project`, o comando gera por três
+   [testes de voz](narration-api.md#teste-de-voz-sem-produção), um por semente. Com `--project <id>` usa uma
+   produção pt-BR que já tenha `roteiro/avaliacao-documento.json` importado e aprovado pelo usuário. Os
+   relatórios dos dois caminhos se comparam.
 2. A revisão do texto vem antes: `evaluate` recusa gravação da base sem `review`, em qualquer `--base`.
    Não contorne com `--experimental`, cópia do arquivo ou outro gerador: peça a revisão ao usuário.
-   `evaluate --reference <wav> --label <nome> --project <id>` sem `--apply` mostra o plano e as
+   `evaluate --reference <wav> --label <nome>` sem `--apply` mostra o plano e as
    variáveis `Narration__Gpu__...` com que a API precisa ser iniciada para essa candidata.
 3. Com a API iniciada assim, repita com `--apply` (usa a GPU: 20 frases por 3 sementes). O comando
    recusa começar se o hash da voz no catálogo não for o da candidata. Interrompeu: `--resume <pasta>`
-   reusa as chaves. Job que falhou: execução nova.
+   reusa as chaves. Job que falhou: execução nova. Se o Whisper escreve certo de outro jeito, passe
+   `--equivalences <json>` com `{"9h30": "nove e meia"}` (grafia ouvida: grafia esperada), a mesma lista
+   para todas as candidatas.
 4. Sai em `voices/pt-BR/avaliacao/<data>-<nome>/` (`relatorio.json`, `relatorio.md`, `audio/`).
    `compare <relatorio.json>...` junta candidatas na mesma tabela.
 

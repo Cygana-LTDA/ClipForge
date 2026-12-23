@@ -1,0 +1,18 @@
+{
+  "modelId": "voxcpm2-design",
+  "voice": "voxcpm2:designed-ptbr",
+  "language": "pt-br",
+  "texts": [
+    "Organize os cabos antes da mudança.",
+    "Depois, guarde tudo na mesma caixa."
+  ],
+  "seed": 1,
+  "pauseAfterMilliseconds": 500,
+  "transcribe": false,
+  "actor": {
+    "requestId": "00000000-0000-4000-8000-000000000001",
+    "agentRunId": "exemplo",
+    "skill": "clipforge-narration-producer",
+    "skillVersion": "1.11.0"
+  }
+}
