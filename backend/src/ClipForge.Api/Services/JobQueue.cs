@@ -23,7 +23,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     NarrationService? narration = null, TimelineService? narrativeTimeline = null,
     VerticalAdMusicService? verticalAdMusic = null, MotionRendering? motion = null,
     SequenceReviewService? sequenceReview = null, AnimationRendering? animation = null,
-    MachineScheduler? machineScheduler = null) : BackgroundService
+    MachineScheduler? machineScheduler = null, Sources.SourcePiecesWriter? sourcePieces = null) : BackgroundService
 {
     private readonly Channel<Guid> _intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly Channel<Guid> _downloads = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleWriter = true });
@@ -189,7 +189,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.SequenceReview => _sequenceReviews.Writer,
                 JobKinds.AnimationRender => _animationRenders.Writer,
-                JobKinds.Render => _renders.Writer,
+                JobKinds.Render or JobKinds.SourcePieces => _renders.Writer,
                 _ => null
             };
             if (writer is null)
@@ -307,6 +307,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             else if (job.Kind == JobKinds.AnimationRender && animation is not null) await animation.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.SequenceReview && sequenceReview is not null) await sequenceReview.ProcessAsync(db, job, ct);
+            else if (job.Kind == JobKinds.SourcePieces && sourcePieces is not null) await sourcePieces.ProcessAsync(db, job, ct);
             else if (job.Kind == JobKinds.Render) await ProcessRenderAsync(db, job, ct);
             else if (job.Kind == JobKinds.Download) await ProcessDownloadAsync(db, job, ct);
             else if (job.Kind == JobKinds.DownloadAudio) await ProcessAudioDownloadAsync(job, ct);
@@ -494,6 +495,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             appearance);
         if (captionsExpected && !captionsGenerated)
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
+        Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
         var renderTimer = PipelineTimings.Start();
         if (edit is null)
             await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance);
@@ -553,7 +555,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         var destinationExisted = File.Exists(destination);
         var downloadTimer = PipelineTimings.Start();
         var source = await youtube.DownloadToFileAsync(payload.Url, payload.Quality, destination,
-            p => downloadProgress.Set(job.Id, p), ct, payload.LiveFromStart);
+            p => downloadProgress.Set(job.Id, p), ct, payload.LiveFromStart, section: payload.Section);
         PipelineTimings.Record(job, "download", downloadTimer.Elapsed, destinationExisted ? "existing_destination" : null);
         if (!destinationExisted) await File.WriteAllTextAsync(Path.Combine(folder, "download-created-source"), source, ct);
         var validationTimer = PipelineTimings.Start();
@@ -670,5 +672,5 @@ internal enum JobQueueStage
 }
 
 // The default preserves compatibility with download-request.json files queued
-// before live-from-start support was introduced.
-public sealed record DownloadJobPayload(string Url, string Quality, string VideoId, bool LiveFromStart = false);
+// before live-from-start and interval support were introduced.
+public sealed record DownloadJobPayload(string Url, string Quality, string VideoId, bool LiveFromStart = false, DownloadSection? Section = null);

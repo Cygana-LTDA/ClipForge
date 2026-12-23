@@ -6,6 +6,9 @@ namespace ClipForge.Api.Services.Editing;
 internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IReadOnlyDictionary<Guid, EditDocument> Edits,
     SequenceFonts? Fonts = null, SequenceBrollInputs? VisualInputs = null, SequenceGraphicsInputs? GraphicsInputs = null)
 {
+    /// <summary>What is left of the original after it was released. Null reads the original.</summary>
+    internal IReadOnlyList<SourceRange>? Kept { get; init; }
+
     internal const int Width = 1080;
     internal const int Height = 1920;
     internal const int Fps = 30;
@@ -182,6 +185,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             if (inputs.TryGetValue(segment.Id, out var input)) return input;
             input = nextInput++;
             inputs.Add(segment.Id, input);
+            Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",

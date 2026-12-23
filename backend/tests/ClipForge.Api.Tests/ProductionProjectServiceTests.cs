@@ -182,14 +182,18 @@ public sealed class ProductionProjectServiceTests
         await using (var historical = new AppDbContext(TestStore.Options(source)))
         {
             await historical.Database.MigrateAsync("20261115220052_AddResourceAwarePipeline", ct);
-            historical.Projects.Add(new Project { Id = projectId, Name = "Historical", SourcePath = "source.mp4" });
+            // Today's model writes columns this schema did not have yet, so these rows are written as the application of then did.
+            await historical.Database.ExecuteSqlAsync($"""
+                INSERT INTO Projects (Id, Name, OriginalFileName, SourcePath, DurationSeconds, Width, Height, Fps, VideoCodec, HasAudio, FileSizeBytes,
+                    OriginalCreator, SourceReference, AuthorizationType, AuthorizationNotes, CreatedAt)
+                VALUES ({projectId}, 'Historical', '', 'source.mp4', 0.0, 0, 0, 0.0, '', 0, 0, '', '', '', '', {DateTimeOffset.UtcNow})
+                """, ct);
             historical.TranscriptRevisions.Add(new TranscriptRevision
             {
                 Id = revisionId, ProjectId = projectId, JsonPath = "old-transcript.json", IsCurrent = true,
                 ContentHash = "historical-content-hash",
             });
             await historical.SaveChangesAsync(ct);
-            // Today's model writes columns this schema did not have yet, so the row is written as the application of then did.
             await historical.Database.ExecuteSqlAsync($"""
                 INSERT INTO Clips (Id, ProjectId, SequenceNumber, Title, Description, CaptionStyle, CaptionStyleOptionsJson,
                     StartSeconds, EndSeconds, SubtitlesEnabled, Status, CreatedAt)

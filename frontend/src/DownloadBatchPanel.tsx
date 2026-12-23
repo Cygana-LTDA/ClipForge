@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BatchLink, BatchSummary, DownloadBatch, DownloadFormat } from './downloadBatchApi'
 import { audioDownloadHref, beginBatch, cancelDownloadJob, downloadAuthorizationTypes, listBatches, maxBatchLinks, readBatch, retryLink, videoQualities } from './downloadBatchApi'
+import LocalSourceForm from './LocalSourceForm'
 import { projectPath } from './navigation'
+import { formatTime } from './projectMedia'
+import { intervalProblem, readClock } from './sourceTime'
 import './DownloadBatchPanel.css'
 
-type DraftLink = BatchLink & { key: string }
+type DraftLink = BatchLink & { key: string; from: string; to: string }
+const draftProblem = (item: DraftLink) => item.format === 'video' ? intervalProblem(item.from, item.to) : ''
 
 const batchStatuses: Record<string, string> = {
   pending: 'Consultando o link',
@@ -91,13 +95,13 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
     }
     setDraft(previous => [...previous, ...urls.map(url => ({
       key: crypto.randomUUID(), url, format: 'video' as const, quality: 'best',
-      authorizationConfirmed: false, authorizationType: '',
+      authorizationConfirmed: false, authorizationType: '', from: '', to: '',
     }))])
     setPasted('')
     setError('')
   }
 
-  function changeLink(key: string, change: Partial<BatchLink>) {
+  function changeLink(key: string, change: Partial<DraftLink>) {
     submitted.current = null
     setDraft(previous => previous.map(item => item.key === key ? { ...item, ...change } : item))
   }
@@ -106,9 +110,11 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
     setSaving(true)
     setError('')
     try {
-      const items = draft.map(({ url, format, quality, authorizationConfirmed, authorizationType, authorizationNotes }) => ({
+      const items = draft.map(({ url, format, quality, authorizationConfirmed, authorizationType, authorizationNotes, from, to }) => ({
         url, format, quality: format === 'video' ? quality : undefined, authorizationConfirmed, authorizationType,
         authorizationNotes,
+        startSeconds: format === 'video' ? readClock(from) ?? undefined : undefined,
+        endSeconds: format === 'video' ? readClock(to) ?? undefined : undefined,
       }))
       submitted.current ??= { id: crypto.randomUUID(), items }
       const next = await beginBatch(submitted.current.id, submitted.current.items)
@@ -172,6 +178,10 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
               {videoQualities.map(quality => <option key={quality} value={quality}>{quality === 'best' ? 'Melhor disponível' : 'Até ' + quality}</option>)}
             </select>
           </label>}
+          {item.format === 'video' && <>
+            <label>Só um trecho, do<input value={item.from} placeholder="1:02:03" onChange={event => changeLink(item.key, { from: event.target.value })} /></label>
+            <label>até<input value={item.to} placeholder="1:12:00" onChange={event => changeLink(item.key, { to: event.target.value })} /></label>
+          </>}
           <label>Tipo de autorização
             <select value={item.authorizationType} onChange={event => changeLink(item.key, { authorizationType: event.target.value, authorizationConfirmed: false })}>
               <option value="">Selecione</option>
@@ -179,6 +189,7 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
             </select>
           </label>
         </div>
+        {draftProblem(item) && <p role="alert" className="download-batch-error">{draftProblem(item)}</p>}
         {item.authorizationType && <label>Referência da autorização (opcional)
           <input value={item.authorizationNotes ?? ''} maxLength={1000}
             onChange={event => changeLink(item.key, { authorizationNotes: event.target.value })} />
@@ -190,7 +201,7 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
         </label>
       </fieldset>)}
       {authorized < draft.length && <p>Links sem autorização serão recusados. Os demais seguem para a fila.</p>}
-      <button type="button" className="primary" disabled={authorized === 0 || saving} onClick={() => void startBatch()}>
+      <button type="button" className="primary" disabled={authorized === 0 || saving || draft.some(item => draftProblem(item))} onClick={() => void startBatch()}>
         {saving ? 'Enviando…' : 'Iniciar lote'}
       </button>
     </div>}
@@ -210,7 +221,8 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
       {visibleBatch && <ul className="download-batch-results">
         {visibleBatch.items.map(item => <li key={item.index}>
           <div>
-            <strong>Link {item.index + 1}{item.format ? ' · ' + (item.format === 'audio' ? 'MP3' : 'MP4') : ''}</strong>
+            <strong>Link {item.index + 1}{item.format ? ' · ' + (item.format === 'audio' ? 'MP3' : 'MP4') : ''}{item.startSeconds != null && item.endSeconds != null
+              ? ' · ' + formatTime(item.startSeconds) + ' a ' + formatTime(item.endSeconds) : ''}</strong>
             <span className="download-batch-url">{item.url}</span>
           </div>
           <span role="status">{item.job?.stage === 'postprocessing' && item.status === 'running' ? 'Preparando arquivo' : batchStatuses[item.status] ?? item.status}</span>
@@ -225,5 +237,6 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
         </li>)}
       </ul>}
     </section>}
+    <LocalSourceForm onVideoAvailable={onVideoAvailable} />
   </section>
 }

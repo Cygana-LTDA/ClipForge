@@ -158,6 +158,8 @@ public sealed class TranscriptRevisionService(
 
     private static async Task<string> FingerprintSourceAsync(Project project, CancellationToken ct)
     {
+        // The file may hold only kept pieces; a transcript always belongs to the original.
+        if (Sources.KeptSource.Of(project) is { } kept) return kept.Source.Sha256;
         if (File.Exists(project.SourcePath)) return await HashFileAsync(project.SourcePath, ct);
         var fallback = Encoding.UTF8.GetBytes($"{project.Id:N}|{project.FileSizeBytes}|{project.DurationSeconds:R}|{project.SourcePath}");
         return Convert.ToHexString(SHA256.HashData(fallback)).ToLowerInvariant();

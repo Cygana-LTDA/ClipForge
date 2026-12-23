@@ -55,11 +55,16 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         await using (var db = factory.CreateDbContext())
         {
             await db.GetService<IMigrator>().MigrateAsync("20261201124227_AddVerticalAdMusicJobs");
-            db.Projects.Add(new() { Id = projectId, Name = "Legado", OriginalFileName = "source.mp4", SourcePath = sourcePath, DurationSeconds = 1.2 });
+            // Projects, Clips and EditRevisions are written as SQL: today's model has columns (KeptSourceJson, AppearanceJson, Client)
+            // that this old schema does not.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO Projects (Id, Name, OriginalFileName, SourcePath, DurationSeconds, Width, Height, Fps, VideoCodec, HasAudio, FileSizeBytes,
+                    OriginalCreator, SourceReference, AuthorizationType, AuthorizationNotes, CreatedAt)
+                VALUES ({projectId}, 'Legado', 'source.mp4', {sourcePath}, 1.2, 0, 0, 0.0, '', 0, 0, '', '', '', '', {DateTimeOffset.UtcNow})
+                """);
             db.TranscriptRevisions.Add(new() { Id = transcriptId, ProjectId = projectId, IsCurrent = true, IsWordAnalysisCompatible = true,
                 SourceFingerprint = sourceHash, ContentHash = transcriptHash, JsonPath = transcriptPath, DurationSeconds = 1.2, WordCount = 3 });
             await db.SaveChangesAsync();
-            // Clips and EditRevisions are written as SQL: today's model has columns (AppearanceJson, Client) that this old schema does not.
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO Clips (Id, ProjectId, SequenceNumber, Title, Description, CaptionStyle, CaptionStyleOptionsJson,
                     StartSeconds, EndSeconds, SubtitlesEnabled, Status, CreatedAt)

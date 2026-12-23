@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -10,10 +11,13 @@ namespace ClipForge.Api.Services;
 public sealed record DownloadBatchRequest(Guid Id, DownloadBatchItemRequest?[]? Items);
 
 public sealed record DownloadBatchItemRequest(string? Url, string? Format, string? Quality, bool AuthorizationConfirmed,
-    string? AuthorizationType, string? AuthorizationNotes);
+    string? AuthorizationType, string? AuthorizationNotes,
+    // Left out when absent: the fingerprint of a batch saved before the intervals existed has to stay the same.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? StartSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? EndSeconds = null);
 
 public sealed record DownloadBatchItemDto(int Index, string Url, string Format, string? Quality, string Status,
-    string? Error, Guid? ProjectId, JobDto? Job, bool CanRetry);
+    string? Error, Guid? ProjectId, JobDto? Job, bool CanRetry, double? StartSeconds = null, double? EndSeconds = null);
 
 public sealed record DownloadBatchDto(Guid Id, DateTimeOffset CreatedAt, IReadOnlyList<DownloadBatchItemDto> Items);
 
@@ -33,7 +37,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
     private string Root => paths.SafeUnderRoot(Path.Combine(paths.Root, "download-batches"));
 
     private sealed record Item(string Url, string Format, string? Quality, string? AuthorizationType, string? AuthorizationNotes,
-        string Status, string? Error = null, Guid? JobId = null, Guid? ProjectId = null);
+        string Status, string? Error = null, Guid? JobId = null, Guid? ProjectId = null, double? StartSeconds = null, double? EndSeconds = null);
 
     private sealed record Batch(Guid Id, DateTimeOffset CreatedAt, string Fingerprint, Item[] Items);
 
@@ -158,7 +162,8 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
                 return item with { Status = Submitted, JobId = job.Id };
             }
 
-            var result = await imports.CreateAsync(item.Url, item.Quality!, item.AuthorizationType!, item.AuthorizationNotes, null, ct);
+            var result = await imports.CreateAsync(item.Url, item.Quality!, item.AuthorizationType!, item.AuthorizationNotes, null, ct,
+                item.StartSeconds, item.EndSeconds);
             return result.AlreadyImported
                 ? item with { Status = Existing, ProjectId = result.Job.ProjectId }
                 : item with { Status = Submitted, JobId = result.Job.Id, ProjectId = result.Job.ProjectId };
@@ -193,7 +198,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
             }
             return new DownloadBatchItemDto(index, item.Url, item.Format, item.Quality, status, error,
                 job?.ProjectId ?? item.ProjectId, job is null ? null : JobDto.From(job, progress.Get(job.Id)),
-                status is JobStatus.Failed or JobStatus.Cancelled);
+                status is JobStatus.Failed or JobStatus.Cancelled, item.StartSeconds, item.EndSeconds);
         }).ToArray());
     }
 
@@ -215,9 +220,14 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
             return Reject("Selecione vídeo ou áudio para este link.");
         if (format == DownloadFormats.Video && !DownloadQualities.All.Contains(input.Quality ?? ""))
             return Reject("Selecione uma qualidade de vídeo válida.");
+        if (format == DownloadFormats.Audio && (input.StartSeconds is not null || input.EndSeconds is not null))
+            return Reject("O intervalo só vale para vídeo. Para o áudio, baixe o arquivo inteiro.");
+        try { DownloadSection.From(input.StartSeconds, input.EndSeconds, 0); }
+        catch (ArgumentException error) { return Reject(error.Message); }
 
         return new(url, format, format == DownloadFormats.Video ? input.Quality : null,
-            input.AuthorizationType.Trim(), input.AuthorizationNotes?.Trim(), Pending);
+            input.AuthorizationType.Trim(), input.AuthorizationNotes?.Trim(), Pending,
+            StartSeconds: input.StartSeconds, EndSeconds: input.EndSeconds);
     }
 
     private string PathFor(Guid id) => Path.Combine(Root, id.ToString("N") + ".json");

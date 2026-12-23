@@ -12,6 +12,9 @@ export type BatchLink = {
   authorizationConfirmed: boolean
   authorizationType: string
   authorizationNotes?: string
+  /** Seconds of the video. Both or none: without them the whole video is downloaded. */
+  startSeconds?: number
+  endSeconds?: number
 }
 
 export type BatchSummary = {
@@ -38,6 +41,8 @@ export type DownloadBatch = {
     status: string
     error?: string
     projectId?: string
+    startSeconds?: number
+    endSeconds?: number
     job?: DownloadJob
     canRetry: boolean
   }[]

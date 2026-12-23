@@ -25,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<SequenceReviewWork> SequenceReviewWorks => Set<SequenceReviewWork>();
     public DbSet<SequenceAlertDecision> SequenceAlertDecisions => Set<SequenceAlertDecision>();
     public DbSet<SequenceAccountVariant> SequenceAccountVariants => Set<SequenceAccountVariant>();
+    public DbSet<SourceRetention> SourceRetentions => Set<SourceRetention>();
     public DbSet<PerformanceImportBatch> PerformanceImportBatches => Set<PerformanceImportBatch>();
     public DbSet<ClipPerformanceObservation> ClipPerformanceObservations => Set<ClipPerformanceObservation>();
     public DbSet<ProductionProject> ProductionProjects => Set<ProductionProject>();
@@ -71,6 +72,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .OnDelete(DeleteBehavior.Cascade);
         model.Entity<SequenceAccountVariant>().HasIndex(v => new { v.ProjectId, v.RequestId }).IsUnique();
         model.Entity<SequenceAccountVariant>().HasIndex(v => new { v.RevisionId, v.CreatedAtUtcTicks });
+        model.Entity<SourceRetention>().HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SourceRetention>().HasOne<Job>().WithMany().HasForeignKey(r => r.JobId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SourceRetention>().HasIndex(r => r.ProjectId);
+        model.Entity<SourceRetention>().HasIndex(r => r.JobId).IsUnique();
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);

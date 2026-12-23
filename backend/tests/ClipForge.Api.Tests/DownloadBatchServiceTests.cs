@@ -87,6 +87,30 @@ public sealed class DownloadBatchServiceTests
     }
 
     [Fact]
+    public async Task An_interval_is_its_own_source_and_asks_only_for_that_part()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var youtube = fixture.Imports();
+        Task<DownloadImportResult> Create(double? start, double? end) => youtube.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, null, default, start, end);
+        var part = await Create(4, 9.5);
+        Assert.Equal(part.Job.Id, (await Create(4, 9.5)).Job.Id);
+        Assert.NotEqual(part.Job.Id, (await Create(10, 15)).Job.Id);
+        Assert.NotEqual(part.Job.Id, (await Create(null, null)).Job.Id);
+        await Assert.ThrowsAsync<ArgumentException>(() => Create(4, null));
+        await Assert.ThrowsAsync<ArgumentException>(() => Create(4, 4.5));
+        await Assert.ThrowsAsync<ArgumentException>(() => Create(10, 21));
+        await using var db = fixture.Database();
+        var project = await db.Projects.SingleAsync(row => row.Id == part.Job.ProjectId);
+        Assert.Equal(("ABCDEFGHIJK@4-9.5s", YoutubeUrl + "#t=4,9.5"), (project.ExternalMediaId, project.SourceReference));
+
+        // The fake yt-dlp records the request and writes nothing, so the download fails after the arguments are known.
+        await Assert.ThrowsAnyAsync<Exception>(() => fixture.Youtube().DownloadToFileAsync(YoutubeUrl, "best", fixture.File("source.mp4"),
+            _ => { }, default, section: new(4, 9.5)));
+        var arguments = fixture.Runner.Commands.Last(command => command.Contains("--download-sections"));
+        Assert.Equal("*4-9.5", arguments[Array.IndexOf(arguments, "--download-sections") + 1]);
+    }
+
+    [Fact]
     public async Task Radar_reference_lists_direct_observed_links_and_keeps_original_and_projects_unchanged()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -175,11 +199,18 @@ public sealed class DownloadBatchServiceTests
 
         public DownloadBatchService Batches()
         {
-            var (paths, factory, progress, youtube, videos, queue) = Dependencies();
-            var imports = new DownloadImportCoordinator(youtube, videos, new DownloadCoordinator(), paths, factory, queue,
-                Options.Create(new StorageOptions { MinimumFreeSpaceBytes = 0 }));
-            return new(imports, paths, factory, progress, Logger);
+            var (paths, factory, progress, _, _, _) = Dependencies();
+            return new(Imports(), paths, factory, progress, Logger);
         }
+
+        public DownloadImportCoordinator Imports()
+        {
+            var (paths, factory, _, youtube, videos, queue) = Dependencies();
+            return new(youtube, videos, new DownloadCoordinator(), paths, factory, queue, Options.Create(new StorageOptions { MinimumFreeSpaceBytes = 0 }));
+        }
+
+        public YoutubeDownloadService Youtube() => Dependencies().Item4;
+        public string File(string name) => Path.Combine(root, name);
 
         private (AppPaths, BatchDbFactory, DownloadProgressStore, YoutubeDownloadService, DownloadedVideoStorage, JobQueue) Dependencies()
         {
@@ -211,12 +242,14 @@ public sealed class DownloadBatchServiceTests
     private sealed class StubRunner : IExternalProcessRunner
     {
         public List<string> Urls { get; } = [];
+        public List<string[]> Commands { get; } = [];
         public string? FailureUrl { get; set; }
 
         public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> args, CancellationToken ct,
             string? workingDirectory = null, TimeSpan? timeout = null)
         {
             var arguments = args.ToArray();
+            Commands.Add(arguments);
             if (!arguments.Contains("--dump-single-json")) return Task.FromResult(new ProcessResult(0, "runtime", ""));
             var url = arguments[^1];
             Urls.Add(url);
@@ -232,6 +265,9 @@ public sealed class DownloadBatchServiceTests
 
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> args, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null)
-            => throw new NotSupportedException("Os testes de lote não fazem downloads externos.");
+        {
+            Commands.Add(args.ToArray());
+            throw new NotSupportedException("Os testes de lote não fazem downloads externos.");
+        }
     }
 }

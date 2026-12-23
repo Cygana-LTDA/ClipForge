@@ -17,7 +17,7 @@ public sealed class ProjectDeletionService(
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking()
             .Where(item => item.Id == projectId)
-            .Select(item => new { item.Id, item.Name, item.SourcePath })
+            .Select(item => new { item.Id, item.Name, item.SourcePath, item.SourceIsExternal })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException("Projeto não encontrado.");
 
@@ -69,7 +69,9 @@ public sealed class ProjectDeletionService(
                 logger.LogWarning(exception, "Projeto {ProjectId} foi removido do banco, mas a pasta {Path} não pôde ser apagada.", projectId, path);
             }
         }
-        try { downloadedVideos.DeleteIfManaged(project.SourcePath); }
+        // A file of the user is only read, even inside the folder of downloads, and another project may be reading this one.
+        var keepSource = project.SourceIsExternal || await db.Projects.AnyAsync(item => item.SourcePath == project.SourcePath, CancellationToken.None);
+        try { if (!keepSource) downloadedVideos.DeleteIfManaged(project.SourcePath); }
         catch (Exception exception)
         {
             failedPaths.Add(project.SourcePath);

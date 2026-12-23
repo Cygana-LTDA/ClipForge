@@ -153,7 +153,10 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
         await using var source = File.OpenRead(project.SourcePath);
-        var actualHash = await HashAsync(source, ct);
+        var fileHash = await HashAsync(source, ct);
+        var kept = Sources.KeptSource.Of(project);
+        // After a release the file holds only pieces. The frames are the same, so what identifies a result is still the original.
+        var actualHash = kept is null ? fileHash : fileHash == kept.FileSha256 ? kept.Source.Sha256 : null;
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
         var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
@@ -166,8 +169,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             (document.Graphics?.Items ?? []).Concat(reference?.Document.Graphics?.Items ?? []).ToArray();
         await using var graphicsInputs = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, graphics, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference.Document, parsed, fonts, visualInputs, graphicsInputs);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges };
+        var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
         foreach (var entry in (document.Assembly?.Segments ?? []).Concat(reference?.Document.Assembly?.Segments ?? []))
@@ -262,7 +265,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
             }
             source.Position = 0;
-            if (await HashAsync(source, ct) != actualHash)
+            if (await HashAsync(source, ct) != fileHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visualInputs.RecheckAsync(ct);
             await graphicsInputs.RecheckAsync(ct);

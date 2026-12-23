@@ -13,6 +13,7 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
 
     public async Task<SequenceSource> ReadAsync(Project project, CancellationToken ct)
     {
+        if (Sources.KeptSource.Of(project) is { } kept) return await ReadKeptAsync(project, kept, ct);
         try
         {
             // Keep the same local file open for both hashing and probing, with write sharing disabled.
@@ -53,6 +54,19 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
         {
             throw new SequenceMediaException("Não foi possível ler os tempos do vídeo original. Confira o arquivo e o ffprobe.");
         }
+    }
+
+    // The original was released. Its identity is what the sequences were cut from, and the kept file stands for it only while
+    // its own bytes are the ones that were checked.
+    private static async Task<SequenceSource> ReadKeptAsync(Project project, Sources.KeptSource kept, CancellationToken ct)
+    {
+        try
+        {
+            await using var file = File.OpenRead(project.SourcePath);
+            if (Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct)) == kept.FileSha256) return kept.Source;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        throw new SequenceMediaException("O arquivo com os trechos guardados está ausente ou foi alterado.");
     }
 
     private static SequenceSourceStream ReadStream(JsonElement element, string kind)

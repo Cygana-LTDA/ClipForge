@@ -12,6 +12,7 @@ import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
 import SequenceReview from './SequenceReview'
 import SequenceReviewContext from './SequenceReviewContext'
+import SourcePiecesPanel from './SourcePiecesPanel'
 import { BrollCredits } from './SequenceBrollEditor'
 import './EditingSequence.css'
 
@@ -132,6 +133,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
         <p>Ainda não há versões da sequência.</p>
         <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onActivity={record} onSaved={save} />
       </>}
+      <SourcePiecesPanel projectId={projectId} />
       <EditorActivityStatus surface="sequence" projectId={projectId} />
     </>}
   </section>

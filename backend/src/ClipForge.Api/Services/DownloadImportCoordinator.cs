@@ -18,21 +18,27 @@ public sealed class DownloadImportCoordinator(
     IOptions<StorageOptions> storageOptions)
 {
     public async Task<DownloadImportResult> CreateAsync(string url, string quality, string authorizationType, string? authorizationNotes,
-        Guid? discoveryId, CancellationToken ct)
+        Guid? discoveryId, CancellationToken ct, double? startSeconds = null, double? endSeconds = null)
     {
         if (string.IsNullOrWhiteSpace(authorizationType)) throw new ArgumentException("Informe o tipo de autorização.");
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.");
         var metadata = await youtube.GetMetadataAsync(url, ct);
         if (metadata.LiveStatus == "is_upcoming")
             throw new InvalidOperationException("A live ainda não começou. Tente novamente quando ela estiver ao vivo.");
+        var section = DownloadSection.From(startSeconds, endSeconds, metadata.DurationSeconds);
+        // The seconds of a running broadcast move until it ends, so an interval would not name a fixed piece of it.
+        if (section is not null && metadata.LiveStatus is "is_live" or "post_live")
+            throw new InvalidOperationException("Só dá para baixar um intervalo depois que a live terminar e a gravação ficar pronta.");
         var liveFromStart = metadata.Provider == MediaProviders.Youtube && metadata.LiveStatus == "is_live";
         await coordinator.Gate.WaitAsync(ct);
         try
         {
             await using var db = await factory.CreateDbContextAsync(ct);
-            var canonicalUrl = string.IsNullOrWhiteSpace(metadata.WebpageUrl) ? url : metadata.WebpageUrl;
+            var pageUrl = string.IsNullOrWhiteSpace(metadata.WebpageUrl) ? url : metadata.WebpageUrl;
+            var canonicalUrl = section is null ? pageUrl : FormattableString.Invariant($"{pageUrl}#t={section.StartSeconds:0.###},{section.EndSeconds:0.###}");
+            var mediaId = section is null ? metadata.Id : $"{metadata.Id}@{section.Key}";
             var existing = await db.Projects.FirstOrDefaultAsync(p =>
-                (p.ExternalProvider == metadata.Provider && p.ExternalMediaId == metadata.Id) || p.SourceReference == canonicalUrl, ct);
+                (p.ExternalProvider == metadata.Provider && p.ExternalMediaId == mediaId) || p.SourceReference == canonicalUrl, ct);
             if (existing is not null)
             {
                 var active = await db.Jobs.FirstOrDefaultAsync(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download &&
@@ -56,7 +62,9 @@ public sealed class DownloadImportCoordinator(
             var id = Guid.NewGuid();
             var folder = paths.Project(id); Directory.CreateDirectory(folder);
             var storageKey = metadata.Provider == MediaProviders.Youtube ? metadata.Id : $"{metadata.Provider}-{metadata.Id}";
+            if (section is not null) storageKey += "-" + section.Key;
             var projectName = AppPaths.IsReservedProjectClipsName(metadata.Title) ? metadata.Title + " - Projeto" : metadata.Title;
+            if (section is not null) projectName += $" (trecho {section.Key})";
             var project = new Project
             {
                 Id = id,
@@ -67,19 +75,19 @@ public sealed class DownloadImportCoordinator(
                 OriginalCreator = metadata.Uploader ?? "",
                 SourceReference = canonicalUrl,
                 ExternalProvider = metadata.Provider,
-                ExternalMediaId = metadata.Id,
+                ExternalMediaId = mediaId,
                 AuthorizationType = authorizationType.Trim(),
                 AuthorizationNotes = authorizationNotes?.Trim() ?? ""
             };
             var job = Job.Create(JobKinds.Download, projectId: id);
             await File.WriteAllTextAsync(Path.Combine(folder, "download-request.json"),
-                JsonSerializer.Serialize(new DownloadJobPayload(canonicalUrl, quality, storageKey, liveFromStart)), ct);
+                JsonSerializer.Serialize(new DownloadJobPayload(pageUrl, quality, storageKey, liveFromStart, section)), ct);
             try
             {
                 db.Projects.Add(project); db.Jobs.Add(job);
-                if (discoveryId is { } mediaId)
+                if (discoveryId is { } discovered)
                 {
-                    var media = await db.DiscoveredMedia.FirstOrDefaultAsync(m => m.Id == mediaId, ct) ?? throw new InvalidOperationException("Descoberta não encontrada.");
+                    var media = await db.DiscoveredMedia.FirstOrDefaultAsync(m => m.Id == discovered, ct) ?? throw new InvalidOperationException("Descoberta não encontrada.");
                     media.EditorialState = DiscoveryStates.Approved; media.DecidedAt = DateTimeOffset.UtcNow; media.ProjectId = project.Id; media.LastJobId = job.Id;
                 }
                 await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);

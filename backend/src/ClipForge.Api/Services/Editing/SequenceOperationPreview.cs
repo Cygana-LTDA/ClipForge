@@ -67,12 +67,14 @@ public sealed partial class SequenceReviewService
     {
         var projectId = document.Source.ProjectId;
         await using var db = await factory.CreateDbContextAsync(ct);
-        var sourcePath = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.SourcePath)
-            .SingleAsync(ct);
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
+        var sourcePath = project.SourcePath;
+        var kept = Sources.KeptSource.Of(project);
         var editIds = document.Segments.Concat(reference?.Segments ?? []).Select(s => s.EditRevisionId).OfType<Guid>().Distinct().ToArray();
         var edits = await ReadRenderEditsAsync(db, projectId, editIds, ct);
         await using var source = File.OpenRead(sourcePath);
-        if (await HashAsync(source, ct) != document.Source.Sha256)
+        var fileHash = await HashAsync(source, ct);
+        if (fileHash != (kept?.FileSha256 ?? document.Source.Sha256) || kept is not null && kept.Source.Sha256 != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original diverge da revisão do lote.");
 
         var parsed = edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value));
@@ -80,8 +82,8 @@ public sealed partial class SequenceReviewService
         var fonts = new SequenceFonts();
         await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets,
             (document.Graphics?.Items ?? []).Concat(reference?.Graphics?.Items ?? []), ct);
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visual, graphics);
-        var referencePlan = reference is null ? null : new SequenceRenderPlan(reference, parsed, fonts, visual, graphics);
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visual, graphics) { Kept = kept?.Ranges };
+        var referencePlan = reference is null ? null : plan with { Document = reference };
         // The compiled proposal lives only in this request. The board uses the same
         // renderer as saved reviews, and only this request's temporary files are removed.
         var work = Directory.CreateTempSubdirectory("clipforge-operation-preview-").FullName;
@@ -89,7 +91,7 @@ public sealed partial class SequenceReviewService
         {
             var (name, _) = await renderer.RenderAsync(plan, referencePlan, spec, sourcePath, work, _ => Task.CompletedTask, ct);
             source.Position = 0;
-            if (await HashAsync(source, ct) != document.Source.Sha256)
+            if (await HashAsync(source, ct) != fileHash)
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visual.RecheckAsync(ct);
             await graphics.RecheckAsync(ct);

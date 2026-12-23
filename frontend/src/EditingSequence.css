@@ -73,6 +73,13 @@
 .word-box-preview canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #59616b; }
 .word-box-preview figcaption { font-size: 13px; margin-block-start: 4px; }
 /* The gesture belongs to the picture: without touch-action, a finger would scroll the page instead of dragging. */
+.source-pieces { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.source-pieces p, .source-pieces ul { margin: 8px 0; overflow-wrap: anywhere; }
+.source-pieces fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); align-items: end; gap: 10px; margin: 12px 0 0; border: 0; padding: 0; }
+.source-pieces fieldset p { grid-column: 1 / -1; }
+.source-release { border-top: 1px solid var(--line); margin-top: 12px; }
+.source-release .source-release-confirm { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.source-release-confirm input { width: auto; flex: none; }
 .source-stage { position: relative; overflow: hidden; width: 100%; min-height: 80px; border: 1px solid var(--line); background: #000; cursor: crosshair; touch-action: none; user-select: none; }
 .source-stage video, .source-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
 .sequence-reframe-pick { display: grid; gap: 6px; max-width: 640px; margin-block: 8px; }

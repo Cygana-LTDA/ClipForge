@@ -23,6 +23,8 @@ public sealed class WaveformService(
         await gate.WaitAsync(ct);
         try
         {
+            if (!File.Exists(output) && Sources.KeptSource.Of(project) is not null)
+                throw new InvalidOperationException("O original deste projeto foi liberado antes de a onda do áudio ser desenhada.");
             if (!File.Exists(output)) await media.GenerateWaveformAsync(project.SourcePath, output, ct);
             return output;
         }

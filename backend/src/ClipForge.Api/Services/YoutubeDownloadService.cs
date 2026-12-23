@@ -152,10 +152,10 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     }
 
     public async Task<string> DownloadToFileAsync(string url, string quality, string destinationPath, Action<DownloadProgress> onProgress, CancellationToken ct,
-        bool liveFromStart = false, string? stagingKey = null)
+        bool liveFromStart = false, string? stagingKey = null, DownloadSection? section = null)
     {
         var finalPath = Path.GetFullPath(destinationPath);
-        return await DownloadToFileCoreAsync(url, quality, finalPath, stagingKey ?? Path.GetFileNameWithoutExtension(finalPath), onProgress, ct, liveFromStart);
+        return await DownloadToFileCoreAsync(url, quality, finalPath, stagingKey ?? Path.GetFileNameWithoutExtension(finalPath), onProgress, ct, liveFromStart, section: section);
     }
 
     public Task<string> DownloadAudioToFileAsync(string url, string destinationPath, Guid jobId, Action<DownloadProgress> onProgress,
@@ -163,7 +163,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         DownloadToFileCoreAsync(url, DownloadQualities.Best, Path.GetFullPath(destinationPath), $"audio-{jobId:N}", onProgress, ct, liveFromStart, audioOnly: true);
 
     private async Task<string> DownloadToFileCoreAsync(string url, string quality, string finalPath, string stagingKey,
-        Action<DownloadProgress> onProgress, CancellationToken ct, bool liveFromStart, bool audioOnly = false)
+        Action<DownloadProgress> onProgress, CancellationToken ct, bool liveFromStart, bool audioOnly = false, DownloadSection? section = null)
     {
         var provider = ProviderFor(url) ?? throw new ArgumentException(SupportedUrlMessage, nameof(url));
         if (!DownloadQualities.All.Contains(quality)) throw new ArgumentException("Qualidade de download inválida.", nameof(quality));
@@ -204,6 +204,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         // keep the same temporal boundary: the oldest DVR segment still
         // exposed by the platform, rather than the retry's current live edge.
         var liveArgs = liveFromStart ? new[] { "--live-from-start" } : Array.Empty<string>();
+        // Without forced keyframes the platform's own bytes are kept, so the file may begin a few seconds before the request.
+        string[] sectionArgs = section is null ? [] : ["--download-sections", section.Argument];
         string[] BuildArguments(bool preferResilientYoutubeHls)
         {
             var downloaderArgs = isTwitch || preferResilientYoutubeHls
@@ -224,6 +226,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
             "--http-chunk-size", "10M",
             "--continue", "--no-overwrites", "--windows-filenames",
             .. liveArgs,
+            .. sectionArgs,
             .. downloaderArgs,
             .. formatArgs,
             "--output", target, .. runtimeArgs, .. ExtractorArgs(provider), ExtractorUrl(url, provider)
@@ -233,7 +236,8 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         try
         {
             DownloadProgress? lastProgress = null;
-            double? ffmpegDurationSeconds = null;
+            // FFmpeg announces the length of the whole recording even when it only downloads an interval of it.
+            var ffmpegDurationSeconds = section?.LengthSeconds;
             for (var attempt = 1; attempt <= maximumAttempts; attempt++)
             {
                 // Long YouTube replays can expose a large progressive MP4 whose CDN
@@ -247,7 +251,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 inactivity.CancelAfter(currentInactivityTimeout);
                 void HandleLine(string line)
                 {
-                    if (TryParseFfmpegDuration(line, out var duration)) ffmpegDurationSeconds = duration;
+                    if (section is null && TryParseFfmpegDuration(line, out var duration)) ffmpegDurationSeconds = duration;
                     if (!TryParseProgress(line, out var progress) &&
                         !(ffmpegDurationSeconds is > 0 && TryParseFfmpegProgress(line, ffmpegDurationSeconds.Value, out progress)))
                         return;
@@ -454,6 +458,27 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     private static double? Double(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) ? result : null;
 
     private sealed record ToolInvocation(string Executable, IReadOnlyList<string> Prefix);
+}
+
+/// <summary>The part of a recording to download, in seconds of the recording.</summary>
+public sealed record DownloadSection(double StartSeconds, double EndSeconds)
+{
+    public const double MinimumSeconds = 1;
+    [System.Text.Json.Serialization.JsonIgnore] public double LengthSeconds => EndSeconds - StartSeconds;
+    [System.Text.Json.Serialization.JsonIgnore] public string Argument => FormattableString.Invariant($"*{StartSeconds:0.###}-{EndSeconds:0.###}");
+    /// <summary>Goes in the media id and in the file name: two intervals of one recording are two sources.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string Key => FormattableString.Invariant($"{StartSeconds:0.###}-{EndSeconds:0.###}s");
+
+    /// <summary>Null when the request has no interval. <paramref name="duration"/> is zero when the platform does not say it.</summary>
+    public static DownloadSection? From(double? start, double? end, double duration)
+    {
+        if (start is null && end is null) return null;
+        if (start is not { } from || end is not { } to) throw new ArgumentException("Informe o início e o fim do intervalo, em segundos do vídeo.");
+        if (!double.IsFinite(from) || !double.IsFinite(to) || from < 0 || to - from < MinimumSeconds)
+            throw new ArgumentException("O intervalo precisa começar em zero ou depois e terminar pelo menos 1 segundo após o início.");
+        if (duration > 0 && to > duration + .5) throw new ArgumentException(FormattableString.Invariant($"O intervalo termina depois do vídeo, que tem {duration:0.#} segundos."));
+        return new(from, to);
+    }
 }
 
 public static class DownloadQualities

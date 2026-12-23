@@ -15,6 +15,7 @@ using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Api.Services.Motion;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Scheduling;
+using ClipForge.Api.Services.Sources;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http.Features;
@@ -57,6 +58,9 @@ builder.Services.AddSingleton<CandidateReviewService>();
 builder.Services.AddSingleton<EditorialQualityService>();
 builder.Services.AddSingleton<EditRevisionService>();
 builder.Services.AddSingleton<SequenceSourceReader>();
+builder.Services.AddSingleton<SourcePiecesWriter>();
+builder.Services.AddSingleton<SourcePiecesService>();
+builder.Services.AddSingleton<LocalSourceImporter>();
 builder.Services.AddSingleton<SequenceService>();
 builder.Services.AddSingleton<EditorActivityService>();
 builder.Services.AddSingleton<SequenceBrollAssets>();
@@ -135,6 +139,7 @@ app.MapNarrationEndpoints();
 app.MapVisualAssetEndpoints();
 app.MapTimelineEndpoints();
 app.MapEditingSequences();
+app.MapSources();
 app.MapEditorActivity();
 app.MapProductionPublication();
 app.MapVerticalAdEndpoints();
@@ -459,12 +464,15 @@ app.MapPost("/api/downloads", async (YoutubeDownloadRequest input, DownloadImpor
     {
         if (input.Format == DownloadFormats.Audio)
         {
+            if (input.StartSeconds is not null || input.EndSeconds is not null)
+                return Results.BadRequest(new { error = "O intervalo só vale para vídeo. Para o áudio, baixe o arquivo inteiro." });
             var audioJob = await imports.CreateAudioAsync(input.Url, input.AuthorizationType, input.AuthorizationNotes, ct);
             return audioJob.Status == JobStatus.Completed ? Results.Ok(JobDto.From(audioJob)) :
                 Results.Accepted($"/api/jobs/{audioJob.Id}", JobDto.From(audioJob));
         }
         if (input.Format != DownloadFormats.Video) return Results.BadRequest(new { error = "Formato de download inválido." });
-        var result = await imports.CreateAsync(input.Url, input.Quality ?? "", input.AuthorizationType, input.AuthorizationNotes, null, ct);
+        var result = await imports.CreateAsync(input.Url, input.Quality ?? "", input.AuthorizationType, input.AuthorizationNotes, null, ct,
+            input.StartSeconds, input.EndSeconds);
         return result.AlreadyImported
             ? Results.Conflict(new { error = "Este vídeo já foi importado.", projectId = result.Job.ProjectId })
             : Results.Accepted($"/api/jobs/{result.Job.Id}", JobDto.From(result.Job));

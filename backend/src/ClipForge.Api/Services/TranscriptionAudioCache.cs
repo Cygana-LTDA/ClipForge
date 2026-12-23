@@ -20,7 +20,8 @@ public sealed class TranscriptionAudioCache(MediaService media, AppPaths paths, 
     {
         if (!File.Exists(project.SourcePath)) throw new FileNotFoundException("Vídeo-fonte não encontrado.", project.SourcePath);
         var fingerprintTimer = PipelineTimings.Start();
-        var fingerprint = await Sha256Async(project.SourcePath, ct);
+        var kept = Sources.KeptSource.Of(project);
+        var fingerprint = kept?.Source.Sha256 ?? await Sha256Async(project.SourcePath, ct);
         var fingerprintDuration = fingerprintTimer.Elapsed;
         var root = Path.Combine(paths.Project(project.Id), "cache", "whisper-audio");
         Directory.CreateDirectory(root);
@@ -31,6 +32,8 @@ public sealed class TranscriptionAudioCache(MediaService media, AppPaths paths, 
         if (await IsValidAsync(audio, manifest, fingerprint, ct))
             return new(audio, fingerprint, true, fingerprintDuration, TimeSpan.Zero, validationTimer.Elapsed);
         validationTimer.Stop();
+        if (kept is not null)
+            throw new InvalidOperationException("O original deste projeto foi liberado e só os trechos ficaram, então não há áudio inteiro para transcrever. A transcrição que já existe continua valendo.");
 
         TryDelete(audio);
         TryDelete(manifest);

@@ -24,6 +24,10 @@ public sealed class Project
     public string AuthorizationNotes { get; set; } = "";
     public string? TranscriptJsonPath { get; set; }
     public string? TranscriptSrtPath { get; set; }
+    /// <summary>The source is a file of the user, read where it is. ClipForge never writes, moves or deletes it.</summary>
+    public bool SourceIsExternal { get; set; }
+    /// <summary>Set when the original was released: <see cref="SourcePath"/> now holds only the kept pieces.</summary>
+    public string? KeptSourceJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<Clip> Clips { get; set; } = [];
     public List<TranscriptRevision> TranscriptRevisions { get; set; } = [];
@@ -372,6 +376,19 @@ public sealed class ClipPerformanceObservation
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>One request to keep pieces of an original. <see cref="ManifestJson"/> appears when they are written and checked.</summary>
+public sealed class SourceRetention
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid JobId { get; set; }
+    public string RequestJson { get; set; } = "";
+    public string? ManifestJson { get; set; }
+    public string SourcePath { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ReleasedAt { get; set; }
+}
+
 public sealed class Job
 {
     public Guid Id { get; set; }
@@ -412,6 +429,8 @@ public static class JobKinds
     // Animation engine render (draft or delivery MP4); takes every HeavyWorkGate slot (docs/index.html#animacao-backend).
     public const string AnimationRender = "animation_render";
     public const string SequenceReview = "sequence_review";
+    // Copies the used stretches of a long original into a smaller file (docs/index.html#fonte-trechos).
+    public const string SourcePieces = "source_pieces";
     // Kept only to recognize and terminate persisted jobs created before local selection was removed.
     public const string Analyze = "analyze";
 
@@ -456,7 +475,7 @@ public static class DownloadFormats
 }
 
 public sealed record YoutubeDownloadRequest(string Url, string? Quality, bool AuthorizationConfirmed, string AuthorizationType, string? AuthorizationNotes,
-    string Format = DownloadFormats.Video);
+    string Format = DownloadFormats.Video, double? StartSeconds = null, double? EndSeconds = null);
 public sealed record ChannelPreviewRequest(string Url, bool IncludeShorts = false, int Limit = 30);
 public sealed record CreateMonitoredChannelRequest(string Url, string? CreatorName, bool IncludeShorts = false, int PollIntervalMinutes = 45, int MinimumDurationSeconds = 0);
 public sealed record UpdateMonitoredChannelRequest(bool IsActive, bool IncludeShorts, int PollIntervalMinutes, int MinimumDurationSeconds);
