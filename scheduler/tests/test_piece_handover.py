@@ -23,7 +23,8 @@ import scheduler
 SCRIPTS = Path(scheduler.__file__).resolve().parent
 
 # The long job: `n` pieces of kind blender-cycles (GPU) through BuildTurns; piece i holds its turn
-# until the gate file g<i> exists. Prints the hand-overs as JSON at the end.
+# until the gate file g<i> exists. Prints the hand-overs as JSON at the end. The log uses perf_counter,
+# one clock for every process of the machine: time.time() repeats a value for up to 16 ms on Windows.
 LONG = r"""
 import json, sys, time
 from pathlib import Path
@@ -31,7 +32,7 @@ sys.path.insert(0, sys.argv[1])
 import render_lock
 log, gates, n = sys.argv[2], Path(sys.argv[3]), int(sys.argv[4])
 def ev(s):
-    open(log, "a").write(f"{s} {time.time()}\n")
+    open(log, "a").write(f"{s} {time.perf_counter()}\n")
 with render_lock.BuildTurns("render longo", "long", poll=0.05, render_turns=n, kind="blender-cycles") as turns:
     for i in range(n):
         turns.begin(f"pedaco {i}", True)
@@ -51,9 +52,9 @@ import scheduler
 log, tag, kind, prio, est = sys.argv[2:7]
 with scheduler.machine_turn(kind, tag, priority=prio, poll=0.05, label="t",
                             estimate_s=None if est == "none" else float(est)):
-    open(log, "a").write(f"{tag} start {time.time()}\n")
+    open(log, "a").write(f"{tag} start {time.perf_counter()}\n")
     time.sleep(0.1)
-    open(log, "a").write(f"{tag} end {time.time()}\n")
+    open(log, "a").write(f"{tag} end {time.perf_counter()}\n")
 """
 
 
@@ -191,6 +192,18 @@ def test_seat_and_turns_write_the_measured_remaining_time_beside_the_ticket():
     starts = [r for r in _history() if r["event"] == "start"]
     assert [r["pieces"]["done"] for r in starts] == [0, 1, 2]
     assert all(r["passed"] is False and r["priority"] == "long" for r in starts)
+
+
+def test_a_piece_as_short_as_a_clock_step_is_not_another_job():
+    """23/12/2026: a piece that started and ended in one step of the Windows clock carried the time of
+    its own boundary, and the job counted itself as somebody who had passed it."""
+    with render_lock.BuildTurns("cena", poll=0.01, render_turns=2, kind="blender-cycles") as turns:
+        turns.begin("take R1", render=True)
+        turns.end()
+        turns._boundary_ns = next(r["t"] for r in _history() if r["event"] == "start")
+        turns.begin("take R2", render=True)
+        turns.end()
+    assert turns.handovers == [{"after": 1, "ceded": False}]
 
 
 def test_weights_must_match_the_render_turns():

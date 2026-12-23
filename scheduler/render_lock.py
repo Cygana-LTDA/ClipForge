@@ -144,6 +144,7 @@ class BuildTurns:
         self._seat = None                     # scheduler.Seat between two render stages
         self._taken = 0
         self._boundary_ns = 0                 # time.time_ns() when the last piece's turn ended
+        self._tickets: set[str | None] = set()   # the turns this job already had
         self._current: dict | None = None
         self._started = 0.0
 
@@ -178,11 +179,15 @@ class BuildTurns:
             self._cm, self._turn = cm, turn
             if boundary:
                 # gave way at this boundary: the turn did not start at its first look, or another job's
-                # start is in the history since the boundary (it ran while the seat was being released)
-                passed = bool(getattr(turn, "passed", False)) or bool(
-                    scheduler.started_since(self._boundary_ns, getattr(turn, "ticket", None)))
+                # start is in the history since the boundary (it ran while the seat was being released).
+                # The clock of Windows moves in steps of up to 16 ms: a piece shorter than one step starts
+                # and ends at the same instant as its boundary, so this job's own turns never count.
+                ticket = getattr(turn, "ticket", None)
+                passed = bool(getattr(turn, "passed", False)) or any(
+                    r.get("ticket") not in self._tickets for r in scheduler.started_since(self._boundary_ns, ticket))
                 self.cessions = self.cessions + 1 if passed else 0
                 self.handovers.append({"after": self._taken, "ceded": passed})
+            self._tickets.add(getattr(turn, "ticket", None))
             self._taken += 1
             if self.seniority_ns is None:
                 self.seniority_ns = turn.seniority_ns
