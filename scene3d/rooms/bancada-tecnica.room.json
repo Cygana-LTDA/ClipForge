@@ -2,6 +2,7 @@
  "schema": "clipforge.scene3d-room",
  "version": 1,
  "id": "bancada-tecnica",
+ "title": "Bancada técnica",
  "brand": "shiva-labs",
  "note": "Bancada de conserto da Shiva Labs: gabinete aberto, lupa com anel de luz, manta em uso e painel de ferramentas na parede. A pessoa fica à esquerda e a bancada aparece à direita dela.",
  "about": {

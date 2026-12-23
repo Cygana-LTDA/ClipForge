@@ -869,6 +869,33 @@
         "pillText": "Ligue o som",
         "xFormat": "number"
       }
+    },
+    {
+      "id": "3b8d1c52-7a4e-4f0b-9c63-5e2f8a1d7046",
+      "name": "Partículas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 120
+      },
+      "layers": [
+        {
+          "id": "9f2c6a18-4d3b-4e75-8a90-1b7c5d3e6f24",
+          "element": {
+            "id": "texture.particles",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {
+            "count": 60,
+            "size": 40,
+            "opacity": 1,
+            "radius": 200,
+            "reach": 420
+          }
+        }
+      ]
     }
   ]
 }

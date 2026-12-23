@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `library inspect` mostra também o lado do modelo.
+- Sala-base com `title` (opcional): o nome com acento que a biblioteca mostra. Não muda documento nem hash.
+
 ## 1.20.0 (2026-12-23)
 
 - `cast[].recordedWidth` (opcional): o `person fit` grava a largura da gravação original, e o aviso `person.enlarged`

@@ -15,7 +15,7 @@ estimate  calcula, pelos arquivos locais, o `budget` (equivalentes 2k e triângu
           --ruler dá a escala por uma medida real conhecida: altura=1.10 (ou largura, profundidade)
           compara com a caixa do modelo; porta=82.5:2.10 diz a medida no modelo e a real. Use duas
           réguas: acima de 15% de diferença entre elas, ou delas para o catálogo, o comando avisa.
-inspect   renderiza frente, fundo e vista de cima de cada modelo (Blender, pela fila) e lista as
+inspect   renderiza frente, fundo, lado e vista de cima de cada modelo (Blender, pela fila) e lista as
           alturas das superfícies horizontais e os nós raiz com o tamanho de cada peça. De um
           material, faz a amostra: a parede com uma pessoa de 1,75 m, 50 cm de perto e o chão.
           --pixels acima de 640 grava também cada vista em tamanho cheio, para ver marca e texto.

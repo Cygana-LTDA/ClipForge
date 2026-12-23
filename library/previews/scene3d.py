@@ -41,8 +41,10 @@ def _view(asset) -> str:
     """Which picture of `inspect` shows the asset: paper and pens lying down are a line when seen from the front."""
     if asset.kind != "model":
         return "perto"
-    flat = asset.size and asset.size[2] < 0.35 * min(asset.size[:2]) and asset.size[2] < 0.1
-    return "cima" if flat else "frente"
+    width, depth, height = asset.size or (1.0, 1.0, 1.0)
+    if height < 0.35 * min(width, depth) and height < 0.1:
+        return "cima"
+    return "lado" if depth >= 1.5 * width else "frente"      # a long one seen from its narrow end says nothing
 
 
 def wants(root: Path) -> dict[str, Want]:
@@ -53,8 +55,8 @@ def wants(root: Path) -> dict[str, Want]:
     for asset in library.assets.values():
         lack = _missing(asset)
         facts = [asset.kind, [f.sha256 for f in asset.files], getattr(asset, "size", None), getattr(asset, "tile", None), getattr(asset, "scale", None)]
-        if _view(asset) == "cima":
-            facts.append("cima")
+        if _view(asset) in ("cima", "lado"):
+            facts.append(_view(asset))
         out[f"{MODULE}/{KIND[asset.kind]}/{asset.id}"] = Want(why=lack) if lack else Want(_digest(facts))
     for name, spec in R.PROCEDURAL_PROPS.items():
         out[f"{MODULE}/object/{name}"] = Want(_digest([R.BUILDER_VERSION, spec, _prop_room(name)]))

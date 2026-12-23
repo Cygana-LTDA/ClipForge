@@ -125,6 +125,15 @@ def test_the_command_ends_in_one_only_when_a_picture_failed(tmp_path, monkeypatc
     assert cli.main(["previews"]) == 0 and "sem imagem: a/object/dois: não há arquivo" in capsys.readouterr().out
 
 
+def test_a_long_model_is_seen_from_its_long_side_and_what_lies_down_from_above():
+    from types import SimpleNamespace as Asset
+
+    from library.previews.scene3d import _view
+    seen = {size: _view(Asset(kind="model", size=size)) for size in ((0.4, 1.1, 1.6), (0.5, 0.65, 0.9), (1.8, 0.7, 0.9), (0.2, 0.3, 0.01), None)}
+    assert list(seen.values()) == ["lado", "frente", "frente", "cima", "frente"]
+    assert _view(Asset(kind="material", size=None)) == "perto"
+
+
 def test_every_drawer_knows_every_item_of_its_module_and_voices_and_tracks_have_none():
     """On the real repository, without drawing: an item no drawer answers for would stay without picture and without reason."""
     exporters = {e.MODULE: e for e in EXPORTERS}

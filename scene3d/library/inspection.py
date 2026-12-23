@@ -1,8 +1,8 @@
 """`python -m scene3d.library inspect ASSET...`: what a model or a material looks like, and how high a
 model's surfaces are, before it enters a room (docs/index.html#cenario-3d-catalogo).
 
-One short Blender session (`blender-preview` in the machine queue) renders the front, the back and the
-top of every model asked and measures the area of its horizontal faces by height
+One short Blender session (`blender-preview` in the machine queue) renders the front, the back, the side
+and the top of every model asked and measures the area of its horizontal faces by height
 (scene3d/builder/inspect_main.py). Here the heights are grouped into surfaces, the root nodes of the
 glTF are listed with their size and triangles (what a per-piece entry may name in `nodes`), and one
 board per model is written: `<out>/inspecao-<id>.png` and `<out>/inspecao.json`. A material gets a wall
@@ -27,7 +27,8 @@ from .fetch import check_file
 from .gltfinfo import GltfError, catalog_size, gltf_info, root_nodes
 
 PIXELS = 640
-VIEW_LABELS = {"frente": "frente (+z, o lado da câmera)", "fundo": "fundo", "cima": "de cima (a frente embaixo)"}
+VIEW_LABELS = {"frente": "frente (+z, o lado da câmera)", "fundo": "fundo", "lado": "de lado (+x)",
+               "cima": "de cima (a frente embaixo)"}
 # A surface worth naming covers at least this share of the model's footprint.
 MIN_SHARE = 0.03
 MERGE_M = 0.012             # heights closer than this are one surface (a bevelled or slightly bent top)
@@ -164,7 +165,7 @@ def inspect(library: Library, ids: list[str], out: Path, *, root: Path | None = 
                 img = media.read_image(work / f"{aid}-{name}.png")
                 tiles.append((draw.resize(img, draw.TILE_W, draw.TILE_W), label))
             board = draw.board([(_square(t), [label, f"{w:.2f} x {d:.2f} x {h:.2f} m (L x P x A)", heights if k == 0 else ""])
-                                for k, (t, label) in enumerate(tiles)], work / "board.png", f"{aid}", cols=3)
+                                for k, (t, label) in enumerate(tiles)], work / "board.png", f"{aid}", cols=4)
             final = out / f"inspecao-{aid}.png"
             os.replace(shutil.copyfile(board, work / "final.png"), final)
             entry = {"asset": aid, "board": str(final), "size": [w, d, h], "surfaces": found,

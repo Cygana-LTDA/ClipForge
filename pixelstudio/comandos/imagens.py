@@ -11,6 +11,7 @@ from comandos import acervo as C
 VERSAO=1      # some um quando este comando passar a desenhar de outro jeito: todas as imagens são refeitas
 CELAS=dict(personagem=(100,150),lugar=(180,320),objeto=(170,170),acao=(110,150),efeito=(180,280)); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
 SEM='a ficha diz que este item não tem figura própria'
+COMPARA=dict(raio_ceu=1,tremor=1)      # efeitos que um quadro só não mostra, e a versão de como são mostrados: some um ao mudar
 SO_TEXTO=('resumo','nome','canal','arquivo','exemplo')      # o que se lê na ficha e não muda o desenho
 _L={}
 def _le(p):
@@ -31,6 +32,7 @@ def _usados(a,V):
     return V
 def carimbo(d):
     h=hashlib.sha256(repr((VERSAO,CELAS[d['tipo']],sorted((k,v) for k,v in d.items() if k not in SO_TEXTO),C.exemplo(d))).encode())
+    if d['tipo']=='efeito' and d['id'] in COMPARA: h.update(f"compara {COMPARA[d['id']]}".encode())
     for p in [*_usados(d['arquivo'],[]),*_comum(d)]: h.update(p.encode()+hashlib.sha256(_le(p).encode()).digest())
     return h.hexdigest()[:24]
 def nome(d): return f"{d['tipo']}/{d['id']}"
@@ -46,10 +48,19 @@ def _de_perto(d,I):
     H,L=m.shape; l=np.where(m.any(1))[0]; c=np.where(m.any(0))[0]; w=max(96,c[-1]-c[0]+40,(l[-1]-l[0]+40)*2//3); h=max(96,l[-1]-l[0]+40,w*2//3)
     if w*h>.4*H*L: return I
     y=int(np.clip((l[0]+l[-1])//2-h//2,0,H-h)); x=int(np.clip((c[0]+c[-1])//2-w//2,0,L-w)); return I[y:y+h,x:x+w]
+def _compara(d):
+    """O relâmpago ao lado da mesma cena sem ele; o tremor como a soma de três posições da tela, mais afastadas que no vídeo."""
+    k=(d['tipo'],d['id']); e=C.exemplo(d)
+    def com(**kw):
+        C._E[k]={**e,'kw':{**e.get('kw',{}),**kw}}
+        try: return C.desenho(d,*CELAS['efeito'])
+        finally: C._E[k]=e
+    if d['id']=='tremor': return com(px=0)*.5+com(px=8)*.25+com(px=-8)*.25
+    I=com(); m=I.shape[1]//2; I[:,:m]=com(v=0.)[:,:m]; I[:,m-1:m+1]=1.; return I
 def _uma(d,pasta):
     from io_ import write
     I=None if C.exemplo(d).get('sem_imagem') else C.desenho(d,*CELAS[d['tipo']])
-    if I is not None and d['tipo']=='efeito': I=_de_perto(d,I)
+    if I is not None and d['tipo']=='efeito': I=_compara(d) if d['id'] in COMPARA else _de_perto(d,I)
     if I is None: return dict(why=SEM)
     s=os.path.join(pasta,nome(d).replace('/','-')+'.png'); write(s,I,3 if max(I.shape)<200 else ZOOM.get(d['tipo'],3)); return dict(file=s)
 def main(argv=None):

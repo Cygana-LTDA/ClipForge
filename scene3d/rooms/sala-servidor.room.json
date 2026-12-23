@@ -2,6 +2,7 @@
  "schema": "clipforge.scene3d-room",
  "version": 1,
  "id": "sala-servidor",
+ "title": "Sala do servidor",
  "note": "A sala do rack do piloto (scene3d/pilots/pixel-escritorio), calibrada na RX 9060 XT. O rack aberto é o herói do quadro, à direita e atrás da pessoa, com o trecho vazio sob os cabos onde cai a faixa da legenda; os equipamentos são desenhados por código. Concreto pintado, reboco e forro da ambientCG, duto, relógio, engradado e saco de lixo vieram com o catálogo de 18/12/2026 (N6 do piloto de 19/12). O extintor ficou de fora: a marca dele ficaria legível (prop.brand_legible).",
  "about": {
   "scenes": ["rede ou servidor fora do ar", "atendimento de TI para empresas", "mostrar um rack antes ou depois de organizar", "queda de energia ou nobreak"],

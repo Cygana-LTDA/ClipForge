@@ -205,6 +205,10 @@ def test_the_real_catalogues_are_whole(real):
     assert credited and all("com crédito a" in c["license"] for c in credited)
 
 
+def test_a_room_is_called_by_its_title(real):
+    assert {c["title"] for c in real["scene3d"].items if c["kind"] == "place"} >= {"Bancada técnica", "Escritório pequeno"}
+
+
 def test_the_colour_map_is_the_image_of_a_material_only_when_it_is_installed(tmp_path, monkeypatch):
     monkeypatch.setenv("CLIPFORGE_SCENE3D_ASSETS", str(tmp_path))
     maps = [p for p in scene3d.inputs(ROOT) if p.is_relative_to(tmp_path)]

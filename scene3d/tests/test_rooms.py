@@ -198,6 +198,14 @@ def test_the_content_hash_does_not_depend_on_the_line_ends(tmp_path):
     assert rooms.load("bancada-exemplo", tmp_path).sha256 == rooms.load("bancada-exemplo", FIX / "rooms").sha256
 
 
+def test_a_title_is_checked_and_changes_neither_the_hash_nor_the_scene(example):
+    named = {**example, "title": "Bancada técnica"}
+    assert not _errors(rooms.validate(named)) and rooms.content_sha256(named) == rooms.content_sha256({k: v for k, v in example.items() if k != "title"})
+    assert rooms.resolve(rooms.RoomBase(named, "")) == rooms.resolve(rooms.RoomBase(example, ""))
+    for bad in ("", "  ", "x" * 61, 3, None):
+        assert ("type.invalid", "/title") in _errors(rooms.validate({**example, "title": bad}))
+
+
 def test_the_rooms_command_lists_what_can_be_chosen(ws, capsys):
     assert cli.main(["rooms"]) == 0
     out = capsys.readouterr().out

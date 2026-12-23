@@ -502,6 +502,7 @@ def test_inspect_command(tmp_path, monkeypatch):
     assert not (out / ".partial").exists()
     entry = report["assets"][0]
     assert entry["surfaces"][0]["height"] == 1.06 and len(entry["pieces"]) == 5
+    assert fake.job["assets"][0]["views"] == ["frente", "fundo", "lado", "cima"]
     assert all(len(f["sha256"]) == 64 for f in fake.job["assets"][0]["files"])
     entry = inspect(lib, ["carpet016"], out, root=root, use_queue=False, blender=fake, log=lambda m: None)["assets"][0]
     assert entry["tile"] == lib.get("carpet016").tile and (out / "inspecao-carpet016.png").is_file()

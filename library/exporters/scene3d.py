@@ -74,7 +74,7 @@ def export(root: Path) -> Export:
     for path in _rooms(root):
         room = json.loads(path.read_text(encoding="utf-8"))
         brand = room.get("brand", "")                       # a room without one serves any brand (#cenario-3d-salas-base)
-        out.items.append(item(MODULE, "place", room["id"], room["id"].replace("-", " "), summary=room.get("note", ""),
+        out.items.append(item(MODULE, "place", room["id"], room.get("title") or room["id"].replace("-", " "), summary=room.get("note", ""),
                               tags=tags("sala", brand), style=STYLE, owner=channel(brand) if brand else FREE, license=ROOM_LICENSE,
                               source=written(path, root)))
     return out

@@ -40,6 +40,14 @@ def test_imagens_para_a_biblioteca(tmp_path,capsys,monkeypatch):
     assert os.path.getsize(a['file'])>100 and b=={'item':'objeto/mesa','why':imagens.SEM}
     for ruim in (['--pasta',os.path.join(P,'x')],['--pasta',str(tmp_path),'--item','objeto/nada']):
         with pytest.raises(SystemExit): imagens.main(ruim)
+def test_imagem_de_efeito_que_so_aparece_comparado(monkeypatch):
+    """O relâmpago sai ao lado da cena sem ele, e o tremor em mais de uma posição; o exemplo do acervo não muda."""
+    from comandos import imagens
+    d={x['id']:x for x in acervo.itens() if x['tipo']=='efeito'}; antes={k:dict(acervo.exemplo(d[k])) for k in imagens.COMPARA}
+    I=imagens._compara(d['raio_ceu']); m=I.shape[1]//2; assert I[:40,m+4:].mean()-I[:40,:m-4].mean()>.25
+    T=imagens._compara(d['tremor']); assert len(np.unique(T.reshape(-1,3),axis=0))>len(np.unique(acervo.desenho(d['tremor'],*imagens.CELAS['efeito']).reshape(-1,3),axis=0))
+    assert {k:acervo.exemplo(d[k]) for k in antes}==antes
+    c=imagens.carimbo(d['tremor']); fora=imagens.carimbo(d['chuva']); monkeypatch.setitem(imagens.COMPARA,'tremor',99); assert imagens.carimbo(d['tremor'])!=c and imagens.carimbo(d['chuva'])==fora
 def test_arquivo_novo_entra_sem_editar_outro(tmp_path):
     """Uma pessoa, um objeto na mão, uma ação e um móvel, cada um num arquivo novo."""
     import shutil; c=tmp_path/'pixelstudio'; shutil.copytree(P,c,ignore=shutil.ignore_patterns('tests','__pycache__'))

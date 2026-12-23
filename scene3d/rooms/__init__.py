@@ -36,13 +36,14 @@ SCHEMA, VERSION = "clipforge.scene3d-room", 1
 ROOMS_DIR = Path(__file__).resolve().parent
 SUFFIX = ".room.json"
 
-_TOP = {"schema", "version", "id", "brand", "note", "about", "kit", "seed", "size", "surfaces", "props", "lights", "mark", "places",
-        "variants"}
+_TOP = {"schema", "version", "id", "title", "brand", "note", "about", "kit", "seed", "size", "surfaces", "props", "lights", "mark",
+        "places", "variants"}
 _REQUIRED = {"schema", "version", "id", "kit", "size", "surfaces", "mark"}
 # The labels of the table of kits (`scene3d.author kits`): short sentences for whoever reads the script and
 # picks the room. They never reach the document.
 _ABOUT = {"scenes": "cenas", "fits": "cabe", "background": "ao fundo"}
 _ABOUT_MAX = 160
+_TITLE_MAX = 60
 _PLACE = {"at", "rotation", "scale", "parent", "slot", "position"}
 # What a variant works on: the room itself. The kit is what the base IS, and take, cast and events
 # belong to the piece.
@@ -69,6 +70,8 @@ class RoomBase:
 
 
 def content_sha256(data: dict) -> str:
+    """Without the title: it draws nothing, and naming a room must not make the scenes that came from it look old."""
+    data = {k: v for k, v in data.items() if k != "title"}
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -265,6 +268,9 @@ def validate(data, library=None) -> list[Issue]:
         iss.error("ref.brand_unknown", "/brand", f"{data['brand']!r} não é um de: {', '.join(R.BRANDS)}")
     if "note" in data and not isinstance(data["note"], str):
         iss.error("type.invalid", "/note", "precisa ser texto")
+    title = data.get("title", "-")
+    if not (isinstance(title, str) and title.strip() and len(title) <= _TITLE_MAX):
+        iss.error("type.invalid", "/title", f"precisa ser texto de 1 a {_TITLE_MAX} letras")
     for k in ("places", "variants", "about"):
         if k in data and not isinstance(data[k], dict):
             iss.error("type.invalid", pointer(k), "precisa ser objeto")
