@@ -176,7 +176,11 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 75. **Personagem principal da Lotus no motor.** O commit 48dc433 trocou o jaleco claro e os óculos pela polo escura, sem versão
     nova. Vale o novo? Se sim, regravar os quadros dourados; se não, o antigo volta e o novo entra em versão própria. Até a
     resposta, `animation-golden` falha em `team` e `meeting-table-team`.
-76. **Cenas da Lotus e da Cygana em formato de anúncio.** Ver os quadros parados antes de mudar a cena. (MOT S43)
+76. **Cenas da Lotus e da Cygana em formato de anúncio.** Quadros prontos em `artifacts/melhorias-ondas/motor-2/`, no arquivo
+    `s43-anuncio-lotus-cygana-proposta.jpg`. Pode ser assim? (MOT S43)
+82. **Andar do personagem.** Ver `s46-andar-celular.mp4`, na mesma pasta: o passo está bom? Vale nas cinco salas. (MOT S46)
+83. **Voz padrão do programa em português.** Hoje é a clonada do usuário, quando ninguém escolhe. Passar para nenhuma, com a pessoa
+    escolhendo sempre? Indicação: sim. (VOZ S13)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
     `artifacts/melhorias-2026-12/marcas/ambientes/`), com o personagem dentro. São imagens paradas. A Cygana não tem sala
     nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
@@ -256,8 +260,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 ### Ver e comparar o resultado
 
 18. Não há folha de poses pronta para um personagem do motor. (MOT S27)
-20. Nem toda superfície de marca tem quadro dourado: o defeito no contorno da legenda só apareceu na Lotus. Uma peça curta
-    por superfície resolveria. (MOT S47)
 48. A base das salas em pixel art apaga linhas de 1 pixel sem avisar e mancha superfícies grandes e claras; cada
     agente contornou do seu jeito. (MOT S53)
 47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
@@ -287,18 +289,11 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 25. Quando o caminho de saída é relativo, o vídeo do anúncio vai para a raiz do projeto, e não para a pasta da peça.
     (PRO S16)
 26. O exemplo de Lottie não abre direto num projeto. (MOT S26)
-28. Animação que continua depois da entrada muda pixels conforme a ordem dos quadros. Falta uma regra que avise. (MOT S17)
 29. As cores e regras da marca estão em quatro lugares e já ficaram diferentes uma vez. (MOT S19)
 30. Testar uma voz pelo caminho oficial exige uma produção inteira aprovada e reiniciar o app. (VOZ S1 e S2)
 
 ### Cenas com personagem
 
-32. O teste da legenda confere a mão e o corpo só nos personagens principais; nos clientes, ainda só a mão. O lint já
-    avisa de rosto e de objeto marcado, mas não de mão levantada. (MOT S49 e S4)
-33. A legenda não aceita um bloco mais curto: pedir duas palavras ainda junta três. Para partir uma frase, foi preciso
-    abrir outra camada de legenda. (MOT S50)
-34. Um exemplo novo pode quebrar um teste que lê todos os exemplos, e o teste da própria cena não mostra isso. O balcão do
-    IRISAC foi gravado assim. Falta avisar quais testes rodar ao criar um exemplo. (MOT S51)
 40. Mão, legenda e objetos disputam o mesmo lugar, e a posição do personagem ainda sai por tentativa. (MOT S52)
 41. Mudar o desenho de um personagem obriga a regravar os quadros dourados de todas as cenas que o usam. (MOT S52)
 42. Não há comando que diga em que quadro começa cada frase, estado e gesto de um personagem. Para escolher os quadros a
@@ -308,7 +303,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 35. Nada avisa quando um personagem não cabe na área livre do anúncio. Na mesa da Pixel, o tatu, o multímetro, o peludo e o
     pinguim ficam com o rosto fora dela; só o teste da cena e a Skill dizem isso. (MOT S7)
-36. A etiqueta «BACKUP» do HD da Pixel sai com 31 px no post e 29 px no anúncio. O recomendado é 32. (MOT S40)
 39. O teste do rosto no anúncio não confere o lado direito: um rosto cortado ali passaria. (MOT S41)
 
 ### Voz

@@ -129,6 +129,7 @@ autorização. VJ por último.
 | S9 | Não se sabe se o filtro de ruído do microfone estava ligado nem o quanto ele muda a voz. | Gravar a mesma frase com e sem o filtro e comparar. | nenhum | gravação nova |
 | S11 | A audição descarta fala boa quando o Whisper a escreve de outro jeito («9h30» no lugar de «nove e meia»). | `clone_audition.py` aceitar a lista de grafias equivalentes que a medição já aceita. | `clone_audition.py` | nenhuma |
 | S12 | As gravações da sessão 1 e a importação só existem em `artifacts/`, fora do Git e fora de `voices/`. | Com a autorização dele, copiar para `voices/pt-BR/`, conferir por SHA-256 e só depois pensar em limpar a origem. | `voices/pt-BR/` (nunca no Git) | autorização |
+| S13 | A voz clonada do usuário é a voz padrão do programa em pt-BR: sai na tela de narração e na API quando ninguém escolhe. A Skill de animação já só a usa a pedido dele. | Se ele confirmar: sem padrão em pt-BR, com a escolha obrigatória na tela e erro claro na API. | `NarrationWorker.cs` (`Narration:DefaultVoices`), `frontend/src/ProductionNarrationPanel.tsx`, `narration-api.md` | resposta do usuário |
 
 ### A conferir com trabalho real
 
