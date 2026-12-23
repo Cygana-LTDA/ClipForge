@@ -3,8 +3,8 @@ abracar_objeto: o que está em `objeto` fica apertado no peito, com os dois bra�
 abracar_movel: braços em volta de algo que está na sala, à frente de quem abraça (saco, computador, tronco, geladeira): altura= em metros, larg= em metros."""
 import gente_poses as gp
 FICHAS=[
- {'id': 'abracar_objeto', 'resumo': 'aperta contra o peito o que está em objeto=; forca=0..1', 'canal': 'livre'},
- {'id': 'abracar_movel', 'resumo': 'abraça algo da sala à frente; altura= e larg= em metros', 'canal': 'livre'},
+ {'id': 'abracar_objeto', 'nome': 'abraçar o objeto', 'resumo': 'aperta contra o peito o que está em objeto=; forca=0..1', 'canal': 'livre'},
+ {'id': 'abracar_movel', 'nome': 'abraçar um móvel', 'resumo': 'abraça algo da sala à frente; altura= e larg= em metros', 'canal': 'livre'},
 ]
 GRANDES={'caixa','cobertor','gato','pilha','computador','assadeira','bandeja','placa'}
 def abracar_objeto(t,c,x):

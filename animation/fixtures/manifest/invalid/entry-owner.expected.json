@@ -1,0 +1,17 @@
+{
+  "manifest": "entry-owner.json",
+  "note": "owner é opcional e, quando vem, é um slug.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.format",
+      "path": "/templates/0/owner"
+    },
+    {
+      "severity": "error",
+      "code": "schema.type",
+      "path": "/elements/0/owner"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ from efeitos import C,XX,YY
 from efeitos import EFEITOS
 FICHAS=[
  {'id': 'feixe', 'resumo': 'facho de luz a partir de um ponto', 'canal': 'livre', 'exemplo': {'kw': {'para': [60, 250]}}},
- {'id': 'clarao', 'resumo': 'a tela clareia num instante', 'canal': 'livre'},
+ {'id': 'clarao', 'nome': 'clarão', 'resumo': 'a tela clareia num instante', 'canal': 'livre'},
  {'id': 'escuro', 'resumo': 'escurece tudo, menos um círculo', 'canal': 'livre'},
  {'id': 'tremor', 'resumo': 'a tela treme', 'canal': 'livre'},
 ]

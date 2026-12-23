@@ -5,8 +5,8 @@ from salas import *
 from motor import cidade
 from acervo.objetos.recepcao import *
 FICHAS=[
- {'id': 'recepcao_chuva', 'resumo': 'sala de espera clara, cadeiras e porta com visor, chuva lá fora', 'canal': 'livre'},
- {'id': 'recepcao_sol', 'resumo': 'a mesma sala de espera com sol', 'canal': 'livre'},
+ {'id': 'recepcao_chuva', 'nome': 'recepção com chuva', 'resumo': 'sala de espera clara, cadeiras e porta com visor, chuva lá fora', 'canal': 'livre'},
+ {'id': 'recepcao_sol', 'nome': 'recepção com sol', 'resumo': 'a mesma sala de espera com sol', 'canal': 'livre'},
 ]
 
 def cartaz_raio(q):

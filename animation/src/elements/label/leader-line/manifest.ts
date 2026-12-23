@@ -13,6 +13,7 @@ export const leaderLineEntry = defineEntry({
   name: 'Rótulo com linha-guia',
   description: 'Rótulo curto em caixa alta espaçada ligado por uma linha-guia a um ponto da imagem.',
   category: 'label',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

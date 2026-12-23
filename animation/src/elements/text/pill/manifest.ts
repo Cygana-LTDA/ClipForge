@@ -12,6 +12,7 @@ export const pillEntry = defineEntry({
   name: 'Pílula de texto',
   description: 'Pílula fixa com uma linha de texto e ícone de som opcional (cabeçalho do DataSound).',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

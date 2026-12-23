@@ -3,7 +3,7 @@ from motor import *
 from moveis import fx,letreiro,tudo
 FICHAS=[
  {'id': 'van', 'resumo': 'furgão com portas de trás que abrem', 'canal': 'livre', 'exemplo': {'args': [0, 4]}},
- {'id': 'caminhao', 'resumo': 'caminhão de baú', 'canal': 'livre', 'exemplo': {'args': [0, 4]}},
+ {'id': 'caminhao', 'nome': 'caminhão', 'resumo': 'caminhão de baú', 'canal': 'livre', 'exemplo': {'args': [0, 4]}},
  {'id': 'carro', 'resumo': 'carro de passeio', 'canal': 'livre', 'exemplo': {'args': [0, 4]}},
 ]
 

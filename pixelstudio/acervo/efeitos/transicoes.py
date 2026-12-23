@@ -6,16 +6,16 @@ from motor import acaso_v
 from efeitos import CREME,PRETO,XX,YY
 from efeitos import TRANSICOES
 FICHAS=[
- {'id': 'transicao_corte', 'resumo': 'corte seco', 'canal': 'livre', 'codigo': 'corte'},
- {'id': 'transicao_chicote', 'resumo': 'a câmera chicoteia de um plano ao outro', 'canal': 'livre', 'codigo': 'chicote'},
- {'id': 'transicao_iris', 'resumo': 'círculo que fecha e abre', 'canal': 'livre', 'codigo': 'iris'},
- {'id': 'transicao_porta', 'resumo': 'duas folhas que se fecham e abrem', 'canal': 'livre', 'codigo': 'porta'},
- {'id': 'transicao_blocos', 'resumo': 'troca em blocos de pixel', 'canal': 'livre', 'codigo': 'blocos'},
- {'id': 'transicao_linha', 'resumo': 'uma linha varre a tela', 'canal': 'livre', 'codigo': 'linha'},
- {'id': 'transicao_empurra', 'resumo': 'um plano empurra o outro', 'canal': 'livre', 'codigo': 'empurra'},
- {'id': 'transicao_escurece', 'resumo': 'escurece e volta', 'canal': 'livre', 'codigo': 'escurece'},
- {'id': 'transicao_clarao', 'resumo': 'clareia e volta', 'canal': 'livre', 'codigo': 'clarao'},
- {'id': 'transicao_fusao', 'resumo': 'um plano se dissolve no outro, em grãos de pixel', 'canal': 'livre', 'codigo': 'fusao'},
+ {'id': 'transicao_corte', 'nome': 'transição: corte', 'resumo': 'corte seco', 'canal': 'livre', 'codigo': 'corte'},
+ {'id': 'transicao_chicote', 'nome': 'transição: chicote', 'resumo': 'a câmera chicoteia de um plano ao outro', 'canal': 'livre', 'codigo': 'chicote'},
+ {'id': 'transicao_iris', 'nome': 'transição: íris', 'resumo': 'círculo que fecha e abre', 'canal': 'livre', 'codigo': 'iris'},
+ {'id': 'transicao_porta', 'nome': 'transição: porta', 'resumo': 'duas folhas que se fecham e abrem', 'canal': 'livre', 'codigo': 'porta'},
+ {'id': 'transicao_blocos', 'nome': 'transição: blocos', 'resumo': 'troca em blocos de pixel', 'canal': 'livre', 'codigo': 'blocos'},
+ {'id': 'transicao_linha', 'nome': 'transição: linha', 'resumo': 'uma linha varre a tela', 'canal': 'livre', 'codigo': 'linha'},
+ {'id': 'transicao_empurra', 'nome': 'transição: empurrão', 'resumo': 'um plano empurra o outro', 'canal': 'livre', 'codigo': 'empurra'},
+ {'id': 'transicao_escurece', 'nome': 'transição: escurecer', 'resumo': 'escurece e volta', 'canal': 'livre', 'codigo': 'escurece'},
+ {'id': 'transicao_clarao', 'nome': 'transição: clarão', 'resumo': 'clareia e volta', 'canal': 'livre', 'codigo': 'clarao'},
+ {'id': 'transicao_fusao', 'nome': 'transição: fusão', 'resumo': 'um plano se dissolve no outro, em grãos de pixel', 'canal': 'livre', 'codigo': 'fusao'},
 ]
 
 def t_corte(A,B,u,cor,n,**k): return A if u<.5 else B

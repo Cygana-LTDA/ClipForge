@@ -15,6 +15,7 @@ export const windowFrameEntry = defineEntry({
   name: 'Janela',
   description: 'Moldura de janela ou navegador em volta de outra camada da cena, que aparece recortada dentro dela. Entra com o gesto da marca.',
   category: 'ui',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 10, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

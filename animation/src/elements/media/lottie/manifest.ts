@@ -11,6 +11,7 @@ export const lottieEntry = defineEntry({
   name: 'Lottie',
   description: 'Animação Lottie do projeto numa caixa (tela cheia por padrão), com ajuste contain/cover, velocidade, início e repetição.',
   category: 'media',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: true because the box has no background: only what the animation draws covers the video in overlay mode.
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

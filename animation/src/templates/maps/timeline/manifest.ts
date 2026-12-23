@@ -19,6 +19,7 @@ export const mapsTimelineEntry = defineEntry({
   name: 'Mapas — linha do tempo de território',
   description: 'Ano grande em itálico no terço superior e território (união de países ISO) que muda a cada 1,5–3 s num mapa fixo, com linha de fonte obrigatória.',
   category: 'maps',
+  owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'keyframes', minFramesPerItem: TIMELINE_MIN_FRAMES, maxFramesPerItem: TIMELINE_MAX_FRAMES },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

@@ -17,6 +17,7 @@ export const mapRevealEntry = defineEntry({
   name: 'Mapa com regiões destacadas',
   description: 'Mapa-múndi ou regional (projeção fixa) com países destacados por código ISO que se preenchem ou têm o contorno desenhado em sequência.',
   category: 'map',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

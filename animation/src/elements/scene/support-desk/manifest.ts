@@ -18,6 +18,7 @@ export const supportDeskEntry = defineEntry({
   name: 'Mesa do suporte',
   description: 'Mesa em perspectiva com HD, notebook, teclado e papéis. O cabo encaixa, um arquivo é testado e abre, enquanto a câmera se move devagar.',
   category: 'scene',
+  owner: 'pixel',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

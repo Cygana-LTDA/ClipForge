@@ -4,14 +4,14 @@ import fonte
 import logo
 from moveis import _nome,fx,letreiro,simbolo_marca
 FICHAS=[
- {'id': 'papeis', 'resumo': 'pilha de papéis soltos', 'canal': 'livre'},
+ {'id': 'papeis', 'nome': 'papéis', 'resumo': 'pilha de papéis soltos', 'canal': 'livre'},
  {'id': 'folha', 'resumo': 'qualquer desenho seu deitado ou em pé na sala', 'canal': 'livre', 'exemplo': {'folha': True}},
- {'id': 'caixa_papelao', 'resumo': 'caixa de papelão, fechada ou aberta', 'canal': 'livre'},
+ {'id': 'caixa_papelao', 'nome': 'caixa de papelão', 'resumo': 'caixa de papelão, fechada ou aberta', 'canal': 'livre'},
  {'id': 'bebedouro', 'resumo': 'bebedouro de galão', 'canal': 'livre'},
  {'id': 'lixeira', 'resumo': 'lixeira de escritório', 'canal': 'livre'},
  {'id': 'extintor', 'resumo': 'extintor preso na parede', 'canal': 'livre'},
  {'id': 'ar_condicionado', 'resumo': 'ar-condicionado de parede', 'canal': 'livre', 'exemplo': {'args': [0, 2.3, 4.98]}},
- {'id': 'relogio', 'resumo': 'relógio de parede, com a hora que você pedir', 'canal': 'livre', 'exemplo': {'args': [0, 1.8, 4.98]}},
+ {'id': 'relogio', 'nome': 'relógio', 'resumo': 'relógio de parede, com a hora que você pedir', 'canal': 'livre', 'exemplo': {'args': [0, 1.8, 4.98]}},
  {'id': 'quadro', 'resumo': 'quadro, cartaz ou lousa, com texto ou desenho', 'canal': 'livre', 'exemplo': {'args': [0, 1.4, 4.98], 'kw': {'texto': 'AVISO'}}},
  {'id': 'placa_marca', 'resumo': 'placa com o logotipo de uma das cinco marcas', 'canal': ['lotus', 'pixel', 'atomx', 'shiva', 'irisac'], 'exemplo': {'args': [0, 1.6, 4.98, 'lotus']}},
 ]

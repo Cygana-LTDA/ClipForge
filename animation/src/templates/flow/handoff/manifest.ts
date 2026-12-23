@@ -57,6 +57,7 @@ export const handoffEntry = defineEntry({
   description:
     'Um caso passa de mão em mão entre partes que não conversam, o defeito aparece na ligação entre duas delas, alguém segue o fio e conserta, e as partes viram um time; fecha com o logotipo. Um palco só, com estado contínuo entre cortes: cada cena escolhe uma fase.',
   category: 'flow',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   // alpha: false — the template paints the full-frame backdrop of the stage.
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },

@@ -12,6 +12,7 @@ export const chipEntry = defineEntry({
   name: 'Chip',
   description: 'Ponto colorido e texto curto em caixa alta espaçada dentro de um pill escuro.',
   category: 'label',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

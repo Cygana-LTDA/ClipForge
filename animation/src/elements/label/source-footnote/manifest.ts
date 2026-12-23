@@ -12,6 +12,7 @@ export const sourceFootnoteEntry = defineEntry({
   name: 'Nota de fonte',
   description: 'Nota de fonte em letra miúda, montada da série de dados (data[].source) ou de um texto.',
   category: 'label',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

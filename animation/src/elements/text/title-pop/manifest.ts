@@ -15,6 +15,7 @@ export const titlePopEntry = defineEntry({
   name: 'Fala que surge',
   description: 'Fala ou título curto que surge inteiro, crescendo um pouco com a mola da marca, dentro de um balão ou solto.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

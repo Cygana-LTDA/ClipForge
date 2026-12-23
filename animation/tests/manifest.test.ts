@@ -99,7 +99,8 @@ describe('manifest generation', () => {
     for (const list of ['templates', 'elements'] as const) {
       for (const entry of real[list]) {
         const twin = fixture[list].find((e) => e.id === entry.id && e.version === entry.version);
-        if (twin) assert.deepEqual(entry, twin, `${list} ${entry.id}`);
+        const { owner: _owner, ...rules } = entry; // whose it is, which no rule of the validators reads
+        if (twin) assert.deepEqual(rules, twin, `${list} ${entry.id}`);
       }
     }
   });

@@ -30,6 +30,7 @@ export const iconDrawEntry = defineEntry({
   name: 'Ícone desenhado',
   description: 'Ícone de traço (servidor, banco, nuvem, notebook, navegador…) que se desenha linha a linha, com rótulo manuscrito opcional.',
   category: 'diagram',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

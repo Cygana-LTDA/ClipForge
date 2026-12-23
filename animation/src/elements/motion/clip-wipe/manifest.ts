@@ -15,6 +15,7 @@ export const clipWipeEntry = defineEntry({
   name: 'Revelação por recorte',
   description: 'Revela outra camada da cena com borda nítida: círculo que abre de um ponto ou frente a 45° que atravessa o quadro. Serve ao antes e depois.',
   category: 'motion',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 6, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

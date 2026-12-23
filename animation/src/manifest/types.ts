@@ -102,6 +102,11 @@ export interface CatalogEntry {
   name: string;
   description: string;
   category: string;
+  /**
+   * Who it was made for: a brand of `brands`, the `lotus` channel, or `livre` when any channel uses it with its own kit.
+   * Only the library reads it (docs/index.html#biblioteca). Absent when nobody has said: never guess one.
+   */
+  owner?: string;
   durationRule: DurationRule;
   constraints: Constraints;
   props: Record<string, PropSchema>;

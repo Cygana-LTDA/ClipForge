@@ -48,6 +48,7 @@ export const curvedArrowEntry = defineEntry({
   name: 'Seta curva',
   description: 'Seta curva que se desenha do início à ponta, com selo de contador opcional no meio.',
   category: 'diagram',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

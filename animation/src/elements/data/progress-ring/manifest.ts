@@ -16,6 +16,7 @@ export const progressRingEntry = defineEntry({
   name: 'Anel de progresso por item',
   description: 'Anel que avança um passo a cada item conferido, com o item atual embaixo e a conta no meio. Mostra o andamento de uma lista, não uma porcentagem.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

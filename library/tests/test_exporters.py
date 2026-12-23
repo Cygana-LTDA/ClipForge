@@ -23,14 +23,15 @@ def by_name(export):
 
 # --- animation
 
-def entry(name, category, description="x", props=None, version=1):
-    return {"id": name, "version": version, "name": name, "description": description, "category": category, "props": props or {}}
+def entry(name, category, description="x", props=None, version=1, **more):
+    return {"id": name, "version": version, "name": name, "description": description, "category": category, "props": props or {}, **more}
 
 
-def test_the_engine_marks_as_lotus_only_what_names_one_of_its_brands(tmp_path):
+def test_the_owner_of_an_engine_item_is_what_the_entry_declares_and_never_a_guess(tmp_path):
     team = {"who": {"type": "enum", "values": ["lotus", "pixel", "irisac"]}}
     write(tmp_path / "animation/dist/animation.manifest.json", {"brands": [], "templates": [entry("maps.compare", "maps")], "elements": [
-        entry("scene.lab-room", "scene", "Sala fechada. Shiva Labs."), entry("character.team", "character", "O principal de cada marca", team),
+        entry("scene.lab-room", "scene", "Sala fechada.", owner="shiva-labs"), entry("character.team", "character", "O principal de cada marca", team, owner="lotus"),
+        entry("scene.other", "scene", "Cita a AtomX, sem dizer de quem é"), entry("text.pill", "text", owner="livre"), entry("scene.shop", "scene", owner="padaria"),
         entry("character.client", "character", "Cliente", {"style": {"type": "enum", "values": ["traço", "pixel"]}}),
         entry("texture.grain", "texture", "Grão de 2 pixels"), entry("texture.grain", "texture", "Grão", version=2)]})
     write(tmp_path / "animation/src/elements/scene/lab-room/manifest.ts", "export const x = defineEntry({\n  id: 'scene.lab-room',\n")
@@ -38,8 +39,10 @@ def test_the_engine_marks_as_lotus_only_what_names_one_of_its_brands(tmp_path):
     cards = by_name(out)
     assert {n: (c["kind"], c["owner"]) for n, c in cards.items()} == {
         "scene.lab-room": ("place", "lotus"), "character.team": ("character", "lotus"), "character.client": ("character", ""),
+        "scene.other": ("place", ""), "text.pill": ("element", "livre"), "scene.shop": ("place", "padaria"),
         "texture.grain": ("element", ""), "maps.compare": ("template", "")}
-    assert cards["scene.lab-room"]["tags"] == ["scene", "shiva-labs"]
+    assert cards["scene.lab-room"]["tags"] == ["scene", "shiva-labs"] and cards["scene.other"]["tags"] == ["scene", "atomx"]
+    assert cards["scene.shop"]["tags"] == ["scene"]
     assert cards["scene.lab-room"]["source"] == "animation/src/elements/scene/lab-room/manifest.ts"
     assert [c["id"] for c in out.items if "grain" in c["id"]] == ["animation/element/texture.grain@1", "animation/element/texture.grain@2"]
 
@@ -70,6 +73,7 @@ def test_a_pixel_card_keeps_the_channel_and_does_not_choose_between_two():
     shared = pixelstudio.card({**d, "canal": ["pixel", "irisac"]})
     assert (shared["owner"], shared["tags"]) == ("lotus", ["pixel", "irisac"])       # two brands of one channel
     assert pixelstudio.card({**d, "canal": ["pixel", "outro-canal"]})["owner"] == ""
+    assert pixelstudio.card({**d, "nome": "sofá azul"})["title"] == "sofá azul"
 
 
 # --- tracks
@@ -196,6 +200,7 @@ def test_the_real_catalogues_are_whole(real):
             "verticalad/element/chat", "scene3d/place/bancada-tecnica"} <= names
     owners = {c["id"]: c["owner"] for e in real.values() for c in e.items}
     assert owners["pixelstudio/character/irisac"] == owners["scene3d/place/bancada-tecnica"] == "lotus"
+    assert owners["scene3d/place/sala-servidor"] == "livre"                          # no brand in the room: it serves any of them
     credited = [c for c in real["scene3d"].items if c["license"].startswith("CC-BY")]
     assert credited and all("com crédito a" in c["license"] for c in credited)
 

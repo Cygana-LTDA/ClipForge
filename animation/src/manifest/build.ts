@@ -67,6 +67,7 @@ function orderedEntry(entry: CatalogEntry): CatalogEntry {
     name: entry.name,
     description: entry.description,
     category: entry.category,
+    ...(entry.owner ? { owner: entry.owner } : {}),
     durationRule: { ...entry.durationRule },
     constraints: {
       sizes: entry.constraints.sizes.map((s) => ({ width: s.width, height: s.height })),

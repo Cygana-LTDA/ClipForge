@@ -7,7 +7,7 @@ import sys
 from motor import *
 import motor as M, os
 FICHAS=[
- {'id': 'atomx', 'resumo': 'sala de redes com racks e bobinas', 'canal': 'atomx'},
+ {'id': 'atomx', 'nome': 'AtomX', 'resumo': 'sala de redes com racks e bobinas', 'canal': 'atomx'},
 ]
 # Rampas frias; a luz ainda puxa um pouco ao quente, para casar com as do personagem.
 rampa('concreto','#24242D','#3B3C47','#575A63','#73777D','#8F9496','#AEB1AC')

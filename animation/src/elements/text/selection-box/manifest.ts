@@ -11,6 +11,7 @@ export const selectionBoxEntry = defineEntry({
   name: 'Caixa de seleção',
   description: 'Caixa de seleção estilo Figma, com alças nos cantos, em volta de uma palavra ou área.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

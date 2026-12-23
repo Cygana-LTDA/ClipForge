@@ -14,6 +14,7 @@ export const barRevealEntry = defineEntry({
   name: 'Barras que crescem',
   description: 'Barras horizontais de uma série com fonte, uma por ponto, que crescem do zero com o valor ao lado. Uma pode ter a cor de destaque.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

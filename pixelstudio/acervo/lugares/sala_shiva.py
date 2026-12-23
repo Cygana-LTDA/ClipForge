@@ -3,7 +3,7 @@ import sys
 from motor import *
 import telas
 FICHAS=[
- {'id': 'shiva', 'resumo': 'bancada de conserto clara, azulejada', 'canal': 'shiva'},
+ {'id': 'shiva', 'nome': 'Shiva', 'resumo': 'bancada de conserto clara, azulejada', 'canal': 'shiva'},
 ]
 # rampas da casa: cinza-claro de leve quente, sombra puxando ao roxo
 rampa('parede','#4B4552','#7B7480','#ABA4A4','#CDC8C1','#DEDACF','#EEEADF')

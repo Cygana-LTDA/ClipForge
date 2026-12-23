@@ -8,7 +8,7 @@ from motor import cidade,janela_esq
 from acervo.objetos.cartaz import cartaz,documento,FW,FH
 from acervo.objetos.escritorio import *
 FICHAS=[
- {'id': 'escritorio_noite', 'resumo': 'escritório apagado com copiadora que cospe folhas', 'canal': 'livre', 'exemplo': {'estado': {'teto_luz': {'luz': 0}, 'corredor_luz': {'luz': 0}, 'cartaz_parede': {'visivel': False}, 'fita': {'visivel': False}, 'folha_antes': {'visivel': False}, 'sai': 0.6, 'sol': 1.6}}},
+ {'id': 'escritorio_noite', 'nome': 'escritório à noite', 'resumo': 'escritório apagado com copiadora que cospe folhas', 'canal': 'livre', 'exemplo': {'estado': {'teto_luz': {'luz': 0}, 'corredor_luz': {'luz': 0}, 'cartaz_parede': {'visivel': False}, 'fita': {'visivel': False}, 'folha_antes': {'visivel': False}, 'sai': 0.6, 'sol': 1.6}}},
 ]
 
 IMP=(.62,5.62)               # onde fica a copiadora

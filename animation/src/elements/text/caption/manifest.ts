@@ -61,6 +61,7 @@ export const captionEntry = defineEntry({
   name: 'Legenda',
   description: 'Legenda sincronizada às palavras da transcrição da narração: punch, progressive, pill ou minimal.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'fromWords' },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

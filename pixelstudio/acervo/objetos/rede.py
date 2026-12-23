@@ -8,10 +8,10 @@ FICHAS=[
  {'id': 'bobina', 'resumo': 'bobina de cabo no chão', 'canal': 'livre'},
  {'id': 'escada', 'resumo': 'escada de abrir', 'canal': 'livre'},
  {'id': 'caixa_ferramentas', 'resumo': 'caixa de ferramentas', 'canal': 'livre'},
- {'id': 'multimetro', 'resumo': 'medidor elétrico de bancada', 'canal': 'livre'},
+ {'id': 'multimetro', 'nome': 'multímetro', 'resumo': 'medidor elétrico de bancada', 'canal': 'livre'},
  {'id': 'frasco', 'resumo': 'frasco de líquido colorido', 'canal': 'livre'},
  {'id': 'roteador', 'resumo': 'roteador com antenas e luz', 'canal': 'livre'},
- {'id': 'wifi_teto', 'resumo': 'ponto de Wi-Fi redondo no teto', 'canal': 'livre', 'exemplo': {'kw': {'teto': 2.4}}},
+ {'id': 'wifi_teto', 'nome': 'Wi-Fi de teto', 'resumo': 'ponto de Wi-Fi redondo no teto', 'canal': 'livre', 'exemplo': {'kw': {'teto': 2.4}}},
  {'id': 'cone', 'resumo': 'cone de obra', 'canal': 'livre'},
 ]
 EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha

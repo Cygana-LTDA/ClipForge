@@ -28,6 +28,7 @@ export const menuCursorEntry = defineEntry({
   name: 'Menu com cursor',
   description: 'Menu com um cursor que anda até um item, passa o mouse nas linhas e clica, deixando o item destacado.',
   category: 'ui',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

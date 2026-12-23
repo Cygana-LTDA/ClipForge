@@ -48,7 +48,10 @@ public sealed record AnimationBrandFont(
 
 public sealed record AnimationFontWeight(int Min, int Max);
 
-/// <summary>A template (whole scene) or an element (one layer) at one version.</summary>
+/// <summary>
+/// A template (whole scene) or an element (one layer) at one version. <see cref="Owner"/> is who it was made for (a brand,
+/// a channel, or <c>livre</c>); null when the manifest does not say. Only the library shows it: no rule reads it.
+/// </summary>
 public sealed record AnimationCatalogEntry(
     string Id,
     int Version,
@@ -57,7 +60,8 @@ public sealed record AnimationCatalogEntry(
     string Category,
     AnimationDurationRule DurationRule,
     AnimationEntryConstraints Constraints,
-    IReadOnlyDictionary<string, AnimationPropSchema> Props)
+    IReadOnlyDictionary<string, AnimationPropSchema> Props,
+    string? Owner = null)
 {
     public bool SupportsSize(int width, int height) =>
         Constraints.Sizes.Any(size => size.Width == width && size.Height == height);

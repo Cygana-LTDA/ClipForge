@@ -3,7 +3,7 @@ from gente_poses import SEGURA,_agacha,_vivo,acao,alto,chaves,com_objeto,onda,su
 from acervo.acoes.parado import em_pe
 FICHAS=[
  {'id': 'pegar', 'resumo': 'pega da mesa (0,75 m) à frente', 'canal': 'livre'},
- {'id': 'pegar_chao', 'resumo': 'agacha, pega do chão com as duas mãos e levanta', 'canal': 'livre'},
+ {'id': 'pegar_chao', 'nome': 'pegar do chão', 'resumo': 'agacha, pega do chão com as duas mãos e levanta', 'canal': 'livre'},
  {'id': 'levantar_objeto', 'resumo': 'ergue o objeto como troféu com a mão direita', 'canal': 'livre'},
  {'id': 'estender', 'resumo': 'entrega o objeto à frente', 'canal': 'livre'},
  {'id': 'puxar', 'resumo': 'agachado, arranca algo do chão num puxão (termina em pé de braço alto)', 'canal': 'livre'},

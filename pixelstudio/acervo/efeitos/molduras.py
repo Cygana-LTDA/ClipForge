@@ -6,7 +6,7 @@ from motor import acaso_v
 from efeitos import C,PRETO,XX,YY
 from efeitos import MOLDURAS
 FICHAS=[
- {'id': 'moldura_lembranca', 'resumo': 'borda de lembrança em volta do plano', 'canal': 'livre', 'codigo': 'lembranca'},
+ {'id': 'moldura_lembranca', 'nome': 'moldura de lembrança', 'resumo': 'borda de lembrança em volta do plano', 'canal': 'livre', 'codigo': 'lembranca'},
  {'id': 'moldura_cinema', 'resumo': 'faixas de cinema em cima e embaixo', 'canal': 'livre', 'codigo': 'cinema'},
 ]
 

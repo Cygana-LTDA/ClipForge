@@ -2,16 +2,16 @@
 from gente_poses import _obj_livre,_vivo,acao,chaves,com_objeto,fk,onda,sua,volta
 FICHAS=[
  {'id': 'parado', 'resumo': 'a pose de descanso própria de cada personagem', 'canal': 'livre'},
- {'id': 'em_pe', 'resumo': 'braços soltos, respira', 'canal': 'livre'},
+ {'id': 'em_pe', 'nome': 'em pé', 'resumo': 'braços soltos, respira', 'canal': 'livre'},
  {'id': 'segurar', 'resumo': 'parado com o objeto de objeto', 'canal': 'livre'},
- {'id': 'cruzar_bracos', 'resumo': 'fecha os braços e fica (respira)', 'canal': 'livre'},
- {'id': 'mao_queixo', 'resumo': 'pensando', 'canal': 'livre'},
- {'id': 'mao_cintura', 'resumo': 'mãos na cintura, orgulho ou impaciência', 'canal': 'livre'},
+ {'id': 'cruzar_bracos', 'nome': 'cruzar os braços', 'resumo': 'fecha os braços e fica (respira)', 'canal': 'livre'},
+ {'id': 'mao_queixo', 'nome': 'mão no queixo', 'resumo': 'pensando', 'canal': 'livre'},
+ {'id': 'mao_cintura', 'nome': 'mãos na cintura', 'resumo': 'mãos na cintura, orgulho ou impaciência', 'canal': 'livre'},
  {'id': 'duelo', 'resumo': 'mão perto do cinto, dedos mexendo, pernas abertas', 'canal': 'livre'},
  {'id': 'sacar', 'resumo': 'puxa o aparelho do cinto e ergue ao lado da cabeça (nunca apontado para alguém)', 'canal': 'livre'},
  {'id': 'apoiar_mesa', 'resumo': 'mãos apoiadas na mesa de 0,75 m, corpo inclinado', 'canal': 'livre'},
  {'id': 'encostar_ouvido', 'resumo': 'inclina e escuta algo sobre a bancada', 'canal': 'livre'},
- {'id': 'esconder_mao', 'resumo': 'leva a mão direita para trás das costas e fica', 'canal': 'livre'},
+ {'id': 'esconder_mao', 'nome': 'esconder a mão', 'resumo': 'leva a mão direita para trás das costas e fica', 'canal': 'livre'},
  {'id': 'olhar_em_volta', 'resumo': 'olha para os dois lados', 'canal': 'livre'},
 ]
 

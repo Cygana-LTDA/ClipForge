@@ -23,6 +23,7 @@ export const mapsCompareEntry = defineEntry({
   name: 'Mapas — A = B × N',
   description: 'Equação de bandeiras no topo (A = B × N), território de A enchido por N cópias de B e linha de fonte; N vem de duas séries de dados com fonte.',
   category: 'maps',
+  owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'comparisons', minFramesPerItem: COMPARE_MIN_FRAMES, maxFramesPerItem: COMPARE_MAX_FRAMES },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

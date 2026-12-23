@@ -14,6 +14,7 @@ export const blockEntry = defineEntry({
   name: 'Bloco com o gesto da marca',
   description: 'Retângulo cheio que entra (e, se pedido, sai) com o gesto da marca do documento. Vários blocos da mesma cena dividem a ordem de entrada por índice e total.',
   category: 'background',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

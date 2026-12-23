@@ -12,7 +12,7 @@ FICHAS=[
  {'id': 'na_escada', 'resumo': 'parado no degrau, uma mão segura', 'canal': 'livre'},
  {'id': 'engatinhar', 'resumo': 'engatinha', 'canal': 'livre', 'vistas': ['lado']},
  {'id': 'empurrar_porta', 'resumo': 'empurra com a mão direita, corpo entra junto', 'canal': 'livre'},
- {'id': 'desviar_pes', 'resumo': 'levanta um pé, depois o outro, olhando para o chão', 'canal': 'livre'},
+ {'id': 'desviar_pes', 'nome': 'desviar os pés', 'resumo': 'levanta um pé, depois o outro, olhando para o chão', 'canal': 'livre'},
 ]
 
 @acao('andar',10/12,True,passo=1.02,nota='10 desenhos; com `objeto` os braços carregam')

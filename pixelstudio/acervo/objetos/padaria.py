@@ -6,7 +6,7 @@ FICHAS=[
  {'id': 'fileira', 'resumo': 'fila de pães (redondo, baguete, francês, broa)', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 0.4, 3, 1.4]}},
  {'id': 'cesto', 'resumo': 'cesto trançado', 'canal': 'livre', 'cores': 'padaria.tinge'},
  {'id': 'prateleiras', 'resumo': 'tábuas de parede, vazias ou cheias de pão', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 4.98, 1.6], 'kw': {'pao': True}}},
- {'id': 'balcao_vidro', 'resumo': 'balcão de padaria com vitrine', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 3.4], 'kw': {'pao': True}}},
+ {'id': 'balcao_vidro', 'nome': 'balcão de vidro', 'resumo': 'balcão de padaria com vitrine', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 3.4], 'kw': {'pao': True}}},
  {'id': 'caixa_registradora', 'resumo': 'máquina do caixa com tela', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 3], 'kw': {'y': 0}}},
  {'id': 'mesa_massa', 'resumo': 'mesa de madeira enfarinhada', 'canal': 'livre', 'cores': 'padaria.tinge'},
  {'id': 'assadeira', 'resumo': 'assadeira com pãezinhos crus', 'canal': 'livre', 'cores': 'padaria.tinge'},

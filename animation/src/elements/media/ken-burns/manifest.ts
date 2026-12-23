@@ -13,6 +13,7 @@ export const kenBurnsEntry = defineEntry({
   name: 'Ken Burns',
   description: 'Zoom e pan lentos sobre uma imagem do projeto, do primeiro ao último quadro da camada.',
   category: 'media',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 2, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

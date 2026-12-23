@@ -11,6 +11,7 @@ export const formulaBlockEntry = defineEntry({
   name: 'Fórmula',
   description: 'Fórmula matemática em TeX, dividida em termos que entram em sequência e podem ser destacados.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only glyphs and rules over a transparent page.
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

@@ -18,6 +18,7 @@ export const keywordPillEntry = defineEntry({
   name: 'Pill na palavra-chave',
   description: 'Título-gancho com pill colorido na palavra-chave (2–3 s) que escurece sobre o B-roll, legenda em pill a ~72% e B-roll de imagem ou vídeo.',
   category: 'keyword-pill',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

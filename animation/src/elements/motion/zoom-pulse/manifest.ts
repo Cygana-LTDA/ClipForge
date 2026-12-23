@@ -13,6 +13,7 @@ export const zoomPulseEntry = defineEntry({
   name: 'Pulso de zoom',
   description: 'Outra camada da cena cresce um pouco e volta, num golpe curto a partir de um ponto. Para marcar um momento, não para enfeitar.',
   category: 'motion',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 6, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

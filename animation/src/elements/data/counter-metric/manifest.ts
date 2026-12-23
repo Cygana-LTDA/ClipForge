@@ -13,6 +13,7 @@ export const counterMetricEntry = defineEntry({
   name: 'Contador com unidade',
   description: 'Valor de uma série com fonte que conta e para no número exato junto com a linha embaixo dele, com unidade menor e rótulo.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

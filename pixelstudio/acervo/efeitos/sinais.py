@@ -10,7 +10,7 @@ FICHAS=[
  {'id': 'linhas', 'resumo': 'linhas de velocidade ou de espanto', 'canal': 'livre'},
  {'id': 'exclama', 'resumo': 'ponto de exclamação sobre a cabeça', 'canal': 'livre'},
  {'id': 'brilho', 'resumo': 'estrelinhas de brilho', 'canal': 'livre'},
- {'id': 'coracao', 'resumo': 'corações que sobem', 'canal': 'livre'},
+ {'id': 'coracao', 'nome': 'coração', 'resumo': 'corações que sobem', 'canal': 'livre'},
  {'id': 'nota', 'resumo': 'notas de música que sobem', 'canal': 'livre'},
  {'id': 'zzz', 'resumo': 'zzz de sono', 'canal': 'livre'},
  {'id': 'gota', 'resumo': 'gota de suor', 'canal': 'livre'},

@@ -16,6 +16,7 @@ export const eyeEntry = defineEntry({
   name: 'Olho da Cygana',
   description: 'O personagem da Cygana: o olho do símbolo só em linhas, vazado, com dois braços e sem pernas. Flutua, pisca, reage por poses e fala com o anel, a pálpebra e as mãos.',
   category: 'character',
+  owner: 'cygana',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

@@ -24,6 +24,7 @@ export const receptionCounterEntry = defineEntry({
   name: 'Balcão de atendimento',
   description: 'Balcão em curva, com uma parte mais baixa. Balões com os canais vêm dos dois lados e convergem na campainha, a senha sai, a placa vira e o cliente é respondido.',
   category: 'scene',
+  owner: 'irisac',
   durationRule: { kind: 'range', minFrames: 60, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

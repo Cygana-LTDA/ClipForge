@@ -9,10 +9,10 @@ from efeitos import EFEITOS
 FICHAS=[
  {'id': 'chuva', 'resumo': 'chuva com vento; só fora da janela, se pedir', 'canal': 'livre'},
  {'id': 'respingo', 'resumo': 'gotas batendo no chão', 'canal': 'livre'},
- {'id': 'fumaca', 'resumo': 'fumaça que sobe de um ponto', 'canal': 'livre'},
+ {'id': 'fumaca', 'nome': 'fumaça', 'resumo': 'fumaça que sobe de um ponto', 'canal': 'livre'},
  {'id': 'poeira', 'resumo': 'nuvem curta de poeira no chão', 'canal': 'livre'},
- {'id': 'particulas', 'resumo': 'pontinhos de luz no ar', 'canal': 'livre'},
- {'id': 'faisca', 'resumo': 'faíscas que saltam', 'canal': 'livre'},
+ {'id': 'particulas', 'nome': 'partículas', 'resumo': 'pontinhos de luz no ar', 'canal': 'livre'},
+ {'id': 'faisca', 'nome': 'faísca', 'resumo': 'faíscas que saltam', 'canal': 'livre'},
 ]
 
 def e_chuva(img,t,d,pt,info,forca=1.,vento=.18,so_fora=False,cor='#A9B4B8',longe=None):

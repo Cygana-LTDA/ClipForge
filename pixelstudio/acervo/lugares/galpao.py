@@ -8,9 +8,9 @@ from salas import *
 from motor import acaso_v,hexs
 from acervo.objetos.galpao import *
 FICHAS=[
- {'id': 'galpao', 'resumo': 'galpão de estoque: estantes altas, claraboia e portão de enrolar', 'canal': 'livre', 'exemplo': {'estado': {'plataforma': {'visivel': False}}}},
- {'id': 'galpao_cafe', 'resumo': 'canto do café do galpão, com janela para o pôr do sol', 'canal': 'livre'},
- {'id': 'galpao_patio', 'resumo': 'pátio de carga no pôr do sol, com caminhão, van e cacto', 'canal': 'livre', 'exemplo': {'camera': {'z': -4.2}, 'estado': {'caminhao': {'x': -1.5}}}},
+ {'id': 'galpao', 'nome': 'galpão', 'resumo': 'galpão de estoque: estantes altas, claraboia e portão de enrolar', 'canal': 'livre', 'exemplo': {'estado': {'plataforma': {'visivel': False}}}},
+ {'id': 'galpao_cafe', 'nome': 'café do galpão', 'resumo': 'canto do café do galpão, com janela para o pôr do sol', 'canal': 'livre'},
+ {'id': 'galpao_patio', 'nome': 'pátio do galpão', 'resumo': 'pátio de carga no pôr do sol, com caminhão, van e cacto', 'canal': 'livre', 'exemplo': {'camera': {'z': -4.2}, 'estado': {'caminhao': {'x': -1.5}}}},
 ]
 
 XIS=(0.,5.)            # centro da marca no chão (x, z)

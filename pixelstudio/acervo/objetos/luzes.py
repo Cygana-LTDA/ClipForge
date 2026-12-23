@@ -4,9 +4,9 @@ from moveis import fx,tudo
 from acervo.objetos.rede import cabo
 FICHAS=[
  {'id': 'anel_luz', 'resumo': 'anel de luz pendurado', 'canal': 'livre', 'exemplo': {'args': [0, 2.2, 3], 'kw': {'teto': 2.9}}},
- {'id': 'lampada_pendente', 'resumo': 'lâmpada pendurada por um fio', 'canal': 'livre', 'exemplo': {'kw': {'y': 2.2, 'teto': 2.8}}},
- {'id': 'luminaria_tubo', 'resumo': 'luminária de tubo no teto', 'canal': 'livre', 'exemplo': {'args': [0, 3], 'kw': {'y': 2.6}}},
- {'id': 'luminaria_pe', 'resumo': 'abajur de pé', 'canal': 'livre'},
+ {'id': 'lampada_pendente', 'nome': 'lâmpada pendente', 'resumo': 'lâmpada pendurada por um fio', 'canal': 'livre', 'exemplo': {'kw': {'y': 2.2, 'teto': 2.8}}},
+ {'id': 'luminaria_tubo', 'nome': 'luminária de tubo', 'resumo': 'luminária de tubo no teto', 'canal': 'livre', 'exemplo': {'args': [0, 3], 'kw': {'y': 2.6}}},
+ {'id': 'luminaria_pe', 'nome': 'luminária de pé', 'resumo': 'abajur de pé', 'canal': 'livre'},
 ]
 EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
  'luminaria_pe': {'args': [0, 3]},

@@ -5,7 +5,7 @@ deitado_brucos: de bruços, apoiado nos braços; ergue= levanta o peito, joelho=
 import gente, gente_poses as gp
 FICHAS=[
  {'id': 'deitado', 'resumo': 'deitado de costas; ergue= senta na cama, joelho= dobra as pernas', 'canal': 'livre', 'vistas': ['lado']},
- {'id': 'deitado_brucos', 'resumo': 'deitado de bruços, apoiado nos braços; ergue= levanta o peito, joelho= sobe os pés', 'canal': 'livre', 'vistas': ['lado']},
+ {'id': 'deitado_brucos', 'nome': 'deitado de bruços', 'resumo': 'deitado de bruços, apoiado nos braços; ergue= levanta o peito, joelho= sobe os pés', 'canal': 'livre', 'vistas': ['lado']},
 ]
 MAOS={'barriga':dict(me=(-4,-26,9.5),md=(4,-22,10.5),ce=(-1,-.2,-.3),cd=(1,-.2,-.3),he='plana',hd='plana',ve=172,vd=168),'lado':dict(me=(-15,-34,3),md=(15,-34,5),ce=(-.6,-.1,-1.),cd=(.6,-.1,-1.),he='solta',hd='solta'),
  'nuca':dict(me=(-8,8,-5),md=(8,8,-5),ce=(-1.,.6,.4),cd=(1.,.6,.4),he='plana',hd='plana')}

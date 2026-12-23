@@ -16,6 +16,7 @@ export const splitScreenEntry = defineEntry({
   name: 'Tela dividida',
   description: 'Duas camadas da cena divididas por uma linha nítida que pode andar. Para antes e depois ou duas partes que se encontram.',
   category: 'layout',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 10, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

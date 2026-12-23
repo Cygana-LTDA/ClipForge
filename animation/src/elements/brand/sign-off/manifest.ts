@@ -16,6 +16,7 @@ export const signOffEntry = defineEntry({
   name: 'Assinatura da marca',
   description: 'Fecho da peça: logotipo aprovado da marca do documento, parado e em corte seco, com frase e site entrando depois. Falha se a marca não tiver logotipo em vetor no kit.',
   category: 'cta',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 180 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

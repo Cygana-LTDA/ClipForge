@@ -38,6 +38,7 @@ export const reactionMascotEntry = defineEntry({
   name: 'Mascote que reage',
   description: 'Avatar de robô no canto que troca de pose em quadros definidos.',
   category: 'ui',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

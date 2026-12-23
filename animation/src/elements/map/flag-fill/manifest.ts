@@ -17,6 +17,7 @@ export const mapFlagFillEntry = defineEntry({
   name: 'País preenchido com a bandeira',
   description: 'Silhueta de um país (código ISO) preenchida com a bandeira, com entrada em wipe ou fade e contorno.',
   category: 'map',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

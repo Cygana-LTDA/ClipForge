@@ -24,6 +24,7 @@ export const lightStudioEntry = defineEntry({
   name: 'Estúdio de luz',
   description: 'Palco escuro em perspectiva com uma janela e um celular tracejados. Um círculo de luz de borda dura mostra a tela pronta por cima, o cursor aperta o botão e um recado cola na janela.',
   category: 'scene',
+  owner: 'cygana',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

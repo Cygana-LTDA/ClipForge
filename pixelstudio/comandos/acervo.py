@@ -29,7 +29,7 @@ def filtra(tipo=None,canal=None,busca=None):
     for d in itens():
         if tipo and d['tipo']!=tipo: continue
         if canal and not {canal,'livre'}&set(donos(d)): continue
-        t=_liso(' '.join((d['id'],d['resumo'],d['arquivo'],' '.join(d.get('acoes',[]) if isinstance(d.get('acoes'),list) else [])))).replace('_',' ')
+        t=_liso(' '.join((d['id'],d.get('nome',''),d['resumo'],d['arquivo'],' '.join(d.get('acoes',[]) if isinstance(d.get('acoes'),list) else [])))).replace('_',' ')
         if all(p in t for p in P): R.append(d)
     return R
 def codigo(d): return d.get('codigo',d['id'])

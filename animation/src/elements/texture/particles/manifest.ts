@@ -12,6 +12,7 @@ export const particlesEntry = defineEntry({
   name: 'Partículas',
   description: 'Pontos nítidos que saem de um lugar e somem no caminho, com semente. Um quadro ou uma palavra pode limpar todos.',
   category: 'texture',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

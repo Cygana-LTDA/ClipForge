@@ -7,13 +7,13 @@ FICHAS=[
  {'id': 'susto', 'resumo': 'encolhe, salta para trás e congela', 'canal': 'livre'},
  {'id': 'comemorar', 'resumo': 'pula com os punhos para o alto', 'canal': 'livre'},
  {'id': 'vibrar', 'resumo': 'comemora sem pular: braços no alto, balança (para o alto de escada, cadeira, grupo)', 'canal': 'livre'},
- {'id': 'bracos_alto', 'resumo': 'procura sinal: objeto (celular, tablet, leitor) no alto, na ponta dos pés', 'canal': 'livre'},
- {'id': 'cocar_cabeca', 'resumo': 'coça a cabeça, em dúvida', 'canal': 'livre'},
+ {'id': 'bracos_alto', 'nome': 'braços no alto', 'resumo': 'procura sinal: objeto (celular, tablet, leitor) no alto, na ponta dos pés', 'canal': 'livre'},
+ {'id': 'cocar_cabeca', 'nome': 'coçar a cabeça', 'resumo': 'coça a cabeça, em dúvida', 'canal': 'livre'},
  {'id': 'facepalm', 'resumo': 'mão na testa, ombros caem, cabeça baixa', 'canal': 'livre'},
  {'id': 'palmas', 'resumo': 'bate palmas', 'canal': 'livre'},
  {'id': 'desanimar', 'resumo': 'ombros caem, cabeça baixa, suspiro', 'canal': 'livre'},
- {'id': 'abracar', 'resumo': 'fecha os braços à frente e fica', 'canal': 'livre'},
- {'id': 'cabeca_na_mesa', 'resumo': 'desaba de cansaço sobre o balcão de 0,95 m (altura), braços esticados', 'canal': 'livre'},
+ {'id': 'abracar', 'nome': 'abraçar', 'resumo': 'fecha os braços à frente e fica', 'canal': 'livre'},
+ {'id': 'cabeca_na_mesa', 'nome': 'cabeça na mesa', 'resumo': 'desaba de cansaço sobre o balcão de 0,95 m (altura), braços esticados', 'canal': 'livre'},
 ]
 
 @acao('susto',1.1,False,nota='encolhe, salta para trás e congela; expressao=surpreso')

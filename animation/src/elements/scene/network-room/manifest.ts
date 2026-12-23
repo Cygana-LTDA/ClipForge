@@ -24,6 +24,7 @@ export const networkRoomEntry = defineEntry({
   name: 'Sala técnica',
   description: 'Sala em perspectiva com rack, patch panel, switch, tomada e bobina. O cabo sobe com cotovelos, encaixa, e o sinal corre do switch até a tomada.',
   category: 'scene',
+  owner: 'atomx',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

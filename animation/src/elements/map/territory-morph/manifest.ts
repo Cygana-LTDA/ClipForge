@@ -29,6 +29,7 @@ export const territoryMorphEntry = defineEntry({
   name: 'Território que muda',
   description: 'Mapa fixo em que um território (união de países por código ISO) muda a cada keyframe, com fade dos países que entram e saem e contorno do conjunto.',
   category: 'map',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

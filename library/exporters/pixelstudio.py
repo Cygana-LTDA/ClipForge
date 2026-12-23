@@ -40,7 +40,7 @@ def card(d: dict) -> dict:
     channels = list(dict.fromkeys(map(channel, owners)))
     actions = d.get("acoes") if isinstance(d.get("acoes"), list) else []
     # `owner` is one channel: something shared by two of them is known, but has no single answer
-    return item(MODULE, KIND[d["tipo"]], d["id"], d["id"].replace("_", " "), summary=d["resumo"],
+    return item(MODULE, KIND[d["tipo"]], d["id"], d.get("nome") or d["id"].replace("_", " "), summary=d["resumo"],
                 tags=tags(*(o for o in owners if o != "livre"), *actions), style="pixel art",
                 owner=channels[0] if len(channels) == 1 else "", license=OWN_WORK, source=f"pixelstudio/{d['arquivo']}")
 

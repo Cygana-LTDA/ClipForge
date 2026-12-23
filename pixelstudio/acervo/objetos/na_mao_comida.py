@@ -4,14 +4,14 @@ from gente_tela import RAMPA
 from gente_objetos import bloco,bola,duas,mao
 from gente_poses import SEGURA,dois,um
 FICHAS=[
- {'id': 'mao_assadeira', 'resumo': 'assadeira de pão, na mão de um personagem', 'canal': 'livre', 'codigo': 'assadeira'},
- {'id': 'mao_bandeja', 'resumo': 'bandeja de metal, na mão de um personagem', 'canal': 'livre', 'codigo': 'bandeja'},
- {'id': 'mao_bolacha', 'resumo': 'bolacha, na mão de um personagem', 'canal': 'livre', 'codigo': 'bolacha'},
- {'id': 'mao_caneca', 'resumo': 'caneca, na mão de um personagem', 'canal': 'livre', 'codigo': 'caneca'},
- {'id': 'mao_guardanapo', 'resumo': 'guardanapo, na mão de um personagem', 'canal': 'livre', 'codigo': 'guardanapo'},
- {'id': 'mao_pao', 'resumo': 'pão, na mão de um personagem', 'canal': 'livre', 'codigo': 'pao'},
- {'id': 'mao_pao_queijo', 'resumo': 'pão de queijo, na mão de um personagem', 'canal': 'livre', 'codigo': 'pao_queijo'},
- {'id': 'mao_rolo_massa', 'resumo': 'rolo de massa, na mão de um personagem', 'canal': 'livre', 'codigo': 'rolo_massa'},
+ {'id': 'mao_assadeira', 'nome': 'assadeira de pão na mão', 'resumo': 'assadeira de pão, na mão de um personagem', 'canal': 'livre', 'codigo': 'assadeira'},
+ {'id': 'mao_bandeja', 'nome': 'bandeja de metal na mão', 'resumo': 'bandeja de metal, na mão de um personagem', 'canal': 'livre', 'codigo': 'bandeja'},
+ {'id': 'mao_bolacha', 'nome': 'bolacha na mão', 'resumo': 'bolacha, na mão de um personagem', 'canal': 'livre', 'codigo': 'bolacha'},
+ {'id': 'mao_caneca', 'nome': 'caneca na mão', 'resumo': 'caneca, na mão de um personagem', 'canal': 'livre', 'codigo': 'caneca'},
+ {'id': 'mao_guardanapo', 'nome': 'guardanapo na mão', 'resumo': 'guardanapo, na mão de um personagem', 'canal': 'livre', 'codigo': 'guardanapo'},
+ {'id': 'mao_pao', 'nome': 'pão na mão', 'resumo': 'pão, na mão de um personagem', 'canal': 'livre', 'codigo': 'pao'},
+ {'id': 'mao_pao_queijo', 'nome': 'pão de queijo na mão', 'resumo': 'pão de queijo, na mão de um personagem', 'canal': 'livre', 'codigo': 'pao_queijo'},
+ {'id': 'mao_rolo_massa', 'nome': 'rolo de massa na mão', 'resumo': 'rolo de massa, na mão de um personagem', 'canal': 'livre', 'codigo': 'rolo_massa'},
 ]
 
 @mao('rolo_massa')

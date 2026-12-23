@@ -5,7 +5,7 @@ import gente, gente_poses as gp
 FICHAS=[
  {'id': 'de_quatro', 'resumo': 'de quatro, parado, uma mão pode ir à frente', 'canal': 'livre', 'vistas': ['lado']},
  {'id': 'varrer', 'resumo': 'limpa a mesa com o braço', 'canal': 'livre'},
- {'id': 'mao_apoiada', 'resumo': 'mão pousada num tampo', 'canal': 'livre'},
+ {'id': 'mao_apoiada', 'nome': 'mão apoiada', 'resumo': 'mão pousada num tampo', 'canal': 'livre'},
  {'id': 'conta_dedos', 'resumo': 'conta três itens', 'canal': 'livre'},
  {'id': 'puxa_manga', 'resumo': 'sentado, puxa a manga de quem está ao lado', 'canal': 'livre'},
  {'id': 'culpa_sentado', 'resumo': 'sentado, mãos no colo, cabeça que baixa', 'canal': 'livre'},

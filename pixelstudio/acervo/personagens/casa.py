@@ -4,12 +4,12 @@ from rosto_gente import CABELO,DOBRAS,LADO,PANO,RED,TRONCO,_braco_dir,_braco_esq
 from rosto_elenco import RED
 from gente_elenco import registra
 FICHAS=[
- {'id': 'lotus', 'resumo': 'personagem principal do canal; conduz a equipe', 'canal': 'lotus', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'lotus_b', 'resumo': 'segundo personagem do mesmo canal', 'canal': 'lotus', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'pixel', 'resumo': 'personagem principal do canal; suporte, com notebook', 'canal': 'pixel', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'atomx', 'resumo': 'personagem principal do canal; redes, com ferramentas', 'canal': 'atomx', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'shiva', 'resumo': 'personagem principal do canal; bancada de conserto, com lupa', 'canal': 'shiva', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'irisac', 'resumo': 'personagem principal do canal; recebe e atende', 'canal': 'irisac', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'lotus', 'nome': 'Lotus', 'resumo': 'personagem principal do canal; conduz a equipe', 'canal': 'lotus', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'lotus_b', 'nome': 'Lotus B', 'resumo': 'segundo personagem do mesmo canal', 'canal': 'lotus', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'pixel', 'nome': 'Pixel', 'resumo': 'personagem principal do canal; suporte, com notebook', 'canal': 'pixel', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'atomx', 'nome': 'AtomX', 'resumo': 'personagem principal do canal; redes, com ferramentas', 'canal': 'atomx', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'shiva', 'nome': 'Shiva', 'resumo': 'personagem principal do canal; bancada de conserto, com lupa', 'canal': 'shiva', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'irisac', 'nome': 'IRISAC', 'resumo': 'personagem principal do canal; recebe e atende', 'canal': 'irisac', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
 ]
 
 # corpo inteiro: a cabeça

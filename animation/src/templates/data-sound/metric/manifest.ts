@@ -15,6 +15,7 @@ export const dataSoundMetricEntry = defineEntry({
   name: 'DataSound — métrica',
   description: 'Uma métrica do DataSound: linha desenhada no tempo, eixo Y que reescala, contadores de ano e valor, ícone fantasma e fonte.',
   category: 'data-sound',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: MIN_FRAMES_PER_METRIC, maxFrames: MAX_FRAMES_PER_METRIC },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

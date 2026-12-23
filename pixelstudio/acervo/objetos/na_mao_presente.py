@@ -7,13 +7,13 @@ from gente_corpo import _ry
 from gente_objetos import _cor,bloco,bola,duas,mao
 from gente_poses import SEGURA,dois,um
 FICHAS=[
- {'id': 'mao_buque_girassois', 'resumo': 'buquê de girassóis, na mão de um personagem', 'canal': 'livre', 'codigo': 'buque_girassois'},
- {'id': 'mao_buque_rosas', 'resumo': 'buquê de rosas, na mão de um personagem', 'canal': 'livre', 'codigo': 'buque_rosas'},
- {'id': 'mao_caixa', 'resumo': 'caixa de papelão, na mão de um personagem', 'canal': 'livre', 'codigo': 'caixa'},
- {'id': 'mao_caixa_anel', 'resumo': 'caixinha de anel, na mão de um personagem', 'canal': 'livre', 'codigo': 'caixa_anel'},
- {'id': 'mao_cobertor', 'resumo': 'trouxa de cobertor, na mão de um personagem', 'canal': 'livre', 'codigo': 'cobertor'},
- {'id': 'mao_dinossauro', 'resumo': 'dinossauro de brinquedo, na mão de um personagem', 'canal': 'livre', 'codigo': 'dinossauro'},
- {'id': 'mao_gato', 'resumo': 'gato no colo, na mão de um personagem', 'canal': 'livre', 'codigo': 'gato'},
+ {'id': 'mao_buque_girassois', 'nome': 'buquê de girassóis na mão', 'resumo': 'buquê de girassóis, na mão de um personagem', 'canal': 'livre', 'codigo': 'buque_girassois'},
+ {'id': 'mao_buque_rosas', 'nome': 'buquê de rosas na mão', 'resumo': 'buquê de rosas, na mão de um personagem', 'canal': 'livre', 'codigo': 'buque_rosas'},
+ {'id': 'mao_caixa', 'nome': 'caixa de papelão na mão', 'resumo': 'caixa de papelão, na mão de um personagem', 'canal': 'livre', 'codigo': 'caixa'},
+ {'id': 'mao_caixa_anel', 'nome': 'caixinha de anel na mão', 'resumo': 'caixinha de anel, na mão de um personagem', 'canal': 'livre', 'codigo': 'caixa_anel'},
+ {'id': 'mao_cobertor', 'nome': 'trouxa de cobertor na mão', 'resumo': 'trouxa de cobertor, na mão de um personagem', 'canal': 'livre', 'codigo': 'cobertor'},
+ {'id': 'mao_dinossauro', 'nome': 'dinossauro de brinquedo na mão', 'resumo': 'dinossauro de brinquedo, na mão de um personagem', 'canal': 'livre', 'codigo': 'dinossauro'},
+ {'id': 'mao_gato', 'nome': 'gato no colo', 'resumo': 'gato no colo, na mão de um personagem', 'canal': 'livre', 'codigo': 'gato'},
 ]
 
 @mao('buque_rosas','buque_girassois')

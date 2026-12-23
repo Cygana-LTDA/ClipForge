@@ -24,6 +24,7 @@ export const repairBenchEntry = defineEntry({
   name: 'Bancada de reparo',
   description: 'Bancada em perspectiva com um notebook aberto. O cooler sai, recebe o nome, volta ao lugar, é parafusado, gira e solta o calor, enquanto a câmera se move devagar.',
   category: 'scene',
+  owner: 'shiva-labs',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

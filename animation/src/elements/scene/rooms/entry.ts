@@ -11,6 +11,8 @@ interface RoomText {
   id: string;
   name: string;
   description: string;
+  /** The brand whose room it is. */
+  owner: string;
   /** Where the person stops, and the thing it shows, with the article of each. */
   place: string;
   thing: string;
@@ -25,7 +27,7 @@ interface RoomText {
  *
  * A published version is immutable (references/new-template.md, "Versões").
  */
-const roomEntry = ({ id, name, description, place, thing, part, label }: RoomText) => {
+const roomEntry = ({ id, name, description, owner, place, thing, part, label }: RoomText) => {
   const events = { arrive: `o personagem chega ${place}`, show: `ele mostra ${thing}`, start: `${part} 1 de 4 fica pronto`, end: `${part} 4 de 4 fica pronto e o nome muda` };
   return defineEntry({
     id,
@@ -33,6 +35,7 @@ const roomEntry = ({ id, name, description, place, thing, part, label }: RoomTex
     name,
     description: `Sala fechada, filmada na altura dos olhos e de vários lados. ${description}`,
     category: 'scene',
+    owner,
     durationRule: { kind: 'range', minFrames: 120, maxFrames: 900 },
     constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
     props: {
@@ -70,6 +73,7 @@ export const teamRoomEntry = roomEntry({
   id: 'scene.team-room',
   name: 'Sala da equipe',
   description: 'O personagem entra pela porta, anda até a mesa, aponta a pasta do caso e fala com a câmera. Lotus Squad.',
+  owner: 'lotus',
   place: 'à mesa',
   thing: 'a pasta, e a folha sai',
   part: 'o item',
@@ -79,6 +83,7 @@ export const supportRoomEntry = roomEntry({
   id: 'scene.support-room',
   name: 'Sala do suporte',
   description: 'O personagem entra pela porta, anda até a mesa e mostra o HD de backup ligado ao notebook. Pixel.',
+  owner: 'pixel',
   place: 'à mesa',
   thing: 'o HD',
   part: 'o arquivo',
@@ -88,6 +93,7 @@ export const serverRoomEntry = roomEntry({
   id: 'scene.server-room',
   name: 'Sala dos servidores',
   description: 'O personagem entra pela porta, anda até os racks e mostra o switch, com o cabo que alimenta o ponto da parede. AtomX.',
+  owner: 'atomx',
   place: 'aos racks',
   thing: 'o switch',
   part: 'o ponto de rede',
@@ -95,10 +101,13 @@ export const serverRoomEntry = roomEntry({
 });
 /** v2: the label of the rack is only written where it can be read, not at the edge of the shot of the door. */
 export const serverRoomEntryV2 = defineEntry({ ...serverRoomEntry, version: 2 });
+/** v3: in the shot `detail` the rack begins below the title. */
+export const serverRoomEntryV3 = defineEntry({ ...serverRoomEntryV2, version: 3 });
 export const labRoomEntry = roomEntry({
   id: 'scene.lab-room',
   name: 'Sala do laboratório',
   description: 'O personagem entra pela porta, anda até a bancada e mostra o notebook aberto, com a peça que falta. Shiva Labs.',
+  owner: 'shiva-labs',
   place: 'à bancada',
   thing: 'o notebook aberto',
   part: 'a peça',
@@ -108,6 +117,7 @@ export const receptionRoomEntry = roomEntry({
   id: 'scene.reception-room',
   name: 'Sala da recepção',
   description: 'O personagem entra pela porta, anda até o balcão, toca a campainha e mostra a agenda. IRISAC.',
+  owner: 'irisac',
   place: 'ao balcão',
   thing: 'a campainha',
   part: 'o cliente',

@@ -2,7 +2,7 @@
 from salas import *
 from motor import acaso_v
 FICHAS=[
- {'id': 'pc', 'resumo': 'computador de mesa que abre, deitado ou em pé', 'canal': 'livre', 'cores': 'computador.cores', 'exemplo': {'args': [0, 3], 'camera': {'y': 1.6, 'incl': -20}}},
+ {'id': 'pc', 'nome': 'PC', 'resumo': 'computador de mesa que abre, deitado ou em pé', 'canal': 'livre', 'cores': 'computador.cores', 'exemplo': {'args': [0, 3], 'camera': {'y': 1.6, 'incl': -20}}},
  {'id': 'manta_mesa', 'resumo': 'manta xadrez que embrulha e abre em quatro abas', 'canal': 'livre', 'cores': 'computador.cores', 'exemplo': {'args': [0, 3, 0]}},
 ]
 

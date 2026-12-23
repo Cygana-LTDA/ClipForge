@@ -204,7 +204,7 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
     const path = `/${list}/${i}`;
     const entry = read.object(item, path);
     if (!entry) return;
-    read.closed(entry, path, ['id', 'version', 'name', 'description', 'category', 'durationRule', 'constraints', 'props']);
+    read.closed(entry, path, ['id', 'version', 'name', 'description', 'category', 'owner', 'durationRule', 'constraints', 'props']);
     const id = read.string(entry, 'id', path, { required: true, minLength: 1, maxLength: 64, format: (v) => ENTRY_ID_PATTERN.test(v), formatName: 'id de catálogo' });
     const version = read.integer(entry, 'version', path, { required: true, min: 1, max: INT32_MAX });
     if (id !== undefined && version !== undefined) {
@@ -215,6 +215,7 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
     read.string(entry, 'name', path, { required: true, minLength: 1, maxLength: 120 });
     read.string(entry, 'description', path, { required: true, minLength: 1, maxLength: 1000 });
     read.string(entry, 'category', path, { required: true, minLength: 1, maxLength: 64, format: (v) => SLUG_PATTERN.test(v), formatName: 'slug' });
+    read.string(entry, 'owner', path, { minLength: 1, maxLength: 64, format: (v) => SLUG_PATTERN.test(v), formatName: 'slug' });
 
     const constraints = read.object(read.required(entry, 'constraints', path), `${path}/constraints`);
     if (constraints) {

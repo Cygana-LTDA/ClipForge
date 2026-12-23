@@ -12,7 +12,7 @@ FICHAS=[
  {'id': 'contra', 'resumo': 'contraluz: a silhueta riscada de luz', 'canal': 'livre', 'exemplo': {'kw': {'quem': 'florista'}}},
  {'id': 'ofusca', 'resumo': 'lanterna apontada para a câmera', 'canal': 'livre', 'exemplo': {'kw': {'quem': 'florista'}}},
  {'id': 'facho', 'resumo': 'facho de lanterna que sai da mão', 'canal': 'livre', 'exemplo': {'kw': {'quem': 'florista'}}},
- {'id': 'raio_ceu', 'resumo': 'relâmpago no céu das janelas', 'canal': 'livre', 'exemplo': {'sem_imagem': True}},
+ {'id': 'raio_ceu', 'nome': 'raio no céu', 'resumo': 'relâmpago no céu das janelas', 'canal': 'livre', 'exemplo': {'sem_imagem': True}},
  {'id': 'vidro_molhado', 'resumo': 'gotas no vidro na frente da câmera', 'canal': 'livre'},
  {'id': 'sombra_de_cima', 'resumo': 'a cena some no escuro em volta de um ponto', 'canal': 'livre'},
  {'id': 'claraboia', 'resumo': 'facho de sol que desce do teto, com poeira', 'canal': 'livre', 'exemplo': {'kw': {'c': [0.3, 3.4], 'teto': 3.2, 'meia': [0.7, 0.5]}}},

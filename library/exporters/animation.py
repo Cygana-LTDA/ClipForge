@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..contract import OWN_WORK, item
 from ..paths import written
-from . import LOTUS_BRANDS, Export, tags
+from . import LOTUS_BRANDS, Export, channel, tags
 
 MODULE = "animation"
 KIND_OF_CATEGORY = {"character": "character", "scene": "place"}      # every other category is something on the screen
@@ -27,8 +27,8 @@ def inputs(root: Path) -> list[Path]:
 
 
 def _brands(entry: dict) -> list[str]:
-    """The Lotus brands the entry names: in its text, or as the options of a prop (the main character of each brand).
-    The manifest has no owner field; an entry that names no brand leaves the owner empty."""
+    """The Lotus brands the entry names, to find it by them: in its text, or as the options of a prop (the main character
+    of each brand). It says nothing about the owner, which the entry declares."""
     text = f"{entry['name']} {entry['description']}"
     # «pixel» in lower case is the unit («60 px», «em pixels»), so names count only as the brand writes them
     named = [slug for slug, name in LOTUS_BRANDS.items() if re.search(rf"\b{name}\b", text)]
@@ -59,9 +59,10 @@ def export(root: Path) -> Export:
     for group, default in (("elements", "element"), ("templates", "template")):
         for entry in manifest[group]:
             kind = KIND_OF_CATEGORY.get(entry["category"], default) if group == "elements" else default
-            named = _brands(entry)
+            owner = entry.get("owner", "")                   # absent when nobody has said: the card stays without one
+            arm = owner if owner in LOTUS_BRANDS else ""
             out.items.append(item(MODULE, kind, entry["id"], entry["name"], version=str(entry["version"]),
-                                  summary=entry["description"], tags=tags(entry["category"], *named),
-                                  owner="lotus" if named else "", license=LICENSE,
+                                  summary=entry["description"], tags=tags(entry["category"], arm, *_brands(entry)),
+                                  owner=channel(owner), license=LICENSE,
                                   source=declared.get(entry["id"], "")))
     return out

@@ -7,8 +7,8 @@ from gente_grades_apoio import J
 from rosto_elenco import _ROUPA_LADO
 from gente_elenco import registra
 FICHAS=[
- {'id': 'mae', 'resumo': 'mãe com capa de chuva', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'crianca', 'resumo': "criança com capuz de dinossauro (capuz='baixo' mostra os cachos)", 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'mae', 'nome': 'mãe', 'resumo': 'mãe com capa de chuva', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'crianca', 'nome': 'criança', 'resumo': "criança com capuz de dinossauro (capuz='baixo' mostra os cachos)", 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
 ]
 
 # corpo inteiro: a cabeça

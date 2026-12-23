@@ -16,6 +16,7 @@ export const rapidFactsEntry = defineEntry({
   name: 'Fatos em sequência rápida',
   description: 'Vários fatos numa cena só, um bloco a cada 5–7 s, com contador "FATO i/n", imagem com Ken Burns por fato e corte seco entre eles.',
   category: 'story',
+  owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'facts', minFramesPerItem: MIN_FRAMES_PER_FACT, maxFramesPerItem: MAX_FRAMES_PER_FACT },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

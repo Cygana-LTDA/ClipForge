@@ -7,8 +7,8 @@ from gente_grades_apoio import J,tres_quartos
 from rosto_elenco import _ROUPA_LADO
 from gente_elenco import registra
 FICHAS=[
- {'id': 'estoquista_a', 'resumo': 'estoquista baixa, colete', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
- {'id': 'estoquista_b', 'resumo': 'estoquista alto, colete', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'estoquista_a', 'nome': 'estoquista A', 'resumo': 'estoquista baixa, colete', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
+ {'id': 'estoquista_b', 'nome': 'estoquista B', 'resumo': 'estoquista alto, colete', 'canal': 'livre', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': 'todas as pessoas'},
 ]
 
 # corpo inteiro: a cabeça

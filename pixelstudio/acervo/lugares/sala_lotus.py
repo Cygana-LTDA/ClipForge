@@ -2,7 +2,7 @@
 import sys
 from motor import *
 FICHAS=[
- {'id': 'lotus', 'resumo': 'sala de reunião com mesa redonda e estante', 'canal': 'lotus'},
+ {'id': 'lotus', 'nome': 'Lotus', 'resumo': 'sala de reunião com mesa redonda e estante', 'canal': 'lotus'},
 ]
 rampa('ceu','#2E2744','#5A3E5C','#8E5562','#C07A66','#E2A877','#F2D09A'); rampa('predio','#17162A','#241F35','#352B42','#4C3B50','#6A4F5E','#8E6A6C')
 S=Sala(cx=112); JAN=(3.85,.95,5.65,2.55)

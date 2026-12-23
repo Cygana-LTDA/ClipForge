@@ -5,16 +5,16 @@ import fonte
 from moveis import _escala,fx,letreiro,tudo
 from acervo.objetos.luzes import luminaria_tubo
 FICHAS=[
- {'id': 'poca', 'resumo': 'poça de água no chão', 'canal': 'livre'},
+ {'id': 'poca', 'nome': 'poça', 'resumo': 'poça de água no chão', 'canal': 'livre'},
  {'id': 'poste', 'resumo': 'poste de rua, aceso ou apagado', 'canal': 'livre'},
- {'id': 'arvore', 'resumo': 'árvore de copa redonda', 'canal': 'livre'},
+ {'id': 'arvore', 'nome': 'árvore', 'resumo': 'árvore de copa redonda', 'canal': 'livre'},
  {'id': 'fachada', 'resumo': 'parede de prédio com vãos de verdade e placa', 'canal': 'livre', 'exemplo': {'args': [0, 4.6], 'kw': {'w': 3.4, 'h': 3.2, 'texto': 'LOJA', 'vaos': [[-1.2, 0.7, 0.2, 2.0], [0.5, 0, 1.3, 2.0]]}}},
  {'id': 'interior', 'resumo': 'miolo de loja atrás de uma vitrine', 'canal': 'livre', 'exemplo': {'args': [-1.4, 1.4, 3.2, 4.8]}},
  {'id': 'reflexos', 'resumo': 'riscos de reflexo de vidro', 'canal': 'livre', 'exemplo': {'args': [0, 0.6, 4.9, 1.4, 1.2]}},
  {'id': 'toldo', 'resumo': 'toldo listrado', 'canal': 'livre', 'exemplo': {'args': [0, 2.0, 4.98]}},
- {'id': 'banco_praca', 'resumo': 'banco de praça', 'canal': 'livre'},
+ {'id': 'banco_praca', 'nome': 'banco de praça', 'resumo': 'banco de praça', 'canal': 'livre'},
  {'id': 'guarda_corpo', 'resumo': 'guarda-corpo de metal', 'canal': 'livre', 'exemplo': {'args': [-1.2, 1.2, 3]}},
- {'id': 'caixa_dagua', 'resumo': "caixa-d'água", 'canal': 'livre'},
+ {'id': 'caixa_dagua', 'nome': "caixa-d'água", 'resumo': "caixa-d'água", 'canal': 'livre'},
  {'id': 'antena', 'resumo': 'antena de telhado', 'canal': 'livre'},
  {'id': 'palete', 'resumo': 'palete com caixas', 'canal': 'livre'},
  {'id': 'exterior', 'resumo': 'chão, rua e céu para uma cena ao ar livre', 'canal': 'livre', 'exemplo': {'args': []}},

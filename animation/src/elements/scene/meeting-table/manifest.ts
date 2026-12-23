@@ -24,6 +24,7 @@ export const meetingTableEntry = defineEntry({
   name: 'Mesa de encontro',
   description: 'Mesa em losango vista do alto. Quatro abas se abrem, uma por braço (Pixel, AtomX, Cygana e Shiva Labs), cada uma com um objeto; os objetos se juntam, a pasta do caso pousa no centro, recebe a peça vermelha e mostra os quatro itens marcados, já com o nome do fim.',
   category: 'scene',
+  owner: 'lotus',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

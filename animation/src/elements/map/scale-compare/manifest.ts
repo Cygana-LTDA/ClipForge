@@ -15,6 +15,7 @@ export const scaleCompareEntry = defineEntry({
   name: 'Comparação de tamanho',
   description: 'Países na mesma escala (área real), do menor para o maior, com a câmera começando no menor e se afastando até mostrar todos.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

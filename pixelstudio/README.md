@@ -26,7 +26,7 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
 | Comando | `comandos/`, com o nome no quadro acima |
 
-Cada arquivo do acervo traz a lista `FICHAS` ao lado dos desenhos: `{'id','resumo','canal'}` e, se preciso, `vistas`, `codigo`, `cores` e `exemplo`. O tipo sai da
+Cada arquivo do acervo traz a lista `FICHAS` ao lado dos desenhos: `{'id','resumo','canal'}` e, se preciso, `nome` (quando o id não mostra o acento ou a preposição: `mae`, «mãe»), `vistas`, `codigo`, `cores` e `exemplo`. O tipo sai da
 pasta. Móvel também precisa de um exemplo em `EXEMPLOS={'id': {'args': [0, 3], 'kw': {...}}}`, logo abaixo: é a chamada que `acervo.py exemplo ID` mostra e que a folha
 desenha. As duas são lidas como texto, então só aceitam valores escritos por extenso. Não há índice para editar: o arquivo novo aparece sozinho em
 `comandos/acervo.py listar`, e dois agentes criam ao mesmo tempo sem mexer no mesmo arquivo de desenho. Depois de criar:

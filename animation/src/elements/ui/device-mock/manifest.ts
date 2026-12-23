@@ -15,6 +15,7 @@ export const deviceMockEntry = defineEntry({
   name: 'Mockup de dispositivo',
   description: 'Moldura de celular ou notebook desenhada em CSS, com imagem do projeto ou tela de cor na área da tela.',
   category: 'ui',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

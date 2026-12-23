@@ -11,6 +11,7 @@ export const numberBadgeEntry = defineEntry({
   name: 'Selo de número',
   description: 'Selo redondo ou quadrado com número curto ("#1", "×40"), com entrada em mola opcional.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },

@@ -22,6 +22,7 @@ export const spriteSwarmEntry = defineEntry({
   name: 'Enxame de ícones',
   description: 'N cópias de um ícone (bandeira, silhueta de país, ponto ou quadrado) enchendo um território ou a caixa, com posições por semente e contagem animada.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

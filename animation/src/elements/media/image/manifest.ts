@@ -12,6 +12,7 @@ export const imageEntry = defineEntry({
   name: 'Imagem',
   description: 'Imagem do projeto numa caixa (tela cheia por padrão), com ajuste cover/contain, foco, escurecimento e fade de entrada.',
   category: 'media',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

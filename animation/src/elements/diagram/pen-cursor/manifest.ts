@@ -15,6 +15,7 @@ export const penCursorEntry = defineEntry({
   name: 'Lápis',
   description: 'Lápis cuja ponta segue a ponta do traço que está sendo desenhado ao longo dos pontos; pode desenhar o traço e some depois.',
   category: 'diagram',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

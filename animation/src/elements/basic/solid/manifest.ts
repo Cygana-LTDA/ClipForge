@@ -7,6 +7,7 @@ export const solidEntry = defineEntry({
   name: 'Fundo sólido',
   description: 'Preenche o quadro com uma cor.',
   category: 'background',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

@@ -2,16 +2,16 @@
 from motor import *
 from moveis import fx
 FICHAS=[
- {'id': 'mesa_escritorio', 'resumo': 'mesa de escritório com gaveteiro', 'canal': 'livre'},
+ {'id': 'mesa_escritorio', 'nome': 'mesa de escritório', 'resumo': 'mesa de escritório com gaveteiro', 'canal': 'livre'},
  {'id': 'mesa_redonda', 'resumo': 'mesa redonda, com ou sem toalha', 'canal': 'livre'},
- {'id': 'cadeira_giratoria', 'resumo': 'cadeira de escritório', 'canal': 'livre'},
+ {'id': 'cadeira_giratoria', 'nome': 'cadeira giratória', 'resumo': 'cadeira de escritório', 'canal': 'livre'},
  {'id': 'estante_caixas', 'resumo': 'estante com caixas coloridas', 'canal': 'livre'},
  {'id': 'gaveteiro', 'resumo': 'gaveteiro baixo de várias gavetas', 'canal': 'livre'},
  {'id': 'prateleira', 'resumo': 'prateleira de parede com itens', 'canal': 'livre', 'exemplo': {'args': [0, 1.4, 4.98]}},
  {'id': 'banco', 'resumo': 'banquinho redondo', 'canal': 'livre'},
  {'id': 'poltrona', 'resumo': 'poltrona redonda', 'canal': 'livre'},
- {'id': 'sofa', 'resumo': 'sofá de dois lugares', 'canal': 'livre'},
- {'id': 'balcao', 'resumo': 'balcão de atendimento', 'canal': 'livre'},
+ {'id': 'sofa', 'nome': 'sofá', 'resumo': 'sofá de dois lugares', 'canal': 'livre'},
+ {'id': 'balcao', 'nome': 'balcão', 'resumo': 'balcão de atendimento', 'canal': 'livre'},
 ]
 EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
  'mesa_escritorio': {'args': [0, 3]}, 'mesa_redonda': {'args': [0, 3]}, 'cadeira_giratoria': {'args': [0, 3]}, 'estante_caixas': {'args': [0, 3]},

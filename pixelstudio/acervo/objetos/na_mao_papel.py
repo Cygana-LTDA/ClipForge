@@ -6,15 +6,15 @@ from gente_objetos import _papel,bloco,duas,mao
 from gente_poses import SEGURA,dois,um
 CORES_PASTA=('red','ambar','azul')
 FICHAS=[
- {'id': 'mao_caneta', 'resumo': 'caneta, na mão de um personagem', 'canal': 'livre', 'codigo': 'caneta'},
- {'id': 'mao_cartao', 'resumo': 'cartão, na mão de um personagem', 'canal': 'livre', 'codigo': 'cartao'},
- {'id': 'mao_convite', 'resumo': 'convite, na mão de um personagem', 'canal': 'livre', 'codigo': 'convite'},
- {'id': 'mao_folha', 'resumo': 'folha de papel, na mão de um personagem', 'canal': 'livre', 'codigo': 'folha'},
- {'id': 'mao_notebook', 'resumo': 'notebook, na mão de um personagem', 'canal': 'livre', 'codigo': 'notebook'},
- {'id': 'mao_pastas', 'resumo': 'pastas, na mão de um personagem', 'canal': 'livre', 'codigo': 'pastas'},
- {'id': 'mao_pilha', 'resumo': 'pilha de caixas, na mão de um personagem', 'canal': 'livre', 'codigo': 'pilha'},
- {'id': 'mao_placa', 'resumo': 'placa com aviso, na mão de um personagem', 'canal': 'livre', 'codigo': 'placa'},
- {'id': 'mao_prancheta', 'resumo': 'prancheta, na mão de um personagem', 'canal': 'livre', 'codigo': 'prancheta'},
+ {'id': 'mao_caneta', 'nome': 'caneta na mão', 'resumo': 'caneta, na mão de um personagem', 'canal': 'livre', 'codigo': 'caneta'},
+ {'id': 'mao_cartao', 'nome': 'cartão na mão', 'resumo': 'cartão, na mão de um personagem', 'canal': 'livre', 'codigo': 'cartao'},
+ {'id': 'mao_convite', 'nome': 'convite na mão', 'resumo': 'convite, na mão de um personagem', 'canal': 'livre', 'codigo': 'convite'},
+ {'id': 'mao_folha', 'nome': 'folha de papel na mão', 'resumo': 'folha de papel, na mão de um personagem', 'canal': 'livre', 'codigo': 'folha'},
+ {'id': 'mao_notebook', 'nome': 'notebook na mão', 'resumo': 'notebook, na mão de um personagem', 'canal': 'livre', 'codigo': 'notebook'},
+ {'id': 'mao_pastas', 'nome': 'pastas na mão', 'resumo': 'pastas, na mão de um personagem', 'canal': 'livre', 'codigo': 'pastas'},
+ {'id': 'mao_pilha', 'nome': 'pilha de caixas na mão', 'resumo': 'pilha de caixas, na mão de um personagem', 'canal': 'livre', 'codigo': 'pilha'},
+ {'id': 'mao_placa', 'nome': 'placa com aviso na mão', 'resumo': 'placa com aviso, na mão de um personagem', 'canal': 'livre', 'codigo': 'placa'},
+ {'id': 'mao_prancheta', 'nome': 'prancheta na mão', 'resumo': 'prancheta, na mão de um personagem', 'canal': 'livre', 'codigo': 'prancheta'},
 ]
 
 @mao('prancheta')

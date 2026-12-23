@@ -14,6 +14,7 @@ export const kineticWordStackEntry = defineEntry({
   name: 'Pilha de palavras',
   description: 'Uma palavra por linha, grande, cada uma entrando com o gesto da marca. Para gancho, virada ou fecho.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 600 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

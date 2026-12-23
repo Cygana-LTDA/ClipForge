@@ -13,6 +13,7 @@ export const hookRevealEntry = defineEntry({
   name: 'Gancho → Revelação',
   description: 'Uma frase-gancho que dá lugar à revelação com a palavra-chave destacada em amarelo, sobre B-roll opcional.',
   category: 'story',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

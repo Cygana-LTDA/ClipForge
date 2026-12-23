@@ -14,6 +14,7 @@ export const wordRotateEntry = defineEntry({
   name: 'Palavra que troca',
   description: 'Frase fixa com uma palavra que troca no mesmo lugar, como um painel que vira. A troca segue a marca do documento.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

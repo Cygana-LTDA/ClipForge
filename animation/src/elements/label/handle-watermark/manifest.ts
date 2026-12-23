@@ -12,6 +12,7 @@ export const handleWatermarkEntry = defineEntry({
   name: 'Marca d\'água @handle',
   description: 'Marca d\'água "@handle" pequena e semitransparente, fixa durante a camada.',
   category: 'label',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

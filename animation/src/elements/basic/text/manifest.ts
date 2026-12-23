@@ -7,6 +7,7 @@ export const textEntry = defineEntry({
   name: 'Texto',
   description: 'Bloco de texto posicionado pelo centro.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

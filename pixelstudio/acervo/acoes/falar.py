@@ -7,12 +7,12 @@ FICHAS=[
  {'id': 'falar_forte', 'resumo': 'conta nos dedos e bate a mão', 'canal': 'livre'},
  {'id': 'apontar', 'resumo': 'aponta para o lado, a frente, o alto, o chão ou o outro', 'canal': 'livre'},
  {'id': 'sim', 'resumo': 'faz que sim', 'canal': 'livre'},
- {'id': 'nao', 'resumo': 'faz que não', 'canal': 'livre'},
+ {'id': 'nao', 'nome': 'não com a cabeça', 'resumo': 'faz que não', 'canal': 'livre'},
  {'id': 'acenar', 'resumo': 'acena com a mão', 'canal': 'livre'},
  {'id': 'telefone', 'resumo': 'telefone no ouvido', 'canal': 'livre'},
  {'id': 'telefone_dois', 'resumo': 'um celular em cada orelha, corpo indo de um para o outro', 'canal': 'livre'},
  {'id': 'dar_de_ombros', 'resumo': 'dá de ombros', 'canal': 'livre'},
- {'id': 'mao_peito', 'resumo': 'mão no peito, comovido', 'canal': 'livre'},
+ {'id': 'mao_peito', 'nome': 'mão no peito', 'resumo': 'mão no peito, comovido', 'canal': 'livre'},
 ]
 
 AB_E=dict(me=(-13,-19,17),ce=(-.7,-1,-.4),he='aberta'); AB_D=dict(md=(13,-19,17),cd=(.7,-1,-.4),hd='aberta'); SO_E=dict(me=(-16.5,-36,4),ce=(-.55,-.1,-1.),he='solta'); SO_D=dict(md=(16.5,-36,4),cd=(.55,-.1,-1.),hd='solta')

@@ -22,6 +22,7 @@ export const techStageEntry = defineEntry({
   name: 'Palco preto tech',
   description: 'Palco preto com legenda progressiva no topo, mockups de dispositivo rotulados ou tabela de specs, nota de fonte e mascote.',
   category: 'tech-stage',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

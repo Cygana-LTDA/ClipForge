@@ -47,7 +47,7 @@ public static class AnimationManifestParser
         private static readonly string[] RootFields = ["contract", "version", "package", "runtime", "brands", "templates", "elements"];
         private static readonly string[] BrandFields = ["id", "name", "colors", "fonts", "surfaces"];
         private static readonly string[] FontFields = ["token", "family", "file", "sha256", "weight", "style"];
-        private static readonly string[] EntryFields = ["id", "version", "name", "description", "category", "durationRule", "constraints", "props"];
+        private static readonly string[] EntryFields = ["id", "version", "name", "description", "category", "owner", "durationRule", "constraints", "props"];
         private static readonly string[] CommonPropFields = ["type", "required", "default", "label", "description"];
         private static readonly string[] FontStyles = ["normal", "italic"];
 
@@ -512,13 +512,14 @@ public static class AnimationManifestParser
             var name = ReadRequiredText(entry, "name", path, 1, 120);
             var description = ReadRequiredText(entry, "description", path, 1, 1000);
             var category = ReadSlug(entry, "category", path);
+            var owner = entry.TryGetProperty("owner", out _) ? ReadSlug(entry, "owner", path) : null;
             var props = ReadPropsObject(entry, path);
             var rule = ReadDurationRule(entry, path);
             var constraints = ReadConstraints(entry, path);
 
             return sink.ErrorCount == errors && id is not null && version is not null && name is not null &&
                 description is not null && category is not null && props is not null && rule is not null && constraints is not null
-                ? new(id, version.Value, name, description, category, rule, constraints, props)
+                ? new(id, version.Value, name, description, category, rule, constraints, props, owner)
                 : null;
         }
 

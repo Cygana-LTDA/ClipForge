@@ -12,6 +12,7 @@ export const sceneTitleEntry = defineEntry({
   name: 'Título da cena',
   description: 'Título de uma a três linhas, com a palavra-chave destacada do jeito da marca: tecla, corte inclinado, etiqueta de cabo, pílula ou só a cor.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

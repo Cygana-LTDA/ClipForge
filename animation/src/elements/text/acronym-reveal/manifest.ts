@@ -13,6 +13,7 @@ export const acronymRevealEntry = defineEntry({
   name: 'Sigla por extenso',
   description: 'A sigla grande abre em linhas: cada letra desce para a sua, e um traço a liga à palavra que ela abrevia.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

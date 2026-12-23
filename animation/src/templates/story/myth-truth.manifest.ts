@@ -13,6 +13,7 @@ export const mythTruthEntry = defineEntry({
   name: 'Mito × Verdade',
   description: 'Uma afirmação com o carimbo FALSO ou VERDADE batendo sobre ela e a explicação em seguida, sobre B-roll opcional.',
   category: 'story',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

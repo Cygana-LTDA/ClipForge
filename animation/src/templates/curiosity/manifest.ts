@@ -19,6 +19,7 @@ export const curiosityEntry = defineEntry({
   name: 'Curiosidade pt-BR',
   description: 'Curiosidade com legenda punch, faixa de título, rótulos com linha-guia e chip, setas vermelhas, selo de acelerado, CTA final e @handle sobre B-roll.',
   category: 'curiosity',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

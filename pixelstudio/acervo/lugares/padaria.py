@@ -10,7 +10,7 @@ FICHAS=[
  {'id': 'padaria_obra', 'resumo': 'a padaria no meio da obra: escada, bobina, computador aberto', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.5}}},
  {'id': 'padaria_pronta', 'resumo': 'a padaria pronta, vazia, no fim da tarde', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.5}}},
  {'id': 'padaria_massa', 'resumo': 'a padaria de madrugada, com massa e assadeira na mesa', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.5}}},
- {'id': 'padaria_pao', 'resumo': 'a padaria de manhã, cheia de pão', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.5}}},
+ {'id': 'padaria_pao', 'nome': 'padaria com pão', 'resumo': 'a padaria de manhã, cheia de pão', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.5}}},
  {'id': 'rua_padaria_tarde', 'resumo': 'fachada da padaria e calçada, luz quente', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.8}}},
  {'id': 'rua_padaria_vazia', 'resumo': 'a mesma fachada com a vitrine tapada de jornal', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.8}}},
  {'id': 'rua_padaria_alva', 'resumo': 'a mesma fachada antes de amanhecer, janela acesa', 'canal': 'livre', 'exemplo': {'camera': {'z': -1.8}}},

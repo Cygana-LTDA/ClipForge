@@ -11,6 +11,7 @@ export const titleCardEntry = defineEntry({
   name: 'Cartão de título',
   description: 'Título centralizado sobre fundo sólido. Template trivial da F1.',
   category: 'basic',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

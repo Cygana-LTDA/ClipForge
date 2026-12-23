@@ -23,6 +23,7 @@ export const handAnnotationEntry = defineEntry({
   name: 'Anotação à mão',
   description: 'Círculo, sublinhado ou rabisco desenhado à mão em volta de uma caixa-alvo.',
   category: 'diagram',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

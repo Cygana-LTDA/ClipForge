@@ -8,20 +8,20 @@ from gente_corpo import _ry
 from gente_objetos import _cor,bloco,bola,duas,mao
 from gente_poses import SEGURA,dois,um
 FICHAS=[
- {'id': 'mao_cabo', 'resumo': 'rolo de cabo, na mão de um personagem', 'canal': 'livre', 'codigo': 'cabo'},
- {'id': 'mao_celular', 'resumo': 'celular, na mão de um personagem', 'canal': 'livre', 'codigo': 'celular'},
- {'id': 'mao_chave_fenda', 'resumo': 'chave de fenda, na mão de um personagem', 'canal': 'livre', 'codigo': 'chave_fenda'},
- {'id': 'mao_chave_inglesa', 'resumo': 'chave inglesa, na mão de um personagem', 'canal': 'livre', 'codigo': 'chave_inglesa'},
- {'id': 'mao_computador', 'resumo': 'computador de mesa, na mão de um personagem', 'canal': 'livre', 'codigo': 'computador'},
- {'id': 'mao_escada', 'resumo': 'escada no ombro, na mão de um personagem', 'canal': 'livre', 'codigo': 'escada'},
- {'id': 'mao_fone', 'resumo': 'fone de atendimento, na mão de um personagem', 'canal': 'livre', 'codigo': 'fone'},
- {'id': 'mao_lanterna', 'resumo': 'lanterna, na mão de um personagem', 'canal': 'livre', 'codigo': 'lanterna'},
- {'id': 'mao_leitor', 'resumo': 'leitor de código, na mão de um personagem', 'canal': 'livre', 'codigo': 'leitor'},
- {'id': 'mao_maleta', 'resumo': 'maleta de ferramentas, na mão de um personagem', 'canal': 'livre', 'codigo': 'maleta'},
- {'id': 'mao_medidor', 'resumo': 'medidor, na mão de um personagem', 'canal': 'livre', 'codigo': 'medidor'},
- {'id': 'mao_pinca', 'resumo': 'pinça, na mão de um personagem', 'canal': 'livre', 'codigo': 'pinca'},
- {'id': 'mao_tablet', 'resumo': 'tablet, na mão de um personagem', 'canal': 'livre', 'codigo': 'tablet'},
- {'id': 'mao_trena', 'resumo': 'trena, na mão de um personagem', 'canal': 'livre', 'codigo': 'trena'},
+ {'id': 'mao_cabo', 'nome': 'rolo de cabo na mão', 'resumo': 'rolo de cabo, na mão de um personagem', 'canal': 'livre', 'codigo': 'cabo'},
+ {'id': 'mao_celular', 'nome': 'celular na mão', 'resumo': 'celular, na mão de um personagem', 'canal': 'livre', 'codigo': 'celular'},
+ {'id': 'mao_chave_fenda', 'nome': 'chave de fenda na mão', 'resumo': 'chave de fenda, na mão de um personagem', 'canal': 'livre', 'codigo': 'chave_fenda'},
+ {'id': 'mao_chave_inglesa', 'nome': 'chave inglesa na mão', 'resumo': 'chave inglesa, na mão de um personagem', 'canal': 'livre', 'codigo': 'chave_inglesa'},
+ {'id': 'mao_computador', 'nome': 'computador de mesa na mão', 'resumo': 'computador de mesa, na mão de um personagem', 'canal': 'livre', 'codigo': 'computador'},
+ {'id': 'mao_escada', 'nome': 'escada no ombro', 'resumo': 'escada no ombro, na mão de um personagem', 'canal': 'livre', 'codigo': 'escada'},
+ {'id': 'mao_fone', 'nome': 'fone de atendimento na mão', 'resumo': 'fone de atendimento, na mão de um personagem', 'canal': 'livre', 'codigo': 'fone'},
+ {'id': 'mao_lanterna', 'nome': 'lanterna na mão', 'resumo': 'lanterna, na mão de um personagem', 'canal': 'livre', 'codigo': 'lanterna'},
+ {'id': 'mao_leitor', 'nome': 'leitor de código na mão', 'resumo': 'leitor de código, na mão de um personagem', 'canal': 'livre', 'codigo': 'leitor'},
+ {'id': 'mao_maleta', 'nome': 'maleta de ferramentas na mão', 'resumo': 'maleta de ferramentas, na mão de um personagem', 'canal': 'livre', 'codigo': 'maleta'},
+ {'id': 'mao_medidor', 'nome': 'medidor na mão', 'resumo': 'medidor, na mão de um personagem', 'canal': 'livre', 'codigo': 'medidor'},
+ {'id': 'mao_pinca', 'nome': 'pinça na mão', 'resumo': 'pinça, na mão de um personagem', 'canal': 'livre', 'codigo': 'pinca'},
+ {'id': 'mao_tablet', 'nome': 'tablet na mão', 'resumo': 'tablet, na mão de um personagem', 'canal': 'livre', 'codigo': 'tablet'},
+ {'id': 'mao_trena', 'nome': 'trena na mão', 'resumo': 'trena, na mão de um personagem', 'canal': 'livre', 'codigo': 'trena'},
 ]
 
 @mao('celular','celular_ouvido')

@@ -11,6 +11,7 @@ export const paginationDotsEntry = defineEntry({
   name: 'Paginação em pontos',
   description: 'Pontos que marcam o segmento atual; o ativo vira uma pílula na cor do segmento.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

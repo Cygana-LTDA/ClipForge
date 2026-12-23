@@ -4,7 +4,7 @@ from motor import *
 from motor import Peca
 import motor
 FICHAS=[
- {'id': 'irisac', 'resumo': 'recepção redonda, clara, com vista da noite', 'canal': 'irisac'},
+ {'id': 'irisac', 'nome': 'IRISAC', 'resumo': 'recepção redonda, clara, com vista da noite', 'canal': 'irisac'},
 ]
 rampa('muro','#17141F','#262131','#3A3346','#564C5F','#776A78','#988892'); rampa('muro2','#1E1A28','#302A3B','#483F52','#675B6C','#887985','#A6969B')
 rampa('rosa','#33122A','#66203F','#A02F4C','#DA4A61','#EA7580','#F6A9A2')

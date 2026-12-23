@@ -15,6 +15,7 @@ export const videoEntry = defineEntry({
   name: 'Vídeo',
   description: 'Vídeo do projeto desenhado a partir de quadros extraídos pelo FFmpeg (sem áudio), com início, repetição e escurecimento.',
   category: 'media',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

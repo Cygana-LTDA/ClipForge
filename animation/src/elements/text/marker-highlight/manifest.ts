@@ -13,6 +13,7 @@ export const markerHighlightEntry = defineEntry({
   name: 'Marca-texto',
   description: 'Frase inteira na tela com uma faixa cheia que cresce atrás do trecho marcado com [[ ]]. Uma faixa por cena.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 600 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

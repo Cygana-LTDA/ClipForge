@@ -21,6 +21,7 @@ export const teamEntry = defineEntry({
   name: 'Personagem principal',
   description: 'O personagem principal de cada marca: neutro, sorriso, dúvida, descoberta, concentrado, ouvindo ou falando. A boca e a mão seguem as palavras da narração.',
   category: 'character',
+  owner: 'lotus',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

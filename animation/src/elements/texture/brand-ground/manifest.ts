@@ -21,6 +21,7 @@ export const brandGroundEntry = defineEntry({
   name: 'Fundo da marca',
   description: 'Fundo da marca na superfície pedida: grade de 72 px, trajetos de linha (AtomX), curvas (IRISAC), mesa vista de cima (Pixel) ou bancada em diagonal (Shiva Labs), com brilho suave num canto nas escuras.',
   category: 'texture',
+  owner: 'lotus',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

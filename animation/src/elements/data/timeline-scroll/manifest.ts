@@ -16,6 +16,7 @@ export const timelineScrollEntry = defineEntry({
   name: 'Linha do tempo que rola',
   description: 'Etapas ou marcos numa linha vertical; a câmera para em cada um e rola até o próximo. O atual fica cheio ou em destaque.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

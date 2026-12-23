@@ -14,6 +14,7 @@ export const ctaEndCardEntry = defineEntry({
   name: 'Card final de CTA',
   description: 'Card de chamada final "COMENTA X" com a mãozinha apontando para baixo (SVG próprio) e entrada em mola.',
   category: 'ui',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

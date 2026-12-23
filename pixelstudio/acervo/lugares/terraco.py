@@ -7,7 +7,7 @@ from acervo.lugares.floricultura import cores
 from acervo.objetos.flores import desenho_em
 from acervo.objetos import flores as D
 FICHAS=[
- {'id': 'terraco', 'resumo': 'terraço à noite com varal de lâmpadas, mesas e a cidade', 'canal': 'livre'},
+ {'id': 'terraco', 'nome': 'terraço', 'resumo': 'terraço à noite com varal de lâmpadas, mesas e a cidade', 'canal': 'livre'},
 ]
 
 N_LAMPADAS=30

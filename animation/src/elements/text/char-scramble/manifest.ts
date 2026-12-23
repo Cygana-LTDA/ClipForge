@@ -13,6 +13,7 @@ export const charScrambleEntry = defineEntry({
   name: 'Letras que assentam',
   description: 'Letras embaralhadas que assentam uma a uma na frase final. Use uma vez por vídeo.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 600 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

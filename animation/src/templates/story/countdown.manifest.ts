@@ -12,6 +12,7 @@ export const countdownEntry = defineEntry({
   name: 'Contagem regressiva (Top N)',
   description: 'Um item do Top N: selo grande com a posição, título e detalhe opcional, sobre B-roll opcional. Uma cena por item.',
   category: 'story',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

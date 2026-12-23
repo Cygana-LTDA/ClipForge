@@ -69,6 +69,7 @@ export const devBoardEntry = defineEntry({
   name: 'Lousa dev',
   description: 'Lousa preta manuscrita com rótulo laranja, título digitado e um canvas de diagrama que se constrói passo a passo (ícones, tabelas, setas, árvores, fluxogramas, bits, terminal, menu).',
   category: 'dev-board',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

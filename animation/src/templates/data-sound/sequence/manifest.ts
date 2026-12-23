@@ -14,6 +14,7 @@ export const dataSoundSequenceEntry = defineEntry({
   name: 'DataSound — sequência',
   description: 'Vídeo DataSound inteiro numa cena: N métricas com corte seco entre elas, paginação automática; duração por métrica.',
   category: 'data-sound',
+  owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'metrics', minFramesPerItem: MIN_FRAMES_PER_METRIC, maxFramesPerItem: MAX_FRAMES_PER_METRIC },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

@@ -12,6 +12,7 @@ export const titleBandEntry = defineEntry({
   name: 'Faixa de título',
   description: 'Faixa escura no topo com texto amarelo em caixa alta (~12% da altura), para o título da curiosidade.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

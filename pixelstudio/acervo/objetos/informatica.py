@@ -7,7 +7,7 @@ FICHAS=[
  {'id': 'monitor', 'resumo': 'monitor de mesa, com telas prontas', 'canal': 'livre'},
  {'id': 'gabinete', 'resumo': 'computador de mesa, fechado ou aberto', 'canal': 'livre'},
  {'id': 'teclado', 'resumo': 'teclado', 'canal': 'livre'},
- {'id': 'hd', 'resumo': 'disco rígido de bancada', 'canal': 'livre'},
+ {'id': 'hd', 'nome': 'HD', 'resumo': 'disco rígido de bancada', 'canal': 'livre'},
  {'id': 'telefone_fixo', 'resumo': 'telefone de mesa', 'canal': 'livre'},
  {'id': 'celular', 'resumo': 'celular deitado ou em pé na mesa', 'canal': 'livre'},
  {'id': 'impressora', 'resumo': 'impressora de mesa', 'canal': 'livre'},

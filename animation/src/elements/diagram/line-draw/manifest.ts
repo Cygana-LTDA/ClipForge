@@ -30,6 +30,7 @@ export const lineDrawEntry = defineEntry({
   name: 'Traço que se desenha',
   description: 'Linha ou polilinha que se desenha do primeiro ao último ponto, contínua, tracejada ou pontilhada, com ponta de seta opcional.',
   category: 'diagram',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).

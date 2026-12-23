@@ -7,7 +7,7 @@ import estudio,novo,esqueleto,voz,acervo as pacote
 from comandos import acervo
 
 FICHAS=os.path.join(P,'tests','fichas.json')
-def _hashes(): import hashlib; return {f"{d['tipo']}/{d['id']}":hashlib.sha1(json.dumps({k:v for k,v in d.items() if k!='arquivo'},ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12] for d in acervo.itens()}
+def _hashes(): import hashlib; return {f"{d['tipo']}/{d['id']}":hashlib.sha1(json.dumps({k:v for k,v in d.items() if k not in ('arquivo','nome')},ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12] for d in acervo.itens()}
 # acervo ------------------------------------------------------------------------------------------------------------------------
 def _ids(tipo,arquivo=None,pref=''): return {acervo.codigo(d) for d in acervo.itens() if d['tipo']==tipo and (arquivo is None or d['arquivo']==arquivo) and d['id'].startswith(pref)}
 def _moveis(m):
@@ -18,10 +18,11 @@ def test_acervo_bem_formado():
     for d in I:
         assert d['tipo'] in acervo.TIPOS and re.fullmatch(r'[a-z0-9_]+',d['id']),d
         assert 5<=len(d['resumo'])<=100 and '\n' not in d['resumo'],d
+        assert 2<=len(d.get('nome',d['id']))<=40 and d.get('nome')!=d['id'],d      # nome só quando diz mais do que o id
         assert set(acervo.donos(d))<={'livre','lotus','pixel','atomx','shiva','irisac'} and acervo.donos(d),d
         assert os.path.isfile(os.path.join(P,d['arquivo'])),d
 def test_nenhum_item_sumiu_nem_mudou_de_ficha():
-    """tests/fichas.json: o hash de cada ficha, sem o arquivo em que ela mora. Item novo entra com `python tests/test_comandos.py grava`, que recusa mudar os antigos."""
+    """tests/fichas.json: o hash de cada ficha, sem o arquivo em que ela mora nem o nome escrito para gente, que não mudam o desenho. Item novo entra com `python tests/test_comandos.py grava`, que recusa mudar os antigos."""
     antes=json.load(open(FICHAS,encoding='utf-8')); agora=_hashes(); assert len(antes)>=328
     assert {k:agora.get(k) for k in antes}==antes; assert set(agora)==set(antes),'item novo: rode python tests/test_comandos.py grava'
 def test_acervo_json(tmp_path):

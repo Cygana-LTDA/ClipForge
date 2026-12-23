@@ -11,6 +11,7 @@ export const grainEntry = defineEntry({
   name: 'Grão',
   description: 'Ruído de filme com semente, por quadro, em canvas 2D.',
   category: 'texture',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
   props: {

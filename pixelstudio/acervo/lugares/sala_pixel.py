@@ -4,7 +4,7 @@ import sys
 from motor import *
 import telas
 FICHAS=[
- {'id': 'pixel', 'resumo': 'central de atendimento vermelha, com painel e monitores', 'canal': 'pixel'},
+ {'id': 'pixel', 'nome': 'Pixel', 'resumo': 'central de atendimento vermelha, com painel e monitores', 'canal': 'pixel'},
 ]
 rampa('rubro','#2A0B13','#4C1019','#6C151E','#8A1B23','#A0262A','#B4342F')
 rampa('placa','#3D3840','#6A636A','#8D8584','#ABA29B','#C3B9AC','#D6CCBA')

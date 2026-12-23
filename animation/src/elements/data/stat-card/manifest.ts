@@ -14,6 +14,7 @@ export const statCardEntry = defineEntry({
   name: 'Cards de número',
   description: 'De um a três cards iguais, cada um com um número de uma série com fonte e um rótulo. Entram com o gesto da marca.',
   category: 'data',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {

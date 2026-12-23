@@ -9,7 +9,7 @@ FICHAS=[
  {'id': 'palete_filme', 'resumo': 'palete enrolado em filme plástico', 'canal': 'livre', 'cores': 'galpao.cores'},
  {'id': 'placa_balde', 'resumo': 'placa de papelão num balde de cimento, com seta', 'canal': 'livre', 'cores': 'galpao.cores'},
  {'id': 'plataforma', 'resumo': 'plataforma tesoura para trabalho no alto', 'canal': 'livre', 'cores': 'galpao.cores', 'exemplo': {'args': [0, 4], 'kw': {'alto': 2.2}}},
- {'id': 'ponto_wifi', 'resumo': 'ponto de Wi-Fi preso no alto, com luz', 'canal': 'livre', 'cores': 'galpao.cores', 'exemplo': {'args': [0, 3, 1.4, 'ap']}},
+ {'id': 'ponto_wifi', 'nome': 'ponto de Wi-Fi', 'resumo': 'ponto de Wi-Fi preso no alto, com luz', 'canal': 'livre', 'cores': 'galpao.cores', 'exemplo': {'args': [0, 3, 1.4, 'ap']}},
  {'id': 'cacto', 'resumo': 'cacto de faroeste em vaso', 'canal': 'livre', 'cores': 'galpao.cores'},
 ]
 EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha

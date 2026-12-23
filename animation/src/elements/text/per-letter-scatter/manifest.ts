@@ -13,6 +13,7 @@ export const perLetterScatterEntry = defineEntry({
   name: 'Letras que se montam',
   description: 'Letras soltas, giradas e fora do lugar, que se montam na frase em três grupos, com a curva da marca.',
   category: 'text',
+  owner: 'livre',
   durationRule: { kind: 'range', minFrames: 24, maxFrames: 600 },
   constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
   props: {
