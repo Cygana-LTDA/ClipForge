@@ -49,6 +49,13 @@ def test_breath_before_speech_and_pace_come_from_the_signal():
     assert metrics.speech_measures(clean, RATE, 20)["paceOutOfRange"]
 
 
+@pytest.mark.parametrize("heard, missing", [
+    ("guarde o cabo no", "rack"), ("guarde", "rack"), ("", "rack"),
+    ("guarde o cabo no rack", None), ("guarde o cabo no rec", None), ("o cabo no rack", None)])
+def test_the_last_word_is_missing_only_when_nothing_was_heard_in_its_place(heard, missing):
+    assert metrics.last_word_missing("Guarde o cabo no rack.", heard) == missing
+
+
 def test_a_copied_breath_is_found_across_paragraphs():
     # Piloto N6: dois parágrafos diferentes começavam com a mesma inspiração (correlação 0,98).
     copied = breath(0.5, RATE, seed=11)

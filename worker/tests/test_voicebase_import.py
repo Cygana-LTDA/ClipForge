@@ -164,6 +164,15 @@ def test_only_a_cut_waveform_asks_to_record_again(tmp_path):
     assert "## Regravar" in importer.markdown(report)
 
 
+def test_a_missing_last_word_asks_again_and_loses_to_a_whole_take(tmp_path):
+    whole, partial = NEUTRAL, NEUTRAL.rsplit(" ", 1)[0]
+    _, rows, _ = run(tmp_path / "so-ela", [(quiet(14.0), partial)])
+    row = rows["referencias/neutro-v1.wav"]
+    assert row["verdict"] == "regravar" and "última palavra" in row["reasons"][0]
+    _, rows, _ = run(tmp_path / "duas", [(quiet(14.0), whole), (quiet(14.0, seed=2), partial)])
+    assert rows["referencias/neutro-v1.wav"]["file"] == "Gravando.wav"
+
+
 def test_the_recorder_click_at_the_end_is_not_a_cut(tmp_path):
     click = take(silence(0.5), speech(2.0, dbfs=-31.0), silence(0.4), speech(0.02, dbfs=-35.0))
     _, rows, _ = run(tmp_path, [(click, FIRST)])

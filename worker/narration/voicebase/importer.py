@@ -8,8 +8,9 @@ linear e silêncio de borda completado: sem compressor, sem redução de ruído 
 com perdas continua com perdas; isso fica registrado no manifesto. A saída tem o desenho de
 `voices/pt-BR`, então `prepare` roda direto nela.
 
-Só pede regravação o que o áudio prova: som cortado na borda do arquivo ou fala que não é a frase pedida
-(essa não casa e aparece como frase que falta). Diferença de transcrição sozinha não prova erro de leitura.
+Só pede regravação o que o áudio prova (som cortado na borda do arquivo ou fala que não é a frase pedida,
+que não casa e aparece como frase que falta) e a última palavra que ninguém ouviu, porque o corte da cópia
+depende dela. Outra diferença de transcrição não prova erro de leitura.
 
 As rodadas se somam: cada uma recebe só os arquivos novos, e o que já casou fica. Uma gravação nova da mesma
 frase toma o lugar da anterior, que vai para `anteriores/`; a indicada pelo usuário (`assignments`) só sai
@@ -206,10 +207,13 @@ def assign(takes: list[dict], items: list[tuple[str, str | None]],
 
 def pick(candidates: list[dict]) -> dict:
     """Entre repetições, a última que está boa; se nenhuma está, a mais parecida (a última no empate)."""
-    good = [take for take in candidates if take["fit"] >= SURE and not take["cut"]]
+    def whole(take: dict) -> bool:
+        return not take["cut"] and not take.get("lastWordMissing")
+
+    good = [take for take in candidates if take["fit"] >= SURE and whole(take)]
     if good:
         return good[-1]
-    return max(enumerate(candidates), key=lambda pair: (not pair[1]["cut"], pair[1]["fit"], pair[0]))[1]
+    return max(enumerate(candidates), key=lambda pair: (whole(pair[1]), pair[1]["fit"], pair[0]))[1]
 
 
 # ---------------------------------------------------------------- sinal
@@ -317,6 +321,10 @@ def judge(path: str, text: str | None, take: dict) -> tuple[str, list[str]]:
                     "ignorar; se leu diferente, corrija o .txt")
     if take.get("cutEnd"):
         redo.append("o som ainda estava saindo quando o arquivo acabou: espere meio segundo antes de parar")
+    elif take.get("lastWordMissing"):
+        redo.append(f"a última palavra («{take['lastWordMissing']}») não foi ouvida, e é por ela que a cópia é cortada. "
+                    "Ouça o fim: se ela não estiver inteira, grave de novo; se estiver, confirme o texto na revisão "
+                    "e a gravação vale")
     if take.get("cutStart"):
         # O corte do começo tira a primeira palavra ou só o ataque dela; quem separa os dois é o que se ouve.
         first = metrics.tokens(text)[0]
@@ -467,6 +475,7 @@ def import_recordings(source: Path, output: Path, script_path: Path, *, files: l
             text = items[item][1]
             # A indicada vale mesmo que o Whisper entenda pouco: a dúvida vai para o veredito.
             take["fit"] = similarity(text, take["heard"]) if take["explicit"] and text else _fit(take, items[item])
+            take["lastWordMissing"] = metrics.last_word_missing(text, take["heard"]) if text else None
             chosen.setdefault(item, []).append(take)
 
     current = None

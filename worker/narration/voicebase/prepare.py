@@ -7,17 +7,14 @@ começo e o fim do clipe e a exatidão do texto passam para a fala gerada. Por i
 from __future__ import annotations
 
 import datetime as dt
-import json
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 
-from . import analysis, coverage, importer, manifest, script_gen
-from ._paths import REPO, VOICES, audio_post
+from . import analysis, importer, manifest, metrics, script_gen
+from ._paths import VOICES, audio_post
 
 SOURCE_RATE, SOURCE_BITS = 48_000, 24
 ROLES = {"referencias": "referencia", "amostras": "amostra", "teste": "teste", "ancoras": "ancora",
@@ -30,21 +27,6 @@ SPEECH_RANGE_DBFS = (-23.0, -18.0)
 NOISE_LIMIT_DBFS = -55.0
 MIN_EDGE_MS = 150
 REFERENCE_SECONDS = (12.0, 25.0)
-
-Transcriber = Callable[[Path], str]
-
-
-def whisper_transcriber(path: Path) -> str:
-    """Whisper do pipeline (small, pt), pela fila da máquina: primeiro a do Whisper, depois o agendador."""
-    lock = REPO / "scheduler" / "whisper_lock.py"
-    worker = REPO / "worker" / "transcription" / "transcribe.py"
-    with tempfile.TemporaryDirectory() as folder:
-        subprocess.run([sys.executable, str(lock), "--", sys.executable, str(worker), "--audio", str(path),
-                        "--output-dir", folder, "--model", "small", "--language", "pt"],
-                       check=True, capture_output=True, env=importer.queue_environment())
-        document = json.loads((Path(folder) / "transcript.json").read_text(encoding="utf-8"))
-    return " ".join(str(segment["text"]).strip() for segment in document["segments"]).strip()
-
 
 def originals(base: Path) -> list[tuple[str, str]]:
     """(caminho relativo, papel) de cada WAV original, em ordem estável."""
@@ -173,8 +155,28 @@ def _free_name(path: Path) -> Path:
     return candidate
 
 
+def _transcribe(base: Path, found: list[tuple[str, str]], hashes: dict[str, str], document: dict, texts: dict[str, str],
+                transcriber: importer.Transcriber) -> dict[str, dict]:
+    """O que falta ouvir, numa carga só do modelo: referência com o texto por revisar e gravação sem texto
+    nenhum. O que já foi ouvido do mesmo áudio está no manifesto."""
+    pending = []
+    for relative, role in found:
+        entry = document["files"].get(relative, {})
+        if role not in WITH_TEXT or entry.get("sha256") == hashes[relative] and entry.get("whisperDraft"):
+            continue
+        text_path = (base / relative).with_suffix(".txt")
+        text = text_path.read_text(encoding="utf-8-sig").strip() if text_path.exists() else texts.get(relative)
+        reviewed = entry.get("sha256") == hashes[relative] and manifest.text_status(entry, text) == manifest.TEXT_REVIEWED
+        if not text or role == "referencia" and not reviewed:
+            pending.append(relative)
+    if not pending:
+        return {}
+    results = transcriber([base / relative for relative in pending])
+    return {relative: results.get(str(base / relative), {"error": "sem resultado"}) for relative in pending}
+
+
 def prepare(base: Path = VOICES, *, tail_mode: str = "silencio", tail_ms: int | None = None, head_ms: int = HEAD_MS,
-            keep_final_breath: bool = False, transcriber: Transcriber | None = None, ffmpeg: str = "ffmpeg") -> dict:
+            keep_final_breath: bool = False, transcriber: importer.Transcriber | None = None, ffmpeg: str = "ffmpeg") -> dict:
     """Repetível: cópia já feita do mesmo original com as mesmas opções é reaproveitada."""
     if tail_mode not in TAIL_DEFAULT_MS:
         raise ValueError("tail_mode é «silencio» ou «seco»")
@@ -189,9 +191,12 @@ def prepare(base: Path = VOICES, *, tail_mode: str = "silencio", tail_ms: int | 
     noise = room_noise_dbfs(base)
     texts = script_texts(base)
     summary = {"variant": variant, "files": 0, "copied": 0, "reused": 0, "errors": [], "warnings": [], "pendingReview": 0}
-    for relative, role in originals(base):
+    found = originals(base)
+    hashes = {relative: manifest.sha256_file(base / relative) for relative, _ in found}
+    transcribed = _transcribe(base, found, hashes, document, texts, transcriber) if transcriber else {}
+    for relative, role in found:
         path = base / relative
-        sha = manifest.sha256_file(path)
+        sha = hashes[relative]
         previous = document["files"].get(relative, {})
         # Outro áudio no mesmo nome é outra gravação: revisão e cópias antigas não valem para ela.
         entry = previous if previous.get("sha256") == sha else {"sha256": sha, "copies": [], "review": None}
@@ -206,24 +211,34 @@ def prepare(base: Path = VOICES, *, tail_mode: str = "silencio", tail_ms: int | 
         entry.update(measures)
         summary["files"] += 1
         text = None
+        if "words" in transcribed.get(relative, {}):
+            entry["whisperDraft"] = " ".join(word["text"] for word in transcribed[relative]["words"])
+        elif relative in transcribed:
+            entry["issues"].append({"level": "aviso", "code": "whisper-falhou",
+                                    "message": f"o Whisper não leu o arquivo: {transcribed[relative]['error']}"})
         if role in WITH_TEXT:
             text_path = path.with_suffix(".txt")
             if not text_path.exists():
                 draft = texts.get(relative)
                 source = "roteiro"
                 if draft is None and transcriber is not None:
-                    draft, source = transcriber(path), "whisper"
+                    draft, source = entry.get("whisperDraft"), "whisper"
                 if draft:
                     text_path.write_text(draft.strip() + "\n", encoding="utf-8")
                     entry["textSource"] = source
             if text_path.exists():
                 text = text_path.read_text(encoding="utf-8-sig").strip()
-            if text and role == "referencia" and transcriber is not None \
-                    and manifest.text_status(entry, text) != manifest.TEXT_REVIEWED:
-                entry["whisperDraft"] = transcriber(path)
-                if coverage.words(entry["whisperDraft"]) != coverage.words(text):
+            heard = entry.get("whisperDraft") or entry.get("import", {}).get("heard")
+            # A revisão do usuário, palavra por palavra contra o áudio, vale mais que o Whisper.
+            if text and heard and manifest.text_status(entry, text) != manifest.TEXT_REVIEWED:
+                if last := metrics.last_word_missing(text, heard):
+                    entry["issues"].append({"level": "erro", "code": "ultima-palavra", "message":
+                                            f"a última palavra («{last}») não foi ouvida, e o fim da cópia é cortado por ela; "
+                                            "cópia não gerada. Ouça o fim da gravação: se a palavra não estiver inteira, "
+                                            "regrave; se estiver, registre a revisão do texto e rode prepare de novo"})
+                elif role == "referencia" and entry.get("whisperDraft") and metrics.tokens(heard) != metrics.tokens(text):
                     entry["issues"].append({"level": "aviso", "code": "whisper-discorda",
-                                            "message": f"o Whisper ouviu: {entry['whisperDraft']}"})
+                                            "message": f"o Whisper ouviu: {heard}"})
             if not text:
                 entry["issues"].append({"level": "erro", "code": "sem-texto",
                                         "message": "sem .txt ao lado e sem roteiro (use --whisper para rascunhar)"})

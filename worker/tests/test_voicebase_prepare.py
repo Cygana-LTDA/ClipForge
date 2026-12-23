@@ -124,9 +124,9 @@ def test_text_comes_from_the_recording_script_and_whisper_only_checks(tmp_path):
     (tmp_path / "roteiro" / "roteiro.json").write_text(json.dumps(roteiro), encoding="utf-8")
     heard = []
 
-    def whisper(path):
-        heard.append(path.name)
-        return "texto continuo de outra coisa"
+    def whisper(paths):
+        heard.extend(path.name for path in paths)
+        return {str(path): {"words": [{"text": word} for word in "texto continuo de outra coisa".split()]} for path in paths}
 
     prepare.prepare(tmp_path, transcriber=whisper)
 
@@ -135,6 +135,42 @@ def test_text_comes_from_the_recording_script_and_whisper_only_checks(tmp_path):
     assert any(issue["code"] == "whisper-discorda" for issue in reference["issues"])
     assert entry(tmp_path, "amostras/neutro/01.wav")["text"] == "Frase do roteiro."
     assert heard == ["neutro-v1.wav"]
+
+
+def test_a_missing_last_word_blocks_the_copy_until_the_user_confirms_the_text(tmp_path):
+    base_with(tmp_path, text="Guarde o cabo no rack.")
+    summary = prepare.prepare(tmp_path, transcriber=lambda paths: {
+        str(path): {"words": [{"text": word} for word in "Guarde o cabo no".split()]} for path in paths})
+    blocked = entry(tmp_path)
+    issue = next(issue for issue in blocked["issues"] if issue["code"] == "ultima-palavra")
+    assert issue["level"] == "erro" and "«rack»" in issue["message"] and "revisão" in issue["message"]
+    assert blocked["copies"] == [] and summary["errors"]
+    # O que já foi ouvido fica no manifesto: rodar sem Whisper não libera a cópia.
+    assert prepare.prepare(tmp_path)["errors"]
+    # O usuário ouviu e a palavra está lá: a revisão dele vale mais que o Whisper.
+    prepare.review(tmp_path, ["referencias/neutro-v1.wav"], "ouvi até o fim, está completo")
+    assert not prepare.prepare(tmp_path)["errors"]
+    assert entry(tmp_path)["copies"]
+
+
+def test_whisper_hears_every_pending_file_in_one_batch_and_only_once(tmp_path):
+    base_with(tmp_path, text="Uma frase de teste.")
+    base_with(tmp_path, "amostras/neutro/01.wav", text=None)
+    base_with(tmp_path, "amostras/neutro/02.wav", text="Já tem texto.")
+    batches = []
+
+    def whisper(paths):
+        batches.append(sorted(path.name for path in paths))
+        return {str(path): {"error": "arquivo ilegível"} if path.name == "01.wav"
+                else {"words": [{"text": word} for word in "Uma frase de teste".split()]} for path in paths}
+
+    prepare.prepare(tmp_path, transcriber=whisper)
+    assert batches == [["01.wav", "neutro-v1.wav"]]
+    # Um arquivo que o Whisper não lê não derruba os outros, e é o único ouvido de novo.
+    assert any(issue["code"] == "whisper-falhou" for issue in entry(tmp_path, "amostras/neutro/01.wav")["issues"])
+    assert entry(tmp_path)["whisperDraft"] == "Uma frase de teste"
+    prepare.prepare(tmp_path, transcriber=whisper)
+    assert batches[1:] == [["01.wav"]]
 
 
 def test_wrong_format_and_clipping_are_errors_without_a_copy(tmp_path):

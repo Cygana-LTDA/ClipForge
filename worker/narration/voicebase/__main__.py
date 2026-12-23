@@ -32,7 +32,7 @@ def _script(args) -> int:
 def _prepare(args) -> int:
     summary = prepare.prepare(args.base, tail_mode=args.tail_mode, tail_ms=args.tail_ms, head_ms=args.head_ms,
                               keep_final_breath=args.keep_final_breath,
-                              transcriber=prepare.whisper_transcriber if args.whisper else None)
+                              transcriber=importer.whisper_batch if args.whisper else None)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 1 if summary["errors"] else 0
 

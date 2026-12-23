@@ -78,6 +78,18 @@ def align(reference: list[str], hypothesis: list[str]) -> list[tuple[str | None,
     return errors[::-1]
 
 
+def last_word_missing(expected: str, heard: str) -> str | None:
+    """A última palavra do texto, quando a transcrição acaba antes dela. Ouvida de outro jeito não é falta
+    («rack» que virou «rec»): o Whisper erra a grafia, mas havia som ali."""
+    reference, hypothesis = tokens(expected), tokens(heard)
+    if not reference:
+        return None
+    errors = len(align(reference, hypothesis))
+    without = len(align(reference[:-1], hypothesis)) + 1
+    swapped = len(align(reference[:-1], hypothesis[:-1])) + 1 if hypothesis else without + 1
+    return reference[-1] if without == errors and swapped > errors else None
+
+
 def word_errors(expected: str, heard: str, equivalences: dict[str, str] | None = None) -> dict:
     reference = tokens(expected, equivalences)
     errors = align(reference, tokens(heard, equivalences))
