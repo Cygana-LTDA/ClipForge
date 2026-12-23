@@ -2,29 +2,31 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.15.0"
+  version: "1.16.0"
 ---
 
 # Edição editorial no ClipForge
 
-Transforme uma gravação autorizada ou um corte existente em uma edição que cumpra a promessa da abertura, preserve o sentido do original e respeite o idioma do público.
+Transforme uma gravação autorizada ou um corte existente em uma edição no estilo escolhido pelo usuário, que preserve o sentido do original e respeite o idioma do público.
+
+**Antes de montar, o estilo.** Abertura, estrutura, ritmo, enquadramento, legenda, trilha e fecho vêm da ficha do canal. Sem estilo aprovado, construa um pelo [passo comum](../../canais/README.md). O teste pequeno aqui é um **Quadro** ou um **Trecho em vídeo** da prévia. Um ajuste pontual não passa por isso: preserva o que já foi aprovado.
 
 ## Abra só a referência pertinente
 
 | Pedido | Leia |
 |---|---|
-| Melhorar a abertura, escrever o roteiro ou tirar barriga | [Gancho e roteiro](references/gancho-e-roteiro.md) |
+| Pensar em aberturas e estruturas, ou achar onde o vídeo perde quem assiste | [Gancho e roteiro](references/gancho-e-roteiro.md) |
 | Ajustar zoom, legibilidade, rosto e tela, inserir B-roll ou sobrepor gráficos do motor de animação | [Enquadramento](references/enquadramento.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
-| Calibrar a edição com um exemplo concreto ou retomar o piloto | [As três versões da picape](references/piloto-da-picape.md) |
+| Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 
-Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Abra o estudo de caso quando ajudar a resolver uma decisão. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.
+Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.
 
 ## Trabalhe com a revisão certa
 
 No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editing/{id}. Pela API, confirme os mesmos IDs de projeto, transcrição e revisão antes de editar.
 
-- Resolva a fonte e a versão em revisão. Use o objetivo, o idioma do público e as referências já informados. Para o piloto da picape, fala, gancho escrito e legendas são em inglês. Em outro vídeo, o idioma vem do público do trabalho.
+- Resolva a fonte e a versão em revisão. Use o objetivo, o idioma do público e as referências já informados. O idioma vem do público do trabalho.
 - Cruze a transcrição com os frames e, quando disponível, com o áudio. Ancore decisões ligadas à fala nos índices de palavras da revisão de transcrição do projeto. Tempos relativos de preview servem à revisão. Para candidatos importáveis, siga o contrato e a Skill de seleção editorial.
 - Para operar o ClipForge, confira quais operações o documento de edição e a API local aceitam. Preserve original e transcrições. A prévia e o render de uma edição do ClipForge devem consumir a mesma revisão.
 - Se a montagem pedir operações além da capacidade atual, explique a lacuna. Quando o pedido autorizar um protótipo independente, use a mídia local em leitura, grave uma saída separada e identifique o arquivo como protótipo. Render ou aprovação editorial não autorizam publicação.
@@ -42,7 +44,7 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 
 ## Aplique acabamento à sequência
 
-1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Para título de abertura e legendas, comece com a área segura e o estilo limpo em **Estilizar título e legendas**.
+1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Título de abertura e legendas ficam na área segura, no estilo aprovado, em **Estilizar título e legendas**.
 2. Use **Automatizar áudio do trecho** para ajustar ganho e balanço ao longo da fala. Use **Mixar faixa de áudio** para o nível, o balanço ou o silêncio da faixa inteira. Confira o WAV e os picos do QC. Repita a escuta no MP4 para verificar a entrada de fala ou pulsos após aparos e fades.
 3. Pela API, consulte `capabilities.finishing` e envie `finish-video`, `finish-audio`, `finish-text` ou `mix-track` no mesmo fluxo de simulação e aplicação. Confira os grupos na revisão v3 e registre o ID e a receita no recibo. Compare o mesmo quadro com a versão anterior e isole a faixa ou o título quando precisar localizar a diferença. Consulte os [limites e unidades](../../docs/index.html#acabamento-sequencia) e os [exemplos de operações](../../docs/index.html#api-acabamento-sequencia).
 4. Use **Aplicar preset de zoom** quando o pedido definir uma mudança de enquadramento em um ponto da sequência. Consulte [Enquadramento e zoom](references/enquadramento.md#aplique-um-preset-de-zoom-na-sequência) para escolher a âncora, revisar a prancha do lote e conferir a saída.

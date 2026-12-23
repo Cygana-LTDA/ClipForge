@@ -1,10 +1,24 @@
-# Caption styles
+# Cut appearance
 
-ClipForge burns ASS captions into a 1080×1920 render. Every style keeps the numbered badge, animated title, and progress bar; `--no-subtitles` suppresses spoken captions only.
+ClipForge burns ASS captions into a 1080×1920 render.
 
-| Style | Intended effect |
+## Background, badge, title and bar
+
+They are separate from the caption style, and each one turns off by itself. The creation route takes the optional `appearance`:
+
+```json
+{"background": "blur", "showNumber": true, "showTitle": true, "showProgress": true}
+```
+
+`background` is `blur` or `full-screen`, which fills the screen and loses the sides. Without `appearance` the cut comes out with all of them, as cuts always did; never pick a value the user did not choose. Repeating a `requestId` with another appearance is refused. If `produce_clips.py --help` has no option for it, send the same request to the route ([api.md](api.md)). If the running API does not know the field, tell the user: "today the program always draws this". A saved cut keeps the appearance of its revision.
+
+## Caption styles
+
+None is the recommended one; `karaoke` is only what the API uses when the field is missing.
+
+| Style | What it looks like |
 |---|---|
-| `karaoke` | White words with cumulative yellow timing highlight; general-purpose default. |
+| `karaoke` | White words with cumulative yellow timing highlight. |
 | `minimal` | Smaller white copy, subtle fade, no visible color shift. |
 | `tiktok` | Centered social caption with dark backing and pink timed highlight. |
 | `gaming` | Larger impact, green highlight, slight rotation/pop. |
@@ -12,7 +26,7 @@ ClipForge burns ASS captions into a 1080×1920 render. Every style keeps the num
 | `clean` | Compact lower caption with restrained outline and fade. |
 | `custom` | User-controlled font, text/highlight colors, size, and vertical position. |
 
-Custom constraints:
+`custom` constraints:
 
 - `fontName`: letters, digits, spaces, `_`, or `-`, maximum 60 characters. FFmpeg/libass falls back when the font is not installed.
 - `textColor` and `highlightColor`: `#RRGGBB`.

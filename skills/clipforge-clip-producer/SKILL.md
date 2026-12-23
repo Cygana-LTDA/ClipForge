@@ -2,7 +2,7 @@
 name: clipforge-clip-producer
 description: Creates and renders ClipForge cuts through the local API from reviewed candidates or given timestamps, with batches and caption styles. Use to create, approve, render, export or restyle clips; not to choose editorial moments, import candidate JSON, alter transcripts or delete project data.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # ClipForge clip producer
@@ -13,6 +13,12 @@ Creating or approving a cut now enqueues its render automatically. Do not ask fo
 
 For finishing, composed previews, QC, perception alerts or export of a project sequence, use the [editorial editing skill](../clipforge-editorial-editing/SKILL.md). The sequence can reference a saved cut revision by ID. Use the workflow below to export an individual cut.
 
+## Appearance is the user's choice
+
+Caption style, background, numbered badge, on-screen title and progress bar belong to the channel. Before the first batch, read the channel file; without an approved style for cuts, build one with the user through the [shared step](../../canais/README.md). The small test here is one short cut. A request that only fixes timestamps keeps the look already approved, or asks one question when there is none.
+
+What each choice accepts is in [references/caption-styles.md](references/caption-styles.md). A cut created without a choice keeps the old look: `karaoke` captions, badge, animated title and bar. Say so before `--apply`, so nobody receives it by surprise.
+
 ## Workflow
 
 1. Confirm that `GET http://127.0.0.1:5187/api/health` is healthy. Start the repository with `scripts/start.ps1` only when the user asked to operate the local system and it is not running.
@@ -20,7 +26,7 @@ For finishing, composed previews, QC, perception alerts or export of a project s
 3. Choose the source mode:
    - **Reviewed candidates:** use `--all-eligible` or repeat `--candidate-id`, optionally fixing a historical `--analysis-id`.
    - **Explicit intervals:** repeat `--clip "START|END|TITLE"`. Omit the title after the second `|` to derive it from the transcript.
-4. Run the helper without `--apply` first. Report the project, selected batch when applicable, intervals, eligibility/skips, caption style, and expected mutations.
+4. Run the helper without `--apply` first. Report the project, selected batch when applicable, intervals, eligibility/skips, appearance, and expected mutations.
 5. Run the same command with `--apply` only when the current request authorizes creating/approving the listed cuts. Add `--wait` when the user wants the completed MP4 in this turn.
 6. Report clip numbers, IDs, titles, final states, failures, and the output folder. A failed item may be retried; do not conceal partial results.
 
@@ -48,7 +54,7 @@ Personalized captions:
 & .venv\Scripts\python.exe skills/clipforge-clip-producer/scripts/produce_clips.py --project-id "<project-id>" --clip "12.5|39.8|Título" --caption-style custom --font-name "Montserrat" --text-color "#FFFFFF" --highlight-color "#39FF88" --font-size 72 --position center --apply --wait
 ```
 
-Use `--no-subtitles` only when explicitly requested. Motion graphics remain enabled even without captions.
+The styles above are examples of syntax, not suggestions. Use `--no-subtitles` when the chosen style has no captions; it removes only the captions, never the badge, the title or the bar.
 
 ## Candidate eligibility
 
@@ -59,7 +65,7 @@ Use `--no-subtitles` only when explicitly requested. Motion graphics remain enab
 
 ## Rendering and outputs
 
-- The API generates numbered clips, transcript-derived metadata when needed, animated ASS captions, word highlighting, the numbered badge/title, and progress motion graphics.
+- The API generates numbered clips, transcript-derived metadata when needed, ASS captions, and the background, badge, title and progress bar when the cut has them.
 - A render is complete only after MP4 stream, duration, resolution, FPS, codec, caption artifact, and requested style validation. Job reports include queue, preparation, render, and validation timings.
 - Final MP4 files belong in `Clips\{Project Name}\{Number} - {Title}.mp4`.
 - Downloaded source videos belong in `Clips\Originais`; treat them as inputs, never as completed clip outputs.

@@ -1,6 +1,6 @@
 # Editorial rubric v1.0.0
 
-Use this rubric only for editorial selection. The analysis package owns identity, word indexes, and limits. ClipForge owns deterministic validation and all time calculations.
+Use this rubric only for editorial selection. Its preferences are a neutral starting point: when the request or the channel file defines a good clip differently, follow that definition and record the fit in `contentFit` and `justification`. The analysis package owns identity, word indexes, and limits. ClipForge owns deterministic validation and all time calculations.
 
 ## Adapt structure to the content
 

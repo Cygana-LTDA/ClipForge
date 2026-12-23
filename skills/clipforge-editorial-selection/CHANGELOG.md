@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- What a good clip is comes from the request or the channel file; the rubric is the neutral starting point. Contract, limits, literal hook and evidence do not change. `producer` is copied from the package, which still carries 1.2.0.
+
 ## 1.2.0
 
 - Adds complete chronological block coverage followed by a global consolidation pass.

@@ -1,5 +1,7 @@
 # As três versões da picape
 
+Um caso, com as escolhas de um usuário para um vídeo em inglês. Não é o padrão da Edição: abra só para retomar este piloto.
+
 O projeto de origem é `Crash_Replay 2026-11-19 00-37-20`. A gravação mostra uma picape chegando à oficina, passando por reparo e pintura e voltando à rua. A referência de ritmo foi um Short em que o resultado final responde a uma promessa visual estabelecida no início. [Short de referência do MrBeast](https://www.youtube.com/shorts/MxRpi8BEN4Q)
 
 As versões foram exportadas como protótipos locais independentes. Use os nomes dos arquivos para localizá-las se estiverem disponíveis. As observações abaixo também servem sem os MP4s.

@@ -1,22 +1,30 @@
 # Gancho e roteiro
 
-## Parta do momento que entrega a história
+São opções e perguntas para escolher com o usuário, não uma receita. A ficha do canal decide.
 
-Em mídia já gravada, procure primeiro um resultado visível, uma resposta, uma revelação ou uma reação que sustente o corte. Decida o que a abertura pode prometer com base no que o espectador realmente verá ou ouvirá. Confira se a montagem preserva a ordem e as relações de causa e efeito necessárias para entender o que aconteceu.
+## Opções de abertura e estrutura
 
-Em roteiro original, formule a promessa e seu desfecho antes de escrever a introdução. Esboce as etapas que preparam a entrega. Para cada etapa, identifique o que o espectador precisa saber e o que pode ver na tela. Se o início é forte e o miolo perde ritmo, procure a próxima pergunta que a própria história abre e avance para ela pelo próximo plano ou fala.
+| Abertura | O que pede do material |
+|---|---|
+| Resultado primeiro, depois como se chegou lá | Um resultado visível |
+| Pergunta ou contraste que o vídeo responde | A resposta no próprio vídeo |
+| No meio da ação, sem explicação | Imagem que se entende sozinha |
+| Contexto calmo, em ordem cronológica | Público que já conhece o assunto ou o formato |
+| Reação ou fala forte da pessoa | Som claro e rosto visível |
 
-## Alinhe fala, texto e imagem
+O fecho pode ser o resultado, uma fala, uma comparação, uma pergunta, a volta ao começo ou um corte seco. Pausas, repetições e respiros podem ser o ritmo do canal: corte só o que o estilo aprovado chama de sobra.
 
-- Dê contexto cedo. Nos primeiros segundos, o espectador deve reconhecer o assunto e ter um motivo concreto para continuar. Se a fala de abertura demora a nomear o assunto, antecipe contexto com um plano informativo ou texto curto.
-- Faça a fala, o texto inicial e a imagem apontarem para a mesma promessa. Veja a abertura sem som para detectar ambiguidade e verifique a primeira fala por si só. Evite acumular uma pergunta na tela e outra na legenda ao mesmo tempo.
-- Aproveite o contraste presente no material, como uma oferta que parece simples e depois muda de sentido. Use palavras específicas da história e um texto que caiba em uma leitura curta. A pergunta precisa ter resposta no próprio vídeo.
-- Corte esperas, navegação e frases repetidas quando a compreensão e a cadência permitirem. Preserve pausas que anunciam uma reação ou deixam o público absorver uma virada.
-- Faça o final cumprir a promessa. Um resultado visível, uma fala decisiva ou uma comparação podem encerrar o vídeo. Dê tempo para reconhecer a entrega e retire a sobra que dilui o efeito.
+## O que conferir em qualquer estilo
 
-Na auditoria do corte, diagnostique separadamente a ideia para aquele público, a clareza do gancho, o ritmo e a compreensão. Se o problema é clareza, troque a imagem ou o texto que causa a confusão. Se é estrutura, volte à promessa e ao desfecho.
+- **Sentido:** a montagem preserva a ordem e a relação de causa e efeito necessárias para entender o que aconteceu, e a abertura não promete o que o vídeo não mostra.
+- **Clareza:** veja a abertura sem som e ouça sem imagem. Se as duas dizem coisas diferentes, confirme que é de propósito.
+- **Leitura:** pergunta na tela e outra na legenda ao mesmo tempo disputam o olhar.
 
-## Referências de Kane Kallaway
+Quando o vídeo não funciona, separe a causa antes de mexer: a ideia para aquele público, a clareza da abertura, o ritmo ou a compreensão.
+
+## Uma escola possível: Kane Kallaway
+
+Defende promessa cedo, fala e imagem alinhadas e retenção alta. Use quando o usuário quiser esse estilo.
 
 - Auditoria em quatro dimensões e alinhamento entre fala e imagem. [The 5-Minute Content Audit](https://www.content.game/p/5-min-content-audit)
 - O autor compara versões da mesma ideia e mostra como texto, fala, imagem e tela dividida podem facilitar a compreensão. [Why One Video Got 432K Views and Its Direct Copy Only Got 47K](https://www.content.game/p/lego-brick-deconstruction)

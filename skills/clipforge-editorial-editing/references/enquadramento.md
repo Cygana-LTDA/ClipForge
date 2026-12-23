@@ -1,16 +1,16 @@
 # Enquadramento e zoom
 
-Decida plano a plano o que o público precisa enxergar para acompanhar a fala, a ação ou a reação.
+Decida plano a plano o que o público precisa enxergar. Se o estilo aprovado usa outro enquadramento, siga o estilo; a tabela traz opções comuns.
 
-| O que importa no trecho | Enquadramento |
+| O que importa no trecho | Uma opção |
 |---|---|
 | Expressão, reação ou ênfase da pessoa | Aproxime o rosto. Comece o movimento na palavra ou expressão que motiva a aproximação e dê tempo para ler a reação. |
 | Ação, menu, interface, objeto ou resultado | Dê a tela à ação. Enquadre o detalhe referido com escala que permita entendê-lo no celular. |
 | A fala comenta algo visível ou a reação e a ação acontecem juntas | Mantenha rosto e tela visíveis ao mesmo tempo. Em 9:16, experimente empilhar os dois planos ocupando toda a largura. Dê mais área à ação quando ela precisa ser lida. |
 
-Use um zoom curto e discreto quando ele direcionar o olhar. Uma fala longa pode ficar no mesmo enquadramento. Volte para a ação quando ela entregar a informação. Em conteúdo de tela, use o quadro original para decidir se o detalhe tolera crop. Para a webcam já embutida, remova a borda do layout da transmissão quando houver resolução suficiente. Se aproximar demais comprometer nitidez ou cortar o rosto, abra o plano.
+Zoom é opcional: nenhum, discreto ou marcado, conforme o estilo. Em conteúdo de tela, use o quadro original para decidir se o detalhe tolera crop. Para a webcam já embutida, remova a borda do layout da transmissão quando houver resolução suficiente. Se aproximar demais comprometer nitidez ou cortar o rosto, abra o plano.
 
-Preencha o quadro com a mídia quando o material permitir. Se o usuário rejeitou fundos vazios ou molduras, componha com a própria imagem. Reserve área para as legendas sem cobrir rosto, carro, UI ou outro detalhe que a fala pede para ver. Confira a versão exportada em tamanho de celular, principalmente o primeiro plano, todas as mudanças de layout e o momento do desfecho. Verifique o zoom em reprodução e inspecione frames antes e depois das emendas para perceber saltos.
+Mídia em quadro cheio, moldura ou fundo desfocado também são escolha. Em qualquer uma, reserve área para as legendas sem cobrir rosto, carro, UI ou outro detalhe que a fala pede para ver. Confira a versão exportada em tamanho de celular, principalmente o primeiro plano, todas as mudanças de layout e o momento do desfecho. Verifique o zoom em reprodução e inspecione frames antes e depois das emendas para perceber saltos.
 
 ## Revise o reenquadramento assistido
 
@@ -21,6 +21,10 @@ Preencha o quadro com a mídia quando o material permitir. Se o usuário rejeito
 5. Pela API, envie `mode: "reframing"` a `/reviews` na revisão pretendida. Leia o manifesto em `/artifact` e abra os PNGs em `/reframing/frames/{frame}/{side}` no job. Inclua a operação `finish-video` escolhida no envelope v1 com a mesma revisão-base. Simule antes de gravar. [Contrato e evidências](../../../docs/index.html#api-reenquadramento-sequencia)
 
 Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a ordem dos fluxos em tomadas comparáveis. Cronometre da primeira ação na interface ao fim da simulação com o enquadramento conferido. No manual, use **Compor e tratar imagem**. No assistido, registre à parte o tempo do job com cache vazio e com cache reutilizado. Só compare correções que mantiverem visíveis o rosto ou detalhe, o texto e as emendas. Registre hardware, janela, tempo por rodada, número de ajustes e qual fluxo começou em cada tomada. A leitura de qualidade em Reel autorizado pode usar exportações com rótulos neutros e ordem alternada.
+
+## Siga uma pessoa com o recorte
+
+Pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
 
 ## Aplique um preset de zoom na sequência
 

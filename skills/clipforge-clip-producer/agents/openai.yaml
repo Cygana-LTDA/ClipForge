@@ -1,4 +1,4 @@
 interface:
   display_name: "ClipForge Clip Producer"
-  short_description: "Cria cortes com legendas e motions"
-  default_prompt: "Use $clipforge-clip-producer para criar e renderizar cortes no ClipForge com o estilo de legenda apropriado."
+  short_description: "Cria e renderiza cortes com a aparência escolhida"
+  default_prompt: "Use $clipforge-clip-producer para criar e renderizar cortes no ClipForge com a aparência aprovada do canal."
