@@ -128,6 +128,12 @@ public static partial class SequenceFinishing
         Range(mix.Pan, -1, 1, "Balanço da faixa");
     }
 
+    public static void Validate(SequenceLoudness loudness)
+    {
+        if (loudness.TargetLufs is < -36 or > -8 || loudness.ToleranceLufs is < .1m or > 6 || loudness.MaxTruePeakDbtp is < -9 or > -.1m)
+            throw new ArgumentException("Use alvo de −36 a −8 LUFS, tolerância de 0,1 a 6 LU e teto de −9 a −0,1 dBTP.");
+    }
+
     internal static void ValidateTitle(string? title)
     {
         if (string.IsNullOrWhiteSpace(title) || title.Length > 200 || title.Any(c => char.IsControl(c) && c is not ('\n' or '\r')))

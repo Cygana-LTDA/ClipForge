@@ -1,0 +1,116 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClipForge.Api.Data;
+using ClipForge.Api.Models;
+using ClipForge.Core.Editing;
+using Microsoft.EntityFrameworkCore;
+using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValidationException;
+
+namespace ClipForge.Api.Services.Editing;
+
+/// <param name="Revision">Null in a preview: nothing was written.</param>
+public sealed record MontageResponse(SequenceRevisionInfo? Revision, SequenceDocument Document, IReadOnlyList<MontagePiece> Segments,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<MontageNote>? Notes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceTextWarning>? Warnings);
+
+/// <summary>Reading of <c>clipforge.clip-montage</c> v1 (docs/index.html#montagem-clipe).</summary>
+public static class SequenceMontageContract
+{
+    public const int MaxBytes = 262_144;
+    internal static readonly JsonSerializerOptions Json = new(SequenceAssemblyContract.Json) { AllowDuplicateProperties = false };
+
+    public static ClipMontage Parse(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object) throw new MontageException("documento", "Envie um objeto JSON.");
+        // The absence of the field is not the same as null: null says «this project has no sequence yet».
+        if (!payload.TryGetProperty("expectedCurrentRevisionId", out _))
+            throw new MontageException("expectedCurrentRevisionId", "Informe a versão atual da sequência, ou null quando o projeto ainda não tem uma.");
+        try { return payload.Deserialize<ClipMontage>(Json)!; }
+        catch (JsonException error)
+        {
+            throw new MontageException(Field(error.Path), "Campo desconhecido, repetido, incompleto ou com o tipo errado. Confira o nome e o valor em docs/index.html#montagem-clipe.");
+        }
+    }
+
+    private static string Field(string? path) => path is null or "$" ? "documento" : path.StartsWith("$.", StringComparison.Ordinal) ? path[2..] : path;
+
+    internal static object Capabilities => new
+    {
+        contract = SequenceMontage.Contract, version = SequenceMontage.Version, SequenceMontage.Layouts,
+        SequenceMontage.MinPartHeight, SequenceMontage.MaxGap, maxBreathSeconds = SequenceMontage.MaxBreath,
+        maxLayers = SequenceAssembler.MaxSegments, maxPoints = SequenceFraming.MaxPoints, maxTitles = SequenceTitles.MaxItems, MaxBytes
+    };
+}
+
+public sealed partial class SequenceService
+{
+    /// <summary>Compiles a whole clip into exactly one revision, or into none. A project without a sequence gets it here.</summary>
+    public async Task<MontageResponse> MontageAsync(Guid projectId, ClipMontage montage, bool dryRun, CancellationToken ct,
+        string client = EditorActivityService.ApiClient)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var requestHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(montage, SequenceMontageContract.Json)));
+        if (!dryRun && await FindMontageAsync(db, projectId, montage, requestHash, ct) is { } replay) return replay;
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw ProjectNotFound();
+        // Hashing a long original can take a minute. Refuse a stale request first, and never hash inside the write lock.
+        var current = await CurrentAsync();
+        RequireCurrent(current, montage.ExpectedCurrentRevisionId);
+        var created = current is null ? await sources.ReadAsync(project, ct) : null;
+
+        await using var transaction = dryRun ? null : await db.Database.BeginTransactionAsync(ct);
+        if (transaction is not null)
+        {
+            if (await FindMontageAsync(db, projectId, montage, requestHash, ct) is { } raced) return raced;
+            RequireCurrent(await CurrentAsync(), montage.ExpectedCurrentRevisionId);
+            if (!await db.Projects.AnyAsync(row => row.Id == projectId && row.SourcePath == project.SourcePath, ct))
+                throw new SequenceConflictException("O projeto ou o vídeo original mudou durante a leitura.");
+        }
+        var sequence = await db.EditingSequences.SingleOrDefaultAsync(row => row.ProjectId == projectId, ct);
+        var source = created ?? ToRevision(await FindRevisionAsync(db, projectId, current!.Value, ct)).Document.Source;
+        var sequenceId = sequence?.Id ?? SequenceMontage.IdFor(montage.RequestId ?? Guid.Empty, "sequence");
+        var result = SequenceMontage.Compile(montage, new(sequenceId, source, project.Width, project.Height,
+            await MontageTranscriptAsync(db, source, montage.Transcript, ct)), ct);
+        var notes = result.Notes.Count == 0 ? null : result.Notes;
+        var warnings = await TextWarningsAsync(db, result.Document, ct);
+        if (transaction is null) return new(null, result.Document, result.Segments, notes, warnings);
+
+        if (sequence is null) db.EditingSequences.Add(sequence = new() { Id = sequenceId, ProjectId = projectId });
+        var saved = await AppendAsync(db, sequence, montage.RequestId!.Value, current, result.Document, client, ct, requestHash);
+        await transaction.CommitAsync(ct);
+        return new(saved.Revision, saved.Document, result.Segments, notes, warnings);
+
+        Task<Guid?> CurrentAsync() => db.EditingSequences.AsNoTracking().Where(row => row.ProjectId == projectId)
+            .Select(row => (Guid?)row.CurrentRevisionId).SingleOrDefaultAsync(ct);
+    }
+
+    /// <summary>The same request again: the revision it wrote, with the report rebuilt from the request itself.</summary>
+    private async Task<MontageResponse?> FindMontageAsync(AppDbContext db, Guid projectId, ClipMontage montage, string requestHash, CancellationToken ct)
+    {
+        var requestId = montage.RequestId ?? Guid.Empty;
+        var row = await Revisions(db, projectId).SingleOrDefaultAsync(revision => revision.RequestId == requestId, ct);
+        if (row is null) return null;
+        if (row.AssemblyRequestHash != requestHash) throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
+        var saved = ToRevision(row);
+        var project = await db.Projects.AsNoTracking().SingleAsync(item => item.Id == projectId, ct);
+        var warnings = await TextWarningsAsync(db, saved.Document, ct);
+        try
+        {
+            var result = SequenceMontage.Compile(montage, new(row.SequenceId, saved.Document.Source, project.Width, project.Height,
+                await MontageTranscriptAsync(db, saved.Document.Source, montage.Transcript, ct)), ct);
+            return new(saved.Revision, saved.Document, result.Segments, result.Notes.Count == 0 ? null : result.Notes, warnings);
+        }
+        // The revision is the answer. A report that can no longer be rebuilt must not turn a saved clip into an error.
+        catch (MontageException) { return new(saved.Revision, saved.Document, [], null, warnings); }
+    }
+
+    // Null means «not found»: the compiler says which field to fix, next to the other problems of the document.
+    private async Task<AssemblyTranscript?> MontageTranscriptAsync(AppDbContext db, SequenceSource source, MontageTranscript? wanted, CancellationToken ct)
+    {
+        if (wanted?.RevisionId is not Guid id) return null;
+        var row = await TranscriptRows(db, source).SingleOrDefaultAsync(revision => revision.Id == id, ct);
+        if (row is null || row.ContentHash != wanted.ContentHash) return null;
+        try { return await LoadWordsAsync(row, ct); }
+        catch (TranscriptValidationException error) { throw new MontageException("transcript", error.Message); }
+    }
+}

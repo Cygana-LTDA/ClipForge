@@ -17,7 +17,11 @@ public sealed record CaptionHighlight([property: JsonRequired] string Color, [pr
 /// <summary>Builds captions from the words of a transcript revision. Without the two indexes, the whole segment.</summary>
 public sealed record WordCaptions(Guid SegmentId, [property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int MaxWords,
-    int? StartWordIndex = null, int? EndWordIndex = null, CaptionPosition? Position = null) : AssemblyOperation;
+    int? StartWordIndex = null, int? EndWordIndex = null, CaptionPosition? Position = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionWordText[]? Texts = null) : AssemblyOperation;
+
+/// <summary>What the viewer reads instead of a transcribed word. Empty text is a word that is heard and not written.</summary>
+public sealed record CaptionWordText([property: JsonRequired] int WordIndex, [property: JsonRequired] string Text);
 
 /// <summary>The frames in which one word is lit, and the pieces of the caption text it owns.</summary>
 public sealed record WordHighlight(int FirstPiece, int Pieces, long From, long To);
@@ -39,6 +43,12 @@ public static partial class SequenceWordCaptions
     {
         if (!SequenceFinishing.IsColor(highlight.Color)) throw new ArgumentException("A cor do destaque deve ser RGB, como #FFD400.");
         SequenceFinishing.Range(highlight.Scale, 1, MaxScale, "Escala do destaque");
+    }
+
+    internal static void ValidateText(string? text)
+    {
+        if (text is null || text.Length > 100 || text.Any(char.IsControl))
+            throw new ArgumentException("O texto de uma palavra tem até 100 caracteres, sem quebra de linha. Texto vazio esconde a palavra.");
     }
 
     internal static AssemblySegment Generate(AssemblySegment entry, WordCaptions request, AssemblyTranscript transcript)
@@ -63,6 +73,14 @@ public static partial class SequenceWordCaptions
                 corrected[word.Index] = pieces.Skip(at).Take(shown).ToArray();
                 at += shown;
             }
+        }
+
+        foreach (var item in request.Texts ?? [])
+        {
+            if (item is null || Array.FindIndex(words, word => word.Index == item.WordIndex) < 0)
+                throw new ArgumentException($"A palavra {item?.WordIndex} não está no intervalo legendado.");
+            ValidateText(item.Text);
+            corrected[item.WordIndex] = Pieces(item.Text);
         }
 
         var kept = request.StartWordIndex is null ? [] : Outside(input, words);

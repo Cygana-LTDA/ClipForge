@@ -43,7 +43,12 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("Modo de revisão desconhecido.");
         if ((Mode == AudioLevelMode) != (AudioLevel is not null) || (Mode == PauseMode) != (Pause is not null))
             throw new ArgumentException("Informe os parâmetros de áudio correspondentes ao modo de revisão.");
-        var audioLevel = AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.Default);
+        // The loudness chosen with the clip (docs/index.html#montagem-clipe) comes before the machine's own profile. It only fills
+        // an omitted profile, so a request that sends one still says everything.
+        var audioLevel = AudioLevel is { Profile: null } && document.Assembly?.Loudness is { } chosen
+            ? (AudioLevel with { Limiter = AudioLevel.Limiter || chosen.Limiter && AudioLevel.Adjustment == "normalize" })
+                .Resolve(new(chosen.TargetLufs, chosen.ToleranceLufs, chosen.MaxTruePeakDbtp))
+            : AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.Default);
         Pause?.Validate();
         if (Mode == PauseMode && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A janela de escuta é definida pelas bordas da pausa.");

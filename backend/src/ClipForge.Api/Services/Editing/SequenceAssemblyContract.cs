@@ -50,7 +50,7 @@ public static class SequenceAssemblyContract
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
-            ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?"],
+            ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings"],
             ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
@@ -60,6 +60,7 @@ public static class SequenceAssemblyContract
             ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?"],
             ["delete-title"] = ["id"]
         },
+        montage = SequenceMontageContract.Capabilities,
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
         avKinds = new[] { "video", "audio" },
         wordRange = new[] { "transcriptRevisionId", "contentHash", "startWordIndex", "endWordIndex" },

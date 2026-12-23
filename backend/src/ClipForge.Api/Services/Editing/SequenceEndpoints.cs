@@ -80,6 +80,13 @@ public static class SequenceEndpoints
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: false, ct,
                 EditorActivityService.ClientOf(request))))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
+        group.MapPost("/montage/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, CancellationToken ct) =>
+            RunAsync(() => service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
+                EditorActivityService.ClientOf(request))))
+            .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
             SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
             {
@@ -196,6 +203,9 @@ public static class SequenceEndpoints
     private static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
     {
         try { return await operation(); }
+        // The first problem stays in «error», where every client already looks; the list is for fixing them in one go.
+        catch (MontageException error) { return Results.BadRequest(new
+            { code = "invalid_montage", error = $"{error.Problems[0].Field}: {error.Problems[0].Message}", problems = error.Problems }); }
         catch (AssemblyOperationException error) { return Results.BadRequest(new
             { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
         catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }

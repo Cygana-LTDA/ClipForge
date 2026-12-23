@@ -25,7 +25,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -259,7 +260,8 @@ public static class SequenceAssembler
             catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
-            timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray());
+            timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
+            original.Loudness);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -302,7 +304,7 @@ public static class SequenceAssembler
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
-        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Tracks.Any(t => t.Mix is not null) ||
+        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.

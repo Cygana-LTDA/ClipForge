@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 
@@ -18,11 +19,7 @@ public sealed record SequenceAudioDeliveryProfile(
     internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration) =>
         configuration.GetSection("SequenceAudio:DeliveryProfile").Get<SequenceAudioDeliveryProfile>() ?? Default;
 
-    internal void Validate()
-    {
-        if (TargetLufs is < -36 or > -8 || ToleranceLufs is < .1m or > 6 || MaxTruePeakDbtp is < -9 or > -.1m)
-            throw new ArgumentException("Use alvo de −36 a −8 LUFS, tolerância de 0,1 a 6 LU e teto de −9 a −0,1 dBTP.");
-    }
+    internal void Validate() => SequenceFinishing.Validate(new SequenceLoudness(TargetLufs, ToleranceLufs, MaxTruePeakDbtp));
 }
 
 public sealed record SequenceAudioPreset(string Id, SequenceAudioDeliveryProfile Profile);
