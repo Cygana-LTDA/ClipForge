@@ -53,8 +53,7 @@ public sealed class VerticalAdEditVariantsTests
     }
 
     [Theory]
-    [InlineData("organic", 3.5, "organic_end_card_range", "$.endCard.seconds")]
-    [InlineData("organic", 1.0, "organic_end_card_range", "$.endCard.seconds")]
+    [InlineData("organic", 0.0, "organic_end_card_range", "$.endCard.seconds")]
     [InlineData("ad", null, "end_card_none_requires_organic", "$.endCard")]
     [InlineData("story", 3.5, "invalid_value", "$.variant")]
     public void End_card_rules_follow_the_variant(string variant, double? seconds, string code, string path)

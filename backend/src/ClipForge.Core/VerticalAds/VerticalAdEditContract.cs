@@ -9,6 +9,8 @@ public sealed record VerticalAdFrame(double Scale, int CropX, int CropY, double 
     // adlib.FRAME_DEFAULTS (historically build.stage_base's fr.get("scale", 1.2), ...). They apply when `frame` or
     // one of its fields is absent, in v1 and v2; documented behavior, not a repair.
     public static readonly VerticalAdFrame BuildDefaults = new(1.2, 0, 220, 648, 690);
+    // adlib.NEUTRAL_FRAME: the same for an edit with `"defaults": "neutral"` (2026-12-23).
+    public static readonly VerticalAdFrame NeutralDefaults = new(1, 0, 0, 648, 690);
 
     public VerticalAdFrame Apply(VerticalAdFrameOverride? overrides) => overrides is null
         ? this
@@ -94,9 +96,18 @@ public sealed record VerticalAdRedactionKey(double At, double X, double Y, doubl
 /// take, for speech read from a screen or a chat bubble. The overlay drops the take's caption groups and the voice
 /// review still compares the take text; with <c>true</c>, no other field may be set.</para>
 /// <para><see cref="Box"/> (<c>box</c>, 2026-12-10): a translucent box behind each caption word (capstyle.box_css).</para>
+/// <para><see cref="Look"/> (2026-12-23): colour, weight, capitals, alignment, entrance and keyword, null when none is set.</para>
 /// </summary>
 public sealed record VerticalAdCaptionStyle(double? Y, double? Size, VerticalAdCaptionOutline? Outline, VerticalAdCaptionShadow? Shadow,
-    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false, VerticalAdCaptionBox? Box = null);
+    VerticalAdFaceCheck? FaceChecked = null, bool Hide = false, VerticalAdCaptionBox? Box = null, VerticalAdCaptionLook? Look = null);
+
+/// <summary>The caption fields of 2026-12-23 (capstyle.py), each null when absent: the template's white, bold, centred
+/// words that pop one by one. <see cref="X"/> is the output column of the aligned edge (or centre).</summary>
+public sealed record VerticalAdCaptionLook(string? Color, int? Weight, string? Case, string? Align, double? X, string? Enter,
+    VerticalAdCaptionKeyword? Keyword);
+
+/// <summary><c>keyword</c>: <c>{look: "pill", color?, ink?, radius?}</c> or <c>{look: "text", color}</c>.</summary>
+public sealed record VerticalAdCaptionKeyword(string Look, string? Color, string? Ink, double? Radius);
 
 /// <summary>
 /// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
@@ -245,8 +256,10 @@ public static class VerticalAdEditContract
     public static readonly string[] RedactModes = ["blur", "fill"];
     // zones.DEFAULT_DESTINATIONS: the safe zones review.py checks when `destinations` is absent.
     public static readonly string[] DefaultDestinations = ["reels", "meta-ads", "tiktok", "shorts"];
-    // adlib.ORGANIC_END_CARD: allowed range and default of endCard.seconds in variant organic.
-    public const double OrganicEndCardMin = 1.5, OrganicEndCardMax = 2.5, OrganicEndCardDefault = 2.0;
+    // adlib.ORGANIC_END_CARD: endCard.seconds of the variant organic when the edit has no endCard.
+    public const double OrganicEndCardDefault = 2.0;
+    /// <summary><c>defaults</c> (adlib.DEFAULTS): what an absent grade or frame field means.</summary>
+    public static readonly string[] Defaults = ["historical", "neutral"];
     // adlib.RAMP_MAX_SPEED / RAMP_MAX_NATIVE_SPEED: takes[].picture.speed ceiling with a part below 1x (motion
     // interpolated) and when the speed never goes below 1x (native frames, constant speed included).
     public const double RampMaxSpeed = 4, RampMaxNativeSpeed = 30;
@@ -263,7 +276,12 @@ public static class VerticalAdEditContract
     private const double LayerMaxWarmup = 5;  // adlib.LAYER_MAX_WARMUP
     private static readonly string[] LayerKeys = ["source", "start", "matte", "warmup", "scale", "x", "y", "feather", "alpha"];
     private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
-    private static readonly string[] CaptionStyleKeys = ["y", "size", "outline", "shadow", "box"];
+    private static readonly string[] CaptionStyleKeys =
+        ["y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword"];
+    private static readonly string[] CaptionCases = ["upper", "none"];
+    private static readonly string[] CaptionAligns = ["center", "left", "right"];
+    private static readonly string[] CaptionEnters = ["pop", "fade", "cut", "group"];
+    private static readonly string[] ReviewKeys = ["rhythm", "glitchMax", "musicUnderVoiceDb"];
     private static readonly string[] CaptionBoxKeys = ["color", "opacity", "padding", "radius"];
     // takes[].caption also takes faceChecked and hide; captions.style does not (it would silence or hide takes nobody
     // looked at)
@@ -364,14 +382,19 @@ public static class VerticalAdEditContract
         var hotwords = reader.OptionalLooseString(root, "hotwords", "$.hotwords", 2000);
         var fps = reader.OptionalInteger(root, "fps", "$.fps", 1, 120) ?? 30;
         var tonemap = ReadEnum(reader, root, "tonemap", "$.tonemap", Tonemaps) ?? "auto";
-        var gradeSettings = ReadGrade(reader, root);
+        // adlib.apply_defaults: an explicit null is an error there, not «absent»
+        if (root.TryGetProperty("defaults", out var defaultsValue) && defaultsValue.ValueKind == JsonValueKind.Null)
+            reader.Error("invalid_value", "$.defaults", $"Use um destes valores: {string.Join(", ", Defaults)}.");
+        var neutral = ReadEnum(reader, root, "defaults", "$.defaults", Defaults) == "neutral";
+        ReadReview(reader, root);
+        var gradeSettings = ReadGrade(reader, root, neutral ? "neutral" : "lotus-dark");
         var grade = gradeSettings.Preset;
         var variant = ReadEnum(reader, root, "variant", "$.variant", Variants) ?? "ad";
         var destinations = ReadDestinations(reader, root);
         var logo = ReadLogo(reader, root);
         var scenesFitSafe = ReadScenesFitSafe(reader, root);
 
-        var frame = ReadGlobalFrame(reader, root, version);
+        var frame = ReadGlobalFrame(reader, root, version, neutral ? VerticalAdFrame.NeutralDefaults : VerticalAdFrame.BuildDefaults);
 
         var sources = ReadSources(reader, root, version);
         var sourceIds = sources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
@@ -483,8 +506,8 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s, allowed
-    /// 1.5-2.5 s) or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
+    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s), take any
+    /// length up to 60 s, or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
     /// </summary>
     private static (double Seconds, string Mode) ReadEndCard(ContractReader reader, JsonElement root, string variant)
     {
@@ -507,9 +530,9 @@ public static class VerticalAdEditContract
             return (0, "card");
         }
         var seconds = reader.RequiredNumber(value, "seconds", "$.endCard.seconds", 0, 60) ?? 0;
-        if (organic && (seconds < OrganicEndCardMin || seconds > OrganicEndCardMax))
+        if (organic && seconds == 0 && !reader.Errors.Any(error => error.Path == "$.endCard.seconds"))
             reader.Error("organic_end_card_range", "$.endCard.seconds",
-                $"Na variante orgânica a tela final tem de {OrganicEndCardMin} a {OrganicEndCardMax} s (ou use \"none\").");
+                "Na variante orgânica a tela final dura mais de 0 e até 60 s; sem tela final, use \"none\".");
         return (seconds, "card");
     }
 
@@ -577,19 +600,46 @@ public static class VerticalAdEditContract
         return list;
     }
 
-    private static VerticalAdGrade ReadGrade(ContractReader reader, JsonElement root)
+    /// <summary>adlib.validate_review: only checked here; the numbers are read by review.py.</summary>
+    private static void ReadReview(ContractReader reader, JsonElement root)
+    {
+        if (!root.TryGetProperty("review", out var review)) return;
+        if (review.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", "$.review", "review deve ser um objeto {rhythm, glitchMax, musicUnderVoiceDb}.");
+            return;
+        }
+        RejectUnknownProperties(reader, review, "$.review", ReviewKeys);
+        static bool Off(JsonElement value) => value.ValueKind == JsonValueKind.String && value.GetString() == "off";
+        if (review.TryGetProperty("rhythm", out var rhythm) && !Off(rhythm))
+        {
+            if (rhythm.ValueKind != JsonValueKind.Object || !rhythm.EnumerateObject().Any())
+                reader.Error("invalid_type", "$.review.rhythm", "rhythm deve ser \"off\" ou {minGap, maxGap} em segundos.");
+            else
+            {
+                RejectUnknownProperties(reader, rhythm, "$.review.rhythm", ["minGap", "maxGap"]);
+                if (rhythm.TryGetProperty("minGap", out var minGap)) reader.ReadNumber(minGap, "$.review.rhythm.minGap", 0, 60, false, allowNull: false);
+                if (rhythm.TryGetProperty("maxGap", out var maxGap)) reader.ReadNumber(maxGap, "$.review.rhythm.maxGap", 0, 600, false, allowNull: false);
+            }
+        }
+        if (review.TryGetProperty("glitchMax", out var glitch) && !Off(glitch)) reader.ReadInteger(glitch, "$.review.glitchMax", 0, 100, allowNull: false);
+        if (review.TryGetProperty("musicUnderVoiceDb", out var music))
+            reader.ReadNumber(music, "$.review.musicUnderVoiceDb", 6, 60, false, allowNull: false);
+    }
+
+    private static VerticalAdGrade ReadGrade(ContractReader reader, JsonElement root, string absent)
     {
         if (!root.TryGetProperty("grade", out var value) || value.ValueKind == JsonValueKind.Null)
-            return new("lotus-dark", null, null, null, null, null, null);
+            return new(absent, null, null, null, null, null, null);
         if (value.ValueKind == JsonValueKind.String)
-            return new(ReadEnum(reader, root, "grade", "$.grade", Grades) ?? "lotus-dark", null, null, null, null, null, null);
+            return new(ReadEnum(reader, root, "grade", "$.grade", Grades) ?? absent, null, null, null, null, null, null);
         if (value.ValueKind != JsonValueKind.Object)
         {
             reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
-            return new("lotus-dark", null, null, null, null, null, null);
+            return new(absent, null, null, null, null, null, null);
         }
         RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
-        var preset = ReadEnum(reader, value, "preset", "$.grade.preset", Grades) ?? "lotus-dark";
+        var preset = ReadEnum(reader, value, "preset", "$.grade.preset", Grades) ?? absent;
         var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
         return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
     }
@@ -1323,14 +1373,14 @@ public static class VerticalAdEditContract
         return (x, y, w, h);
     }
 
-    private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version)
+    private static VerticalAdFrame ReadGlobalFrame(ContractReader reader, JsonElement root, int version, VerticalAdFrame defaults)
     {
-        if (!root.TryGetProperty("frame", out var value)) return VerticalAdFrame.BuildDefaults;
+        if (!root.TryGetProperty("frame", out var value)) return defaults;
         if (value.ValueKind == JsonValueKind.Object)
-            return VerticalAdFrame.BuildDefaults.Apply(ReadFrame(reader, value, "$.frame", strict: version >= 2));
-        if (value.ValueKind == JsonValueKind.Null && version == 1) return VerticalAdFrame.BuildDefaults;
+            return defaults.Apply(ReadFrame(reader, value, "$.frame", strict: version >= 2));
+        if (value.ValueKind == JsonValueKind.Null && version == 1) return defaults;
         reader.Error("invalid_type", "$.frame", "frame deve ser um objeto {scale, cropX, cropY, face}.");
-        return VerticalAdFrame.BuildDefaults;
+        return defaults;
     }
 
     /// <summary>
@@ -1514,7 +1564,7 @@ public static class VerticalAdEditContract
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", path, "A legenda deve ser um objeto {y, size, outline, shadow, box}.");
+            reader.Error("invalid_type", path, $"A legenda deve ser um objeto {{{string.Join(", ", CaptionStyleKeys)}}}.");
             return null;
         }
         RejectUnknownProperties(reader, element, path, perTake ? TakeCaptionKeys : CaptionStyleKeys);
@@ -1570,7 +1620,51 @@ public static class VerticalAdEditContract
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
         }
         var box = element.TryGetProperty("box", out var boxValue) ? ReadCaptionBox(reader, boxValue, path + ".box") : null;
-        return new(y, size, outline, shadow, faceChecked, hide, box);
+        return new(y, size, outline, shadow, faceChecked, hide, box, ReadCaptionLook(reader, element, path));
+    }
+
+    /// <summary>The fields of 2026-12-23 of capstyle.validate_style, or null when the style has none of them.</summary>
+    private static VerticalAdCaptionLook? ReadCaptionLook(ContractReader reader, JsonElement element, string path)
+    {
+        string? Hex(JsonElement from, string name, string where)
+        {
+            if (!from.TryGetProperty(name, out var value)) return null;
+            if (value.ValueKind == JsonValueKind.String && ColorValueRegex.IsMatch(value.GetString()!)) return value.GetString();
+            reader.Error("invalid_color", $"{where}.{name}", "A cor deve ser \"#RRGGBB\".");
+            return null;
+        }
+        string? Name(string name, string[] allowed)
+        {
+            if (!element.TryGetProperty(name, out var value)) return null;
+            if (value.ValueKind == JsonValueKind.String && allowed.Contains(value.GetString())) return value.GetString();
+            reader.Error("invalid_value", $"{path}.{name}", $"Use um destes valores: {string.Join(", ", allowed)}.");
+            return null;
+        }
+        var color = Hex(element, "color", path);
+        var weight = element.TryGetProperty("weight", out var weightValue)
+            ? reader.ReadInteger(weightValue, path + ".weight", 100, 900, allowNull: false) : null;
+        var (letters, align, enter) = (Name("case", CaptionCases), Name("align", CaptionAligns), Name("enter", CaptionEnters));
+        var x = element.TryGetProperty("x", out var xValue) ? reader.ReadNumber(xValue, path + ".x", 0, 1080, false, allowNull: false) : null;
+        VerticalAdCaptionKeyword? keyword = null;
+        if (element.TryGetProperty("keyword", out var keywordValue))
+        {
+            var where = path + ".keyword";
+            var look = keywordValue.ValueKind == JsonValueKind.Object && keywordValue.TryGetProperty("look", out var lookValue)
+                && lookValue.ValueKind == JsonValueKind.String ? lookValue.GetString() : null;
+            if (look is not ("pill" or "text"))
+                reader.Error("invalid_value", where, "keyword deve ser {look: \"pill\", color, ink, radius} ou {look: \"text\", color}.");
+            else
+            {
+                RejectUnknownProperties(reader, keywordValue, where, look == "pill" ? ["look", "color", "ink", "radius"] : ["look", "color"]);
+                if (look == "text" && !keywordValue.TryGetProperty("color", out _))
+                    reader.Error("missing_property", where + ".color", "Com look \"text\", diga a cor: sem ela a palavra-chave fica igual às outras.");
+                keyword = new(look, Hex(keywordValue, "color", where), look == "pill" ? Hex(keywordValue, "ink", where) : null,
+                    look == "pill" && keywordValue.TryGetProperty("radius", out var radius)
+                        ? reader.ReadNumber(radius, where + ".radius", 0, 40, false, allowNull: false) : null);
+            }
+        }
+        return color is null && weight is null && letters is null && align is null && x is null && enter is null && keyword is null
+            ? null : new(color, weight, letters, align, x, enter, keyword);
     }
 
     /// <summary>capstyle.validate_style <c>box</c>: <c>"none"</c> or <c>{color, opacity, padding, radius}</c>.</summary>
