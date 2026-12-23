@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 23/12/2026
+
+- Gênero, estrutura, ritmo, número de falas e de lugares, som e fecho viram opções. A pixel art aparece como o único visual pronto hoje, não como regra. A
+  estrutura e as medidas dos vídeos da Lotus estão em `canais/lotus.md`.
+- `agentes.md`: `confere` e `final` em segundo plano, com o motivo.
+
 ## 0.2.0 — 23/12/2026
 
 - A ficha do canal saiu da Skill: o passo de construir o estilo e o modelo estão em `canais/`, e a ficha da Lotus é `canais/lotus.md`, lida só quando o pedido

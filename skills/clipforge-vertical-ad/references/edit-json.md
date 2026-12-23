@@ -23,9 +23,9 @@ A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](
 | `fps` | 30. |
 | `frame` | `scale` (1.2), `cropX`/`cropY` do recorte 1080×1920 depois da escala, `face` [x, y] no quadro de saída (centro dos zooms). Em v1, `scale` é relativo ao bruto decodificado; em v2, ao quadro normalizado de 1080 px de largura. Opcional em v1 e v2 (campos ausentes usam `adlib.FRAME_DEFAULTS`: scale 1.2, cropX 0, cropY 220, face [648, 690]). Em v2, `adlib.load_edit` recusa chaves desconhecidas em `frame`, `takes[].frame` e `sources.<id>`, e `null` no lugar desses objetos ou de seus campos (não é tipo aceito); em v1 o `frame` global não é validado. |
 | `tonemap` | `auto` (detecta HLG/PQ), `on` ou `off`. Em v2 é o padrão das fontes sem `tonemap` próprio. |
-| `grade` | `lotus-dark` (padrão aprovado) ou `neutral`, ou um objeto com ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
-| `variant` | Opcional. `ad` (padrão: o comportamento aprovado) ou `organic` (tela final curta ou loop; seção [Variante](#variante-orgânica-e-loop)). |
-| `destinations` | Opcional. Lista de `reels`, `meta-ads`, `tiktok`, `shorts` (padrão: os quatro). Define as áreas seguras que a prévia desenha e o `review.py` confere ([style.md](style.md#áreas-seguras-por-destino)). Quando o edit **declara** o campo com `meta-ads`, `tiktok` ou `shorts`, o template usa o layout seguro (título em y 305, flash da marca em x 130, tela final compacta; `TIMING.safeLayout`, `END_BTN_Y` = 978). Sem o campo (vídeos aprovados até 02/12/2026), o layout histórico continua igual. Declare-o em todo vídeo novo. |
+| `grade` | `neutral` ou `lotus-dark` (o look da Lotus, que sai quando o campo falta: declare sempre), ou um objeto com ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
+| `variant` | Opcional. `ad` (padrão) ou `organic` (tela final curta ou loop; seção [Variante](#variante-orgânica-e-loop)). |
+| `destinations` | Opcional. Lista de `reels`, `meta-ads`, `tiktok`, `shorts` (padrão: os quatro). Define as áreas seguras que a prévia desenha e o `review.py` confere ([limites-do-programa.md](limites-do-programa.md#áreas-seguras-por-destino)). Quando o edit **declara** o campo com `meta-ads`, `tiktok` ou `shorts`, o template usa o layout seguro (título em y 305, flash da marca em x 130, tela final compacta; `TIMING.safeLayout`, `END_BTN_Y` = 978). Sem o campo (vídeos aprovados até 02/12/2026), o layout histórico continua igual. Declare-o em todo vídeo novo. |
 | `hooks` | Opcional. Aberturas alternativas sobre o mesmo miolo; cada uma vira uma entrega ([Ganchos](edit-json-extras.md#ganchos-hooks)). |
 | `intro` | `seconds`: duração da abertura antes do primeiro trecho. `videoLead`: quanto do vídeo do primeiro trecho aparece por baixo da transição da abertura. |
 | `takes[]` | `id`, `start`/`end` no bruto (arredondados para quadros), `zoom` (punch-in centrado no `frame.face`; a prévia avisa quando ele corta a cabeça estimada e sugere a maior escala que a mantém) e `text` verificado. No `text`, `\|` quebra a legenda e `*` marca a palavra-chave. Opcional: `keywords[]`. Ids repetidos são erro. Em v2: `source` e `frame` (abaixo). |
@@ -80,9 +80,9 @@ Campo desconhecido ou valor fora da faixa é erro (nunca é limitado em silênci
 "variant": "organic", "endCard": "none"
 ```
 
-- `ad` (padrão): tela final obrigatória (`endCard.seconds`), como o 003.
+- `ad` (padrão): tela final obrigatória (`endCard.seconds`).
 - `organic`: `endCard` omitido = 2,0 s; `{"seconds": x}` só com 1,5 ≤ x ≤ 2,5; `"none"` = sem tela final, o vídeo termina no último quadro do último trecho (âncoras `end` e `total` passam a ser o mesmo instante). `"none"` em `ad` é erro.
-- No loop, escreva a última fala para desaguar no gancho e não ponha glitch em `end` ([style.md](style.md#variante-orgânica-variant-organic)).
+- No loop, o último quadro emenda no primeiro: para o corte não aparecer, termine no mesmo enquadramento e sem efeito em `end`.
 - `timing.js` ganha `variant`, `endCardMode` e `hook` só quando diferem do anúncio padrão (o dos vídeos aprovados não muda).
 
 ## Posição e estilo da legenda

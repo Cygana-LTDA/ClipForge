@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0 (2026-12-23)
+
+- O estilo sai da regra: número de cards, abertura, entradas, tipografia, ilustração e trilha são opções, construídas antes pelo passo comum de `canais/README.md`. `references/padrao-lotus.md` fica no mesmo endereço como perfil opcional da Lotus, e `references/scripts.md` diz o que os scripts ainda trazem dele. Scripts e contrato não mudam.
+
 ## 1.7.1 (2026-12-22)
 
 - O `music.py` e o `musicgen.py` que o carrossel usa estão em `verticalad/scripts/trilha/`. Nenhum resultado muda.

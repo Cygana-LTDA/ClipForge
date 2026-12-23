@@ -1,21 +1,33 @@
 ---
 name: clipforge-vertical-ad
-description: Edita anúncios verticais 9:16 de clientes da Lotus a partir de um bruto gravado com apresentador e roteiro, no padrão do IRISAC 003 (legenda curta com pílula, interface animada, trilha, tela final, ganchos). Use para montar, refazer ou ajustar um anúncio vertical; não para cortes de candidatos do ClipForge nem para publicar.
+description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.17.2"
+  version: "1.18.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
-# Anúncio vertical no padrão Lotus
+# Anúncio vertical com pessoa gravada
 
-O padrão é o anúncio IRISAC «Quem responde no sábado?» (`examples/irisac-003/`), aprovado pelo
-usuário. O vídeo inteiro é descrito por um `edit.json` e um `timeline.js`; os scripts geram base,
-áudio, legenda, interface e composição a partir deles, sem passar pelo banco do ClipForge.
+O vídeo inteiro é descrito por um `edit.json` e um `timeline.js`; os scripts geram base, áudio,
+legenda, interface e composição a partir deles, sem passar pelo banco do ClipForge.
 
-Este arquivo é o índice. Leia sempre [references/style.md](references/style.md) (padrão visual e
-sonoro) e [references/pitfalls.md](references/pitfalls.md) (erros que já custaram refação) antes
-de começar. O resto é sob demanda, pela tabela [Abra quando](#abra-quando). Cada script tem
-`--help`; as opções descritas nas references são as que já mudaram uma entrega.
+Este arquivo é o índice. Leia sempre [references/pitfalls.md](references/pitfalls.md) (erros que já
+custaram refação) e [references/limites-do-programa.md](references/limites-do-programa.md) (áreas
+seguras, som, e o que o programa ainda exige ou põe sozinho). O resto é sob demanda, pela tabela
+[Abra quando](#abra-quando). Cada script tem `--help`; as opções descritas nas references são as que
+já mudaram uma entrega.
+
+## Antes do fluxo: o estilo
+
+Gancho, estrutura, ritmo, duração, legenda, elementos na tela, efeitos, trilha, cor, capa e final vêm
+da ficha do canal. Sem estilo aprovado, construa um com o usuário pelo [passo comum](../../canais/README.md)
+depois de ver o material (passo 1) e antes do plano (passo 4). O teste pequeno aqui é uma prancha do
+`preview.py` ou um trecho de 3 a 5 s com `build.py --range`.
+
+O pedido é da Lotus ou de um braço dela? Leia também o perfil [references/style.md](references/style.md),
+que o usuário pode aceitar, ajustar ou trocar. Em qualquer outro caso, não o use.
+`examples/irisac-003/` e `examples/scenes-demo/` mostram o **formato** dos arquivos, não o estilo de
+um vídeo novo.
 
 Para títulos na área segura, enquadramento ou ganho entre voz e fundo numa sequência já montada
 na área Edição, use a
@@ -25,7 +37,7 @@ na área Edição, use a
 
 - **Plano aprovado antes do render.** Nada de render completo antes de o usuário aprovar o plano
   (passo 4). Esquete de diálogo: a montagem no papel também espera o ok.
-- **Trilha só licenciada ou gerada e aprovada.** Música só com licença confirmada pelo usuário
+- **Trilha, se houver, só licenciada ou gerada e aprovada.** Música só com licença confirmada pelo usuário
   ou gerada por `musicgen.py` e aprovada por ele **depois de ouvir**. Pergunte antes de baixar
   qualquer faixa. Os efeitos sonoros são sintetizados por `sfx.py`.
 - **Whisper primeiro, máquina depois.** Todo comando que carrega o Whisper passa pela fila do
@@ -38,8 +50,8 @@ na área Edição, use a
 - **Não sobrescreva.** Não apague, mova ou sobrescreva nada em `data/`, `Clips/`, `videos/` ou
   `pacotes/`; entregas e faixas usam nomes novos, e a saída nunca é sobrescrita sem `--overwrite`.
 - **Dados da interface são fictícios** e identificados («Simulação · dados fictícios»).
-- **Marca do cliente.** Só o logo, as cores e a fonte do manual do cliente; nunca a paleta da
-  Lotus no lugar da do cliente.
+- **Marca do cliente.** Só o logo, as cores e a fonte do manual do cliente, nunca a paleta de
+  outra marca.
 - **Recorte RVM.** O modelo (GPL-3.0) nunca vai para o Git; `matte.py --download` só com o OK do
   usuário. O `opencv-python-headless` também só se instala com o OK dele.
 - Não faça commit sem pedido explícito. O fluxo roda fora do ClipForge: não grava no SQLite nem
@@ -60,39 +72,37 @@ transcrição por vez ([fila-da-maquina.md](references/fila-da-maquina.md)).
 
 Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 
-1. **Material.** Localize bruto, roteiro e referência visual. Compare o roteiro com o que foi
+1. **Material.** Localize bruto, roteiro, ficha do canal e referências. Compare o roteiro com o que foi
    gravado (o plano parte do material) e anote o conteúdo arriscado (telas e marcas de terceiros,
    pirataria, dados pessoais, palavrões). Zip de tomadas curtas: `ingest.py`; bruto longo:
    `sheet.py`; várias câmeras: `sync.py`; react de site e sala 3D entram como fontes.
    ```powershell
    & $py $va/material/ingest.py "<zip ou pasta>" --work artifacts/vertical-ad/<slug> --hotwords "<marca> <termos>" [--script <aba>.md]
    ```
-2. **Quem fala.** Mapa de vozes; só o apresentador (lapela, ~−20 dB) entra no vídeo.
+2. **Quem fala.** Mapa de vozes; quem dita fora de quadro não entra no vídeo.
    ```powershell
    & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
    ```
-3. **Trechos.** Para cada frase do roteiro, uma fala completa, olhando para a câmera e terminando
-   em fim de frase. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
+3. **Trechos.** Para cada frase do roteiro, uma fala completa que termine em fim de frase; o olhar
+   para a câmera é escolha do estilo. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
    `bounds.py`. B-roll sem fala usa `"audio": "ambient"` ou `"mute"`. Esquete: montagem no papel
    com `paperedit.py` antes do primeiro render.
 4. **Plano para aprovação.** Monte a tabela de [references/plan-template.md](references/plan-template.md)
-   com tempo, fala, legenda, elemento visual, motivo, efeito sonoro e cor. Defina a variante
-   (anúncio ou orgânico) e os destinos (Reels, anúncio da Meta, TikTok, Shorts), que decidem a
-   tela final e as áreas seguras. **Ritmo:** um evento visual novo a cada ~1,5–3 s (corte,
-   punch-in, B-roll ou elemento; troca de legenda não conta), só com informação nova; frase de
-   impacto segura o plano; glitch só nas viradas reais (no máximo 2). Diga o que falta (trilha,
-   fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
-5. **Trilha.** Ofereça até três faixas do Pixabay sem o selo «Content ID Registered» (pergunte
-   antes de baixar; faixa e nota de licença em `Clips\_trilhas\`) ou gere com `musicgen.py`
-   (padrão da agência), mande ouvir e só use depois da aprovação. Sem licença, sem trilha: omita
-   `music` e o vídeo sai só com voz e efeitos.
+   com o estilo combinado aplicado a este material. Defina a variante (`ad` ou `organic`) e os
+   destinos (Reels, anúncio da Meta, TikTok, Shorts), que decidem a tela final e as áreas seguras.
+   Diga o que falta (trilha, fonte, dados) e **espere a aprovação do usuário antes de renderizar**.
+5. **Trilha.** Sem trilha, faixa licenciada ou faixa gerada por `musicgen.py`: decida com o usuário.
+   Faixa licenciada: sem o selo «Content ID Registered», com nota de licença em `Clips\_trilhas\`,
+   e pergunte antes de baixar. Mande ouvir e só use depois da aprovação. Sem licença, sem trilha:
+   omita `music` e o vídeo sai só com voz e, se houver, efeitos.
    ```powershell
-   & $py $va/trilha/musicgen.py --mood tech-pulse --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
+   & $py $va/trilha/musicgen.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
    ```
-6. **`edit.json` e `timeline.js`.** Copie `examples/irisac-003/` e ajuste brutos (v2 para mais de
-   um), trechos com `|` e `*`, zoom, virada, efeitos, `CONTENT` fictício, coreografia ancorada em
-   palavras (`word('R1','recado')`), variante, destinos, ganchos e `"grade": "neutral"` num edit
-   novo. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
+6. **`edit.json` e `timeline.js`.** Parta do formato de um exemplo e escreva o que o plano pede:
+   brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
+   variante e destinos. Declare `grade` sempre: sem o campo, o programa aplica o visual da Lotus
+   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Zoom, virada, efeitos,
+   glitch, palavra em pílula (`*`) e ganchos alternativos são opções. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
    ([references/scenes.md](references/scenes.md)). Confira a cor antes do render:
    ```powershell
    & $py $va/revisao/color_preview.py <edit.json> --work <work> [--ref R1:x,y,w,h]
@@ -111,8 +121,8 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```powershell
    & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
-9. **Capa.** Quadro de boca fechada olhando para a câmera (`cover_frames.py`), composto com
-   `verticalad/covers/cover.js` e um `capa.json`: título de até 5 palavras com pílula, só cores do kit.
+9. **Capa**, se o destino pedir. Escolha o quadro com `cover_frames.py` e componha com
+   `verticalad/covers/cover.js` e um `capa.json`, no estilo aprovado e só com cores do kit.
 10. **Entrega.** MP4 com número novo em `Clips\<Projeto>\` (`NNN - Título.mp4`) e a capa, sem
     sobrescrever nada; com ganchos, uma entrega por gancho (`NNN - Título - <id>.mp4`). Escreva
     uma nota curta com o que funcionou e o que deveria virar recurso do ClipForge. Relate os
@@ -122,6 +132,8 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 
 | Situação | Reference |
 |---|---|
+| Áreas seguras, som e o que o programa exige, põe sozinho ou só avisa | [limites-do-programa.md](references/limites-do-programa.md) |
+| Pedido da Lotus ou de um braço dela | [style.md](references/style.md) (perfil opcional) |
 | Escrever o `edit.json`: campos, cor, variante, legenda, âncoras, `timeline.js` | [edit-json.md](references/edit-json.md) |
 | Vários brutos (v2), contraplano e rampa (`picture`), react de site, camadas, sala 3D | [edit-json-fontes.md](references/edit-json-fontes.md) |
 | Ganchos, tarja, final da trilha, `music.py apply`, arquivos gerados | [edit-json-extras.md](references/edit-json-extras.md) |

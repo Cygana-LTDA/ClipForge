@@ -20,7 +20,7 @@ e lista os tropeços reais das peças já feitas.
    props e limites de `maxChars`/`maxLines`) e o `templates[]` do guia da marca
    (“quando usar”). **Só existe o que está no manifesto**: template, versão ou
    prop fora dele é erro.
-2. Prefira o template que **já é** a batida da cena (gancho → revelação,
+2. Prefira o template que **já faz** o que a cena pede (gancho → revelação,
    mito × verdade, contador, comparação de mapas, tabela de specs…). Para
    combinar de outro jeito, use uma cena de camadas (`kind: "layers"`) com os
    elementos do catálogo.
@@ -53,7 +53,7 @@ e lista os tropeços reais das peças já feitas.
   (`template.frame_beyond_scene`). Posicione-os no quadro de início da palavra
   que os motiva.
 - Legenda: `caption.mode` (`punch`, `pill`, `progressive`, `minimal`), `y` e
-  `keywords` (índices **absolutos** da transcrição, uma por frase no máximo).
+  `keywords` (índices **absolutos** da transcrição), se o estilo destacar palavras.
   Referência: [`captions.md`](../../clipforge-animation-engine/references/captions.md).
 - **Números** na tela vêm de uma série em `data[]` (templates de dados e de
   mapas) com `source` (publicador, URL, `accessedAt`), ou, em templates de
@@ -62,7 +62,7 @@ e lista os tropeços reais das peças já feitas.
 - Texto: UTF-8, sem `null` (omita a prop para usar o default), sem propriedade
   desconhecida. O documento é gravado **como foi escrito**: não o reformate entre
   a validação e a gravação.
-- Alvo de duração: 15 a 45 s; a validação avisa acima de 90 s e recusa acima de
+- A duração é do estilo; a validação avisa acima de 90 s e recusa acima de
   180 s.
 
 ## Tropeços já vistos

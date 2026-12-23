@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.3.0 (2026-12-23, o estilo sai da regra).** O arco de conflito, a duração de 15 a 45 s, o ritmo e o tratamento do texto viram opções; a estrutura vem da ficha do canal, construída pelo passo comum de `canais/README.md`. Imagem gerada por IA passa a ser escolha de cada canal. Seguem como regra fonte, leitura, área segura, aprovação e tempo da transcrição. O formato do `narrative.json` e o `composer.py` não mudam.
+
 - **0.2.2 (2026-12-21, personagens retirados).** `references/character-script.md` deixa de citar `character.person` e `cast.counter`, que saíram do motor por ordem do usuário; o formato de roteiro continua, sem repertório fixo de ações.
 
 - **0.2.1 (2026-12-18, reestruturação das Skills).** Só Markdown: `description` mais curta (589 → ~320 caracteres) e os links para «Formato do `narrative.json`» com a âncora certa (`#3-formato-do-narrativejson`).

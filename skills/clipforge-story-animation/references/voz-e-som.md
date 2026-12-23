@@ -26,10 +26,10 @@ Depois da medida, olhe de novo as pausas: a da piada costuma precisar de mais te
 ## 3. Trilha e efeitos
 
 - Trilha: [`trilha.md`](../../clipforge-vertical-ad/references/trilha.md) (faixa licenciada ou gerada por código, sempre ouvida e aprovada pelo usuário).
-- O gênero da história escolhe a trilha, e ela **some** na pausa da piada.
+- Com ou sem trilha, qual e onde ela some: é do estilo aprovado.
 - Efeitos marcam ação visível: porta, passo, objeto caindo. Poucos, no quadro exato do movimento.
 - `voz.py mixar` põe cada fala no tempo, abaixa a trilha embaixo da voz e não mexe na imagem. `--volume-trilha` muda o nível dela, e `--efeitos lista.json` põe
-  cada som no segundo do vídeo ou do plano; `{"trilha_some": [20.1, 21.4]}` na mesma lista cala a música na pausa da piada.
+  cada som no segundo do vídeo ou do plano; `{"trilha_some": [20.1, 21.4]}` na mesma lista cala a música numa pausa.
 - Ele não iguala o volume entre vozes gravadas em aparelhos diferentes: acerte isso antes, sem achatar sussurro.
 
 ## 4. Conferir

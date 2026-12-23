@@ -7,35 +7,33 @@ Conteúdo:
 - [3. Por cena: plano e foco](#3-por-cena-plano-e-foco)
 - [4. Ações amarradas a palavras da narração](#4-ações-amarradas-a-palavras-da-narração)
 - [5. Quem fala e o que vai no balão](#5-quem-fala-e-o-que-vai-no-balão)
-- [6. Uma ação física por batida](#6-uma-ação-física-por-batida)
+- [6. O que o corpo faz](#6-o-que-o-corpo-faz)
 - [7. Continuidade entre cortes](#7-continuidade-entre-cortes)
 - [8. Texto na tela separado da fala](#8-texto-na-tela-separado-da-fala)
 - [9. Tabela por cena](#9-tabela-por-cena)
-- [10. Para outros formatos com personagens](#10-para-outros-formatos-com-personagens)
+- [10. Palco ou personagem novo](#10-palco-ou-personagem-novo)
 
 Use este formato quando a história é **encenada por personagens**, e não só
 narrada sobre diagramas, dados ou B-roll. O catálogo do motor não tem elemento
 de personagem: confira o manifesto antes de escrever para este formato e, sem
 um personagem lá, avise o usuário que a peça depende de um. O formato
 complementa o
-[método de narrativa](narrative-method.md): a estrutura continua a mesma
-(gancho com conflito, escalada, ação que gera a solução, solução que alivia o
-conflito, fecho), e o roteiro ganha o que o motor precisa para encenar.
+[método de narrativa](narrative-method.md): a estrutura é a que foi aprovada, e o
+roteiro ganha o que o motor precisa para encenar. Quantidades aqui são ponto de
+partida para caber na tela do celular; o estilo do canal decide.
 
 ## 1. Elenco fixo, no topo do roteiro
 
 - Cada personagem: **papel** (dono, cliente, fornecedor, técnico), **visual**
   (roupa, acessório marcante como boné ou crachá) e **rótulo** quando a peça precisa nomear o papel
   («INTERNET»).
-- De 2 a 4 personagens com fala, mais figurantes. Mais que isso, no celular,
-  ninguém acompanha.
+- Quantos falam: acima de 4, fica difícil acompanhar no celular; avise.
 - O mesmo elenco do começo ao fim. Personagem novo no meio da história precisa
   de uma entrada (andando, surgindo).
 
 ## 2. Cenário e objetos que importam
 
-- Um lugar só por peça sempre que possível: cada cenário novo é trabalho novo
-  no motor.
+- Quantos lugares: cada cenário novo é trabalho novo no motor; diga o custo.
 - Liste os objetos que a história usa (caixa, relógio, fila, telefone,
   roteador) e em que cena um objeto muda de estado («parado» → «funcionando»).
 
@@ -44,8 +42,7 @@ conflito, fecho), e o roteiro ganha o que o motor precisa para encenar.
 - **Plano:** geral (todo mundo), médio (dois personagens) ou close (um rosto ou
   um objeto).
 - **Em cena:** quem está visível e quem é o foco.
-- **Câmera:** mexe ou não. Câmera parada demais vira slide; mexendo em toda
-  cena, cansa.
+- **Câmera:** mexe ou não, e por quê.
 
 ## 4. Ações amarradas a palavras da narração
 
@@ -60,19 +57,16 @@ marque-a no roteiro como **nova** para o usuário decidir.
 
 ## 5. Quem fala e o que vai no balão
 
-- A voz é sempre a narração (a voz clonada do usuário). Marque se a frase é
+- A voz é sempre a da narração. Marque se a frase é
   **narração** ou **fala de personagem**: na fala, a boca do personagem mexe
   nas palavras dela e aparece o balão.
-- Balão curto: de 2 a 5 palavras («É o sistema.»). Frase longa fica na
-  narração, não no balão.
+- Balão, se houver: curto o bastante para ler enquanto aparece («É o
+  sistema.»). Frase longa fica na narração.
 
-## 6. Uma ação física por batida
+## 6. O que o corpo faz
 
-- Cada batida precisa de algo acontecendo **no corpo**, não só texto mudando:
-  na escalada a fila cresce e o dono cansa; na ação alguém segue o fio ou mexe
-  no roteador; na solução a fila anda e o dono comemora.
-- Uma ação física e um estado emocional por cena bastam para ler fácil no
-  celular.
+- Escreva, por cena, a ação física e o estado emocional de cada um; é isso que
+  faz a história andar sem depender do texto. Uma cena quieta também se escreve.
 
 ## 7. Continuidade entre cortes
 
@@ -82,25 +76,17 @@ repete o final da anterior; sem isso a fila de 7 pessoas da cena 5 some na 6.
 
 ## 8. Texto na tela separado da fala
 
-- **Sobretítulo:** 2 a 4 palavras («— CAIXA PAROU»), legível no quadro 0.
-- **Legenda:** a palavra-chave da fala em pílula.
-- **Rótulos:** nomes de papéis ou objetos.
-- O que já está no balão não se repete na legenda.
+Diga quais o estilo usa: sobretítulo, legenda (e se destaca palavra), rótulos de
+papéis ou objetos, balão. O que está no balão não se repete na legenda.
 
 ## 9. Tabela por cena
 
 Acrescente estas colunas à tabela do [método](narrative-method.md#3-formato-do-narrativejson):
 
-| Cena | Batida | Narração / fala | Quem fala | Plano | Personagens e ações (palavra-âncora) | Expressões | Balão | Texto na tela | Estado que continua |
+| Cena | Papel | Narração / fala | Quem fala | Plano | Personagens e ações (palavra-âncora) | Expressões | Balão | Texto na tela | Estado que continua |
 |---|---|---|---|---|---|---|---|---|---|
 | 03 | Escalada | «O sistema diz que é o computador.» | Sistema | médio: Sistema e Técnico | Sistema aponta para o Técnico em *computador*; o Técnico recua | Sistema convencido, Técnico surpreso | «É o computador.» | pílula «computador» | relógio 18:05, fila 2 |
 
-## 10. Para outros formatos com personagens
+## 10. Palco ou personagem novo
 
-- Um palco reconhecível do dia a dia do público (balcão, escritório, call
-  center, oficina), não um cenário genérico.
-- O conflito **encenado entre personagens**, não só narrado.
-- A solução como uma ação visível que alivia o corpo de todos (a fila anda, os
-  ombros descem, um sorriso).
-- Palco ou personagem novo segue
-  [`new-template.md`](../../clipforge-animation-engine/references/new-template.md).
+Segue [`new-template.md`](../../clipforge-animation-engine/references/new-template.md).

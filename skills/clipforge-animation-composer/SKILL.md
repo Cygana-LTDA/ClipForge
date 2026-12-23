@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
 metadata:
-  version: "0.2.2"
+  version: "0.3.0"
 ---
 
 # Compor uma animação narrada no ClipForge
@@ -10,16 +10,19 @@ metadata:
 Esta Skill é o **fluxo de autoria**. A mecânica do motor (rotas, contrato do
 documento, lint, templates) está na Skill
 [`clipforge-animation-engine`](../clipforge-animation-engine/SKILL.md): leia as
-referências dela quando este texto mandar, em vez de repetir aqui. O roteiro
-segue o método de [`references/narrative-method.md`](references/narrative-method.md).
-O resultado é sempre uma peça nova feita **sob demanda para uma história real**:
-qualidade acima de volume.
+referências dela quando este texto mandar, em vez de repetir aqui.
+
+**Antes da narrativa, o estilo.** Abertura, estrutura, ritmo, duração, imagem,
+texto na tela, trilha e final vêm da ficha do canal. Sem estilo aprovado,
+construa um com o usuário pelo [passo comum](../../canais/README.md). O teste
+pequeno aqui é uma ou duas cenas sem narração, com `save` e `preview --sheet`.
+O pedido é da Lotus? A ficha é [`canais/lotus.md`](../../canais/lotus.md).
 
 Referências desta Skill:
 
-- [`references/narrative-method.md`](references/narrative-method.md): gancho,
-  arco, cenas nomeadas, tabela por cena, ritmo da voz, checklist e como escrever
-  a narração para o TTS e o Whisper.
+- [`references/narrative-method.md`](references/narrative-method.md): estruturas
+  possíveis, formato do `narrative.json`, ritmo da voz, checklist por cena e como
+  escrever a narração para o TTS e o Whisper.
 - [`references/character-script.md`](references/character-script.md): o que o
   roteiro precisa trazer quando a história é encenada por personagens (elenco,
   cenário, plano, ações ancoradas em palavras, falas e balões, continuidade).
@@ -97,12 +100,11 @@ e gere a tabela de aprovação:
 & $py $c table narrative.json
 ```
 
-A narrativa tem: **gancho de até 3 s que é um conflito**, arco (escalada, ação
-que gera a solução, solução que alivia o conflito, fecho), **cenas nomeadas**
-(o nome é a chave dos ajustes) e, por cena, a narração **exatamente como será
-falada**, o visual, o texto na tela, o template do manifesto, palavras e
-segundos a 2,6 a 2,8 palavras/s e as fontes dos fatos. Escolha templates no
-manifesto e no `templates[]` do guia da marca. Se **nenhum** template serve à
+A narrativa segue a estrutura aprovada e tem **cenas nomeadas** (o nome é a
+chave dos ajustes). Por cena: o papel dela (`beat`, texto livre), a narração
+**exatamente como será falada**, o visual, o texto na tela, o template do
+manifesto, palavras e segundos no ritmo da voz e as fontes dos fatos. Escolha
+templates no manifesto e no `templates[]` do guia da marca. Se **nenhum** template serve à
 cena, não force um: siga o guia
 [`new-template.md`](../clipforge-animation-engine/references/new-template.md)
 da Skill do motor (regra sob demanda; mudança de código no repositório, feita

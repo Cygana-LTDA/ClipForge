@@ -1,50 +1,54 @@
 # História: do contexto ao roteiro
 
-O arco (conflito, escalada, ação, solução, fecho) e o ritmo da voz estão no
+As estruturas possíveis e o ritmo da voz estão no
 [método de narrativa](../../clipforge-animation-composer/references/narrative-method.md); como descrever elenco, plano e continuidade, em
 [roteiro com personagens](../../clipforge-animation-composer/references/character-script.md). Aqui fica o que é próprio de uma história **encenada, sem
-narrador**, que precisa funcionar também sem som.
+narrador**. Gênero, estrutura, ritmo e fecho são os do estilo aprovado; o que vem abaixo são opções e perguntas.
 
 Conteúdo: [Escolher a ideia](#escolher-a-ideia) · [Estrutura](#estrutura) · [Falas](#falas) · [Tamanho](#tamanho) · [O que o roteiro entrega](#o-que-o-roteiro-entrega) · [Teste antes de mostrar](#teste-antes-de-mostrar)
 
 ## Escolher a ideia
 
-Pense em pelo menos cinco e guarde por que as outras caíram. Boa ideia tem:
+Pense em várias, diferentes entre si, e guarde por que as outras caíram. Mostre as melhores ao usuário. O que pode sustentar uma ideia:
 
-- **uma pergunta que segura até o fim** («quem está imprimindo, se não tem ninguém no escritório?»);
-- **um gênero emprestado** aplicado a uma situação comum: faroeste por causa de Wi-Fi, plantão médico para um computador;
-- **uma imagem forte no primeiro quadro**, que mostra o problema sem explicar;
-- **uma virada que o público não adivinha**, e um final que muda o sentido do começo;
-- **carinho com quem tem o problema**: a graça é da situação, nunca da pessoa.
+- uma pergunta que segura até o fim («quem está imprimindo, se não tem ninguém no escritório?»);
+- um gênero emprestado aplicado a uma situação comum: faroeste por causa de Wi-Fi, plantão médico para um computador;
+- uma imagem que mostra a situação sem explicar;
+- um personagem de quem se quer saber mais, ou um lugar com clima;
+- uma repetição que muda aos poucos, um segredo que só o público sabe, um pequeno gesto de carinho.
 
-Descarte ideia parada num lugar só, que depende de som para ser entendida ou que qualquer canal contaria igual.
+A graça é da situação, nunca da pessoa.
 
 ## Estrutura
 
-- **0 a 3 s:** problema visível e alguém reagindo.
-- **Até a metade:** piora em degraus, uma informação nova por plano.
-- **Virada:** uma pausa antes dela. É o momento mais lento do vídeo.
-- **Solução:** alguém **faz** alguma coisa na tela. Mostre antes como era o certo, para o público perceber o que mudou.
-- **Fecho:** piada ou carinho em até 3 s, de preferência repetindo o quadro do começo com outro sentido. A marca ou o canal assina aqui.
+| Opção | Como anda |
+|---|---|
+| Problema e solução | O problema aparece, piora, alguém age, o quadro do começo volta com outro sentido |
+| Mistério | Pistas uma a uma, resposta no fim |
+| Esquete | Uma situação, uma regra absurda, escalada até a piada |
+| Dia comum | Pequenos momentos em ordem, sem vilão; o clima é o assunto |
+| Encontro | Dois personagens querem coisas diferentes |
+| Episódio de série | Retoma em uma frase, avança um passo, deixa algo aberto |
 
-**Quadro repetido é recurso:** a mesma câmera no erro e na solução explica a história sem texto.
+**Quadro repetido é recurso:** a mesma câmera em dois momentos mostra o que mudou sem texto. Se a história tem solução, mostre-a como ação na tela.
 
 ## Falas
 
-- Frase curta, de conversa, até 12 palavras; uma ideia por fala. Leia em voz alta.
-- Duas a três vozes por vídeo. Quem não fala reage.
+- Leia cada fala em voz alta. Frase longa não cabe na legenda nem na boca. Quem não fala faz alguma coisa.
+- História sem fala também vale: diga isso no roteiro, e o áudio fica com som e trilha.
 - Cada fala tem **id fixo** (`<nome>-f01`), quem fala, texto, duração estimada e intenção. O id é a chave de tudo depois: boca, legenda, voz e mixagem.
-- O silêncio também é escrito: marque a pausa da piada.
+- O silêncio também é escrito: marque a pausa.
 
 ## Tamanho
 
-- De 10 a 14 falas, 60 a 75 palavras, 20 a 30 planos de 1,5 a 4 s cabem em 45 s.
-- Escreva para **uns 85% da duração pedida**. A montagem sempre cresce, e a voz real costuma ser mais lenta que a estimativa.
+- A duração é do estilo. Como referência de trabalho já feito: 45 s levaram de 10 a 14 falas, 60 a 75 palavras e 20 a 30 planos de 1,5 a 4 s. Ritmo mais
+  calmo leva menos.
+- Deixe folga na duração pedida (uns 15%). A montagem sempre cresce, e a voz real costuma ser mais lenta que a estimativa.
 - Deixe pronto o «se ficar longo»: que planos saem primeiro.
 
 ## O que o roteiro entrega
 
-1. A história em uma linha e a pergunta que segura.
+1. A história em uma linha e o que faz alguém ficar até o fim.
 2. Por que combina com o canal, com a fonte.
 3. Elenco: id, papel, jeito.
 4. Lugares: pronto ou novo, luz e cor dominante.
@@ -55,7 +59,7 @@ Descarte ideia parada num lugar só, que depende de som para ser entendida ou qu
 
 ## Teste antes de mostrar
 
-- Conte a história só pelas ações, sem ler as falas. Deu para entender?
+- Conte a história só pelas ações, sem ler as falas. Deu para entender? Se ela depende do som, o usuário sabe e concordou?
 - Tire a marca ou o canal. A história ainda é boa?
-- Alguma cena só existe para explicar? Corte ou transforme em ação.
+- Alguma cena só existe para explicar?
 - Cada fala cabe no plano em que é dita?

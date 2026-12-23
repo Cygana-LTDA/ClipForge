@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.18.0 — o estilo sai da regra (23/12/2026).** Gancho, estrutura, ritmo, duração, legenda, efeitos, trilha, cor, capa e final são opções, construídas antes com o usuário pelo passo comum de `canais/README.md`. `references/style.md` fica no mesmo endereço como perfil opcional da Lotus, com o plano do IRISAC 003, as escolhas de esquete e a capa que estavam nas outras references. `references/limites-do-programa.md` é nova: áreas seguras, som e o que o programa exige, põe sozinho ou só avisa. Nenhum vídeo salvo muda.
+
 - **1.17.2 — o `--changed` roda só o assunto que mudou (22/12/2026).** `references/fila-da-maquina.md` diz como o rodador escolhe os testes do anúncio.
 
 - **1.17.1 — o endereço antigo dos comandos continua valendo (22/12/2026).** Um comando escrito antes da mudança (`skills/clipforge-vertical-ad/scripts/build.py …`, `covers/cover.js`, `renderer/site.cjs`) abre o arquivo novo no mesmo processo, com os mesmos argumentos, saída, código e Ctrl+C, e quem importava `adlib` ou `build` de lá recebe o módulo de verdade. Os atalhos saem quando as três máquinas estiverem na versão nova (`scripts/_movido.py`).

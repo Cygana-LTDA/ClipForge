@@ -2,6 +2,7 @@
 
 Conteúdo:
 
+- [O que os scripts trazem da Lotus](#o-que-os-scripts-trazem-da-lotus)
 - [Fluxo](#fluxo)
 - [Cards ilustrados, manual e trilha do banco (padrão de 14/12/2026)](#cards-ilustrados-manual-e-trilha-do-banco-padrão-de-14122026)
 - [Pasta de entrega](#pasta-de-entrega)
@@ -12,6 +13,18 @@ Conteúdo:
 Os carrosséis em motion da Lotus (9:16 com trilha e feed 4:5 mudo) são montados por um script Python curto que importa o módulo comum `scripts/motion_base.py`. O script do carrossel guarda só os textos e as decisões da peça: `CARDS`, `FMT` e `build()`. O resto fica no módulo: chamadas à API, camadas, componentes de marca, tempos, quadros de conferência, render, pasta de entrega e conferência final.
 
 Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e `ffprobe` no PATH. A API do motion fica em `CLIPFORGE_MOTION_API`, por padrão `http://127.0.0.1:5187/api`. Para subir só o backend, use `dotnet run --artifacts-path %TEMP%\ClipForge-run-artifacts --no-launch-profile` em `backend\src\ClipForge.Api`. A porta vem de `Urls` no `appsettings.json`. Para usar outra porta, defina `Urls=http://127.0.0.1:<porta>` no ambiente.
+
+## O que os scripts trazem da Lotus
+
+Hoje o programa traz estas escolhas; diga ao usuário quando uma delas pesar no estilo:
+
+| O que | Hoje | Em outro canal |
+| --- | --- | --- |
+| Pasta de entrega | `pasta_entrega` só aceita os cinco braços da Lotus | Monte pela API ([motion-api.md](motion-api.md)) e salve em outra pasta |
+| Tempo mínimo do card | Calculado para dar tempo de ler; card mais curto para o comando | `--aceitar-curto`, com o motivo na entrega |
+| Rótulo «Tradução:» do cartão de tradução | Texto padrão | `rotulo=None` tira, ou passe outro texto |
+| Entradas dos componentes, fundo com grade e brilho | Fixos nos helpers | Escreva as camadas pela API |
+| `modelo_checklist.py`, `exemplo_carrossel.py` | O visual da Lotus | Servem para ver o formato do script, não o estilo |
 
 ## Fluxo
 
@@ -24,7 +37,7 @@ Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e 
    python verticalad/scripts/trilha/musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
    ```
 
-   Aponte `TRILHA` (ou a variável `CARROSSEL_TRILHA` do exemplo) para o WAV gerado. A faixa entra no catálogo como não aprovada, e o Leon precisa ouvi-la antes da entrega.
+   Aponte `TRILHA` (ou a variável `CARROSSEL_TRILHA` do exemplo) para o WAV gerado. A faixa entra no catálogo como não aprovada, e o usuário precisa ouvi-la antes da entrega.
 5. **Projetos e quadros.** `python <carrossel>.py` (ou `create`) cria um projeto por formato, sobe o fundo, as mídias e a trilha, salva a revisão e tira os quadros de conferência (`trabalho\conferencia\<fmt>\`, prancha `trabalho\prancha-<fmt>-rev1.png` e relatório de área segura). Depois de cada ajuste, rode `revise <tag>`. Para só refazer os quadros, rode `frames <tag>`.
 6. **Render.** `python <carrossel>.py render` baixa o MP4 9:16 para o topo da pasta e a capa (quadro 0) para `capa.jpg`, além dos cards do 4:5 para `feed-4x5\`. O MP4 da versão anterior vai para `trabalho\anteriores\`.
 7. **Conferência.** `python scripts/verificar.py "<pasta de entrega>"` confere a área segura quadro a quadro contra o PNG do fundo (fora os quadros de transição do vídeo único), a tinta no quadro 0, a duração de cada card, o LUFS integrado (alvo −14 ± 1) e o pico real (no máximo −1 dBTP). O resultado fica em `trabalho\conferencia\verificacao-v<N>.txt`, e o comando sai com 1 se algo falhar.
@@ -42,11 +55,11 @@ Ponto de partida: `modelo_checklist.py` mais `modelo_ilustracoes.py`. Ordem de t
    - texto curto, em anotação rosa e sem emoji;
    - números ilustrativos, nunca dados de cliente.
 
-   `python modelo_ilustracoes.py` gera os PNGs em `scripts\ilustracoes\` e a prancha em `trabalho\prancha-ilustracoes.png`. **Mande a prancha ao Leon e espere a aprovação.**
+   `python modelo_ilustracoes.py` gera os PNGs em `scripts\ilustracoes\` e a prancha em `trabalho\prancha-ilustracoes.png`. **Mande a prancha ao usuário e espere a aprovação.**
 3. **Trilha.** Rode `python trilha_banco.py previas --virada <s> --duracao <s> --saida Clips\_trilhas "<Gênero\Artista - Título>" ...` com 3 a 5 faixas com energia, descartando as marcadas «ABRE FRACA». Mande as prévias e espere a escolha. Depois:
    - `python trilha_banco.py cortar "<faixa>" ... --saida Clips\_trilhas\banco-<faixa>-<braço>-<tema>.wav`, com `--drop-perto <s>` quando a faixa tem vários drops;
    - ponha na virada os quadros que o comando imprime (`quadros_virada`), para o fecho cair na batida.
-4. **Projetos e quadros.** `create`, com as ilustrações em `midias()` como `ilus-<nome>`. Mande a prancha de quadros ao Leon antes do `render`.
+4. **Projetos e quadros.** `create`, com as ilustrações em `midias()` como `ilus-<nome>`. Mande a prancha de quadros ao usuário antes do `render`.
 5. **Render e conferência.** O `verificar.py` pega o que a prancha não mostra, como uma ilustração que sai da área durante a subida.
 
 | Peça | 9:16 | 4:5 |

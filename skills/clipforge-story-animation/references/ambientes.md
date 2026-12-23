@@ -2,19 +2,21 @@
 
 A API para montar um lugar está em `pixelstudio/README.md` («Lugar novo»). Aqui fica o que faz um lugar parecer de verdade.
 
-## O que um lugar precisa ter
+## O que pode dar vida a um lugar
 
-- **Três profundidades:** algo na frente, a ação no meio e algo no fundo. Parede lisa com uma mesa não serve.
-- **Uma cor dominante** e uma cor de destaque, diferentes dos outros lugares do mesmo vídeo.
-- **Uma fonte de luz com direção**, e sombra coerente. No escuro, deixe sempre uma fonte acesa no quadro (porta, lanterna, tela) e contorno de luz em quem fala.
-- **Sinais de uso:** cartaz, caneca, caixa aberta, papel preso. Contam quem vive ali.
-- **Vida de fundo:** chuva, relógio, planta, gente passando. Discreta, sem roubar a cena.
-- **Porta ou caminho** por onde os personagens entram e saem.
+Escolha pelo estilo do vídeo; um lugar vazio de propósito também conta algo.
 
-## Variedade
+- **Profundidade:** algo na frente, a ação no meio e algo no fundo.
+- **Cor e luz:** uma cor dominante que separe este lugar dos outros; luz com direção e sombra coerente. No escuro, deixe uma fonte acesa no quadro ou um
+  contorno de luz em quem fala, para ele ser visto.
+- **Sinais de uso:** cartaz, caneca, caixa aberta. Contam quem vive ali.
+- **Vida de fundo:** chuva, relógio, planta, gente passando.
+- **Porta ou caminho**, se alguém entra ou sai.
 
-De três a cinco lugares por vídeo de 45 s, alternando dentro e fora, claro e escuro, aberto e apertado. **O mesmo lugar em estados diferentes** vale como lugar novo
-e conta a história: vazio, em obra, cheio; antes e depois.
+## Quantos lugares
+
+Um só, bem usado, ou vários: a história decide, e cada lugar novo é trabalho novo. **O mesmo lugar em estados diferentes** (vazio, em obra, cheio; antes e
+depois) custa pouco e conta a história.
 
 ## Antes de filmar
 

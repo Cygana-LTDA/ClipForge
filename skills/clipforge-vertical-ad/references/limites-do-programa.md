@@ -1,0 +1,65 @@
+# Limites do programa: o que é regra, o que ele põe sozinho e o que só avisa
+
+Conteúdo: [Áreas seguras](#áreas-seguras-por-destino) · [O que ele exige](#o-que-ele-exige-hoje) · [O que ele põe sozinho](#o-que-ele-põe-sozinho) · [O que ele só avisa](#o-que-ele-só-avisa) · [Imagem e som](#imagem-e-som-que-todo-vídeo-recebe)
+
+Leia antes de oferecer opções de estilo: conte ao usuário a limitação que afeta a escolha dele.
+
+## Áreas seguras por destino
+
+Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, valem os quatro). A prévia pinta as áreas cobertas dos destinos escolhidos e o `review.py` avisa quando legenda, card, botão ou texto da tela final ficam 0,2 s ou mais dentro delas. Em 1080×1920:
+
+| Destino | Topo | Base | Laterais | Coluna de botões |
+|---|---|---|---|---|
+| `reels` (orgânico) | 220 | a partir de y 1500 | — | x ≥ 940, y 1000–1500 |
+| `meta-ads` (anúncio de Reels) | 269 | a partir de y 1248 (672 px) | 65 | — |
+| `tiktok` | 240 | a partir de y 1260 (660 px) | 120 | x ≥ 780 a partir de y 840 |
+| `shorts` | 288 | a partir de y 1248 (672 px) | esquerda 48, direita 192 | — |
+
+- **Área comum aos quatro:** x 120–780 × y 288–1248. Ponha ali o que precisa ser lido em todos os destinos.
+- **Declare `destinations` em todo vídeo novo.** Com Meta, TikTok ou Shorts, o template usa o layout seguro: título de abertura em y 305, flash do logo em x 130 e tela final compacta (botão centrado em y 978; o `timeline.js` mira o cursor em `END_BTN_Y`). Sem o campo, vale o layout histórico, com título e tela final em áreas cobertas.
+- **Pode ficar fora** só o que não precisa ser lido: elementos marcados com `data-safe="decor"` ou `"ignore"`.
+- **Legenda:** no TikTok, um grupo com mais de ~480 px de largura sai da área; use grupos curtos ou `captions.fitSafe`. Ela não cobre rosto nem o detalhe de que a fala trata.
+
+## O que ele exige hoje
+
+| Exigência | Como lidar |
+|---|---|
+| `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
+| Em `organic`, tela final só de 1,5 a 2,5 s, ou `"none"` | Tela final mais longa ou mais curta: use `ad`. |
+| `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
+| Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
+| Os climas do `musicgen.py` são três | Outro clima: faixa licenciada. |
+
+## O que ele põe sozinho
+
+Sem o campo, sai a escolha dos primeiros vídeos aprovados. Escreva o campo para não herdá-la:
+
+| Campo ausente | O que sai | Para escolher |
+|---|---|---|
+| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"grade": "neutral"` é o ponto de partida sem look |
+| `endCard` em `organic` | tela final de 2,0 s | `"none"` ou `{"seconds": x}` |
+| `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690] | os quatro campos de `frame`, medidos no bruto |
+| `captions.style` | y 1180, 64 px, branco com sombra | `y`, `size`, `outline`, `shadow`, `box` |
+| `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
+| `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
+| palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | sem `*`, a legenda sai sem pílula |
+
+O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; cada um só aparece se o `timeline.js` ou o `edit.json` o usar. Outro desenho vai em `overlay.html` e `overlay.css`.
+
+## O que ele só avisa
+
+O `review.py` mede com os números do perfil da Lotus. São avisos, não bloqueiam. Se o estilo aprovado pede outra coisa, siga o estilo e diga isso na entrega:
+
+- **ritmo:** entradas de interface a menos de 1,2 s em média, ou mais de 4 s sem evento visual;
+- **glitch:** mais de duas janelas;
+- **trilha:** menos de 18 dB abaixo da voz. Aqui a clareza da fala é proteção: antes de ignorar, ouça e peça que o usuário ouça;
+- **cor:** dominante no branco acima de 8 níveis e trecho que destoa da mediana.
+
+## Imagem e som que todo vídeo recebe
+
+- **HDR do iPhone:** o bruto HLG/Dolby Vision vira SDR com `zscale` + `tonemap=hable` (npl 100) antes do `grade`. Sem isso a imagem fica cinza.
+- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
+- **Trilha:** abaixa sozinha sob a voz (sidechain). Com `musicDb` −11, fica ~19–21 dB abaixo dela.
+- **Mixagem:** loudnorm em duas passagens; depois do AAC, o pico fica em torno de −1 dBFS.
+- **Efeitos:** sintetizados por `sfx.py`, só os que o `edit.json` lista.
+- **Dados:** a interface usa dados fictícios coerentes e diz isso na tela («Simulação · dados fictícios»).

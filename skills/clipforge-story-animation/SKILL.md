@@ -2,17 +2,18 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Animação com história
 
 Do canal e do tema a um vídeo vertical encenado por personagens. O trabalho anda **em pedaços, do mais barato para o mais
-caro**, e cada pedaço espera a aprovação do usuário antes do próximo. O contexto manda em tudo: o canal decide o roteiro, o roteiro
+caro**, e cada pedaço espera a aprovação do usuário antes do próximo. O contexto manda em tudo: o canal decide o jeito de contar, o
+ritmo, o som e o visual; o roteiro
 decide o elenco e os lugares, e só então se desenha.
 
 O desenho é feito pelo estúdio [`pixelstudio/`](../../pixelstudio/README.md): pixel art de 180 × 320 ampliado para 1080 × 1920, 12
-desenhos por segundo num MP4 de 30 fps. É o único estilo pronto; outro estilo é decisão do usuário ([elenco e
+desenhos por segundo num MP4 de 30 fps. Hoje é o único visual pronto: conte isso ao usuário já nas opções. Outro visual é decisão dele e trabalho novo ([elenco e
 reuso](references/elenco-e-reuso.md#estilo-novo)).
 
 ## Regras que não mudam
@@ -32,7 +33,8 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 
 ### 1. Contexto
 
-Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pelo [passo comum](../../canais/README.md) ([contexto](references/contexto.md)). Abra a pasta da
+Leia a ficha do canal e, sem estilo aprovado para uma história, construa um pelo [passo comum](../../canais/README.md) ([contexto](references/contexto.md)): gênero e estrutura,
+ritmo, som e fecho, não só o visual. O teste pequeno aqui é um quadro parado com uma fala. Abra a pasta da
 história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar, duração, objetivo e o que já foi contado.
 
 ```powershell
@@ -41,7 +43,7 @@ história e preencha o `contexto.md`: público, tipo de vídeo, onde vai passar,
 
 ### 2. Roteiro
 
-Escreva `roteiro.md` e `<nome>.falas.json` a partir do contexto ([história](references/historia.md)): uma pergunta que segura até o fim, uma virada, e a lista
+Escreva `roteiro.md` e `<nome>.falas.json` a partir do contexto e na estrutura escolhida ([história](references/historia.md)), com a lista
 de **ações e objetos por personagem**, que decide o trabalho dos passos seguintes.
 
 > **Portão 1.** Mostre a história em poucas linhas e as falas em ordem. «Você aprova este roteiro para eu passar ao visual, ou quer mudar algo?»
@@ -73,7 +75,7 @@ Faça os movimentos, lugares e objetos aprovados. O que mais de um vídeo vai us
 
 ### 6. Vídeo mudo
 
-Anime, critique como um espectador impaciente e refaça, no mínimo três voltas ([direção](references/direcao.md)). Depois passe a [conferência](references/conferencia.md) inteira.
+Anime, critique como o espectador deste canal e refaça até não achar defeito ([direção](references/direcao.md)). Depois passe a [conferência](references/conferencia.md) inteira.
 Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md)).
 
 ```powershell

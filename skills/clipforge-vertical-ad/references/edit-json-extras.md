@@ -41,7 +41,7 @@ Um gancho precisa mudar `title`, `takes` ou `intro`; campo desconhecido é erro.
 
 ## Final da trilha
 
-- **Licenciada:** `ending {start, at, ...}` emenda o final real da faixa, como no 003; sem `ending`, 1 s de fade-out no fim.
+- **Licenciada:** `ending {start, at, ...}` emenda o final real da faixa; sem `ending`, 1 s de fade-out no fim.
 - **Gerada sob medida** (`musicgen.py --edit`, duração = total do vídeo, origem `generated` no catálogo ou na nota): sem `ending`, o build **não** faz o fade-out quando a faixa, a partir do início usado, dura o vídeo inteiro (tolerância 0,05 s): ela já termina na cadência.
 - **Gerada genérica** (por exemplo 30 s num vídeo de 22 s): `"ending": "outro"`. O trecho da faixa a partir de `outroAt` entra em total − (duração da faixa − `outroAt`), sem alinhamento ao compasso e sem fade (só 20 ms de declique na emenda), para a batida final cair no último quadro. `outroAt` vem de `music.outroAt`, do catálogo ou da nota (`Final:`). Erro se a emenda cair antes da virada.
 

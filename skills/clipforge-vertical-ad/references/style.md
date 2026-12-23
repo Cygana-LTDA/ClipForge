@@ -1,4 +1,8 @@
-# Padrão visual e sonoro (aprovado no IRISAC 003)
+# Perfil da Lotus para anúncio com pessoa gravada (opcional)
+
+**Só quando o pedido for da Lotus Squad ou de um braço dela.** É o estilo aprovado no IRISAC 003 e ajustado até 21/12/2026: ofereça como ponto de partida, e o usuário aceita, muda ou pede outro. Para outro canal, não use nem mostre como padrão. Área segura, som e o que o programa exige valem para todos e estão em [limites-do-programa.md](limites-do-programa.md). A ficha do canal é [`canais/lotus.md`](../../../canais/lotus.md).
+
+Conteúdo: [Estrutura](#estrutura) · [Plano](#exemplo-de-plano-irisac-003) · [Orgânico](#variante-orgânica-variant-organic) · [Imagem](#imagem) · [Legenda](#legenda) · [Áreas](#onde-os-elementos-ficam) · [Áudio](#áudio) · [Esquete](#esquete-de-diálogo) · [Capa](#capa) · [Marca](#dados-e-marca)
 
 ## Referência e duração
 
@@ -22,6 +26,17 @@
    - botão clicado pelo cursor, com anel de brilho e ripple;
    - "link na bio · domínio" e setas para baixo; botão e "link na bio" ficam acima de y 1248 (anúncios da Meta e Shorts).
 
+## Exemplo de plano (IRISAC 003)
+
+Um evento visual novo a cada ~1,5–3 s, com a coluna «Motivo» dizendo qual (informação, ênfase, prova ou virada).
+
+| Tempo | Fala (trecho) | Legenda (palavra-chave em **[pílula]**) | Elemento visual | Motivo | Efeito sonoro | Cor |
+|---|---|---|---|---|---|---|
+| 0,0–4,0 | — (cena criada) | Título: "Quem responde / no **[sábado?]**" | Celular com o chat; o cliente envia a pergunta | Gancho (problema) | Digitação, envio, tique | Rosa Destaque (problema) |
+| 4,0–4,9 | R1: "Fora do horário," | "Fora do **[horário,]**" | O celular encolhe para o canto e aparece o selo "Fora do horário" | Informação | Whoosh, pop | Rosa Destaque |
+| 4,9–5,3 | "o IRISAC" | "o **[IRISAC]**" | Glitch de marca com o logo | Virada | Glitch e impacto (virada da trilha) | Passa à cor da marca |
+| fim | — (tela final) | — | Logo, frase de valor, botão clicado, link na bio | CTA | Glitch, clique, final da trilha | Marca |
+
 ## Variante orgânica (`"variant": "organic"`)
 
 O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontece no pico e uma tela final longa derruba a conclusão:
@@ -34,7 +49,7 @@ O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontec
 
 ## Imagem
 
-- **HDR do iPhone:** o bruto é HLG/Dolby Vision. A conversão para SDR usa `zscale` + `tonemap=hable` (npl 100) e depois o tratamento `lotus-dark` (escuro, contrastado, pele quente, vinheta).
+- **Tratamento:** `lotus-dark` (escuro, contrastado, pele quente, vinheta), depois da conversão do HDR. Numa edição nova, corrija exposição e branco em `neutral` antes do look; com tratamento claro demais, a parede cinza do IRISAC ficou chapada perto da referência.
 - **Reenquadramento:** escala de 1,2×, recorte x 0 e y 220. O apresentador fica a ~60% da largura e a cabeça a ~35% da altura.
 - **Zoom por trecho:** só na troca de trecho (1,00 → 1,06 → 1,12 → 1,04), centralizado no rosto. Nunca use zoom no meio da frase.
 - **Ajuste fino de cor no próprio `edit.json`:** em vez de FFmpeg avulso, use `grade` como objeto (`{"preset": "lotus-dark", "exposure": 0.2, "temperature": 10}`; faixas em [edit-json.md](edit-json.md)). O `review.py --summary` mede luma, pretos e brancos estourados, saturação e o **branco** (R−G e B−G das áreas claras não estouradas, 0 = neutro) por trecho; aponta o trecho que destoa da mediana e avisa quando o vídeo inteiro tem dominante (acima de 8 níveis), com a direção e o campo que corrige (`temperature` para quente/frio, `tint` para verde/magenta). O `grade` vale para o vídeo todo: se um trecho destoa por causa do bruto, não da cena, prefira outro take.
@@ -44,36 +59,37 @@ O padrão acima é a gramática de anúncio. No Reels orgânico, o envio acontec
 ## Legenda
 
 - **Grupos:** 1 a 3 palavras, montadas palavra a palavra (pop de 0,16 s), centradas em y 1180 (~61% da altura), para a pílula ficar acima de y 1248. Até 02/12/2026 a legenda ficava em y 1250 e entrava na faixa de baixo dos anúncios da Meta e do Shorts.
-- **Largura:** no TikTok, a coluna de botões cobre x ≥ 780 a partir de y 840; um grupo com mais de ~480 px de largura sai da área segura. Prefira grupos curtos quando o TikTok for destino.
 - **Tipo:** fonte da marca em ExtraBold, 64 px, branco com sombra.
 - **Regras dos grupos:** um grupo nunca cruza o fim da frase nem a troca de trecho.
 - **Palavra-chave:** vai em pílula, na cor `problem` do kit na fase do problema (desde 21/12/2026, o Rosa Destaque com texto preto em todos os kits: `#EB7B88` nos braços e `#F07A8D` no IRISAC) e na cor profunda da marca depois do glitch. Nunca laranja/âmbar com texto escuro, que lembra outra marca (reprovado em 02/12/2026; ver `brands/README.md`).
 - **Texto:** segue a fala real do apresentador e a grafia da marca (por exemplo, "IRISAC" em caixa alta).
 
-## Áreas seguras por destino
+## Onde os elementos ficam
 
-O `edit.json` declara `destinations` (padrão: os quatro). A prévia pinta as áreas cobertas de todos os destinos escolhidos e o `review.py` avisa quando legenda, card, botão de CTA ou texto da tela final ficam 0,2 s ou mais dentro delas. Em 1080×1920:
-
-| Destino | Topo | Base | Laterais | Coluna de botões |
-|---|---|---|---|---|
-| `reels` (orgânico, padrão do 003) | 220 | a partir de y 1500 | — | x ≥ 940, y 1000–1500 |
-| `meta-ads` (anúncio de Reels) | 269 | a partir de y 1248 (672 px) | 65 | — |
-| `tiktok` | 240 | a partir de y 1260 (660 px) | 120 | x ≥ 780 a partir de y 840 |
-| `shorts` | 288 | a partir de y 1248 (672 px) | esquerda 48, direita 192 | — |
-
-- **Área segura comum:** x 120–780 × y 288–1248. Ponha ali o que precisa ser lido em todos os destinos.
-- **Layout seguro do template:** com `destinations` declarado no `edit.json` (Meta, TikTok ou Shorts), o título de abertura vai para y 305, o flash do logo para x 130 e a tela final fica compacta (botão centrado em y 978; o `timeline.js` mira cursor e ripple em `END_BTN_Y`). Sem o campo, o vídeo usa o layout histórico do 003, que tem título e tela final em áreas cobertas.
-- **O que pode ficar fora:** só o celular da abertura (`data-safe="decor"`) e decorações marcadas com `data-safe="ignore"` (cursor, ripple e as setas da tela final, que apontam para o CTA da própria plataforma).
+As áreas cobertas de cada destino estão em [limites-do-programa.md](limites-do-programa.md#áreas-seguras-por-destino). Neste perfil, fica fora delas só o celular da abertura (`data-safe="decor"`) e o que tem `data-safe="ignore"`: cursor, ripple e as setas da tela final, que apontam para o CTA da própria plataforma.
 
 ## Áudio
 
-- **Voz:** cada trecho igualado a −20 LUFS. Depois, passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
 - **Trilha:**
   - abaixa sozinha sob a voz (sidechain) e fica **18–25 dB abaixo da fala** enquanto a voz está ativa, mais presente na abertura e na tela final. O padrão `mix.musicDb` −11 dá ~19–21 dB (medido nas vozes aprovadas); o −5 dos vídeos de 30/11 dava 13–15 dB. O `review.py` mede essa distância e avisa abaixo de 18 dB;
   - a virada cai na palavra da marca;
   - o fim é uma emenda com o final real da faixa, alinhada ao compasso, em vez de um fade.
 - **Efeitos sonoros:** sintetizados (pop, whoosh, glitch, impacto, clique, ding, tique, digitação), um para cada entrada de elemento.
-- **Mixagem:** loudnorm em duas passagens para −14 LUFS e −1,5 dBTP. Depois do AAC, o pico máximo fica em torno de −1 dBFS.
+- **Origem da trilha:** o padrão da agência desde 02/12/2026 é a faixa gerada por código (`musicgen.py`), aprovada depois de ouvir.
+
+## Esquete de diálogo
+
+Vieram de três rodadas de revisão da Pixel (07/12):
+
+- a fala de quem não aparece, ou de quem aparece dublando, vai sobre quem escuta reagindo (`takes[].picture`);
+- tomada em que o rosto olha para fora da câmera enquanto outra pessoa grava é bastidor e não entra;
+- cada plano novo entra no lugar do momento do roteiro que ele substitui, junto da fala;
+- de duas reações seguidas com a mesma função, fica a mais forte;
+- quando falta material para cobrir uma fala, use a rampa `picture.speed`, e não um quadro congelado.
+
+## Capa
+
+Rosto de boca fechada olhando para a câmera, plano médio nítido, título de até 5 palavras com pílula, só cores do kit, degradê neutro.
 
 ## Dados e marca
 
