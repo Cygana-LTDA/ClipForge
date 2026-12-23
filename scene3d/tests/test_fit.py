@@ -59,6 +59,13 @@ def test_measure_is_the_median_and_ignores_an_arm_and_a_bad_frame(tmp_path):
 
 
 @needs_ffmpeg
+def test_the_recorded_width_is_the_one_of_the_file_not_of_the_matte(tmp_path):
+    f = _footage(None, 1)
+    f.source = _pha(tmp_path / "raw.mp4", [_body(100, 500)])
+    assert f.size[0] == 1080 and fit.recorded_width(f) == 360
+
+
+@needs_ffmpeg
 def test_feet_out_of_the_frame_ask_for_a_scale(tmp_path):
     m = fit.measure(_footage(_pha(tmp_path / "a.mp4", [_body(100, 640)] * 4), 4))
     assert m.feet_out
@@ -114,13 +121,20 @@ def test_n0_warns_and_fit_writes_the_layer(tmp_path, capsys):
     edit["takes"][0]["layers"][0].update({"scale": 0.7, "x": 300, "y": 0})
     edit_path.write_text(json.dumps(edit), encoding="utf-8")
     assert [f.code for f in report().findings] == [CODE]
-    before = edit_path.read_bytes()
+    before, scene_before = edit_path.read_bytes(), doc.read_bytes()
     assert person_main(["fit", "--document", str(doc), "--take", "R1", "--dry-run"]) == 0
-    assert edit_path.read_bytes() == before
+    assert edit_path.read_bytes() == before and doc.read_bytes() == scene_before
     assert person_main(["fit", "--document", str(doc), "--take", "R1"]) == 0
     layer = json.loads(edit_path.read_text(encoding="utf-8"))["takes"][0]["layers"][0]
     assert abs(layer["scale"] - 1) < 0.03 and layer["matte"] == "gravacao/matte"
     assert (edit_path.parent / "revisoes" / "edit.r001.json").read_bytes() == before
+    # the width of the file as filmed goes to the scene document, once, with its revision
+    written = json.loads(doc.read_text(encoding="utf-8"))
+    assert written["rooms"][0]["cast"][0].pop("recordedWidth") == 1080 and written == json.loads(scene_before)
+    assert (doc.parent / "revisoes" / "scene.r001.json").read_bytes() == scene_before
+    capsys.readouterr()
+    assert person_main(["fit", "--document", str(doc), "--take", "R1"]) == 0
+    assert "nada gravado" in capsys.readouterr().out
     assert report().findings == []
     assert person_main(["fit", "--document", str(doc), "--take", "R9"]) == 2
     assert "nada foi gravado" in capsys.readouterr().err

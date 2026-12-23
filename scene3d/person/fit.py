@@ -20,7 +20,7 @@ import numpy as np
 
 from scene3d.validate import registry as R
 
-from . import composite, media, placement
+from . import adlink, composite, media, placement
 from .footage import CastFootage, Footage, cast_footage
 
 SAMPLES = 15                # frames of the take measured, evenly spaced
@@ -70,6 +70,11 @@ def measure(f: Footage, samples: int = SAMPLES) -> Measure:
     top, feet, center = np.median(a, axis=0) * f.size[0] / w
     return Measure(float(top), float(feet), float(center), sum(r[3] for r in rows) * 2 > len(rows),
                    sum(r[4] for r in rows) * 2 > len(rows), len(rows))
+
+
+def recorded_width(f: Footage) -> int:
+    """Width in px of the recording as filmed, upright as the ad decodes it: `size` is already 1080 wide."""
+    return int(adlink.adlib().probe_source(str(f.source))["width"])
 
 
 def in_output(f: Footage, m: Measure) -> tuple[float, float, float]:
@@ -153,8 +158,8 @@ def describe(off: dict) -> str:
 def fit_take(scene, take: str, *, slot: str | None = None, matte: Path | None = None,
              scale: float | None = None) -> dict:
     """Measures one cast entry of a validated scene and returns {"layer" (index in takes[].layers),
-    "changes", "measure", "slot", "grows" (how much the push-in still enlarges her, 1 without one)}. Reads
-    only; the caller writes (scene3d/person/__main__.py)."""
+    "changes", "measure", "room", "slot", "mode", "grows" (how much the push-in still enlarges her, 1 without
+    one), "recordedWidth"}. Reads only; the caller writes (scene3d/person/__main__.py)."""
     people = [cf for cf in cast_footage(scene, {take: matte} if matte else None) if cf.take == take]
     if slot is not None:
         people = [cf for cf in people if cf.slot == slot]
@@ -166,5 +171,5 @@ def fit_take(scene, take: str, *, slot: str | None = None, matte: Path | None = 
         raise FitError(f"sem recorte para medir: {cf.reason}")
     m = measure(cf.footage)
     changes = fit(scene.data["camera"], cf.mark, cf.height, m, scale)
-    return {"slot": cf.slot, "layer": cf.footage.layer, "changes": changes, "measure": m,
+    return {"room": cf.room, "slot": cf.slot, "mode": cf.mode, "recordedWidth": recorded_width(cf.footage), "layer": cf.footage.layer, "changes": changes, "measure": m,
             "grows": max(cf.footage.zoom) if cf.footage.zoom else 1.0}

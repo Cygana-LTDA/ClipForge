@@ -70,6 +70,7 @@ class Footage:
     feather: dict | None = None    # px per edge of the matte frame (build.feather_edges); not in material()
     zoom: list | None = None       # push-in: how much she grows per room frame (moves.layer_zoom); not in
                                    # material(), whose plane is the one of the document's camera
+    source: Path | None = None     # the recording as filmed (the layer's source in the edit); not in material()
 
     def index(self, k: int) -> int:
         """Matte frame shown at room frame k (0 = the first frame of the take)."""
@@ -164,7 +165,7 @@ def take_footage(edit_path: Path, take_id: str, override: Path | None = None) ->
                            frames=int(k.frames), size=(int(p.size[0]), int(p.size[1])),
                            shown=(int(p.shown[0]), int(p.shown[1])), x=int(p.layer["x"]), y=int(p.layer["y"]),
                            alpha=(int(lv[0]), int(lv[1])) if lv else None, origin=origin[i],
-                           feather=build.feather_edges(p.layer, p.size, p.shown)))
+                           feather=build.feather_edges(p.layer, p.size, p.shown), source=Path(p.src)))
     return out, notes, ("; ".join(missing) if missing and not out else None)
 
 

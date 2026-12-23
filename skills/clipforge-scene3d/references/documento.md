@@ -199,7 +199,9 @@ dela cai.
 
 Não calcule `scale`, `x` e `y` à mão: `python -m scene3d.person fit --document cena/scene.json --take R1`
 mede o recorte e põe os pés na marca, com a altura do `cast[]`. Rode quando o N0 avisar
-`person.feet_off_mark` (`docs/index.html#cenario-3d-encaixe`).
+`person.feet_off_mark` (`docs/index.html#cenario-3d-encaixe`). Ele também grava no `cast[]` a largura da
+gravação original (`recordedWidth`): sem ela, o aviso `person.enlarged` supõe 1080 px e uma gravação mais
+estreita passa sem aviso. O campo não muda a sala nem derruba a aprovação.
 
 ## Limites
 

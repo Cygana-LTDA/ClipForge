@@ -408,9 +408,16 @@ def _lint_front(scene: ResolvedScene, report: LintReport) -> None:
                                   detail + f" (aviso acima de {TOP_STRIP_WARN_PX} px)"))
 
 
+def recording_growth(width: int | None) -> float:
+    """How much the ad enlarges a recording `width` px wide to work on it (1 from 1080 px up, or unknown)."""
+    full = R.FRAME["width"]
+    return full / min(width, full) if width else 1.0
+
+
 def _lint_enlarged(scene: ResolvedScene, report: LintReport) -> None:
     """How much larger than recorded each person in layer mode gets: her layer's scale in the edit times the
-    growth of the push-in (registry.PERSON_ENLARGE_WARN). Without a layer in the edit there is nothing to say."""
+    growth of the push-in and by how much the ad already widened a narrow recording (cast[].recordedWidth; 1080 px
+    without it). registry.PERSON_ENLARGE_WARN. Without a layer in the edit there is nothing to say."""
     camera = scene.data["camera"]
     for room in scene.rooms:
         scales = scene.edit.take(room.take).person_scales if room.take else ()
@@ -418,14 +425,16 @@ def _lint_enlarged(scene: ResolvedScene, report: LintReport) -> None:
             if person["mode"] != "layer":
                 continue
             grows = moves.layer_zoom(camera, person["mark"], room.frames) if camera["rig"] == "push-in" else [1.0] * room.frames
-            hits = [k for k, z in enumerate(grows) if scale * z > R.PERSON_ENLARGE_WARN]
-            peak = scale * max(grows)
+            widened = recording_growth(person.get("recordedWidth"))
+            hits = [k for k, z in enumerate(grows) if scale * z * widened > R.PERSON_ENLARGE_WARN]
+            peak = scale * max(grows) * widened
             size = (f"até {(peak - 1) * 100:.0f}% maior que a gravação" if peak >= 1.005 else "nunca maior que a gravação")
             if hits:
                 report.findings.append(Finding(
                     "person.enlarged", room.id, room.take, person["slot"], room.start_frame + hits[0],
                     room.start_frame + hits[-1], int(round((peak - 1) * 100)),
-                    f"{size} (escala {scale:g} da camada, aproximação de {(max(grows) - 1) * 100:.0f}%)"))
+                    f"{size} (escala {scale:g} da camada, aproximação de {(max(grows) - 1) * 100:.0f}%"
+                    + (f", gravação de {person['recordedWidth']} px de largura)" if widened > 1 else ")")))
             report.checks.append((f"sala {room.id}, {person['slot']}: resolução da pessoa", "aviso" if hits else "ok",
                                   f"{size} (aviso acima de {(R.PERSON_ENLARGE_WARN - 1) * 100:.0f}%)"))
 

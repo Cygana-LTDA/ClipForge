@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0 (2026-12-23)
+
+- `cast[].recordedWidth` (opcional): o `person fit` grava a largura da gravação original, e o aviso `person.enlarged`
+  a usa. Sem o campo, a conta supõe 1080 px, como antes.
+
 ## 1.19.1 (2026-12-23)
 
 - O `exclude` do catálogo tira também os filhos do nó excluído: o balcão `modern_reception_desk_marble_wood_metal_tri`

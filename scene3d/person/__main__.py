@@ -4,7 +4,8 @@
 Encaixa a pessoa gravada na marca do chão: mede o recorte ao longo do take (mediana do topo, dos pés
 e do centro) e grava no edit.json a escala e a posição da camada em que a altura dela bate com a do
 cast[] (ou 1,75 m) e os pés caem na marca. O edit anterior fica em revisoes/ e o validador do anúncio confere
-o resultado antes de gravar.
+o resultado antes de gravar. A largura real da gravação vai para o cast[] do documento (recordedWidth), e o
+aviso person.enlarged do N0 a usa; a sala e a aprovação dela não mudam por isso.
 
 Com os pés fora do quadro da gravação não há altura para medir: diga a escala com --scale, e o topo da
 cabeça vai para o lugar previsto.
@@ -20,17 +21,29 @@ Saída: 0 ok; 2 entrada inválida ou sem medida (nada gravado).
 from __future__ import annotations
 
 import argparse
+import copy
 import sys
 from pathlib import Path
 
-from scene3d.author import AuthorError, check_edit, read_json, set_layer
+from scene3d.author import AuthorError, check_edit, checked, read_json, set_layer
 from scene3d.author.revisions import diff, format_diff, write_revision
+from scene3d.lint.geometry import recording_growth
 from scene3d.validate.document import validate_file
 from scene3d.validate.edit import EditError, load_edit, synthetic_words
 from scene3d.validate.issues import ValidationFailed
 
 from .fit import fit_take
 from .recording import write_synthetic_words
+
+
+def _with_width(document: dict, found: dict) -> dict:
+    """A copy of the scene document with the recording's width on the person fitted. A card has no layer to
+    enlarge, and the field is not accepted there."""
+    out = copy.deepcopy(document)
+    if found["mode"] == "layer":
+        room = next(r for r in out["rooms"] if r["id"] == found["room"])
+        next(p for p in room["cast"] if p["slot"] == found["slot"])["recordedWidth"] = found["recordedWidth"]
+    return out
 
 
 def _fit(a) -> None:
@@ -51,15 +64,23 @@ def _fit(a) -> None:
     check_edit(after, path)
     lines = format_diff(diff(before, after))
     print("\n".join(lines) if lines else "a camada já está no lugar")
-    shown = changes["scale"] * found["grows"]
+    # both files are checked before either is written
+    doc_before = read_json(a.document)
+    doc_after = _with_width(doc_before, found)
+    if doc_after != doc_before:
+        checked(doc_after, a.document)
+        print("\n".join(format_diff(diff(doc_before, doc_after))))
+    shown = changes["scale"] * found["grows"] * recording_growth(found["recordedWidth"])
     if shown > 1.0:
         print(f"nota: a gravação aparece ampliada {(shown - 1) * 100:.0f}%"
               + (", já com a aproximação da câmera" if found["grows"] > 1.0 else ""))
-    if a.dry_run or not lines:
+    changed = [(p, new) for p, old, new in ((path, before, after), (a.document, doc_before, doc_after)) if new != old]
+    if a.dry_run or not changed:
         print("nada gravado")
         return
-    kept = write_revision(path, after)
-    print(f"gravado: {path}" + (f" (anterior em {kept})" if kept else ""))
+    for p, new in changed:
+        kept = write_revision(p, new)
+        print(f"gravado: {p}" + (f" (anterior em {kept})" if kept else ""))
 
 
 def main(argv=None) -> int:

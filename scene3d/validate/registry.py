@@ -230,10 +230,12 @@ DOLLY_SPEED_WARN_PX = 12.0
 # off the axis); 0.2 m off already slides 23 px.
 FEET_SLIDE_WARN_PX = 12.0
 # Lint warning (person.enlarged): how much larger than recorded a person in layer mode may appear, the layer's
-# scale times the push-in's growth. The ad works on a recording 1080 px wide, so above 1 there are fewer recorded
-# pixels than shown ones. Planning number: 10% more is not seen on a phone; a person at full size
+# scale times the push-in's growth. The ad works on the recording resized to 1080 px wide, so above 1 there are
+# fewer recorded pixels than shown ones; a recording narrower than that (cast[].recordedWidth) starts already
+# enlarged, and a wider one has no more to give. Planning number: 10% more is not seen on a phone; a person at full size
 # passes it with the default `travel` (1.14 in the pilot's framing).
 PERSON_ENLARGE_WARN = 1.10
+RECORDED_WIDTH_RANGE_PX = (16, 16384)
 # Visible text of catalog models (scene3d.lint.text, docs/index.html#cenario-3d-catalogo): the
 # largest glyph of a model's text (catalog `text.glyph`) projected at the nearest corner of its box,
 # in px of the 1080x1920 frame. Above this a third-party brand is an error of the validator and

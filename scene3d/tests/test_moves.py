@@ -148,7 +148,10 @@ def test_the_n0_warns_when_the_person_grows_past_her_recording(context):
     base = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
     slot = base["rooms"][0]["cast"][0]["slot"]
 
-    def found(camera, scale):
+    def found(camera, scale, width=None):
+        base["rooms"][0]["cast"][0].pop("recordedWidth", None)
+        if width is not None:
+            base["rooms"][0]["cast"][0]["recordedWidth"] = width
         edit = replace(context["edit"], takes=[replace(k, person_scales=(scale,) if k.id == "R1" else ()) for k in context["edit"].takes])
         res = validate_document({**copy.deepcopy(base), "camera": camera}, edit=edit, library=context["library"])
         assert res.valid
@@ -159,6 +162,29 @@ def test_the_n0_warns_when_the_person_grows_past_her_recording(context):
     assert hit.slot == slot and hit.px == round((zoom[-1] - 1) * 100) and hit.first > 0 and hit.last == len(zoom) - 1
     assert found(PUSH, 0.7) == [] and found(static, 1.0) == []           # smaller in the frame, or nothing grows
     assert found(static, 1.3)[0].first == 0
+    # the recording as filmed: 720 px were already widened 1.5 times by the ad; more than 1080 gives nothing back
+    (narrow,) = found(static, 1.0, 720)
+    assert narrow.first == 0 and narrow.px == 50 and "gravação de 720 px" in narrow.detail
+    assert found(static, 0.7, 720) == [] and found(static, 1.0, 1080) == []
+    assert found(static, 1.3, 2160)[0].px == found(static, 1.3)[0].px == 30
+
+
+@pytest.mark.parametrize("value, mode, code", [
+    (720, "layer", None), (720.0, "layer", "type.invalid"), (True, "layer", "type.invalid"),
+    (8, "layer", "value.out_of_range"), (720, "card", "cast.recorded_width_needs_layer")])
+def test_the_recorded_width_is_checked_and_leaves_the_room_as_it_was(context, value, mode, code):
+    doc = load_json(FIXTURES / "documents" / "valid" / "three-rooms.json")
+    doc["rooms"][0]["cast"][0]["mode"] = mode
+
+    def seen():
+        return validate_document(copy.deepcopy(doc), edit=context["edit"], library=context["library"])
+    plain = seen()
+    doc["rooms"][0]["cast"][0]["recordedWidth"] = value
+    res = seen()
+    assert [i.code for i in res.issues if i.severity == "error"] == ([code] if code else [])
+    if code is None:
+        a, b = (take_hash(r.resolved, r.resolved.rooms[0], context["words"]) for r in (plain, res))
+        assert a == b
 
 
 def test_the_scale_of_the_person_comes_from_the_layers_with_a_matte():

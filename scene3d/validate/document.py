@@ -43,7 +43,7 @@ _PROP = {"id", "asset", "procedural", "at", "rotation", "scale", "parent", "slot
          "front"}
 _LIGHT = {"id", "preset", "at"}
 _EVENT = {"at", "do", "target", "duration"}
-_CAST = {"slot", "take", "mode", "mark", "height", "contactShadow", "relight"}
+_CAST = {"slot", "take", "mode", "mark", "height", "contactShadow", "relight", "recordedWidth"}
 
 ID_RE = re.compile(R.ID_PATTERN)
 SLOT_RE = re.compile(R.SLOT_PATTERN)
@@ -741,6 +741,7 @@ def _room(c: _Checker, library: Library, edit: EditInfo | None, covered: list, r
         c.number(person, "height", cp, *R.PERSON_HEIGHT_RANGE_M)
         _check_contact(c, person, cp)
         _check_relight(c, person, cp)
+        _check_recorded_width(c, person, cp)
 
     if len(iss.errors) > n_before or frames is None:
         return None
@@ -780,6 +781,22 @@ def _check_relight(c: _Checker, person: dict, cp: str) -> None:
     elif person.get("relight") and person.get("mode") == "card":
         c.iss.error("cast.relight_needs_layer", cp + "/relight",
                     "acompanhar a luz da sala é da pessoa em camada; tire relight ou use mode layer")
+
+
+def _check_recorded_width(c: _Checker, person: dict, cp: str) -> None:
+    """`recordedWidth`: px of the recording as filmed, written by `scene3d.person fit` for the N0's
+    `person.enlarged`. It changes no pixel: neither the take hash nor the approval covers it."""
+    if "recordedWidth" not in person:
+        return
+    low, high = R.RECORDED_WIDTH_RANGE_PX
+    value = person["recordedWidth"]
+    if isinstance(value, bool) or not isinstance(value, int):
+        c.iss.error("type.invalid", cp + "/recordedWidth", "precisa ser um número inteiro de px")
+    elif not low <= value <= high:
+        c.iss.error("value.out_of_range", cp + "/recordedWidth", f"precisa ficar entre {low} e {high} px")
+    elif person.get("mode") == "card":
+        c.iss.error("cast.recorded_width_needs_layer", cp + "/recordedWidth",
+                    "a largura da gravação serve ao aviso da pessoa em camada; tire recordedWidth ou use mode layer")
 
 
 def room_budget(library: Library, kit: str, assets: list[str], prop_assets: list[str],
