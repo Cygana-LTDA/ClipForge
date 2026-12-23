@@ -2266,15 +2266,20 @@ def mix_filter(mix: dict, samples: int | None = None) -> str:
     """Mix graph: voice (mono -> stereo) + music ducked by the voice + sfx. Inputs: 0 = voice,
     1 = music, 2 = sfx. `mix` values are formatted as given (see mix_settings).
 
-    `samples`: pad and cut the three inputs to exactly that many samples. amix and
-    sidechaincompress work on what each input delivered so far, so inputs that end at different
-    points leave the tail of the mix (and its length) to the order in which FFmpeg sees the ends."""
-    names, fixed = ["[0]", "[1]", "[2]"], ""
-    if samples is not None:
-        names = ["[voice]", "[music]", "[effects]"]
-        fixed = "".join(f"[{i}]{fixed_length(samples)}{name};" for i, name in enumerate(names))
-    return (fixed + voice_music_filter(mix, (names[0], names[1])) +
-            f";{names[2]}volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
+    `samples`: exactly that many samples come out, always the same ones. When an input of
+    sidechaincompress ends, the filter drops the blocks of the other input it still holds, and how
+    many they are depends on the order FFmpeg reads the inputs: the last 0.09 to 0.26 s of the mix
+    came out silent in two builds of three (23/12/2026, 120 runs of the same files). So the voice
+    and the music go into it with endless silence after them, and each bus is cut after it. The
+    rate is pinned where the samples are counted: loudnorm, next in the graph, asks for 192 kHz, and
+    FFmpeg may move that conversion up to the buses, where the same count is a quarter of the time."""
+    if samples is None:
+        return (voice_music_filter(mix) +
+                f";[2]volume={mix['sfxDb']}dB[fx];[v1][duck][fx]amix=inputs=3:normalize=0")
+    cut = f"aformat=sample_rates=48000,atrim=end_sample={samples}"
+    return ("[0]apad[voice];[1]apad[music];" + voice_music_filter(mix, ("[voice]", "[music]")) +
+            f";[v1]{cut}[voiceBus];[duck]{cut}[musicBus];[2]{fixed_length(samples)},volume={mix['sfxDb']}dB[fx];"
+            "[voiceBus][musicBus][fx]amix=inputs=3:normalize=0")
 
 
 def fixed_length(samples: int) -> str:

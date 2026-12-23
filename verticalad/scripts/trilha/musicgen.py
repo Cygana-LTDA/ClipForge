@@ -30,6 +30,9 @@ usage:
   reajuste: the same track (mood, BPM, key, seed of an earlier musicgen track) at a new length:
   ... musicgen.py --from-track <id|file.wav> (--duration S [--drop-at S] | --edit EDIT.json --work DIR)
        (--out OUT.wav | --register [--dir Clips/_trilhas])
+  clima próprio (um JSON; o clima inteiro vai na linha «Gerador:» da nota, para refazer a faixa):
+  ... musicgen.py --mood-file praia.json --duration 30 --register
+       { "name": "praia", "base": "calm-tech", "family": "calm-tech", "bpm": 104, "key": "C", "impact": 0 }
   carrossel em motion (10/12/2026): cortes secos na batida e acento no corte do fecho:
   ... musicgen.py --mood punchy --duration 27 --drop-at 19.5 --cuts 19.5,24 --hit-at 24 --register
        --cuts escolhe sozinho, na faixa do mood (CUT_RANGE), o BPM em que a virada e o fim caem numa
@@ -119,7 +122,89 @@ MOODS = {
 
 # Faixa de BPM que o --cuts procura em cada mood (o punchy vai até 170: 160 BPM soa como 80, meio tempo).
 CUT_RANGE = {"tech-pulse": (100.0, 140.0), "calm-tech": (80.0, 120.0), "punchy": (110.0, 170.0)}
+# O arranjo tem detalhes que não são campo do clima (chimbal, caixa, brilho da subida): eles seguem a família.
+# Cada clima de fábrica é a sua; um clima próprio diz a dele em `family`, ou fica com o arranjo comum (None).
+FAMILY = {name: name for name in MOODS}
 CUT_TOL = 0.001                 # s: um corte está na batida quando fica a até 1 ms de um tempo da grade
+
+
+# ---------------------------------------------------------------- climas próprios (--mood-file)
+
+BPM_MIN, BPM_MAX = 50, 200
+WAVES = ("saw", "square", "tri", "sine", "bell")
+CHOICES = {"snare": ("clap", "snap", "clapsnare"), "scale": tuple(SCALES), "bass.pattern": ("offbeat8", "octave8", "half"),
+           "bass.kind": WAVES, "pad.kind": WAVES, "pluck.kind": WAVES, "stabs.kind": WAVES}
+OWN_MOOD = "; clima próprio "       # na linha «Gerador:» da nota: o JSON do clima, para refazer a faixa
+
+
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and bool(np.isfinite(v))
+
+
+def _merge(field: str, base, new):
+    """`new` sobre `base`, conferindo o tipo; um objeto troca só as chaves dadas."""
+    if isinstance(base, dict) and isinstance(new, dict):
+        unknown = sorted(set(new) - set(base))
+        if unknown:
+            raise ValueError(f"{field}: campo desconhecido {', '.join(unknown)} (use {', '.join(sorted(base))})")
+        return {k: _merge(f"{field}.{k}", v, new[k]) if k in new else v for k, v in base.items()}
+    if isinstance(base, tuple) and isinstance(new, list) and len(new) == len(base) and all(map(_number, new)):
+        return tuple(new)
+    if isinstance(base, list) and isinstance(new, list) and new and all(map(_number, new)):
+        return new
+    if field in CHOICES and new not in CHOICES[field]:
+        raise ValueError(f"{field}: use {', '.join(CHOICES[field])}")
+    if (_number(base) and _number(new)) or (type(base) is type(new) and not _number(base) and not isinstance(base, (list, tuple, dict))):
+        return new
+    raise ValueError(f"{field}: esperava algo como {json.dumps(base)}, veio {json.dumps(new)}")
+
+
+def read_mood(data) -> tuple[str, dict, tuple[float, float], str | None]:
+    """Clima próprio -> (nome, campos do gerador, faixa de BPM do --cuts, família). `base` é o clima de fábrica
+    de onde vêm os campos que faltam; ValueError diz o campo e o que serve."""
+    if not isinstance(data, dict):
+        raise ValueError("o clima precisa ser um objeto JSON")
+    name, base, family = data.get("name"), data.get("base"), data.get("family")
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+        raise ValueError("name: use letras minúsculas, números e hífen")
+    if name in FAMILY:
+        raise ValueError(f"name: {name!r} é um clima de fábrica, que não muda; escolha outro nome")
+    if base not in FAMILY:
+        raise ValueError(f"base: use {', '.join(sorted(FAMILY))}")
+    if family is not None and family not in FAMILY:
+        raise ValueError(f"family: use {', '.join(sorted(FAMILY))}, ou tire o campo para o arranjo comum")
+    mood = {**MOODS[base], "title": name.replace("-", " ").title()}
+    for field, value in data.items():
+        if field in ("name", "base", "family", "cutRange"):
+            continue
+        if field not in mood:
+            raise ValueError(f"campo desconhecido {field!r} (use {', '.join(sorted(mood))}, cutRange, family)")
+        # um instrumento que a base desliga (None, False) segue o formato do clima de fábrica que o tem
+        model = next((m[field] for m in (mood, *MOODS.values()) if isinstance(m[field], dict)), mood[field])
+        off = field in ("pluck", "stabs") and value in (None, False)
+        mood[field] = None if off else _merge(field, model, value)
+    if mood["key"].upper() not in PITCH:
+        raise ValueError("key: use uma nota, como A, C# ou Eb")
+    if mood["pluck"] is None and not mood["bell"] and not mood["stabs"]:
+        raise ValueError("pluck, stabs e bell desligados: o acorde final precisa de um deles")
+    if not BPM_MIN <= mood["bpm"] <= BPM_MAX:
+        raise ValueError(f"bpm: de {BPM_MIN} a {BPM_MAX}")
+    if len(mood["prog"]) != 4 or not all(isinstance(g, int) and 0 <= g <= 6 for g in mood["prog"]):
+        raise ValueError("prog: quatro graus da escala, de 0 a 6")
+    cut = data.get("cutRange", [mood["bpm"] * 0.8, mood["bpm"] * 1.25])
+    if not isinstance(cut, list) or len(cut) != 2 or not all(map(_number, cut)) or not 0 < cut[0] < cut[1]:
+        raise ValueError("cutRange: [menor BPM, maior BPM]")
+    return name, mood, (float(cut[0]), float(cut[1])), family
+
+
+def load_mood_file(path: Path) -> tuple[str, str]:
+    """Acrescenta o clima do arquivo, só neste processo -> (nome, JSON compacto que vai para a nota)."""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    name, mood, cut, family = read_mood(data)
+    MOODS[name], CUT_RANGE[name] = mood, cut
+    if family:
+        FAMILY[name] = family
+    return name, json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------- timing plan
@@ -204,12 +289,12 @@ def fit_plan(bpm: float, *, duration: float | None, bars: int | None, drop_at: f
             "total": duration, "drop": drop_at}
 
 
-def sections(plan: dict, mood: dict) -> list[dict]:
+def sections(plan: dict, family: str | None) -> list[dict]:
     """Bar list: section name, position in the section and chord offset from the drop."""
     lead = 1 if plan["partial"] > 0 else 0
     drop_bar = lead + plan["pre"]
     nb = drop_bar + plan["post"]
-    n_build = 0 if drop_bar == 0 else (1 if drop_bar < 4 or mood is MOODS["calm-tech"] and drop_bar < 6 else 2)
+    n_build = 0 if drop_bar == 0 else (1 if drop_bar < 4 or family == "calm-tech" and drop_bar < 6 else 2)
     body = drop_bar - n_build
     n_intro = body if body < 4 else max(2, body // 2)
     out = []
@@ -528,7 +613,8 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
     rng = np.random.default_rng(seed)
     bar, beat = plan["bar"], plan["bar"] / 4
     cut = (bar - plan["partial"]) if plan["partial"] > 0 else 0.0
-    secs = sections(plan, M)
+    family = FAMILY.get(mood)
+    secs = sections(plan, family)
     total_n = int(round(plan["total"] * SR))
     T = Track(total_n + int(TAIL * SR))
     D = Drums(rng, M["kick"], bar)
@@ -573,7 +659,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             if sec == "build":
                 p0 = b["pos"] / b["n"]; p1 = (b["pos"] + 1) / b["n"]
                 bright = np.clip(np.linspace(p0, p0 + (p1 - p0) * (dur + pad["release"]) / dur, n), 0, 1)
-                bright *= 0.5 if mood == "calm-tech" else 1.0
+                bright *= 0.5 if family == "calm-tech" else 1.0
             else:
                 bright = np.full(n, 1.0 if bright_drop else 0.0)
             env = adsr(n, dur, pad["attack"], 0.6, 0.8, pad["release"])
@@ -587,7 +673,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
 
         # ---- arpeggio plucks
         if pl and sec in ("intro", "groove", "build", "drop", "cadence"):
-            step = pl["step"] if sec != "intro" or mood == "calm-tech" else 0.5
+            step = pl["step"] if sec != "intro" or family == "calm-tech" else 0.5
             gain = pl["gain"] * (0.55 if sec == "intro" else 0.8 if sec in ("groove", "build") else 1.0)
             nsteps = int(round(nbt / step))
             for s in range(nsteps):
@@ -597,7 +683,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 ch = next(c for c, sb, nbt in chords if sb <= pos < sb + nbt)
                 tones = H.voiced(ch, 60) + [H.voiced(ch, 60)[0] + 12]
                 m = tones[pl["pattern"][s % len(pl["pattern"])] % len(tones)]
-                if in_drop and b["rel"] % 8 >= 4 and mood == "tech-pulse" and s % 4 == 3:
+                if in_drop and b["rel"] % 8 >= 4 and family == "tech-pulse" and s % 4 == 3:
                     m += 12                                      # second phrase: octave flicks
                 n = int((pl["decay"] * 5) * SR)
                 tt = np.arange(n) / SR
@@ -633,7 +719,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                         T.add("send", x, t0 + pos * beat, pan, g / 2 * 0.3)
 
         # ---- bass
-        bass_on = sec in ("groove", "drop", "cadence") or (sec == "intro" and mood == "calm-tech" and b["pos"] > 0)
+        bass_on = sec in ("groove", "drop", "cadence") or (sec == "intro" and family == "calm-tech" and b["pos"] > 0)
         if bass_on:
             if bs["pattern"] == "half":
                 notes = [(0, nbt / 2), (nbt / 2, nbt / 2)]
@@ -659,12 +745,12 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
 
         # ---- drums
         if sec == "intro":
-            if mood in ("tech-pulse", "punchy") and b["pos"] > 0:
+            if family in ("tech-pulse", "punchy") and b["pos"] > 0:
                 kick(t0, 0.55)
-            if mood == "punchy":
+            if family == "punchy":
                 for bb in (1, 3):
                     backbeat(t0 + bb * beat, 0.45)
-            hats = mood != "calm-tech" or b["pos"] > 0
+            hats = family != "calm-tech" or b["pos"] > 0
             for k8 in range(8):
                 if hats and k8 % 2 == 1:
                     name = "shaker" if M["shaker"] else "hat_c"
@@ -672,8 +758,8 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
         elif sec in ("groove", "build"):
             lim = 4 - gap
             # groove: kick in; build: quarter kicks only in the first of two build bars, then out
-            kicks = (([0, 2] if mood == "calm-tech" else M["drop_kicks"]) if sec == "groove" else
-                     ([0, 1, 2, 3] if (b["n"] > 1 and b["pos"] == 0 and mood != "calm-tech") else []))
+            kicks = (([0, 2] if family == "calm-tech" else M["drop_kicks"]) if sec == "groove" else
+                     ([0, 1, 2, 3] if (b["n"] > 1 and b["pos"] == 0 and family != "calm-tech") else []))
             for kb in kicks:
                 kick(t0 + kb * beat, 0.8 if sec == "groove" else 0.7)
             sub = 0.25 if (sec == "build" and b["pos"] == b["n"] - 1) else 0.5
@@ -690,7 +776,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                     u = (b["pos"] + pos / 4) / b["n"]
                     v = 0.12 + 0.55 * u ** 1.5
                     name = {"clap": "snare", "snap": "snap", "clapsnare": "clap"}[M["snare"]]
-                    T.add("drums", D.pick(name), t0 + pos * beat, rng.uniform(-0.2, 0.2), jit(v * (0.35 if mood == "calm-tech" else 1.0)))
+                    T.add("drums", D.pick(name), t0 + pos * beat, rng.uniform(-0.2, 0.2), jit(v * (0.35 if family == "calm-tech" else 1.0)))
             else:
                 for bb in M["backbeat"]:
                     backbeat(t0 + bb * beat, 0.45)
@@ -703,7 +789,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 pos = k16 * 0.25
                 off = abs(pos % 1 - 0.5) < 1e-9
                 if M["openhat"] and off:
-                    T.add("drums", D.pick("hat_o"), t0 + pos * beat, 0.25, jit(0.9 if mood == "punchy" else 0.7))
+                    T.add("drums", D.pick("hat_o"), t0 + pos * beat, 0.25, jit(0.9 if family == "punchy" else 0.7))
                     continue
                 if M["hats16"]:
                     acc = (1.0, 0.5, 0.75, 0.5)[k16 % 4]
@@ -714,7 +800,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             phrase_end = b["rel"] % 4 == 3 or sec == "cadence"
             if phrase_end:
                 for k16 in range(4):
-                    name = "snap" if mood == "calm-tech" else "snare"
+                    name = "snap" if family == "calm-tech" else "snare"
                     T.add("drums", D.pick(name), t0 + (nbt - 1 + k16 * 0.25) * beat, rng.uniform(-0.3, 0.3), jit(0.25 + 0.1 * k16))
             if b["rel"] % 4 == 0:
                 big = b["rel"] == 0
@@ -765,7 +851,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
         if last_build:
             n = int(beat * SR)
             rev = D.crash_hit(0.6)[:, :n][:, ::-1] * np.linspace(0, 1, n) ** 2
-            T.add("fx", rev, t0 + 4 * beat - n / SR, gain=0.22 if mood != "calm-tech" else 0.12)
+            T.add("fx", rev, t0 + 4 * beat - n / SR, gain=0.22 if family != "calm-tech" else 0.12)
 
     # ---- acentos do --hit-at (corte do fecho no carrossel): só amostras já prontas, sem o rng, para
     # que a mesma seed sem acentos continue dando a mesma faixa
@@ -791,7 +877,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
     d0 = int(plan["drop"] * SR)
     body = mix[:, d0:] if total_n - d0 > SR else mix
     rms = np.sqrt(np.mean(body ** 2)) + 1e-12
-    target = 10 ** ((-13.5 if mood == "calm-tech" else -12.5) / 20)
+    target = 10 ** ((-13.5 if family == "calm-tech" else -12.5) / 20)
     mix = limiter(mix * (target / rms))
     tp = true_peak(mix)
     if tp > TRUE_PEAK:
@@ -870,7 +956,7 @@ def licence_note(info: dict, track_id: str, command: str, derived: dict | None =
         f"Plataformas: {', '.join(PLATFORMS)}",
         "Licença: sem material de terceiros; síntese local em numpy (sem samples, loops ou modelos treinados com música)",
         "Content ID: sem registro (faixa gerada localmente, nunca enviada a um catálogo)",
-        f"Gerador: {GENERATOR}",
+        f"Gerador: {GENERATOR}{OWN_MOOD + info['moodFile'] if info.get('moodFile') else ''}",
         *lineage,
         f"Parâmetros: mood={info['mood']}; bpm={info['bpm']}; tom={info['key']}; seed={info['seed']}; "
         f"compassos={info['bars']}; duração={info['duration']:.3f} s",
@@ -962,6 +1048,9 @@ def note_params(text: str) -> dict:
                "duration": float(kv["duração"].split()[0])}
     except (KeyError, ValueError) as e:
         raise ValueError(f"unreadable 'Parâmetros:' line: {m.group(1)!r}") from e
+    if out["mood"] not in MOODS and OWN_MOOD in text:
+        raise ValueError(f"the track uses its own mood {out['mood']!r}: pass the same --mood-file (its JSON is in the "
+                         "note's 'Gerador:' line)")
     if out["mood"] not in MOODS or out["scale"] not in SCALES:
         raise ValueError(f"unknown mood/scale in 'Parâmetros:': {m.group(1)!r}")
     return out
@@ -995,8 +1084,9 @@ def source_track(spec: str, folder: Path) -> dict:
     if meta["origin"] != "generated":
         raise ValueError(f"{p.name} was not generated by musicgen: only generated tracks can be readjusted")
     approved = entry.get("approved") if entry and entry.get("approved") is not None else meta["approved"]
+    own = re.search(re.escape(OWN_MOOD) + r"(\{.*\})\s*$", text, re.M)
     return {"id": entry["id"] if entry else p.stem, "path": p, "approved": approved is True,
-            **note_params(text), "dropAt": meta["dropAt"],
+            "moodFile": own.group(1) if own else None, **note_params(text), "dropAt": meta["dropAt"],
             "dropOn": (entry.get("dropOn") if entry else None) or meta.get("dropOn")}
 
 
@@ -1021,7 +1111,10 @@ def edit_fit(edit: str, work: str, drop_on: str | None, inherited: str | None = 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mood", choices=sorted(MOODS), help="required unless --from-track")
+    ap.add_argument("--mood", choices=sorted(MOODS), help="required unless --mood-file or --from-track")
+    ap.add_argument("--mood-file", metavar="JSON",
+                    help="clima próprio: name, base (o clima de fábrica dos campos que faltam), family (opcional: o "
+                         "arranjo de um clima de fábrica), cutRange e os campos que mudam, com os nomes de MOODS")
     ap.add_argument("--from-track", help="reajuste: id (in --dir) or WAV of an earlier musicgen track; mood, BPM, "
                                          "key, scale and seed come from its note, only duration and drop are new")
     ap.add_argument("--bpm", type=float, help="target tempo (default per mood; nudged with --duration)")
@@ -1055,7 +1148,17 @@ def main() -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     duration, drop_at = args.duration, args.drop_at
-    derived = None
+    derived = own_mood = None
+    if args.mood_file:
+        if args.mood:
+            ap.error("--mood-file already names the mood: drop --mood")
+        try:
+            name, own_mood = load_mood_file(Path(args.mood_file))
+        except (OSError, ValueError) as e:
+            print(f"error: {args.mood_file}: {e}", file=sys.stderr)
+            return 2
+        if not args.from_track:
+            args.mood = name
     if args.from_track:
         given = [f"--{n}" for n in ("mood", "bpm", "key", "scale", "seed") if getattr(args, n) is not None]
         if given:
@@ -1068,13 +1171,18 @@ def main() -> int:
         except ValueError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
+        # a changed mood is another sound: the readjusted track would inherit an approval that is not its own
+        if derived["moodFile"] != own_mood:
+            print(f"error: --mood-file is not the mood of {derived['id']}; the note's 'Gerador:' line has the JSON it was made with"
+                  if derived["moodFile"] else f"error: {derived['id']} uses a factory mood: drop --mood-file", file=sys.stderr)
+            return 2
         args.mood, args.bpm, args.key, args.scale, args.seed = (derived[k] for k in ("mood", "bpm", "key", "scale", "seed"))
         if drop_at is None and not args.edit:
             drop_at = derived["dropAt"]
         print(f"reajuste de {derived['id']}: {derived['mood']}, {derived['bpm']} BPM, {derived['key']} {derived['scale']}, "
               f"seed {derived['seed']}; {'aprovada' if derived['approved'] else 'ainda sem aprovação'}", file=sys.stderr)
     elif args.mood is None:
-        ap.error("--mood is required (or --from-track)")
+        ap.error("--mood is required (or --mood-file, --from-track)")
     if args.seed is None:
         args.seed = 1
     # the anchor of the drop goes into the note ("Âncora da virada:"), for music.py apply
@@ -1124,6 +1232,8 @@ def main() -> int:
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if own_mood:
+        info["moodFile"] = own_mood
     if cuts:
         info["cuts"] = [round(c, 6) for c in cuts]
     for t, dist in off_beat(info.get("hits", []), info):

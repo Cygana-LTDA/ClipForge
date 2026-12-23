@@ -84,6 +84,22 @@ def test_the_mix_ends_with_the_voice_whatever_the_other_inputs_do(tmp_path):
 
 
 @ffmpeg_test
+def test_the_end_of_the_mix_is_never_dropped(tmp_path):
+    # The compressor used to lose the last blocks of the music in two builds of three: silence up to 0.26 s before the end.
+    seconds = 6
+    noisy_voice(tmp_path / "v.wav", 1.5)
+    ffmpeg("-i", tmp_path / "v.wav", "-af", f"apad=whole_dur={seconds}", tmp_path / "voice.wav")
+    ffmpeg("-f", "lavfi", "-i", f"sine=f=300:r=48000:d={seconds}", "-ac", "2", tmp_path / "music.wav")
+    ffmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", seconds, tmp_path / "sfx.wav")
+    mixes = {pcm(build.mix_tracks(tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / "sfx.wav", {}, tmp_path / "mix.wav"))
+             for _ in range(8)}
+    assert len(mixes) == 1
+    samples = np.abs(np.frombuffer(mixes.pop(), "<i2").reshape(-1, 2).astype(int)).max(axis=1)
+    # Every 10 ms after the voice has music, up to the last one (and not only the first quarter: the rate is pinned).
+    assert (samples[2 * 48000:].reshape(-1, 480).max(axis=1) > 100).all()
+
+
+@ffmpeg_test
 @pytest.mark.parametrize("seconds", [2.5666, 1.0, 4.0], ids=["4-decimals", "short", "long"])
 def test_the_delivery_keeps_every_frame_and_its_audio_ends_with_the_picture(tmp_path, seconds):
     ffmpeg("-f", "lavfi", "-i", f"color=black:s=64x64:r={FPS}", "-frames:v", 77, "-c:v", "libx264", "-pix_fmt", "yuv420p", tmp_path / "v.mp4")

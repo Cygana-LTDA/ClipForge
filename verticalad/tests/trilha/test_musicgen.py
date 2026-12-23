@@ -195,3 +195,57 @@ def test_edit_mode_fits_video_and_anchor(tmp_path):
     info = json.loads(r.stdout.strip().splitlines()[-1])
     assert info["duration"] == pytest.approx(8.0, abs=1 / SR)
     assert info["dropAt"] == pytest.approx(4.2, abs=1e-6)
+
+
+# ---------------------------------------------------------------- climas próprios (--mood-file)
+
+OWN = {"name": "praia", "base": "calm-tech", "bpm": 104, "key": "C", "pluck": {"gain": 0.2}, "cutRange": [90, 118]}
+
+
+def mood_file(tmp_path, **changes):
+    p = tmp_path / "clima.json"
+    p.write_text(json.dumps({**OWN, **changes}), encoding="utf-8")
+    return p
+
+
+def test_own_mood_is_written_in_the_note_and_remakes_the_track(tmp_path):
+    r = run("--mood-file", mood_file(tmp_path), "--duration", 10, "--drop-at", 4, "--out", tmp_path / "a.wav", "--json")
+    assert r.returncode == 0, r.stderr
+    note = (tmp_path / "a - licença.txt").read_text(encoding="utf-8")
+    assert "mood=praia" in note and mg.OWN_MOOD + json.dumps(OWN, separators=(",", ":")) in note
+    # a readjusted track needs the same mood: without it, or with another one, it would inherit another sound's approval
+    again = ("--from-track", tmp_path / "a.wav", "--duration", 8, "--out", tmp_path / "b.wav")
+    assert "--mood-file" in run(*again).stderr and not (tmp_path / "b.wav").exists()
+    assert run(*again, "--mood-file", mood_file(tmp_path, bpm=105)).returncode == 2
+    done = run(*again, "--mood-file", mood_file(tmp_path))
+    assert done.returncode == 0 and "Derivada de: a" in (tmp_path / "b - licença.txt").read_text(encoding="utf-8"), done.stderr
+
+
+def test_family_gives_an_own_mood_the_arrangement_of_a_factory_one(tmp_path, monkeypatch):
+    for name in ("MOODS", "CUT_RANGE", "FAMILY"):
+        monkeypatch.setattr(mg, name, dict(getattr(mg, name)))
+    kw = {"duration": 8.0, "drop_at": 3.0, "seed": 4}
+    factory, _ = mg.render("calm-tech", **kw)
+    same = {"base": "calm-tech"}
+    for name, family in (("com", "calm-tech"), ("sem", None)):
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps({**same, "name": name, **({"family": family} if family else {})}), encoding="utf-8")
+        mg.load_mood_file(p)
+    assert np.array_equal(mg.render("com", **kw)[0], factory)             # the base untouched + its family = the factory mood
+    assert not np.array_equal(mg.render("sem", **kw)[0], factory)         # without it, the common arrangement
+
+
+@pytest.mark.parametrize("change, field", [
+    ({"name": "punchy"}, "name"), ({"base": "jazz"}, "base"), ({"family": "jazz"}, "family"), ({"bmp": 100}, "bmp"),
+    ({"bpm": 400}, "bpm"), ({"bpm": "104"}, "bpm"), ({"pluck": {"gain": "alto"}}, "pluck.gain"), ({"key": "H"}, "key"),
+    ({"prog": [0, 9, 1, 2]}, "prog"), ({"cutRange": [120, 90]}, "cutRange"), ({"pluck": None, "bell": False}, "pluck")])
+def test_own_mood_refuses_what_the_generator_cannot_play(change, field):
+    with pytest.raises(ValueError, match=field):
+        mg.read_mood({**OWN, **change})
+
+
+# sha256 of the float samples, 23/12/2026: an approved track must be remade bit by bit from its note
+@pytest.mark.parametrize("mood, digest", [("tech-pulse", "8c647f143d12"), ("calm-tech", "9d9f6229dd41"), ("punchy", "88835a87a886")])
+def test_factory_moods_keep_every_sample(mood, digest):
+    x, _ = mg.render(mood, duration=24.0, drop_at=11.0, seed=3)
+    assert hashlib.sha256(x.tobytes()).hexdigest()[:12] == digest

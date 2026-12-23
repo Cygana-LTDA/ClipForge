@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.21.0 — clima próprio na trilha gerada e o final do som inteiro (23/12/2026).** `musicgen.py --mood-file` lê um clima de um JSON, com `family` para escolher o arranjo; os três climas prontos saem iguais, amostra por amostra. A mixagem não perde mais o fim da trilha: o compressor descartava os últimos blocos quando uma entrada acabava antes da outra.
+
 - **1.20.2 — a fila de testes tem duas faixas (23/12/2026).** `references/fila-da-maquina.md`: uma rodada focada curta não espera mais a suíte longa de outro agente.
 
 - **1.20.1 — o que confundia quem lê pela primeira vez (23/12/2026).** Chaves de `CONTENT` do título, da chamada e da tela final; a folha de legendas de exemplo vale só pela forma, e como fazê-la com o kit do cliente antes de o bruto chegar; saídas para um post orgânico sem cara de anúncio; por que declarar só `reels` mantém o desenho anterior. Corrige o texto que dizia que o elemento do template não usado some sozinho: quem esconde é o `timeline.js`.

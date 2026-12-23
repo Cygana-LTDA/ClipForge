@@ -28,7 +28,7 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 | `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
 | `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
 | Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
-| Os climas do `musicgen.py` são três | Outro clima: faixa licenciada. |
+| Os climas prontos do `musicgen.py` são três | Outro clima: `--mood-file` com [um clima próprio](trilha.md), ou faixa licenciada. |
 
 ## O que ele põe sozinho
 
