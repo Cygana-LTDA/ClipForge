@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.16.3 — a fila da máquina saiu da Skill (22/12/2026).** `scheduler.py`, `jobqueue.py`, `machine_usage.py`, `render_lock.py`, `whisper_lock.py`, `job-resources.json` e os testes deles estão em `scheduler/`, na raiz do repositório, com o `measure_lock.py` dos benchmarks. O protocolo, as travas e as pastas de estado são os mesmos: um clone com o código no lugar antigo divide a mesma fila. A chamada passa a ser `scheduler/whisper_lock.py`, `scheduler/render_lock.py` e `scheduler/scheduler.py`.
+
 - **1.16.2 — suítes de teste medidas (22/12/2026).** A linha `test-suite` do `job-resources.json` tem os picos de cada suíte em `stages` e uma vaga de CPU, então uma suíte pequena cabe ao lado de um render. Os testes com FFmpeg ou navegador de mais de 10 s têm a marca `render`, os dois testes de rolagem de página usam menos quadros e o `test_build_blocks.py` calcula o PSNR quadro a quadro (o pico da suíte caiu de 9,6 para 2,8 GB). O código do anúncio não muda. Na mesma tabela, medidas de 22/12: `matte` com o recorte v2 (2.714 MiB, 151 MiB de VRAM), `blender-preview` com 41% de CPU (era 10%) e `blender-cycles` com 20%.
 
 - **1.16.1 — contagem de quadros com o ffprobe 9 (22/12/2026).** O ffprobe 9 termina a linha do número de quadros com uma vírgula quando o vídeo traz dados extras no fluxo, e o build e a revisão paravam ao ler. `adlib.probe_count` aceita as duas formas; vídeo e chaves de cache não mudam.

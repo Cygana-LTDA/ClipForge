@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import adpaths  # noqa: F401  (scheduler/ on sys.path)
 import adlib
 import build
 import qc

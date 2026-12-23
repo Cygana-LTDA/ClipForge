@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests  # noqa: E402
 
 ROOT = run_tests.ROOT
-SCHEDULER = ROOT / "skills" / "clipforge-vertical-ad" / "scripts" / "scheduler.py"
+SCHEDULER = ROOT / "scheduler" / "scheduler.py"
 DEFAULT_OUT = ROOT / "artifacts" / "test-runs" / "fase-g"
 MACHINE_FILE = "maquina.json"       # written only when a suite ran to its end: what marks it as measured
 

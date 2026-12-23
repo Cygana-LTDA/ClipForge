@@ -55,7 +55,7 @@ async function main(): Promise<number> {
     const description = `exemplo ${basename(target, '.json')}${brand ? ` (${brand})` : ''}`;
     const run = spawnSync(
       process.env.CLIPFORGE_PYTHON ?? 'python',
-      ['-c', QUEUED, join(repoRoot, 'skills', 'clipforge-vertical-ad', 'scripts'), description, process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote'],
+      ['-c', QUEUED, join(repoRoot, 'scheduler'), description, process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote'],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } },
     );
     if (run.status !== 0 || !existsSync(finalPath)) {

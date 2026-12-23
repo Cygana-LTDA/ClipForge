@@ -69,7 +69,7 @@ internal sealed class SchedulerSandbox : IDisposable
     }
 
     public static JobResourceTable RealTable() =>
-        JobResourceTable.Load(Path.Combine(SchedulerRepository.Root(), "skills", "clipforge-vertical-ad", "scripts", "job-resources.json"));
+        JobResourceTable.Load(Path.Combine(SchedulerRepository.Root(), "scheduler", "job-resources.json"));
 
     public MachineScheduler Create(MachineProfile? profile = null, JobResourceTable? table = null, IMachineUsageReader? usage = null)
     {
@@ -150,9 +150,9 @@ internal static class SchedulerRepository
         throw new DirectoryNotFoundException("raiz do repositório (ClipForge.slnx) não encontrada");
     }
 
-    public static string Fixtures => Path.Combine(Root(), "skills", "clipforge-vertical-ad", "tests", "fixtures", "scheduler");
+    public static string Fixtures => Path.Combine(Root(), "scheduler", "tests", "fixtures", "scheduler");
 
-    public static string Scripts => Path.Combine(Root(), "skills", "clipforge-vertical-ad", "scripts");
+    public static string Scripts => Path.Combine(Root(), "scheduler");
 
     /// <summary>The Python of the real scripts: $CLIPFORGE_TEST_PYTHON, else the checkout's .venv, else (a git
     /// worktree has none) the main checkout's, the same order as scripts/run_tests.py.</summary>

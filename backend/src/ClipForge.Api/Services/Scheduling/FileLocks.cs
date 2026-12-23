@@ -7,7 +7,7 @@ namespace ClipForge.Api.Services.Scheduling;
 /// OS byte-range locks on the byte the Python scripts lock (<c>jobqueue.LOCK_OFFSET</c> = 1 &lt;&lt; 30, one byte).
 /// </summary>
 /// <remarks>
-/// The machine scheduler shares its files with <c>skills/clipforge-vertical-ad/scripts/jobqueue.py</c> and
+/// The machine scheduler shares its files with <c>scheduler/jobqueue.py</c> and
 /// <c>scheduler.py</c>. Python takes the exclusive lock with <c>msvcrt.locking</c> (LockFile) and the shared lock of
 /// <c>R/active.lock</c> with LockFileEx; both conflict with the LockFileEx locks taken here, in either direction and
 /// also between two handles of the same process. The lock sits past the text of a ticket because Windows byte-range

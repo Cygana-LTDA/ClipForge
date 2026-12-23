@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios verticais 9:16 de clientes da Lotus a partir de um bruto gravado com apresentador e roteiro, no padrão do IRISAC 003 (legenda curta com pílula, interface animada, trilha, tela final, ganchos). Use para montar, refazer ou ajustar um anúncio vertical; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.16.2"
+  version: "1.16.3"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -69,7 +69,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vert
    ```
 2. **Quem fala.** Mapa de vozes; só o apresentador (lapela, ~−20 dB) entra no vídeo.
    ```powershell
-   & $py $va/whisper_lock.py -- .venv\Scripts\python.exe $va/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
    ```
 3. **Trechos.** Para cada frase do roteiro, uma fala completa, olhando para a câmera e terminando
    em fim de frase. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
@@ -101,7 +101,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vert
    interface com `--stages overlay` e `preview.py` (~12 quadros) e decida aberturas com
    `--range`; só então rode o build completo.
    ```powershell
-   & $py $va/whisper_lock.py -- .venv\Scripts\python.exe $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
    & $py $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --output <NNN>.mp4 --blocks --plan
    & $py $va/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12
    & $py $va/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages overlay,base,audio,frames,compose
@@ -109,7 +109,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'skills/clipforge-vert
 8. **Revisão como espectador.** Comece pelo resumo de QC e itere até passar; ouça os itens da
    fila de escuta.
    ```powershell
-   & $py $va/whisper_lock.py -- .venv\Scripts\python.exe $va/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
+   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
 9. **Capa.** Quadro de boca fechada olhando para a câmera (`cover_frames.py`), composto com
    `covers/cover.js` e um `capa.json`: título de até 5 palavras com pílula, só cores do kit.

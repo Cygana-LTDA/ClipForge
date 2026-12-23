@@ -119,7 +119,7 @@ def queue_environment() -> dict:
 
 def whisper_batch(paths: list[Path], model: str = "small", language: str = "pt", cpu_threads: int = 10) -> dict:
     """Uma carga do Whisper para todos os arquivos, pela fila do Whisper e pelo agendador da máquina."""
-    lock = REPO / "skills" / "clipforge-vertical-ad" / "scripts" / "whisper_lock.py"
+    lock = REPO / "scheduler" / "whisper_lock.py"
     with tempfile.TemporaryDirectory() as folder:
         request, result = Path(folder, "pedido.json"), Path(folder, "resultado.json")
         request.write_text(json.dumps({"model": model, "language": language, "cpuThreads": cpu_threads,

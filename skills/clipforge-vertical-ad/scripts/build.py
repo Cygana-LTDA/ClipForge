@@ -85,6 +85,7 @@ from pathlib import Path
 
 import numpy as np
 
+import adpaths  # noqa: F401  (scheduler/ on sys.path)
 import adlib
 import capgroups
 import contact_shadow
@@ -3262,10 +3263,9 @@ def main():
 def whisper_command(edit: str, work: str) -> str:
     """The queued words command for a message (SKILL.md: everything that loads Whisper goes
     through whisper_lock.py)."""
-    scripts = Path(__file__).resolve().parent
     python = r".venv\Scripts\python.exe"
-    return (f'{python} "{scripts / "whisper_lock.py"}" -- {python} '
-            f'"{scripts / "build.py"}" "{edit}" --work "{work}" --stages words,overlay')
+    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" -- {python} '
+            f'"{Path(__file__).resolve()}" "{edit}" --work "{work}" --stages words,overlay')
 
 
 def audio_with_reuse(ed: adlib.Edit, work: Path, cache: Path | None) -> None:

@@ -36,7 +36,7 @@ Transcriber = Callable[[Path], str]
 
 def whisper_transcriber(path: Path) -> str:
     """Whisper do pipeline (small, pt), pela fila da máquina: primeiro a do Whisper, depois o agendador."""
-    lock = REPO / "skills" / "clipforge-vertical-ad" / "scripts" / "whisper_lock.py"
+    lock = REPO / "scheduler" / "whisper_lock.py"
     worker = REPO / "worker" / "transcription" / "transcribe.py"
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([sys.executable, str(lock), "--", sys.executable, str(worker), "--audio", str(path),

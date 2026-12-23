@@ -73,6 +73,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adpaths  # noqa: E402,F401  (scheduler/ on sys.path)
 import adlib  # noqa: E402
 import media_cache  # noqa: E402
 from build_cache import input_key, tool_stamp  # noqa: E402

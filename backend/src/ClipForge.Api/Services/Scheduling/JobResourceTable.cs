@@ -66,7 +66,7 @@ public sealed record JobResourceRow(
 
 /// <summary>
 /// The declarations of every job kind, contract <c>clipforge.job-resources</c> v2, v1 still read
-/// (<c>skills/clipforge-vertical-ad/scripts/job-resources.json</c>, versioned in Git and copied next to the API as
+/// (<c>scheduler/job-resources.json</c>, versioned in Git and copied next to the API as
 /// <c>scheduling/job-resources.json</c>). Mirrors <c>scheduler.parse_table</c> and <c>resolve_need</c>. v2 adds the
 /// optional per-stage <c>stages</c> of a row (the vertical ad's build: base and compose fill the CPU, frames does not);
 /// a v1 table with <c>stages</c> is refused like any other unknown field.
@@ -238,7 +238,7 @@ public sealed partial class JobResourceTable
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "ClipForge.slnx"))) continue;
-            var versioned = Path.Combine(directory.FullName, "skills", "clipforge-vertical-ad", "scripts", "job-resources.json");
+            var versioned = Path.Combine(directory.FullName, "scheduler", "job-resources.json");
             if (File.Exists(versioned)) return versioned;
         }
         return published;               // Load reports it as missing

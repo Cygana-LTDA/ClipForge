@@ -1,5 +1,5 @@
-"""The render queue of the machine, through the PUBLIC interface of the vertical ad's
-`skills/clipforge-vertical-ad/scripts/render_lock.py` (docs/index.html#cenario-3d-render).
+"""The render queue of the machine, through the PUBLIC interface of `scheduler/render_lock.py`
+(docs/index.html#cenario-3d-render).
 
 Only `render_turn(description, priority, kind=)`, `BuildTurns(description, priority,
 render_turns=n, kind=, weights=, estimate_s=)` with begin()/end()/close(), `SHORT` and `LONG` are
@@ -33,11 +33,11 @@ import sys
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "clipforge-vertical-ad" / "scripts"
+SCHEDULER = Path(__file__).resolve().parents[2] / "scheduler"
 
 # Scheduler kind per render engine (registry.PROFILES `engine`): N1, N2, N3 and N6 are previews and
 # drafts on the GPU, N4, N5 and N7 the Cycles proof, segment and delivery. Both rows exist in
-# skills/clipforge-vertical-ad/scripts/job-resources.json; a new engine needs a row here.
+# scheduler/job-resources.json; a new engine needs a row here.
 KINDS = {"workbench": "blender-preview", "eevee": "blender-preview", "cycles": "blender-cycles"}
 
 
@@ -52,9 +52,9 @@ def declaration(profile: dict, budgets: list[dict]) -> dict | None:
 
 
 def render_lock():
-    """The render_lock module of the Skill (its scripts import each other as top-level modules)."""
-    if str(SCRIPTS) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS))
+    """The render_lock module of the scheduler (its files import each other as top-level modules)."""
+    if str(SCHEDULER) not in sys.path:
+        sys.path.insert(0, str(SCHEDULER))
     import render_lock as rl
     return rl
 
@@ -62,7 +62,7 @@ def render_lock():
 def utf8_stdio() -> None:
     """UTF-8 on stdout and stderr whatever the pipe says (cp1252 on Windows): the same helper the
     queue's own command line uses. First line of the `main` of a command that prints in Portuguese."""
-    render_lock()       # puts the Skill's scripts on the path
+    render_lock()       # puts the scheduler's folder on the path
     import jobqueue
     jobqueue.utf8_stdio()
 

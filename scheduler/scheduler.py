@@ -1,10 +1,10 @@
 """Machine scheduler: CPU and GPU slots of this computer shared by every ClipForge script and by the API.
 
 usage (from the repository root):
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --status [--json]
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-profile [machine.json]
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-history [--gpu-only]
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --measure -- COMMAND [ARGS...]
+  .venv/Scripts/python.exe scheduler/scheduler.py --status [--json]
+  .venv/Scripts/python.exe scheduler/scheduler.py --check-profile [machine.json]
+  .venv/Scripts/python.exe scheduler/scheduler.py --check-history [--gpu-only]
+  .venv/Scripts/python.exe scheduler/scheduler.py --measure -- COMMAND [ARGS...]
       (takes the heavy-measure.lock, waits until nothing of the scheduler is running, then measures)
 
 Design: docs/index.html#fila-recursos and #agendador-regras. This docstring is the protocol; the C# client of the

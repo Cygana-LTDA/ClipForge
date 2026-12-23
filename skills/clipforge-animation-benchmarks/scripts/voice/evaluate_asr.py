@@ -17,13 +17,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
 import bench_common as common
 import corpus as corpus_module
-import measure_lock
 import textmetrics
+
+sys.path.append(str(Path(__file__).resolve().parents[4] / "scheduler"))      # last: nothing here is shadowed
+import measure_lock  # noqa: E402
 
 MODELS = {"en": ("small.en", "en"), "pt-BR": ("small", "pt")}
 

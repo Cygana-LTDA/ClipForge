@@ -10,9 +10,9 @@ that loads Whisper (adlib.transcribe) goes through this wrapper:
   through the queue, the remaining stages outside it.
 
 usage (from the repository root):
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py -- \
+  .venv/Scripts/python.exe scheduler/whisper_lock.py -- \
       .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/speakers.py RAW --work DIR ...
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/whisper_lock.py --status
+  .venv/Scripts/python.exe scheduler/whisper_lock.py --status
   --log stdout | --log FILE: the queue progress (stderr by default) goes to stdout or to FILE, also
   for the wrapped command's own render turns (Windows PowerShell 5.1 shows stderr as errors).
 
@@ -53,7 +53,7 @@ from jobqueue import (  # noqa: F401
     parse_ticket, queue_view, read_running, release, shorts_first, status,
 )
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[1]
 
 
 def main_checkout(repo: Path) -> Path:

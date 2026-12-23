@@ -286,7 +286,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
   "longJobPriority": "belowNormal"
 }
 '@ | Set-Content -Encoding utf8 (Join-Path $dir 'machine.json')
-& .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --check-profile
+& .venv/Scripts/python.exe scheduler/scheduler.py --check-profile
 ```
 
 - `cpuSlots` vai de 1 até metade das threads lógicas.
@@ -300,7 +300,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
   - a fila, com os tickets da API marcados `API` e o motivo de cada espera;
   - as cópias antigas dos scripts na fila de render.
 - O que cada trabalho declara está em
-  `skills/clipforge-vertical-ad/scripts/job-resources.json` (por etapa no build
+  `scheduler/job-resources.json` (por etapa no build
   do anúncio; o Blender das prévias declara pela sala). Um trabalho sem pico
   medido ocupa a máquina inteira. `--status --json` dá o estado em JSON.
 - Troca de vez entre pedaços: um trabalho longo em pedaços (as etapas do build
@@ -326,6 +326,7 @@ npm run lint
 Pop-Location
 
 & .venv/Scripts/python.exe -m pytest worker/tests
+& .venv/Scripts/python.exe -m pytest scheduler/tests
 & .venv/Scripts/python.exe -m pytest skills/clipforge-vertical-ad/tests
 & .venv/Scripts/python.exe -m pytest scene3d
 ```

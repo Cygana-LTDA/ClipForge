@@ -8,6 +8,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+import adpaths  # noqa: F401  (scheduler/ on sys.path)
 from whisper_lock import _try_lock, _unlock
 
 

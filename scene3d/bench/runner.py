@@ -32,7 +32,7 @@ GPU_NAME = "RX 9060 XT"
 # Reuse of the shared measurement lock (task rule: reuse, do not reimplement). Same file and JSON as
 # animation/scripts/lib/heavy-lock.ts, so the animation renders, the voice benchmarks and this F0
 # serialize against each other.
-sys.path.insert(0, str(REPO / "skills" / "clipforge-animation-benchmarks" / "scripts" / "voice"))
+sys.path.insert(0, str(REPO / "scheduler"))
 import measure_lock  # noqa: E402
 
 LOCK_OWNER = "scene3d-f0"

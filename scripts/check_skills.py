@@ -53,8 +53,8 @@ REFERENCE_CITE_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:skills/[A-Za-z0-9_-]+/)?r
 TITLE_RE = re.compile(r"""^`?\)?(?:\s*[,:;]?\s*(?:seção|section|§)?\s*«([^»]{1,120})»|,\s*"([^"\n]{1,80})")""")
 COMMENT_LEAD_RE = re.compile(r"^\s*(?:///|//|/\*+|\*|#|::)?\s*")
 # History and plans name files as they were or will be, not as they are; the checker's own tests
-# are full of made-up citations.
-CITATION_EXEMPT = re.compile(r"(^|/)CHANGELOG\.md$|^docs/(melhorias-[^/]*|pendencias)\.md$|^scripts/tests/test_check_skills\.py$")
+# are full of made-up citations, and the frozen copies of the old queue scripts stay as they were.
+CITATION_EXEMPT = re.compile(r"(^|/)CHANGELOG\.md$|^scheduler/tests/fixtures/legacy_queue/|^docs/(melhorias-[^/]*|pendencias)\.md$|^scripts/tests/test_check_skills\.py$")
 # metadata.version of the frontmatter, and the newest entry of the CHANGELOG: the first heading or
 # top-level bold bullet that starts with a version ("## 1.2.0", "- **1.2.0 (date).**"); "Unreleased"
 # headings and undated notes are not versions.

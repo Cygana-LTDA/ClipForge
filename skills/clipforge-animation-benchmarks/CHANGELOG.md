@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.6 (2026-12-22).** `measure_lock.py` and its test live in `scheduler/`, at the root of the repository, with the queue they protect; the lock file and its rules are the same.
+
 - **0.1.5 (2026-12-22).** `scripts/voice/clone_audition.py`: blind A/B audition of clone references generated directly, without a production, only with the user's ok; `corpus.py` accepts a corpus marked `subset`.
 
 - **0.1.4 (2026-12-22).** A lock left by a process that no longer exists (shutdown, kill) no longer blocks `lock.mjs` and `measure_lock.py`; an unreadable one is dated by its file.

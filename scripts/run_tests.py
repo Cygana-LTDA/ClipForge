@@ -66,7 +66,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEDULER_SCRIPTS = ROOT / "skills" / "clipforge-vertical-ad" / "scripts"
+SCHEDULER_SCRIPTS = ROOT / "scheduler"
 if str(SCHEDULER_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCHEDULER_SCRIPTS))
 
@@ -103,6 +103,7 @@ class Step:
 
 SUITES: dict[str, tuple[Step, ...]] = {
     "scripts": (Step("pytest", "scripts/tests"),),
+    "scheduler": (Step("pytest", "scheduler/tests"),),
     "vertical-ad": (Step("pytest", "skills/clipforge-vertical-ad/tests"),),
     "scene3d": (Step("pytest", "scene3d"),),
     "pixelstudio": (Step("pytest", "pixelstudio/tests"),),
@@ -148,6 +149,7 @@ NOT_RENDER_DOTNET = "Category!=Render"
 DESELECTED_ENV = "CLIPFORGE_TEST_DESELECTED"
 SCHEDULER_FILTER = ["--filter", "FullyQualifiedName~MachineScheduler"]
 SCHEDULER_TESTS = ["test_scheduler.py", "test_machine_scheduler.py"]
+SCHEDULER_USERS_AD = ["test_build_turns.py", "test_scene3d_mattes.py", "test_shared_cache.py", "test_render_flow.py"]
 
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
@@ -164,16 +166,19 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"scene3d/", {"scene3d": None}),
     (r"pixelstudio/(?!.*\.md$)", {"pixelstudio": None}),
     (r"worker/", {"worker": None}),
+    (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
+    # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
+    (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
     (r"skills/clipforge-vertical-ad/(?!.*\.md$)", {"vertical-ad": None}),
     (r"skills/clipforge-(animation-composer)/(?!.*\.md$)", {"animation-composer": None}),
     (r"skills/clipforge-(motion-composer)/(?!.*\.md$)", {"motion-composer": None}),
     (r"skills/clipforge-animation-benchmarks/(?!.*\.md$)", {"animation-benchmarks": None}),
     (r"skills/clipforge-editorial-selection/references/fixtures/", {"core": None}),
     # contracts shared by Python and C#: both sides, even in the quick level
-    (r"skills/clipforge-vertical-ad/(scripts/(scheduler|jobqueue)\.py|scripts/job-resources\.json|tests/fixtures/scheduler/)",
+    (r"scheduler/((scheduler|jobqueue)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
-     {"vertical-ad": SCHEDULER_TESTS}),
+     {"scheduler": SCHEDULER_TESTS}),
     (r"skills/clipforge-vertical-ad/(scripts/adlib\.py|tests/fixtures/edit-v2/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),

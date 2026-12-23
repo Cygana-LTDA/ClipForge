@@ -76,9 +76,9 @@ def held_by_caller(holder: dict | None) -> bool:
 def scheduler_rules():
     """The machine scheduler, for its rule about a lock whose owner is gone (one implementation: it reads
     the process times of Windows and reclaims one at a time)."""
-    scripts = str(Path(__file__).resolve().parents[3] / "clipforge-vertical-ad" / "scripts")
-    if scripts not in sys.path:
-        sys.path.append(scripts)          # last: nothing here is shadowed
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.append(here)             # last: nothing here is shadowed
     import scheduler
     return scheduler
 

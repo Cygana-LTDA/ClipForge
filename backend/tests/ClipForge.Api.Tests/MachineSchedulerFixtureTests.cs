@@ -4,7 +4,7 @@ using ClipForge.Api.Services.Scheduling;
 namespace ClipForge.Api.Tests;
 
 /// <summary>
-/// The fixtures shared with the Python scheduler (skills/clipforge-vertical-ad/tests/fixtures/scheduler/, consumed by
+/// The fixtures shared with the Python scheduler (scheduler/tests/fixtures/scheduler/, consumed by
 /// test_scheduler.py): machine.json validation, the resolution of declarations, admission (with the exact pt-BR
 /// reasons) and the order of the machine queue. Both languages must give the same answers.
 /// </summary>

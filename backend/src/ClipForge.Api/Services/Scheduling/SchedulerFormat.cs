@@ -9,7 +9,7 @@ namespace ClipForge.Api.Services.Scheduling;
 /// <summary>
 /// JSON and number helpers that reproduce what the Python side of the scheduler does, so both languages accept the
 /// same documents and print the same pt-BR reasons (the shared fixtures in
-/// <c>skills/clipforge-vertical-ad/tests/fixtures/scheduler/</c> compare the strings).
+/// <c>scheduler/tests/fixtures/scheduler/</c> compare the strings).
 /// </summary>
 internal static class SchedulerFormat
 {

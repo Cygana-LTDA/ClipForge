@@ -2,7 +2,7 @@
 
 Slow (minutes, all cores), so it only runs when asked, and through the machine's queue:
   $env:CLIPFORGE_VA_RAW4K60 = 1
-  .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/scheduler.py --measure --
+  .venv/Scripts/python.exe scheduler/scheduler.py --measure --
       .venv/Scripts/python.exe -m pytest -s skills/clipforge-vertical-ad/tests/test_raw_4k60.py
 CLIPFORGE_VA_RAW4K60 may also be the path of an existing raw made by raw4k60.py (kept between runs)."""
 import json

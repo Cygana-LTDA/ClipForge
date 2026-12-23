@@ -1,6 +1,6 @@
 """Show the machine's render queue: CPU and GPU slots shared by the scripts and the API.
 
-usage: .venv/Scripts/python.exe skills/clipforge-vertical-ad/scripts/render_lock.py [--status]
+usage: .venv/Scripts/python.exe scheduler/render_lock.py [--status]
 
 F1.5 (docs/index.html#agendador-regras): this file is a facade with its old interface. A render turn
 (build.py base/frames/compose, a --range preview, color_preview.py) is a turn of the machine

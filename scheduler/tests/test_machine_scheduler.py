@@ -324,7 +324,6 @@ def _measure_env(dirs, monkeypatch) -> Path:
 def test_a_benchmark_with_its_own_lock_runs_inside_measure(dirs, monkeypatch):
     """--measure -- <benchmark> waited for ever: the benchmark waited for the lock its parent held."""
     lock = _measure_env(dirs, monkeypatch)
-    voice = SCRIPTS.parents[1] / "clipforge-animation-benchmarks" / "scripts" / "voice"
     child = ("import os, sys, pathlib; sys.path.insert(0, sys.argv[1]); import measure_lock\n"
              "path = pathlib.Path(os.environ[sys.argv[2]])\n"
              "with measure_lock.MeasurementLock(path, log=lambda event: None, timeout_seconds=20, "
@@ -332,7 +331,7 @@ def test_a_benchmark_with_its_own_lock_runs_inside_measure(dirs, monkeypatch):
              "    print('dentro', held['owner'])\n"
              "print('trava', path.exists())\n")
     done = subprocess.run([sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c",
-                           child, str(voice), scheduler.MEASURE_LOCK_ENV], capture_output=True, text=True,
+                           child, str(SCRIPTS), scheduler.MEASURE_LOCK_ENV], capture_output=True, text=True,
                           encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
     assert "dentro scheduler-measure" in done.stdout and "trava True" in done.stdout    # its release left it

@@ -67,7 +67,7 @@ def use_real_queue(monkeypatch, inherited=INHERITED_QUEUE) -> None:
 @pytest.fixture(autouse=True)
 def _private_render_state(tmp_path_factory, monkeypatch):
     """Every test gets its own render cache and its own machine queue (the render_lock.py and
-    scheduler.py folders of the vertical ad): a test never reads or fills the real cache, never
+    scheduler.py folders): a test never reads or fills the real cache, never
     waits behind a real render and never blocks one, and an F0-style measurement holding the
     shared heavy-measure.lock does not hold the tests."""
     sched = tmp_path_factory.mktemp("scheduler")

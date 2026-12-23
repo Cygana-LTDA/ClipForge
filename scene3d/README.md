@@ -89,7 +89,7 @@ $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/t
 $env:CLIPFORGE_SCENE3D_E2E = "1"; & .venv/Scripts/python.exe -m pytest scene3d/tests/test_e2e_cancel.py -s
 ```
 
-O render entra na fila da máquina (`skills/clipforge-vertical-ad/scripts/render_lock.py`):
+O render entra na fila da máquina (`scheduler/render_lock.py`):
 prévias (N1–N5) como trabalho curto e o rascunho completo e a entrega (N6, N7) com uma
 vez por sessão do Blender. O cache guarda um pedaço por take; uma sessão junta takes seguidos
 só quando abrir o Blender de novo custaria caro perto do trabalho (custo da F0,

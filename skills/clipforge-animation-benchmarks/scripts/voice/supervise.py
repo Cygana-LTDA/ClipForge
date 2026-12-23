@@ -36,7 +36,9 @@ import psutil
 
 import bench_common as common
 import corpus as corpus_module
-import measure_lock
+
+sys.path.append(str(Path(__file__).resolve().parents[4] / "scheduler"))      # last: nothing here is shadowed
+import measure_lock  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_MODELS = Path.home() / ".cache" / "clipforge" / "voice-bench" / "models"

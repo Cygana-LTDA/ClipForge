@@ -75,7 +75,7 @@ def _write_doc(folder: Path) -> Path:
 
 def _scheduler():
     from scene3d.render import queue
-    queue.render_lock()                   # puts the Skill's scripts on sys.path
+    queue.render_lock()                   # puts scheduler/ on sys.path
     import scheduler
     return scheduler
 

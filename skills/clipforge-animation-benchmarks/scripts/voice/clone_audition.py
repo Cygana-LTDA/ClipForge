@@ -30,7 +30,7 @@ from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-for folder in (REPO, REPO / "worker" / "narration", REPO / "skills" / "clipforge-vertical-ad" / "scripts"):
+for folder in (REPO, REPO / "worker" / "narration", REPO / "scheduler"):
     if str(folder) not in sys.path:
         sys.path.append(str(folder))      # no fim: nada daqui fica na frente dos módulos do benchmark
 

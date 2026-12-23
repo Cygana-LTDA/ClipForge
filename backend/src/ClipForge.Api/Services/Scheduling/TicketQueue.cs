@@ -37,7 +37,7 @@ public readonly record struct QueueOrderKey(int Group, long Seniority, string Na
 }
 
 /// <summary>
-/// The parts of <c>skills/clipforge-vertical-ad/scripts/jobqueue.py</c> the machine scheduler reuses: ticket names,
+/// The parts of <c>scheduler/jobqueue.py</c> the machine scheduler reuses: ticket names,
 /// order, the stale rule and the starvation-guard count. A function of the shared files only, so every process (Python
 /// or the API) computes the same order.
 /// </summary>

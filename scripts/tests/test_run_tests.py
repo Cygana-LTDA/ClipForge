@@ -314,10 +314,11 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["scripts/check_skills.py"], {"scripts": []}),
     (["docs/index.html", "skills/clipforge-vertical-ad/SKILL.md"], {"scripts": []}),
     # a contract shared by Python and C# runs on both sides
-    (["skills/clipforge-vertical-ad/scripts/job-resources.json"],
-     {"scripts": [], "vertical-ad": [], "api": run_tests.SCHEDULER_FILTER}),
+    (["scheduler/job-resources.json"],
+     {"scripts": [], "scheduler": [], "vertical-ad": run_tests.SCHEDULER_USERS_AD, "animation-benchmarks": [], "scene3d": ["test_render.py"],
+      "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
-     {"vertical-ad": run_tests.SCHEDULER_TESTS, "api": []}),
+     {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
@@ -444,7 +445,7 @@ def test_a_focused_path_that_is_not_there_is_refused_before_the_queue(capsys, mo
     # a file of the suite's tests folder, written without it, is found; an option's value is not a path
     assert run_tests.missing_paths({"scene3d": ["test_document.py::test_x", "-s", "-k", "a.py"]}) == []
     assert run_tests.missing_paths({"scene3d": ["-s", "nada.py"]}) == ["nada.py"]
-    assert run_tests.missing_paths({"animation-benchmarks": ["test_measure_lock.py"], "api": ["--filter", "A.ts"]}) == []
+    assert run_tests.missing_paths({"animation-benchmarks": ["test_corpus.py"], "api": ["--filter", "A.ts"]}) == []
 
 
 def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(monkeypatch):

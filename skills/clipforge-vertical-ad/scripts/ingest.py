@@ -43,7 +43,7 @@ found in any take and the takes spoken outside the script. Without an input it c
 existing <work>/ingest.json again, with no probe and no Whisper.
 
 Whisper runs once per machine at a time: the transcription holds the FIFO queue of
-whisper_lock.py itself (same folder, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
+scheduler/whisper_lock.py itself (same queue, same --lock-dir / CLIPFORGE_WHISPER_LOCK_DIR). No
 initial_prompt is passed: in silent takes it came back as the transcript.
 """
 from __future__ import annotations
@@ -59,6 +59,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adpaths  # noqa: E402,F401  (scheduler/ on sys.path)
 import adlib  # noqa: E402
 import media_cache  # noqa: E402
 import roteiro  # noqa: E402

@@ -58,7 +58,7 @@ public sealed record MachineSchedulerOptions
 /// shared by every ClipForge script and by the API, through files in <c>%LOCALAPPDATA%\ClipForge\scheduler</c>.
 /// </summary>
 /// <remarks>
-/// <para>The protocol is the module docstring of <c>skills/clipforge-vertical-ad/scripts/scheduler.py</c>; this class
+/// <para>The protocol is the module docstring of <c>scheduler/scheduler.py</c>; this class
 /// implements the same files and must stay in step with it (the shared fixtures and the cross-process tests check
 /// it). A job's turn, re-checked at every poll, in this order: the heavy-measure lock; older copies of render_lock
 /// ahead in the render queue R (bridge); waiting tickets ahead in the machine queue (strict order); a SHARED lock on

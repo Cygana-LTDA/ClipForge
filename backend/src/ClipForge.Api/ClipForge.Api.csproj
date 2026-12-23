@@ -24,7 +24,7 @@
     <Content Include="../../../worker/reframing/detect.py;../../../skills/clipforge-vertical-ad/scripts/face.py;../../../skills/clipforge-vertical-ad/scripts/adlib.py"
       Link="reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Declarations of the machine scheduler (contract clipforge.job-resources v1), shared with the scripts. -->
-    <Content Include="../../../skills/clipforge-vertical-ad/scripts/job-resources.json"
+    <Content Include="../../../scheduler/job-resources.json"
       Link="scheduling/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
