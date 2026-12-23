@@ -207,6 +207,37 @@ public sealed class NarrationWorkerGpuTests : IDisposable
     }
 
     [Fact]
+    public async Task A_screen_gets_the_voices_as_being_verified_and_the_verification_outlives_its_request()
+    {
+        // No wait at all: the answer comes before the verification that the same call started.
+        var worker = Worker(Settings(), peekWait: TimeSpan.Zero);
+        using var screen = new CancellationTokenSource();
+        var first = await worker.PeekCatalogAsync(screen.Token);
+        await screen.CancelAsync();
+        Assert.Equal(5, first.Count);
+        Assert.All(first, model =>
+        {
+            Assert.True(model.Checking);
+            Assert.Empty(model.Voices);
+            Assert.NotEmpty(model.UnavailableVoices!);
+        });
+
+        // Nobody asks again, and the hashes of every checkpoint still reach the cache.
+        var weights = specs.SelectMany(spec => spec.Files.Select(file => Path.GetFullPath(Path.Combine(models, spec.Directory, file.Path))))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!File.Exists(worker.WeightHashCachePath)
+            || JsonDocument.Parse(File.ReadAllBytes(worker.WeightHashCachePath)).RootElement.GetProperty("entries").GetArrayLength() < weights)
+            await Task.Delay(20, deadline.Token);
+
+        var verified = await Worker(Settings()).PeekCatalogAsync(Ct);
+        Assert.Equal((await worker.GetCatalogAsync(Ct)).Select(model => (model.Id, model.VoicesSha256)), verified.Select(model => (model.Id, model.VoicesSha256)));
+        Assert.All(verified, model => Assert.Null(model.Checking));
+        Assert.DoesNotContain("checking", JsonSerializer.Serialize(verified, ClipForge.Api.Services.Production.ProductionJson.Options));
+    }
+
+    [Fact]
     public void Output_parser_ignores_noise_and_refuses_a_second_result()
     {
         var progress = new List<int>();
@@ -321,9 +352,9 @@ public sealed class NarrationWorkerGpuTests : IDisposable
         Assert.Equal(5, (await worker.GetCatalogAsync(Ct)).Count);
     }
 
-    private NarrationWorker Worker(IConfiguration configuration, IExternalProcessRunner? runner = null) =>
+    private NarrationWorker Worker(IConfiguration configuration, IExternalProcessRunner? runner = null, TimeSpan? peekWait = null) =>
         // The user profile is a temp folder: tests never read the real per-user venv.
-        new(paths, runner ?? new FakeRunner(), configuration, specs, Path.Combine(root.FullName, "profile"));
+        new(paths, runner ?? new FakeRunner(), configuration, specs, Path.Combine(root.FullName, "profile")) { PeekWait = peekWait ?? TimeSpan.FromSeconds(30) };
 
     private IConfiguration Settings(Dictionary<string, string?>? extra = null)
     {

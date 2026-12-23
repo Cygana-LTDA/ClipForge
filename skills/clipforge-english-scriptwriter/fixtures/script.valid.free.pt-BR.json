@@ -9,7 +9,7 @@
     "requestId": "script-free-fixture-request",
     "agentRunId": "script-free-fixture-run",
     "skill": "clipforge-english-scriptwriter",
-    "skillVersion": "1.3.0"
+    "skillVersion": "1.4.0"
   },
   "document": {
     "title": "A chave da ilha",

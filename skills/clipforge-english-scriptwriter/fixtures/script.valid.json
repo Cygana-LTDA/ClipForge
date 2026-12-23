@@ -9,7 +9,7 @@
     "requestId": "script-fixture-request",
     "agentRunId": "script-fixture-run",
     "skill": "clipforge-english-scriptwriter",
-    "skillVersion": "1.3.0"
+    "skillVersion": "1.4.0"
   },
   "document": {
     "title": "The motion behind the tides",

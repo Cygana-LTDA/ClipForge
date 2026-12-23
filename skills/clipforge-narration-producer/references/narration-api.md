@@ -31,7 +31,7 @@ O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambo
 | Qwen3-TTS 1.7B (GPU) | `qwen3-tts-1.7b-voicedesign` | `qwen:designed-ptbr` | `pt-br` | sim |
 | Qwen3-TTS 1.7B (GPU) | `qwen3-tts-1.7b-base` | `qwen:clone-user` | `pt-br` | não |
 
-- `GET /narration-models` lista só o que está instalado e verificado. `unavailableVoices` explica por que uma voz não pode ser usada (por exemplo, clone sem `Narration:Gpu:CloneReferenceWav`/`CloneReferenceText`); `defaultVoices` marca a voz padrão de cada idioma (`Narration:DefaultVoices`).
+- `GET /narration-models` lista só o que está instalado e verificado. Na primeira leitura da máquina, a API confere os arquivos de todas as vozes (SHA-256 de vários GB) e só então responde; o resultado fica gravado e as próximas são imediatas. Com `?wait=false`, ela responde em até uns 2 s: o modelo ainda em conferência vem com `checking: true` e as vozes em `unavailableVoices`, e a conferência segue sozinha. `unavailableVoices` explica por que uma voz não pode ser usada (por exemplo, clone sem `Narration:Gpu:CloneReferenceWav`/`CloneReferenceText`); `defaultVoices` marca a voz padrão de cada idioma (`Narration:DefaultVoices`).
 - As vozes de GPU usam velocidade 1,0. O ritmo vem da pontuação e, nas vozes com estilo, de `style` (até 300 caracteres, uma linha). Clones seguem só a referência.
 - `seed` (inteiro ≥ 0, padrão 1) fixa a tomada: a revisão N usa `seed + N − 1`. A mesma seed reproduz o mesmo PCM. Kokoro não aceita `seed` nem `style`.
 - Texto pt-BR passa pelo normalizador antes da síntese: números, datas, horas, moeda, porcentagem, unidades, ordinais e siglas viram extenso. Escreva números como dígitos; não soletre siglas à mão.

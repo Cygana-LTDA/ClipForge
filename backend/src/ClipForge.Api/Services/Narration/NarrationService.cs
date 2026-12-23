@@ -17,6 +17,7 @@ public sealed partial class NarrationService(
     private const string Rejected = "rejected";
 
     public Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct) => worker.GetCatalogAsync(ct);
+    public Task<IReadOnlyList<NarrationModel>> PeekCatalogAsync(CancellationToken ct) => worker.PeekCatalogAsync(ct);
 
     public Task<NarrationState> GetAsync(Guid id, CancellationToken ct) =>
         WithTransactionAsync(write: false, (db, token) => ReadStateAsync(db, id, token), ct);

@@ -24,6 +24,12 @@ public sealed partial class NarrationWorker : INarrationWorker
     private readonly IReadOnlyList<GpuModelSpec> gpuModels;
     private readonly string userProfile;
     private CatalogEntry? cached;
+    private readonly Lock verificationLock = new();
+    private Task<IReadOnlyList<NarrationModel>>? verification;
+
+    /// <summary>How long <see cref="PeekCatalogAsync"/> waits for the verified catalog; with the hashes known it takes
+    /// well under a second. Settable for tests.</summary>
+    internal TimeSpan PeekWait { get; init; } = TimeSpan.FromSeconds(2);
 
     public NarrationWorker(AppPaths paths, IExternalProcessRunner runner, IConfiguration configuration)
         : this(paths, runner, configuration, GpuModelSpec.Pinned) { }
@@ -88,6 +94,35 @@ public sealed partial class NarrationWorker : INarrationWorker
         {
             catalogLock.Release();
         }
+    }
+
+    /// <summary>
+    /// The verified catalog when it is ready within <see cref="PeekWait"/>; otherwise the GPU models that are installed,
+    /// marked <see cref="NarrationModel.Checking"/>, while the verification goes on by itself.
+    /// </summary>
+    public async Task<IReadOnlyList<NarrationModel>> PeekCatalogAsync(CancellationToken ct)
+    {
+        Task<IReadOnlyList<NarrationModel>> running;
+        lock (verificationLock)
+        {
+            // Detached from the request on purpose: a screen that gives up must not throw away minutes of hashing.
+            // It only reads the weights and writes the hash cache atomically, so ending the process midway is safe.
+            if (verification is not { IsCompleted: false })
+                verification = Task.Run(() => GetCatalogAsync(CancellationToken.None), CancellationToken.None);
+            running = verification;
+        }
+        if (await Task.WhenAny(running, Task.Delay(PeekWait, ct)) == running)
+            return await running;
+        ct.ThrowIfCancellationRequested();
+        // Kokoro is verified first; when it is not there yet, the next read brings it.
+        var models = new List<NarrationModel>();
+        if (cached is { } kokoro)
+            models.Add(kokoro.Model);
+        models.AddRange(InstalledGpuModels(GpuOptions()).Select(row => new NarrationModel(row.Spec.Id, row.Spec.Version,
+            $"{row.Spec.Engine}-rocm", row.Spec.Files[0].Sha256, "", [], row.Spec.Languages,
+            row.Spec.Voices.Keys.ToDictionary(voice => voice, _ => "Conferindo os arquivos desta voz."),
+            SupportsSeed: true, SupportsStyle: row.Spec.SupportsStyle, Checking: true)));
+        return WithDefaults(models);
     }
 
     private async Task<NarrationModel?> KokoroCatalogAsync(CancellationToken ct)

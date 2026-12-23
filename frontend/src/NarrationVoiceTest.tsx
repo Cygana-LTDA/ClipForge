@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JobWaitReason from './JobWaitReason'
+import { followNarrationModels, narrationCheckingText } from './narrationModels'
 import { compactSeconds, isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import {
   cancelNarration, createNarrationTest, deleteNarrationTest, narrationJobActive, narrationTestAudio, narrationTestLimits, narrationTestTexts, readNarrationModels,
@@ -69,7 +70,7 @@ export default function NarrationVoiceTest() {
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    readNarrationModels(controller.signal).then(setModels).catch((failure: unknown) => {
+    followNarrationModels(readNarrationModels, controller.signal, setModels).catch((failure: unknown) => {
       if (!controller.signal.aborted) setError(productionMediaError(failure))
     })
     return () => controller.abort()
@@ -146,6 +147,7 @@ export default function NarrationVoiceTest() {
       <p className="production-media-metadata">Gera algumas falas com a voz escolhida, sem abrir uma produção. O resultado serve só para ouvir: não entra em vídeo, render nem publicação.</p>
       {!models && !error && <p role="status">Consultando vozes…</p>}
       {error && <p className="production-feedback is-error" role="alert">{error}</p>}
+      {models?.some(model => model.checking) && <p role="status">{narrationCheckingText}</p>}
       {models && <form className="production-form" onSubmit={event => void submit(event)}>
         <fieldset className="production-media-fields" disabled={busy}>
           <label>Idioma<select value={language} onChange={event => { setLanguage(event.target.value as NarrationLanguage); setChoice('') }}>

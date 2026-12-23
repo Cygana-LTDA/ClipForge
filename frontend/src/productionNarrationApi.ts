@@ -15,6 +15,8 @@ export type NarrationModel = {
   /** Profile language → this model's voice that is the configured default for that language. */
   defaultVoices?: Record<string, string> | null;
   supportsSeed?: boolean | null; supportsStyle?: boolean | null;
+  /** The API is verifying this model's files for the first time; its voices are all in `unavailableVoices` meanwhile. */
+  checking?: boolean | null;
 }
 
 export type NarrationProfile = {
@@ -139,7 +141,8 @@ export function transcriptionActive(transcript?: NarrationTranscriptStatus | nul
 }
 
 export function readNarration(projectId: string, signal?: AbortSignal) { return mediaRequest<NarrationState>(route(projectId), { signal }) }
-export function readNarrationModels(signal?: AbortSignal) { return mediaRequest<NarrationModel[]>('/narration-models', { signal }) }
+/** Answers soon: a model whose files were never verified comes with `checking`, and `followNarrationModels` waits for it. */
+export function readNarrationModels(signal?: AbortSignal) { return mediaRequest<NarrationModel[]>('/narration-models?wait=false', { signal }) }
 export function readNarrationRevision(projectId: string, revisionId: string, signal?: AbortSignal) {
   return mediaRequest<NarrationRevision>(`${route(projectId)}/revisions/${encodeURIComponent(revisionId)}`, { signal })
 }

@@ -6,8 +6,9 @@ internal static class NarrationEndpoints
 {
     internal static void MapNarrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/narration-models", (NarrationService service, CancellationToken ct) =>
-            ProductionEditorialHttp.ReadAsync(() => service.GetCatalogAsync(ct)));
+        // wait=false is for a screen: the first verification of the weights takes longer than it waits for an answer.
+        endpoints.MapGet("/api/narration-models", (bool? wait, NarrationService service, CancellationToken ct) =>
+            ProductionEditorialHttp.ReadAsync(() => wait == false ? service.PeekCatalogAsync(ct) : service.GetCatalogAsync(ct)));
         MapNarrationTestEndpoints(endpoints.MapGroup("/api/narration-tests"));
         var group = endpoints.MapGroup("/api/production-projects/{id:guid}/narration");
         group.MapGet("", (Guid id, NarrationService service, CancellationToken ct) =>

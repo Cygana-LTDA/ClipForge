@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JobWaitReason from './JobWaitReason'
+import { followNarrationModels, narrationCheckingText } from './narrationModels'
 import { compactSeconds, isDefinitiveMediaError, productionMediaApi, productionMediaError } from './productionMediaApi'
 import {
   cancelNarration, narrationAudio, narrationJobActive, previewNarration, readNarration, readNarrationModels, readNarrationRevision, transcriptionActive,
@@ -281,7 +282,7 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
   projectId: string; language?: ProductionLanguage; refreshKey?: string; disabled?: boolean; onTimelineSourceChange?: () => void;
 }) {
   const [state, setState] = useState<NarrationState>()
-  const [models, setModels] = useState<NarrationModel[]>([])
+  const [models, setModels] = useState<NarrationModel[]>()
   const [version, setVersion] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadingError, setLoadingError] = useState('')
@@ -307,13 +308,17 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
       setLoading(true)
       setLoadingError('')
       setCatalogError('')
-      const [status, catalog] = await Promise.allSettled([readNarration(projectId, controller.signal), readNarrationModels(controller.signal)])
-      if (controller.signal.aborted) return
-      if (status.status === 'fulfilled') setState(status.value)
-      else setLoadingError(productionMediaError(status.reason))
-      if (catalog.status === 'fulfilled') setModels(catalog.value)
-      else setCatalogError(productionMediaError(catalog.reason))
-      setLoading(false)
+      // Apart from the revisions: the voices may take minutes to be verified and hold nothing else back.
+      followNarrationModels(readNarrationModels, controller.signal, setModels).catch((failure: unknown) => {
+        if (!controller.signal.aborted) setCatalogError(productionMediaError(failure))
+      })
+      try {
+        const latest = await readNarration(projectId, controller.signal)
+        if (!controller.signal.aborted) setState(latest)
+      } catch (failure) {
+        if (!controller.signal.aborted) setLoadingError(productionMediaError(failure))
+      }
+      if (!controller.signal.aborted) setLoading(false)
     }
     void load()
     return () => controller.abort()
@@ -432,10 +437,12 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
     </div>}
     {!!state?.blockers.length && <ul className="production-media-blocks">{state.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>}
     {state && <>
-      <ProfileForm models={models} initialLanguage={language === 'pt-BR' ? 'pt-br' : 'en-us'} disabled={locked || !state.capabilities.canCreateProfile}
+      {!models && !catalogError && <p role="status">Consultando vozes…</p>}
+      {models?.some(model => model.checking) && <p role="status">{narrationCheckingText}</p>}
+      {models && <ProfileForm models={models} initialLanguage={language === 'pt-BR' ? 'pt-br' : 'en-us'} disabled={locked || !state.capabilities.canCreateProfile}
         onCreate={profile => {
           if (state.scriptRevisionId) void run({ key: crypto.randomUUID(), operation: { action: 'profile', expectedScriptRevisionId: state.scriptRevisionId, ...profile } })
-        }} />
+        }} />}
       <GenerationForm key={`${state.scriptRevisionId}:${state.currentRevisionId}:${latestJob?.id ?? ''}`} projectId={projectId} state={state}
         disabled={locked || !state.capabilities.canGenerate || !!activeJob} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
       {latestJob && <div className="production-media-group">

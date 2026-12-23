@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.4.0 (2026-12-23).** Com um perfil de voz no idioma do roteiro, `GET /script` traz `voiceDuration`, a duração pelo ritmo daquela voz. `actor.skillVersion=1.4.0`.
+
 - **1.3.0 (2026-12-23).** Estrutura livre com `structure: "free"`; os quatro blocos em ordem viram opção. Referência nova sobre ler contas em voz alta e classificar ficção. As fixtures trazem a versão atual da Skill.
 
 - **1.2.0 (2026-12-23).** A estrutura do roteiro vem do canal; os quatro tipos de bloco aparecem como exigência do programa, não como receita.

@@ -7,6 +7,11 @@ namespace ClipForge.Api.Services.Narration;
 public interface INarrationWorker
 {
     Task<IReadOnlyList<NarrationModel>> GetCatalogAsync(CancellationToken ct);
+
+    /// <summary>The catalog for a screen: answers soon even when the weights were never verified. A model still being
+    /// verified has <see cref="NarrationModel.Checking"/> and no usable voice. Never the source of a profile or a render.</summary>
+    Task<IReadOnlyList<NarrationModel>> PeekCatalogAsync(CancellationToken ct) => GetCatalogAsync(ct);
+
     Task<NarrationAudioMeasurement> RenderAsync(NarrationVoiceProfileDocument profile, string text, string outputPath, CancellationToken ct);
 
     /// <summary>
@@ -39,10 +44,13 @@ public interface INarrationWorker
 /// <param name="DefaultVoices">Profile language → voice of this model that is the configured default for that language.</param>
 /// <param name="SupportsSeed">GPU engines: profiles take a generation seed (Kokoro: null, no seed and free speed).</param>
 /// <param name="SupportsStyle">Whether profiles of this model take a style instruction (built-in and designed GPU voices).</param>
+/// <param name="Checking">True only in <c>GET /api/narration-models?wait=false</c>, while the weights are being verified
+/// for the first time: every voice is in <paramref name="UnavailableVoices"/> and <paramref name="VoicesSha256"/> is empty.</param>
 public sealed record NarrationModel(
     string Id, string Version, string Provider, string ModelSha256, string VoicesSha256, IReadOnlyList<string> Voices,
     IReadOnlyList<string>? Languages = null, IReadOnlyDictionary<string, string>? UnavailableVoices = null,
-    IReadOnlyDictionary<string, string>? DefaultVoices = null, bool? SupportsSeed = null, bool? SupportsStyle = null);
+    IReadOnlyDictionary<string, string>? DefaultVoices = null, bool? SupportsSeed = null, bool? SupportsStyle = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Checking = null);
 
 /// <summary>Immutable synthesis identity of a profile. Its JSON is part of every segment's input hash.</summary>
 /// <param name="Seed">GPU engines only: base generation seed, recorded at profile creation (default 1). Revision N renders new

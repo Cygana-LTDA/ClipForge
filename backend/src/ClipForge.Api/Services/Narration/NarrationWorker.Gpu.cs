@@ -159,14 +159,9 @@ public sealed partial class NarrationWorker
     private async Task<IReadOnlyList<NarrationModel>> GpuCatalogAsync(CancellationToken ct)
     {
         var options = GpuOptions();
-        if (options.ModelsRoot is null || !File.Exists(options.Python) || !File.Exists(Script))
-            return [];
         var models = new List<NarrationModel>();
-        foreach (var spec in gpuModels)
+        foreach (var (spec, directory) in InstalledGpuModels(options))
         {
-            var directory = Path.Combine(options.ModelsRoot, spec.Directory);
-            if (!GpuPackageInstalled(options.Python, spec.Package) || !File.Exists(Path.Combine(directory, "config.json")))
-                continue;
             var verified = true;
             foreach (var (file, sha) in spec.Files)
             {
@@ -187,6 +182,14 @@ public sealed partial class NarrationWorker
         }
         return models;
     }
+
+    // Present on disk, not verified yet.
+    private List<(GpuModelSpec Spec, string Directory)> InstalledGpuModels(GpuNarrationOptions options) =>
+        options.ModelsRoot is not { } root || !File.Exists(options.Python) || !File.Exists(Script)
+            ? []
+            : gpuModels.Select(spec => (Spec: spec, Directory: Path.Combine(root, spec.Directory)))
+                .Where(row => GpuPackageInstalled(options.Python, row.Spec.Package) && File.Exists(Path.Combine(row.Directory, "config.json")))
+                .ToList();
 
     // Windows venv layout (the only platform with the ROCm build in use). Importing torch to probe would take seconds.
     private static bool GpuPackageInstalled(string python, string package) =>
