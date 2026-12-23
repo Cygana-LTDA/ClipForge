@@ -88,7 +88,7 @@ O que falta: `docs/melhorias-producao.md`.
    `VisualAssetProviders__PixabayApiKey`). O download continua sujeito à autorização por asset. O vidIQ
    entra por arquivo e nunca foi usado com uma conta real. (PRO S2 e «A conferir»)
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
-   «Tempo de edição» aberto. Na primeira abertura o app aplica duas migrações, com cópia do banco antes. (PRO S3)
+   «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. (PRO S3)
 5. **Publicação e analytics (futuro, depende do item 1).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
@@ -168,7 +168,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
-    personagem. Com os nomes, falta a busca de marca registrada. (MOT S67 e S3)
+    personagem. Com os nomes, falta a busca de marca registrada. (MOT S67)
 84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
     serve? São opções: nenhum vídeo antigo os usa.
 90. **Abraço e rosto na vista de cima.** Duas opções novas do estúdio em pixel art, em `artifacts/melhorias-ondas/motor-3/`:
@@ -214,7 +214,7 @@ O que falta: `docs/melhorias-skills-contexto.md`.
 O que falta: `docs/melhorias-organizacao.md`.
 
 67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
-    qual notebook ela está? (ORG S13)
+    qual notebook ela está? (ORG S20)
 77. **Atualizar as outras máquinas.** O programa dos anúncios foi para `verticalad/` e a fila para `scheduler/`. Em cada máquina,
     depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
     `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
@@ -235,11 +235,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 5. Medições pesadas de agentes diferentes param a fila várias vezes. Juntar numa janela só. (SKI S9)
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
-
-### Ver e comparar o resultado
-
-47. O estado das conferências feitas à mão só aparece em registros fora do Git, e a lista de pendências repete números entre
-    seções. Quem confere depois precisa cruzar tudo de novo. (SKI S29)
 
 ### Estúdio em pixel art
 

@@ -37,13 +37,11 @@ alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, 
 |---|---|---|---|---|
 | S26 | As cores dos manuais 2027 não foram conferidas num vídeo montado. | Um build de conferência por marca (pílula, checks, toast e selo sobre o rosa com texto preto) e o `scenes-demo` sem âmbar. Os valores antigos no kit da Pixel do motor ficam: documentos antigos podem citá-los. | `skills/clipforge-vertical-ad/brands/`, exemplos | nenhuma |
 | S27 | O `check_skills.py` só roda nos testes: um commit pode entrar com Skill fora do padrão. | Se o usuário quiser, um hook de pre-commit que só roda quando `skills/` ou `AGENTS.md` mudam. | `scripts/` | resposta do usuário |
-| S29 | O resultado das conferências feitas à mão só existe em registros fora do Git, e a lista de pendências repete números entre seções. | Cada linha de «A conferir com trabalho real» ganha data e resultado quando alguém confere; número único por item novo nas pendências, sem refazer os antigos. | `docs/pendencias.md`, `docs/melhorias-*.md` | nenhuma |
 
 ### Fila e medição
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S7 | Pytest ou `dotnet test` chamados direto não passam pela fila. | Só a regra do `AGENTS.md`; um aviso no `conftest.py` é possível. | `conftest.py` das suítes | nenhuma |
 | S9 | Medições de frentes diferentes disputam a mesma máquina livre. | Uma janela única para as medidas do Cenário 3D e da paridade, uma por vez. | nenhum | máquina livre |
 
 ### Rodador e testes

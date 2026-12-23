@@ -214,7 +214,7 @@ def _manual_catalog(data: bytes, archive: dict | None = None):
 
 
 def test_manual_file_is_never_downloaded_and_says_where_to_put_it(tmp_path, server):
-    """Item 16 of docs/pendencias.md: Sketchfab needs the user's login, so even --download only
+    """Sketchfab needs the user's login, so even --download only
     tells what to download and where; nothing is requested."""
     served, hits, url_for = server
     served["balcao.glb"] = GLB

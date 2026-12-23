@@ -27,8 +27,8 @@ AMBIENTCG = {"carpet016", "metal027", "officeceiling001", "paintedplaster017"}
 BRANDS = {"cashregister_01", "vintage_microwave", "fire_alarm", "electric_stove", "plastic_container",
           "wall_clock", "korean_fire_extinguisher_01", "vintage_microwave_65", "wooden_crate_02"}
 OTHER_TEXT = {"hanging_picture_frame_02", "power_box_01", "cardboard_box_01", "stationery_supplies", "wetfloorsign_01", "serivce_counter"}
-# The 12 counters the user chose on 19/12/2026: 11 CC BY 4.0 from Sketchfab (put in place by hand,
-# docs/pendencias.md item 16) and one CC0 from Poly Haven. Author's Sketchfab user in parentheses.
+# The 12 counters the user chose on 19/12/2026: 11 CC BY 4.0 from Sketchfab (put in place by hand)
+# and one CC0 from Poly Haven. Author's Sketchfab user in parentheses.
 COUNTERS_CC_BY = {
     "reception_desk_01": "Koho Woo", "modern_reception_desk_marble_wood_metal_tri": "CG Lads",
     "small_modern_reception_counter": "DZigner", "renal_reception_counter_001": "ebenvanrensburg",

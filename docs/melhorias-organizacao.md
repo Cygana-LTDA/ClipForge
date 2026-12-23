@@ -28,7 +28,7 @@ estrutura que comporta uma biblioteca».
 
 | # | Problema | Solução proposta | Arquivos | Dependência |
 |---|---|---|---|---|
-| S20 | Sobras da biblioteca: `raio_ceu`, `tremor` e `texture.particles` mostram pouco na prévia; `wooden_display_shelves_01` sai de lado; as salas 3D não têm nome com acento; clima e canal faltam no catálogo de trilhas. | Vista «lado» no `scene3d.library inspect`, campo `title` na sala-base e os dois campos na trilha. | `library/previews/`, `scene3d/library/inspection.py` | catálogo de trilhas à mão |
+| S20 | Clima e canal faltam no catálogo de trilhas, e a biblioteca não consegue filtrar por eles. | Os dois campos em cada trilha do `catalogo.json`. | `Clips/_trilhas/catalogo.json` | catálogo de trilhas à mão |
 | S12 | Marca repetida em quatro lugares: a pasta de marcas da Skill, `animation/src/brand/`, `motion_base.py` e `pixelstudio/estudio.py`. Desde 23/12 um teste acusa diferença não declarada (`library/tests/test_brands.py`), então o ganho que resta é uma fonte de 300 KB sem quatro cópias, e o caminho aparece em 88 arquivos. | `brands/<marca>/` na raiz com cor, fonte e logotipo, lida por anúncio, motor e estúdio; a `Exo2-VF.ttf` uma vez só. Os valores de cada módulo não mudam ao juntar: diferença encontrada vai para as pendências. Estilo, tom e slogan da Lotus ficam no `lotus-brain`. | resposta do usuário (pendência 91) |
 
 Pronto quando: um item novo de qualquer módulo aparece na busca sem editar a biblioteca, e `check` acusa ficha sem licença,
