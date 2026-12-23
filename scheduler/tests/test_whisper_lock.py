@@ -11,8 +11,8 @@ SCRIPT = Path(whisper_lock.__file__).resolve()
 # Child: logs "<tag> start/end <time>" and sleeps, so overlaps and order are visible.
 CHILD = (
     "import sys,time;p,tag,d=sys.argv[1],sys.argv[2],float(sys.argv[3]);"
-    "open(p,'a').write(f'{tag} start {time.time()}\\n');time.sleep(d);"
-    "open(p,'a').write(f'{tag} end {time.time()}\\n')"
+    "open(p,'a').write(f'{tag} start {time.perf_counter()}\\n');time.sleep(d);"
+    "open(p,'a').write(f'{tag} end {time.perf_counter()}\\n')"
 )
 
 

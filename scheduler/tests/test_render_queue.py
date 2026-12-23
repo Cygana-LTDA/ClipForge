@@ -34,11 +34,11 @@ else:
     import whisper_lock as w
     turn = w.fifo_turn(Path(lock) / "queue", tag, poll=0.05, label="t", priority=prio)
 with turn:
-    open(log, "a").write(f"{tag} start {time.time()}\n")
+    open(log, "a").write(f"{tag} start {time.perf_counter()}\n")
     while gate is not None and not gate.exists():
         time.sleep(0.02)
     time.sleep(secs)
-    open(log, "a").write(f"{tag} end {time.time()}\n")
+    open(log, "a").write(f"{tag} end {time.perf_counter()}\n")
 """
 
 # A long build: base and frames under the render slot, audio between them without it.
@@ -49,7 +49,7 @@ sys.path.insert(0, sys.argv[1])
 import render_lock
 log, gate = sys.argv[2], Path(sys.argv[3])
 def ev(s):
-    open(log, "a").write(f"{s} {time.time()}\n")
+    open(log, "a").write(f"{s} {time.perf_counter()}\n")
 with render_lock.BuildTurns("ws", "long", poll=0.05, render_turns=2) as turns:
     for st, render, secs in (("base", True, 0.1), ("audio", False, 0.8), ("frames", True, 0.2)):
         turns.begin(st, render)
@@ -183,6 +183,8 @@ def test_build_turns_keep_seniority_and_record_times(tmp_path, monkeypatch):
         assert len(seat) == 1 and seat[0].seniority_ns == first          # the seat between stages
         turns.begin("audio", render=False)
         turns.end()
+        while time.time_ns() == first:             # the clock of Windows moves in steps: let it pass
+            time.sleep(0.001)
         turns.begin("frames", render=True)
         (ticket,) = [whisper_lock.parse_ticket(p) for p in queue.glob("*.ticket")]
         assert ticket.seniority_ns == first and ticket.enqueued_ns > first

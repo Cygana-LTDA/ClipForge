@@ -46,11 +46,11 @@ else:
         import prio_whisper_lock as w
         turn = w.fifo_turn(queue, tag, poll=0.05, label="t", priority=prio)
 with turn:
-    open(log, "a").write(f"{tag} start {time.time()}\n")
+    open(log, "a").write(f"{tag} start {time.perf_counter()}\n")
     while gate is not None and not gate.exists():
         time.sleep(0.02)
     time.sleep(float(secs))
-    open(log, "a").write(f"{tag} end {time.time()}\n")
+    open(log, "a").write(f"{tag} end {time.perf_counter()}\n")
 """
 
 CPU = {"cpu_slots": 1, "gpu": False, "ram_mib": 500.0, "vram_mib": 0.0, "cpu_percent": 20.0, "whole": False,
@@ -175,7 +175,7 @@ def test_a_killed_holder_frees_its_slots_at_the_next_poll(dirs):
     _render_tickets(dirs, 2)
     time.sleep(0.5)
     assert not _started(dirs, "W")
-    killed = time.time()
+    killed = time.perf_counter()
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(holder.pid)], capture_output=True)
     else:
