@@ -44,6 +44,9 @@ Código: `frontend/src/animation/`. Rota registrada em
   número ao reproduzir; templates e elementos nunca veem tempo. Animações
   CSS/WAAPI dentro do palco são pausadas e posicionadas pelo adaptador do
   próprio runtime.
+- **Fluidez não se mede no painel do navegador do app.** Ali a mesma animação
+  mostra de 1 a 18 quadros por segundo, e no Chrome sem janela roda de 56 a 60.
+  Meça no Chrome sem janela antes de dizer que algo trava; o MP4 não depende disso.
 - **Mesmo ambiente do renderer.** O palco é desenhado em 1080 × 1920 e só
   escalado na tela. O hospedeiro do palco descarta os estilos do app (fonte,
   cor, `box-sizing`, regras de `h1`), como a página do renderer, que não tem

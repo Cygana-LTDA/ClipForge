@@ -53,8 +53,8 @@ Sem nenhum, o MP4 sai mudo.
    validação recusa as outras (`audio.music.track_unavailable`).
 2. Prefira faixa com `durationSeconds` maior que o documento mais
    `startSeconds`. Para 24 s de animação, uma faixa de 30 s ou mais.
-3. Combine energia e andamento com o tema (BPM e virada estão no catálogo).
-   Dados densos e Sonify pedem fundo calmo; gancho rápido aceita mais energia.
+3. Energia e andamento vêm do estilo aprovado (BPM e virada estão no catálogo).
+   Com Sonify, confira se a faixa não encobre os sons dos dados.
 4. Faixa nova entra pelo fluxo do catálogo (`music.py scan` da Skill de anúncio
    vertical), nunca copiando áudio de terceiros para a pasta.
 

@@ -134,9 +134,9 @@ Convenções de props, as mesmas dos templates existentes:
 
 Cena de template narrada usa `timing: { wordStart, wordEnd }` (índices da
 transcrição, a autoridade temporal; veja [`document-contract.md`](document-contract.md));
-sem narração, `durationFrames`. Gancho nos 3 primeiros segundos: texto ou
-elemento principal **visível no quadro 0** (o lint `lint.hook.empty_first_frame`
-avisa); as entradas animam o que já está legível.
+sem narração, `durationFrames`. O lint avisa quando o quadro 0
+sai vazio (`lint.hook.empty_first_frame`): permita começar com o elemento principal
+já visível, e deixe a entrada vazia como escolha de quem compõe.
 
 ## 4. Componente: regras que não mudam
 
@@ -307,7 +307,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
 
 - [ ] A história pediu este template, e há uma referência visual ou um uso real
       em vez de um enfeite genérico.
-- [ ] Gancho legível nos **3 primeiros segundos**, texto no quadro 0.
+- [ ] Dá para começar com o conteúdo já legível no quadro 0.
 - [ ] Legível no tamanho de celular (texto ≥ 24 px, crítico e legenda ≥ 32 px;
       título bem maior), com
       contraste real no fundo real (B-roll incluído).
@@ -317,8 +317,8 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
       (`text.reading_speed` avisa acima de 10).
 - [ ] Número e afirmação com **dado real e fonte** (`data[]` com `source`);
       sem estatística inventada, sem logos ou marcas de terceiros sem direito.
-- [ ] Movimento com propósito: entrada curta (6–12 quadros), nada pulsando sem
-      motivo, sem trecho parado acima de 3 s, sem flash.
+- [ ] Movimento com propósito e sem flash; entrada e ritmo por prop, para o estilo
+      do canal escolher (6–12 quadros é a entrada curta de hoje).
 - [ ] Cores e fontes só da marca; sem emoji como ícone (use SVG próprio).
 - [ ] Sem texto genérico de exemplo no que for entregue; o exemplo do
       repositório é placeholder declarado.

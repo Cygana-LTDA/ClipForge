@@ -1,9 +1,11 @@
 # ClipForge Agent Guidance
 
-ClipForge is a local-first application: it imports authorized media, transcribes it,
+ClipForge is the production tool, local-first: it imports authorized media, transcribes it,
 exchanges versioned editorial packages, reviews candidates and renders vertical videos.
-This file holds only what applies to every task. Module detail lives in the Skills and in
-the sections of `docs/index.html#conteudo`.
+The creative hub is the neighbour repository Content Creation: requests arrive in its folder
+«Relatórios do ClipForge», and creative decisions and channel rules stay there. The two
+repositories stay separate. This file holds only what applies to every task; module detail
+lives in the Skills and in the sections of `docs/index.html#conteudo`.
 
 ## Repository map
 
@@ -17,6 +19,7 @@ the sections of `docs/index.html#conteudo`.
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `worker`: Python transcription and narration worker.
 - `skills`: versioned workflows and their scripts; `skills/README.md` is the authoring standard.
+- `canais`: the style step every creative Skill runs first, and the channel files (`canais/README.md`).
 - `radar`: Content Radar instructions and package model.
 - `scheduler`: the machine's job queue, shared by all. `scripts`: setup, startup, `run_tests.py`, `check_skills.py`.
 - `docs/index.html#<anchor>`: architecture, contracts and API; `docs/pendencias.md`: open items
@@ -25,10 +28,9 @@ the sections of `docs/index.html#conteudo`.
 
 ## Reading the architecture reference by anchor
 
-`docs/index.html#<anchor>` has ~86k tokens in total: never read it whole. Find the section
-with `Grep -n 'id="<anchor>"'` on that file and read from that line to the next `id=`.
-Read the matching section before changing architecture, a contract, persistence or a
-production workflow.
+`docs/index.html#<anchor>` has ~86k tokens in total: never read it whole. Find the section with
+`Grep -n 'id="<anchor>"'` and read from that line to the next `id=`. Read the matching section
+before changing architecture, a contract, persistence or a production workflow.
 
 | Anchor | Covers |
 |---|---|
@@ -122,14 +124,13 @@ compatibility path and that section.
 
 ## Code comments
 
-The architecture will keep changing, so comment the why: invariants, non-obvious rules,
-compatibility paths, concurrency and cancellation, atomicity and idempotency, filesystem
-and database safety, contract validation, FFmpeg/yt-dlp/Whisper workarounds, deliberate
-deviations and temporary paths (with their removal condition). Do not restate the code.
-When editing commented code, fix stale comments and keep the safety and compatibility ones;
-cite the contract or `docs/index.html#…` section when it helps. Use documentation comments
-on public contracts, important services and complex domain types. A TODO states its
-reason and removal condition.
+Comment the why: invariants, non-obvious rules, compatibility paths, concurrency and
+cancellation, atomicity and idempotency, filesystem and database safety, contract validation,
+FFmpeg/yt-dlp/Whisper workarounds, deliberate deviations and temporary paths (with their removal
+condition). Do not restate the code. When editing commented code, fix stale comments and keep the
+safety and compatibility ones; cite the contract or `docs/index.html#…` section when it helps. Use
+documentation comments on public contracts, important services and complex domain types. A TODO
+states its reason and removal condition.
 
 ## Skill routing
 
@@ -185,16 +186,13 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 ## Documentation
 
 Update the matching `docs/index.html#…` section when architecture, boundaries, endpoints,
-contracts or data and configuration models change. Installation goes in `README.md`,
-workflows in the Skills, open items in `docs/pendencias.md`. Keep implementation status
-out of the architecture reference, and create no phase, status or roadmap documents
-unless asked.
+contracts or data and configuration models change. Installation goes in `README.md`, workflows in
+the Skills, open items in `docs/pendencias.md`. Keep implementation status out of the architecture
+reference, and create no phase, status or roadmap documents unless asked.
 
 ## Definition of done
 
-1. Review the final diff.
-2. Confirm that no unrelated user files are included.
-3. Run the appropriate validation.
-4. Update documentation and comments where needed.
-5. Report the tests run and any validation not performed.
-6. Commit only when explicitly requested.
+1. Review the final diff and confirm that no unrelated user files are included.
+2. Run the appropriate validation; update documentation and comments where needed.
+3. Report the tests run and any validation not performed.
+4. Commit only when explicitly requested.

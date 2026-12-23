@@ -1,5 +1,7 @@
 # Changelog
 
+- **0.39.5 (2026-12-23, o estilo fica com o canal).** Regra de cor da Lotus só no guia do kit dela; energia da trilha, abertura e entrada de template novo são escolhas. `studio.md` diz onde medir fluidez. O motor não muda.
+
 - **0.39.4 (2026-12-22, personagem principal na mesa da Lotus Squad).** Exemplo de `scene.meeting-table` com o principal da Lotus Squad, que aponta a pasta do caso e acompanha os itens. Exemplo: `animation/examples/meeting-table-team-demo.json`.
 
 - **0.39.3 (2026-12-22, personagem principal no balcão do IRISAC).** Exemplo de `scene.reception-counter` com o principal do IRISAC de pé atrás do balcão: ele ouve cada conversa e toca a campainha. Exemplo: `animation/examples/reception-counter-team-demo.json`.

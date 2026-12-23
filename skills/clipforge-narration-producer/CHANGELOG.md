@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.10.0 (2026-12-23).** Voz, estilo e velocidade vêm da ficha do canal ou da escolha do usuário; a voz padrão do idioma é só o que a API usa sem escolha. `actor.skillVersion=1.10.0`.
+
 - **1.9.1 (2026-12-21, cópia antiga de referência regravada).** A regravação leva junto as cópias preparadas para `anteriores/`, e o `evaluate` recusa cópia substituída ou fora do manifesto da base. `actor.skillVersion=1.9.1`.
 
 - **1.9.0 (2026-12-21, audição curta e trava da revisão).** `references/voice-base.md`: `voicebase blind pairs` (até 8 pares A/B numa página) e `evaluate` recusa gravação sem texto revisado em qualquer `--base`. `actor.skillVersion=1.9.0`.

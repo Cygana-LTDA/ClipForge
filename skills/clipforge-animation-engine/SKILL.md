@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.39.4"
+  version: "0.39.5"
 ---
 
 # Motor de animação do ClipForge
@@ -138,10 +138,11 @@ A especificação normativa e as decisões de desenho ficam em
   `shiva-labs` e `irisac`, cada uma com guia (`GET $api/brands/<marca>/guide`). O
   `lotus` reaproveita as cores e fontes do Pixel e tem guia próprio
   (`animation/src/brand/lotus.guide.ts`, `GET $api/brands/lotus/guide`): fonte
-  Exo 2, vermelho sobre preto só em título grande, pílula de problema `gray600`,
-  pílula de solução `accent`, nunca pílula laranja/âmbar com texto escuro e
-  sobretítulo pequeno em `fg` (não em rosa) sobre o brilho vermelho. Peça
+  Exo 2 e as regras de cor da marca. O guia vale só para a marca dele: não leve
+  regra de um kit para outro. Canal sem kit precisa de um antes. Peça
   `brand` ao pedir o pacote com mais de uma marca.
+- O motor não tem estilo próprio: os templates e exemplos mostram o que existe, e
+  a escolha vem do canal ([`canais/README.md`](../../canais/README.md)).
 - O scaffold de template (`npm run new`) lê as margens conservadoras do lint
   (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.
 - Use sempre a versão mais nova de um template no manifesto (as antigas ficam
