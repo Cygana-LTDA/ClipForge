@@ -27,9 +27,9 @@ HD de backup, notebook, teclado e papéis. O HD pousa, o cabo encaixa, os arquiv
   cabo até o HD e depois mostra a tela, dos arquivos até abrir. O teclado e o mouse saem, o bloco de notas desce para dar
   lugar à legenda e a câmera gira menos. Exemplo: `animation/examples/support-desk-person-demo.json`. A v2 tem o bloco mais
   alto e serve só a peças antigas.
-- **Use a v4 em peça nova.** A etiqueta ocupa o tampo do HD de lado a lado: «BACKUP» sai com uns 45 px no post, contra 31
+- **Use a v4 em peça nova.** A etiqueta ocupa o tampo do HD de lado a lado: «BACKUP» sai com 47 px no post, contra 31
   na v3. Em `area: ad` a câmera fica mais longe, e o HD, o notebook e o rosto de qualquer cliente cabem na área livre de
-  anúncio; a etiqueta fica perto de 32 px. Exemplo: `animation/examples/support-desk-ad-demo.json`.
+  anúncio; a etiqueta fica no limite dos 32 px do lint: use um nome curto. Exemplo: `animation/examples/support-desk-ad-demo.json`.
 
 ## `scene.repair-bench` (Shiva Labs)
 
