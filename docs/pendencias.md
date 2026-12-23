@@ -173,22 +173,15 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
     onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
     personagem. Com os nomes, falta a busca de marca registrada. (MOT S67 e S3)
-75. **Personagem principal da Lotus no motor.** O commit 48dc433 trocou o jaleco claro e os óculos pela polo escura, sem versão
-    nova. Vale o novo? Se sim, regravar os quadros dourados; se não, o antigo volta e o novo entra em versão própria. Até a
-    resposta, `animation-golden` falha em `team` e `meeting-table-team`.
+75. **Personagens que não são pixel art.** Decidido em 23/12: «Tem que ser o estilo pixel art se for da lotus», e o de roupa branca
+    «tem que ser apagado pois ficou ruim». Falta dizer o alcance: só os bonecos desenhados das marcas, ou também os mascotes, o rabisco
+    e o olho da Cygana. Até lá nada novo é feito neles, e `animation-golden` falha em `team` e `meeting-table-team`.
 76. **Cenas da Lotus e da Cygana em formato de anúncio.** Quadros prontos em `artifacts/melhorias-ondas/motor-2/`, no arquivo
     `s43-anuncio-lotus-cygana-proposta.jpg`. Pode ser assim? (MOT S43)
-82. **Andar do personagem.** Ver `s46-andar-celular.mp4`, na mesma pasta: o passo está bom? Vale nas cinco salas. (MOT S46)
 84. **Desenhos novos em pixel art.** Treze poses e recursos em `artifacts/melhorias-ondas/pixel-2/desenhos-novos.mp4`. Algum não
     serve? São opções: nenhum vídeo antigo os usa. (MOT S57)
-87. **Um quadro de conferência repetido.** Na bancada da Lotus, o quadro 240 mostra o mesmo gesto e a mesma legenda do 254. Tirar
-    poupa poucos segundos e perde uma conferência daquele instante. Tira ou fica? Até a resposta, fica. (MOT S52)
-88. **Poses parecidas do personagem da Lotus.** Neutro, concentrado e ouvindo têm quase a mesma silhueta; só o rosto muda. Folha em
-    `artifacts/melhorias-ondas/motor-2/s27-poses-lotus.jpg`. Manter, ou dar um gesto próprio a cada um?
 89. **Cor das legendas e dos títulos dos clipes.** O amarelo pedido (`#FFD400`) sai um pouco alaranjado (255, 202, 0). Na legenda por
     palavra, que é nova, a cor já sai certa. Corrigir também as outras? Um clipe antigo exportado de novo mudaria um pouco de cor.
-83. **Voz padrão do programa em português.** Hoje é a clonada do usuário, quando ninguém escolhe. Passar para nenhuma, com a pessoa
-    escolhendo sempre? Indicação: sim. (VOZ S13)
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
     `artifacts/melhorias-2026-12/marcas/ambientes/`), com o personagem dentro. São imagens paradas. A Cygana não tem sala
     nem personagem principal em pixel art: fazer também? As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
@@ -237,8 +230,6 @@ O que falta: `docs/melhorias-organizacao.md`.
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
 68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
     repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
-86. **Uso dos logotipos.** Os seis logotipos (AtomX, Cygana, IRISAC, Lotus Squad, Pixel e Shiva Labs) não dizem em que condições podem
-    ser usados, e a conferência da biblioteca acusa os seis. Falta uma frase sua por marca: só em vídeo da própria marca, por exemplo? (ORG S9)
 
 ## Melhorias pedidas pelos agentes
 
