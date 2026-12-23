@@ -45,7 +45,7 @@ Use a [referência da API de composição](references/motion-api.md) para montar
 
 ## Montar por script
 
-O módulo `scripts/motion_base.py` cuida da API, das camadas, dos componentes, da tabela de tempos, do render e da pasta de entrega; `scripts/verificar.py` confere o resultado. Os valores padrão são os da Lotus. Outro canal passa os dele, com [`Canal` e `Tema`](references/scripts.md#outro-canal): pasta, cores, fonte, rótulo, entrada, fundo, ilustração e trilha.
+O módulo `scripts/motion_base.py` cuida da API, das camadas, dos componentes, da tabela de tempos, do render e da pasta de entrega; `scripts/verificar.py` confere o resultado. O perfil da Lotus está em `TEMA_ECOSSISTEMA`. Outro canal passa os dele, sem herdar cor nem fonte, com [`Canal` e `Tema`](references/scripts.md#outro-canal): pasta, cores, fonte, rótulo, entrada, fundo, ilustração e trilha.
 
 ## Pedido da Lotus ou de um braço dela
 

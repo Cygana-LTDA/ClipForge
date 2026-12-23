@@ -79,6 +79,32 @@ def test_assinatura_respeita_o_minimo_do_logotipo():
     assert card["keys"][0]["y"] + card["height"] <= 1248
 
 
+def _primitivas():
+    return "".join([il.t(0, 0, 9, "x"), il.anotacao(90, 9, "x", 90), il.patch_panel()[0], il.etiqueta_q(1, 1, 1),
+                    il.check(1, 1, True), il.cronometro(200, 200), il.lupa(90, 90)])
+
+
+def test_ilustracao_de_outro_canal_nao_sai_com_as_cores_da_lotus(monkeypatch, tmp_path):
+    for nome in ("PALETA", "PRETO", "G1", "G2", "G3", "G4", "VERM", "ROSA", "BRANCO"):
+        monkeypatch.setattr(il, nome, getattr(il, nome))                         # devolve a paleta no fim do teste
+    monkeypatch.setattr(il, "html_para_png", lambda html, png, w, h, **k: png)
+    lotus = _primitivas()
+    assert all(c in lotus for c in ("#EB7B88", "#BE1622", "rgba(190,22,34,.35)", "rgba(10,10,10,.85)"))
+    ilus, fonte = {"01": lambda: (_primitivas(), 660, 380)}, ("Arial", tmp_path / "arial.ttf")
+    with pytest.raises(ValueError, match="kit da marca ou a fonte"):
+        il.gerar(ilus, tmp_path)
+    with pytest.raises(ValueError, match="definir_paleta"):
+        il.gerar(ilus, tmp_path, fonte=fonte)
+    cores = dict(zip(il.PAPEIS, ("#F4E9D8", "#E0D2B8", "#C9B896", "#5B6472", "#1B2A41", "#1B6CA8", "#F2A541", "#1B2A41")))
+    with pytest.raises(ValueError, match="sem acao e com nome desconhecido: vermelho"):
+        il.definir_paleta(**{("vermelho" if k == "acao" else k): v for k, v in cores.items()})
+    il.definir_paleta(**cores)
+    il.gerar(ilus, tmp_path, fonte=fonte)
+    pagina = (tmp_path / "01.html").read_text(encoding="utf-8")
+    assert "rgba(27,42,65,.03)" in pagina and "#F2A541" in pagina
+    assert not any(c in pagina for c in (*il.PALETA_LOTUS, "rgba(190,22,34", "rgba(10,10,10", "rgba(255,255,255"))
+
+
 # ---------------------------------------------------------------- modelo
 @pytest.mark.parametrize("fmt", sorted(mc.FMT))
 def test_modelo_tem_ilustracao_em_todo_card(fmt):

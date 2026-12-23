@@ -11,7 +11,7 @@ Com `curvas` (IRISAC), curvas finas que se cruzam, em branco a 7 %, entram no lu
 manual do IRISAC (branco de 6 a 8 %). Sem a opção, o fundo sai igual ao de antes, byte a byte.
 
     python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"
-           [--centro 1080,1920] [--raio 900] [--alfa 80] [--base "#0A0A0A"] [--curvas]
+           [--centro 1080,1920] [--raio 900] [--alfa 80] [--base "#0A0A0A"] [--grade 72] [--curvas]
 """
 from __future__ import annotations
 
@@ -52,11 +52,13 @@ def _curvas(largura: int, altura: int) -> np.ndarray:
     return c
 
 
-def desenhar(largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", centro: tuple[float, float] | None = None,
+def desenhar(largura: int = 1080, altura: int = 1350, cor: str | None = None, centro: tuple[float, float] | None = None,
              raio: float = 900, alfa: int = 80, base: str = "#0A0A0A", grade: int = GRADE,
              alfa_grade: int = ALFA_GRADE, curvas: bool = False) -> np.ndarray:
     """Matriz (altura, largura, 3) uint8 do fundo. Centro do brilho padrão: canto inferior direito.
-    `curvas` troca a grade pelas curvas do IRISAC."""
+    `curvas` troca a grade pelas curvas do IRISAC. `cor` só pode faltar sem brilho (`alfa=0`)."""
+    if not cor and alfa:
+        raise ValueError("diga a cor do brilho (--cor), ou --alfa 0 para um fundo sem brilho")
     if largura < 1 or altura < 1 or raio <= 0 or not 0 <= alfa <= 255:
         raise ValueError("largura, altura e raio positivos; alfa de 0 a 255")
     gx, gy = centro if centro is not None else (largura, altura)
@@ -64,7 +66,7 @@ def desenhar(largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", cent
     r = np.hypot(xs + 0.5 - gx, ys + 0.5 - gy)
     pos = np.clip(1 - r / raio, 0, 1)
     a = np.interp(pos, POSICOES, FATORES) * (alfa / 255)
-    img = _rgb(base)[None, None, :] * (1 - a[..., None]) + _rgb(cor)[None, None, :] * a[..., None]
+    img = _rgb(base)[None, None, :] * (1 - a[..., None]) + _rgb(cor or base)[None, None, :] * a[..., None]
     if curvas:
         a = _curvas(largura, altura)[..., None] * (ALFA_CURVAS / 255)
         img = img * (1 - a) + 255 * a
@@ -77,7 +79,7 @@ def desenhar(largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", cent
     return np.round(img).astype(np.uint8)
 
 
-def gerar(saida: Path, largura: int = 1080, altura: int = 1350, cor: str = "#BE1622", **kw) -> Path:
+def gerar(saida: Path, largura: int = 1080, altura: int = 1350, cor: str | None = None, **kw) -> Path:
     """Grava o PNG do fundo e devolve o caminho."""
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
@@ -89,17 +91,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--saida", required=True, help="PNG de saída")
     ap.add_argument("--largura", type=int, default=1080)
     ap.add_argument("--altura", type=int, default=1350)
-    ap.add_argument("--cor", default="#BE1622", help="cor do brilho (#RRGGBB; IRISAC: #DA4A61)")
+    ap.add_argument("--cor", help="cor do brilho (#RRGGBB); obrigatória, a não ser com --alfa 0")
     ap.add_argument("--centro", help="x,y do centro do brilho (padrão: canto inferior direito)")
     ap.add_argument("--raio", type=float, default=900)
     ap.add_argument("--alfa", type=int, default=80, help="alfa do centro do brilho, 0 a 255")
-    ap.add_argument("--base", default="#0A0A0A")
+    ap.add_argument("--base", default="#0A0A0A", help="cor lisa do fundo")
+    ap.add_argument("--grade", type=int, default=GRADE, help="passo da grade em px; 0 tira a grade")
     ap.add_argument("--curvas", action="store_true", help="curvas finas no lugar da grade (IRISAC)")
     a = ap.parse_args(argv)
     centro = tuple(float(v) for v in a.centro.split(",")) if a.centro else None
     try:
         p = gerar(Path(a.saida), a.largura, a.altura, a.cor, centro=centro, raio=a.raio, alfa=a.alfa, base=a.base,
-                   curvas=a.curvas)
+                   curvas=a.curvas, grade=a.grade)
     except ValueError as e:
         print(f"erro: {e}", file=sys.stderr)
         return 2

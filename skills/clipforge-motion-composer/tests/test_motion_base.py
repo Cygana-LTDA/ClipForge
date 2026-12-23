@@ -168,8 +168,40 @@ def test_pasta_entrega_raiz_pela_variavel_ou_pelo_repositorio(tmp_path, monkeypa
     assert mb.pasta_entrega("Pixel", "X", clips=outra, criar=False).parents[2] == outra.resolve()
 
 
+CORES_DA_AREIA = dict(fonte="Arial", fundo="#F4E9D8", texto="#1B2A41", destaque="#F2A541", acao="#1B6CA8", tinta="#1B2A41",
+                      branco="#1B2A41", cinza="#5B6472", grafite="#1B2A41", brilho="#F4E9D8")
+
+
+def test_tema_de_outro_canal_nao_herda_cor_fonte_nem_enfeite():
+    with pytest.raises(ValueError, match="Tema sem fundo, acao: "):
+        mb.Tema(**CORES_DA_AREIA | {"fundo": "", "acao": ""})
+    with pytest.raises(ValueError, match="fonte, fundo, texto, destaque, acao, tinta, branco, cinza, grafite, brilho"):
+        mb.Tema()
+    t = mb.Tema(**CORES_DA_AREIA)
+    assert (t.grade, t.alfa_brilho, t.curvas, t.rotulo) == (0, 0, False, None)
+
+
+def test_canal_que_esquece_definir_tema_usa_o_dele_e_nao_o_inicial(monkeypatch, tmp_path):
+    monkeypatch.setattr(mb, "req", lambda *a, **k: pytest.fail("não devia chamar a API"))
+    canal = mb.Canal("Areia", tema=mb.Tema(**CORES_DA_AREIA))
+    kw = dict(titulo="Regras", cards=[mb.Card("Capa", "Oi", 105, "cut")], fmt={}, build=lambda n, a: {}, argv=["create"], script=False)
+    assert mb.executar(braco=canal, **kw) == 0 and mb.TEMA == canal.tema
+    escolhido = mb.definir_tema(mb.TEMA_IRISAC)                     # o que o script escolheu vale
+    assert mb.executar(braco=canal, **kw) == 0 and mb.TEMA is escolhido
+
+
+def test_perfil_da_lotus_continua_o_mesmo():
+    """Peça aprovada não muda: os valores de antes de a paleta sair de `Tema` (23/12/2026)."""
+    assert mb.TEMA_ECOSSISTEMA == mb.Tema(
+        fonte="Exo 2", peso_titulo=600, peso_texto=400, fundo="#0A0A0A", texto="#DDDDDD", destaque="#EB7B88", acao="#BE1622",
+        tinta="#0A0A0A", branco="#FFFFFF", cinza="#AAAAAA", grafite="#272727", brilho="#BE1622", curvas=False, grade=72,
+        alfa_brilho=80, rotulo="Tradução:", entrada="sobe")
+    i = mb.TEMA_IRISAC
+    assert (i.fundo, i.tinta, i.branco, i.grade, i.alfa_brilho, i.rotulo) == ("#0A0A0A", "#0A0A0A", "#FFFFFF", 72, 80, "Tradução:")
+
+
 def test_canal_proprio_tem_pasta_prefixo_e_tema(_clips_isolado, tmp_path):
-    canal = mb.Canal("Vôlei na areia", tema=mb.Tema(fonte="Arial", rotulo=None))
+    canal = mb.Canal("Vôlei na areia", tema=mb.Tema(**CORES_DA_AREIA))
     assert mb.pasta_entrega(canal, "Regras") == (
         _clips_isolado.resolve() / "Prontos" / "Vôlei na areia" / "Vôlei na areia - Regras (carrossel motion)")
     assert mb.nome_pasta(mb.Canal("Areia", "Vôlei"), "Regras") == "Vôlei - Regras (carrossel motion)"
@@ -316,7 +348,10 @@ def test_tema_irisac():
 def test_fundo_do_irisac_troca_a_grade_por_curvas(tmp_path):
     import hashlib
     import fundo_marca as fm
-    padrao = fm.desenhar(1080, 1350)
+    padrao = fm.desenhar(1080, 1350, "#BE1622")
+    with pytest.raises(ValueError, match="cor do brilho"):
+        fm.desenhar(8, 8)                                                       # sem cor, erro: nunca a de uma marca
+    assert (fm.desenhar(8, 8, alfa=0, base="#F4E9D8", grade=0) == (0xF4, 0xE9, 0xD8)).all()
     assert hashlib.sha256(padrao.tobytes()).hexdigest()[:16] == "a8536ecb74097b80"      # peça aprovada não muda de pixel
     curvas = fm.desenhar(1080, 1350, "#0A0A0A", curvas=True)                    # sem brilho: só as linhas
     luz = curvas[..., 0].astype(int) - 0x0A

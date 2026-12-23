@@ -15,8 +15,8 @@ Regras que valem para todos os carrosséis:
 - Contagem de caracteres (regra de 10/12/2026): sem aspas («» “” "" ‘’), sem sobretítulo e sem
   rótulo («Tradução:», «QUINTO LUGAR»...). Quebras de linha contam como um espaço.
 - Estilo é escolha: outro canal passa um `Canal` no lugar do nome do braço (ou `destino=`, uma pasta
-  dele) e um `Tema` próprio, com rótulo, entrada, brilho e grade. Os valores padrão são os da Lotus e
-  não mudam: o script de um carrossel que já existe continua dando o mesmo documento.
+  dele) e um `Tema` próprio, com fonte e cores, que são obrigatórias, e rótulo, entrada, brilho e grade. O perfil
+  da Lotus está em `TEMA_ECOSSISTEMA` e não muda: o script de um carrossel que já existe dá o mesmo documento.
 - Pasta de entrega: `<Clips>\\Prontos\\<pasta do braço>\\<Prefixo> - <Título> (carrossel motion)`,
   nunca em `Clips\\Testes`. No topo só o MP4 9:16 e `capa.jpg`; `feed-4x5\\` com os cards;
   `trabalho\\` com documentos, planos, pranchas, estado e `conferencia\\`; `scripts\\` com o script
@@ -251,37 +251,49 @@ def misturar(frente: str, fundo: str, alfa: float) -> str:
 
 @dataclass(frozen=True)
 class Tema:
-    """Paleta comum do ecossistema (manual 2027 da Shiva Labs) e tipografia dos kits."""
-    fonte: str = "Exo 2"
+    """Aparência de um carrossel. As cores e a fonte não têm valor de fábrica: um neutro só serviria num tipo de fundo
+    (texto claro some em fundo claro), e a falta passaria calada. O que é enfeite vem desligado. Para partir de um
+    tema pronto e mudar pouco, use `definir_tema(TEMA_..., destaque="#...")`."""
+    fonte: str = ""
     peso_titulo: int = 600
     peso_texto: int = 400
-    fundo: str = "#0A0A0A"
-    texto: str = "#DDDDDD"
-    destaque: str = "#EB7B88"      # rosa: sobretítulo e pílula comum
-    acao: str = "#BE1622"          # vermelho: pílula de ação (texto branco)
-    tinta: str = "#0A0A0A"         # texto sobre a pílula clara
-    branco: str = "#FFFFFF"
-    cinza: str = "#AAAAAA"
-    grafite: str = "#272727"
-    brilho: str = "#BE1622"        # cor do brilho do fundo
-    curvas: bool = False           # curvas no lugar da grade do fundo (manual do IRISAC)
-    grade: int = 72                # passo da grade do fundo, em px; 0 tira a grade
-    alfa_brilho: int = 80          # força do brilho do fundo, de 0 (sem brilho) a 255
-    rotulo: str | None = "Tradução:"   # rótulo do `translation_card`; None tira
+    fundo: str = ""
+    texto: str = ""
+    destaque: str = ""             # sobretítulo e pílula comum
+    acao: str = ""                 # pílula de ação
+    tinta: str = ""                # texto sobre a pílula comum
+    branco: str = ""               # a 3 % e 10 %, forma o cartão translúcido
+    cinza: str = ""                # rótulo e rodapé
+    grafite: str = ""
+    brilho: str = ""               # cor do brilho do fundo
+    curvas: bool = False           # curvas no lugar da grade do fundo
+    grade: int = 0                 # passo da grade do fundo, em px; 0 não desenha
+    alfa_brilho: int = 0           # força do brilho do fundo, de 0 (sem brilho) a 255
+    rotulo: str | None = None      # rótulo do `translation_card`; None não desenha
     # entrada dos elementos secundários: nome de ENTRADAS ou uma função (x, y) -> quadros-chave
     entrada: "str | Callable[[float, float], list[dict]]" = "sobe"
+
+    def __post_init__(self):
+        faltam = [c for c in ("fonte", "fundo", "texto", "destaque", "acao", "tinta", "branco", "cinza", "grafite",
+                              "brilho") if not getattr(self, c)]
+        if faltam:
+            raise ValueError(f"Tema sem {', '.join(faltam)}: diga a fonte e as cores do canal")
 
     @property
     def fonte_titulo(self) -> dict:
         return {"fontFamily": self.fonte, "fontWeight": self.peso_titulo}
 
 
-TEMA_ECOSSISTEMA = Tema()
-TEMA_IRISAC = Tema(fonte="Urbanist", peso_titulo=700, peso_texto=600, destaque="#F07A8D", acao="#DA4A61",
-                   brilho="#DA4A61", texto="#D6D6DA", cinza="#A3A3A8", grafite="#131314",
-                   curvas=True)
+# Paleta comum da Lotus e dos braços (manual 2027 da Shiva Labs) e tipografia dos kits. Escrita por inteiro só aqui.
+TEMA_ECOSSISTEMA = Tema(fonte="Exo 2", peso_titulo=600, peso_texto=400, fundo="#0A0A0A", texto="#DDDDDD",
+                        destaque="#EB7B88", acao="#BE1622", tinta="#0A0A0A", branco="#FFFFFF", cinza="#AAAAAA",
+                        grafite="#272727", brilho="#BE1622", curvas=False, grade=72, alfa_brilho=80,
+                        rotulo="Tradução:", entrada="sobe")
 # Só cores do manual do IRISAC, nunca o vermelho nem os cinzas da Lotus: Cinza 200 no texto,
 # Cinza 400 no rodapé e Grafite IRISAC (manual 2027, Neutros e apoio; correção de 21/12/2026).
+TEMA_IRISAC = replace(TEMA_ECOSSISTEMA, fonte="Urbanist", peso_titulo=700, peso_texto=600, destaque="#F07A8D",
+                      acao="#DA4A61", brilho="#DA4A61", texto="#D6D6DA", cinza="#A3A3A8", grafite="#131314",
+                      curvas=True)
 TEMAS = {"Shiva": TEMA_ECOSSISTEMA, "Irisac": TEMA_IRISAC, "Pixel": TEMA_ECOSSISTEMA,
          "Cygana": TEMA_ECOSSISTEMA, "AtomX": TEMA_ECOSSISTEMA}
 TEMA = TEMA_ECOSSISTEMA
@@ -1069,6 +1081,10 @@ def executar(*, braco: "str | Canal", titulo: str, cards: list, fmt: dict, build
         return 2
     if cmd == "tempos":
         return 0 if leitura(cards, minimos, ignorar) else 1
+    # Só vale se o script não escolheu um tema: `definir_tema` troca TEMA por uma cópia. Sem isto, o canal que o esquece
+    # sairia com o tema inicial do módulo, que é o da Lotus.
+    if isinstance(braco, Canal) and TEMA is TEMA_ECOSSISTEMA:
+        definir_tema(tema_do_braco(braco))
     pastas = Pastas(Path(destino).resolve() if destino else pasta_entrega(braco, titulo, clips)).criar()
     print("pasta de entrega:", pastas.raiz)
     if script is None and getattr(sys.modules.get("__main__"), "__file__", None):

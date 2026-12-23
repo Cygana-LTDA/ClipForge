@@ -16,39 +16,39 @@ Rode tudo com o Python do `.venv` do ClipForge, que tem o numpy, com `ffmpeg` e 
 
 ## Outro canal
 
-Sem nada passado, o módulo usa os valores da Lotus, para o script de um carrossel antigo dar o mesmo documento. Outro canal passa os dele:
+O perfil da Lotus está escrito em `TEMA_ECOSSISTEMA` e `TEMA_IRISAC`. Um `Tema(...)` não herda nada dele: a fonte e as nove cores são obrigatórias, e a falta de uma dá erro com o nome dela. Grade, brilho e rótulo começam desligados.
 
 ```python
 CANAL = mb.Canal("Vôlei na areia", tema=mb.Tema(
     fonte="Arial", fundo="#F4E9D8", texto="#1B2A41", destaque="#F2A541", acao="#1B6CA8", brilho="#F4E9D8",
-    cinza="#5B6472", branco="#1B2A41", grade=0, alfa_brilho=0, rotulo="Regra:", entrada="aparece"))
+    tinta="#1B2A41", cinza="#5B6472", branco="#1B2A41", grafite="#1B2A41", rotulo="Regra:", entrada="aparece"))
 mb.definir_tema(mb.tema_do_braco(CANAL))
 mb.executar(braco=CANAL, titulo="Cinco regras", ...)
 ```
 
-Em fundo claro, troque também `cinza` (rótulo e rodapé) e `branco` (a cor que, a 3 % e 10 %, forma o cartão) por tons escuros; senão os dois somem. Confira num quadro.
+Em fundo claro, use tons escuros também em `cinza` (rótulo e rodapé) e em `branco` (a cor que, a 3 % e 10 %, forma o cartão); senão os dois somem. `tinta` é o texto sobre a pílula comum. Confira num quadro.
 
-| O que | Padrão (Lotus) | Como trocar |
+| O que | No perfil da Lotus | Em outro canal |
 | --- | --- | --- |
 | Pasta de entrega | Os cinco braços em `Clips\Prontos` | `Canal(pasta, prefixo)` cria a dele em `Clips\Prontos`; `executar(destino=…)` usa uma pasta qualquer |
-| Cores e fonte | Tema do ecossistema | `Tema(...)`. A fonte precisa ser uma das três do motor |
-| Rótulo do cartão | «Tradução:» | `Tema(rotulo="…")`, `None` tira. Passe o mesmo texto em `ignorar` |
+| Cores e fonte | Tema do ecossistema | `Tema(...)`, sem valor de fábrica. A fonte precisa ser uma das três do motor |
+| Rótulo do cartão | «Tradução:» | `Tema(rotulo="…")`; sem ele, não há rótulo. Passe o mesmo texto em `ignorar` |
 | Entrada dos secundários | `"sobe"` | `"aparece"`, `"parada"` ou uma função `(x, y) -> quadros-chave`. O quadro é o `start` do componente |
 | Transição entre cards | A de cada `Card` | `cut`, `slide` ou `fade`, com `quadros_transicao` em `cena()` |
-| Fundo | Preto, grade e brilho | `grade=0` e `alfa_brilho=0` deixam a cor lisa; `executar(fundos={"4x5": png})` usa a arte do canal, no tamanho do formato |
+| Fundo | Preto, grade e brilho | Cor lisa; `Tema(grade=72, alfa_brilho=80)` liga a grade e o brilho; `executar(fundos={"4x5": png})` usa a arte do canal, no tamanho do formato |
 | Trilha | Volume 1, sem fades | `documento(..., audio={"volume": 0.6, "fadeOutFrames": 20})` |
 | Clima da trilha gerada | Três climas do `musicgen.py` | [Um clima próprio](#tempos-e-trilha), ou uma faixa autorizada do usuário |
 | Cartão translúcido e sobretítulo | O desenho do manual | Escreva as camadas com `shape`, `text`, `pill` e `image` |
 
 - **Tempo mínimo do card.** Existe para dar tempo de ler, em qualquer canal, e um card mais curto para o comando. `--aceitar-curto` libera, com o motivo na entrega.
-- **Ilustração.** Qualquer PNG ou SVG do canal entra em `midias` e vira camada com `image()` ou `ilustracao_camada()`; desenho por código, foto ou arte do usuário servem. `ilustracao.py` traz as primitivas e as cores da Lotus: em outro canal, use só o formato.
+- **Ilustração.** Qualquer PNG ou SVG do canal entra em `midias` e vira camada com `image()` ou `ilustracao_camada()`; desenho por código, foto ou arte do usuário servem. Para usar as primitivas de `ilustracao.py`, chame antes `definir_paleta(fundo=, grafite=, contorno=, apoio=, texto=, acao=, destaque=, branco=)` e gere com `gerar(..., fonte=("Família", arquivo))`: sem a paleta do canal, `gerar` para com erro. Os tons escuros dos equipamentos desenhados são fixos.
 - **Exemplos.** `modelo_checklist.py` e `exemplo_carrossel.py` mostram o formato do script, não um estilo a repetir.
 
 ## Fluxo
 
 1. **Script do carrossel.** Copie `scripts/exemplo_carrossel.py` (o «Dicionário do técnico» da Shiva Labs reduzido a 5 cards) e troque `BRACO`, `TITULO`, `CARDS`, as mídias do kit, o tema e os textos de `build()`. Para conferir a tabela de tempos sem abrir a API, rode `python <carrossel>.py tempos`.
 2. **Pasta de entrega.** `executar()` chama `pasta_entrega(BRACO, TITULO)` e cria `<Clips>\Prontos\<pasta do braço>\<Prefixo> - <Título> (carrossel motion)`. O script do carrossel é copiado para `scripts\`.
-3. **Fundo.** Sem `scripts\fundo-<fmt>.png`, o `create` gera o fundo da marca com `fundo_marca.py` na cor `cor_brilho`. Para gerar à mão: `python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"`. No IRISAC, `--cor "#DA4A61" --curvas` troca a grade pelas curvas do manual (`TEMA_IRISAC` já pede). Um `fundo-<fmt>.png` que já existe nunca é refeito.
+3. **Fundo.** Sem `scripts\fundo-<fmt>.png`, o `create` gera o fundo da marca com `fundo_marca.py` na cor `cor_brilho`. Para gerar à mão: `python fundo_marca.py --saida fundo-9x16.png --largura 1080 --altura 1920 --cor "#BE1622"`. O `--cor` é obrigatório, a não ser com `--alfa 0`; `--base` e `--grade 0` trocam a cor lisa e tiram a grade. No IRISAC, `--cor "#DA4A61" --curvas` troca a grade pelas curvas do manual (`TEMA_IRISAC` já pede). Um `fundo-<fmt>.png` que já existe nunca é refeito.
 4. **Trilha.** A tabela de tempos termina com o comando da trilha, com a duração, a virada (primeiro corte seco depois da capa) e os cortes secos. O `--cuts` escolhe o BPM em que todos os cortes caem na batida, e o `--hit-at` põe um acento no corte do fecho:
 
    ```

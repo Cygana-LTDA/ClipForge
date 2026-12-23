@@ -8,7 +8,8 @@ exportado em PNG 2x pelo Chrome headless e posto na zona de conteúdo com `motio
 Regras:
 - Desenhe com ILUS_W = 660 px de largura: 380 px de altura nos itens e na virada, 240 px na capa e no fecho
   (abaixo do gancho e da CTA). O PNG sai em 1320 px.
-- Só a paleta do manual (PALETA). Cor fora dela só quando a cor é o assunto (cabos coloridos em «cores sem regra»).
+- Só a paleta do canal: a do manual da Lotus (PALETA) nos braços dela, ou a de `definir_paleta(...)` em outro canal.
+  Cor fora dela só quando a cor é o assunto (cabos coloridos em «cores sem regra»).
 - Texto dentro da ilustração na fonte do kit, curto, como rótulo ou anotação em rosa. Sem emoji: as fontes não têm.
 - Números e nomes são ilustrativos. Nunca dados, telas ou nomes de cliente.
 - Desenho vetorial feito no código, nunca imagem de IA. Foto real, quando houver, segue a regra das fotos.
@@ -35,9 +36,27 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 BRANDS = SCRIPTS_DIR.parents[1] / "clipforge-vertical-ad" / "brands"
 ILUS_W = 660
 
+KITS_LOTUS = ("atomx", "cygana", "irisac", "pixel", "shiva-labs")
 PRETO, G1, G2, G3, G4 = "#0A0A0A", "#272727", "#494949", "#AAAAAA", "#DDDDDD"
 VERM, ROSA, BRANCO = "#BE1622", "#EB7B88", "#FFFFFF"
-PALETA = (PRETO, G1, G2, G3, G4, VERM, ROSA, BRANCO)          # manual 2027 do ecossistema (Lotus e braços)
+PALETA = PALETA_LOTUS = (PRETO, G1, G2, G3, G4, VERM, ROSA, BRANCO)          # manual 2027 do ecossistema (Lotus e braços)
+PAPEIS = ("fundo", "grafite", "contorno", "apoio", "texto", "acao", "destaque", "branco")       # na ordem de PALETA
+
+
+def definir_paleta(**cores: str) -> tuple[str, ...]:
+    """Troca as cores das primitivas pelas de outro canal: uma cor `#RRGGBB` para cada nome de PAPEIS. Chame antes de
+    desenhar. Os tons escuros fixos dos equipamentos (rack, tela) não fazem parte da paleta."""
+    global PALETA, PRETO, G1, G2, G3, G4, VERM, ROSA, BRANCO
+    faltam, sobram = [p for p in PAPEIS if not cores.get(p)], [c for c in cores if c not in PAPEIS]
+    if faltam or sobram:
+        raise ValueError("paleta " + " e ".join([f"sem {', '.join(faltam)}"] * bool(faltam)
+                                                + [f"com nome desconhecido: {', '.join(sobram)}"] * bool(sobram)))
+    PALETA = PRETO, G1, G2, G3, G4, VERM, ROSA, BRANCO = tuple(cores[p] for p in PAPEIS)
+    return PALETA
+
+
+def _rgba(hexa: str, alfa: str) -> str:
+    return f"rgba({','.join(str(int(hexa[i:i + 2], 16)) for i in (1, 3, 5))},{alfa})"
 
 CHROMES = (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -63,7 +82,7 @@ def fonte_do_kit(kit: str) -> tuple[str, Path]:
 
 def card_html(svg: str, w: int, h: int, familia: str, arquivo_fonte: Path, card: bool = True) -> str:
     """Página com o SVG no card translúcido do manual, fundo transparente e a fonte do kit."""
-    estilo_card = ("background: rgba(255,255,255,.03); border: 2px solid rgba(255,255,255,.10);" if card else "")
+    estilo_card = (f"background: {_rgba(BRANCO, '.03')}; border: 2px solid {_rgba(BRANCO, '.10')};" if card else "")
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: '{familia}'; src: url('{Path(arquivo_fonte).resolve().as_uri()}'); font-weight: 100 900; }}
 html, body {{ margin: 0; background: transparent; width: {w}px; height: {h}px; overflow: hidden; }}
@@ -81,12 +100,17 @@ def html_para_png(html: Path, png: Path, w: int, h: int, escala: int = 2, chrome
     return png
 
 
-def gerar(ilus: dict[str, Callable[[], tuple[str, int, int]]], pasta: Path, kit: str = "atomx",
-          chrome: str | None = None) -> list[Path]:
-    """Gera `<nome>.html` e `<nome>.png` para cada função de `ilus` (cada uma devolve (svg, w, h))."""
+def gerar(ilus: dict[str, Callable[[], tuple[str, int, int]]], pasta: Path, kit: str | None = None,
+          chrome: str | None = None, fonte: tuple[str, Path] | None = None) -> list[Path]:
+    """Gera `<nome>.html` e `<nome>.png` para cada função de `ilus` (cada uma devolve (svg, w, h)). A fonte vem do
+    `kit` ou de `fonte` = (família, arquivo). Fora dos kits da Lotus, a paleta tem de ter sido trocada antes."""
+    if not kit and not fonte:
+        raise ValueError("diga o kit da marca ou a fonte do canal: fonte=(família, arquivo)")
+    if kit not in KITS_LOTUS and PALETA is PALETA_LOTUS:
+        raise ValueError("as cores ainda são as da Lotus: chame definir_paleta(...) com as do canal antes de desenhar")
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
-    familia, arquivo = fonte_do_kit(kit)
+    familia, arquivo = fonte or fonte_do_kit(kit)
     saida = []
     for nome, fn in ilus.items():
         svg, w, h = fn()
@@ -115,13 +139,14 @@ html, body {{ margin: 0; background: transparent; overflow: hidden; }} svg {{ di
     return html_para_png(html, pasta / "estrela-irisac.png", 40, 40, escala=4, chrome=chrome)
 
 
-def prancha(pasta: Path, destino: Path, colunas: int = 2, fundo: str = "0x0A0A0A") -> Path:
+def prancha(pasta: Path, destino: Path, colunas: int = 2, fundo: str | None = None) -> Path:
     """Junta os PNGs da pasta numa prancha (ffmpeg) para o Leon aprovar antes do render."""
     pngs = sorted(Path(pasta).glob("*.png"))
     if not pngs:
         raise FileNotFoundError(f"nenhum PNG em {pasta}")
     cel_w, cel_h, gap = 1320, 760, 20
     linhas = -(-len(pngs) // colunas)
+    fundo = fundo or PRETO.replace("#", "0x")
     W, H = colunas * (cel_w + gap) + gap, linhas * (cel_h + gap) + gap
     entradas, filtro, ultimo = [], [f"color=c={fundo}:s={W}x{H}[b0]"], "b0"
     for i, p in enumerate(pngs):
@@ -136,15 +161,15 @@ def prancha(pasta: Path, destino: Path, colunas: int = 2, fundo: str = "0x0A0A0A
 
 
 # ---------------------------------------------------------------- primitivas de desenho (SVG)
-def t(x, y, s, txt, fill=G4, peso=600, anchor="start", extra="") -> str:
+def t(x, y, s, txt, fill=None, peso=600, anchor="start", extra="") -> str:
     """Texto SVG na fonte da página (a do kit)."""
-    return (f'<text x="{x}" y="{y}" font-size="{s}" font-weight="{peso}" fill="{fill}" text-anchor="{anchor}" '
+    return (f'<text x="{x}" y="{y}" font-size="{s}" font-weight="{peso}" fill="{fill or G4}" text-anchor="{anchor}" '
             f'{extra}>{txt}</text>')
 
 
 def anotacao(cx, y, txt, largura, s=22) -> str:
     """Pílula de anotação em rosa (contorno rosa, fundo preto a 85 %), centrada em `cx`."""
-    return (f'<rect x="{cx - largura / 2:.0f}" y="{y}" width="{largura}" height="44" rx="22" fill="rgba(10,10,10,.85)" '
+    return (f'<rect x="{cx - largura / 2:.0f}" y="{y}" width="{largura}" height="44" rx="22" fill="{_rgba(PRETO, '.85')}" '
             f'stroke="{ROSA}" stroke-width="2"/>' + t(cx, y + 30, s, txt, ROSA, 600, "middle"))
 
 
@@ -210,7 +235,7 @@ def cronometro(cx, cy, r=96, fracao=0.66) -> str:
     rr = r - 16
     x2, y2 = cx + rr * math.sin(a), cy - rr * math.cos(a)
     grande = 1 if fracao > 0.5 else 0
-    s += f'<path d="M{cx},{cy} L{cx},{cy - rr} A{rr},{rr} 0 {grande},1 {x2:.0f},{y2:.0f} Z" fill="rgba(190,22,34,.35)"/>'
+    s += f'<path d="M{cx},{cy} L{cx},{cy - rr} A{rr},{rr} 0 {grande},1 {x2:.0f},{y2:.0f} Z" fill="{_rgba(VERM, '.35')}"/>'
     s += f'<line x1="{cx}" y1="{cy}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="{ROSA}" stroke-width="6" stroke-linecap="round"/>'
     return s + f'<circle cx="{cx}" cy="{cy}" r="9" fill="{ROSA}"/>'
 
@@ -252,5 +277,5 @@ def lupa(cx, cy, r=72, simbolo="?") -> str:
     """Lupa em rosa com um símbolo no centro."""
     return (f'<line x1="{cx + r * .7:.0f}" y1="{cy + r * .67:.0f}" x2="{cx + r * 1.6:.0f}" y2="{cy + r * 1.53:.0f}" '
             f'stroke="{G4}" stroke-width="16" stroke-linecap="round"/>'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="rgba(10,10,10,.82)" stroke="{ROSA}" stroke-width="9"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{_rgba(PRETO, '.82')}" stroke="{ROSA}" stroke-width="9"/>'
             + t(cx, cy + 26, 76, simbolo, ROSA, 700, "middle"))
