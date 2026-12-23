@@ -172,7 +172,7 @@ HOLDER = """
     import sys, time
     sys.path.insert(0, sys.argv[1])
     import run_tests
-    with run_tests.test_turn("holder", focused=False, poll=0.05):
+    with run_tests.test_turn("holder", short=False, lane=sys.argv[3], poll=0.05):
         open(sys.argv[2], "w").write("ok")
         time.sleep(120)
 """
@@ -180,29 +180,126 @@ HOLDER = """
 
 def test_a_second_run_waits_and_the_lock_of_a_dead_runner_is_released(tmp_path, capfd):
     ready = tmp_path / "ready"
-    holder = subprocess.Popen([sys.executable, str(script(tmp_path, "holder.py", HOLDER)), str(SCRIPTS), str(ready)])
-    waiter = None
+    hold = [sys.executable, str(script(tmp_path, "holder.py", HOLDER)), str(SCRIPTS)]
+    holder = subprocess.Popen([*hold, str(ready), run_tests.GENERAL])
+    waiter = other = None
     try:
         wait_for(ready.exists, "o primeiro rodador")
         waited = tmp_path / "second"
-        waiter = subprocess.Popen([sys.executable, str(tmp_path / "holder.py"), str(SCRIPTS), str(waited)])
+        waiter = subprocess.Popen([*hold, str(waited), run_tests.GENERAL])
+        beside = tmp_path / "beside"
+        other = subprocess.Popen([*hold, str(beside), run_tests.QUICK])
+        wait_for(beside.exists, "a faixa rápida ao lado da geral")
         time.sleep(1.5)
-        assert not waited.exists(), "dois rodadores ao mesmo tempo"
+        assert not waited.exists(), "dois rodadores ao mesmo tempo na mesma faixa"
         holder.kill()                               # dies without releasing anything
         holder.wait()
         wait_for(waited.exists, "o segundo rodador depois que o primeiro morreu")
     finally:
-        for proc in (holder, waiter):
+        for proc in (holder, waiter, other):
             if proc is not None and proc.poll() is None:
                 proc.kill()
                 proc.wait()
 
 
-def test_a_run_started_by_a_running_test_goes_on_inside_its_turn(monkeypatch):
-    with run_tests.test_turn("fora", focused=False) as outer:
+@pytest.mark.parametrize("outside, inside", [("geral", "geral"), ("rapida", "geral"), ("geral", "rapida")])
+def test_a_run_started_by_a_running_test_goes_on_inside_its_turn(monkeypatch, outside, inside):
+    with run_tests.test_turn("fora", False, outside) as outer:
         monkeypatch.setenv(run_tests.HELD_ENV, outer)
-        with run_tests.test_turn("dentro", focused=False, poll=0.05) as inner:
+        with run_tests.test_turn("dentro", False, inside, poll=0.05) as inner:
             assert inner == outer
+
+
+# --- lanes: a run of seconds does not wait for the whole suites ----------------------------------
+
+@pytest.fixture
+def no_switch(monkeypatch):
+    for name in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
+        monkeypatch.delenv(name)
+
+
+def lane(plan: dict, quick: bool = False, root: Path = run_tests.ROOT) -> tuple[str, bool]:
+    return run_tests.lane_of(plan, run_tests.expected_seconds(plan, quick, root), root)
+
+
+def test_what_was_asked_for_chooses_the_lane(no_switch):
+    quick, general = run_tests.QUICK, run_tests.GENERAL
+    assert lane({"scripts": ["test_run_tests.py"]}) == (quick, True)
+    assert lane({"api": ["--filter", "FullyQualifiedName~Scheduler"]}) == (quick, True)
+    assert lane({"library": []}) == (quick, True)
+    assert lane({"pixelstudio": []}) == (quick, False)                  # under two minutes, after the shorter ones
+    assert lane({"api": [], "scripts": []}, quick=True) == (general, True)
+    assert lane({"vertical-ad": []}) == (general, False)
+    assert lane({"scene3d": ["test_e2e_cancel.py"]}) == (general, True)     # draws for real: never beside another run
+    assert lane({"nova": []}) == (general, False)                       # nobody knows how long it takes
+    # one test of a render suite passes ahead of the long runs, the whole suite does not
+    assert lane({"animation-integration": ["--test-name-pattern=software"]}) == (general, True)
+    assert lane({"animation-golden": []}) == (general, False)
+
+
+def test_the_lane_follows_what_the_same_request_took_before(no_switch):
+    ask = {"scene3d": ["test_plan.py"]}
+    assert lane(ask) == (run_tests.QUICK, True)
+    run_tests.keep_seconds("scene3d", ask["scene3d"], False, 400, 0)
+    assert lane(ask) == (run_tests.GENERAL, False)
+    run_tests.keep_seconds("scene3d", ask["scene3d"], False, 3, 1)      # stopped at the first line: says nothing
+    assert run_tests.known_seconds("scene3d", ask["scene3d"], False) == 400
+    run_tests.keep_seconds("scene3d", ask["scene3d"], False, 50, 0)
+    assert lane(ask) == (run_tests.QUICK, False)
+    assert lane({"scene3d": ["test_plan.py", "-q"]}) == (run_tests.QUICK, True)
+
+
+def test_every_suite_has_a_first_guess_of_its_time():
+    assert set(run_tests.SUITE_SECONDS) == set(run_tests.SUITES)
+
+
+def test_a_long_run_is_passed_a_limited_number_of_times(monkeypatch):
+    """The short runs of a lane go first, but the queue goes back to arrival order after the cap."""
+    queue = run_tests.lane_queue(run_tests.QUICK)
+    jq = run_tests.jq
+    # one second older: the Windows clock moves in ticks, and two tickets of the same tick are not «older»
+    name, handle = jq.enqueue(queue, "longa", priority=jq.LONG, seniority_ns=time.time_ns() - 10**9)
+    try:
+        for turn in range(jq.MAX_SHORT_BYPASS):
+            with run_tests.test_turn(f"curta {turn}", True, run_tests.QUICK, poll=0.01):
+                pass
+        late = jq.parse_ticket(queue / f"{time.time_ns():020d}-1-short-{time.time_ns():020d}-0.ticket")
+        assert [t.name for t in jq.ahead_of(late, jq.live_tickets(queue), jq.shorts_first(queue))] == [name]
+    finally:
+        jq.release(queue, name, handle)
+
+
+def test_each_lane_compiles_dotnet_into_its_own_folder():
+    step = run_tests.SUITES["core"][0]
+    output = lambda lane, *args: (lambda cmd: cmd[cmd.index("--artifacts-path") + 1])(
+        run_tests.command_for(step, list(args), None, lane=lane))
+    assert output(run_tests.QUICK) != output(run_tests.GENERAL)
+    assert Path(output(run_tests.QUICK)).is_relative_to(run_tests.ROOT)       # tests find the root above the DLL
+    assert output(run_tests.QUICK, "--artifacts-path", "minha") == "minha"
+    assert "artifacts" in run_tests.GENERATED
+
+
+def test_a_build_waits_for_who_reads_its_folder_and_readers_do_not_wait_for_each_other(monkeypatch):
+    build, read = run_tests.SUITES["animation"][0], run_tests.SUITES["library"][0]
+    waited = []
+
+    class Waited(Exception):
+        pass
+
+    def sleep(seconds):
+        waited.append(seconds)
+        raise Waited
+
+    monkeypatch.setattr(run_tests.time, "sleep", sleep)
+    with run_tests.shared_output("library", read), run_tests.shared_output("animation-e2e", run_tests.SUITES["animation-e2e"][1]):
+        with run_tests.shared_output("frontend", run_tests.SUITES["frontend"][1]), \
+                run_tests.shared_output("scripts", run_tests.SUITES["scripts"][0]):
+            assert not waited
+        with pytest.raises(Waited):
+            with run_tests.shared_output("animation", build):
+                pytest.fail("recompilou o que a biblioteca está lendo")
+    with run_tests.shared_output("animation", build):
+        assert len(waited) == 1
 
 
 # --------------------------------------------------------------------------- the process tree
@@ -424,7 +521,7 @@ def test_a_measured_run_does_not_wait_for_the_test_queue(tmp_path, monkeypatch):
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text(json.dumps({"owner": "scheduler-measure", "pid": os.getpid()}), encoding="utf-8")
     with run_tests.jq.fifo_turn(run_tests.lock_dir() / "queue", "outra execução", label="run_tests"):
-        with run_tests.test_turn("medida", focused=True, poll=0.01) as ticket:
+        with run_tests.test_turn("medida", short=True, poll=0.01) as ticket:
             assert ticket == ""
 
 
@@ -437,10 +534,13 @@ def test_a_focused_run_that_renders_for_real_queues_as_long(tmp_path, monkeypatc
     (tests / "test_e2e_room.py").write_text("def test_x(): pass\n", encoding="utf-8")
     (tests / "test_plate.py").write_text("@pytest.mark.render\ndef test_x(): pass\n", encoding="utf-8")
     (tests / "test_plan.py").write_text("def test_x(): pass\n", encoding="utf-8")
+    (tests / "test_module.py").write_text("pytestmark = [pytest.mark.render]\ndef test_x(): pass\n", encoding="utf-8")
+    (tests / "test_text.py").write_text("CODE = '''\n@pytest.mark.render\n'''\ndef test_x(): pass\n", encoding="utf-8")
     long_run = lambda suite, *args: run_tests.renders_for_real({suite: list(args)}, tmp_path)
     assert not long_run("scene3d", "test_plan.py", "-k", "x")
     assert long_run("scene3d", "test_plan.py", "scene3d/tests/test_e2e_room.py::test_x")
-    assert long_run("scene3d", "tests/test_plate.py")
+    assert long_run("scene3d", "tests/test_plate.py") and long_run("scene3d", "test_module.py")
+    assert not long_run("scene3d", "test_text.py")              # the mark inside a string is not a mark
     assert long_run("api", "--filter", "FullyQualifiedName~AnimationLintEndToEnd")
     assert not long_run("api", "--filter", "Category!=Render&FullyQualifiedName~Scheduler")
     monkeypatch.setenv("CLIPFORGE_SCENE3D_E2E", "1")
@@ -473,19 +573,50 @@ def test_only_an_end_to_end_run_takes_the_whole_machine_and_the_wider_ceiling(mo
 def test_a_render_suite_takes_the_whole_machine(monkeypatch):
     for switch in [k for k in os.environ if run_tests.E2E_SWITCH.fullmatch(k)]:
         monkeypatch.delenv(switch)
-    assert all(run_tests.end_to_end({suite: []}) and run_tests.takes_heavy_lock({suite: []}) for suite in run_tests.RENDER_SUITES)
+    assert all(run_tests.end_to_end({suite: []}) and run_tests.takes_heavy_lock({suite: []}) for suite in run_tests.GPU_SUITES)
+    # drawn by software: one CPU slot and no lock, but never in the quick lane
+    assert not run_tests.end_to_end({"animation-golden": []}) and not run_tests.takes_heavy_lock({"animation-golden": []})
+    assert run_tests.renders_for_real({"animation-golden": []})
     assert not run_tests.takes_heavy_lock({"api": []})
     monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")       # the lint end to end inside `api` takes the lock too
     assert run_tests.takes_heavy_lock({"api": []})
 
 
 def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
-    row = {"ramMiB": 900, "vramMiB": 90, "stages": {"core": {"ramMiB": 400, "vramMiB": 0},
-                                                    "scripts": {"ramMiB": 200, "vramMiB": 5}}}
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 900, "vramMiB": 90, "cpuPercent": 50,
+           "stages": {"core": {"ramMiB": 400, "vramMiB": 0, "cpuPercent": 20},
+                      "scripts": {"ramMiB": 200, "vramMiB": 5, "cpuPercent": 9}}}
     monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+
+    def peaks(*suites):
+        need = run_tests.machine_need({suite: [] for suite in suites}, False)["need"]
+        return need.cpu_slots, need.gpu, need.ram_mib, need.vram_mib, need.cpu_percent
+
     assert run_tests.machine_need({"core": []}, False) == {}
-    assert run_tests.machine_need({"core": [], "scripts": []}, False) == {"declare": {"ramMiB": 400, "vramMiB": 5}}
-    assert run_tests.machine_need({"core": [], "api": []}, False) == {"declare": {"ramMiB": 900, "vramMiB": 90}}
+    # a focused run declares what such runs have used here, never more than the suite's row
+    focused = {"core": ["--filter", "Name~X"]}
+    assert run_tests.machine_need(focused, False) == {}
+    run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 200)
+    run_tests.keep_seconds("core", [], False, 9, 0, 5000)                       # the whole suite says nothing about it
+    assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 220}}
+    assert run_tests.machine_need({"core": []}, False) == {}
+    run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 390)
+    assert run_tests.machine_need(focused, False) == {}
+    assert peaks("core", "scripts") == (1, False, 400, 5, 20)
+    assert peaks("core", "api") == (1, False, 900, 90, 50)
+
+
+def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
+    """The admission adds what each run declares: rows that never fit two by two would make the second lane useless."""
+    scheduler = run_tests.scheduler
+    table, desktop = scheduler.load_table(), scheduler.MachineProfile(cpu_slots=2)
+    ordinary = [s for s in run_tests.SUITES if s not in run_tests.GPU_SUITES]
+    assert set(ordinary) <= set(table[run_tests.MACHINE_KIND]["stages"])
+    need = {s: scheduler.resolve_need(run_tests.MACHINE_KIND, desktop, table, s) for s in ordinary}
+    idle = scheduler.Usage(cpu_percent=5, ram_used_mib=7500, ram_total_mib=15500, vram_used_mib=0, vram_total_mib=8000)
+    for small in ("scripts", "core", "api", "library"):
+        assert scheduler.admission(need[small], [need["vertical-ad"]], idle, desktop)[0], small
+        assert scheduler.admission(need[small], [need["animation-golden"]], idle, desktop)[0], small
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------
@@ -494,11 +625,11 @@ def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatc
     changed = ["animation/src/a.ts", "animation/render/lib/a.mjs", "backend/src/ClipForge.Api/Services/Animation/X.cs"]
     plan, _ = run_tests.plan_changed(changed)
     assert plan and not run_tests.RENDER_SUITES & set(plan)
-    assert run_tests.render_suites_of(changed) == ["animation-golden", "animation-integration", "animation-e2e"]
+    assert run_tests.render_suites_of(changed) == ["animation-golden", "animation-transitions", "animation-integration", "animation-e2e"]
     assert run_tests.render_suites_of(["animation/README.md", "scene3d/a.py"]) == []
     run_tests.summarize({"animation": 0}, {"animation": []}, 0, True, touched=["animation-golden"])
     out = capsys.readouterr().out
-    assert "só o --full roda: animation-golden, animation-integration, animation-e2e" in out
+    assert "só o --full roda: animation-golden, animation-transitions, animation-integration, animation-e2e" in out
     assert "O que mudou passa por animation-golden" in out
 
 
@@ -517,12 +648,12 @@ def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_s
         return codes.get(cmd[-1], 0)
 
     monkeypatch.setattr(run_tests, "run_process", run_process)
-    run = lambda: run_tests.run_suite("animation-golden", [], None, 0, {}, None)
+    run = lambda suite: run_tests.run_suite(suite, [], None, 0, {}, None)
     codes["tests/golden/run.ts"] = 1
-    assert run() == 1 and ran[-2:] == ["tests/golden/transitions.ts", "tests/golden/tilted-text.ts"]
+    assert run("animation-golden") == 1 and ran == ["tests/golden/run.ts", "tests/golden/tilted-text.ts"]
     codes["build"] = 2
     ran.clear()
-    assert run() == 2 and ran == ["build"]
+    assert run("animation-e2e") == 2 and ran == ["build"]
 
 
 def test_every_animation_end_to_end_test_is_in_its_suite_and_marked_render():

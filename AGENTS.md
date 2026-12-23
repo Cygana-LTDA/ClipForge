@@ -160,7 +160,7 @@ Skill gets a row here. Archived Skills live in `skills/_arquivadas/`.
 
 ## Validation
 
-Run tests only through `python scripts/run_tests.py` (one run at a time on the machine, low
+Run tests only through `python scripts/run_tests.py` (a quick lane and a general one, low
 priority, RAM ceiling; it finds the `.venv`, also from a worktree). Two levels:
 
 ```powershell
@@ -176,8 +176,8 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 
 - `animation/` or its contracts: in `animation`, `npm run build`, `npm test` and
   `npm run lint:determinism`; in `animation/render`, `npm test`. When the renderer, the runtime
-  or the render job changes, also `run_tests.py animation-golden animation-integration animation-e2e`
-  (real browser and GPU: only `--full` or their names run them).
+  or the render job changes, also `run_tests.py animation-golden animation-transitions animation-integration animation-e2e`
+  (real browser, GPU: only `--full` or their names run them).
 - Cenário 3D builder, profiles or render command: the Blender E2E tests in the
   `clipforge-scene3d` Skill (section «Para quem muda o módulo»).
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.

@@ -68,8 +68,10 @@ Vale para qualquer agente, em qualquer Skill.
   da checkout principal quando o `package-lock.json` é idêntico; senão, o erro diz o comando, que
   baixa pacotes e só roda com o OK do usuário. Não crie junção de `node_modules`: uma limpeza
   recursiva a segue até a checkout principal.
-- **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: um pedido por vez na máquina,
-  abaixo do normal e com teto de RAM (`--list`, `--status`). Ao terminar uma mudança,
+- **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: abaixo do normal e com teto de
+  RAM (`--list`, `--status`). Há duas faixas na máquina, com um pedido por vez em cada: a rápida, para
+  o que não renderiza e deve acabar em até 2 min, e a geral. Uma rodada focada não espera um
+  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Ao terminar uma mudança,
   `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
   importa), sem os testes de render (a marca
   `render` vai no arquivo que usa FFmpeg, navegador ou Blender e leva mais de 10 s sozinho);

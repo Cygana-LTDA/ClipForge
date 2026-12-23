@@ -14,11 +14,12 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
-- one run at a time on the machine: a FIFO queue with an OS lock, shared by every worktree; the lock
-  of a runner that dies is released by the system. Focused runs go before whole-suite runs that wait,
-  except those that render for real (end-to-end switch on, e2e or render file): they queue as long;
+- two lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
+  quick one takes what renders nothing for real and is expected to end within QUICK_LANE_S; the general one
+  takes the rest. Each lane is a queue with an OS lock, released by the system when its runner dies. Inside a
+  lane the shorter runs pass ahead of the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row;
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
-  fight for RAM; the test queue comes first, the machine second;
+  fight for RAM, and the two lanes only run together when both fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
 - the tree runs inside a Windows Job Object with a RAM ceiling (--ram-mib, $CLIPFORGE_TEST_RAM_MIB,
   default DEFAULT_RAM_MIB, 0 = no ceiling). The ceiling is committed memory of all processes: an
@@ -34,9 +35,10 @@ those files (CHANGE_RULES), with both sides of a shared contract, leaving out th
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
 
-The suites of RENDER_SUITES (golden frames, renderer integration, animation end to end) drive a real browser and
-the GPU: only --full or their own name runs them, never --changed, which says so. They run after the others, in a
-machine turn of their own that takes the whole machine and the heavy-measure lock (heavy_place).
+The suites of RENDER_SUITES (golden frames, transitions, renderer integration, animation end to end) drive a real
+browser: only --full or their own name runs them, never --changed, which says so. They run after the others. Those of
+GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
+are drawn by software and take one CPU slot, like any other suite.
 
 A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
@@ -48,6 +50,7 @@ Python: $CLIPFORGE_TEST_PYTHON, else the .venv of this checkout, else the .venv 
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -61,7 +64,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -88,6 +91,9 @@ LEFTOVER_GRACE_S = 2.0
 SLOWEST = 20
 # MSBuild and Roslyn keep servers alive for the next build. Inside the job they would be killed at the
 # end of the step while another agent's build talks to them, and outside it they escape the ceiling.
+# Each lane compiles .NET into a folder of its own: two builds never write the same obj/, and neither touches the
+# default bin/, which an open API keeps locked. Inside the checkout, because tests look for the root above the DLL.
+DOTNET_OUTPUT = "artifacts/dotnet"
 DOTNET_ENV = {"DOTNET_CLI_USE_MSBUILD_SERVER": "0", "MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false"}
 
 
@@ -122,23 +128,24 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "animation-render": (Step("node", "test/unit/*.test.mjs", "animation/render"),),
     "frontend": (Step("node", "tests/**/*.test.ts", "frontend"),       # what its `npm test` runs
                  Step("npm", "build", "frontend", tests=False), Step("npm", "lint", "frontend", tests=False)),
-    # RENDER_SUITES. The build comes first where the test reads animation/dist: it is not versioned
-    "animation-golden": (Step("npm", "build", "animation", tests=False),
-                         Step("script", "tests/golden/run.ts", "animation"),
-                         Step("script", "tests/golden/transitions.ts", "animation", tests=False),
+    # RENDER_SUITES. The build comes first where the test reads animation/dist: it is not versioned. The golden
+    # programs bundle the sources by themselves
+    "animation-golden": (Step("script", "tests/golden/run.ts", "animation"),
                          Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
+    "animation-transitions": (Step("script", "tests/golden/transitions.ts", "animation"),),
     "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),),
     "animation-e2e": (Step("npm", "build", "animation", tests=False),
                       Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
                            filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
 }
-# The suites whose every test renders with the real browser, most of them on the GPU: the `render` mark of a
-# whole suite. Only --full, or their name, runs them.
-RENDER_SUITES = {"animation-golden", "animation-integration", "animation-e2e"}
+# The suites whose every test renders with the real browser: the `render` mark of a whole suite. Only --full, or
+# their name, runs them.
+GPU_SUITES = {"animation-transitions", "animation-integration", "animation-e2e"}
+RENDER_SUITES = {"animation-golden", *GPU_SUITES}
 # What a change should make its author run by hand (--changed names them; it never runs them).
 RENDER_SUITE_RULES: list[tuple[str, tuple[str, ...]]] = [
-    (r"animation/render/", ("animation-integration", "animation-golden", "animation-e2e")),
-    (r"animation/(?!render/|.*\.md$)", ("animation-golden", "animation-e2e")),
+    (r"animation/render/", ("animation-integration", "animation-golden", "animation-transitions", "animation-e2e")),
+    (r"animation/(?!render/|.*\.md$)", ("animation-golden", "animation-transitions", "animation-e2e")),
     (r"backend/src/ClipForge\.Api/Services/Animation/", ("animation-e2e",)),
     (r"backend/tests/ClipForge\.Api\.Tests/[^/]*EndToEnd", ("animation-e2e",)),
 ]
@@ -416,8 +423,9 @@ def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
 
 
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
-                root: Path = ROOT) -> list[str]:
-    """The command line of a step. `report` (--measure) is the file for the per-test times."""
+                root: Path = ROOT, lane: str | None = None) -> list[str]:
+    """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
+    output folder of a .NET build."""
     if step.kind == "npm":
         npm = shutil.which("npm") or "npm"
         return [npm, "run", step.target]
@@ -430,6 +438,8 @@ def command_for(step: Step, args: list[str], python: str | None, report: Path | 
         cmd = ["dotnet", "test", step.target, "-m:2"]
         if report is not None:
             cmd += ["--logger", f"trx;LogFileName={report.name}", "--results-directory", str(report.parent)]
+        if lane is not None and "--artifacts-path" not in args:
+            cmd += ["--artifacts-path", str(root / DOTNET_OUTPUT / lane)]
         return cmd + args
     args, targeted = focus(step, args, root)
     if step.kind == "pytest":
@@ -580,6 +590,15 @@ class ProcessTree:
             return 0, 0
         return info.TotalProcesses, info.ActiveProcesses
 
+    def cpu_seconds(self) -> float:
+        """CPU time of every process that was ever in the tree."""
+        if os.name != "nt" or not self.job:
+            return 0.0
+        info = _Accounting()
+        if not _k32.QueryInformationJobObject(self.job, _BASIC_ACCOUNTING, ctypes.byref(info), ctypes.sizeof(info), None):
+            return 0.0
+        return (info.TotalUserTime + info.TotalKernelTime) / 1e7
+
     def peak_commit_mib(self) -> float | None:
         if os.name != "nt" or not self.job:
             return None
@@ -645,6 +664,7 @@ class Peaks:
     working_set_mib: float = 0.0        # physical memory of the tree, sampled (--measure)
     processes: int = 0                  # processes alive together, sampled (--measure)
     total_processes: int = 0
+    cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen (--measure)
 
     def sample(self, tree: ProcessTree) -> None:
@@ -695,6 +715,7 @@ def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, pe
             peak = min(peak, ram_mib)       # Windows counts the refused request in the job's peak
         peaks.commit_mib = max(peaks.commit_mib, peak)
         peaks.total_processes += tree.accounting()[0]
+        peaks.cpu_seconds += tree.cpu_seconds()
         return proc.returncode
     finally:
         if tree.proc is not None and tree.proc.poll() is None:
@@ -738,7 +759,8 @@ def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks:
         except (OSError, ET.ParseError, ValueError) as error:
             say(f"sem tempos por teste em {report.name}: {error}")
     images = {name: len(pids) for name, pids in sorted(peaks.images.items())}
-    summary = {"suite": suite, "exitCode": code, "seconds": round(seconds, 1),
+    cpu_percent = 100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0
+    summary = {"suite": suite, "exitCode": code, "seconds": round(seconds, 1), "treeCpuPercent": round(cpu_percent, 1),
                "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib),
                "peakProcesses": peaks.processes, "totalProcesses": peaks.total_processes, "processesByImage": images,
                "slowest": [{"test": n, "seconds": round(s, 3)} for n, s in
@@ -746,7 +768,7 @@ def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks:
                "tests": len(times), "testSeconds": round(sum(s for _, s in times), 1)}
     (directory / f"{suite}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"medição de {suite}: {seconds:.0f} s de relógio, pico de {peaks.commit_mib:.0f} MiB comprometidos "
-        f"({peaks.working_set_mib:.0f} MiB residentes), {peaks.processes} processo(s) juntos, "
+        f"({peaks.working_set_mib:.0f} MiB residentes), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
         f"{peaks.total_processes} no total: {', '.join(f'{n} ×{c}' for n, c in images.items()) or '-'}")
     if times:
         print(slowest_table(times), flush=True)
@@ -766,28 +788,158 @@ def machine_place(description: str, stage: str | None = None, **need):
     test never passes ahead of a preview the user is waiting for. The ticket goes to the children
     (HELD_ENV), so a test that asks this same scheduler runs inside it instead of waiting for it. `stage`
     starts with the suite, which picks its row of `stages` in the table and keys its history; `need` is
-    machine_need's."""
+    machine_need's, with the seconds this run is expected to take (`estimate_s`)."""
     with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina",
                                 stage=stage, **need) as turn:
         yield turn.ticket
 
 
+# --- lanes (docs/index.html#fila-recursos, «Suítes de teste») -------------------------------------
+#
+# A run of seconds used to wait 6 to 14 minutes behind the whole suites of the other agents. The general lane keeps
+# the folder of the single queue there was before, so a runner of an older copy is still one at a time with it.
+
+GENERAL, QUICK = "geral", "rapida"
+QUICK_LANE_S = 120              # what the quick lane accepts; a run behind it waits about this much per run ahead
+QUICK_FIRST_S = 45              # inside the quick lane, these pass ahead
+GENERAL_FIRST_S = 300           # inside the general lane, these pass ahead
+UNKNOWN_FOCUS_S = 30            # a focused run never seen: one file, one class. Its second run knows better
+UNKNOWN_SUITE_S = 600           # a suite nobody timed yet
+TIMES_KEEP_S = 30 * 24 * 60 * 60
+# Seconds of a whole suite in the quick level and in full (desktop, 23/12/2026), until this machine has its own.
+SUITE_SECONDS = {
+    "scripts": (60, 60), "scheduler": (65, 65), "vertical-ad": (240, 650), "scene3d": (70, 90), "pixelstudio": (55, 100),
+    "library": (5, 5), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (90, 400), "animation": (45, 45),
+    "animation-render": (5, 5), "frontend": (10, 10), "animation-golden": (490, 490), "animation-transitions": (60, 60),
+    "animation-integration": (240, 240), "animation-e2e": (170, 170),
+}
+
+
+def times_path(suite: str, args: list[str], quick: bool) -> Path:
+    key = hashlib.sha256(json.dumps(args).encode("utf-8")).hexdigest()[:16]
+    return lock_dir() / "times" / f"{suite}-{'rapida' if quick else 'inteira'}-{key}.json"
+
+
+def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
+    try:
+        return float(json.loads(times_path(suite, args, quick).read_text(encoding="utf-8"))["seconds"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def focused_ram_mib(suite: str) -> float | None:
+    """The most memory a focused run of this suite that renders nothing committed here; None before the first. A
+    focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4 (23/12/2026)."""
+    seen = []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record["args"] and not renders_for_real({suite: record["args"]}):
+                seen.append(float(record["commitMiB"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                                    # half written, or of an older runner
+    return max(seen, default=None)
+
+
+def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0) -> None:
+    """How long this same request took. A failure only counts when it took longer than what is known: one that
+    stops at the first line says nothing. Only the queue uses it, so a write that fails is no error."""
+    if code and seconds < (known_seconds(suite, args, quick) or 0):
+        return
+    path = times_path(suite, args, quick)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for old in path.parent.iterdir():
+            if time.time() - old.stat().st_mtime > TIMES_KEEP_S:
+                old.unlink(missing_ok=True)
+        temporary = path.with_suffix(f".{os.getpid()}.tmp")
+        temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib)}),
+                             encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
+def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
+    """How long the run should take: the last time of the same request, else what is known of the suite."""
+    total = 0.0
+    for suite, args in plan.items():
+        known = known_seconds(suite, args, quick)
+        whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
+        if known is not None:
+            total += known
+        elif not args or (renders_for_real({suite: args}, root) and not names_one_test(args)):
+            total += whole
+        else:
+            total += min(UNKNOWN_FOCUS_S, whole)
+    return total
+
+
+def names_one_test(args: list[str]) -> bool:
+    """Whether the arguments point at tests by name, not at a file or a class of them."""
+    return any("::" in arg or arg == "-k" or arg.startswith("--test-name-pattern") for arg in args)
+
+
+def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> tuple[str, bool]:
+    """(lane, whether the run passes ahead of the longer ones in it)."""
+    if seconds <= QUICK_LANE_S and not renders_for_real(plan, root):
+        return QUICK, seconds <= QUICK_FIRST_S
+    return GENERAL, seconds <= GENERAL_FIRST_S
+
+
+def lane_queue(lane: str, directory: Path | None = None) -> Path:
+    base = directory or lock_dir()
+    return base / "queue" if lane == GENERAL else base / lane / "queue"
+
+
+# What two lanes would write or read at once in the same checkout: (suite step that writes it, suites that read it).
+SHARED_OUTPUT = {"animation": {"animation", "animation-e2e", "library"}, "frontend": set()}
+
+
 @contextmanager
-def test_turn(description: str, focused: bool, directory: Path | None = None, poll: float = 2.0):
-    """One test run at a time on the machine. A run started by a test of a run that holds the turn
-    goes on inside it (it would wait for its own parent for ever)."""
-    queue = (directory or lock_dir()) / "queue"
+def shared_output(suite: str, step: Step, poll: float = 0.5):
+    """The build of animation/dist and of frontend/dist is alone; who reads the folder shares it. The other lane
+    already runs, with its own place in the machine, so this wait always ends."""
+    writes = step.kind == "npm" and step.target == "build" and step.cwd in SHARED_OUTPUT
+    names = [step.cwd] if writes else [name for name, readers in SHARED_OUTPUT.items() if suite in readers]
+    if not names:
+        yield
+        return
+    folder = lock_dir() / "outputs"
+    folder.mkdir(parents=True, exist_ok=True)
+    checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
+    with open(folder / f"{checkout}-{names[0]}.lock", "a+b") as handle:
+        said = False
+        while not (jq._try_lock(handle) if writes else jq.try_lock_shared(handle)):
+            if not said:
+                say(f"{suite}: esperando a outra rodada largar {names[0]}/dist")
+                said = True
+            time.sleep(poll)
+        try:
+            yield
+        finally:
+            (jq._unlock if writes else jq.unlock_shared)(handle)
+
+
+@contextmanager
+def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0):
+    """One test run at a time in each lane. A run started by a test of a run that holds a turn goes on inside it
+    (it would wait for its own parent for ever)."""
+    queue = lane_queue(lane, directory)
     if scheduler.measuring_tree() is not None:
         # measured (scheduler.py --measure): a run that holds this queue may be waiting for the machine,
         # that is, for this measurement to end
         yield ""
         return
     held = os.environ.get(HELD_ENV, "").strip()
-    if held and jq._TICKET_RE.match(held) and (queue / held).is_file() and not jq._is_stale(queue / held, time.time_ns()):
-        yield held
-        return
-    with jq.fifo_turn(queue, description, poll=poll, label="run_tests",
-                      priority=jq.SHORT if focused else jq.LONG) as turn:
+    for any_lane in (GENERAL, QUICK) if held and jq._TICKET_RE.match(held) else ():
+        ticket = lane_queue(any_lane, directory) / held
+        if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
+            yield held
+            return
+    with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else "run_tests: faixa rápida",
+                      priority=jq.SHORT if short else jq.LONG) as turn:
         yield turn.ticket
 
 
@@ -1031,7 +1183,7 @@ def say_reused(suite: str, record: dict) -> None:
 
 def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
     """Whether a test of the plan takes heavy-measure.lock by itself (see heavy_place)."""
-    return any(suite in RENDER_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
+    return any(suite in GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
 
 
 def missing_for_render() -> str | None:
@@ -1055,8 +1207,9 @@ def missing_for_render() -> str | None:
 
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
-              report_dir: Path | None, root: Path = ROOT, quick: bool = False) -> int:
-    peaks = Peaks()
+              report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
+              peaks: Peaks | None = None) -> int:
+    peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
     code = 0
@@ -1068,11 +1221,12 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         step_args = args if step.tests else []
         if quick and step.tests:
             step_args = quick_args(step, step_args)
-        cmd = command_for(step, step_args, python, report, root)
+        cmd = command_for(step, step_args, python, report, root, lane)
         if quick and step.kind == "pytest":
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
-        step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks, sample=report_dir is not None)
+        with shared_output(name, step):
+            step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks, sample=report_dir is not None)
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
@@ -1099,6 +1253,17 @@ def focused_files(plan: dict[str, list[str]], root: Path = ROOT) -> list[Path]:
     return [p for p in paths if p.suffix == ".py" and p.is_file()]
 
 
+def marked_render(path: Path) -> bool:
+    """Whether a test of the file has the `render` mark. Read as code: a test about the runner writes the mark
+    inside a string. A file that does not parse counts as marked, the careful reading."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8-sig", errors="replace"))
+    except (OSError, SyntaxError, ValueError):
+        return True
+    return any(isinstance(node, ast.Attribute) and node.attr == "render" and getattr(node.value, "attr", "") == "mark"
+               for node in ast.walk(tree))
+
+
 def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
     return [arg for suite, args in plan.items() if any(s.kind == "dotnet" for s in SUITES[suite]) for arg in args]
 
@@ -1106,30 +1271,36 @@ def dotnet_args(plan: dict[str, list[str]]) -> list[str]:
 def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
     file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
-    return any(suite in RENDER_SUITES for suite in plan) \
+    return any(suite in GPU_SUITES for suite in plan) \
         or any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()) \
         or any("e2e" in p.name for p in focused_files(plan, root)) \
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
 
 
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
-    """Whether a focused run will take minutes (end to end, a file or filter of render tests). It then
-    queues as long, so the short runs pass ahead of it."""
-    return end_to_end(plan, root) \
+    """Whether a run draws or encodes for real by name (a render suite, end to end, a file or filter of render
+    tests). It never enters the quick lane, whatever it takes."""
+    return end_to_end(plan, root) or any(suite in RENDER_SUITES for suite in plan) \
         or any("Category=Render" in arg for arg in dotnet_args(plan)) \
-        or any("pytest.mark.render" in p.read_text(encoding="utf-8", errors="replace") for p in focused_files(plan, root))
+        or any(marked_render(p) for p in focused_files(plan, root))
 
 
 def machine_need(plan: dict[str, list[str]], e2e: bool) -> dict:
-    """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it. Several
-    run one after the other: the largest peaks among them. End to end: the whole machine, GPU included."""
+    """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
+    focused run that renders nothing the most that such runs of it have used, when that is less. Several
+    run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
+    together. End to end: the whole machine, GPU included."""
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
+    profile = scheduler.load_profile()
     if len(plan) == 1:
-        return {}
-    row = scheduler.load_table()[MACHINE_KIND]
-    rows = [{**row, **(row.get("stages") or {}).get(suite, {})} for suite in plan]
-    return {"declare": {key: max(r[key] for r in rows) for key in scheduler.DECLARE_KEYS}}
+        (suite, args), = plan.items()
+        used = focused_ram_mib(suite) if args and not renders_for_real(plan) else None
+        row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+        return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
+    needs = [scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
+    peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
+    return {"need": replace(needs[0], **peaks)}
 
 
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
@@ -1198,7 +1369,8 @@ def main(argv: list[str] | None = None) -> int:
                                              for s in steps))
         return 0
     if options.status:
-        code = jq.status(lock_dir() / "queue", "suítes de teste")
+        for lane, label in ((GENERAL, "suítes de teste, faixa geral"), (QUICK, "suítes de teste, faixa rápida")):
+            code = jq.status(lane_queue(lane), label)
         say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
         return code
     touched: list[str] = []
@@ -1271,8 +1443,8 @@ def main(argv: list[str] | None = None) -> int:
     e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
-        phases = [(part, end_to_end(part)) for part in ({s: a for s, a in plan.items() if s not in RENDER_SUITES},
-                                                        {s: a for s, a in plan.items() if s in RENDER_SUITES}) if part]
+        groups = (set(SUITES) - RENDER_SUITES, RENDER_SUITES - GPU_SUITES, GPU_SUITES)
+        phases = [(part, end_to_end(part)) for part in ({s: a for s, a in plan.items() if s in group} for group in groups) if part]
         ceilings = [ram_ceiling(options.ram_mib, e2e) for _, e2e in phases]
     except UsageError as error:
         say(str(error))
@@ -1300,9 +1472,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         take_what_passed()
-        short = (bool(args) or options.changed) and not renders_for_real(plan)
-        if len(results) < len(plan):
-            with test_turn(description, focused=short) as ticket:
+        waiting = {name: focused for name, focused in plan.items() if name not in results}
+        if waiting:
+            lane, short = lane_of(waiting, expected_seconds(waiting, options.changed))
+            with test_turn(description, short, lane) as ticket:
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
                     todo = {name: focused for name, focused in part.items() if name not in results}
@@ -1312,7 +1485,8 @@ def main(argv: list[str] | None = None) -> int:
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
-                    with place(description, stage, **machine_need(todo, e2e)) as granted, \
+                    with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
+                               **machine_need(todo, e2e)) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
@@ -1331,9 +1505,11 @@ def main(argv: list[str] | None = None) -> int:
                         for name, focused in todo.items():
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
+                            peaks = Peaks()
                             results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                      quick=options.changed)
+                                                      quick=options.changed, lane=lane, peaks=peaks)
                             seconds = time.monotonic() - started
+                            keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             deselected += skipped
                             after = tree_state() if reuse.write else None
