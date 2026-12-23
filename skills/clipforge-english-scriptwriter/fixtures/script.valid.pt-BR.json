@@ -9,7 +9,7 @@
     "requestId": "script-fixture-request",
     "agentRunId": "script-fixture-run",
     "skill": "clipforge-english-scriptwriter",
-    "skillVersion": "1.1.0"
+    "skillVersion": "1.3.0"
   },
   "document": {
     "title": "O movimento por trás das marés",

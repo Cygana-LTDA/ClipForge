@@ -51,10 +51,7 @@ internal static partial class EnglishScriptValidation
                 $"O briefing aprovado declara idioma {briefLanguage}; o roteiro deve declarar language={briefLanguage}. "
                 + "A revisão humana confirma o idioma editorial.");
         var portuguese = document.Language == ProductionLanguages.BrazilianPortuguese;
-        if (document.Sections is not { Count: >= 4 and <= 40 } sections || sections.Any(section => section is null)
-            || sections[0].Kind != "hook" || sections[^2].Kind != "payoff" || sections[^1].Kind != "conclusion"
-            || sections.Skip(1).SkipLast(2).Any(section => section.Kind != "development"))
-            throw Invalid("invalid_script_sections", "Use de 4 a 40 blocos na ordem hook, development, payoff e conclusion.");
+        var sections = ValidateStructure(document);
 
         var knownClaims = claims.ToDictionary(claim => claim.Id);
         var usedIds = new HashSet<Guid>();
@@ -93,6 +90,25 @@ internal static partial class EnglishScriptValidation
         return new EnglishScriptDuration(wordCount, pauses,
             (int)Math.Round(spoken + pauses, MidpointRounding.AwayFromZero), model.WordsPerMinute,
             model.Baseline, model.TolerancePercent);
+    }
+
+    private static IReadOnlyList<EnglishScriptSection> ValidateStructure(EnglishScriptDocument document)
+    {
+        if (document.Structure == EnglishScriptDocument.FreeStructure)
+        {
+            if (document.Sections is not { Count: >= 1 and <= 40 } free || free.Any(section => section is null))
+                throw Invalid("invalid_script_sections", "Um roteiro de estrutura livre tem de 1 a 40 blocos.");
+            if (free.Any(section => section.Kind is not ("section" or "hook" or "development" or "payoff" or "conclusion")))
+                throw Invalid("invalid_script_sections", "Cada bloco usa kind section, hook, development, payoff ou conclusion. Na estrutura livre, section serve para qualquer bloco.");
+            return free;
+        }
+        if (document.Structure is not null)
+            throw Invalid("invalid_script_structure", "Informe structure=free ou deixe o campo de fora.");
+        if (document.Sections is not { Count: >= 4 and <= 40 } sections || sections.Any(section => section is null)
+            || sections[0].Kind != "hook" || sections[^2].Kind != "payoff" || sections[^1].Kind != "conclusion"
+            || sections.Skip(1).SkipLast(2).Any(section => section.Kind != "development"))
+            throw Invalid("invalid_script_sections", "Sem o campo structure, o roteiro usa de 4 a 40 blocos na ordem hook, development, payoff e conclusion. Para outra ordem ou quantidade, informe structure=free.");
+        return sections;
     }
 
     private static void ValidateClaims(EnglishScriptParagraph paragraph, IReadOnlyDictionary<Guid, ResearchClaim> claims)

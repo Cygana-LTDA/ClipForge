@@ -25,6 +25,20 @@ async function readText(file: File) {
   return value.replace(/\r\n?/g, '\n')
 }
 
+type Structure = 'free' | 'blocks'
+
+/** Free structure: a line starting with "# " opens a new block, and everything before the first one is a block too. */
+function freeSections(text: string) {
+  const found: { title: string; text: string }[] = []
+  for (const line of text.split('\n')) {
+    const heading = /^#\s+(.+)$/.exec(line)
+    if (heading) found.push({ title: heading[1].trim().slice(0, 160), text: '' })
+    else if (found.length) found[found.length - 1].text += `${line}\n`
+    else if (line.trim()) found.push({ title: 'Roteiro', text: `${line}\n` })
+  }
+  return found.map(section => ({ ...section, kind: 'section' as const }))
+}
+
 type DraftParagraph = Omit<ScriptParagraph, 'kind'> & { kind: ScriptParagraph['kind'] | '' }
 type DraftSection = Omit<ScriptSection, 'paragraphs'> & { paragraphs: DraftParagraph[] }
 
@@ -35,6 +49,8 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
   const [title, setTitle] = useState('')
   // Must be the approved brief's language; the API refuses a mismatch (script_language_mismatch).
   const [language, setLanguage] = useState<ScriptDocument['language']>('en')
+  const [structure, setStructure] = useState<Structure>('free')
+  const [freeText, setFreeText] = useState('')
   const [blocks, setBlocks] = useState<string[]>(['', '', '', ''])
   const [draft, setDraft] = useState<DraftSection[]>()
   const [claims, setClaims] = useState<ResearchClaim[]>([])
@@ -49,6 +65,7 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
     try {
       const value = await readText(file)
       setSource(value)
+      setFreeText(value.trim())
       setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 160))
       const paragraphs = value.trim().split(/\n[ \t]*\n+/)
       setBlocks(paragraphs.length >= 4 ? [paragraphs[0], paragraphs.slice(1, -2).join('\n\n'), ...paragraphs.slice(-2)] : ['', '', '', ''])
@@ -62,15 +79,17 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
     pending.current = controller
     setBusy(true); setFeedback(''); setPreview(undefined)
     try {
-      const nextDraft = sections.map((section, index) => ({
+      const parts = structure === 'free' ? freeSections(freeText) : sections.map((section, index) => ({ ...section, text: blocks[index] }))
+      const nextDraft = parts.map(({ text, ...section }) => ({
         ...section, id: crypto.randomUUID(),
-        paragraphs: blocks[index].trim().split(/\n[ \t]*\n+/).filter(Boolean).map(text => ({
+        paragraphs: text.trim().split(/\n[ \t]*\n+/).filter(Boolean).map(text => ({
           id: crypto.randomUUID(), text, kind: '' as const, claimIds: [], pauseAfterMilliseconds: 0,
         })),
       }))
       const count = nextDraft.reduce((sum, section) => sum + section.paragraphs.length, 0)
-      if (!title.trim() || count > 200 || nextDraft.some(section => !section.paragraphs.length))
-        throw new Error('Preencha o título e os quatro blocos, com até 200 parágrafos no total.')
+      if (!title.trim() || count > 200 || nextDraft.length < 1 || nextDraft.length > 40 || nextDraft.some(section => !section.paragraphs.length))
+        throw new Error(structure === 'free' ? 'Preencha o título e o texto: de 1 a 40 blocos, nenhum vazio, com até 200 parágrafos no total.'
+          : 'Preencha o título e os quatro blocos, com até 200 parágrafos no total.')
       const research = await readResearchRevision(state.productionProjectId, state.researchRevisionId, controller.signal)
       if (controller.signal.aborted) return
       setClaims(research.document.claims); setDraft(nextDraft)
@@ -95,7 +114,7 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
         contract: 'clipforge.script-import', version: 2, productionProjectId: state.productionProjectId,
         briefRevisionId: state.briefRevisionId, researchRevisionId: state.researchRevisionId,
         expectedRevisionId: state.currentRevisionId,
-        document: { title: title.trim(), language, sections: draft, glossary: [] },
+        document: { title: title.trim(), language, sections: draft, glossary: [], ...(structure === 'free' && { structure }) },
       })
       const response = await previewScript(state.productionProjectId, payload, controller.signal)
       if (!controller.signal.aborted) setPreview({ response, payload })
@@ -121,8 +140,12 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
         }}><option value="en">Inglês</option><option value="pt-BR">Português (Brasil)</option></select></label>
         <details><summary>Consultar texto original</summary><textarea value={source} readOnly rows={6} aria-label="Texto original" /></details>
         {!draft && <>
-          <p>Organize o texto nos quatro blocos. Separe os parágrafos com uma linha em branco.</p>
-          {sections.map((section, index) => <label key={section.kind}>{section.title}
+          <label>Estrutura do roteiro<select value={structure} onChange={event => setStructure(event.target.value === 'blocks' ? 'blocks' : 'free')}>
+            <option value="free">Livre</option><option value="blocks">Gancho, desenvolvimento, desfecho e conclusão</option></select></label>
+          <p>{structure === 'free' ? 'Comece cada bloco com uma linha “# Título”. Sem título, o texto vira um bloco só.' : 'Organize o texto nos quatro blocos.'} Separe
+            os parágrafos com uma linha em branco.</p>
+          {structure === 'free' && <label>Texto do roteiro<textarea value={freeText} rows={14} onChange={event => setFreeText(event.target.value)} /></label>}
+          {structure === 'blocks' && sections.map((section, index) => <label key={section.kind}>{section.title}
             <textarea value={blocks[index]} rows={4} onChange={event =>
               setBlocks(current => current.map((value, position) => position === index ? event.target.value : value))} />
           </label>)}

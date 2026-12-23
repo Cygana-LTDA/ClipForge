@@ -22,7 +22,16 @@ public sealed record EnglishScriptImport(
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EnglishScriptDocument(string Title, string Language, IReadOnlyList<EnglishScriptSection> Sections,
-    IReadOnlyList<EnglishScriptPronunciation> Glossary);
+    IReadOnlyList<EnglishScriptPronunciation> Glossary,
+    // Left out when absent: scripts saved before free structures existed keep their document hash.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Structure = null)
+{
+    /// <summary>
+    /// Any number of blocks in any order. A document without <c>structure</c> keeps the original hook, development, payoff
+    /// and conclusion sequence, which is what every script saved before this field means.
+    /// </summary>
+    public const string FreeStructure = "free";
+}
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EnglishScriptSection(Guid Id, string Title, string Kind, IReadOnlyList<EnglishScriptParagraph> Paragraphs);

@@ -15,7 +15,7 @@ const stageLabels = { research: 'Pesquisa', script: 'Roteiro em inglês' }
 const ordinalDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const researchKinds = { verified: 'Verificada', conflicting: 'Evidências conflitantes', hypothesis: 'Hipótese', creative: 'Recurso criativo' }
 const scriptKinds = { factual: 'Factual', hypothesis: 'Hipótese', dramatization: 'Dramatização', editorial: 'Editorial' }
-const sectionKinds = { hook: 'Gancho', development: 'Desenvolvimento', payoff: 'Desfecho', conclusion: 'Conclusão' }
+const sectionKinds = { hook: 'Gancho', development: 'Desenvolvimento', payoff: 'Desfecho', conclusion: 'Conclusão', section: 'Bloco' }
 
 function editorialError(error: unknown) {
   if (error instanceof DOMException && error.name === 'TimeoutError') return 'A API local excedeu o tempo de resposta.'

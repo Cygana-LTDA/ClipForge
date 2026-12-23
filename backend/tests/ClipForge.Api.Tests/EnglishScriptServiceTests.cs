@@ -211,6 +211,27 @@ public sealed class EnglishScriptServiceTests
         Assert.Equal((v1.DocumentSha256, v1.Duration), (v2.DocumentSha256, v2.Duration));
     }
 
+    [Fact]
+    public async Task Free_structure_accepts_any_blocks_and_old_documents_keep_their_order_and_bytes()
+    {
+        using var store = new ScriptSandbox();
+        var context = await store.SeedAsync(language: ProductionLanguages.BrazilianPortuguese);
+        var service = store.OpenScripts();
+        var free = await ImportFixtureAsync(context, "script.valid.free.pt-BR.json");
+        Assert.Equal(["section", "section"], free.Document.Sections.Select(section => section.Kind));
+        var created = await service.ImportAsync(context.ProjectId, free, "free-script", Ct);
+        Assert.Equal(EnglishScriptDocument.FreeStructure, created.Revision.Document.Structure);
+
+        async Task<string> Rejected(EnglishScriptDocument document) => (await Assert.ThrowsAsync<ProductionRequestException>(() =>
+            service.PreviewAsync(context.ProjectId, free with { ExpectedRevisionId = created.Revision.Id, Document = document }, Ct))).Code;
+        Assert.Equal("invalid_script_sections", await Rejected(free.Document with { Structure = null }));
+        Assert.Equal("invalid_script_structure", await Rejected(free.Document with { Structure = "three-acts" }));
+        Assert.Equal("invalid_script_sections", await Rejected(free.Document with { Sections = [free.Document.Sections[0] with { Kind = "twist" }] }));
+
+        var blocks = await ImportFixtureAsync(context, "script.valid.pt-BR.json");
+        Assert.DoesNotContain("structure", JsonSerializer.Serialize(blocks.Document, ProductionJson.Options));
+    }
+
     private static EnglishScriptImport EditDevelopment(EnglishScriptImport input,
         Func<EnglishScriptParagraph, EnglishScriptParagraph> edit)
     {

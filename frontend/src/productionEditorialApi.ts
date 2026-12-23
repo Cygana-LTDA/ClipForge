@@ -25,9 +25,10 @@ export type ResearchDetail = {
 export type ScriptParagraph = {
   id: string; text: string; kind: 'factual' | 'hypothesis' | 'dramatization' | 'editorial'; claimIds: string[]; pauseAfterMilliseconds: number;
 }
-export type ScriptSection = { id: string; title: string; kind: 'hook' | 'development' | 'payoff' | 'conclusion'; paragraphs: ScriptParagraph[] }
+export type ScriptSection = { id: string; title: string; kind: 'hook' | 'development' | 'payoff' | 'conclusion' | 'section'; paragraphs: ScriptParagraph[] }
 export type ScriptDocument = {
   title: string; language: 'en' | 'pt-BR'; sections: ScriptSection[]; glossary: { term: string; pronunciation: string; note?: string | null }[];
+  structure?: 'free';
 }
 export type ScriptDuration = {
   wordCount: number; pauseMilliseconds: number; estimatedMilliseconds: number; wordsPerMinute: number;

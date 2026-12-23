@@ -1,0 +1,59 @@
+{
+  "contract": "clipforge.script-import",
+  "version": 2,
+  "productionProjectId": "10000000-0000-4000-8000-000000000000",
+  "briefRevisionId": "20000000-0000-4000-8000-000000000000",
+  "researchRevisionId": "30000000-0000-4000-8000-000000000000",
+  "expectedRevisionId": null,
+  "actor": {
+    "requestId": "script-free-fixture-request",
+    "agentRunId": "script-free-fixture-run",
+    "skill": "clipforge-english-scriptwriter",
+    "skillVersion": "1.3.0"
+  },
+  "document": {
+    "title": "A chave da ilha",
+    "language": "pt-BR",
+    "structure": "free",
+    "sections": [
+      {
+        "id": "41000000-0000-4000-8000-000000000000",
+        "title": "A chave",
+        "kind": "section",
+        "paragraphs": [
+          {
+            "id": "41000000-0000-4000-8000-000000000001",
+            "text": "Esta é uma história inventada. Iara achou uma chave na areia.",
+            "kind": "dramatization",
+            "claimIds": [],
+            "pauseAfterMilliseconds": 600
+          },
+          {
+            "id": "41000000-0000-4000-8000-000000000002",
+            "text": "Ela levou 3 dias para descobrir que a porta era o próprio mar.",
+            "kind": "dramatization",
+            "claimIds": [],
+            "pauseAfterMilliseconds": 900
+          }
+        ]
+      },
+      {
+        "id": "41000000-0000-4000-8000-000000000003",
+        "title": "A maré",
+        "kind": "section",
+        "paragraphs": [
+          {
+            "id": "41000000-0000-4000-8000-000000000004",
+            "text": "A Lua contribui para as marés.",
+            "kind": "factual",
+            "claimIds": [
+              "50000000-0000-4000-8000-000000000000"
+            ],
+            "pauseAfterMilliseconds": 300
+          }
+        ]
+      }
+    ],
+    "glossary": []
+  }
+}
