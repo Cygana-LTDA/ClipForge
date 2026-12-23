@@ -254,7 +254,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(worker/reframing/detect|verticalad/scripts/comum/(face|adlib|capstyle))\.py$",
      {"api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     # the Skill checker reads these
-    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$)", {"scripts": None}),
+    (r"(skills/|canais/|scripts/|verticalad/|scheduler/|AGENTS\.md$|docs/index\.html$|pytest\.ini$|conftest\.py$)", {"scripts": None}),
 ]
 # What nothing tests, on purpose: texts for people, data and folders Git only keeps. Every other versioned file has a
 # rule above (test_run_tests.py reads the list from Git), so a new folder never passes in silence.
