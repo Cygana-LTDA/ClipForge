@@ -9,13 +9,16 @@
 
 import type { CSSProperties } from 'react';
 import type { ResolvedWord } from '../../../composition/types.ts';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { Easing } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import { selectionReveal } from '../selection-box/geometry.ts';
 import { SelectionOutline } from '../selection-box/SelectionOutline.tsx';
+import { useTitleFace } from '../shared/face.ts';
+import { repaintKey } from '../shared/repaint.ts';
 import { displayWord, type CaptionCase, type CaptionChunk, type CaptionMode } from './chunks.ts';
-import { CAPTION_MODE_STYLE, CAPTION_SIDE_INSET, punchFontSize } from './layout.ts';
+import { CAPTION_MODE_STYLE, CAPTION_SIDE_INSET, CAPTION_WORD_GAP, punchFontSize, WIDE_CAPTION, WIDE_CAPTION_SIZE, wideCaptionLines } from './layout.ts';
 
 export interface CaptionColors {
   text: string;
@@ -104,11 +107,62 @@ function wordStyle(mode: CaptionMode, word: ResolvedWord, frame: number, keyword
 }
 
 export function CaptionView({ chunk, frame, mode, keywords, textCase, y, size, colors, fontFamily, mark }: CaptionViewProps) {
+  const { horizontal } = useScreen();
+  const face = useTitleFace();
   if (!chunk) return null;
   const style = CAPTION_MODE_STYLE[mode];
   const texts = chunk.words.map((word) => displayWord(word.text, mode, textCase));
-  const fontSize = mode === 'punch' ? punchFontSize(texts.join(' '), size ?? style.size) : (size ?? style.size);
   const entrance = chunkEntrance(mode, frame - chunk.showFrom);
+  const drawWord = (word: ResolvedWord, i: number) => {
+    const keyword = keywords.has(word.index);
+    const reveal = mode === 'progressive' && keyword ? selectionReveal(frame - word.startFrame, 5) : null;
+    const pill = mode === 'pill' && keyword ? keywordPillScale(frame - word.startFrame) : 1;
+    return (
+      <span key={repaintKey(horizontal, word.index, pill) ?? word.index} {...textMark(mark)} style={{ position: 'relative', display: 'inline-block', ...wordStyle(mode, word, frame, keyword, colors) }}>
+        {texts[i]}
+        {reveal?.visible && (
+          <SelectionOutline key={repaintKey(horizontal, reveal.scale, reveal.opacity)} color={colors.keyword} pad={10} scale={reveal.scale} opacity={reveal.opacity} handles handleFill={colors.background} />
+        )}
+      </span>
+    );
+  };
+  const letterSpacing = mode === 'minimal' ? '0.01em' : '-0.01em';
+  if (horizontal) {
+    const marked = new Set(chunk.words.flatMap((word, i) => (keywords.has(word.index) ? [i] : [])));
+    const wide = wideCaptionLines(face, mode, texts, marked, size ?? WIDE_CAPTION_SIZE[mode]);
+    const moving = entrance.dy !== 0 || entrance.scale !== 1;
+    return (
+      <div
+        key={repaintKey(horizontal, entrance.opacity, entrance.dy, entrance.scale)}
+        style={{
+          position: 'absolute',
+          left: WIDE_CAPTION.x - WIDE_CAPTION.width / 2,
+          top: (y ?? WIDE_CAPTION.y) - WIDE_CAPTION.height / 2,
+          width: WIDE_CAPTION.width,
+          height: WIDE_CAPTION.height,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontFamily,
+          fontSize: wide.size,
+          fontWeight: style.weight,
+          lineHeight: style.lineHeight,
+          letterSpacing,
+          whiteSpace: 'nowrap',
+          ...(entrance.opacity < 1 && { opacity: entrance.opacity }),
+          ...(moving && { transform: `translateY(${entrance.dy.toFixed(3)}px) scale(${entrance.scale.toFixed(5)})` }),
+        }}
+      >
+        {wide.lines.map((line) => (
+          <div key={line[0]} style={{ display: 'flex', alignItems: 'baseline', columnGap: `${CAPTION_WORD_GAP}em` }}>
+            {line.map((i) => drawWord(chunk.words[i], i))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const fontSize = mode === 'punch' ? punchFontSize(texts.join(' '), size ?? style.size) : (size ?? style.size);
   return (
     <div
       style={{
@@ -120,29 +174,18 @@ export function CaptionView({ chunk, frame, mode, keywords, textCase, y, size, c
         flexWrap: mode === 'punch' ? 'nowrap' : 'wrap',
         justifyContent: 'center',
         alignItems: 'baseline',
-        columnGap: '0.26em',
+        columnGap: `${CAPTION_WORD_GAP}em`,
         fontFamily,
         fontSize,
         fontWeight: style.weight,
         lineHeight: style.lineHeight,
-        letterSpacing: mode === 'minimal' ? '0.01em' : '-0.01em',
+        letterSpacing,
         whiteSpace: 'nowrap',
         opacity: entrance.opacity,
         transform: `translateY(-50%) translateY(${entrance.dy.toFixed(3)}px) scale(${entrance.scale.toFixed(5)})`,
       }}
     >
-      {chunk.words.map((word, i) => {
-        const keyword = keywords.has(word.index);
-        const reveal = mode === 'progressive' && keyword ? selectionReveal(frame - word.startFrame, 5) : null;
-        return (
-          <span key={word.index} {...textMark(mark)} style={{ position: 'relative', display: 'inline-block', ...wordStyle(mode, word, frame, keyword, colors) }}>
-            {texts[i]}
-            {reveal?.visible && (
-              <SelectionOutline color={colors.keyword} pad={10} scale={reveal.scale} opacity={reveal.opacity} handles handleFill={colors.background} />
-            )}
-          </span>
-        );
-      })}
+      {chunk.words.map(drawWord)}
     </div>
   );
 }

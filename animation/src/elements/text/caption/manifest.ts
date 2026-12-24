@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import type { PropSchema } from '../../../manifest/types.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import type { PropChange, PropSchema } from '../../../manifest/types.ts';
 import type { BrandSurface } from '../../../brand/types.ts';
 import { CAPTION_MODES, type CaptionBlock, type CaptionCase, type CaptionMode } from './chunks.ts';
 
@@ -49,6 +49,20 @@ export const CAPTION_FIELDS = {
   size: { type: 'integer', required: false, min: 24, max: 160, label: 'Tamanho da fonte', description: 'Sem valor, o padrão do modo (punch ajusta pelo comprimento).' },
 } satisfies Record<string, PropSchema>;
 
+/** Measures of the horizontal (layout.ts): every mode in the caption area, and no caption under 56 px. */
+const WIDE_CAPTION_FIELDS = {
+  y: { min: 120, max: 960, description: 'Centro do bloco da legenda em px; sem valor, 828: o meio da faixa da legenda, em todos os modos.' },
+  size: { min: 56, description: 'Sem valor, o padrão do modo (punch 124, progressive, pill e phrase 68, minimal 72, window 64). É o máximo: diminui até 56 para caber em duas linhas na faixa da legenda.' },
+} satisfies Record<string, PropChange>;
+const WIDE_CAPTION_FIELDS_V2 = {
+  ...WIDE_CAPTION_FIELDS,
+  x: { min: 720, max: 1200, description: 'Só em phrase, window e na pílula com fase. Sem valor, 960: o meio da tela.' },
+} satisfies Record<string, PropChange>;
+const WIDE_CAPTION_FIELDS_V4 = {
+  ...WIDE_CAPTION_FIELDS_V2,
+  align: { description: 'Só em phrase e na pílula com fase. left: cada bloco começa na borda esquerda da faixa da legenda (x 336, com x em 960).' },
+} satisfies Record<string, PropChange>;
+
 /**
  * `text.caption` v1: ONE caption component synced to the narration words of
  * the composition (docs/index.html#animacao-legendas), with the modes `punch`,
@@ -65,11 +79,12 @@ export const captionEntry = defineEntry({
   durationRule: { kind: 'fromWords' },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     mode: { type: 'enum', required: false, default: 'punch', values: [...CAPTION_MODES], label: 'Modo' },
     ...CAPTION_FIELDS,
   },
+  formats: { horizontal: { props: WIDE_CAPTION_FIELDS } },
 });
 
 export const CAPTION_MODES_V2 = [...CAPTION_MODES, 'phrase', 'window'] as const;
@@ -94,6 +109,7 @@ export const captionEntryV2 = defineEntry({
     x: { type: 'integer', required: false, min: 330, max: 750, label: 'Centro horizontal', description: 'Só em phrase, window e na pílula com fase, que ocupam 660 px. Sem valor, 450: a faixa livre também em anúncio (x 120 a 780). 540 centra no quadro e serve só ao orgânico.' },
     size: { ...CAPTION_FIELDS.size, description: 'Sem valor, o padrão do modo. Em punch, phrase, window e na pílula com fase é o máximo: diminui até caber.' },
   },
+  formats: { horizontal: { props: WIDE_CAPTION_FIELDS_V2 } },
 });
 
 export const CAPTION_ALIGNS = ['center', 'left'] as const;
@@ -124,6 +140,7 @@ export const captionEntryV4 = defineEntry({
     ...captionEntryV3.props,
     align: { type: 'enum', required: false, default: 'center', values: [...CAPTION_ALIGNS], label: 'Alinhamento', description: 'Só em phrase e na pílula com fase. left: cada bloco começa na borda esquerda da faixa de 660 px (x 120, com x em 450), alinhado ao título de um anúncio.' },
   },
+  formats: { horizontal: { props: WIDE_CAPTION_FIELDS_V4 } },
 });
 
 /** Caption props of `text.caption` v5 and of the templates that follow it: the shared ones, with the blocks of the author. */

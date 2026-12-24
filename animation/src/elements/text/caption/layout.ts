@@ -13,10 +13,14 @@
  *   warning-free down to 1460. Never past 1580 (minimum margin, blocking).
  * - The block is centered horizontally between 200 px insets, the
  *   conservative right margin (platform buttons), mirrored on the left.
+ *
+ * In the horizontal every mode sits in the caption area every module shares (docs/index.html#formato-video): one line or
+ * two, never under WIDE_CAPTION_MIN, because the lying screen is seen smaller.
  */
 
+import { frameFormat } from '../../../frame-formats.ts';
 import { AD_FREE_AREA } from '../../../lint/math.ts';
-import { placeWords, type PlacedLine, type TypeFace } from '../shared/glyphs.ts';
+import { balanced, placeWords, textWidth, type PlacedLine, type TypeFace } from '../shared/glyphs.ts';
 import type { CaptionMode } from './chunks.ts';
 
 export interface CaptionModeStyle {
@@ -71,6 +75,20 @@ export const KEYWORD_BRAND_COLOR: Record<CaptionMode, string> = { punch: 'accent
  * Brand caption (text.caption v2): the column of AD_FREE_AREA, so the same piece serves organic and ad.
  * Two lines at BRAND_CAPTION_TWO_LINES_MAX, with the padding of the pill, still end above its bottom.
  */
+export interface BrandCaptionBox {
+  x: number;
+  y: number;
+  width: number;
+  size: number;
+  lineHeight: number;
+  padding: { x: number; top: number; bottom: number };
+  /** Below this size one line becomes two. */
+  oneLineMin: number;
+  twoLinesMax: number;
+  min: number;
+  /** Two lines of about the same length. */
+  balance?: boolean;
+}
 export const BRAND_CAPTION = {
   x: (AD_FREE_AREA.left + AD_FREE_AREA.right) / 2,
   y: 1180,
@@ -79,37 +97,95 @@ export const BRAND_CAPTION = {
   lineHeight: 1.2,
   /** Room of the pill around the text, em. */
   padding: { x: 0.5, top: 0.16, bottom: 0.22 },
-} as const;
-/** Below this size one line becomes two. */
-export const BRAND_CAPTION_ONE_LINE_MIN = 44;
-export const BRAND_CAPTION_TWO_LINES_MAX = 48;
-/** The lint warns below 32 px. */
-export const BRAND_CAPTION_MIN = 32;
+  oneLineMin: 44,
+  twoLinesMax: 48,
+  /** The lint warns below 32 px. */
+  min: 32,
+} as const satisfies BrandCaptionBox;
+
+const WIDE_AREA = frameFormat('horizontal').captionArea!;
+export const WIDE_CAPTION_MIN = 56;
+/** The same caption in the horizontal: two lines in the pill, with its padding, end inside the caption area. */
+export const WIDE_BRAND_CAPTION = {
+  ...BRAND_CAPTION,
+  x: (WIDE_AREA.left + WIDE_AREA.right) / 2,
+  y: (WIDE_AREA.top + WIDE_AREA.bottom) / 2,
+  width: WIDE_AREA.right - WIDE_AREA.left,
+  size: 68,
+  oneLineMin: 64,
+  twoLinesMax: 70,
+  min: WIDE_CAPTION_MIN,
+  balance: true,
+} as const satisfies BrandCaptionBox;
+export const brandCaptionBox = (horizontal: boolean): BrandCaptionBox => (horizontal ? WIDE_BRAND_CAPTION : BRAND_CAPTION);
 
 /** The window of `window`: as wide as the brand caption and ending where AD_FREE_AREA ends, always with room for two lines. */
-export const WINDOW_CAPTION = { width: BRAND_CAPTION.width, height: 208, y: AD_FREE_AREA.bottom - 104, bar: 52, padding: 32, size: 56, lineHeight: 1.2 } as const;
+export const WINDOW_CAPTION = { width: BRAND_CAPTION.width, height: 208, y: AD_FREE_AREA.bottom - 104, bar: 52, padding: 32, size: 56, lineHeight: 1.2, min: BRAND_CAPTION.min } as const;
+export type WindowCaptionBox = { [key in keyof typeof WINDOW_CAPTION]: number };
+/** In the horizontal, as tall as the caption area. Narrower than it: a short phrase alone in a window of its whole width looks lost. */
+export const WIDE_WINDOW_CAPTION: WindowCaptionBox = { width: 1000, height: WIDE_AREA.bottom - WIDE_AREA.top, y: WIDE_BRAND_CAPTION.y, bar: 44, padding: 36, size: 64, lineHeight: 1.18, min: WIDE_CAPTION_MIN };
 
 /** Lines and size of the words in the window: up to two lines, smaller only when they do not fit. */
-export function windowCaptionLines(face: TypeFace, words: readonly string[], maxSize: number): { size: number; lines: PlacedLine[] } {
-  const room = WINDOW_CAPTION.width - 2 * WINDOW_CAPTION.padding;
-  const tall = (WINDOW_CAPTION.height - WINDOW_CAPTION.bar - WINDOW_CAPTION.padding / 2) / WINDOW_CAPTION.lineHeight;
+export function windowCaptionLines(face: TypeFace, words: readonly string[], maxSize: number, box: WindowCaptionBox = WINDOW_CAPTION): { size: number; lines: PlacedLine[] } {
+  const room = box.width - 2 * box.padding;
+  const tall = (box.height - box.bar - box.padding / 2) / box.lineHeight;
   for (let size = Math.min(maxSize, Math.floor(tall)); ; size -= 1) {
     const lines = placeWords(face, words, size, room);
-    if (size <= BRAND_CAPTION_MIN || (lines.length * size <= tall && lines.every((line) => line.width <= room))) return { size, lines };
+    if (size <= box.min || (lines.length * size <= tall && lines.every((line) => line.width <= room))) return { size, lines };
   }
 }
 
 /** Lines and size of a brand caption, from the measured advances of the title face: one line while it stays readable, then two. */
-export function brandCaptionLines(face: TypeFace, words: readonly string[], maxSize: number, pill: boolean): { size: number; lines: PlacedLine[] } {
-  const width = (size: number) => BRAND_CAPTION.width - (pill ? 2 * BRAND_CAPTION.padding.x * size : 0);
+export function brandCaptionLines(face: TypeFace, words: readonly string[], maxSize: number, pill: boolean, box: BrandCaptionBox = BRAND_CAPTION): { size: number; lines: PlacedLine[] } {
+  const width = (size: number) => box.width - (pill ? 2 * box.padding.x * size : 0);
   const unit = placeWords(face, words, 1, Number.POSITIVE_INFINITY)[0]?.width ?? 0;
-  const one = Math.min(maxSize, Math.floor(BRAND_CAPTION.width / (unit + (pill ? 2 * BRAND_CAPTION.padding.x : 0))));
-  if (one >= Math.min(maxSize, BRAND_CAPTION_ONE_LINE_MIN)) return { size: one, lines: placeWords(face, words, one, Number.POSITIVE_INFINITY) };
-  let size = Math.min(maxSize, BRAND_CAPTION_TWO_LINES_MAX);
+  const one = Math.min(maxSize, Math.floor(box.width / (unit + (pill ? 2 * box.padding.x : 0))));
+  if (one >= Math.min(maxSize, box.oneLineMin)) return { size: one, lines: placeWords(face, words, one, Number.POSITIVE_INFINITY) };
+  let size = Math.min(maxSize, box.twoLinesMax);
   let lines = placeWords(face, words, size, width(size));
-  while (size > BRAND_CAPTION_MIN && (lines.length > 2 || lines.some((line) => line.width > width(size)))) {
+  while (size > box.min && (lines.length > 2 || lines.some((line) => line.width > width(size)))) {
     size -= 1;
     lines = placeWords(face, words, size, width(size));
   }
+  if (box.balance) lines = balanced(width(size), (room) => placeWords(face, words, size, room));
   return { size, lines };
+}
+
+/** Block center of the modes without a brand box, in the horizontal, and the largest size of each one. */
+export const WIDE_CAPTION = { x: WIDE_BRAND_CAPTION.x, y: WIDE_BRAND_CAPTION.y, width: WIDE_BRAND_CAPTION.width, height: WIDE_AREA.bottom - WIDE_AREA.top } as const;
+export const WIDE_CAPTION_SIZE: Record<CaptionMode, number> = { punch: 124, progressive: 68, pill: 68, minimal: 72 };
+/** What the table of advances, measured in the title weight, misses in the weight of each mode. Rounded up: a line may only be shorter than expected. */
+const WEIGHT_GROWTH: Record<CaptionMode, number> = { punch: 1.16, progressive: 1.1, pill: 1.1, minimal: 1 };
+/** Space between words of CaptionView, em. */
+export const CAPTION_WORD_GAP = 0.26;
+/** Room of the box around a spoken word (SelectionOutline and its handles), px on each side. */
+const BOX_ROOM = 20;
+/** Padding of the pill of a keyword, em, the two sides together. */
+const KEYWORD_PILL_ROOM = 0.6;
+
+/** Size and lines (indexes of `texts`) of a caption without a brand box in the horizontal: as large as two lines in the caption area take. */
+export function wideCaptionLines(face: TypeFace, mode: CaptionMode, texts: readonly string[], keywords: ReadonlySet<number>, maxSize: number): { size: number; lines: number[][] } {
+  const units = texts.map((text, i) => textWidth(face, text, 1) * WEIGHT_GROWTH[mode] + (mode === 'pill' && keywords.has(i) ? KEYWORD_PILL_ROOM : 0));
+  const breakAt = (room: number) => {
+    const lines: number[][] = [];
+    let width = 0;
+    units.forEach((unit, i) => {
+      const x = width + CAPTION_WORD_GAP;
+      if (lines.length > 0 && x + unit <= room) {
+        lines[lines.length - 1].push(i);
+        width = x + unit;
+      } else {
+        lines.push([i]);
+        width = unit;
+      }
+    });
+    return lines;
+  };
+  const { lineHeight } = CAPTION_MODE_STYLE[mode];
+  for (let size = maxSize; ; size -= 2) {
+    const room = (WIDE_CAPTION.width - 2 * BOX_ROOM) / size;
+    const lines = breakAt(room);
+    const fits = lines.length <= 2 && lines.length * size * lineHeight + BOX_ROOM <= WIDE_CAPTION.height && units.every((unit) => unit <= room);
+    if (fits || size <= Math.min(maxSize, WIDE_CAPTION_MIN)) return { size, lines: balanced(room, breakAt) };
+  }
 }
