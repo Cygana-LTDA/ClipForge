@@ -41,13 +41,15 @@ public static partial class AnimationLint
         "lint.caption.object_overlap", "lint.caption.tone_mid_sentence",
         // What goes wrong only on the horizontal screen (animation/src/lint/wide-screen.ts).
         "lint.picture.cropped", "lint.text.touching",
+        // Text that a motion.move makes wobble more than a phone lets one read (animation/src/lint/text-wobble.ts).
+        "lint.text.wobble",
     ];
 
     /// <summary>
     /// Sampled frames of the layout pass, ascending and unique: frame 0 (the hook rule needs it) and every
     /// <see cref="SampleStride"/>-th frame, the last frame, the start, middle and last frame of each scene, the first after its transition, and the
     /// first and last frame of each layer (entrances and exits are where text moves the most), and every point and turn of an
-    /// animated value: where what it moves reaches farthest.
+    /// animated value: where what it moves reaches farthest. Of one that repeats or wobbles, its lowest and highest frame.
     /// </summary>
     public static IReadOnlyList<int> SampleFrames(AnimationComposition composition)
     {
@@ -76,18 +78,18 @@ public static partial class AnimationLint
 
     /// <summary>
     /// Document frames of every animated value in the props, at any depth. The composition does not say which props are
-    /// tracks, so what counts is an object that reads as one with points; no other prop has that shape.
+    /// tracks, so what counts is an object that reads as one that moves; no other prop has that shape.
     /// </summary>
-    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, IReadOnlyList<AnimationCompositionWord>? words)
+    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, IReadOnlyList<AnimationCompositionWord>? words, string prop = "")
     {
         if (node is JsonArray list) return list.SelectMany(item => TrackFrames(item, start, duration, words));
         if (node is not JsonObject props) return [];
-        if (props["points"] is JsonArray)
+        if (props["points"] is JsonArray || props["wobble"] is JsonObject)
         {
-            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null);
-            if (MotionTrack.Resolve(JsonSerializer.SerializeToElement(props), timing).Track is { } track) return track.Frames().Select(frame => start + frame);
+            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null, Prop: prop);
+            if (MotionTrack.Resolve(JsonSerializer.SerializeToElement(props), timing).Track is { } track) return track.Frames(duration).Select(frame => start + frame);
         }
-        return props.SelectMany(property => TrackFrames(property.Value, start, duration, words));
+        return props.SelectMany(property => TrackFrames(property.Value, start, duration, words, property.Key));
     }
 
     /// <summary>
@@ -151,7 +153,8 @@ public static partial class AnimationLint
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
             or "lint.picture.cropped" or "lint.text.touching"
-            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" => AnimationIssue.WarningSeverity,
+            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence"
+            or "lint.text.wobble" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

@@ -31,11 +31,6 @@
     },
     {
       "severity": "error",
-      "code": "track.reserved",
-      "path": "/scenes/0/layers/1/props/x/repeat"
-    },
-    {
-      "severity": "error",
       "code": "track.order",
       "path": "/scenes/0/layers/1/props/x/points/1/frame"
     },
@@ -53,6 +48,16 @@
       "severity": "error",
       "code": "props.type",
       "path": "/scenes/0/layers/2/props/copies/0/scale"
+    },
+    {
+      "severity": "error",
+      "code": "track.wobble",
+      "path": "/scenes/0/layers/3/props/x/wobble/hz"
+    },
+    {
+      "severity": "error",
+      "code": "track.range",
+      "path": "/scenes/0/layers/3/props/copies/0/scale/repeat/mode"
     },
     {
       "severity": "error",

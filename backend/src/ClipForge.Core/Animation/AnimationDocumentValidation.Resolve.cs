@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -116,6 +117,11 @@ internal sealed partial class AnimationDocumentValidation
             {
                 sink.Warning(warning.Code, path + warning.Path, warning.Message);
             }
+        }
+
+        foreach (var twin in MotionWobble.Same(wobbles))
+        {
+            sink.Warning(twin.Code, twin.Path, twin.Message);
         }
 
         if (format == FrameFormat.Vertical && total > AnimationComposition.ReelsDurationFrames)

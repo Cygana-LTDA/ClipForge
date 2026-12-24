@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fitCurve, parseCurve, type MotionCurve } from '../src/time/curve.ts';
 import { Easing } from '../src/time/easing.ts';
-import { resolveTrack, roundHalfUp, trackAt, trackExtent, trackRangeIssues, trackTurns, trackWarnings, type Track, type TrackTiming } from '../src/time/track.ts';
+import { resolveTrack, roundHalfUp, sameWobbles, trackAt, trackFrames, trackExtent, trackRangeIssues, trackTurns, trackWarnings, type PlacedWobble, type Track, type TrackTiming } from '../src/time/track.ts';
 import { fixturesRoot } from './helpers/fixtures.ts';
 
 const fixture = JSON.parse(readFileSync(join(fixturesRoot, 'curves', 'curves.json'), 'utf8'));
@@ -67,8 +67,8 @@ describe('shared fixture', () => {
   });
 
   test('tracks: values, extremes and turns', () => {
-    for (const { name, track, durationFrames, words, at, values, min, max, turns } of fixture.tracks) {
-      const read = trackOf(track, timing(durationFrames, words));
+    for (const { name, track, durationFrames, words, at, values, min, max, turns, prop } of fixture.tracks) {
+      const read = trackOf(track, { ...timing(durationFrames, words), prop });
       at.forEach((frame: number, i: number) => same(trackAt(read, frame), values[i], `${name}, quadro ${frame}`));
       assert.deepEqual(trackExtent(read), { min, max }, name);
       assert.deepEqual(trackTurns(read), turns, name);
@@ -216,5 +216,72 @@ describe('tracks', () => {
   test('a refused range tells the number reached', () => {
     const track = trackOf({ points: [{ frame: 0, value: 0, curve: 'bezier(.34,1.56,.64,1)' }, { frame: 12, value: 1 }] }, timing(13));
     assert.match(trackRangeIssues(track, 0, 1)[0].message, /1\.0978 perto do quadro 6\.9, fora de 0 a 1/);
+  });
+});
+
+describe('repetition and wobble', () => {
+  const wobble = { amount: 1, hz: 3, smooth: 1, seed: 7 };
+  const values = (track: Track, frames: number[]) => frames.map((frame) => trackAt(track, frame));
+
+  test('numbers of the approved plan (section 5): the draw and its first swings, a fade away from the start', () => {
+    // The plan has no stop at the ends; a loop as long as the 20 minutes has none either, and the same first points.
+    const free = (seed: number, prop: string, smooth: number) => trackOf({ value: 0, wobble: { ...wobble, smooth, seed, loopFrames: 36000 } }, { ...timing(36000), prop });
+    assert.deepEqual([free(7, 'x', 1), free(7, 'y', 1), free(7, 'rotation', 1), free(8, 'x', 1)].map((track) => trackAt(track, 0)),
+      [0.5694076594765728, -0.29302798407981673, 0.011073470940699529, 0.5874957730990479]);
+    assert.deepEqual(values(free(7, 'x', 0), [0, 1]), [0.6318983459396919, 0.7009456809867681]);
+    const faded = trackOf({ value: 0, wobble }, timing(40000));
+    assert.deepEqual(values(faded, [17, 300, 35999]), [-0.41496900916365353, 0.4224084582732463, 0.04889566110290544]);
+  });
+
+  test('a frame does not depend on the frames asked before it', () => {
+    const track = trackOf({ points: [{ frame: 0, value: 0, curve: 'ease-in-out' }, { frame: 20, value: 9 }], repeat: { mode: 'ping-pong', finish: 'brake' }, wobble }, timing(300));
+    const frames = Array.from({ length: 300 }, (_, frame) => frame);
+    const inOrder = values(track, frames);
+    const jumping = frames.map((frame) => (frame * 97) % 300);
+    values(track, jumping).forEach((value, i) => same(value, inOrder[jumping[i]], `quadro ${jumping[i]}`));
+  });
+
+  test('a wobble never passes its amount, starts and ends at rest and uses most of its room', () => {
+    for (const seed of [0, 1, 7, 2147483647]) {
+      for (const smooth of [0, 0.5, 1]) {
+        const drawn = values(trackOf({ value: 0, wobble: { amount: 6, hz: 1, smooth, seed } }, timing(900)), Array.from({ length: 900 }, (_, frame) => frame));
+        const most = Math.max(...drawn.map(Math.abs));
+        assert.ok(most <= 6 && most > 2.5, `semente ${seed}, ${smooth}: ${most}`);
+        assert.deepEqual([drawn[0], drawn[899]], [0, 0]);
+        assert.ok(Math.abs(drawn[1]) < 0.5);
+      }
+    }
+  });
+
+  test('a loop of the wobble has the same frames every time around', () => {
+    const track = trackOf({ value: 0, wobble: { ...wobble, loopFrames: 45 } }, timing(180));
+    for (let frame = 0; frame < 45; frame++) for (const lap of [1, 2, 3]) same(trackAt(track, frame + 45 * lap), trackAt(track, frame), `quadro ${frame}`);
+  });
+
+  test('brake: never faster than the steady part, slower at every frame, and stops on the end of a pass', () => {
+    const track = trackOf({ points: [{ frame: 0, value: 0 }, { frame: 10, value: 10 }], repeat: { mode: 'add', finish: 'brake' } }, timing(100));
+    const steps = Array.from({ length: 99 }, (_, frame) => trackAt(track, frame + 1) - trackAt(track, frame));
+    steps.slice(1).forEach((step, i) => assert.ok(step <= steps[i] + 1e-9 && step >= 0, `quadro ${i + 1}`));
+    assert.ok(steps[98] < 0.05);
+    assert.equal(trackAt(track, 99) % 10, 0);
+  });
+
+  test('the frames a check has to look at are the lowest and the highest', () => {
+    const track = trackOf({ value: 0, wobble }, timing(200));
+    const [low, high] = trackFrames(track, 200);
+    const drawn = values(track, Array.from({ length: 200 }, (_, frame) => frame));
+    assert.deepEqual([drawn[low], drawn[high]], [Math.min(...drawn), Math.max(...drawn)]);
+    const once = trackOf({ points: [{ frame: 0, value: 0 }, { frame: 30, value: 9 }] }, timing(200));
+    assert.deepEqual(trackFrames(once, 200), [0, 30]);
+  });
+
+  test('two layers that wobble alike at the same time are told apart by the seed', () => {
+    const place = (path: string, seed: number, start: number, end: number, prop = 'x', owner = path): PlacedWobble =>
+      ({ path, owner, prop, start, end, wobble: trackOf({ value: 0, wobble: { ...wobble, seed } }, timing(90)).wobble! });
+    const paths = (list: PlacedWobble[]) => sameWobbles(list).map((issue) => issue.path);
+    assert.deepEqual(paths([place('/a', 7, 0, 60), place('/b', 7, 59, 90)]), ['/b/wobble/seed']);
+    assert.deepEqual(paths([place('/a', 7, 0, 60), place('/b', 7, 60, 90)]), []);
+    assert.deepEqual(paths([place('/a', 7, 0, 60), place('/b', 8, 0, 60)]), []);
+    assert.deepEqual(paths([place('/a/x', 7, 0, 60, 'x', '/a'), place('/a/y', 7, 0, 60, 'y', '/a'), place('/b/y', 7, 0, 60, 'y', '/b')]), ['/b/y/wobble/seed']);
   });
 });

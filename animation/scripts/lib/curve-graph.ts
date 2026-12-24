@@ -4,6 +4,7 @@
 import type { ResolvedComposition } from '../../src/composition/types.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { resolveTrack, trackAt, trackExtent, trackTurns, wordFrameFrom, type Track, type TrackPoint } from '../../src/time/track.ts';
+import { repeatAt } from '../../src/time/repeat.ts';
 import { ExampleError } from './example-error.ts';
 
 export interface LayerGraph {
@@ -13,7 +14,7 @@ export interface LayerGraph {
   durationFrames: number;
   /** Document says `word`, the picture says which one. By prop and point. */
   words: ReadonlyMap<string, string>;
-  tracks: { prop: string; track: Extract<Track, { kind: 'points' }> }[];
+  tracks: { prop: string; track: Track }[];
 }
 
 interface Look {
@@ -60,10 +61,10 @@ export function layerGraph(composition: ResolvedComposition, manifest: Animation
   const tracks: LayerGraph['tracks'] = [];
   for (const [prop, schema] of Object.entries(entryOf(layer.element).props)) {
     if (schema.type !== 'track' || layer.props[prop] === undefined) continue;
-    const { track } = resolveTrack(layer.props[prop], timing);
-    if (track?.kind !== 'points' || trackExtent(track).min === trackExtent(track).max) continue;
+    const { track } = resolveTrack(layer.props[prop], { ...timing, prop });
+    if (!track || trackExtent(track).min === trackExtent(track).max) continue;
     tracks.push({ prop, track });
-    (layer.props[prop] as { points: { word?: number }[] }).points.forEach(({ word }, i) => {
+    (layer.props[prop] as { points?: { word?: number }[] }).points?.forEach(({ word }, i) => {
       if (word !== undefined) words.set(`${prop}/${i}`, composition.words!.find((item) => item.index === word)!.text.replace(/[.,;:!?…]+$/u, ''));
     });
   }
@@ -98,6 +99,32 @@ export function describeStretch(from: TrackPoint, to: TrackPoint, fps: number, l
   return `${way}, com uma curva própria${turns.length > 0 ? `: passa até ${turns.map((turn) => shown(turn.value, look)).join(' e ')} e volta` : ''}.`;
 }
 
+/** What the repetition and the wobble of a value do, in the same words. */
+export function describeModifiers(track: Track, fps: number, look: Look): string[] {
+  const told: string[] = [];
+  if (track.kind === 'points' && track.repeat) {
+    const { mode, finish, passes, pause, unit, length } = track.repeat;
+    const ways = { restart: 'Recomeça do início', 'ping-pong': 'Vai e volta', add: 'Repete, cada vez a partir de onde parou' }[mode];
+    const end = finish ? { cut: 'até a camada acabar', lap: 'e para no fim da última volta que cabe', brake: 'e freia até parar no fim', fit: 'com as voltas ajustadas para acabar no último quadro' }[finish] : `${passes} ${passes === 1 ? 'vez' : 'vezes'}${mode === 'ping-pong' ? ', contando a ida e a volta' : ''}`;
+    told.push(`${ways} ${end}. Cada passada dura ${seconds(length / unit, fps)}${pause > 0 ? `, com ${seconds(pause / unit, fps)} parado entre elas` : ''}.`);
+  }
+  if (track.wobble) {
+    const { amount, hz, smooth } = track.wobble;
+    told.push(`Treme até ${shown(amount, look)} para cada lado, umas ${number(hz, 1)} vezes por segundo, ${smooth >= 0.5 ? 'macio' : 'seco'}. É um sorteio que se repete igual em todo vídeo.`);
+  }
+  return told;
+}
+
+/** Repeated or wobbling: drawn frame by frame, because it is no longer the way from one point to the next. */
+const isLive = (track: Track) => track.wobble !== undefined || (track.kind === 'points' && track.repeat !== undefined);
+
+/** Units per second at a frame, taken from the frames beside it. The jump of a new pass is a jump, not speed. */
+function liveSpeed(track: Track, frame: number, fps: number): number {
+  const passAt = (at: number) => (track.kind === 'points' && track.repeat?.mode === 'restart' && at > track.points[0].frame ? repeatAt(track.repeat, at - track.points[0].frame).pass : 0);
+  const [a, b] = [Math.max(0, frame - 0.05), frame + 0.05];
+  return passAt(a) === passAt(b) ? (Math.abs(trackAt(track, b) - trackAt(track, a)) / (b - a)) * fps : 0;
+}
+
 /** Units per second at a frame of a stretch, never negative. A jump has no speed: it is drawn as a jump. */
 export function speedAt(from: TrackPoint, to: TrackPoint, frame: number, fps: number): number {
   if (from.curve.kind === 'hold') return 0;
@@ -127,7 +154,7 @@ interface Shared {
 }
 
 function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGraph, look: Look, { fps, value, speed, from, to }: Shared): string {
-  const { points } = track;
+  const points = track.kind === 'points' ? track.points : [];
   const x = (frame: number) => LEFT + ((frame - from) / (to - from)) * PLOT;
   const y = (v: number) => {
     const share = (v - value.min) / (value.max - value.min);
@@ -135,9 +162,13 @@ function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGra
   };
   const z = (v: number) => SPEED.top + SPEED.height * (1 - v / speed);
   const line = (list: [number, number][]) => list.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
-  const where: [number, number][] = [[x(from), y(points[0].value)]];
+  const where: [number, number][] = isLive(track) ? [] : [[x(from), y(points[0].value)]];
   const fast: [number, number][] = [[x(from), z(0)]];
-  points.slice(0, -1).forEach((a, i) => {
+  for (let n = 0; isLive(track) && n <= (to - from) * 4; n++) {
+    where.push([x(from + n / 4), y(trackAt(track, from + n / 4))]);
+    fast.push([x(from + n / 4), z(liveSpeed(track, from + n / 4, fps))]);
+  }
+  (isLive(track) ? [] : points.slice(0, -1)).forEach((a, i) => {
     const b = points[i + 1];
     const steps = Math.max(24, (b.frame - a.frame) * 4);
     const jumps = a.curve.kind === 'hold';
@@ -150,16 +181,17 @@ function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGra
     fast.push([x(b.frame), z(0)]);
   });
   const last = points[points.length - 1];
-  where.push([x(last.frame), y(last.value)], [x(to), y(last.value)]);
+  if (!isLive(track)) where.push([x(last.frame), y(last.value)], [x(to), y(last.value)]);
   fast.push([x(to), z(0)]);
 
   // The ends are always named; a point too close to a named one keeps only its dot.
   const named: number[] = [];
-  for (const { frame } of [points[0], last, ...points.slice(1, -1)]) if (named.every((other) => Math.abs(x(other) - x(frame)) >= LABEL_ROOM)) named.push(frame);
+  for (const { frame } of points.length > 0 ? [points[0], last, ...points.slice(1, -1)] : []) if (named.every((other) => Math.abs(x(other) - x(frame)) >= LABEL_ROOM)) named.push(frame);
   const marks = points.map((point, i) => {
     const at = x(point.frame);
     const word = graph.words.get(`${prop}/${i}`);
-    const anchor = at < LEFT + 80 ? 'start' : at > LEFT + PLOT - 80 ? 'end' : 'middle';
+    // One near the left edge starts at its line, so that it does not run into the first.
+    const anchor = at < LEFT + 180 ? 'start' : at > LEFT + PLOT - 80 ? 'end' : 'middle';
     const above = y(point.value) > VALUE.top + 45;
     const label = !named.includes(point.frame) ? '' : `<text x="${at.toFixed(1)}" y="782" text-anchor="${anchor}">${seconds(point.frame, fps)}</text><text class="small" x="${at.toFixed(1)}" y="822" text-anchor="${anchor}">quadro ${point.frame}</text>${word === undefined ? '' : `<text class="small word" x="${at.toFixed(1)}" y="860" text-anchor="${anchor}">«${escape(word)}»</text>`}`;
     const value = label && `<text x="${at.toFixed(1)}" y="${(y(point.value) + (above ? -22 : 48)).toFixed(1)}" text-anchor="${anchor}">${shown(point.value, look)}</text>`;
@@ -169,14 +201,18 @@ function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGra
   return `<svg width="${WIDTH - 48}" height="${graph.words.size > 0 ? 880 : 840}">${base}` +
     `<polygon class="fast" points="${line(fast)}"/><polyline class="fast-line" points="${line(fast)}"/>` +
     `<polyline class="where" points="${line(where)}"/>${marks}` +
-    `<text class="name" x="${LEFT}" y="36">Caminho</text><text class="name" x="${LEFT}" y="${SPEED.top - 58}">Velocidade</text><text class="small" x="${LEFT}" y="${SPEED.top - 20}">no máximo ${shown(topSpeed(track, fps), look)} por segundo</text></svg>`;
+    `<text class="name" x="${LEFT}" y="36">Caminho</text><text class="name" x="${LEFT}" y="${SPEED.top - 58}">Velocidade</text><text class="small" x="${LEFT}" y="${SPEED.top - 20}">no máximo ${shown(topSpeed(track, graph.durationFrames, fps), look)} por segundo</text></svg>`;
 }
 
 /** Speed at the fastest place of a value. */
-const topSpeed = (track: LayerGraph['tracks'][number]['track'], fps: number) => Math.max(...track.points.slice(0, -1).flatMap((a, i) => {
-  const b = track.points[i + 1];
-  return Array.from({ length: 101 }, (_, n) => speedAt(a, b, a.frame + ((b.frame - a.frame) * n) / 100, fps));
-}));
+function topSpeed(track: Track, durationFrames: number, fps: number): number {
+  if (isLive(track)) return Math.max(...Array.from({ length: (durationFrames - 1) * 4 }, (_, n) => liveSpeed(track, n / 4, fps)));
+  const points = track.kind === 'points' ? track.points : [];
+  return Math.max(...points.slice(0, -1).flatMap((a, i) => {
+    const b = points[i + 1];
+    return Array.from({ length: 101 }, (_, n) => speedAt(a, b, a.frame + ((b.frame - a.frame) * n) / 100, fps));
+  }));
+}
 
 /** Stretches told in words; the rest is in the picture. */
 const MAX_SENTENCES = 6;
@@ -184,8 +220,9 @@ const MAX_SENTENCES = 6;
 /** The whole page: one card per value, layer after layer. */
 export function graphHtml(graphs: readonly LayerGraph[], manifest: AnimationManifest, fps: number): string {
   const lookOf = (prop: string): Look => LOOKS[prop] ?? { title: manifest.elements.map((entry) => entry.props[prop]).find((schema) => schema?.type === 'track')?.label ?? prop, unit: '', factor: 1 };
-  const everyTrack = graphs.flatMap((graph) => graph.tracks);
-  const frames = everyTrack.flatMap(({ track }) => track.points.map((point) => point.frame));
+  const everyTrack = graphs.flatMap((graph) => graph.tracks.map((item) => ({ ...item, durationFrames: graph.durationFrames })));
+  // What repeats or wobbles is worth seeing whole.
+  const frames = everyTrack.flatMap(({ track, durationFrames }) => (isLive(track) || track.kind === 'fixed' ? [0, durationFrames - 1] : track.points.map((point) => point.frame)));
   const shortest = Math.min(...graphs.map((graph) => graph.durationFrames)) - 1;
   // A little of the stillness on each side, and nothing of the rest of a long layer.
   const from = Math.max(0, Math.min(...frames) - 6);
@@ -193,14 +230,14 @@ export function graphHtml(graphs: readonly LayerGraph[], manifest: AnimationMani
   const sections = graphs.map((graph) => {
     const cards = graph.tracks.map((item) => {
       const look = lookOf(item.prop);
-      const same = everyTrack.filter(({ prop }) => prop === item.prop).map(({ track }) => track);
-      const extents = same.map(trackExtent);
+      const same = everyTrack.filter(({ prop }) => prop === item.prop);
+      const extents = same.map(({ track }) => trackExtent(track));
       const shared: Shared = {
-        fps, from, to, speed: Math.max(...same.map((track) => topSpeed(track, fps))) || 1,
+        fps, from, to, speed: Math.max(...same.map(({ track, durationFrames }) => topSpeed(track, durationFrames, fps))) || 1,
         value: { min: Math.min(...extents.map(({ min }) => min)), max: Math.max(...extents.map(({ max }) => max)) },
       };
-      const { points } = item.track;
-      const told = points.slice(0, -1).map((point, i) => describeStretch(point, points[i + 1], fps, look));
+      const points = item.track.kind === 'points' ? item.track.points : [];
+      const told = [...describeModifiers(item.track, fps, look), ...points.slice(0, -1).map((point, i) => describeStretch(point, points[i + 1], fps, look))];
       const list = told.slice(0, MAX_SENTENCES).map((sentence) => `<li>${escape(sentence)}</li>`).join('') + (told.length > MAX_SENTENCES ? `<li>E mais ${told.length - MAX_SENTENCES} trechos, no desenho.</li>` : '');
       return `<article><h2>${escape(look.title)}</h2>${graphSvg(item, graph, look, shared)}<ul>${list}</ul></article>`;
     }).join('');

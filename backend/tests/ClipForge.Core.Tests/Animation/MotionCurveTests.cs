@@ -63,7 +63,7 @@ public sealed class MotionCurveTests
         foreach (var item in Cases("tracks"))
         {
             var name = Text(item, "name");
-            var track = Track(item, Timing(item));
+            var track = Track(item, item.TryGetProperty("prop", out var prop) ? Timing(item) with { Prop = prop.GetString()! } : Timing(item));
             var at = Numbers(item, "at");
             var values = Numbers(item, "values");
             for (var i = 0; i < at.Length; i++) Same(values[i], track.At(at[i]), $"{name}, quadro {at[i]}");

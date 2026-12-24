@@ -172,6 +172,7 @@ export const LintCodes = {
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',
+  textWobble: 'lint.text.wobble',
 } as const;
 
 export type LintCode = (typeof LintCodes)[keyof typeof LintCodes];

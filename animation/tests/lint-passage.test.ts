@@ -14,7 +14,7 @@ import { fixturesRoot } from './helpers/fixtures.ts';
 interface Fixture {
   durationFrames: number;
   box: Rect;
-  cases: { name: string; accepted: boolean; move: Record<string, unknown>; frames: number[] }[];
+  cases: { name: string; accepted: boolean; carried?: false; move: Record<string, unknown>; frames: number[] }[];
 }
 const { durationFrames, box, cases }: Fixture = JSON.parse(readFileSync(join(fixturesRoot, 'lint', 'passages.json'), 'utf8'));
 
@@ -85,7 +85,7 @@ describe('text that crosses the edge of the safe area', () => {
 });
 
 describe('text that its own element carries across the edge', () => {
-  for (const { name, accepted, move } of cases) {
+  for (const { name, accepted, move } of cases.filter(({ carried }) => carried !== false)) {
     test(`${name}: ${accepted ? 'accepted' : 'refused'}`, () => {
       const codes = lintCarried(move).map((issue) => issue.code);
       assert.equal(codes.includes('lint.safe_area.minimum'), !accepted, codes.join());

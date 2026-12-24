@@ -10,7 +10,7 @@
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
 import type { ResolvedComposition } from '../composition/types.ts';
-import { resolveTrack, trackAt, wordFrameFrom } from '../time/track.ts';
+import { resolveTrack, trackAt, wordFrameFrom, type Track } from '../time/track.ts';
 import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
 import type { MeasuredText, Rect } from './types.ts';
 
@@ -32,6 +32,8 @@ export interface LayerMotion {
   end: number;
   /** Offset from the place of the layer, and whether its opacity lets it be seen. */
   at(frame: number): { x: number; y: number; seen: boolean };
+  /** The same without the wobble, when there is one: a text that trembles in its place has stopped (lint/text-wobble.ts limits it). */
+  steady?(frame: number): { x: number; y: number };
 }
 
 export type MotionOf = (text: Pick<MeasuredText, 'scene' | 'layer'>) => LayerMotion | null;
@@ -55,19 +57,22 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
     .map((host) => {
       const start = scene.startFrame + host.startFrame;
       const timing = { durationFrames: host.endFrame - host.startFrame, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined };
-      const track = (prop: string) => (host.props[prop] === undefined ? null : resolveTrack(host.props[prop], timing).track);
+      const track = (prop: string) => (host.props[prop] === undefined ? null : resolveTrack(host.props[prop], { ...timing, prop }).track);
       return { start, end: scene.startFrame + host.endFrame, x: track('x'), y: track('y'), opacity: track('opacity') };
     });
   if (!hosts.some(({ x, y }) => x?.kind === 'points' || y?.kind === 'points')) return null;
+  const calm = (track: Track | null) => track && { ...track, wobble: undefined };
+  const value = (frame: number, prop: 'x' | 'y' | 'opacity', none: number, steady = false) => {
+    // Outside the time of its host the layer is in its own place.
+    const host = hosts.find(({ start, end }) => frame >= start && frame < end);
+    const track = steady ? calm(host?.[prop] ?? null) : host?.[prop];
+    return host && track ? trackAt(track, frame - host.start) : none;
+  };
   return {
     start: scene.startFrame + layer.startFrame,
     end: Math.min(scene.startFrame + layer.endFrame, scene.endFrame),
-    at(frame) {
-      // Outside the time of its host the layer is in its own place.
-      const host = hosts.find(({ start, end }) => frame >= start && frame < end);
-      const value = (prop: 'x' | 'y' | 'opacity', none: number) => (host?.[prop] ? trackAt(host[prop], frame - host.start) : none);
-      return { x: value('x', 0), y: value('y', 0), seen: value('opacity', 1) >= seenFrom };
-    },
+    at: (frame) => ({ x: value(frame, 'x', 0), y: value(frame, 'y', 0), seen: value(frame, 'opacity', 1) >= seenFrom }),
+    ...(hosts.some(({ x, y }) => x?.wobble || y?.wobble) && { steady: (frame: number) => ({ x: value(frame, 'x', 0, true), y: value(frame, 'y', 0, true) }) }),
   };
 }
 
@@ -142,9 +147,10 @@ export interface MeasuredBounds {
 }
 
 export function isAtRest(motion: LayerMotion, frame: number): boolean {
+  const place = (at: number) => motion.steady?.(at) ?? motion.at(at);
   const step = (to: number) => {
     if (to < motion.start || to >= motion.end) return 0;
-    const [a, b] = [motion.at(frame), motion.at(to)];
+    const [a, b] = [place(frame), place(to)];
     return Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
   };
   return step(frame - 1) < REST_PX && step(frame + 1) < REST_PX;

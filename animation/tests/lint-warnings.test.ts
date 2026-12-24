@@ -7,6 +7,7 @@ import { LayoutLint } from '../src/lint/analyze.ts';
 import { CaptionObjectsLint } from '../src/lint/caption-objects.ts';
 import { captionToneIssues } from '../src/lint/caption-tone.ts';
 import { horizontalPlace } from '../src/lint/horizontal-place.ts';
+import { TextWobbleLint } from '../src/lint/text-wobble.ts';
 import type { MeasuredObject, MeasuredText, Rect } from '../src/lint/types.ts';
 import { headMark, objectMark } from '../src/runtime/object-marks.ts';
 
@@ -116,4 +117,25 @@ describe('prop of a side overrun', () => {
   });
 
   test('an unknown element keeps the place of its mark', () => assert.equal(pathOf('nada.disso', wide), `${props}/y`));
+});
+
+describe('text that wobbles', () => {
+  const layer = (id: string, element: string, props: Record<string, unknown>) => ({ id, element: { id: element, version: 1 }, startFrame: 0, endFrame: 90, z: 0, props });
+  const wobble = (amount: number) => ({ value: 0, wobble: { amount, hz: 0.5, smooth: 0.8, seed: 7 } });
+  function shaken(move: Record<string, unknown>, element = 'motion.move') {
+    const lint = new TextWobbleLint({ width: 1080, height: 1920, scenes: [{ kind: 'layers', startFrame: 0, endFrame: 90, durationFrames: 90,
+      layers: [layer('a', 'basic.text', {}), layer('b', element, { content: 'A', ...move })] }] } as unknown as ResolvedComposition);
+    lint.add(0, [text([rect(240, 900, 840, 1000)])]);
+    return lint.issues();
+  }
+
+  test('up to 6 px is read; the same angle is too much far from the turning point', () => {
+    assert.deepEqual(shaken({ x: wobble(4), y: wobble(4) }), []);
+    assert.deepEqual(shaken({ x: { value: 0 }, y: { points: [{ frame: 0, value: 0 }, { frame: 30, value: 90 }] } }), []);
+    const [issue] = shaken({ x: wobble(5), y: wobble(5) });
+    assert.deepEqual([issue.severity, issue.code, issue.path, issue.actual], ['warning', 'lint.text.wobble', '/scenes/0/layers/1/props', '7.1 px']);
+    assert.deepEqual(shaken({ rotation: wobble(1), pivotX: 540, pivotY: 950 }), []);
+    assert.equal(shaken({ rotation: wobble(1), pivotX: 540, pivotY: 0 }).length, 1);
+    assert.deepEqual(shaken({ x: wobble(50) }, 'motion.other'), []);
+  });
 });

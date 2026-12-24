@@ -19,7 +19,8 @@ public sealed record MotionIssue(string Code, string Path, string Message);
 /// narration (a point by word is an error).
 /// </param>
 /// <param name="WordsUnknown">The words cannot be told now, because the narration has an error: they are not reported.</param>
-public sealed record MotionTiming(int? DurationFrames, Func<int, int?>? WordFrame = null, bool WordsUnknown = false);
+/// <param name="Prop">Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it.</param>
+public sealed record MotionTiming(int? DurationFrames, Func<int, int?>? WordFrame = null, bool WordsUnknown = false, string Prop = "x");
 
 /// <summary>
 /// <c>Track</c> is null when there is an issue, or when a point has no frame yet because the timing is not known.
@@ -31,8 +32,9 @@ public sealed record MotionTrackResult(MotionTrack? Track, IReadOnlyList<MotionI
 /// Animated value: where a number is at each frame. Twin of animation/src/time/track.ts, with the same shared fixture,
 /// codes, paths and arithmetic.
 /// Written as an object whose KEY says what it is, so a new kind of source never changes an old document:
-/// <c>{ "value": 40 }</c> (fixed) or <c>{ "points": [{ "frame", "value", "curve" }, …] }</c>. <c>link</c>, <c>formula</c>,
-/// <c>repeat</c> and <c>wobble</c> are reserved and refused. A point says when with <c>frame</c>, <c>frame</c> with
+/// <c>{ "value": 40 }</c> (fixed) or <c>{ "points": [{ "frame", "value", "curve" }, …] }</c>. <c>link</c> and <c>formula</c>
+/// are reserved and refused. Two modifiers go beside them: <c>repeat</c> (<see cref="MotionRepeat"/>), which repeats the
+/// points, and <c>wobble</c> (<see cref="MotionWobble"/>), which adds chance to the value. A point says when with <c>frame</c>, <c>frame</c> with
 /// <c>"from": "end"</c> (0 is the last frame) or <c>word</c>; the three become frames BEFORE order and duration are
 /// checked, because two words can start on the same frame.
 /// </summary>
@@ -59,26 +61,29 @@ public sealed class MotionTrack
     [
         ("link", "Vínculo com outra propriedade ainda não existe: o nome está reservado. Use value ou points."),
         ("formula", "Fórmula não é aceita: o lugar está reservado. Use value ou points."),
-        ("repeat", "Repetição ainda não existe: o nome está reservado para uma entrega futura. Escreva os pontos."),
-        ("wobble", "Tremor ainda não existe: o nome está reservado para uma entrega futura."),
     ];
     private static readonly string[] TrackKeys = [.. Sources, "repeat", "wobble"];
     private static readonly string[] PointKeys = ["frame", "from", "word", "value", "curve"];
 
     private readonly double fixedValue;
 
-    private MotionTrack(double value)
+    private MotionTrack(double value, IReadOnlyList<MotionPoint> points, MotionRepeat? repeat, MotionWobble? wobble)
     {
         fixedValue = value;
-        Points = [];
+        Points = points;
+        Repeat = repeat;
+        Wobble = wobble;
     }
-
-    private MotionTrack(IReadOnlyList<MotionPoint> points) => Points = points;
 
     /// <summary>Every point on a frame, in order. Empty in a fixed value.</summary>
     public IReadOnlyList<MotionPoint> Points { get; }
 
+    /// <summary>No points. It may still wobble.</summary>
     public bool IsFixed => Points.Count == 0;
+
+    public MotionRepeat? Repeat { get; }
+
+    public MotionWobble? Wobble { get; }
 
     /// <summary>
     /// Reads an animated value and turns <c>word</c> and <c>from: "end"</c> into frames. Reports every problem at once;
@@ -94,7 +99,7 @@ public sealed class MotionTrack
             return new(null, issues);
         }
 
-        UnknownKeys(input, TrackKeys, "", issues);
+        MotionFields.UnknownKeys(input, TrackKeys, "", issues);
         foreach (var (key, message) in ReservedKeys)
         {
             if (input.TryGetProperty(key, out _)) issues.Add(new("track.reserved", "/" + key, message));
@@ -111,8 +116,46 @@ public sealed class MotionTrack
         double? value = input.TryGetProperty("value", out var valueElement) ? ReadValue(valueElement, "/value", issues) : null;
         var points = input.TryGetProperty("points", out var pointsElement) ? ReadPoints(pointsElement, timing, issues) : null;
 
-        if (issues.Count > 0) return new(null, issues);
-        return new(value is { } number ? new(number) : points is null ? null : new(Fitted(points)), issues);
+        var wobbles = input.TryGetProperty("wobble", out var wobbleElement);
+        var wobble = wobbles ? MotionWobble.Read(wobbleElement, timing.Prop, timing.DurationFrames, issues) : null;
+        // A repetition is read only over good points: their frames are its length.
+        var repeats = input.TryGetProperty("repeat", out var repeatElement);
+        var repeat = repeats && issues.Count == 0 ? ReadRepeat(repeatElement, points, value is not null, timing, issues) : null;
+
+        // Without an issue, a missing part needs the duration, or a word that cannot be told now.
+        if (issues.Count > 0 || wobbles && wobble is null || repeats && repeat is null) return new(null, issues);
+        return new(value is { } number ? new(number, [], null, wobble) : points is null ? null : new(0, Fitted(points), repeat, wobble), issues);
+    }
+
+    private static MotionRepeat? ReadRepeat(JsonElement input, List<MotionPoint>? points, bool isFixed, MotionTiming timing, List<MotionIssue> issues)
+    {
+        if (isFixed || points is { Count: < 2 })
+        {
+            issues.Add(new("track.repeat", "/repeat", "Só se repete um movimento: escreva dois pontos ou mais em points."));
+            return null;
+        }
+
+        if (points is null) return null;
+        var repeat = MotionRepeat.Read(input, points[^1].Frame - points[0].Frame, timing.DurationFrames - 1 - points[0].Frame, issues);
+        if (input.ValueKind != JsonValueKind.Object) return null;
+        var mirrored = input.TryGetProperty("mode", out var mode) && mode.ValueKind == JsonValueKind.String && mode.GetString() == "ping-pong";
+        var paced = input.TryGetProperty("periodFrames", out _);
+        for (var i = 0; i < points.Count - 1; i++)
+        {
+            var curve = points[i].Curve;
+            var path = Invariant($"/points/{i}/curve");
+            if (mirrored && curve.Kind == MotionCurve.Hold)
+            {
+                issues.Add(new("track.repeat", path, "Em ping-pong a volta mostraria o salto de hold por um quadro só. Use restart, ou outra curva."));
+            }
+
+            if (paced && curve.Stretches.Count > 0)
+            {
+                issues.Add(new("track.repeat", path, $"As batidas de {curve.Text} caem em quadros inteiros, e periodFrames as tira de lá. Tire periodFrames e escreva os pontos no tempo certo."));
+            }
+        }
+
+        return repeat;
     }
 
     private static MotionPoint[] Fitted(List<MotionPoint> points) =>
@@ -125,7 +168,25 @@ public sealed class MotionTrack
     public double At(double frame)
     {
         if (!double.IsFinite(frame)) throw new ArgumentOutOfRangeException(nameof(frame), "O quadro precisa ser finito.");
+        var value = SteadyAt(frame);
+        return Wobble is null ? value : value + Wobble.At(frame);
+    }
+
+    /// <summary>Without the wobble.</summary>
+    private double SteadyAt(double frame)
+    {
         if (IsFixed) return fixedValue;
+        if (Repeat is null || frame <= Points[0].Frame) return PointsAt(frame);
+        var (place, pass) = Repeat.At(frame - Points[0].Frame);
+        var value = PointsAt(Points[0].Frame + place);
+        return Repeat.Mode == "add" ? value + pass * LapGain : value;
+    }
+
+    /// <summary>How much farther each pass of <c>add</c> ends.</summary>
+    private double LapGain => Points[^1].Value - Points[0].Value;
+
+    private double PointsAt(double frame)
+    {
         if (frame <= Points[0].Frame) return Points[0].Value;
         if (frame >= Points[^1].Frame) return Points[^1].Value;
         // Greatest i with Points[i].Frame <= frame: the frame of a point is u = 0 of ITS segment, which gives its value
@@ -146,29 +207,70 @@ public sealed class MotionTrack
     }
 
     /// <summary>
-    /// Where the value turns back inside a segment, in time order and usually between two frames: what a check that
-    /// samples frames has to look at too.
+    /// Where the value turns back inside a segment, in time order and usually between two frames, in the points as
+    /// written: repeat and wobble are apart.
     /// </summary>
     public IReadOnlyList<(double Frame, double Value)> Turns() =>
         Segments().SelectMany(segment => Turns(segment.From, segment.To)).ToArray();
 
-    /// <summary>Whole frames where a check that samples has to look: every point, and the frames around each turn.</summary>
-    public IReadOnlyList<int> Frames() =>
+    /// <summary>
+    /// Whole frames where a check that samples has to look: every point, and the frames around each turn. A repeated or
+    /// wobbling value has too many of them: the two frames where it is lowest and highest while its owner is on screen.
+    /// </summary>
+    public IReadOnlyList<int> Frames(int durationFrames)
+    {
+        if (Wobble is null && Repeat is null) return WrittenFrames();
+        var (low, high) = (0, 0);
+        var (min, max) = (At(0), At(0));
+        for (var frame = 1; frame < durationFrames; frame++)
+        {
+            var value = At(frame);
+            if (value < min) (low, min) = (frame, value);
+            if (value > max) (high, max) = (frame, value);
+        }
+
+        return [low, high];
+    }
+
+    private int[] WrittenFrames() =>
         [.. Points.Select(point => point.Frame), .. Turns().SelectMany(turn => new[] { (int)Math.Floor(turn.Frame), (int)Math.Ceiling(turn.Frame) })];
 
-    /// <summary>Lowest and highest value in continuous time.</summary>
+    /// <summary>Lowest and highest value in continuous time. A wobble counts whole, although it seldom gets there.</summary>
     public (double Min, double Max) Extent()
+    {
+        var (min, max) = SteadyExtent();
+        return Wobble is null ? (min, max) : (min - Wobble.Amount, max + Wobble.Amount);
+    }
+
+    private (double Min, double Max) SteadyExtent()
     {
         if (IsFixed) return (fixedValue, fixedValue);
         var values = Points.Select(point => point.Value).Concat(Turns().Select(turn => turn.Value)).ToArray();
-        return (values.Min(), values.Max());
+        var (min, max) = (values.Min(), values.Max());
+        if (Repeat is not { Mode: "add" }) return (min, max);
+        var far = (Repeat.Passes - 1) * LapGain;
+        return far < 0 ? (min + far, max) : (min, max + far);
     }
 
     /// <summary>
     /// Real value outside the range of a property: refused with the number reached, never cut. A written value outside is
-    /// reported on the point; a curve that overshoots between two good values, on the curve, once.
+    /// reported on the point; a curve that overshoots between two good values, on the curve, once; and what only the
+    /// repetition or the wobble takes out, on it.
     /// </summary>
     public IReadOnlyList<MotionIssue> RangeIssues(double min, double max)
+    {
+        var issues = PointRangeIssues(min, max);
+        if (issues.Count > 0) return issues;
+        if (Repeat is not null && Farther("/repeat/mode", "A soma das repetições", SteadyExtent(), "Repita menos vezes; para girar sem parar, use restart de 0 a 360.") is { } added) return [added];
+        return Wobble is not null && Farther("/wobble/amount", "O tremor", Extent(), "Diminua amount ou afaste o valor do limite.") is { } shaken ? [shaken] : [];
+
+        MotionIssue? Farther(string path, string what, (double Min, double Max) reached, string advice) =>
+            reached.Min < min - Slack || reached.Max > max + Slack
+                ? new("track.range", path, Invariant($"{what} leva o valor de {reached.Min:F4} a {reached.Max:F4}, fora de {min} a {max}. {advice}"))
+                : null;
+    }
+
+    private List<MotionIssue> PointRangeIssues(double min, double max)
     {
         var issues = new List<MotionIssue>();
         if (IsFixed)
@@ -204,9 +306,38 @@ public sealed class MotionTrack
     /// <summary>
     /// What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of
     /// <c>speed</c> or a hop of <c>bounce</c> or <c>elastic</c> shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a
-    /// segment between equal values does not move: neither is reported.
+    /// segment between equal values does not move: neither is reported. Then what a repetition does badly.
     /// </summary>
-    public IReadOnlyList<MotionIssue> Warnings()
+    public IReadOnlyList<MotionIssue> Warnings() => [.. SegmentWarnings(), .. RepeatWarnings()];
+
+    private IEnumerable<MotionIssue> RepeatWarnings()
+    {
+        if (Repeat is null) yield break;
+        var (first, last) = (Points[0].Value, Points[^1].Value);
+        if (Repeat.Unfinished)
+        {
+            yield return new("track.repeat_cut", "/repeat/passes", "As passadas pedidas não cabem no tempo da camada: a última é cortada. Alongue a camada ou peça menos.");
+        }
+
+        if (Repeat is { Mode: "restart", HasPause: false, Passes: > 1 } && first != last)
+        {
+            yield return new("track.repeat_seam", "/repeat/mode",
+                Invariant($"A cada volta o valor salta de {last} para {first}. Se o salto não se vê (giro de 360 graus, ou fora da tela), está certo; senão use ping-pong, uma pausa, ou termine no valor em que começou."));
+        }
+
+        if (!Repeat.IsMirrored && Repeat.Finish is not ("fit" or "brake")) yield break;
+        var index = -1;
+        foreach (var (from, to) in Segments())
+        {
+            index++;
+            if (from.Curve.Stretches.Count == 0 || to.Value == from.Value) continue;
+            yield return new("track.repeat_curve", Invariant($"/points/{index}/curve"), Repeat.IsMirrored
+                ? $"Na volta, {from.Curve.Text} toca de trás para a frente: o balanço vem antes do movimento. Use restart, ou uma curva que não quica."
+                : $"finish {Repeat.Finish} estica a passada, e as batidas de {from.Curve.Text} saem dos quadros inteiros. Use lap.");
+        }
+    }
+
+    private List<MotionIssue> SegmentWarnings()
     {
         var warnings = new List<MotionIssue>();
         var index = -1;
@@ -291,7 +422,7 @@ public sealed class MotionTrack
                 continue;
             }
 
-            UnknownKeys(point, PointKeys, path, issues);
+            MotionFields.UnknownKeys(point, PointKeys, path, issues);
             // An absent value is reported like a wrong one: default(JsonElement) is Undefined, not a number.
             var value = ReadValue(point.TryGetProperty("value", out var valueElement) ? valueElement : default, path + "/value", issues);
             var curve = ReadCurve(point, path, issues);
@@ -353,14 +484,14 @@ public sealed class MotionTrack
         var key = byWord ? "word" : "frame";
         var written = byWord ? word : frameElement;
         var at = path + "/" + key;
-        if (written.ValueKind == JsonValueKind.Number && !TryFinite(written, out _))
+        if (written.ValueKind == JsonValueKind.Number && !MotionFields.TryFinite(written, out _))
         {
-            NotFinite(at, issues);
+            MotionFields.NotFinite(at, issues);
             return null;
         }
 
         // Integers are accepted by value (12.0 is 12): JavaScript cannot tell them apart.
-        if (written.ValueKind != JsonValueKind.Number || !TryFinite(written, out var number) || Math.Floor(number) != number || number is < 0 or > int.MaxValue)
+        if (written.ValueKind != JsonValueKind.Number || !MotionFields.TryFinite(written, out var number) || Math.Floor(number) != number || number is < 0 or > int.MaxValue)
         {
             issues.Add(new(byWord ? "track.word" : "track.time", at, $"{key} é um número inteiro a partir de 0."));
             return null;
@@ -408,9 +539,9 @@ public sealed class MotionTrack
     {
         if (element.ValueKind == JsonValueKind.Number)
         {
-            if (!TryFinite(element, out var value))
+            if (!MotionFields.TryFinite(element, out var value))
             {
-                NotFinite(path, issues);
+                MotionFields.NotFinite(path, issues);
                 return null;
             }
 
@@ -419,21 +550,5 @@ public sealed class MotionTrack
 
         issues.Add(new("track.value", path, ValueMessage));
         return null;
-    }
-
-    private static bool TryFinite(JsonElement element, out double value) => element.TryGetDouble(out value) && double.IsFinite(value);
-
-    /// <summary>A literal such as 1e400, where a number is read: the code every other field of a document gives.</summary>
-    private static void NotFinite(string path, List<MotionIssue> issues) =>
-        issues.Add(new("number.not_finite", path, "O número não cabe num double finito."));
-
-    private static void UnknownKeys(JsonElement obj, string[] allowed, string path, List<MotionIssue> issues)
-    {
-        foreach (var property in obj.EnumerateObject())
-        {
-            if (allowed.Contains(property.Name, StringComparer.Ordinal)) continue;
-            var pointer = property.Name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
-            issues.Add(new("track.unknown_key", $"{path}/{pointer}", $"A propriedade «{property.Name}» não existe aqui. Use {string.Join(", ", allowed)}."));
-        }
     }
 }

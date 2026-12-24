@@ -5,7 +5,9 @@
  * Written as an object whose KEY says what it is, so a new kind of source never changes an old document:
  * - `{ "value": 40 }`: fixed;
  * - `{ "points": [{ "frame": 0, "value": -300, "curve": "speed(0.2,0.4)" }, { "frame": 18, "value": 0 }] }`: points;
- * - `{ "link": … }` and `{ "formula": … }`: reserved, refused. So are the modifiers `repeat` and `wobble`.
+ * - `{ "link": … }` and `{ "formula": … }`: reserved, refused.
+ * Two modifiers go beside them: `repeat`, which repeats the points (repeat.ts), and `wobble`, which adds chance to the
+ * value, fixed or not (wobble.ts). Without them nothing here changes.
  *
  * A point says when with one of: `frame`; `frame` with `"from": "end"` (0 is the last frame); `word`, the index of a
  * word of the transcript. The three become frames BEFORE order and duration are checked, because two words can start
@@ -13,12 +15,13 @@
  */
 
 import { fitCurve, parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
+import { has, isIndex, isNotFinite, isObject, reportNotFinite, unknownKeys, type Fields, type Report } from './fields.ts';
+import { readRepeat, repeatAt, type TrackRepeat } from './repeat.ts';
+import { readWobble, wobbleAt, wobbleAxis, type TrackWobble } from './wobble.ts';
 
 export const MAX_TRACK_POINTS = 64;
 /** Far beyond any pixel, degree or factor; it keeps `b - a` finite. Each property has its own range on top of it. */
 export const MAX_TRACK_VALUE = 1_000_000;
-/** Frames and word indexes are Int32 in C#. */
-const MAX_INDEX = 2147483647;
 /** Rounding noise accepted in a comparison with a limit. */
 const SLACK = 1e-9;
 /** A shaped segment needs this many frames for the shape to be seen, and a ramp of `speed` this many to be one. */
@@ -35,7 +38,10 @@ export interface TrackPoint {
 }
 
 /** Ready to be read: every point on a frame, in order. */
-export type Track = { kind: 'fixed'; value: number } | { kind: 'points'; points: readonly TrackPoint[] };
+export type Track = (
+  | { kind: 'fixed'; value: number }
+  | { kind: 'points'; points: readonly TrackPoint[]; repeat?: TrackRepeat }
+) & { wobble?: TrackWobble };
 
 export type TrackErrorCode =
   | CurveErrorCode
@@ -50,10 +56,19 @@ export type TrackErrorCode =
   | 'track.word'
   | 'track.duration'
   | 'track.order'
+  | 'track.repeat'
+  | 'track.wobble'
   | 'track.range';
 
 /** Not mistakes: the video would not show what the text asks for. */
-export type TrackWarningCode = 'track.segment_short' | 'track.ramp_short' | 'track.stretch_short';
+export type TrackWarningCode =
+  | 'track.segment_short'
+  | 'track.ramp_short'
+  | 'track.stretch_short'
+  | 'track.repeat_seam'
+  | 'track.repeat_curve'
+  | 'track.repeat_cut'
+  | 'track.wobble_same_seed';
 
 export interface TrackIssue {
   code: TrackErrorCode | TrackWarningCode;
@@ -74,6 +89,8 @@ export interface TrackTiming {
    * no narration (a point by word is an error); null when it cannot be told now (it is not reported).
    */
   wordFrame?: ((word: number) => number | undefined) | null;
+  /** Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it. */
+  prop?: string;
 }
 
 /**
@@ -98,19 +115,12 @@ const SOURCES = ['value', 'points', 'link', 'formula'];
 const RESERVED: Record<string, string> = {
   link: 'Vínculo com outra propriedade ainda não existe: o nome está reservado. Use value ou points.',
   formula: 'Fórmula não é aceita: o lugar está reservado. Use value ou points.',
-  repeat: 'Repetição ainda não existe: o nome está reservado para uma entrega futura. Escreva os pontos.',
-  wobble: 'Tremor ainda não existe: o nome está reservado para uma entrega futura.',
 };
 const TRACK_KEYS = [...SOURCES, 'repeat', 'wobble'];
 const POINT_KEYS = ['frame', 'from', 'word', 'value', 'curve'];
 
-type Fields = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
-const has = (fields: Fields, key: string) => Object.hasOwn(fields, key);
 const isValue = (value: unknown): value is number =>
   typeof value === 'number' && value >= -MAX_TRACK_VALUE && value <= MAX_TRACK_VALUE;
-const isIndex = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_INDEX;
 
 const VALUE_MESSAGE = `Falta um número em value, entre -${MAX_TRACK_VALUE} e ${MAX_TRACK_VALUE}.`;
 
@@ -141,33 +151,42 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
   if (has(input, 'value')) checkValue(input.value, '/value', report);
   const points = has(input, 'points') ? readPoints(input.points, timing, report) : null;
 
+  const wobble = has(input, 'wobble') ? readWobble(input.wobble, timing.prop ?? 'x', timing.durationFrames, report) : undefined;
+  // A repetition is read only over good points: their frames are its length.
+  const repeat = has(input, 'repeat') && issues.length === 0 ? readRepetition(input.repeat, points, sources[0], timing, report) : undefined;
+
   if (issues.length > 0) return { track: null, issues };
-  if (has(input, 'value')) return { track: { kind: 'fixed', value: input.value as number }, issues };
+  // Good, but it needs the duration.
+  if ((has(input, 'wobble') && !wobble) || (has(input, 'repeat') && !repeat)) return { track: null, issues };
+  if (has(input, 'value')) return { track: { kind: 'fixed', value: input.value as number, ...(wobble && { wobble }) }, issues };
   if (!points) return { track: null, issues };
   const fitted = points.map((point, i) => (i === points.length - 1 ? point : { ...point, curve: fitCurve(point.curve, points[i + 1].frame - point.frame) }));
-  return { track: { kind: 'points', points: fitted }, issues };
+  return { track: { kind: 'points', points: fitted, ...(repeat && { repeat }), ...(wobble && { wobble }) }, issues };
 }
 
-type Report = (code: TrackErrorCode, path: string, message: string) => void;
-
-const isNotFinite = (value: unknown) => typeof value === 'number' && !Number.isFinite(value);
-
-/** A literal such as 1e400, where a number is read: the code every other field of a document gives. */
-function reportNotFinite(path: string, report: Report): void {
-  report('number.not_finite', path, 'O número não cabe num double finito.');
+function readRepetition(input: unknown, points: readonly TrackPoint[] | null, source: string, timing: TrackTiming, report: Report): TrackRepeat | undefined {
+  if (source === 'value' || (points && points.length < 2)) {
+    report('track.repeat', '/repeat', 'Só se repete um movimento: escreva dois pontos ou mais em points.');
+    return undefined;
+  }
+  if (!points) return undefined;
+  const [first, last] = [points[0], points[points.length - 1]];
+  const repeat = readRepeat(input, last.frame - first.frame, timing.durationFrames === null ? null : timing.durationFrames - 1 - first.frame, report);
+  if (!isObject(input)) return undefined;
+  points.slice(0, -1).forEach(({ curve }, i) => {
+    if (curve.kind === 'hold' && input.mode === 'ping-pong') {
+      report('track.repeat', `/points/${i}/curve`, 'Em ping-pong a volta mostraria o salto de hold por um quadro só. Use restart, ou outra curva.');
+    }
+    if (curve.stretches && has(input, 'periodFrames')) {
+      report('track.repeat', `/points/${i}/curve`, `As batidas de ${curve.text} caem em quadros inteiros, e periodFrames as tira de lá. Tire periodFrames e escreva os pontos no tempo certo.`);
+    }
+  });
+  return repeat;
 }
 
 function checkValue(value: unknown, path: string, report: Report): void {
   if (isNotFinite(value)) reportNotFinite(path, report);
   else if (!isValue(value)) report('track.value', path, VALUE_MESSAGE);
-}
-
-function unknownKeys(fields: Fields, allowed: readonly string[], path: string, report: Report): void {
-  for (const key of Object.keys(fields)) {
-    if (allowed.includes(key)) continue;
-    const pointer = key.replaceAll('~', '~0').replaceAll('/', '~1');
-    report('track.unknown_key', `${path}/${pointer}`, `A propriedade «${key}» não existe aqui. Use ${allowed.join(', ')}.`);
-  }
 }
 
 /** null when a point has no frame. The list is only meaningful when nothing was reported. */
@@ -276,8 +295,24 @@ function readMoment(point: Fields, path: string, timing: TrackTiming, report: Re
  */
 export function trackAt(track: Track, frame: number): number {
   if (!Number.isFinite(frame)) throw new RangeError(`trackAt: frame must be finite (got ${frame})`);
+  const value = steadyAt(track, frame);
+  return track.wobble ? value + wobbleAt(track.wobble, frame) : value;
+}
+
+/** Without the wobble. */
+function steadyAt(track: Track, frame: number): number {
   if (track.kind === 'fixed') return track.value;
-  const { points } = track;
+  const { points, repeat } = track;
+  if (!repeat || frame <= points[0].frame) return pointsAt(points, frame);
+  const { frame: place, pass } = repeatAt(repeat, frame - points[0].frame);
+  const value = pointsAt(points, points[0].frame + place);
+  return repeat.mode === 'add' ? value + pass * lapGain(points) : value;
+}
+
+/** How much farther each pass of `add` ends. */
+const lapGain = (points: readonly TrackPoint[]) => points[points.length - 1].value - points[0].value;
+
+function pointsAt(points: readonly TrackPoint[], frame: number): number {
   if (frame <= points[0].frame) return points[0].value;
   if (frame >= points[points.length - 1].frame) return points[points.length - 1].value;
   // Greatest i with points[i].frame <= frame: the frame of a point is u = 0 of ITS segment, which gives its value
@@ -301,7 +336,7 @@ export interface TrackTurn {
   value: number;
 }
 
-/** Where the value turns back inside a segment, in time order: what a check that samples frames has to look at too. */
+/** Where the value turns back inside a segment, in time order, in the points as written: repeat and wobble are apart. */
 export function trackTurns(track: Track): TrackTurn[] {
   if (track.kind === 'fixed') return [];
   return track.points.slice(0, -1).flatMap((from, i) => {
@@ -314,14 +349,36 @@ export function trackTurns(track: Track): TrackTurn[] {
   });
 }
 
-/** Whole frames where a check that samples has to look: every point, and the frames around each turn. */
-export function trackFrames(track: Track): number[] {
+/**
+ * Whole frames where a check that samples has to look: every point, and the frames around each turn. A repeated or wobbling
+ * value has too many of them: the two frames where it is lowest and highest while its owner is on screen.
+ */
+export function trackFrames(track: Track, durationFrames: number): number[] {
+  if (track.wobble || (track.kind === 'points' && track.repeat)) {
+    let [low, high] = [0, 0];
+    let [min, max] = [trackAt(track, 0), trackAt(track, 0)];
+    for (let frame = 1; frame < durationFrames; frame++) {
+      const value = trackAt(track, frame);
+      if (value < min) [low, min] = [frame, value];
+      if (value > max) [high, max] = [frame, value];
+    }
+    return [low, high];
+  }
   if (track.kind === 'fixed') return [];
   return [...track.points.map((point) => point.frame), ...trackTurns(track).flatMap(({ frame }) => [Math.floor(frame), Math.ceil(frame)])];
 }
 
-/** Lowest and highest value in continuous time. */
+/** Lowest and highest value in continuous time. A wobble counts whole, although it seldom gets there. */
 export function trackExtent(track: Track): { min: number; max: number } {
+  let { min, max } = steadyExtent(track);
+  if (track.wobble) {
+    min = min - track.wobble.amount;
+    max = max + track.wobble.amount;
+  }
+  return { min, max };
+}
+
+function steadyExtent(track: Track): { min: number; max: number } {
   const values = track.kind === 'fixed' ? [track.value] : [...track.points, ...trackTurns(track)].map((at) => at.value);
   let [min] = values;
   let max = min;
@@ -329,14 +386,34 @@ export function trackExtent(track: Track): { min: number; max: number } {
     if (value < min) min = value;
     if (value > max) max = value;
   }
+  if (track.kind === 'points' && track.repeat?.mode === 'add') {
+    const far = (track.repeat.passes - 1) * lapGain(track.points);
+    if (far < 0) min = min + far;
+    else max = max + far;
+  }
   return { min, max };
 }
 
 /**
  * Real value outside the range of a property: refused with the number reached, never cut. A written value outside is
- * reported on the point; a curve that overshoots between two good values, on the curve, once.
+ * reported on the point; a curve that overshoots between two good values, on the curve, once; and what only the
+ * repetition or the wobble takes out, on it.
  */
 export function trackRangeIssues(track: Track, min: number, max: number): TrackIssue[] {
+  const issues = pointRangeIssues(track, min, max);
+  if (issues.length > 0) return issues;
+  const farther = (path: string, what: string, reached: { min: number; max: number }, advice: string): TrackIssue[] =>
+    reached.min < min - SLACK || reached.max > max + SLACK
+      ? [{ code: 'track.range', path, message: `${what} leva o valor de ${reached.min.toFixed(4)} a ${reached.max.toFixed(4)}, fora de ${min} a ${max}. ${advice}` }]
+      : [];
+  if (track.kind === 'points' && track.repeat) {
+    const added = farther('/repeat/mode', 'A soma das repetições', steadyExtent(track), 'Repita menos vezes; para girar sem parar, use restart de 0 a 360.');
+    if (added.length > 0) return added;
+  }
+  return track.wobble ? farther('/wobble/amount', 'O tremor', trackExtent(track), 'Diminua amount ou afaste o valor do limite.') : [];
+}
+
+function pointRangeIssues(track: Track, min: number, max: number): TrackIssue[] {
   const outside = (value: number, slack: number) => value < min - slack || value > max + slack;
   const written = (path: string, value: number): TrackIssue[] =>
     outside(value, 0) ? [{ code: 'track.range', path, message: `O valor ${value} está fora de ${min} a ${max}.` }] : [];
@@ -366,12 +443,38 @@ export function trackRangeIssues(track: Track, min: number, max: number): TrackI
 /**
  * What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of `speed` or a
  * hop of `bounce` or `elastic` shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked
- * for, and a segment between equal values does not move: neither is reported.
+ * for, and a segment between equal values does not move: neither is reported. Then what a repetition does badly.
  */
 export function trackWarnings(track: Track): TrackIssue[] {
   if (track.kind === 'fixed') return [];
-  return track.points.slice(0, -1).flatMap((from, i): TrackIssue[] => {
-    const to = track.points[i + 1];
+  return [...segmentWarnings(track.points), ...(track.repeat ? repeatWarnings(track.points, track.repeat) : [])];
+}
+
+function repeatWarnings(points: readonly TrackPoint[], repeat: TrackRepeat): TrackIssue[] {
+  const { mode, finish, pause } = repeat;
+  const [first, last] = [points[0].value, points[points.length - 1].value];
+  const warnings: TrackIssue[] = [];
+  if (repeat.unfinished) {
+    warnings.push({ code: 'track.repeat_cut', path: '/repeat/passes', message: 'As passadas pedidas não cabem no tempo da camada: a última é cortada. Alongue a camada ou peça menos.' });
+  }
+  if (mode === 'restart' && pause === 0 && repeat.passes > 1 && first !== last) {
+    warnings.push({ code: 'track.repeat_seam', path: '/repeat/mode', message: `A cada volta o valor salta de ${last} para ${first}. Se o salto não se vê (giro de 360 graus, ou fora da tela), está certo; senão use ping-pong, uma pausa, ou termine no valor em que começou.` });
+  }
+  const mirrored = mode === 'ping-pong';
+  if (mirrored || finish === 'fit' || finish === 'brake') {
+    points.slice(0, -1).forEach(({ curve }, i) => {
+      if (!curve.stretches || points[i + 1].value === points[i].value) return;
+      warnings.push({ code: 'track.repeat_curve', path: `/points/${i}/curve`, message: mirrored
+        ? `Na volta, ${curve.text} toca de trás para a frente: o balanço vem antes do movimento. Use restart, ou uma curva que não quica.`
+        : `finish ${finish} estica a passada, e as batidas de ${curve.text} saem dos quadros inteiros. Use lap.` });
+    });
+  }
+  return warnings;
+}
+
+function segmentWarnings(points: readonly TrackPoint[]): TrackIssue[] {
+  return points.slice(0, -1).flatMap((from, i): TrackIssue[] => {
+    const to = points[i + 1];
     const { curve } = from;
     if (to.value === from.value || curve.kind === 'linear' || curve.kind === 'hold') return [];
     const frames = to.frame - from.frame;
@@ -388,6 +491,28 @@ export function trackWarnings(track: Track): TrackIssue[] {
     const short = (curve.ramps ?? []).map((share) => share * frames).filter((ramp) => ramp > 0 && ramp < MIN_RAMP_FRAMES - SLACK);
     if (short.length === 0) return [];
     return [{ code: 'track.ramp_short', path, message: `Em ${curve.text}, uma rampa dura ${Math.min(...short).toFixed(1)} quadro(s) dos ${frames} do trecho: abaixo de ${MIN_RAMP_FRAMES}, parece um salto. Alongue o trecho ou a rampa.` }];
+  });
+}
+
+/** A wobbling value of a document: where it is written, and when its layer is on screen. */
+export interface PlacedWobble {
+  path: string;
+  /** Who moves: two properties of one layer may share the seed. */
+  owner: string;
+  prop: string;
+  start: number;
+  /** Exclusive. */
+  end: number;
+  wobble: TrackWobble;
+}
+
+/** Layers on screen at the same time that wobble exactly alike: seldom wanted, and what a copied layer does. */
+export function sameWobbles(values: readonly PlacedWobble[]): TrackIssue[] {
+  return values.flatMap((one, i): TrackIssue[] => {
+    const twin = values.slice(0, i).find((other) => other.owner !== one.owner && wobbleAxis(other.prop) === wobbleAxis(one.prop)
+      && other.start < one.end && one.start < other.end
+      && other.wobble.seed === one.wobble.seed && other.wobble.hz === one.wobble.hz && other.wobble.smooth === one.wobble.smooth);
+    return twin ? [{ code: 'track.wobble_same_seed', path: `${one.path}/wobble/seed`, message: `Esta camada treme igual a ${twin.path}: as duas têm seed ${one.wobble.seed}. Se não é para tremerem juntas, use outro número.` }] : [];
   });
 }
 

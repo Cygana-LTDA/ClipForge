@@ -268,9 +268,9 @@ function ValueControl(props: ValueProps) {
     case 'track': {
       const track = asObj(value)
       const points = asArr(track.points).length
-      // The form only edits a fixed value: a number typed over points would silently throw the movement away.
-      if ('points' in track) return <div className="animation-row">
-        <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>Movimento em {points} {points === 1 ? 'ponto' : 'pontos'}, escrito no documento.</span>
+      // The form only edits a fixed value: a number typed over points or a wobble would silently throw the movement away.
+      if ('points' in track || 'wobble' in track) return <div className="animation-row">
+        <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{'points' in track ? `Movimento em ${points} ${points === 1 ? 'ponto' : 'pontos'}${'repeat' in track ? ', que se repete' : ''}${'wobble' in track ? ', com tremor' : ''}` : `Tremor em volta de ${String(track.value)}`}, escrito no documento.</span>
         <button type="button" className="animation-link" onClick={() => onChange(blankValue(schema, context))}>trocar por valor fixo</button>
       </div>
       return <div className="animation-row">

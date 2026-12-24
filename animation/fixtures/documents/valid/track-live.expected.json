@@ -1,0 +1,152 @@
+{
+  "document": "track-live.json",
+  "context": "../../context/templates.context.json",
+  "note": "Elástico, quique, repetição e tremor passam intactos. Dois avisos: a segunda camada treme igual à primeira (a mesma semente ao mesmo tempo; a da outra cena não conta) e a cena de template salta no fim de cada volta.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "track.repeat_seam",
+      "path": "/scenes/1/props/x/repeat/mode"
+    },
+    {
+      "severity": "warning",
+      "code": "track.wobble_same_seed",
+      "path": "/scenes/0/layers/1/props/x/wobble/seed"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000021",
+        "startFrame": 0,
+        "endFrame": 60,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000020",
+            "props": {
+              "x": {
+                "value": 0,
+                "wobble": {
+                  "amount": 6,
+                  "hz": 0.5,
+                  "smooth": 0.8,
+                  "seed": 7
+                }
+              },
+              "opacity": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": 0,
+                    "curve": "bounce(2,0.25)"
+                  },
+                  {
+                    "frame": 15,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000021",
+            "props": {
+              "x": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": -300,
+                    "curve": "elastic(1,0.08)"
+                  },
+                  {
+                    "frame": 18,
+                    "value": 0
+                  }
+                ],
+                "wobble": {
+                  "amount": 4,
+                  "hz": 0.5,
+                  "smooth": 0.8,
+                  "seed": 7
+                }
+              },
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000022",
+            "props": {
+              "x": {
+                "value": 0,
+                "wobble": {
+                  "amount": 6,
+                  "hz": 0.5,
+                  "smooth": 0.8,
+                  "seed": 8
+                }
+              },
+              "copies": [
+                {
+                  "scale": {
+                    "points": [
+                      {
+                        "frame": 0,
+                        "value": 1,
+                        "curve": "ease-in-out"
+                      },
+                      {
+                        "frame": 10,
+                        "value": 1.1
+                      }
+                    ],
+                    "repeat": {
+                      "mode": "ping-pong",
+                      "finish": "cut",
+                      "pauseFrames": 2
+                    }
+                  }
+                }
+              ],
+              "opacity": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000022",
+        "startFrame": 60,
+        "endFrame": 90,
+        "props": {
+          "x": {
+            "points": [
+              {
+                "frame": 0,
+                "value": 0
+              },
+              {
+                "frame": 12,
+                "value": 300
+              }
+            ],
+            "repeat": {
+              "mode": "restart",
+              "finish": "lap"
+            },
+            "wobble": {
+              "amount": 6,
+              "hz": 0.5,
+              "smooth": 0.8,
+              "seed": 7
+            }
+          }
+        }
+      }
+    ]
+  }
+}

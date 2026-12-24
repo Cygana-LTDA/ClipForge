@@ -10,7 +10,7 @@ import type { MoveProps } from './manifest.ts';
  */
 export function Move({ props }: { props: MoveProps }) {
   const at = useTracks();
-  const pose = { x: at(props.x), y: at(props.y), scale: at(props.scale), rotation: at(props.rotation), opacity: at(props.opacity) };
+  const pose = { x: at(props.x, 'x'), y: at(props.y, 'y'), scale: at(props.scale, 'scale'), rotation: at(props.rotation, 'rotation'), opacity: at(props.opacity, 'opacity') };
   return (
     <>
       <div style={{ position: 'absolute', inset: 0, ...moveStyle(pose, props.pivotX, props.pivotY) }}>

@@ -145,7 +145,36 @@
                   "value": 1
                 }
               ]
-            }
+            },
+            "x": {
+              "value": 0,
+              "wobble": {
+                "amount": 6,
+                "hz": 9,
+                "smooth": 1,
+                "seed": 7
+              }
+            },
+            "copies": [
+              {
+                "scale": {
+                  "points": [
+                    {
+                      "frame": 0,
+                      "value": 1
+                    },
+                    {
+                      "frame": 9,
+                      "value": 2
+                    }
+                  ],
+                  "repeat": {
+                    "mode": "add",
+                    "passes": 5
+                  }
+                }
+              }
+            ]
           }
         }
       ]

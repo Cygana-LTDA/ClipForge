@@ -57,7 +57,7 @@ import {
   type Transition,
 } from '../composition/types.ts';
 import { frameFormat, type FrameFormat } from '../frame-formats.ts';
-import { trackWarnings, wordFrameFrom, type Track } from '../time/track.ts';
+import { sameWobbles, trackWarnings, wordFrameFrom, type PlacedWobble, type Track } from '../time/track.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
   ENTRY_ID_PATTERN,
@@ -70,7 +70,7 @@ import {
   sameUuid,
   type ValidationIssue,
 } from './issues.ts';
-import { checkTrack, countNewWords, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
+import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
 import { hostedGrounds, hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
@@ -256,7 +256,7 @@ class DocumentValidator {
   private dataIds: Set<string> | null = new Set<string>();
   private readonly usedDataIds = new Set<string>();
   /** Good track props of the whole document, for their warnings. */
-  private readonly tracks: { path: string; track: Track }[] = [];
+  private readonly tracks: (Omit<PlacedWobble, 'wobble'> & { track: Track })[] = [];
   private readonly assets: Map<string, string>;
   private readonly documentHash: () => string;
 
@@ -951,7 +951,7 @@ class DocumentValidator {
       : wordFrameFrom(this.narration.words, startFrame);
     for (const use of tracks) {
       const track = checkTrack(use, { durationFrames, wordFrame }, this.issues);
-      if (track) this.tracks.push({ path: use.path, track });
+      if (track) this.tracks.push({ path: use.path, track, owner: path, prop: propOf(use), start: startFrame ?? 0, end: (startFrame ?? 0) + (durationFrames ?? 0) });
     }
     if (propsNode.kind !== 'object') return;
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
@@ -1204,6 +1204,8 @@ class DocumentValidator {
     for (const { path, track } of this.tracks) {
       for (const warning of trackWarnings(track)) this.issues.warning(warning.code, path + warning.path, warning.message);
     }
+    const wobbles = this.tracks.flatMap(({ track, ...place }) => (track.wobble ? [{ ...place, wobble: track.wobble }] : []));
+    for (const twin of sameWobbles(wobbles)) this.issues.warning(twin.code, twin.path, twin.message);
     dataNodes.forEach((node, i) => {
       const id = node?.map.get('id');
       if (id?.kind === 'string' && !this.usedDataIds.has(id.value)) {

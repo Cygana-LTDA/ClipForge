@@ -25,10 +25,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOCK_OWNER = 'moved-layer';
 const SCENE = 60;
 // Scene 1: a text, a stroke that draws itself and an icon. Scene 2: a text and strokes with no guard of their own.
-// In each: moving, holding the pose while something else changes and, in the first, at rest.
-const FRAMES = [1, 20, 41, 55, 67, 76, 79, 80, 100, 103];
+// In each: moving, holding the pose while something else changes and, in the first, at rest. Scene 3: a text that goes and
+// comes back while it wobbles, and strokes that arrive with an elastic and a bounce.
+const FRAMES = [1, 20, 41, 55, 67, 76, 79, 80, 100, 103, 124, 133, 151, 170];
 // Each one comes after a big jump: that is where a drawing kept from the frame before would show.
-const JUMPS = [103, 1, 80, 20, 79, 100, 41, 76, 55, 67];
+const JUMPS = [103, 1, 170, 80, 20, 133, 79, 100, 151, 41, 76, 124, 55, 67];
 
 const id = n => 'f1c00000-0000-4000-8000-' + String(n).padStart(12, '0');
 const layer = (n, element, props) => ({ id: id(n), element: { id: element, version: 1 }, startFrame: 0, endFrame: SCENE, z: n % 100, props });
@@ -38,6 +39,16 @@ const track = (from, to, rest) => ({ points: [{ frame: 0, value: from }, { frame
 const move = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
   content: id(content), pivotX, pivotY,
   x: track(-61.7, 25.168, 0), y: track(38.3, -7.456, 0), rotation: track(-23.5, 15.992, 0), scale: track(0.62, 1.1384, 1), opacity: track(0.5, 0.5, 1),
+});
+const arrive = (from, to, curve, more) => ({ points: [{ frame: 0, value: from, curve }, { frame: 20, value: to }], ...more });
+const wobble = (amount, hz) => ({ wobble: { amount, hz, smooth: 0.8, seed: 7 } });
+const swing = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
+  content: id(content), pivotX, pivotY,
+  x: { value: 0, ...wobble(6, 1.5) }, y: arrive(-20, 20, 'ease-in-out', { repeat: { mode: 'ping-pong', finish: 'brake' }, ...wobble(4, 1.5) }), rotation: { value: 0, ...wobble(1.5, 0.7) },
+});
+const land = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
+  // Beside `test.bare`: every prop is written.
+  content: id(content), pivotX, pivotY, x: { value: 0 }, opacity: { value: 1 }, y: arrive(-700, 0, 'bounce(2,0.25)'), scale: arrive(0.6, 1, 'elastic(2,0.1)'), rotation: arrive(-8, 0, 'elastic(1,0.3)', { repeat: { mode: 'restart', passes: 2, pauseFrames: 9 } }),
 });
 const text = (n, value, y, size) => layer(n, 'basic.text', { text: value, x: 540, y, size });
 const scene = (n, layers) => ({ id: id(n), name: 'Cena ' + n, kind: 'layers', timing: { durationFrames: SCENE }, layers });
@@ -53,10 +64,11 @@ const VERTICAL_SCREEN = {
       move(110, 102, 540, 420), move(111, 103, 540, 900), move(112, 104, 540, 1380),
     ]),
     scene(2, [text(202, 'Movimento é ritmo', 420, 92), move(210, 202, 540, 420)]),
+    scene(3, [text(302, 'Movimento é ritmo', 420, 92), swing(310, 302, 540, 420)]),
   ],
   // `test.bare` is not in the catalogue, so it and its host enter the second scene after the document is validated. A
   // composition has every default written.
-  added: [[], [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 540, 960)]],
+  added: [[], [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 540, 960)], [layer(303, 'test.bare', {}), land(311, 303, 540, 960)]],
 };
 
 // The same proof lying down, with its own arrangement: the text on the left, the strokes on the right. The stroke and
@@ -69,6 +81,7 @@ const HORIZONTAL_SCREEN = {
   scenes: [
     scene(1, [wideText(102, 'Movimento é ritmo', 300), move(110, 102, 560, 300)]),
     scene(2, [wideText(202, 'Movimento é ritmo', 300), move(210, 202, 560, 300)]),
+    scene(3, [wideText(302, 'Movimento é ritmo', 300), swing(310, 302, 560, 300)]),
   ],
   added: [
     [
@@ -78,6 +91,7 @@ const HORIZONTAL_SCREEN = {
       move(111, 103, 1430, 540), move(112, 104, 560, 700),
     ],
     [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 960, 540)],
+    [layer(303, 'test.bare', {}), land(311, 303, 960, 540)],
   ],
 };
 

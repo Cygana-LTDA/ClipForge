@@ -23,7 +23,7 @@ import { resolveTrack, trackFrames, wordFrameFrom } from '../src/time/track.ts';
 /**
  * Sample frames of the layout pass. MIRRORS `AnimationLint.SampleFrames` (backend Core): frame 0 and every 10th, the
  * last, start/middle/last of each scene, the end of its transition, the edges of each layer and the points and turns of
- * each animated value. If the C# rule changes, change this too: a
+ * each animated value (of one that repeats or wobbles, the frames where it is lowest and highest). If the C# rule changes, change this too: a
  * different sample would make this tool disagree with what the API lints.
  */
 export function sampleFrames(composition: ResolvedComposition): number[] {
@@ -31,14 +31,14 @@ export function sampleFrames(composition: ResolvedComposition): number[] {
   const frames = new Set<number>();
   for (let frame = 0; frame <= last; frame += 10) frames.add(frame);
   frames.add(last);
-  const addTracks = (props: unknown, start: number, durationFrames: number): void => {
+  const addTracks = (props: unknown, start: number, durationFrames: number, prop = ''): void => {
     if (typeof props !== 'object' || props === null) return;
-    // The composition does not say which props are tracks: what counts is an object that reads as one with points.
-    if ('points' in props) {
-      const { track } = resolveTrack(props, { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined });
-      if (track) return trackFrames(track).forEach((frame) => frames.add(start + frame));
+    // The composition does not say which props are tracks: what counts is an object that reads as one that moves.
+    if ('points' in props || 'wobble' in props) {
+      const { track } = resolveTrack(props, { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined, prop });
+      if (track) return trackFrames(track, durationFrames).forEach((frame) => frames.add(start + frame));
     }
-    Object.values(props).forEach((value) => addTracks(value, start, durationFrames));
+    Object.entries(props).forEach(([name, value]) => addTracks(value, start, durationFrames, name));
   };
   for (const scene of composition.scenes) {
     frames.add(scene.startFrame);

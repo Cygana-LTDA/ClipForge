@@ -67,9 +67,12 @@ export interface TrackUse {
   max: number;
 }
 
+/** `/scenes/0/layers/2/props/x` is `x`: what a component asks useTracks for. */
+export const propOf = ({ path }: Pick<TrackUse, 'path'>) => path.slice(path.lastIndexOf('/') + 1);
+
 /** Reports the errors of a track prop and returns it with its points on frames, or null (an error, or timing not known). */
 export function checkTrack(use: TrackUse, timing: TrackTiming, issues: IssueList): Track | null {
-  const { track, issues: found } = resolveTrack(use.value, timing);
+  const { track, issues: found } = resolveTrack(use.value, { ...timing, prop: propOf(use) });
   if (track) found.push(...trackRangeIssues(track, use.min, use.max));
   for (const { code, path, message } of found) issues.error(code, use.path + path, message);
   return found.length > 0 ? null : track;
@@ -296,7 +299,7 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
       const use: TrackUse = { path, value: toPlain(node), min: schema.min, max: schema.max };
       if (ctx.colorMode === 'manifest-default') {
         // Points depend on the duration of a layer that does not exist yet.
-        if (node.map.has('points')) issues.error('props.type', path, 'O default de um valor animado é fixo: { "value": 0 }.');
+        if (['points', 'repeat', 'wobble'].some((key) => node.map.has(key))) issues.error('props.type', path, 'O default de um valor animado é fixo: { "value": 0 }.');
         else checkTrack(use, { durationFrames: null }, issues);
       } else {
         ctx.tracks?.push(use);

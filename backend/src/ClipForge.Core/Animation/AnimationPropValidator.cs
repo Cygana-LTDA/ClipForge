@@ -7,7 +7,11 @@ using ClipForge.Core.Motion;
 namespace ClipForge.Core.Animation;
 
 /// <summary>One <c>track</c> prop as written, with the range of its manifest entry.</summary>
-internal sealed record AnimationTrackUse(string Path, JsonElement Value, double Min, double Max);
+internal sealed record AnimationTrackUse(string Path, JsonElement Value, double Min, double Max)
+{
+    /// <summary><c>/scenes/0/layers/2/props/x</c> is <c>x</c>.</summary>
+    public string Prop => Path[(Path.LastIndexOf('/') + 1)..];
+}
 
 /// <summary>What a prop value may reference while it is validated.</summary>
 internal sealed class AnimationPropEnvironment
@@ -230,7 +234,7 @@ internal static class AnimationPropValidator
                 {
                     environment.Tracks.Add(use);
                 }
-                else if (value.TryGetProperty("points", out _))
+                else if (new[] { "points", "repeat", "wobble" }.Any(key => value.TryGetProperty(key, out _)))
                 {
                     sink.Error(AnimationIssueCodes.PropsType, path, "O default de um valor animado é fixo: { \"value\": 0 }.");
                 }
@@ -264,7 +268,7 @@ internal static class AnimationPropValidator
     /// </summary>
     public static MotionTrack? CheckTrack(AnimationTrackUse use, MotionTiming timing, AnimationIssueSink sink)
     {
-        var (track, issues) = MotionTrack.Resolve(use.Value, timing);
+        var (track, issues) = MotionTrack.Resolve(use.Value, timing with { Prop = use.Prop });
         if (track is not null)
         {
             issues = track.RangeIssues(use.Min, use.Max);

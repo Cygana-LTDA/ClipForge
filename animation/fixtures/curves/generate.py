@@ -262,6 +262,147 @@ def extent_case(text):
     return {"curve": text, "min": min(values), "max": max(values), "turns": found}
 
 
+# ---- repetition ----
+
+def natural(repeat, length, frames):
+    """Passes and stop of a repetition without `passes` or cut: (whole laps, frame of the clock where it stops)."""
+    pause = repeat.get("pauseFrames", 0)
+    lap = (length + pause) * (2 if repeat["mode"] == "ping-pong" else 1)
+    room = frames + pause
+    if repeat["finish"] == "fit":
+        laps = max(1, (2 * room + lap) // (2 * lap))
+    elif repeat["finish"] == "brake":
+        laps = (2 * room - 15) // (2 * lap)
+    else:
+        laps = room // lap
+    return laps, laps * lap - pause
+
+
+def place(repeat, length, frames, k):
+    """1. In the order of the contract: whole numbers until the last division. (frame between the points, pass)."""
+    mode, pause = repeat["mode"], repeat.get("pauseFrames", 0)
+    unit, width = 1, length
+    if "periodFrames" in repeat:
+        unit, width = 10000, math.floor(repeat["periodFrames"] * 10000 + 0.5)
+        pause = pause * unit
+    ways = 2 if mode == "ping-pong" else 1
+    time, scale, stop = k * unit, 1, None
+    if "passes" in repeat:
+        passes = repeat["passes"]
+        stop = passes * (width + pause) - pause
+    elif repeat["finish"] != "cut":
+        laps, stop = natural({**repeat, "pauseFrames": pause}, width, frames * unit)
+        passes = laps * ways
+        if repeat["finish"] == "fit":
+            time, scale = k * stop, frames
+        if repeat["finish"] == "brake":
+            brake = 2 * (frames - stop)
+            start = frames - brake
+            slow = min(k, frames) - start
+            scale = 2 * brake
+            time = scale * k if slow <= 0 else scale * start + scale * slow - slow * slow
+    if stop is not None and time >= stop * scale:
+        return (0 if mode == "ping-pong" and passes % 2 == 0 else length), passes - 1
+    half = (width + pause) * scale
+    lap = math.floor(time / half)
+    gone = min(time - lap * half, width * scale)
+    if mode == "ping-pong" and lap % 2:
+        gone = width * scale - gone
+    return gone * length / (width * scale), lap
+
+
+def exact_place(repeat, length, frames, k):
+    """2. By walking: the time of the clock is the area under its speed, and the passes are taken from it one after another."""
+    mode, pause = repeat["mode"], F(repeat.get("pauseFrames", 0))
+    width = F(str(repeat.get("periodFrames", length)))
+    time, left = F(k), math.inf
+    if "passes" in repeat:
+        left = repeat["passes"]
+    elif repeat["finish"] != "cut":
+        laps, stop = natural(repeat, length, frames)
+        left = laps * (2 if mode == "ping-pong" else 1)
+        if repeat["finish"] == "fit":
+            time = F(k) * F(stop, frames)
+        if repeat["finish"] == "brake":
+            brake = 2 * (frames - stop)
+            slow = max(F(0), min(F(k), F(frames)) - (frames - brake))
+            # The speed falls in a straight line from 1 to 0.
+            time = min(F(k), F(frames)) - slow + slow * (1 + (1 - slow / brake)) / 2 if brake else F(k)
+    lap, back = 0, False
+    while time >= width and left > 1:
+        if time < width + pause:
+            time = width
+            break
+        time -= width + pause
+        lap, back, left = lap + 1, mode == "ping-pong" and not back, left - 1
+    share = min(time, width) / width
+    return length * (1 - share if back else share), lap
+
+
+# ---- wobble ----
+
+PRIME = 67108859
+
+
+def fnv_mix(text):
+    value = 0x811C9DC5
+    for unit in text.encode("ascii"):
+        value = (value ^ unit) * 0x01000193 % 2 ** 32
+    value = (value + 0x9E3779B9) % 2 ** 32
+    value = (value ^ value >> 16) * 0x21F0AAAD % 2 ** 32
+    value = (value ^ value >> 15) * 0x735A2D97 % 2 ** 32
+    return value ^ value >> 15
+
+
+def draw(wobble, axis, n):
+    """Whole number of the n-th point: two cubes, which have no short cycle to be seen."""
+    x = (fnv_mix(f"s:wobble:v1:{wobble['seed']}:{axis}") % PRIME + n * 15485863) % PRIME
+    for add in (12345701, 33554393):
+        x = (x ** 3 + add) % PRIME
+    return x
+
+
+def shake(wobble, axis, duration, q):
+    """What the wobble adds at frame q: (in the order of the contract, exact)."""
+    rate = math.floor(4 * wobble["hz"] * 1000 + 0.5)
+    whole, points, time = 30000, None, q * rate
+    if "loopFrames" in wobble:
+        whole = wobble["loopFrames"]
+        points = math.floor(rate * whole / 30000 + 0.5)
+        time = q % whole * points
+    i = math.floor(time / whole)
+    drawn = [draw(wobble, axis, n % points if points else n) for n in range(i, i + 4)]
+
+    p0, p1, p2, p3 = (x / PRIME * 2 - 1 for x in drawn)
+    u = (time - i * whole) / whole
+    v = 1 - u
+    soft = (v * v * v * p0 + (3 * u * u * u - 6 * u * u + 4) * p1 + (-3 * u * u * u + 3 * u * u + 3 * u + 1) * p2 + u * u * u * p3) / 6
+    s = u * u * (3 - 2 * u)
+    dry = p1 * (1 - s) + p2 * s
+    noise = (1 - wobble["smooth"]) * dry + wobble["smooth"] * soft
+
+    # The spline again, by repeated averages of its neighbours (de Boor) instead of its polynomial.
+    e = [F(2 * x, PRIME) - 1 for x in drawn]
+    t = (F(q) * rate if points is None else F(q) % whole * points) / whole - i
+    a = [(e[n] * (n + 1 - t) + e[n + 1] * (2 - n + t)) / 3 for n in range(3)]
+    b = [(a[n] * (n + 1 - t) + a[n + 1] * (1 - n + t)) / 2 for n in range(2)]
+    curve = b[0] * (1 - t) + b[1] * t
+    step = e[1] + (e[2] - e[1]) * (3 * t ** 2 - 2 * t ** 3)
+    smooth = F(str(wobble["smooth"]))
+    wanted = step + (curve - step) * smooth
+    if points is not None:
+        return wobble["amount"] * noise, F(str(wobble["amount"])) * wanted
+
+    last = duration - 1
+    if q <= 0 or q >= last:
+        return 0.0, F(0)
+    fade = max(1, min(8, last // 3))
+    near, far = min(q / fade, 1), min((last - q) / fade, 1)
+    window = (near * near * (3 - 2 * near)) * (far * far * (3 - 2 * far))
+    ends = [min(F(side) / fade, F(1)) for side in (F(q), last - F(q))]
+    return wobble["amount"] * window * noise, F(str(wobble["amount"])) * wanted * math.prod(3 * x ** 2 - 2 * x ** 3 for x in ends)
+
+
 # ---- tracks ----
 
 def frame_of(point, duration, words):
@@ -270,8 +411,37 @@ def frame_of(point, duration, words):
     return duration - 1 - point["frame"] if "from" in point else point["frame"]
 
 
-def track_case(name, track, duration, at, words=None):
+def track_case(name, track, duration, at, words=None, prop=None):
+    """The plain value, then what the two modifiers do to it."""
     words = words or {}
+    case = plain_case(name, track, duration, at, words)
+    if prop:
+        case["prop"] = prop
+    if repeat := track.get("repeat"):
+        points = [(frame_of(p, duration, words), p["value"]) for p in track["points"]]
+        (first, a), (last, b) = points[0], points[-1]
+        gain = b - a if repeat["mode"] == "add" else 0
+        length, frames = last - first, duration - 1 - first
+        case["values"] = []
+        for q in at:
+            here, lap = (0, 0) if q <= first else place(repeat, length, frames, q - first)
+            wanted, exact_lap = (F(0), 0) if q <= first else exact_place(repeat, length, frames, F(q - first))
+            check("place", here, wanted, 1e-12, f"{name} {q}")
+            if lap != exact_lap:
+                raise SystemExit(f"{name} {q}: pass {lap}, and walking {exact_lap}")
+            case["values"].append(plain_case(name, {"points": track["points"]}, duration, [first + here], words)["values"][0] + lap * gain)
+        begun = place(repeat, length, frames, frames)[1] if gain else 0
+        case["min"], case["max"] = case["min"] + min(0, begun * gain), case["max"] + max(0, begun * gain)
+    if wobble := track.get("wobble"):
+        for i, q in enumerate(at):
+            got, wanted = shake(wobble, {"rotation": "r"}.get(prop, prop or "x"), duration, q)
+            check("wobble", got, wanted, 1e-13 * wobble["amount"], f"{name} {q}")
+            case["values"][i] = case["values"][i] + got
+        case["min"], case["max"] = case["min"] - wobble["amount"], case["max"] + wobble["amount"]
+    return case
+
+
+def plain_case(name, track, duration, at, words):
     if "value" in track:
         fixed = float(track["value"])
         return {"name": name, "track": track, "durationFrames": duration, "words": words, "at": at,
@@ -359,6 +529,55 @@ def tracks():
                      36000, [1, 17999, 18000, 35998, 35999])
 
 
+def there(start, end, *rest, curve="linear"):
+    """From start to end, both (frame, value); then repeat and wobble."""
+    track = {"points": [{"frame": start[0], "value": start[1], "curve": curve}, {"frame": end[0], "value": end[1]}]}
+    for modifiers in rest:
+        track.update(modifiers)
+    return track
+
+
+def rep(mode, **fields):
+    return {"repeat": {"mode": mode, **fields}}
+
+
+def wob(amount, hz, smooth, seed, **fields):
+    return {"wobble": {"amount": amount, "hz": hz, "smooth": smooth, "seed": seed, **fields}}
+
+
+def live():
+    """Repetition and wobble. Every case is asked out of order somewhere: nothing may depend on the frame before."""
+    short, shuffled = ((0, 0), (3, 3)), [11, 0, 7, 3, 9, 1, 15, 8, 5]
+    every = list(range(16))
+    yield track_case("vai e volta, três idas com pausa de 1", there(*short, rep("ping-pong", passes=3, pauseFrames=1)), 16, every)
+    yield track_case("vai e volta par termina onde começou", there(*short, rep("ping-pong", passes=2)), 16, every)
+    yield track_case("os mesmos quadros fora de ordem", there(*short, rep("ping-pong", passes=3, pauseFrames=1)), 16, shuffled)
+    yield track_case("de novo do começo, com espera", there((4, 0), (7, 3), rep("restart", passes=2, pauseFrames=2)), 16, every)
+    yield track_case("soma: cada volta parte de onde a outra chegou", there(*short, rep("add", passes=4, pauseFrames=1)), 16, every)
+    yield track_case("soma para trás", there((0, 0.1), (3, -0.2), rep("add", finish="cut")), 16, every)
+    yield track_case("cortada no fim", there(*short, rep("ping-pong", finish="cut", pauseFrames=1)), 16, every)
+    yield track_case("última volta inteira e parada", there((1, 0), (4, 3), rep("restart", finish="lap")), 16, every)
+    yield track_case("esticada para fechar no fim", there(*short, rep("restart", finish="fit")), 15, every)
+    yield track_case("vai e volta apertado para fechar no fim", there(*short, rep("ping-pong", finish="fit", pauseFrames=1), curve="ease-in-out"), 15, every)
+    yield track_case("freia e para no fim de uma volta", there(*short, rep("add", finish="brake")), 40, list(range(40)))
+    yield track_case("freia de volta ao começo", there((2, -5), (12, 5), rep("ping-pong", finish="brake", pauseFrames=2), curve="ease-in-out"), 100, list(range(0, 100, 3)) + [99, 98, 97])
+    yield track_case("no compasso de 128 batidas por minuto", there((0, 1), (6, 1.06), rep("restart", finish="cut", periodFrames=14.0625), curve="ease-out"), 120, list(range(0, 120, 7)))
+    yield track_case("no compasso, vai e volta com número contado", there((3, 0), (9, 1), rep("ping-pong", passes=5, periodFrames=7.0313, pauseFrames=1)), 60, list(range(0, 60)))
+    yield track_case("quique que se repete", there((0, 0), (12, -40), rep("restart", finish="lap", pauseFrames=6), curve="bounce(2,0.25)"), 60, list(range(60)))
+    yield track_case("20 minutos: qualquer quadro direto", there((0, -8), (45, 8), rep("ping-pong", finish="lap"), curve="ease-in-out"), 36000, [35999, 1, 35998, 17999, 18000, 20000])
+
+    yield track_case("tremor de um valor fixo", {"value": 0, **wob(6, 0.5, 0.8, 7)}, 90, list(range(0, 90, 4)) + [88, 89, 87, 3])
+    yield track_case("tremor seco e rápido", {"value": 100.5, **wob(3, 3.5, 0, 11)}, 60, list(range(60)), prop="y")
+    yield track_case("tremor do giro tem o próprio sorteio", {"value": 0, **wob(0.8, 1.25, 1, 7)}, 40, [20, 3, 39, 38, 1, 0, 25], prop="rotation")
+    yield track_case("tremor numa camada curta", {"value": 0, **wob(1, 3, 0.5, 2147483647)}, 5, [0, 1, 2, 3, 4], prop="scale")
+    yield track_case("tremor numa camada de 1 quadro", {"value": 7, **wob(1, 3, 0.5, 0)}, 1, [0])
+    yield track_case("tremor que fecha a volta", {"value": 0, **wob(1, 1, 1, 7, loopFrames=60)}, 180, [0, 60, 120, 17, 77, 137, 59, 119, 179])
+    yield track_case("tremor de 20 minutos", {"value": 0, **wob(1, 3, 1, 7)}, 40000, [300, 35999, 17, 1, 39998, 39999])
+    yield track_case("quadro quebrado", {"value": 0, **wob(2, 1.2345, 0.3, 5)}, 90, [0.5, 12.25, 44.75, 88.5])
+    yield track_case("entra, balança e treme", there((0, -300), (15, 0), wob(4, 0.8, 1, 3), curve="speed(0.2,0.4)"), 60, list(range(0, 60, 3)))
+    yield track_case("repete e treme", there((0, -5), (20, 5), rep("ping-pong", finish="brake"), wob(1.5, 2, 0.5, 9), curve="ease-in-out"), 90, list(range(0, 90, 5)) + [89])
+
+
 INVALID_CURVES = [
     ("", "curve.unknown"), ("Linear", "curve.unknown"), ("ease", "curve.unknown"), ("cubic", "curve.unknown"), ("BEZIER(0,0,1,1)", "curve.unknown"),
     ("cubic-bezier(0.16, 1, 0.3, 1)", "curve.unknown"), ("steps(4)", "curve.unknown"), ("(0,1)", "curve.unknown"), ("\u00a0linear", "curve.unknown"),
@@ -401,8 +620,33 @@ INVALID_TRACKS = [
     ("nome com barra e til", {"value": 1, "a/b~c": 0}, [("track.unknown_key", "/a~1b~0c")]),
     ("fórmula reservada", {"formula": ["+", 1, 2]}, [("track.reserved", "/formula")]),
     ("vínculo reservado", {"link": "scene.progress"}, [("track.reserved", "/link")]),
-    ("repetição reservada", {**pts(A, B), "repeat": {"mode": "restart"}}, [("track.reserved", "/repeat")]),
-    ("tremor reservado", {"value": 1, "wobble": {"amount": 6}}, [("track.reserved", "/wobble")]),
+    ("repetição sem nada dentro", {**pts(A, B), "repeat": {}}, [("track.repeat", "/repeat/mode"), ("track.repeat", "/repeat")]),
+    ("repetição que não é objeto", {**pts(A, B), "repeat": "loop"}, [("track.type", "/repeat")]),
+    ("repetição de um valor fixo", {"value": 1, **rep("restart", passes=2)}, [("track.repeat", "/repeat")]),
+    ("repetição de um ponto só", {**pts(A), **rep("restart", passes=2)}, [("track.repeat", "/repeat")]),
+    ("dois jeitos de terminar", {**pts(A, B), **rep("add", passes=2, finish="cut")}, [("track.repeat", "/repeat")]),
+    ("jeito de repetir que não existe", {**pts(A, B), **rep("reverse", passes=2)}, [("track.repeat", "/repeat/mode")]),
+    ("fim que não existe", {**pts(A, B), **rep("add", finish="stop")}, [("track.repeat", "/repeat/finish")]),
+    ("passadas quebradas, pausa negativa e nome errado", {**pts(A, B), **rep("add", passes=2.5, pauseFrames=-1, times=3)},
+     [("track.repeat", "/repeat/passes"), ("track.repeat", "/repeat/pauseFrames"), ("track.unknown_key", "/repeat/times")]),
+    ("nenhuma passada", {**pts(A, B), **rep("add", passes=0)}, [("track.repeat", "/repeat/passes")]),
+    ("não cabe uma volta", {**pts(A, {"frame": 20, "value": 1}), **rep("ping-pong", finish="lap")}, [("track.repeat", "/repeat/finish")]),
+    ("cabe a volta, mas não o freio", {**pts(A, {"frame": 25, "value": 1}), **rep("restart", finish="brake")}, [("track.repeat", "/repeat/finish")]),
+    ("período com casas demais", {**pts(A, B), **rep("restart", finish="cut", periodFrames=14.06251)}, [("track.repeat", "/repeat/periodFrames")]),
+    ("período em texto", {**pts(A, B), **rep("restart", finish="cut", periodFrames="14")}, [("track.repeat", "/repeat/periodFrames")]),
+    ("período com freio", {**pts(A, B), **rep("restart", finish="brake", periodFrames=14)}, [("track.repeat", "/repeat/periodFrames")]),
+    ("período tira a batida do quadro", there((0, 0), (9, 1), rep("restart", finish="cut", periodFrames=14.5), curve="bounce(1,0.25)"), [("track.repeat", "/points/0/curve")]),
+    ("salto em vai e volta", there((0, 0), (9, 1), rep("ping-pong", passes=2), curve="hold"), [("track.repeat", "/points/0/curve")]),
+    ("com erro nos pontos, a repetição não é lida", {**pts(B, A), "repeat": 1}, [("track.order", "/points/1/frame")]),
+    ("tremor sem os números", {"value": 1, "wobble": {"amount": 6}},
+     [("track.wobble", "/wobble/hz"), ("track.wobble", "/wobble/smooth"), ("track.wobble", "/wobble/seed")]),
+    ("tremor que não é objeto", {"value": 1, "wobble": 6}, [("track.type", "/wobble")]),
+    ("tremor rápido demais", {"value": 1, **wob(6, 3.51, 1, 7)}, [("track.wobble", "/wobble/hz")]),
+    ("tremor fora das faixas", {"value": 1, **wob(0, 0, 1.1, 0.5)},
+     [("track.wobble", "/wobble/amount"), ("track.wobble", "/wobble/hz"), ("track.wobble", "/wobble/smooth"), ("track.wobble", "/wobble/seed")]),
+    ("semente em texto e nome errado", {"value": 1, "wobble": {"amount": 1, "hz": 1, "smooth": 1, "seed": "a", "speed": 2}},
+     [("track.wobble", "/wobble/seed"), ("track.unknown_key", "/wobble/speed")]),
+    ("volta curta demais para o tremor", {"value": 1, **wob(6, 0.5, 1, 7, loopFrames=30)}, [("track.wobble", "/wobble/loopFrames")]),
     ("valor em texto", {"value": "1"}, [("track.value", "/value")]),
     ("valor grande demais", {"value": 1000000.5}, [("track.value", "/value")]),
     ("pontos não são lista", {"points": {"0": A}}, [("track.type", "/points")]),
@@ -431,7 +675,7 @@ INVALID_TRACKS = [
     ("elástico fora da faixa", pts({**A, "curve": "elastic(9,0.08)"}, B), [("curve.range", "/points/0/curve")]),
     ("curva errada no último ponto também é recusada", pts(A, {**B, "curve": "ease"}), [("curve.unknown", "/points/1/curve")]),
     ("vários erros de uma vez", {**pts({**B, "curve": "speed(0.4,0.2)"}, {"frame": 9, "value": True}), "wobble": 1},
-     [("track.reserved", "/wobble"), ("curve.range", "/points/0/curve"), ("track.value", "/points/1/value"), ("track.order", "/points/1/frame")]),
+     [("track.type", "/wobble"), ("curve.range", "/points/0/curve"), ("track.value", "/points/1/value"), ("track.order", "/points/1/frame")]),
 ]
 
 # What a validator cannot know because of another error is not reported: (name, track, duration or None, words, issues).
@@ -446,6 +690,14 @@ PARTIAL_TIMING = [
     ("sem narração, ponto por palavra é erro", BY_WORD, 30, "none", [("track.word", "/points/0/word")]),
     ("narração com erro: a palavra não é conferida", BY_WORD, 30, None, []),
     ("narração com erro: o resto continua conferido", pts({"word": 3, "value": 0}, {**B, "curve": "ease"}), 30, None, [("curve.unknown", "/points/1/curve")]),
+]
+
+
+PARTIAL_TIMING += [
+    ("duração desconhecida: o fim da repetição não é conferido", there((0, 0), (900, 1), rep("restart", finish="lap")), None, {}, []),
+    ("duração desconhecida: o jeito de repetir continua conferido", there((0, 0), (9, 1), rep("x", finish="lap")), None, {}, [("track.repeat", "/repeat/mode")]),
+    ("duração desconhecida: o tremor continua conferido", {"value": 0, **wob(1, 9, 1, 7)}, None, {}, [("track.wobble", "/wobble/hz")]),
+    ("narração com erro: a repetição por palavra não é conferida", {**BY_WORD, **rep("restart", finish="lap")}, 30, None, []),
 ]
 
 
@@ -475,6 +727,19 @@ WARNINGS = [
      [("track.segment_short", "/points/0/curve"), ("track.ramp_short", "/points/1/curve")]),
 ]
 
+WARNINGS += [
+    ("volta ao começo com salto", segment("linear", 9) | rep("restart", passes=3), [("track.repeat_seam", "/repeat/mode")]),
+    ("salto depois de uma pausa foi pedido", segment("linear", 9) | rep("restart", passes=3, pauseFrames=6), []),
+    ("termina onde começou: não há salto", {**pts(A, B, {"frame": 18, "value": 0}), **rep("restart", passes=2)}, []),
+    ("uma passada só não salta", segment("linear", 9) | rep("restart", passes=1), []),
+    ("vai e volta", segment("ease-in-out", 9) | rep("ping-pong", passes=4), []),
+    ("passadas demais para o tempo", segment("linear", 20) | rep("ping-pong", passes=4), [("track.repeat_cut", "/repeat/passes")]),
+    ("quique de trás para a frente", segment("bounce(1,0.25)", 12) | rep("ping-pong", passes=2), [("track.repeat_curve", "/points/0/curve")]),
+    ("elástico esticado", segment("elastic(1,0.1)", 12) | rep("add", finish="fit"), [("track.repeat_curve", "/points/0/curve")]),
+    ("elástico que recomeça", segment("elastic(1,0.1)", 12) | rep("add", finish="lap"), []),
+    ("tremor não avisa", {"value": 1, **wob(6, 0.5, 1, 7)}, []),
+]
+
 # (name, track, min, max, [paths of track.range])
 RANGES = [
     ("fixo dentro", {"value": 1}, 0, 1, []),
@@ -489,6 +754,15 @@ RANGES = [
     ("sai dos dois lados: um aviso só", pts({**A, "curve": "bezier(0.68,-0.6,0.32,1.6)"}, B), 0, 1, ["/points/0/curve"]),
 ]
 
+RANGES += [
+    ("a soma das voltas sai", there((0, 0), (9, 1), rep("add", passes=3)), 0, 2.5, ["/repeat/mode"]),
+    ("a soma das voltas cabe", there((0, 0), (9, 1), rep("add", passes=3)), 0, 3, []),
+    ("só conta o que começa no tempo da camada", there((0, 0), (9, 1), rep("add", passes=30)), 0, 4, []),
+    ("o tremor sai", {"value": 1, **wob(0.1, 1, 1, 7)}, 0, 1, ["/wobble/amount"]),
+    ("o tremor cabe", {"value": 0.9, **wob(0.1, 1, 1, 7)}, 0, 1, []),
+    ("o ponto fora é acusado antes do tremor", {"value": 1.1, **wob(0.1, 1, 1, 7)}, 0, 1, ["/value"]),
+]
+
 ROUNDING = [(0, 0), (0.49, 0), (0.5, 1), (1.5, 2), (2.5, 3), (262.5, 263), (-0.49, 0), (-0.5, 0), (-1.5, -1), (-2.5, -2), (-2.51, -3)]
 
 
@@ -498,7 +772,7 @@ def build():
         "extents": [extent_case(text) for text in SIMPLE + SPEEDS + BEZIERS + HOPS],
         "fits": list(fits()),
         "invalidCurves": [{"curve": text, "code": code} for text, code in INVALID_CURVES],
-        "tracks": list(tracks()),
+        "tracks": list(tracks()) + list(live()),
         "invalidTracks": {"durationFrames": 30, "words": WORDS,
                           "cases": [{"name": n, "track": t, "issues": [{"code": c, "path": p} for c, p in found]} for n, t, found in INVALID_TRACKS]},
         "partialTiming": [{"name": n, "track": t, "durationFrames": d, "words": w, "issues": [{"code": c, "path": p} for c, p in found]}

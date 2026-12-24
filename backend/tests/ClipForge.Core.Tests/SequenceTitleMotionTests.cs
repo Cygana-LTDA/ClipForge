@@ -13,7 +13,9 @@ public sealed class SequenceTitleMotionTests
 
     private static JsonElement Passages => JsonDocument.Parse(AnimationFixtures.ReadText(AnimationFixtures.FullPath("lint", "passages.json"))).RootElement;
 
-    public static TheoryData<string> Names() => new(Passages.GetProperty("cases").EnumerateArray().Select(item => item.GetProperty("name").GetString()!));
+    /// <summary>Titles take points and curves, not repeat nor wobble.</summary>
+    public static TheoryData<string> Names() => new(Passages.GetProperty("cases").EnumerateArray()
+        .Where(item => !item.GetProperty("move").EnumerateObject().Any(move => move.Value.TryGetProperty("repeat", out _) || move.Value.TryGetProperty("wobble", out _))).Select(item => item.GetProperty("name").GetString()!));
 
     /// <summary>The cases of the animation lint: the two modules let a text cross the margin in the same way.</summary>
     [Theory]

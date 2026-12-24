@@ -2,7 +2,7 @@
 // looks is checked by eye.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeStretch, graphHtml, layerGraph, speedAt } from '../scripts/lib/curve-graph.ts';
+import { describeModifiers, describeStretch, graphHtml, layerGraph, speedAt } from '../scripts/lib/curve-graph.ts';
 import { ExampleError } from '../scripts/lib/example-error.ts';
 import { generateManifestText } from '../scripts/build-manifest.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
@@ -15,6 +15,7 @@ const stretch = (curve: string, from = 0, to = 300, frames = 30): [TrackPoint, T
   assert.equal(track?.kind, 'points');
   return (track as { points: [TrackPoint, TrackPoint] }).points;
 };
+const manifestOnly = { elements: [] } as unknown as AnimationManifest;
 const PX = { title: 'Lugar', unit: ' px', factor: 1 };
 
 describe('picture of a movement', () => {
@@ -63,6 +64,18 @@ describe('picture of a movement', () => {
     const [from, to] = stretch('ease-out');
     assert.ok(speedAt(from, to, 0, 30) > 850 && speedAt(from, to, 30, 30) < 1);
     assert.equal(speedAt(...stretch('hold'), 30, 30), 0);
+  });
+
+  test('what repeats or wobbles is drawn whole and told in plain words', () => {
+    const wobble = { amount: 6, hz: 0.5, smooth: 0.8, seed: 7 };
+    const { track } = resolveTrack({ points: [{ frame: 0, value: -8, curve: 'ease-in-out' }, { frame: 15, value: 8 }], repeat: { mode: 'ping-pong', finish: 'lap' }, wobble }, { durationFrames: 90 });
+    assert.deepEqual(describeModifiers(track!, 30, PX), ['Vai e volta e para no fim da última volta que cabe. Cada passada dura 0,50 s.',
+      'Treme até 6 px para cada lado, umas 0,5 vezes por segundo, macio. É um sorteio que se repete igual em todo vídeo.']);
+    const { track: still } = resolveTrack({ value: 0, wobble }, { durationFrames: 90 });
+    const graphs = [track!, still!].map((one) => ({ heading: 'Placa', start: 0, durationFrames: 90, words: new Map(), tracks: [{ prop: 'x', track: one }] }));
+    const html = graphHtml(graphs, manifestOnly, 30);
+    assert.match(html, /Vai e volta/);
+    assert.doesNotMatch(html, /NaN|undefined|Infinity/);
   });
 
   test('each curve in plain words', () => {

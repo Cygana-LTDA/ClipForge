@@ -21,6 +21,9 @@ internal sealed partial class AnimationDocumentValidation
     /// <summary>Good track props of the whole document, for their warnings.</summary>
     private readonly List<(string Path, MotionTrack Track)> tracks = [];
 
+    /// <summary>Those of them that wobble, with the time they are on screen.</summary>
+    private readonly List<MotionPlacedWobble> wobbles = [];
+
     /// <summary>
     /// Absolute start of the next scene. It becomes null as soon as one scene has no duration;
     /// from then on the start checks of word-timed scenes, the total duration and the narration
@@ -133,7 +136,7 @@ internal sealed partial class AnimationDocumentValidation
         var sceneStart = cursor; // ReadTiming moves it to the next scene
         ReadTiming(scene, state);
         CheckTransitionFits(state);
-        CheckTracks(state.Tracks, state.DurationFrames, sceneStart);
+        CheckTracks(state.Path, state.Tracks, state.DurationFrames, sceneStart);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -250,10 +253,11 @@ internal sealed partial class AnimationDocumentValidation
         return resolved;
     }
 
-    /// <param name="uses">The track props of one layer or template scene.</param>
+    /// <param name="owner">Path of the layer or template scene.</param>
+    /// <param name="uses">Its track props.</param>
     /// <param name="durationFrames">Of that layer or scene; null when it is not known.</param>
     /// <param name="startFrame">Its absolute start; null when it is not known.</param>
-    private void CheckTracks(IReadOnlyList<AnimationTrackUse> uses, int? durationFrames, int? startFrame)
+    private void CheckTracks(string owner, IReadOnlyList<AnimationTrackUse> uses, int? durationFrames, int? startFrame)
     {
         // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
         var timing = narrationState == NarrationState.Absent ? new MotionTiming(durationFrames)
@@ -265,6 +269,11 @@ internal sealed partial class AnimationDocumentValidation
             if (AnimationPropValidator.CheckTrack(use, timing, sink) is { } track)
             {
                 tracks.Add((use.Path, track));
+                if (track.Wobble is { } wobble)
+                {
+                    var from = startFrame ?? 0;
+                    wobbles.Add(new(use.Path, owner, use.Prop, from, from + (durationFrames ?? 0), wobble));
+                }
             }
         }
     }
@@ -402,7 +411,7 @@ internal sealed partial class AnimationDocumentValidation
         {
             state.Props = ValidateEntryProps(props, element, path + "/props");
             // Layers are read before the timing of their scene, so the cursor is still the start of the scene.
-            CheckTracks(environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null, cursor + state.StartFrame);
+            CheckTracks(path, environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null, cursor + state.StartFrame);
         }
 
         // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.
