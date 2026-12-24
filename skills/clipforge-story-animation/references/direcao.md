@@ -47,7 +47,7 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 - Nunca sobre rosto nem sobre a mão que importa; a altura fica estável entre planos seguidos.
 - `legenda='auto'`, no plano ou no vídeo todo, escolhe a linha que não cobre rosto, mão (também a do close), placa, tela, cartaz nem texto, e fica na do plano anterior quando ela serve. É opção: quem prefere uma altura fixa põe o número.
 - Texto que cai e passa por um rosto: `entra='cai_livre'` desce só o que couber. Poeira forte sem virar fila de bolas: `Efeito('poeira', ponto, forca=2, cheia=True)`.
-- As linhas 0 a 25 e de 265 para baixo (de 320) ficam sem nada essencial: a interface da rede cobre.
+- Na vertical, as linhas 0 a 25 e de 265 para baixo (de 320) ficam sem nada essencial: a interface da rede cobre. Na horizontal, as margens e os lugares são outros ([tela deitada](horizontal.md#textos)).
 - Texto que conta a história precisa ser lido no tempo em que fica na tela, em letra grande: conte 1 s para umas cinco palavras.
 
 ## Sem som

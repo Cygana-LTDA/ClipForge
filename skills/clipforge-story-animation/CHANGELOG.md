@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.7.0 — 24/12/2026
+
+- **Vídeo deitado.** A história pode ser vertical ou horizontal (1920 × 1080, até 20 minutos): `references/horizontal.md` diz como escolher, as duas lentes, o que muda nos textos, o que é recusado, o vídeo longo e como a cena entra na produção narrativa. O formato e a lente são opção.
+
 ## 0.6.0 — 24/12/2026
 
 - **Vozes de verdade.** A seção 1 de `voz-e-som.md` traz o que as duas primeiras histórias com voz ensinaram: licença, sotaque, marcas de direção, bloco por personagem e corte.

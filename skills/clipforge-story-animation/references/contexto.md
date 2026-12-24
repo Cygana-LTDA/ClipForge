@@ -15,7 +15,7 @@ história vale para um vídeo só. Roteiro sem as duas é palpite.
 
 - Quem assiste e o que essa pessoa quer sentir ou entender?
 - Que tipo de vídeo: história solta, série, anúncio, explicação encenada, história real?
-- Onde vai passar e com que duração?
+- Onde vai passar e com que duração? Isso decide o formato: em pé (o padrão) ou deitado ([quando](horizontal.md#escolher-o-formato)).
 - Existe elenco ou apresentador fixo? Pode ter fala? Quem faz cada voz: alguém grava, voz gerada, um narrador, ou ninguém fala ([opções](voz-e-som.md#1-conseguir-as-falas))?
 - Tem uma referência de visual, um vídeo que gosta e um que não quer parecer?
 

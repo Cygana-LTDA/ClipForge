@@ -129,6 +129,7 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
   tamanho ao trocar de sala. Meio corpo: `camera=dict(z=1.5)`.
 - **Lugares fora das salas de marca:** os fechados usam `f=335`; os abertos ou altos (`praia`, `rua_*`, `galpao`, `galpao_patio`, `terraco`) e a padaria usam `f=252`, `hz=130` (142 na rua de lojas), porque de perto perdem letreiro, telhado, copa ou
   varal; neles a pessoa ocupa cerca de 45% da altura. Para ela ter o tamanho das salas: `camera=dict(f=335, hz=90)`. Em `floricultura` e `casa`, quem fica na frente do balcão ou da mesa pede `camera=dict(f=252, hz=100)`, senão os pés saem da tela.
+  Em `casa`, a câmera em `z=0` e `x` perto de `.5` fica dentro da cortina da janela da frente: use `z=.3` ou mais. Em `atomx`, `x=-.5` mostra o gaveteiro cortado na borda. Os enquadramentos fechados das `CAMERAS` da Cygana cortam os pés. O efeito `aviao` cobre o rosto em plano médio.
   Móvel de primeiro plano que ficaria cortado na borda muda de lugar com `formato.escolhe(vertical, horizontal)`. `CAMERAS` da Cygana e da praia já vêm com o horizonte da tela em uso.
 - **O vertical não muda.** `tests/test_vertical.py` compara desenho, legenda, chave de cache e comando do FFmpeg com o registro de antes da horizontal.
 
@@ -166,14 +167,14 @@ Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor)
 ### Câmera
 `camera=dict(x, y, z, giro, incl, f, cx, hz, mira, na_tela, treme)`; o que faltar vem da câmera aprovada da sala.
 - metros: x para a direita, y altura (1,63 = olho), z para dentro. `giro` + vira à direita, `incl` + olha para cima (graus).
-- Movimentos: travelling = x; aproximação = z; panorâmica = giro; grua = y com incl; perseguição = `mira='pixel', na_tela=(90,150)` (segue sem girar).
+- Movimentos: travelling = x; aproximação = z; panorâmica = giro; grua = y com incl; perseguição = `mira='pixel', na_tela=(90,150)` (segue sem girar; na horizontal, sem `na_tela`, o ponto fica em (240,120)).
 - Pan mais limpo de todos: `cx` ou `hz` em pixels (o cenário corre inteiro, sem redesenhar).
 - Um movimento por plano, com começo e fim. Menos de 1 pixel por desenho parece tremor: mova mais ou deixe parado.
 - `f` maior = teleobjetiva; prefira chegar com z.
 
 ### Atores: `Ator(quem, pos, acao, vista, expressao, olhar, objeto, y, espelho, visivel, escala, dz, **extra)`
 - `pos=(x,z)` com quadros-chave: entre lugares diferentes a pessoa anda sozinha, com o passo no ritmo do chão e a vista certa; acima de 1,9 m/s corre. Andar natural = 1 a 1,3 m/s.
-- `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro.
+- `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro. Na horizontal, com a lente de perto, os pés saem abaixo de uns 3,4.
 - `acao` com quadros-chave reinicia a ação em cada troca e faz a passagem. Ações de uma vez param no fim. Lista em `GENTE.md`.
 - `vista`: `frente`, `lado` (olha para a ESQUERDA; `espelho=True` olha para a direita), `costas`, `3q_costas`.
 - `vista='cima'`: o corpo visto de cima, virado para onde anda (`girar=` manda), para câmera com `incl` perto de -60. `deita='dir'` ou `'esq'`: o desenho de pé, deitado. De lado, na cama: ações `deitado` e `deitado_brucos` (`GENTE.md`).
@@ -187,7 +188,7 @@ Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor)
 O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. Lustre ou luminária atrás do rosto perde o fio e vira pedaços soltos: `lustre='inteiro'` guarda o fio, `lustre='sem'` tira a peça e deixa a luz. `mao='queixo'` põe a mão na frente e `deitado='dir'` deita o rosto (`ROSTO.md`, «Mãos»). O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
 
 ### Letra
-- Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
+- Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188; na horizontal, 0 a 269 e padrão 189), `dict(x=..., nome='Zelador')`.
 - `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Vê também a mão do close, as placas de `letreiro` e o que se lê em telas, cartazes e folhas (`q.imagem`, `telas.Quadro.escreve`; numa textura sua, `q.ocupa(máscara, 'nome')`). Se a linha do plano anterior cobre tão pouco quanto a melhor, fica ela: a legenda não pula à toa. Tela que toma quase metade do quadro conta como fundo.
 - `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'cai_livre'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima; `cai_livre` desce só o que couber sem passar por um rosto, ou sobe de baixo, ou aparece no lugar. Letra escura em fundo claro: `contorno=False`.
 - `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
@@ -242,7 +243,7 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 | shiva | painel bancada notebook multimetro bandeja frasco luminaria gaveteiro prateleira banco estante porta | -1,9 a 1,4 | até 5,6 | direita é azulejo sem peças |
 | irisac | poltrona planta sino interfone planta_balcao relogio anel tapete balcao porta | -2,0 a 2,0 | até 6,0 | não passe de 30° à esquerda nem vire de costas: a parede é vazia |
 
-`giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva. `confere` avisa se a câmera sai do lugar.
+`giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva, nos dois formatos. `confere` avisa se a câmera sai do lugar.
 
 ## Lugares em arquivo à parte
 

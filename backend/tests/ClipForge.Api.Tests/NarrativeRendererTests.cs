@@ -94,6 +94,37 @@ public sealed class NarrativeRendererTests
         Assert.Equal(request.Scenes.Sum(scene => scene.FrameCount), result.DurationFrames);
     }
 
+    /// <summary>A pixel-art scene made in the horizontal format (docs/index.html#estudio-pixel) reaches the delivery whole.</summary>
+    [Fact]
+    public async Task A_full_hd_scene_enters_without_crop_or_bars()
+    {
+        using var sandbox = new Sandbox();
+        var request = await sandbox.PrepareAsync();
+        var scene = Path.Combine(sandbox.Paths.Root, "scene.mp4");
+        // The green frame touches the four edges: a crop would remove it and a bar would push it inwards.
+        await sandbox.FFmpegAsync(["-f", "lavfi", "-i", "color=blue:s=1920x1080:r=30:d=0.5", "-vf", "drawbox=color=lime:t=16",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "1", scene]);
+        var whole = request.Scenes[1] with
+        {
+            Visual = await InputAsync(scene),
+            Settings = request.Scenes[1].Settings with { Crop = null, Keyframes = [], Transition = "cut", TransitionFrames = 0 },
+        };
+        var result = await sandbox.Open().RenderAsync(request with { Scenes = [whole] }, NoProgress, default);
+        Assert.Equal((1920, 1080), (result.Width, result.Height));
+
+        var pixels = await sandbox.RgbFrameAsync(result.AbsolutePath, 5);
+        (int X, int Y)[] border = [(4, 4), (1915, 4), (4, 1075), (1915, 1075), (960, 4), (960, 1075), (4, 540), (1915, 540)];
+        (int X, int Y)[] inside = [(24, 24), (1895, 24), (24, 1055), (1895, 1055), (960, 24), (960, 1055), (24, 540), (1895, 540)];
+        Assert.All(border, point => Assert.True(IsMostly(1, point), $"the scene edge is missing at {point}"));
+        Assert.All(inside, point => Assert.True(IsMostly(2, point), $"the scene moved or changed size at {point}"));
+
+        bool IsMostly(int channel, (int X, int Y) point)
+        {
+            var at = (point.Y * 1920 + point.X) * 3;
+            return Enumerable.Range(0, 3).All(other => other == channel || pixels[at + channel] > pixels[at + other] + 100);
+        }
+    }
+
     private static async Task<TimelineRenderInput> InputAsync(string path)
     {
         await using var stream = File.OpenRead(path);
@@ -177,7 +208,16 @@ public sealed class NarrativeRendererTests
             return samples;
         }
 
-        private Task<ProcessResult> FFmpegAsync(string[] args) => runner.RunAsync("ffmpeg",
+        public async Task<byte[]> RgbFrameAsync(string path, int frame)
+        {
+            var raw = Path.Combine(sandbox, Guid.NewGuid().ToString("N") + ".raw");
+            await FFmpegAsync(["-i", path, "-vf", $"select='eq(n,{frame})',format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-threads", "1", raw]);
+            var data = await File.ReadAllBytesAsync(raw);
+            Assert.Equal(1920 * 1080 * 3, data.Length);
+            return data;
+        }
+
+        public Task<ProcessResult> FFmpegAsync(string[] args) => runner.RunAsync("ffmpeg",
             ["-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-filter_threads", "1", .. args], default,
             timeout: TimeSpan.FromMinutes(2));
 
