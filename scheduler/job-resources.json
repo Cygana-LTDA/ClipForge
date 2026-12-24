@@ -151,7 +151,7 @@
       "gpu": false,
       "ramMiB": 4160,
       "vramMiB": 418,
-      "cpuPercent": 50,
+      "cpuPercent": 52,
       "threads": null,
       "render": true,
       "estimate": null,
