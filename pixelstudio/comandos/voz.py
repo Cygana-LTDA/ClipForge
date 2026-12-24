@@ -111,7 +111,7 @@ def _duracao(pasta,nome):
     # argv vira o video.py: é por ele que o estúdio acha o projeto.json e abre no formato da história
     c='''import sys,json; E,V=sys.argv[1:]; sys.path.insert(0,E); sys.argv=[V]; import estudio,voz,render_; L=[]; f=voz.falas_atual
 def anota(p,n): L.append(f(p,n)); return L[-1]
-voz.falas_atual=anota; v=render_.carrega(sys.argv[2]).monta(); print("\\n"+json.dumps([v.dur,L[-1] if L else None]))'''
+voz.falas_atual=anota; v=render_.carrega(V).monta(); print("\\n"+json.dumps([v.dur,L[-1] if L else None]))'''
     try: d,l=json.loads(_roda(sys.executable,'-X','utf8','-c',c,os.path.dirname(os.path.dirname(os.path.abspath(__file__))),os.path.abspath(a)).stdout.decode('utf-8').strip().split('\n')[-1])
     except (Erro,ValueError) as e: print(f'não consegui medir o video.py: {str(e)[-300:]}'); return None
     return d,l and os.path.join(pasta,os.path.basename(l))
