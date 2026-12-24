@@ -14,9 +14,8 @@ As perguntas estão em `docs/pendencias.md`.
 
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
-| S2 | Teste vivo de Pexels e Pixabay. | Com as chaves no ambiente, rodar o teste e revisar as respostas gravadas como fixtures novas. | `VisualAssetLiveProviderTests.cs` |
 | S3 | Primeira medição do editor. | Ler o painel «Tempo de edição» depois de um corte real. Os itens S6 e S7 dependem desse número. | nenhum |
-| S29 | Regras da produção narrativa ainda sem decisão: duração e nicho do canal piloto, catálogo e licença da música de fundo, por quanto tempo guardar assets baixados, caches de modelo, `agentRunId` e trilha de auditoria, limite mensal de créditos do vidIQ e aviso de conteúdo sintético e de voz gerada. | Decidir junto do MVP e então: limpeza com prazo e confirmação, limite de créditos no importador e o aviso como campo do pacote editorial. | API de produção, `#dados`, `#producao-narrativa`, Skills da produção |
+| S29 | Regras técnicas da produção narrativa ainda por fazer: por quanto tempo guardar os caches de modelo, `agentRunId` e a trilha de auditoria; e o aviso de conteúdo sintético e de voz gerada como campo opcional do pacote. | Limpeza com prazo e confirmação, e o campo do aviso. Duração, nicho e música de cada vídeo vêm do pedido. | API de produção, `#dados`, `#producao-narrativa`, Skills da produção |
 
 ### Sem depender do usuário
 
@@ -45,8 +44,6 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
 
-- MVP numa produção real: as decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando uma produção real
-  exportar o ZIP com a aprovação do usuário registrada.
 - Pacote do vidIQ vindo de uma conta real.
 - Paridade em 30, 60 e 120 min, uma duração por vez, com a máquina livre, cerca de 1 h 30 (21/12: passou em 1 e 5 min):
   `CLIPFORGE_NARRATIVE_PARITY_MINUTES` e `CLIPFORGE_NARRATIVE_PARITY_OUT`, com
@@ -54,7 +51,6 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
 - Primeira abertura do app com o banco real: cinco migrações na mesma vez (23/12: passaram em bancos temporários). Conferir a
   cópia `...-before-20261222005213_AddEditorActivity-...db` em `data/database/backups/`.
 - O painel «Tempo de edição» na timeline narrativa e na primeira edição de um corte promovido (22/12: visto só na sequência).
-- Espera do 429 com resposta real dos provedores (21/12: passou com respostas simuladas).
 - `captions.joinShort` num vídeo real (22/12: só em testes); aviso de sapato perdido numa gravação em que isso aconteça
   (22/12: só simulado).
 - Limitador do volume de clipes com fala real (23/12: com som sintético e muito pico, −14,9 LUFS para um alvo de −14).
@@ -62,6 +58,7 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
 
 ## O que fica de fora
 
+- Pexels, Pixabay e outros bancos de imagem: o material é feito por nós, sem depender de fora (usuário, 24/12).
 - MediaPipe para dizer se a pessoa olha para a câmera: o pacote envia métricas de uso ao Google, e o usuário decidiu não
   instalar (24/12). O `gaze.py` continua opcional.
 - Conferir de novo o material de 30/11: já aprovado (24/12).

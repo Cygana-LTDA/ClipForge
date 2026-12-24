@@ -84,17 +84,12 @@ O que falta: `docs/melhorias-producao.md`.
 
 ### Produção narrativa
 
-1. **MVP numa produção real.** As decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando
-   uma produção real exportar o ZIP com a aprovação do usuário registrada. (PRO, «A conferir»)
 2. **Paridade em vídeos longos.** Passou em 1 e 5 min. Faltam 30, 60 e 120 min, com o computador livre
    por cerca de 1 h 30. (PRO, «A conferir»)
-3. **Consultas autenticadas.** Quer usar Pexels e Pixabay? Se sim, criar as duas chaves gratuitas e pôr
-   só no ambiente do Windows (`VisualAssetProviders__PexelsApiKey` e
-   `VisualAssetProviders__PixabayApiKey`). O download continua sujeito à autorização por asset. O vidIQ
-   entra por arquivo e nunca foi usado com uma conta real. (PRO S2 e «A conferir»)
+3. **vidIQ.** O pacote entra por arquivo, é opcional e nunca foi usado com uma conta real. Manter ou tirar? (PRO, «A conferir»)
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
    «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. (PRO S3)
-5. **Publicação e analytics (futuro, depende do item 1).** OAuth fora do repositório; upload privado ou
+5. **Publicação e analytics (futuro).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
@@ -102,10 +97,7 @@ O que falta: `docs/melhorias-producao.md`.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
-Decisões em aberto: duração e nicho do primeiro canal piloto; catálogo e licença da música de fundo;
-retenção dos assets baixados e dos caches de modelo; limite mensal de créditos do vidIQ; aviso de conteúdo
-sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia for preciso; retenção de
-`agentRunId`, versão da Skill e trilha de auditoria. (PRO S29)
+Pexels e Pixabay não serão usados: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
 
 ### Anúncios verticais
 
