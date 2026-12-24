@@ -6,6 +6,8 @@
     { "assetId": "f5a00000-0000-4000-8000-000000000003", "kind": "image", "file": "placeholder-ocean.jpg" },
     { "assetId": "f5a00000-0000-4000-8000-000000000004", "kind": "video", "file": "placeholder-video.mp4" },
     { "assetId": "f5a00000-0000-4000-8000-000000000005", "kind": "lottie", "file": "placeholder-check.json" },
-    { "assetId": "f5a00000-0000-4000-8000-000000000006", "kind": "lottie", "file": "placeholder-parts.json" }
+    { "assetId": "f5a00000-0000-4000-8000-000000000006", "kind": "lottie", "file": "placeholder-parts.json" },
+    { "assetId": "f5a00000-0000-4000-8000-000000000007", "kind": "image", "file": "placeholder-coast.jpg" },
+    { "assetId": "f5a00000-0000-4000-8000-000000000008", "kind": "image", "file": "placeholder-tower.jpg" }
   ]
 }

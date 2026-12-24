@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { KEN_BURNS_FIELDS, MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type KenBurnsFieldProps, type MediaLookProps, type MediaRectProps } from '../shared.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { KEN_BURNS_FIELDS, KEN_BURNS_LOOK_HORIZONTAL, MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type KenBurnsFieldProps, type KenBurnsFit, type MediaLookProps, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.ken-burns` v1 (KenBurns): zoom and pan over an image for the whole
@@ -15,15 +15,22 @@ export const kenBurnsEntry = defineEntry({
   category: 'media',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 2, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     asset: { type: 'asset', required: true, kinds: ['image'], label: 'Imagem' },
     ...MEDIA_RECT_FIELDS,
     ...MEDIA_LOOK_FIELDS,
     ...KEN_BURNS_FIELDS,
   },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'range', minFrames: 2, maxFrames: 36_000 },
+      props: { ...MEDIA_RECT_HORIZONTAL, ...KEN_BURNS_LOOK_HORIZONTAL },
+    },
+  },
 });
 
-export interface KenBurnsProps extends MediaRectProps, MediaLookProps, KenBurnsFieldProps {
+export interface KenBurnsProps extends MediaRectProps, Omit<MediaLookProps, 'fit'>, KenBurnsFieldProps {
   asset: string;
+  fit: KenBurnsFit;
 }

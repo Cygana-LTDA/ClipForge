@@ -3,9 +3,6 @@ import { cubicBezier } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import type { Rect } from '../../shared/rect.ts';
 
-const W = 1080;
-const H = 1920;
-
 export interface SplitState {
   first: Rect;
   second: Rect;
@@ -23,7 +20,7 @@ export interface SplitTiming {
 }
 
 /** Areas of the two layers at a frame. Whole pixels: an edge between pixels would blend the two sides. */
-export function splitAt(frame: number, start: number, props: SplitTiming, curve: readonly [number, number, number, number]): SplitState {
+export function splitAt(frame: number, start: number, props: SplitTiming, curve: readonly [number, number, number, number], { width: W, height: H } = { width: 1080, height: 1920 }): SplitState {
   const easing = cubicBezier(...curve);
   const moved = interpolate(frame, [start, start + props.frames], [0, 1], { easing });
   const vertical = props.axis === 'vertical';

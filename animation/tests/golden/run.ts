@@ -193,6 +193,7 @@ const SUITES: Record<string, Suite> = {
   'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   'horizontal-map': { frames: [60, 89, 179, 220, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
+  'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { layerRefField } from '../../shared/layer-ref.ts';
 
 export const SPLIT_AXES = ['vertical', 'horizontal'] as const;
@@ -18,7 +18,7 @@ export const splitScreenEntry = defineEntry({
   category: 'layout',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 10, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     first: layerRefField('Camada da esquerda ou de cima'),
     second: layerRefField('Camada da direita ou de baixo'),
@@ -31,6 +31,12 @@ export const splitScreenEntry = defineEntry({
     dividerWidth: { type: 'integer', required: false, default: 6, min: 0, max: 24, label: 'Espessura da divisa (px)', description: '0 tira a linha.' },
     dividerColor: { type: 'color', required: false, label: 'Cor da divisa', description: 'Sem valor, a cor de linha da marca.' },
     joinAt: { type: 'integer', required: false, min: 0, max: 5390, label: 'Quadro em que a divisa some', description: 'A linha encolhe para o meio em `frames` quadros e as duas partes ficam juntas.' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'range', minFrames: 10, maxFrames: 36_000 },
+      props: { startAt: { max: 35_990 }, joinAt: { max: 35_990 } },
+    },
   },
 });
 
