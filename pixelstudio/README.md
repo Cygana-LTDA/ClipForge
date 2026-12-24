@@ -224,8 +224,12 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 
 - A lista de efeitos (formato no começo de `som/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
   aprovadas, em `acervo/sons/listas/`, servem de exemplo.
+- **Lugar da voz (opção, desligada):** `{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}}` na lista de `mixar` vale para todas as falas dele; `{"fala": "x-f03", "voz": {"lugar": "ouvido"}}` vence numa fala.
+  Lugares: `ouvido`, `sala pequena`, `sala média`, `rua`, `estação`, e `nenhum`, a voz como foi gravada. Distância: `perto` (padrão), `média`, `longe` ou metros. Lado: de -1 a 1, só se percebe no fone. A fala que não diz o lugar completa o do
+  personagem. O eco passa do fim da fala; boca, legenda e as outras falas não mudam de tempo, e o nível da música continua o da voz gravada.
+  Por isso uma fala longe pode sumir embaixo de música ou chuva: `mixar` avisa qual e quanto falta. Os números de cada lugar estão em `som/espaco.py`.
 - `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
-- A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`.
+- A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`. Um vídeo com mais de 3 minutos espera a vez da máquina.
 - **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
   Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
 - **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.
@@ -275,6 +279,8 @@ Consultório: carrinho_pecas, bandeja_metal, cartaz_raio_x.
 De volume, giram em qualquer ângulo (`volume.py`): boia_pato, coco, colirio, virgula, chiclete, botao_pedestal, chinelos, bolsa_praia, oculos_uma_lente; no ar, `solto('coco', pos=, tomba=)` e, para o que passa a 1 m da câmera, `solto_de_perto`.
 Na tela, por cima da cena (`na_tela.py`): suor, gota, respingo, avião com faixa e celular em chamada.
 Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, guarda_corpo, poca, van, caminhao, carro, palete, caixa_dagua, antena.
+
+As peças de perto dos seis vídeos aprovados estão em `acervo/objetos/` (`maos.py`, `pao_de_perto.py`, `papel_de_perto.py`, `consultorio_de_perto.py`, `flores_de_perto.py`, `conversas.py`, `marcas.py`), `acervo/efeitos/de_perto.py` e `acervo/lugares/salas_vestidas.py` (as salas das marcas com o que a história pôs nelas; a sala aprovada não muda).
 
 ### Peça nova
 Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,z,larg,alt,prof,'rampa',tom,tex)` ou `S.cilindro(x,y,z,raio,alt,'rampa')` (y = base). `with S.junto():` tira o contorno entre partes. Na textura `t(q)`: `q.face` (frente, topo, dir, esq, tras, lado), `q.u q.v` em metros, `q.w q.h` tamanho da face, `q.fu q.fv` = um pixel naquele ponto (linha fina: `np.abs(q.v-.3)<q.fv`), `fx(q, máscara, 'rampa', nível 0 a 5)` para cor fixa, `letreiro(q, máscara, 'TEXTO', ('papel',5), alt=.2)`.

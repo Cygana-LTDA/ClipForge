@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lugar da voz (24/12/2026).** A seção 3 de `voz-e-som.md` ensina a pôr uma fala ou um personagem ao ouvido, numa sala, na rua ou numa estação, perto ou longe. É opção.
+
 ## 0.7.0 — 24/12/2026
 
 - **Vídeo deitado.** A história pode ser vertical ou horizontal (1920 × 1080, até 20 minutos): `references/horizontal.md` diz como escolher, as duas lentes, o que muda nos textos, o que é recusado, o vídeo longo e como a cena entra na produção narrativa. O formato e a lente são opção.
