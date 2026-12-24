@@ -243,6 +243,14 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 115. A estimativa de `sequence_review` na fila engana. A API não declara a duração e usa a mediana das últimas 20 execuções do
     tipo: depois de várias prévias de um quadro (1 s), uma exportação de 2 minutos entra na fila como se durasse 1 s. O
     conserto é estimar pela duração pedida, em quem cria o trabalho (`MachineScheduler.HistoryEstimate` é a regra de hoje).
+117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
+    26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
+    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s
+    de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
+    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
+    total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
+    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
+118. Um teste focado num arquivo com a marca `render` ainda pede a memória da suíte inteira: um de 30 s esperou 332 s.
 
 ### Estúdio em pixel art
 
@@ -288,8 +296,5 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
     artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele
     não pode fazer agora. Até lá, os valores são provisórios.
-108. **Limpador de voz, à espera do ouvido do usuário.** O programa foi escolhido e liberado, mas falta ouvir o som que sai da
-    Edição: `artifacts/audio-2026-12/provas/limpador-na-edicao/`. Perguntas: a força média (50) e a forte (100) estão certas? Com
-    tom e compressão juntos a voz continua natural? No arquivo com a emenda de dois blocos, dá para perceber a passagem?
-    E os pontos de partida «Rua», «Vento» e «Multidão» devem passar a usar o limpador? Hoje continuam na redução simples, porque
-    nem toda máquina tem o programa.
+108. **«Rua», «Vento» e «Multidão» devem usar o limpador de voz?** O som do limpador na Edição foi aprovado pelo usuário em 24/12
+    («Aprovada»). Os três pontos de partida continuam na redução simples, porque nem toda máquina tem o programa.
