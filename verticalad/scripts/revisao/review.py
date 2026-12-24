@@ -74,7 +74,7 @@ from bgvoice import (BACKGROUND_DB, BACKGROUND_MIN_WORDS, BACKGROUND_SLACK, BACK
 import qc
 import safearea
 import zones
-from build import WHISPER_TAG, bus_filter, repo_path, load_timing, mix_settings, valid_cached_words, wav_samples
+from build import WHISPER_TAG, bus_filter, delivered_path, load_timing, mix_settings, valid_cached_words, wav_samples
 from build import take_source as build_take_source
 from build_cache import input_key, tool_stamp
 
@@ -1308,7 +1308,7 @@ def delivered_video(ed, work: Path) -> tuple[Path, str]:
         out = Path(doc["output"])
         if out.is_file():
             return out.resolve(), "stems/stems.json"
-    return repo_path(ed.data["output"]).resolve(), "edit.json output"
+    return delivered_path(ed).resolve(), "edit.json output"
 
 
 def run_review(ed, work: Path, rv: Path, args) -> dict:

@@ -194,9 +194,6 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    /// <summary>Delivered MP4 of the edit (<c>output</c> is relative to the repository root, like build.repo_path).</summary>
-    public string OutputPathOf(VerticalAdEdit edit) => guard.Combine(edit.Output);
-
     /// <summary>
     /// Existence of a source for display. Sources are relative to the edit.json folder and, unlike everything the app
     /// serves or writes, may legitimately live outside the repository (raw takes in <c>C:/Users/.../Downloads</c>), so
@@ -226,8 +223,25 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
 
     private static bool IsSeparator(char value) => value is '/' or '\\';
 
-    public bool OutputExists(VerticalAdEdit edit) =>
-        guard.TryResolve(edit.Output, out var output) && File.Exists(output);
+    /// <summary>
+    /// Delivered MP4 of the edit, like build.delivered_path: a relative <c>output</c> starts at the edit.json folder.
+    /// Until 24/12/2026 it started at the repository root, so a delivery that only exists there is still the one of
+    /// this edit. False when the path leaves the repository.
+    /// </summary>
+    public bool TryResolveOutput(VerticalAdWorkspace workspace, VerticalAdEdit edit, out string path)
+    {
+        var inside = guard.TryResolve(edit.Output, out path, Path.GetDirectoryName(workspace.EditPath));
+        if (inside && File.Exists(path) || !guard.TryResolve(edit.Output, out var old) || !File.Exists(old)) return inside;
+        path = old;
+        return true;
+    }
+
+    /// <summary>The delivery for display: a relative <c>output</c> is shown from the repository root, where the file really is.</summary>
+    public VerticalAdOutputDto DescribeOutput(VerticalAdWorkspace workspace, VerticalAdEdit edit)
+    {
+        var inside = TryResolveOutput(workspace, edit, out var path);
+        return new(inside && !Path.IsPathRooted(edit.Output) ? guard.ToRelative(path) : edit.Output, inside && File.Exists(path));
+    }
 
     /// <summary>
     /// Reads a document while allowing the Skill to replace it concurrently. Python's os.replace fails on Windows when

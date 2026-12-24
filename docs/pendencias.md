@@ -101,8 +101,6 @@ O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada com
 
 ### Anúncios verticais
 
-74. **Onde cai o vídeo quando o caminho de saída é relativo.** Aprovado pelo usuário em 24/12: passa a partir da pasta da peça, com
-    aviso quando já existir arquivo no lugar antigo. Falta implementar. (PRO S16)
 
 104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
     sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.

@@ -8,7 +8,7 @@ Conteúdo:
 - **[edit-json-fontes.md](edit-json-fontes.md) (fontes):** [v2: vários brutos e enquadramento por trecho](edit-json-fontes.md#v2-vários-brutos-e-enquadramento-por-trecho), [Imagem de outra fonte (`takes[].picture`)](edit-json-fontes.md#imagem-de-outra-fonte-takespicture), [React de site](edit-json-fontes.md#react-de-site-sitecjs-e-platepy), [Fonte site](edit-json-fontes.md#fonte-site-sourcesidkind-site), [Overlay preso à página](edit-json-fontes.md#overlay-preso-à-página-overlaydata-scenespage-e-pageat), [Camadas (`layers`)](edit-json-fontes.md#camadas-layers) e [Fonte scene3d](edit-json-fontes.md#fonte-scene3d-sourcesidkind-scene3d).
 - **[edit-json-extras.md](edit-json-extras.md) (extras):** [Ganchos](edit-json-extras.md#ganchos-hooks), [Final da trilha](edit-json-extras.md#final-da-trilha), [Tarja e desfoque (`redact`)](edit-json-extras.md#tarja-e-desfoque-redact), [Arquivos gerados na pasta de trabalho](edit-json-extras.md#arquivos-gerados-na-pasta-de-trabalho) e [Trocar a trilha depois (`music.py apply`)](edit-json-extras.md#trocar-a-trilha-depois-musicpy-apply).
 
-O exemplo completo (v1) está em `examples/irisac-003/edit.json`; o menor anúncio completo (v2) está em `verticalad/tests/fixtures/ad/`. Para ver um deles montado, gere a gravação e a trilha por código ([build-e-previas.md](build-e-previas.md#exemplo-que-roda-sem-gravação)). Caminhos relativos em `source`/`sources.*.file`, `music.file` e `overlay.*` partem da pasta do `edit.json`. Já `output` e `cover.output` partem da raiz do repositório.
+O exemplo completo (v1) está em `examples/irisac-003/edit.json`; o menor anúncio completo (v2) está em `verticalad/tests/fixtures/ad/`. Para ver um deles montado, gere a gravação e a trilha por código ([build-e-previas.md](build-e-previas.md#exemplo-que-roda-sem-gravação)). Caminhos relativos em `source`/`sources.*.file`, `music.file`, `overlay.*`, `output` e `cover.output` partem da pasta do `edit.json`.
 
 ## Campos
 
@@ -50,12 +50,18 @@ A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](
 | `colors` | Opcional. `{"<chave de colors do brand.json>": "#RRGGBB"}` sobrepõe as cores do kit só neste vídeo (também a variável `--<chave>Rgb` do `brand.css`), por exemplo `{"problem": "#4FD18B"}` (o Verde Online do IRISAC num vídeo em que a fase do problema é só o botão do WhatsApp). Quem escolhe a cor é o canal ou o usuário; confira só se o texto por cima dela dá para ler. Chave que o kit não define é erro. |
 | `logo` | Opcional (v1 e v2). Nome de um logotipo do kit, uma chave de `logos` do `brand.json` (na Shiva Labs: `vertical`, `red`, `color`), para o logotipo do template (lampejo da marca e tela final) neste vídeo. Sem o campo, vale o `logos.onDark` do kit, o logotipo das áreas escuras do template; sem ele, `vertical`. A Shiva Labs declara `"onDark": "red"` desde 09/12 (regra de 07/12: o todo vermelho em fundo escuro); use `"logo": "vertical"` para refazer um vídeo dela de antes com o logotipo claro. Quando o logotipo do template não é o `vertical`, o `brand.css` ganha um halo escuro no lampejo e o brilho vermelho da tela final desce para trás do título, longe do logotipo. Todos os logotipos do kit vão para `overlay/logos/<chave>.svg`, para o `scene.html` usar outro (`<img src="logos/red.svg">`) sem colar o SVG. Logotipo que o kit não tem é erro no estágio de overlay. Kits e edits sem esses campos renderizam como antes. |
 | `scenes` | Opcional (v1 e v2). `{"fitSafe": true}` (padrão `false`): o estágio `overlay` grava `overlay/safe.js` (as áreas cobertas dos `destinations`), copia `verticalad/renderer/fitsafe.js` e carrega os dois antes do `timeline.js`. Cada card da biblioteca de cenas (`Scenes.*`, menos o `chip`) vai para a maior caixa livre na altura dele, a mesma conta que a prévia imprime («em y 860–1240: x 120–780»), e encolhe só quando não cabe. `opts.fitSafe: false` deixa um card onde está. Sem o campo (ou com `false`), a pasta `overlay/` sai byte a byte como antes. Objeto com outro campo, `null` ou `fitSafe` que não seja `true`/`false` é erro. Veja [scenes.md](scenes.md#onde-pôr-na-tela). |
-| `cover` | `{at, output}`: quadro exportado como capa. |
-| `output` | MP4 final. Nunca é sobrescrito sem `--overwrite`. |
+| `cover` | `{at, output}`: quadro exportado como capa. `output` segue a regra do MP4, na linha abaixo. |
+| `output` | MP4 final. Relativo, parte da pasta do `edit.json`: de `artifacts/vertical-ad/<slug>/`, a pasta de entregas é `../../../Clips/<Projeto>/`. Nunca é sobrescrito sem `--overwrite`. Veja [Arquivo de antes de 24/12/2026](#output-relativo-de-antes). |
 
 `build.py --output OUT.mp4 --cover-output CAPA.png` sobrepõe `output` e `cover.output` sem editar o `edit.json` (caminhos relativos à pasta atual). A recusa de sobrescrever sem `--overwrite` vale também para eles. A regressão usa isso para renderizar em `artifacts/vertical-ad/_regressao/`.
 
-`build.py --output OUT.mp4 --cover-output CAPA.png` sobrepõe `output` e `cover.output` sem editar o `edit.json` (caminhos relativos à pasta atual). A recusa de sobrescrever sem `--overwrite` vale também para eles. A regressão usa isso para renderizar em `artifacts/vertical-ad/_regressao/`.
+### Output relativo de antes
+
+Até 24/12/2026, `output` e `cover.output` relativos partiam da raiz do repositório. Caminho absoluto não mudou, nem `--output` e `--cover-output`. Num `edit.json` antigo com caminho relativo:
+
+- **O que já foi entregue fica onde está.** Nada é movido, apagado nem sobrescrito. O app, a revisão e o `music.py apply` continuam achando o vídeo no lugar antigo enquanto não existir um no novo.
+- **Um build novo grava a partir da pasta do `edit.json`.** Se já houver arquivo no lugar antigo, o build e o `--plan` avisam e dizem os dois caminhos.
+- **Para entregar na mesma pasta de antes,** escreva o caminho até ela (`../../../Clips/<Projeto>/004 - Título.mp4`) ou um caminho absoluto, com número novo.
 
 ## Cor: `grade` como objeto
 

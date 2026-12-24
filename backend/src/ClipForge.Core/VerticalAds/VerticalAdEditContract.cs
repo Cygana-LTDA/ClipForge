@@ -182,8 +182,8 @@ public sealed record VerticalAdHook(
 
 /// <summary>
 /// Validated <c>clipforge.vertical-ad-edit</c> v1 or v2. Paths keep the exact text of the document: <c>sources</c>,
-/// <c>music.file</c> and <c>overlay.*</c> are relative to the edit.json folder, while <c>output</c> and
-/// <c>cover.output</c> are relative to the repository root (the Skill's <c>repo_path</c>).
+/// <c>music.file</c>, <c>overlay.*</c>, <c>output</c> and <c>cover.output</c> are relative to the edit.json folder
+/// (the last two were relative to the repository root until 24/12/2026).
 /// </summary>
 public sealed record VerticalAdEdit(
     int Version,

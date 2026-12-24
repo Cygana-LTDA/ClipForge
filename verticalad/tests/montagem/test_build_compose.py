@@ -252,13 +252,34 @@ def test_compose_success_leaves_no_temp_files(tmp_path):
 def test_output_paths_overrides(tmp_path):
     ed, _ = make_workspace(tmp_path)
     out, cover = build.output_paths(ed)
-    assert out == build.REPO / "never/used.mp4" and cover == build.REPO / "never/used.png"
+    folder = ed.path.parent.resolve()
+    assert out == folder / "never/used.mp4" and cover == folder / "never/used.png"
     out, cover = build.output_paths(ed, str(tmp_path / "o.mp4"), str(tmp_path / "c.png"))
     assert (out, cover) == (tmp_path / "o.mp4", tmp_path / "c.png")
     del ed.data["cover"]
     assert build.output_paths(ed, str(tmp_path / "o.mp4"))[1] is None
     with pytest.raises(ValueError):
         build.output_paths(ed, None, str(tmp_path / "c.png"))
+
+
+def test_a_file_at_the_old_place_is_named_and_left_alone(tmp_path, monkeypatch):
+    """Until 2026-12-24 a relative output started at the repository root."""
+    ed, _ = make_workspace(tmp_path)
+    monkeypatch.setattr(build, "REPO", tmp_path / "repo")
+    old = tmp_path / "repo" / "never" / "used.mp4"
+    new = build.output_paths(ed)[0]
+    assert build.old_delivery_warnings(ed) == [] and build.delivered_path(ed).resolve() == new
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"entregue")
+    [warning] = build.old_delivery_warnings(ed)
+    assert str(old.resolve()) in warning and str(new) in warning
+    assert build.delivered_path(ed) == old                       # review.py and music.py still find it
+    assert build.old_delivery_warnings(ed, output="x.mp4") == []
+    new.parent.mkdir(parents=True)
+    new.write_bytes(b"novo")
+    assert build.delivered_path(ed).resolve() == new and old.read_bytes() == b"entregue"
+    ed.data["output"] = str(old)                                 # an absolute path is the same file as before
+    assert build.old_delivery_warnings(ed) == [] and build.output_paths(ed)[0] == old.resolve()
 
 
 # ------------------------------------------------------------------ colours (item 8)

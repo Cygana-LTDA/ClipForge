@@ -106,7 +106,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```powershell
    & $py $va/trilha/musicgen.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
    ```
-6. **`edit.json` e `timeline.js`.** Parta do formato de um exemplo e escreva o que o plano pede:
+6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
    ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Escreva também `"color": "bt709"` em `overlay`:

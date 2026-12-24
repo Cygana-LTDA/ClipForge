@@ -76,6 +76,6 @@
     { "type": "pop", "at": "end+1.73", "freq": 500, "dur": 0.14, "gain": 0.3 }
   ],
   "overlay": { "timeline": "timeline.js" },
-  "cover": { "at": 2.6, "output": "artifacts/vertical-ad/irisac-003/capa.png" },
-  "output": "artifacts/vertical-ad/irisac-003/003 - Quem responde no sábado (skill).mp4"
+  "cover": { "at": 2.6, "output": "../../../../artifacts/vertical-ad/irisac-003/capa.png" },
+  "output": "../../../../artifacts/vertical-ad/irisac-003/003 - Quem responde no sábado (skill).mp4"
 }
