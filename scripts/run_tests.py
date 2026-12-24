@@ -20,12 +20,12 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
-- two lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
-  quick one takes what renders nothing for real and is expected to end within QUICK_LANE_S; the general one
-  takes the rest. Each lane is a queue with an OS lock, released by the system when its runner dies. Inside a
+- three lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
+  light one takes a focused run of seconds that is known to be small and runs beside anything; the quick one
+  what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is a queue with an OS lock, released by the system when its runner dies. Inside a
   lane the shorter runs pass ahead of the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row;
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
-  fight for RAM, and the two lanes only run together when both fit; the lane comes first, the machine second;
+  fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
 - the tree runs inside a Windows Job Object with a RAM ceiling (--ram-mib, $CLIPFORGE_TEST_RAM_MIB,
   default DEFAULT_RAM_MIB, 0 = no ceiling). The ceiling is committed memory of all processes: an
@@ -798,13 +798,13 @@ def process_info(pid: int) -> tuple[str, float, float] | None:
 class Peaks:
     """What a suite used: the peaks a ceiling and a table row need."""
     commit_mib: float = 0.0             # committed memory of the tree (what the ceiling limits)
-    working_set_mib: float = 0.0        # physical memory of the tree, sampled (--measure)
+    working_set_mib: float = 0.0        # physical memory of the tree, sampled
     private_mib: float = 0.0            # the same without the pages processes share: what the machine really loses
-    processes: int = 0                  # processes alive together, sampled (--measure)
+    processes: int = 0                  # processes alive together, sampled
     total_processes: int = 0
     tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
-    images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen (--measure)
+    images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
 
     def sample(self, *trees: ProcessTree) -> None:
         total = private = 0.0
@@ -822,8 +822,7 @@ class Peaks:
         self.processes = max(self.processes, alive)
 
 
-def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks,
-                sample: bool = False) -> int:
+def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks) -> int:
     """Run one step to its end inside its own tree. Ctrl+C gives the children a moment to print their
     summary (they got it too) and then kills the tree."""
     tree = ProcessTree(ram_mib)
@@ -831,9 +830,8 @@ def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, pe
         proc = tree.start(cmd, cwd, env)
         try:
             while proc.poll() is None:
-                if sample:
-                    peaks.sample(tree)
-                time.sleep(0.5 if sample else 0.2)
+                peaks.sample(tree)
+                time.sleep(0.25)
         except KeyboardInterrupt:
             try:
                 proc.wait(timeout=CTRL_C_GRACE_S)
@@ -948,7 +946,10 @@ def machine_place(description: str, stage: str | None = None, **need):
 # A run of seconds used to wait 6 to 14 minutes behind the whole suites of the other agents. The general lane keeps
 # the folder of the single queue there was before, so a runner of an older copy is still one at a time with it.
 
-GENERAL, QUICK = "geral", "rapida"
+GENERAL, QUICK, LIGHT = "geral", "rapida", "leve"
+LANES = {GENERAL: "faixa geral", QUICK: "faixa rápida", LIGHT: "faixa leve"}
+LIGHT_S = 60                    # the light lane: this long at most, this much memory, and nothing that renders. It
+LIGHT_RAM_MIB = 1000            # takes no slot of the machine, so its size is what keeps it from being a third heavy job
 QUICK_LANE_S = 120              # what the quick lane accepts; a run behind it waits about this much per run ahead
 QUICK_FIRST_S = 45              # inside the quick lane, these pass ahead
 GENERAL_FIRST_S = 300           # inside the general lane, these pass ahead
@@ -977,21 +978,57 @@ def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
         return None
 
 
-def focused_ram_mib(suite: str) -> float | None:
-    """The most memory a focused run of this suite that renders nothing committed here; None before the first. A
-    focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4 (23/12/2026)."""
-    seen = []
+# Physical memory of a .NET build from nothing (measured, 24/12/2026), and of a focused run that compiles nothing before
+# this machine has its own numbers. Compiling is most of what such a run uses, so it is told apart.
+DOTNET_BUILD_MIB = {"api": 860, "core": 330}
+DOTNET_TEST_MIB = 450
+
+
+def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
+    """Whether a .NET suite has C# newer than what this lane compiled last."""
+    if suite not in DOTNET_BUILD_MIB:
+        return False
+    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin").glob("ClipForge.*/debug/ClipForge.*.dll")), default=0.0)
+    for base, folders, files in os.walk(root / "backend"):
+        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        for name in files:
+            try:
+                if name.endswith((".cs", ".csproj", ".props")) and os.stat(os.path.join(base, name)).st_mtime > built:
+                    return True
+            except OSError:
+                return True                         # it went away while we looked
+    return False
+
+
+def record_ram_mib(suite: str, record: dict) -> float | None:
+    """The memory of a recorded run. An older runner kept only what was committed, compiling or not."""
+    if suite in DOTNET_BUILD_MIB:
+        return None if record.get("compiled", True) else float(record["ramMiB"]) or None
+    return float(record.get("ramMiB") or record["commitMiB"]) or None
+
+
+def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
+    """The memory a focused run takes: what this same request took the last time, else the most that one of the
+    suite that renders nothing did, and never less than the compiler when there is something to compile. None when
+    nothing is known. A focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4, and one
+    of 4 s that declared the largest of the others waited just the same (23 and 24/12/2026)."""
+    same, seen = None, []
     for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            if record["args"] and not renders_for_real({suite: record["args"]}):
-                seen.append(float(record["commitMiB"]))
+            if record["args"] and (used := record_ram_mib(suite, record)):
+                if record["args"] == args:
+                    same = used
+                elif not may_render({suite: record["args"]}):
+                    seen.append(used)
         except (OSError, ValueError, KeyError, TypeError):
             pass                                    # half written, or of an older runner
-    return max(seen, default=None)
+    used = same or max(seen, default=DOTNET_TEST_MIB if suite in DOTNET_BUILD_MIB else None)
+    return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
-def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0) -> None:
+def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
+                 ram_mib: float = 0.0, compiled: bool = False) -> None:
     """How long this same request took. A failure only counts when it took longer than what is known: one that
     stops at the first line says nothing. Only the queue uses it, so a write that fails is no error."""
     if code and seconds < (known_seconds(suite, args, quick) or 0):
@@ -1003,8 +1040,8 @@ def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code:
             if time.time() - old.stat().st_mtime > TIMES_KEEP_S:
                 old.unlink(missing_ok=True)
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
-        temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib)}),
-                             encoding="utf-8")
+        temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib),
+                                         "ramMiB": round(ram_mib), "compiled": compiled}), encoding="utf-8")
         os.replace(temporary, path)
     except OSError:
         pass
@@ -1030,8 +1067,21 @@ def names_one_test(args: list[str]) -> bool:
     return any("::" in arg or arg == "-k" or arg.startswith("--test-name-pattern") for arg in args)
 
 
+def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> float | None:
+    """What a light run declares, or None when the run is not light: a focused one, of seconds, that renders nothing
+    and is known to be small. What was never seen counts as the largest of its suite."""
+    if seconds > LIGHT_S or not all(plan.values()) or may_render(plan, root):
+        return None
+    table = scheduler.load_table()[MACHINE_KIND]["stages"]
+    used = [focused_ram_mib(suite, args, LIGHT) or table.get(suite, {}).get("ramMiB") or LIGHT_RAM_MIB for suite, args in plan.items()]
+    declared = round(max(used, default=0) * 1.1)
+    return declared if declared <= LIGHT_RAM_MIB else None
+
+
 def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> tuple[str, bool]:
     """(lane, whether the run passes ahead of the longer ones in it)."""
+    if light_ram_mib(plan, seconds, root) is not None:
+        return LIGHT, seconds <= LIGHT_S / 2
     if seconds <= QUICK_LANE_S and not renders_for_real(plan, root):
         return QUICK, seconds <= QUICK_FIRST_S
     return GENERAL, seconds <= GENERAL_FIRST_S
@@ -1082,12 +1132,12 @@ def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Pat
         yield ""
         return
     held = os.environ.get(HELD_ENV, "").strip()
-    for any_lane in (GENERAL, QUICK) if held and jq._TICKET_RE.match(held) else ():
+    for any_lane in LANES if held and jq._TICKET_RE.match(held) else ():
         ticket = lane_queue(any_lane, directory) / held
         if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
             yield held
             return
-    with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else "run_tests: faixa rápida",
+    with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else f"run_tests: {LANES[lane]}",
                       priority=jq.SHORT if short else jq.LONG) as turn:
         yield turn.ticket
 
@@ -1385,7 +1435,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
         with shared_output(name, step):
-            step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks, sample=report_dir is not None)
+            step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks)
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
@@ -1442,12 +1492,33 @@ def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
 
 
+def leaves_render_out(args: list[str]) -> bool:
+    return any(args[i:i + 2] == ["-m", "not render"] for i in range(len(args)))
+
+
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether a run draws or encodes for real by name (a render suite, end to end, a file or filter of render
     tests). It never enters the quick lane, whatever it takes."""
     return end_to_end(plan, root) or any(suite in RENDER_SUITES for suite in plan) \
         or any("Category=Render" in arg for arg in dotnet_args(plan)) \
-        or any(marked_render(p) for p in focused_files(plan, root))
+        or any(marked_render(p) for suite, args in plan.items() if not leaves_render_out(args)
+               for p in focused_files({suite: args}, root))
+
+
+def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
+    """renders_for_real, and a .NET filter that names a class with tests of Category=Render without leaving them
+    out. The careful reading, for the light lane only: any word of the filter found in such a file counts."""
+    if renders_for_real(plan, root):
+        return True
+    for suite, args in plan.items():
+        words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+                 for word in re.findall(r"[\w.]+", args[i + 1])} - {"FullyQualifiedName", "Name", "DisplayName", "ClassName"}
+        for step in SUITES[suite] if words else ():
+            for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
+                text = path.read_text(encoding="utf-8", errors="replace")
+                if RENDER_TRAIT in text and any(word in text for word in words):
+                    return True
+    return False
 
 
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None) -> dict:
@@ -1463,7 +1534,7 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
         (suite, args), = plan.items()
         if suite in parts:
             return {"need": at_once_need(suite, parts[suite], profile)}
-        used = focused_ram_mib(suite) if args and not renders_for_real(plan) else None
+        used = focused_ram_mib(suite, args, QUICK) if args and not renders_for_real(plan) else None
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
         return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
     needs = [at_once_need(suite, parts[suite], profile) if suite in parts
@@ -1610,8 +1681,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if options.status:
         try:
-            for lane, label in ((GENERAL, "suítes de teste, faixa geral"), (QUICK, "suítes de teste, faixa rápida")):
-                jq.status(lane_queue(lane), label)
+            for lane, label in LANES.items():
+                jq.status(lane_queue(lane), f"suítes de teste, {label}")
             say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
         except OSError:                                         # `--status | head` closed the pipe
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -1728,7 +1799,9 @@ def main(argv: list[str] | None = None) -> int:
         take_what_passed()
         waiting = {name: focused for name, focused in plan.items() if name not in results}
         if waiting:
-            lane, short = lane_of(waiting, expected_seconds(waiting, options.changed))
+            expected = expected_seconds(waiting, options.changed)
+            lane, short = lane_of(waiting, expected)
+            light = light_ram_mib(waiting, expected) if lane == LIGHT else None
             with test_turn(description, short, lane) as ticket:
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
@@ -1741,7 +1814,8 @@ def main(argv: list[str] | None = None) -> int:
                     place = heavy_place if heavy else machine_place
                     parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
                     with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
-                               **machine_need(todo, e2e, parts)) as granted, \
+                               **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
+                                  else machine_need(todo, e2e, parts))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
@@ -1762,6 +1836,7 @@ def main(argv: list[str] | None = None) -> int:
                             started = time.monotonic()
                             peaks = Peaks()
                             at_once = 1
+                            compiled = compiles(name, lane)
                             if name in parts:
                                 # looked at again: the run may have waited, and in --full the suite may be the tenth
                                 now, why = parts_that_fit(name, ticket_env[scheduler.HELD_ENV])
@@ -1773,7 +1848,8 @@ def main(argv: list[str] | None = None) -> int:
                             seconds = time.monotonic() - started
                             counts.append(peaks.tests)
                             if peaks.tests != 0:                # a filter that found nothing took no time
-                                keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib)
+                                keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib,
+                                             peaks.private_mib, compiled)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             deselected += skipped
                             after = tree_state() if reuse.write else None

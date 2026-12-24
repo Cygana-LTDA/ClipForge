@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -276,6 +277,28 @@ def test_a_small_job_starts_beside_only_when_nobody_ahead_can(changed, passes):
             second = scheduler.Job(ticket(2, "long"), {**info, "waitReason": "x", "need": SMALL.to_json(), **more})
             assert scheduler.fits_beside(me, changed.get("need", SMALL), [ahead, second], [running, ahead, second, me],
                                          usage, profile) is expected
+
+
+def test_a_job_without_a_slot_waits_only_for_memory_and_never_joins_a_whole_machine_job(tmp_path):
+    """The light test runs: seconds long, one at a time, beside any suite (run_tests.py, «lanes»)."""
+    profile = scheduler.MachineProfile(cpu_slots=2)
+    light = scheduler.Need(0, False, 900.0, 0.0, 0.0)
+    suite = scheduler.Need(2, False, 3000.0, 0.0, 90.0)
+    usage = lambda used, cpu=99.0: Usage(cpu_percent=cpu, ram_used_mib=used, ram_total_mib=15000.0)
+    held, _ = scheduler.try_slots(tmp_path, suite, profile)
+    try:
+        slots, why = scheduler.try_slots(tmp_path, light, profile)
+        assert slots is not None and slots.names == [] and why == ""
+    finally:
+        held.release()
+    assert scheduler.admission(light, [suite], usage(11000.0), profile) == (True, [])
+    fits, why = scheduler.admission(light, [suite], usage(12000.0), profile)                # 85% of 15000 is 12750
+    assert not fits and len(why) == 1 and why[0].startswith("RAM")
+    assert not scheduler.admission(light, [], usage(13000.0), profile)[0]                   # full from outside
+    assert not scheduler.admission(light, [scheduler.whole_machine(profile)], usage(1000.0, 1.0), profile)[0]
+    # one that asks for the GPU is no light job, and the others still answer for CPU
+    assert not scheduler.admission(replace(light, gpu=True, cpu_percent=1.0), [suite], usage(1000.0), profile)[0]
+    assert not scheduler.admission(replace(light, cpu_slots=1, cpu_percent=1.0), [suite], usage(1000.0), profile)[0]
 
 
 # --------------------------------------------------------------------------- measurement and the heavy lock

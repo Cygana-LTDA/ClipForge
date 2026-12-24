@@ -52,6 +52,9 @@ How a job gets its turn (`machine_turn`), checked again at every poll:
    one CPU slot, without the GPU, that should end within BESIDE_S starts when none of the jobs ahead can start
    now and it can. It leaves a mark like any pass, and at the cap nobody passes, so a big job is not starved.
    Only this client does it (scripts and tests); the API's jobs always wait in order.
+   A job may also declare no CPU slot (`cpuSlots` 0 in its sidecar, never in a table row): the light test runs of
+   run_tests.py, one at a time in their own lane. It starts beside any job but one that takes the whole machine,
+   and only its RAM has to fit (5): it would otherwise wait minutes for a slot, or for CPU, to run for seconds.
 4. Slots, all or nothing: try the declared CPU slots (any free `cpu-<i>`) and `gpu.lock` without
    waiting; if one is missing, release the ones taken and wait. Nobody holds a slot while waiting for
    another one, so there is no impasse.
@@ -461,8 +464,13 @@ def admission(need: Need, running: list[Need], usage: Usage, profile: MachinePro
     (no measurement and nothing reserved) is not checked."""
     alone = not running
     reasons = []
+    slotless = need.cpu_slots == 0 and not need.gpu
+    if slotless and any(r.whole for r in running):
+        return False, ["um trabalho com a máquina inteira em curso não divide a máquina"]
     checks = [
-        ("CPU", 100.0, usage.cpu_percent, sum(r.cpu_percent for r in running), need.cpu_percent, profile.cpu_limit, True),
+        # a job without a slot waits for memory, never for CPU: it runs below normal priority, for seconds
+        ("CPU", 100.0, usage.cpu_percent, sum(r.cpu_percent for r in running), need.cpu_percent, profile.cpu_limit,
+         not slotless),
         ("RAM", usage.ram_total_mib, usage.ram_used_mib, sum(r.ram_mib for r in running), need.ram_mib,
          profile.ram_limit, True),
         # VRAM only concerns jobs that touch the card: a CPU job never waits for the browser's VRAM.
@@ -557,7 +565,7 @@ def fits_beside(me: Job, need: Need, ahead: list[Job], jobs: list[Job], usage: U
     why it waits may be about to start, and a seat always is. Behind the first of the line only another small
     job of this client can start by itself: the others wait in order, even when they would fit."""
     def small(job: Job, n: Need) -> bool:
-        return job.estimate_s is not None and job.estimate_s <= BESIDE_S and not n.whole and not n.gpu and n.cpu_slots == 1
+        return job.estimate_s is not None and job.estimate_s <= BESIDE_S and not n.whole and not n.gpu and n.cpu_slots <= 1
     if not small(me, need):
         return False
     running = [j.need(profile) for j in jobs if j.state == "running" and j.name != me.name]

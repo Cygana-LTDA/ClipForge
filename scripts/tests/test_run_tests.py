@@ -223,9 +223,9 @@ def lane(plan: dict, quick: bool = False, root: Path = run_tests.ROOT) -> tuple[
 
 
 def test_what_was_asked_for_chooses_the_lane(no_switch):
-    quick, general = run_tests.QUICK, run_tests.GENERAL
-    assert lane({"scripts": ["test_run_tests.py"]}) == (quick, True)
-    assert lane({"api": ["--filter", "FullyQualifiedName~Scheduler"]}) == (quick, True)
+    light, quick, general = run_tests.LIGHT, run_tests.QUICK, run_tests.GENERAL
+    assert lane({"scripts": ["test_run_tests.py"]}) == (light, True)
+    assert lane({"api": ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]}) == (light, True)
     assert lane({"library": []}) == (quick, True)
     assert lane({"scene3d": []}) == (quick, False)                      # under two minutes, after the shorter ones
     assert lane({"pixelstudio": []}) == (general, False)
@@ -240,7 +240,7 @@ def test_what_was_asked_for_chooses_the_lane(no_switch):
 
 
 def test_the_lane_follows_what_the_same_request_took_before(no_switch):
-    ask = {"scene3d": ["test_plan.py"]}
+    ask = {"scene3d": ["test_plan.py"]}                                 # its suite is too big for the light lane
     assert lane(ask) == (run_tests.QUICK, True)
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 400, 0)
     assert lane(ask) == (run_tests.GENERAL, False)
@@ -249,6 +249,76 @@ def test_the_lane_follows_what_the_same_request_took_before(no_switch):
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 50, 0)
     assert lane(ask) == (run_tests.QUICK, False)
     assert lane({"scene3d": ["test_plan.py", "-q"]}) == (run_tests.QUICK, True)
+
+
+def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monkeypatch, tmp_path):
+    seconds, keep = run_tests.expected_seconds, run_tests.keep_seconds
+    light = lambda plan: run_tests.light_ram_mib(plan, seconds(plan, False))
+    file = {"scripts": ["test_run_tests.py"]}
+    assert 0 < light(file) <= run_tests.LIGHT_RAM_MIB
+    assert light({"scripts": []}) is None                               # a whole suite never is
+    keep("scripts", ["test_run_tests.py"], False, 20, 0, 5000, 100)     # what it used, not what it committed
+    assert light(file) == 110
+    keep("scripts", ["test_other.py"], False, 20, 0, 5000, 3000)
+    assert light(file) == 110 and light({"scripts": ["test_new.py"]}) is None   # never seen: the largest of its suite
+    keep("scripts", ["test_run_tests.py"], False, run_tests.LIGHT_S + 1, 0, 100, 100)
+    assert light(file) is None
+    # a render mark, unless the run leaves those tests out
+    assert light({"pixelstudio": ["test_sons.py"]}) is None
+    keep("pixelstudio", ["test_sons.py", "-m", "not render"], False, 20, 0, 900, 700)
+    assert light({"pixelstudio": ["test_sons.py", "-m", "not render"]}) == 770
+    # .NET: a filter that names a class with render tests, and the compiler when there is something to compile
+    named = "FullyQualifiedName~SequenceReviewTests"
+    assert light({"api": ["--filter", named]}) is None
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "api")
+    assert light({"api": ["--filter", f"{named}&{run_tests.NOT_RENDER_DOTNET}"]}) == round(run_tests.DOTNET_BUILD_MIB["api"] * 1.1)
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    ask = ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]
+    keep("api", ask, False, 20, 0, 985, 850, compiled=True)             # says nothing of a run that does not compile
+    assert light({"api": ask}) == round(run_tests.DOTNET_TEST_MIB * 1.1)
+    keep("api", ask, False, 4, 0, 208, 180)
+    assert light({"api": ask}) == 198
+
+
+def test_a_run_compiles_when_a_source_is_newer_than_what_the_lane_built(tmp_path):
+    source = tmp_path / "backend" / "src" / "A.cs"
+    source.parent.mkdir(parents=True)
+    source.write_text("class A;", encoding="utf-8")
+    assert run_tests.compiles("api", run_tests.LIGHT, tmp_path) and not run_tests.compiles("scripts", run_tests.LIGHT, tmp_path)
+    built = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin" / "ClipForge.Api" / "debug" / "ClipForge.Api.dll"
+    built.parent.mkdir(parents=True)
+    built.write_bytes(b"")
+    os.utime(source, (1000, 1000))
+    assert not run_tests.compiles("api", run_tests.LIGHT, tmp_path)
+    assert run_tests.compiles("api", run_tests.QUICK, tmp_path)
+    os.utime(source, (time.time() + 60,) * 2)
+    assert run_tests.compiles("api", run_tests.LIGHT, tmp_path)
+
+
+def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, monkeypatch, capfd):
+    """What an agent asks for all day: seconds of test that waited 8 minutes behind a suite (24/12/2026)."""
+    own_root(tmp_path)
+    machine(monkeypatch, tmp_path, ramUsedMiB=11000, cpuPercent=99)
+    case = script(tmp_path, "test_sample.py", "def test_ok(): pass\n")
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    run_tests.keep_seconds("amostra", [str(case)], False, 5, 0, 300, 200)
+    slots = run_tests.scheduler.load_profile().cpu_slots
+    with run_tests.test_turn("suíte inteira", False), run_tests.test_turn("outra", False, run_tests.QUICK):
+        out = subprocess.Popen([sys.executable, "-c", textwrap.dedent("""
+            import sys, time; sys.path.insert(0, sys.argv[1]); import run_tests as r
+            with r.machine_place("cheia", need=r.scheduler.Need(int(sys.argv[2]), False, 3000.0, 0.0, 90.0)):
+                print("tenho", flush=True); sys.stdin.read()
+            """), str(SCRIPTS), str(slots)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+            env={**os.environ, "CLIPFORGE_SCHEDULER_USAGE": "off"})
+        try:
+            while "tenho" not in (line := out.stdout.readline()):
+                assert line, "o dono das vagas morreu"
+            started = time.monotonic()
+            assert run_tests.main(["amostra", "--", str(case)]) == 0, capfd.readouterr()
+            assert time.monotonic() - started < 15
+        finally:
+            out.communicate(timeout=20)
 
 
 def test_every_suite_has_a_first_guess_of_its_time():
@@ -694,11 +764,12 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     # a focused run declares what such runs have used here, never more than the suite's row
     focused = {"core": ["--filter", "Name~X"]}
     assert run_tests.machine_need(focused, False) == {}
-    run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 200)
-    run_tests.keep_seconds("core", [], False, 9, 0, 5000)                       # the whole suite says nothing about it
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 500, 200)
+    run_tests.keep_seconds("core", [], False, 9, 0, 5000, 5000)                       # the whole suite says nothing about it
     assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 220}}
     assert run_tests.machine_need({"core": []}, False) == {}
-    run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 390)
+    run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 500, 390)
     assert run_tests.machine_need(focused, False) == {}
     assert peaks("core", "scripts") == (1, False, 400, 5, 20)
     assert peaks("core", "api") == (1, False, 900, 90, 50)
