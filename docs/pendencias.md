@@ -250,10 +250,10 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 113. A lista de camadas de fundo que o `motion.move` recusa está escrita em TypeScript (`GROUND_ELEMENTS`, em
     `layer-hosting.ts`) e em C#. Só o lado TypeScript tem teste que compara a lista com o catálogo: um fundo novo pode ficar
     fora da lista do C# sem ninguém ver.
-125. **Abrir a placa de vídeo leva 5 s por trecho de render: posso limpar uma lista do driver?** O driver da AMD anota cada
-    programa que usa a placa em `HKCU\SOFTWARE\AMD\HKIDs` e relê a lista inteira toda vez. Em 24/12 havia 155 anotações, quase
-    todas de navegadores de render já fechados. Custa até 1 min num vídeo de 10 min e 2 min num de 20. Indicação: sim, com cópia
-    da chave antes e nenhum render rodando, medindo antes e depois. Se resolver, automatizar a limpeza.
+125. **A lista do driver AMD volta a encher: posso automatizar a limpeza dela?** Com 144 anotações em `HKCU\SOFTWARE\AMD\HKIDs`,
+    abrir a placa levava 7,2 s; sem elas, 0,24 s (24/12, com cópia). Só pesa em programa aberto pelo aplicativo Claude: num
+    terminal comum, 174 anotações custaram 0,3 s. Cada navegador de render deixa uma, e o driver só descarta as de mais de 1 hora.
+    Indicação: sim, apagar as de navegadores de render já fechados antes de cada render, com a vez da placa.
 126. **O lint da entrega roda dentro do pedido, fora da fila da máquina.** Num vídeo de 20 min pode levar muitos minutos e disputar
     a máquina com outro trabalho.
 127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
