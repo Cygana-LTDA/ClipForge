@@ -46,3 +46,8 @@ Uso de cada um:
 - `per-letter-scatter`: também começa ilegível. As letras não saem da coluna de texto.
 - `marker-highlight`: marque o trecho com `[[ ]]`. Cada palavra passa para a tinta do bloco quando a
   faixa cobre a metade dela, e assim lê também em fundo claro.
+
+**Na tela deitada**, o texto solto usa a coluna de x 140 a 1720 (à esquerda) ou de 200 a 1720 (ao centro), acima da legenda, e
+os títulos quebram em até duas linhas de largura parecida. `text.kinetic-word-stack` põe as palavras lado a lado;
+`text.word-rotate` põe frase e palavra na mesma linha enquanto a letra tiver 88 px ou mais; `text.acronym-reveal` abre em duas
+colunas a partir de quatro letras. Exemplo: `animation/examples/horizontal-text-demo.json`.

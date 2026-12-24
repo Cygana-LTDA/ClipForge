@@ -28,6 +28,8 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
+120. **Ray tracing do EEVEE.** Um comentário de `scene3d/builder/procedural.py` (`_lens`) diz que ele está desligado, e
+    `engines.py` liga (`use_raytracing = True`). Ver qual vale, porque a lente foi feita sem refração por causa disso.
 
 ### Decisões do usuário
 
@@ -234,7 +236,7 @@ O que falta: `docs/melhorias-organizacao.md`.
 
 ## Melhorias pedidas pelos agentes
 
-O que atrapalhou os agentes que implementaram os planos, em 21 e 22/12, e ainda não foi resolvido. O usuário pediu para
+O que atrapalhou os agentes que implementaram os planos, de 21 a 24/12, e ainda não foi resolvido. O usuário pediu para
 manter aqui, com o código do plano que traz a solução. Quando uma for feita, apague aqui e lá.
 
 ### Fila e testes
@@ -247,6 +249,14 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
     memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
+121. **Erro de compilação em C# só aparece depois da fila.** O `run_tests.py` compila dentro da vez. Compilar antes de pedir a vez.
+122. **`run_tests.py --alone` leva o arquivo compartilhado inteiro,** com os trechos de outro agente junto; falta aceitar só os
+    trechos de quem pede. E sem `docs/index.html` na lista ele acusa âncora inexistente: falta um aviso.
+123. **A segunda medição do teste lento engana no Node.** Ela roda o arquivo inteiro e não olha se o teste falhou: uma falha
+    rápida sai como «dentro do limite» (`time_alone`). Quem mais precisa dela é o teste de retomada do render, com 14 s de 15 s.
+124. **Tempo e medição na fila.** O `whisper_lock.py` não declara quantos áudios vai ouvir, e um lote longo entra na fila como
+    curto. O `scheduler.py --measure` só mede com a fila parada, o que não acontece com vários agentes: falta um comando que meça
+    um trabalho avulso dentro da vez dele.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
@@ -277,17 +287,39 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 113. A lista de camadas de fundo que o `motion.move` recusa está escrita em TypeScript (`GROUND_ELEMENTS`, em
     `layer-hosting.ts`) e em C#. Só o lado TypeScript tem teste que compara a lista com o catálogo: um fundo novo pode ficar
     fora da lista do C# sem ninguém ver.
+125. **Abrir a placa de vídeo leva 5 s por trecho de render: posso limpar uma lista do driver?** O driver da AMD anota cada
+    programa que usa a placa em `HKCU\SOFTWARE\AMD\HKIDs` e relê a lista inteira toda vez. Em 24/12 havia 155 anotações, quase
+    todas de navegadores de render já fechados. Custa até 1 min num vídeo de 10 min e 2 min num de 20. Indicação: sim, com cópia
+    da chave antes e nenhum render rodando, medindo antes e depois. Se resolver, automatizar a limpeza.
+126. **O lint da entrega roda dentro do pedido, fora da fila da máquina.** Num vídeo de 20 min pode levar muitos minutos e disputar
+    a máquina com outro trabalho.
+127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
+128. **Tela da animação:** não mostra quantos quadros um render reaproveitou, embora a API devolva `resumedFrames`. E o estilo geral
+    de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».
+129. **`media.lottie` na vertical muda com a ordem dos quadros,** em 23 dos 210 do exemplo. Na horizontal está certo. O conserto
+    muda pixels: só numa versão nova do elemento.
+130. **Avisos que faltam na tela deitada:** foto em pé com `cover`, que mostra só uma faixa; e nome de uma palavra só, muito longo,
+    que pode encostar no vizinho em `data.scale-compare` com cinco países.
+131. O `new-template.ts` só cria template vertical.
+132. `media.image`, `media.ken-burns` e `media.video` não têm quadro de referência na vertical: uma mudança no desenho passa sem aviso.
 
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
+133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
+    Falta uma regra única em `.gitattributes`.
+134. **Erros da API que não dizem a causa.** Serviço novo numa rota derruba os testes que montam a API à mão, com «The input does
+    not contain any JSON tokens» (a lista de serviços está em `SequenceReviewContextTests.cs`). E a API aberta com
+    `--contentRoot .` procura o manifesto da animação dentro de `bin/`; com o caminho completo funciona.
 
 ### Edição
 
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
-116. A transparência com curva simples deixa a exportação da Edição lenta: 109 s para 10 s de vídeo, contra 22 s da máscara
-    usada nas curvas de ritmo. Trocar muda o texto de filtro registrado e, em alguns quadros, um nível de cor: decidir antes.
+116. **Transparência rápida na Edição, como opção.** Decidido pelo usuário em 24/12/2026: ela é escolhida conforme a necessidade
+    do roteiro, por projeto e por trecho; sem escolha, fica como hoje. Falta implementar, depois da base da Edição horizontal.
+    Hoje a transparência com curva simples leva 109 s para exportar 10 s de vídeo; a máscara das curvas de ritmo, 22 s, com até
+    um nível de cor de diferença em alguns quadros.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

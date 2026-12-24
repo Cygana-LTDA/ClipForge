@@ -70,6 +70,10 @@ aviso enquanto o bloco termina até y 1460, só aviso abaixo disso, e nunca pass
 de 1560 (a margem mínima de 1580 bloqueia). O bloco fica entre
 recuos de 200 px dos dois lados (margem conservadora direita espelhada).
 
+**Na tela deitada**, todo modo fica no meio da faixa da legenda (x 336–1584, y 728–928; `y` padrão 828), em até duas linhas, com
+56 px ou mais. Tamanho padrão: `punch` 124, `minimal` 72, `progressive`, `pill` e `phrase` 68, `window` 64. O agrupamento e o
+tempo são os da vertical.
+
 ## Props (`text.caption` e o objeto `caption` dos templates)
 
 | Prop | Tipo | Padrão | Uso |

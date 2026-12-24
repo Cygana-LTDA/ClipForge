@@ -54,6 +54,15 @@ terra vai até as bordas laterais do quadro e some num degradê de 56 px no topo
 e na base da caixa; com `focus`, os países enquadrados ficam fora desse
 degradê.
 
+**Na tela deitada** as cinco entradas desta página mudam só a caixa e o enquadramento:
+
+- `map.reveal` e `map.territory-morph`: caixa 0–1920 × 0–728. A terra chega à borda da tela e some em 56 px no lado
+  da caixa que não encosta nela. Para pôr texto ao lado, mude `left` ou `right`; sem legenda, `bottom: 1080` usa a tela toda.
+- `map.flag-fill`, `data.sprite-swarm` e `data.scale-compare`: caixa 96–1824 × 56–704.
+- O enquadramento inclui as ilhas a até 3° do território principal. O mundo sai sem a Antártida, a menos que ela seja
+  destacada.
+- `data.scale-compare`: todo país tem rótulo, e a fila abre espaço para ele; a escala é a mesma para todos.
+
 ## Elementos
 
 ### `map.reveal` v1 — mapa com regiões destacadas

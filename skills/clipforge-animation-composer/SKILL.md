@@ -247,6 +247,12 @@ documento, narração, transcrição, lint, PNGs) e os identificadores (projeto,
 revisão, job). O render ocupa a GPU: se outro trabalho pesado estiver em curso,
 espere a vez.
 
+Se o render caiu, falhou ou foi cancelado, peça de novo a mesma revisão no mesmo
+perfil: ele continua dos trechos prontos por até 7 dias. Documento mudado é outra
+revisão e começa do zero. Com `environment.disk_space`, libere o espaço que a
+mensagem diz e peça de novo. Estimativa da entrega horizontal: cerca de 6 min para
+10 min de vídeo e 12 min para 20; cenas pesadas demoram mais.
+
 ## Caminho alternativo: autor externo
 
 Para o documento ser escrito fora (outra conversa, GPT), exporte o pacote

@@ -35,7 +35,7 @@ Regra dos intervalos (a mesma no Core em C# e no renderer; fixtures em
   lados.
 - Se o vídeo acaba antes do intervalo, `count` vira o total exato de quadros e o
   renderer extrai também os quadros da volta (`loop`) ou o último (sem `loop`).
-- No máximo **10 800 quadros de vídeo** por render (2 × 5 400): acima disso,
+- No máximo **10 800 quadros de vídeo** por render (72 000 na horizontal): acima disso,
   `render.video_frames_limit` (API: 422 `animation.video_frames_limit`, já ao
   pedir o render). Encurte as camadas de vídeo ou use menos vídeos ao mesmo
   tempo.
@@ -57,6 +57,14 @@ com `runtime.render_failed`, nunca desenha vazio.
 | `media.ken-burns` | as de `media.image` (sem `fadeFrames`) + `zoomFrom` (1), `zoomTo` (1,18), `fromX`/`fromY`/`toX`/`toY` (foco %, 50), `easing` (`linear`, `ease-in-out`, `ease-out`) | Zoom e pan do primeiro ao último quadro da camada, função pura do quadro. O foco é limitado para a caixa nunca mostrar o fundo. |
 | `media.video` | `asset` (vídeo), `startSeconds`, `loop` (`true`), caixa, `fit`, `focusX`/`focusY`, `dim`, `background` | Quadros extraídos pelo FFmpeg, em velocidade real, sem áudio. |
 | `media.lottie` | `asset` (Lottie), caixa, `fit` (`contain`), `speed`, `startSeconds`, `loop` (`false`) | Animação Lottie sem fundo: [`elements-lottie.md`](elements-lottie.md). |
+
+**Na tela deitada**, `fit` ganha dois valores, que a vertical recusa. O padrão continua `cover`, que numa foto em pé mostra só
+uma faixa, e nada avisa disso.
+
+- `whole` (`media.image`, `media.ken-burns`, `media.video`): a imagem inteira sobre ela mesma ampliada e desfocada, sem
+  barras. `focusX` a encosta num lado e libera o outro para o texto.
+- `travel` (só `media.ken-burns`): percorre a foto em pé na largura da caixa, de `fromY` a `toY` (0 é o topo, 100 a base). Para
+  vê-la toda, use de 0 a 100, `zoomTo: 1` e uma cena longa. Foto pequena fica mole: ela é ampliada até a largura da caixa.
 
 ## Texto e composição
 

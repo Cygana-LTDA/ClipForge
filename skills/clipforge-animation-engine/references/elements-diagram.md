@@ -2,6 +2,7 @@
 
 Conteúdo:
 
+- [Na tela deitada](#na-tela-deitada)
 - [Fontes locais: Caveat e JetBrains Mono](#fontes-locais-caveat-e-jetbrains-mono)
 - [Como o traço é desenhado (vale para todos os `diagram.*`)](#como-o-traço-é-desenhado-vale-para-todos-os-diagram)
 - [`diagram.line-draw` v1](#diagramline-draw-v1)
@@ -25,6 +26,20 @@ em `animation/src/elements/diagram/`, `elements/text/typewriter/`,
 `elements/ui/terminal/` e `elements/ui/menu-cursor/`. Coordenadas e tamanhos em
 px de 1080 × 1920 quando o elemento é usado sozinho; dentro do template, os
 passos usam coordenadas do canvas (veja o template).
+
+## Na tela deitada
+
+Todos os `diagram.*` aceitam 1920 × 1080. Os que têm padrão ocupam de x 96 a 1824 e deixam livre a faixa da legenda; os de
+pontos aceitam a tela inteira. Exemplo: `animation/examples/horizontal-diagram-demo.json`.
+
+- `flowchart`: da esquerda para a direita. `col` é a faixa (0 em cima, 1 no meio, 2 embaixo) e `rowPitch` (190), a distância
+  entre faixas. Nós seguidos na lista, em faixas diferentes e sem ligação entre si dividem o mesmo passo: ponha os ramos de
+  uma decisão um depois do outro e escreva as `edges`. Cabem 5 passos em 1728 px; com mais, o fluxo continua embaixo. Seta que
+  volta contorna por baixo ou por cima. Rótulo do nó até 22 caracteres, em até duas linhas.
+- `tree`: em pé enquanto cada folha tiver 230 px (7 em 1728 px) e até 4 níveis; senão deita, com os níveis da esquerda para a
+  direita. Deitada, com os padrões, entra na faixa da legenda acima de 9 folhas. Níveis demais para a largura falham o render.
+- `table-draw`: até 6 colunas, com largura pelo texto mais longo de cada uma. Seis linhas e o cabeçalho ficam acima da legenda.
+- `bit-boxes`: 16 quadrados de 92 px por fileira.
 
 ## Fontes locais: Caveat e JetBrains Mono
 
@@ -118,7 +133,7 @@ fraco e sem desenho). `name` (obrigatório): `bug`, `browser`, `cloud`, `code`,
 `server`, `user`. `x`, `y` (canto superior esquerdo), `size` (80–700, padrão
 240), `label` (até 16, manuscrito, centrado sob o ícone, aparece nos últimos
 25% do desenho), `labelSize` (44), `font` (`hand`), `color`, `strokeWidth` (6),
-`drawFrames` (36). Os ícones são formas originais numa grade 100 × 100; mudar
+`drawFrames` (36; 0 ou 1 mostra o ícone pronto desde o primeiro quadro). Os ícones são formas originais numa grade 100 × 100; mudar
 uma forma muda os quadros de revisões que a usam (versão nova do elemento).
 
 ## `diagram.curved-arrow` v1

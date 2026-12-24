@@ -146,7 +146,7 @@ A especificação normativa e as decisões de desenho ficam em
 - O scaffold de template (`npm run new`) lê as margens conservadoras do lint
   (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.
 - Use sempre a versão mais nova de um template no manifesto (as antigas ficam
-  só para revisões salvas renderizarem igual): por exemplo `data-sound.*` v2,
+  só para revisões salvas renderizarem igual): por exemplo `data-sound.*` v3,
   cujo layout padrão `safe` passa no lint de entrega.
 
 ## 1. Preparar e conferir a máquina
@@ -298,7 +298,9 @@ Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
   estéreo). Um MP4 que não passa nunca é promovido.
 - Com narração, música ou Sonify, a API monta o áudio antes do render (fase
   `audio`, −14 LUFS) e `output.audio` traz as fontes e a loudness medida.
-- Cancelar: `POST $api/renders/{jobId}/cancel`. Os parciais são apagados.
+- Cancelar: `POST $api/renders/{jobId}/cancel`.
+- Render que caiu, falhou ou foi cancelado: peça de novo a mesma revisão no mesmo
+  perfil. Ele continua dos trechos prontos (`docs/index.html#animacao-retomada`).
 
 ## 8. Ler falhas e decidir o que fazer
 

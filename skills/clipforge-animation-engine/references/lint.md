@@ -109,6 +109,9 @@ enquanto se move, na entrada e na saída (decisão do usuário, 24/12/2026). A p
 Texto parado fora da área, que passa devagar demais, que atravessa a tela sem parar ou que sai e volta continua com
 o erro. Vale do mesmo jeito para o aviso da área conservadora ou de anúncio. As outras regras não mudam.
 
+A regra vale também para o texto que o próprio elemento traz de fora, marcado com `data-cf-moves` (tabela de marcas, abaixo).
+O que passa devagar demais recebe o erro na prop da duração; o que para fora, na prop de posição.
+
 **Texto inclinado.** Texto girado, inclinado ou em perspectiva tem o contraste, o
 tamanho e o contorno medidos pelos quatro cantos reais da linha. A área segura
 e o corte usam a caixa reta em volta dele. A espessura de borda e de traço SVG
@@ -136,6 +139,7 @@ Cada elemento marca a caixa do texto com `textMark()`
 | `data-cf-place` | Ponteiro da prop que posiciona o texto (issues de área segura). |
 | `data-cf-role` | `critical` (padrão), `caption`, `secondary` ou `decorative`. |
 | `data-cf-max-lines` | `maxLines` da prop no manifesto, comparado com as linhas desenhadas. |
+| `data-cf-moves` | Ponteiro da prop com a duração, quando o elemento move o texto pela borda da tela (`textMark({ moves: '/scroll' })`; hoje só `data.timeline-scroll` deitado). |
 
 - `critical`: conteúdo que precisa ser lido (título, valor, pílula). Texto
   sem marca é tratado assim.

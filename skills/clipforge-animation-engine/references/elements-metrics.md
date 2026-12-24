@@ -31,3 +31,16 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
   use barras. `shape: "arcs"` separa um arco por item.
 - **Linha do tempo**: processo ou marcos em ordem. `hold` é o tempo parado em cada etapa; deixe o texto dela caber
   nele. `current: "text"` só pinta o título, para lista longa.
+
+## Na tela deitada
+
+Exemplo: `animation/examples/horizontal-data-demo.json`.
+
+- **Barras**: o rótulo fica ao lado da barra. Com 5 ou 6 barras não sobra lugar para título em cima.
+- **Cards**: lado a lado. Com três, número e unidade longos encolhem muito: use `notation: "compact"` ou ponha a unidade no
+  rótulo.
+- **Anel**: a lista inteira aparece desde o começo, do lado com mais espaço; `x` escolhe o lado. Se o próximo item é
+  surpresa, use outro elemento.
+- **Linha do tempo**: até três cards por vez, com texto de até 3 linhas. `y` é o meio do conjunto. Todos os títulos têm o
+  mesmo tamanho, então um comprido diminui os outros. Com `scroll` acima de 24 quadros, o texto passa pela borda devagar
+  demais e o lint recusa ([`lint.md`](lint.md)).

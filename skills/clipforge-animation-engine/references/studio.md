@@ -20,15 +20,15 @@ Código: `frontend/src/animation/`. Rota registrada em
 
 | Área | O que faz |
 |---|---|
-| Lista de animações | Cria um projeto (`POST /projects`) e lista os existentes. |
+| Lista de animações | Cria um projeto (`POST /projects`), vertical ou horizontal, e lista os existentes com o formato. A horizontal já nasce com a revisão 1; depois disso o formato não muda (`docs/index.html#formato-video`). |
 | Revisões | Histórico imutável (número, data, cenas, duração, avisos, SHA-256). "Abrir" carrega os bytes gravados no editor; "Tornar atual" só move o ponteiro (`PUT /projects/{id}/current`). |
 | Cenas | Lista com ordem, template ou número de camadas, duração escrita (quadros ou palavras) e quadros resolvidos. Subir, descer, duplicar (IDs novos), remover e adicionar cena de template ou de camadas. Clicar numa cena leva o Player ao primeiro quadro dela. |
 | Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`); o campo de superfície lista só as da marca do documento. Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
 | Aba Dados | Editor mínimo de `data[]`: ID, rótulo, unidade, curva, pontos (`x, y` por linha) e fonte (publicador, título, URL, data de acesso). |
 | Aba Documento | Marca, destino (post ou anúncio), formato fixo e o bloco `audio` (somente leitura). |
 | Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
-| Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. |
-| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). |
+| Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. A partir de 1 min, também tempo em minutos, saltos de 10 s, cena anterior e próxima e «Editar cena N». |
+| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). Na horizontal, a área de texto e a faixa da legenda. |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
 | Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
 | Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. Se a entrega voltar 422 `animation.lint_blocking`, o cartão lista as issues do lint (código, path, mensagem, dica, quadro). |
@@ -47,7 +47,7 @@ Código: `frontend/src/animation/`. Rota registrada em
 - **Fluidez não se mede no painel do navegador do app.** Ali a mesma animação
   mostra de 1 a 18 quadros por segundo, e no Chrome sem janela roda de 56 a 60.
   Meça no Chrome sem janela antes de dizer que algo trava; o MP4 não depende disso.
-- **Mesmo ambiente do renderer.** O palco é desenhado em 1080 × 1920 e só
+- **Mesmo ambiente do renderer.** O palco é desenhado no tamanho do documento e só
   escalado na tela. O hospedeiro do palco descarta os estilos do app (fonte,
   cor, `box-sizing`, regras de `h1`), como a página do renderer, que não tem
   CSS. As fontes são os arquivos dos kits de marca declarados no manifesto,
@@ -104,14 +104,12 @@ quadro: no Studio, o campo "Quadro" do Player leva direto a ele.
 
 ## Limites atuais
 
-- Assets (imagem, vídeo, áudio) ainda não têm rota de importação nem de
-  leitura na API: props `asset` aceitam só o UUID digitado e o Player não
-  carrega arquivos de asset.
 - Narração: o validador local não enxerga transcrições nem revisões de
   narração. Documentos com `audio.narration` ou cenas por palavras precisam de
   "Validar na API"; o Player usa a composição devolvida pela API nesse caso.
 - O lint de layout mede a revisão **salva**, não o texto do editor; o Studio
   não roda o lint sozinho (só pelo botão ou na recusa da entrega).
+- Template, elemento ou versão sem o tamanho do projeto aparece desativado, com o motivo.
 - A comparação "Diferença" é visual (modo de mesclagem); o Studio não calcula
   uma diferença numérica de pixels.
 - Os pontos de aprovação são locais ao navegador; não há rota de aprovação na

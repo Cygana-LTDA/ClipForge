@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **As famílias na tela deitada (2026-12-24).** Nenhum desenho vertical muda, salvo o primeiro quadro de `diagram.icon-draw` com `drawFrames: 1`, que já mostra o ícone.
+  - Mapas, diagramas, dados, fundos, mídia, textos, legenda, assinatura e `data-sound.*` v3 aceitam 1920 × 1080. O arranjo de cada um está na reference da família.
+  - `fit: whole` e `fit: travel` para foto em pé, só na horizontal (`references/elements-media.md`).
+  - Marca `data-cf-moves`: o lint aceita o texto que o próprio elemento traz de fora da tela (`references/lint.md`).
+  - Formato do projeto fixo depois da primeira revisão (`animation.format_fixed`), render que continua dos trechos prontos e `environment.disk_space` (`references/api.md`).
+
 - **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
   - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
   - `make-placeholders.mjs <arquivo>` gera só aquela imagem.

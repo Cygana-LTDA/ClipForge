@@ -93,4 +93,5 @@ diferem, ponha um fundo próprio na camada. Duas janelas lado a lado levam `inde
 `first` fica à esquerda (ou em cima) e `second` à direita (ou embaixo), cada uma recortada no lado dela e **sem
 mudar de lugar**: a mesma tela em dois estados fica alinhada. A divisa vai de `from` a `to` em `frames` quadros e, com
 `joinAt`, encolhe até sumir. O texto de cada lado tem de caber no lado dele durante todo o movimento; com duas frases
-largas, use `axis: "horizontal"`.
+largas, use `axis: "horizontal"`. Na tela deitada, com a divisa no meio, o assunto da primeira fica em
+x < 960 e o da segunda em x ≥ 960.

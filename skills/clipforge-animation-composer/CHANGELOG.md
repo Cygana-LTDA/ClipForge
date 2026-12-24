@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Vídeo longo e horizontal (2026-12-24).** O render interrompido continua dos trechos prontos, e o pacote de intercâmbio segue o formato do projeto (`references/exchange.md`).
+
 - **0.5.1 (2026-12-23, sem o crédito do pinguim).** O personagem saiu do motor, e o aviso `lint.credit.required` com ele.
 
 - **0.5.0 (2026-12-23, as versões novas do motor como opção).** `references/document.md` diz o que cada versão nova de legenda, template e cena permite escolher, sem trocar nenhuma por padrão; o destino de anúncio no documento e o comando que lista quadros e áreas livres.
