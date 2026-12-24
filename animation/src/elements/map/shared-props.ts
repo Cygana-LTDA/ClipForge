@@ -83,6 +83,9 @@ export function horizontalBox(defaults: Box): Record<'left' | 'top' | 'right' | 
   };
 }
 
+/** Feather of the map bands (px) and the fit padding that keeps the focus clear of it. */
+export const MAP_FEATHER = 56;
+
 /**
  * Land and border colors on the black stage. Borders are at least 3 px: the
  * layout lint blocks thinner SVG strokes (docs/index.html#animacao-lint).

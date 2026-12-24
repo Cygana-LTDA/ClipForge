@@ -71,7 +71,7 @@ Referências desta Skill:
   "Mapas" (`maps.compare` "A = B × N" e `maps.timeline`), com número só vindo
   de série com fonte.
 - [`references/elements-map.md`](references/elements-map.md): mapa com
-  destaques, país com bandeira, território que muda, enxame de ícones,
+  destaques, rota entre lugares, país com bandeira, território que muda, enxame de ícones,
   comparação de tamanho; códigos ISO, projeções, bandeiras e licenças.
 - [`references/template-dev-board.md`](references/template-dev-board.md):
   template "Lousa dev" (`dev-board.scene`): rótulo laranja, título digitado e um

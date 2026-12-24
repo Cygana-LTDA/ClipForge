@@ -10,6 +10,7 @@
  */
 import type { CatalogEntry } from '../manifest/types.ts';
 import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRouteEntry } from '../elements/map/route/manifest.ts';
 import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
 import { spriteSwarmEntry } from '../elements/map/sprite-swarm/manifest.ts';
 import { scaleCompareEntry } from '../elements/map/scale-compare/manifest.ts';
@@ -179,6 +180,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   arrowEntry,
   // F5 maps.
   mapRevealEntry,
+  mapRouteEntry,
   mapFlagFillEntry,
   spriteSwarmEntry,
   scaleCompareEntry,

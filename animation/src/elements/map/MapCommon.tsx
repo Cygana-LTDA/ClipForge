@@ -14,7 +14,9 @@ import { useScreen } from '../../runtime/screen.tsx';
 import { borderMesh, landShape } from './geo/atlas.ts';
 import { fitProjection, projectedPath, type Framing } from './geo/projection.ts';
 import { flagMarkup, flagSymbolId, FLAG_VIEWBOX } from './flags/flags.ts';
-import type { Box, ProjectionKind } from './shared-props.ts';
+import { MAP_FEATHER, type Box, type ProjectionKind } from './shared-props.ts';
+
+export { MAP_FEATHER };
 
 /** React ids (`«r3»`, `:r3:`) made safe for `url(#…)`. Stable for a given tree, so deterministic. */
 export function useSvgId(prefix: string): string {
@@ -134,9 +136,6 @@ export function FeatherMask({ id, box, feather }: { id: string; box: Box; feathe
     </mask>
   );
 }
-
-/** Feather of the map bands (px) and the fit padding that keeps the focus clear of it. */
-export const MAP_FEATHER = 56;
 
 /** Fit padding of a map with land around: a focused map keeps clear of the feather; in the horizontal the whole world does too. */
 export function useLandPadding(focus: readonly string[] | undefined): number {

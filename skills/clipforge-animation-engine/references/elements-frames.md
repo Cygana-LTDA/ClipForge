@@ -24,7 +24,7 @@ Regras que valem para todos:
   hospedeiro está na tela ela só aparece dentro dele, na altura (`z`) dele; fora desse trecho, volta a ser uma camada comum.
 - Uma camada por área. Para revelar um texto **com** fundo, aponte o fundo e ponha o texto numa camada comum que
   começa quando a revelação termina.
-- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição; em `motion.move` e `motion.path`, um ponto com `word`.
+- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição; em `motion.move`, `motion.path` e `map.route`, um ponto com `word`.
 - Texto apontado continua no lint: ele é medido dentro do recorte.
 
 ## `motion.clip-wipe` v1
@@ -108,7 +108,8 @@ limites: `docs/index.html#animacao-repeticao` e `#animacao-tremor`. Exemplo com 
 ## `motion.path` v1
 
 Leva de 1 a 8 camadas da cena por uma linha desenhada por nós. O que elas já fazem sozinhas continua por dentro. Forma do
-caminho e regras: `docs/index.html#animacao-caminho`. Para ir reto de um ponto a outro, `motion.move` basta.
+caminho e regras: `docs/index.html#animacao-caminho`. Para ir reto de um ponto a outro, `motion.move` basta;
+entre lugares de um mapa, [`map.route`](elements-map.md).
 
 ```json
 { "path": { "nodes": [{ "x": 150, "y": 980 }, { "id": "curva", "x": 480, "y": 620 }, { "x": 820, "y": 980 }] },

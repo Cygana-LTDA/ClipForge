@@ -358,7 +358,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.layer_ref.not_found` | O id não é o de outra camada da cena (não existe, é de outra cena ou é o da própria camada). |
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
-| `props.layer_ref.ground` | `motion.move` ou `motion.path` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
+| `props.layer_ref.ground` | `motion.move`, `motion.path` ou `map.route` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

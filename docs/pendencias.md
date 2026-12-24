@@ -263,6 +263,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
+141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
+    validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
+    Pacífico não ganha países com entrada animada.
 136. **Volume padrão da Edição é −16 LUFS, não −14.** O −14 só vale quando o projeto escolhe o perfil «clips» ou a montagem traz
     `loudness`. Decidir se a tela deitada já nasce em −14.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
