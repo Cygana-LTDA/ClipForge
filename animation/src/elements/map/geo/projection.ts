@@ -10,7 +10,7 @@
  * no timers); paths are rounded to 1 decimal so the SVG text is stable.
  */
 
-import { geoAzimuthalEqualArea, geoArea, geoCentroid, geoEqualEarth, geoMercator, geoNaturalEarth1, geoPath } from 'd3-geo';
+import { geoAzimuthalEqualArea, geoArea, geoCentroid, geoDistance, geoEqualEarth, geoMercator, geoNaturalEarth1, geoPath } from 'd3-geo';
 import type { GeoFeature, GeoGeometry, GeoObject, GeoProjection, Position } from 'd3-geo';
 import { countryFeature } from './atlas.ts';
 import { PROJECTIONS, type Box, type ProjectionKind } from '../shared-props.ts';
@@ -23,6 +23,12 @@ export const PATH_DIGITS = 1;
 const SPHERE = { type: 'Sphere' } as unknown as GeoGeometry;
 // Mercator cannot fit the sphere (the poles are at infinity): the world view fits these latitudes.
 const MERCATOR_WORLD = { type: 'MultiPoint', coordinates: [[-180, -58], [180, 78]] } as GeoGeometry;
+
+/** The horizontal world without Antarctica, from Tierra del Fuego to Greenland: the strip at the foot cost height, which is what is short there. */
+const INHABITED_WORLD = { type: 'MultiPoint', coordinates: [[-169, 0], [189, 0], [10, -56], [10, 83.6]] } as GeoGeometry;
+
+/** What a view frames: `mainland` is the vertical of always; `islands`, the horizontal; `globe`, the horizontal with Antarctica. */
+export type Framing = 'mainland' | 'islands' | 'globe';
 
 function baseProjection(kind: ProjectionKind): GeoProjection {
   switch (kind) {
@@ -65,9 +71,27 @@ export function mainland(feature: GeoFeature): GeoFeature {
   return { type: 'Feature', properties: null, geometry: { type: 'Polygon', coordinates: best } };
 }
 
-/** Mainland features of the focus codes, in code order. */
-export function focusFeatures(codes: readonly string[]): GeoFeature[] {
-  return codes.map((code) => mainland(countryFeature(code)));
+/** Widest sea between two parts of a country framed together: Sicily, Hokkaido and Crete pass; Alaska and French Guiana do not. */
+const NEAR_SEA = (3 * Math.PI) / 180;
+
+/** The mainland and the islands near it, each one near a part already in. The horizontal frames this, so no island is cut at the edge. */
+export function mainlandAndIslands(feature: GeoFeature): GeoFeature {
+  const main = mainland(feature);
+  if (main === feature) return feature;
+  const inside = polygonsOf(main.geometry);
+  let rest = polygonsOf(feature.geometry).filter((polygon) => polygon !== inside[0]);
+  for (let i = 0; i < inside.length; i++) {
+    const near = (polygon: Ring[]) => polygon[0].some((a) => inside[i][0].some((b) => geoDistance(a, b) <= NEAR_SEA));
+    const found = rest.filter(near);
+    inside.push(...found);
+    rest = rest.filter((polygon) => !found.includes(polygon));
+  }
+  return { type: 'Feature', properties: null, geometry: { type: 'MultiPolygon', coordinates: inside } };
+}
+
+/** Features of the focus codes to frame, in code order: the mainlands, with the near islands when asked. */
+export function focusFeatures(codes: readonly string[], islands = false): GeoFeature[] {
+  return codes.map((code) => (islands ? mainlandAndIslands : mainland)(countryFeature(code)));
 }
 
 /**
@@ -75,9 +99,10 @@ export function focusFeatures(codes: readonly string[]): GeoFeature[] {
  * around the focus countries' mainlands; the whole world when `focus` is
  * empty. Cylindrical projections rotate to the focus longitude (so a country
  * crossing the antimeridian, like Russia, stays in one piece); the azimuthal
- * one is centered on the focus centroid.
+ * one is centered on the focus centroid. `framing` other than `mainland`
+ * takes the near islands too, and `islands` leaves Antarctica out of the world.
  */
-export function fitProjection(kind: ProjectionKind, focus: readonly string[], box: Box, padding = 0): GeoProjection {
+export function fitProjection(kind: ProjectionKind, focus: readonly string[], box: Box, padding = 0, framing: Framing = 'mainland'): GeoProjection {
   const projection = baseProjection(kind).precision(0.2);
   const extent: [Position, Position] = [
     [box.left + padding, box.top + padding],
@@ -86,9 +111,10 @@ export function fitProjection(kind: ProjectionKind, focus: readonly string[], bo
   if (focus.length === 0) {
     // Centered on Europe/Africa (10° E), like most reference world maps.
     projection.rotate([-10, kind === 'azimuthal-equal-area' ? -20 : 0]);
+    if (framing === 'islands' && (kind === 'equal-earth' || kind === 'natural-earth')) return projection.fitExtent(extent, INHABITED_WORLD);
     return projection.fitExtent(extent, kind === 'mercator' ? MERCATOR_WORLD : SPHERE);
   }
-  const target = { type: 'FeatureCollection', features: focusFeatures(focus) } as GeoObject;
+  const target = { type: 'FeatureCollection', features: focusFeatures(focus, framing !== 'mainland') } as GeoObject;
   const [lon, lat] = geoCentroid(target);
   projection.rotate(kind === 'azimuthal-equal-area' ? [-lon, -lat] : [-lon, 0]);
   return projection.fitExtent(extent, target);

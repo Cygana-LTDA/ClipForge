@@ -10,8 +10,9 @@
 import { useId, useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { GeoProjection } from 'd3-geo';
 import { useFrameInfo } from '../../runtime/frame-context.tsx';
+import { useScreen } from '../../runtime/screen.tsx';
 import { borderMesh, landShape } from './geo/atlas.ts';
-import { fitProjection, projectedPath } from './geo/projection.ts';
+import { fitProjection, projectedPath, type Framing } from './geo/projection.ts';
 import { flagMarkup, flagSymbolId, FLAG_VIEWBOX } from './flags/flags.ts';
 import type { Box, ProjectionKind } from './shared-props.ts';
 
@@ -20,13 +21,16 @@ export function useSvgId(prefix: string): string {
   return `${prefix}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 }
 
-/** Projection fitted to the box, memoized on its inputs (focus compared by value). */
-export function useProjection(kind: ProjectionKind, focus: readonly string[] | undefined, box: Box, padding = 0): GeoProjection {
+/** Projection fitted to the box, memoized on its inputs (focus compared by value). `drawn`: the countries the map colors, all of them in view. */
+export function useProjection(kind: ProjectionKind, focus: readonly string[] | undefined, box: Box, padding = 0, drawn: readonly { code: string }[] = []): GeoProjection {
+  // The vertical keeps the framing it always had, by the mainland alone.
+  const { horizontal } = useScreen();
+  const framing: Framing = !horizontal ? 'mainland' : drawn.some(({ code }) => code.toUpperCase() === 'AQ') ? 'globe' : 'islands';
   const focusKey = (focus ?? []).map((c) => c.toUpperCase()).join(',');
   return useMemo(
-    () => fitProjection(kind, focusKey === '' ? [] : focusKey.split(','), box, padding),
+    () => fitProjection(kind, focusKey === '' ? [] : focusKey.split(','), box, padding, framing),
     // The box is compared field by field (a new object every render).
-    [kind, focusKey, box.left, box.top, box.right, box.bottom, padding],
+    [kind, focusKey, box.left, box.top, box.right, box.bottom, padding, framing],
   );
 }
 
@@ -45,10 +49,11 @@ export function useProjection(kind: ProjectionKind, focus: readonly string[] | u
  */
 export function FullFrameSvg({ children, style }: { children?: ReactNode; style?: CSSProperties }) {
   const { absoluteFrame } = useFrameInfo();
+  const { width, height } = useScreen();
   return (
-    <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', ...style }} aria-hidden="true">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', ...style }} aria-hidden="true">
       {children}
-      <rect key={absoluteFrame} x={0} y={0} width={1080} height={1920} fill="#000" fillOpacity={0} />
+      <rect key={absoluteFrame} x={0} y={0} width={width} height={height} fill="#000" fillOpacity={0} />
     </svg>
   );
 }
@@ -81,10 +86,42 @@ export function BoxClip({ id, box }: { id: string; box: Box }) {
  * card border) and the box's height, with the top and bottom `feather` px
  * fading out on a linear gradient (no blur, so deterministic). Content to keep
  * fully visible must stay `feather` px inside the box: fit it with that padding.
+ *
+ * Horizontal: the four sides of the box count, because text goes beside the map
+ * and the land must not run under it. A side at the edge of the screen does not fade.
  */
 export function FeatherMask({ id, box, feather }: { id: string; box: Box; feather: number }) {
+  const screen = useScreen();
   const height = box.bottom - box.top;
   const f = Math.min(0.5, feather / Math.max(1, height));
+  if (screen.horizontal) {
+    const width = box.right - box.left;
+    const fx = Math.min(0.5, feather / Math.max(1, width));
+    const area = { x: box.left, y: box.top, width, height };
+    const edge = (atEdge: boolean) => (atEdge ? '#fff' : '#000');
+    return (
+      <>
+        <linearGradient id={`${id}-gx`} gradientUnits="userSpaceOnUse" x1={box.left} y1={0} x2={box.right} y2={0}>
+          <stop offset={0} stopColor={edge(box.left <= 0)} />
+          <stop offset={fx} stopColor="#fff" />
+          <stop offset={1 - fx} stopColor="#fff" />
+          <stop offset={1} stopColor={edge(box.right >= screen.width)} />
+        </linearGradient>
+        <linearGradient id={`${id}-gy`} gradientUnits="userSpaceOnUse" x1={0} y1={box.top} x2={0} y2={box.bottom}>
+          <stop offset={0} stopColor={edge(box.top <= 0)} />
+          <stop offset={f} stopColor="#fff" />
+          <stop offset={1 - f} stopColor="#fff" />
+          <stop offset={1} stopColor={edge(box.bottom >= screen.height)} />
+        </linearGradient>
+        <mask id={`${id}-x`} maskUnits="userSpaceOnUse" {...area}>
+          <rect {...area} fill={`url(#${id}-gx)`} />
+        </mask>
+        <mask id={id} maskUnits="userSpaceOnUse" {...area}>
+          <rect {...area} fill={`url(#${id}-gy)`} mask={`url(#${id}-x)`} />
+        </mask>
+      </>
+    );
+  }
   return (
     <mask id={id} maskUnits="userSpaceOnUse" x={0} y={box.top} width={1080} height={height}>
       <linearGradient id={`${id}-g`} gradientUnits="userSpaceOnUse" x1={0} y1={box.top} x2={0} y2={box.bottom}>
@@ -100,6 +137,12 @@ export function FeatherMask({ id, box, feather }: { id: string; box: Box; feathe
 
 /** Feather of the map bands (px) and the fit padding that keeps the focus clear of it. */
 export const MAP_FEATHER = 56;
+
+/** Fit padding of a map with land around: a focused map keeps clear of the feather; in the horizontal the whole world does too. */
+export function useLandPadding(focus: readonly string[] | undefined): number {
+  const { horizontal } = useScreen();
+  return horizontal || (focus && focus.length > 0) ? MAP_FEATHER : 0;
+}
 
 /**
  * `<symbol>` with a flag, drawn with `<use href>` (one definition, any number

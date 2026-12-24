@@ -64,6 +64,7 @@ declare module 'd3-geo' {
   export function geoAzimuthalEqualArea(): GeoProjection;
   export function geoCentroid(object: GeoObject): Position;
   export function geoArea(object: GeoObject): number;
+  export function geoDistance(a: Position, b: Position): number;
   export function geoBounds(object: GeoObject): [Position, Position];
 }
 

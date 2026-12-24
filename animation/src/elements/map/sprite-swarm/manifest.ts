@@ -1,6 +1,6 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { SWARM_ORDERS, type SwarmOrder } from '../geo/swarm-orders.ts';
-import { boxProps, colorProp, countryProp, LAND_COLOR, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
+import { boxProps, colorProp, countryProp, horizontalBox, LAND_COLOR, projectionProp, STAGE_BOX, STAGE_BOX_HORIZONTAL, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
 
 export const SWARM_ICONS = ['flag', 'shape', 'dot', 'square'] as const;
 export type SwarmIcon = (typeof SWARM_ICONS)[number];
@@ -24,7 +24,7 @@ export const spriteSwarmEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     count: { type: 'integer', required: true, min: 1, max: 2000, label: 'Quantidade de cópias' },
     icon: { type: 'enum', required: false, default: 'flag', values: [...SWARM_ICONS], label: 'Ícone' },
@@ -41,6 +41,11 @@ export const spriteSwarmEntry = defineEntry({
     iconScale: { type: 'number', required: false, default: 0.82, min: 0.3, max: 1, label: 'Tamanho do ícone (fração do espaçamento)' },
     startFrame: { type: 'integer', required: false, default: 0, min: 0, max: 5400, label: 'Quadro de início' },
     fillFrames: { type: 'integer', required: false, default: 60, min: 1, max: 5400, label: 'Quadros até encher' },
+  },
+  formats: {
+    horizontal: {
+      props: horizontalBox(STAGE_BOX_HORIZONTAL),
+    },
   },
 });
 

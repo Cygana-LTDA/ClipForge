@@ -22,6 +22,7 @@ import { COUNTRY_ROWS } from '../src/elements/map/geo/countries.ts';
 import {
   fitProjection,
   mainland,
+  mainlandAndIslands,
   pointInRings,
   PROJECTIONS,
   projectedArea,
@@ -31,7 +32,7 @@ import {
   ringsInside,
   trueScaleSilhouette,
 } from '../src/elements/map/geo/projection.ts';
-import { cameraTransform, compareLayout, fitCamera, pullBackCamera } from '../src/elements/map/geo/scale-compare.ts';
+import { cameraTransform, compareLayout, fitCamera, labeledLayout, pullBackCamera } from '../src/elements/map/geo/scale-compare.ts';
 import { boxRings, swarmLayout } from '../src/elements/map/geo/swarm.ts';
 import { EXCLUDED_FLAGS, FLAG_MARKUP } from '../src/elements/map/flags/flag-data.ts';
 import { flagMarkup, hasFlag } from '../src/elements/map/flags/flags.ts';
@@ -326,5 +327,52 @@ describe('maps examples', () => {
     const paths = result.issues.filter((i) => i.severity === 'error').map((i) => i.path);
     assert.ok(paths.some((p) => p.includes('/keyframes/0/codes/0')), JSON.stringify(paths));
     assert.ok(paths.some((p) => p.endsWith('/source') || p.endsWith('/props')), JSON.stringify(paths));
+  });
+});
+
+describe('mapas na tela deitada', () => {
+  const box = { left: 0, top: 0, right: 1920, bottom: 728 };
+
+  test('país comprido e país largo cabem inteiros, com as ilhas de perto e a mesma proporção', () => {
+    for (const code of ['CL', 'IT', 'RU', 'BR', 'JP']) {
+      const shape = (area: typeof box) => ringsBounds(projectedRings(fitProjection('azimuthal-equal-area', [code], area, 56, 'islands'), mainlandAndIslands(countryFeature(code))));
+      const wide = shape(box);
+      assert.ok(wide.left >= 55.5 && wide.top >= 55.5 && wide.right <= 1864.5 && wide.bottom <= 672.5, code);
+      const tall = shape(STAGE);
+      const ratio = (b: typeof box) => (b.right - b.left) / (b.bottom - b.top);
+      assert.ok(Math.abs(ratio(wide) / ratio(tall) - 1) < 0.01, code);
+    }
+  });
+
+  test('o mundo deitado deixa a Antártida de fora e ganha altura', () => {
+    const world = fitProjection('equal-earth', [], box, 56, 'islands');
+    assert.ok(world.scale() > fitProjection('equal-earth', [], box, 56, 'globe').scale() * 1.1);
+    const land = ringsBounds(projectedRings(world, mainland(countryFeature('CL'))));
+    assert.ok(land.bottom <= 672.5);
+  });
+
+  test('o que fica longe não entra no enquadramento', () => {
+    const parts = (code: string) => (mainlandAndIslands(countryFeature(code)).geometry.coordinates as unknown[]).length;
+    assert.equal(parts('IT'), 3); // Sicily and Sardinia
+    assert.equal(parts('FR'), 2); // Corsica, without French Guiana
+    assert.equal(parts('US'), 1); // neither Alaska nor Hawaii
+  });
+
+  test('a comparação abre lugar para os rótulos sem mudar a escala de nenhum país', () => {
+    const codes = ['RU', 'PT', 'BR', 'DE'];
+    const labels = [220, 300, 230, 300];
+    const plain = compareLayout(codes);
+    const layout = labeledLayout(codes, labels, 1624, 500);
+    assert.deepEqual(layout.shapes.map((s) => s.code), ['PT', 'DE', 'BR', 'RU']);
+    layout.shapes.forEach((s, i) => {
+      assert.equal(s.area, plain.shapes[i].area);
+      assert.ok(Math.abs(s.bounds.right - s.bounds.left - (plain.shapes[i].bounds.right - plain.shapes[i].bounds.left)) < 1e-6);
+    });
+    const camera = fitCamera(layout.row, { left: 0, top: 0, right: 1624, bottom: 500 }, 1);
+    const center = (s: (typeof layout.shapes)[number]) => ((s.bounds.left + s.bounds.right) / 2) * camera.zoom;
+    for (let i = 1; i < layout.shapes.length; i++) {
+      const [a, b] = [layout.shapes[i - 1], layout.shapes[i]];
+      assert.ok(center(b) - center(a) >= (labels[a.index] + labels[b.index]) / 2 - 0.5, `${a.code} e ${b.code}`);
+    }
   });
 });
