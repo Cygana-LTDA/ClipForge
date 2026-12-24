@@ -22,8 +22,10 @@ usage (from anywhere; the standard library is enough, any Python can start it):
 What it guarantees (the agents used to make the computer unusable by testing together):
 - three lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
   light one takes a focused run of seconds that is known to be small and runs beside anything; the quick one
-  what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is a queue with an OS lock, released by the system when its runner dies. Inside a
-  lane the shorter runs pass ahead of the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row;
+  what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is
+  a queue with an OS lock, released by the system when its runner dies. Inside a lane the shorter runs pass ahead of
+  the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row, and a run of the first two that waits long for the
+  machine, or takes longer than it should, lets the next one in (lane_for_who_waits);
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
   fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
@@ -69,6 +71,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
@@ -1042,6 +1045,8 @@ GENERAL_FIRST_S = 300           # inside the general lane, these pass ahead
 UNKNOWN_FOCUS_S = 30            # a focused run never seen: one file, one class. Its second run knows better
 UNKNOWN_SUITE_S = 600           # a suite nobody timed yet
 TIMES_KEEP_S = 30 * 24 * 60 * 60
+WAITS_S = 20                    # who waits this long for the machine lets the next of its lane in, and so does
+OVERRUNS_S = {QUICK: QUICK_LANE_S, LIGHT: 2 * LIGHT_S}      # who runs longer than its lane is for
 # Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
@@ -1231,6 +1236,86 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
             (jq._unlock if writes else jq.unlock_shared)(handle)
 
 
+OUT_OF_THE_LANE = "fora-da-faixa"
+
+
+class LaneTicket(str):
+    """The ticket of a lane, with what gives the lane to the next run (None inside the turn of another run)."""
+    let_go = None
+
+
+@contextmanager
+def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1.0):
+    """Around what a run does in the quick or the light lane: when it waits for the machine longer than WAITS_S, or
+    runs longer than OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine,
+    which decides what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that
+    would have fitted (24/12/2026). One run at a time out of each lane, and only when somebody waits for something
+    else: the same request waits for this one and reuses it. Yields what tells whether the machine was given."""
+    clock = {"since": time.monotonic(), "running": False}
+
+    def machine_given(running: bool) -> None:
+        clock.update(since=time.monotonic(), running=running)
+
+    let_go = getattr(ticket, "let_go", None)
+    if lane not in OVERRUNS_S or let_go is None:
+        yield machine_given
+        return
+    queue, done = lane_queue(lane), threading.Event()
+    folder = queue.parent / OUT_OF_THE_LANE
+
+    def watch() -> None:
+        while not done.wait(poll):
+            running, limit = clock["running"], OVERRUNS_S[lane] if clock["running"] else WAITS_S
+            if time.monotonic() - clock["since"] < limit or not any(
+                    t.name != ticket and jq._description(t, 10000) != " ".join(description.split()) for t in jq.live_tickets(queue)):
+                continue
+            folder.mkdir(parents=True, exist_ok=True)
+            with open(folder.parent / f"{OUT_OF_THE_LANE}.lock", "a+b") as only_one:
+                if not jq._try_lock(only_one):
+                    continue
+                try:
+                    # the ticket goes on existing here: a run that one of our tests starts still finds its parent
+                    with open(folder / ticket, "w+", encoding="utf-8") as mine:
+                        jq._try_lock(mine)
+                        say(f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: a {LANES[lane]} vai "
+                            "para o próximo, e eu sigo com o meu lugar na fila da máquina")
+                        let_go()
+                        done.wait()
+                        jq._unlock(mine)
+                    (folder / ticket).unlink(missing_ok=True)
+                finally:
+                    jq._unlock(only_one)
+            return
+
+    thread = threading.Thread(target=watch, daemon=True)
+    thread.start()
+    try:
+        yield machine_given
+    finally:
+        done.set()
+        thread.join(timeout=10)
+
+
+@contextmanager
+def output_folder(suite: str, lane: str, poll: float = 0.5):
+    """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
+    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one."""
+    group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
+    folder = lock_dir() / "outputs"
+    folder.mkdir(parents=True, exist_ok=True)
+    checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
+    while True:
+        for name in (lane, f"{lane}-2"):
+            with open(folder / f"{checkout}-{group}-{name}.lock", "a+b") as handle:
+                if jq._try_lock(handle):
+                    try:
+                        yield name
+                    finally:
+                        jq._unlock(handle)
+                    return
+        time.sleep(poll)
+
+
 @contextmanager
 def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0):
     """One test run at a time in each lane. A run started by a test of a run that holds a turn goes on inside it
@@ -1243,13 +1328,16 @@ def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Pat
         return
     held = os.environ.get(HELD_ENV, "").strip()
     for any_lane in LANES if held and jq._TICKET_RE.match(held) else ():
-        ticket = lane_queue(any_lane, directory) / held
-        if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
-            yield held
-            return
+        queue_of = lane_queue(any_lane, directory)
+        for ticket in (queue_of / held, queue_of.parent / OUT_OF_THE_LANE / held):
+            if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
+                yield LaneTicket(held)
+                return
     with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else f"run_tests: {LANES[lane]}",
                       priority=jq.SHORT if short else jq.LONG) as turn:
-        yield turn.ticket
+        ticket = LaneTicket(turn.ticket)
+        ticket.let_go = turn.let_go
+        yield ticket
 
 
 @contextmanager
@@ -1980,7 +2068,8 @@ def main(argv: list[str] | None = None) -> int:
             expected = expected_seconds(waiting, options.changed)
             lane, short = lane_of(waiting, expected)
             light = light_ram_mib(waiting, expected) if lane == LIGHT else None
-            with test_turn(description, short, lane) as ticket:
+            with test_turn(description, short, lane) as ticket, \
+                    lane_for_who_waits(ticket, lane, description) as machine_given:
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
                     todo = {name: focused for name, focused in part.items() if name not in results}
@@ -1995,6 +2084,7 @@ def main(argv: list[str] | None = None) -> int:
                                **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
                                   else machine_need(todo, e2e, parts))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
+                        machine_given(True)
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
                             ticket_env |= {scheduler.HELD_ENV: granted[0], scheduler.MEASURE_HELD_ENV: str(granted[1])}
@@ -2014,15 +2104,16 @@ def main(argv: list[str] | None = None) -> int:
                             started = time.monotonic()
                             peaks = Peaks()
                             at_once = 1
-                            compiled = compiles(name, lane)
                             if name in parts:
                                 # looked at again: the run may have waited, and in --full the suite may be the tenth
                                 now, why = parts_that_fit(name, ticket_env[scheduler.HELD_ENV])
                                 at_once = min(parts[name], now)
                                 say(f"{name}: {at_once} de {SPLITS[name].parts} partes por vez"
                                     + (f" ({'; '.join(why)})" if why else ""))
-                            results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                      quick=options.changed, lane=lane, peaks=peaks, at_once=at_once)
+                            with output_folder(name, lane) as folder:
+                                compiled = compiles(name, folder)
+                                results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
+                                                          quick=options.changed, lane=folder, peaks=peaks, at_once=at_once)
                             seconds = time.monotonic() - started
                             counts.append(peaks.tests)
                             if peaks.tests != 0:                # a filter that found nothing took no time
@@ -2034,6 +2125,7 @@ def main(argv: list[str] | None = None) -> int:
                             if peaks.tests != 0:
                                 reuse.keep(name, focused, state, after, results[name], seconds, skipped)
                             state = after
+                    machine_given(False)
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
         return 130

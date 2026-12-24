@@ -63,7 +63,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -579,6 +581,8 @@ class Turn:
     wait_s: float = 0.0
     run_s: float | None = None
     held: bool = False                  # True: ran inside the parent's turn ($CLIPFORGE_WHISPER_LOCK_HELD)
+    # gives the queue to the next one while the block goes on (any thread, once); None inside the parent's turn
+    let_go: Callable[[], None] | None = None
 
 
 @contextmanager
@@ -616,6 +620,21 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
             release(queue, *replaces)
     me = parse_ticket(queue / name)
     turn = Turn(name, priority, me.seniority_ns)
+    guard, gone = threading.Lock(), False
+
+    def drop(active=None) -> None:
+        nonlocal gone
+        with guard:
+            if gone:
+                return
+            gone = True
+            try:
+                if active is not None:
+                    _clear_running(queue, name)
+                    _unlock(active)
+            finally:
+                release(queue, name, fh)
+
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
             started = time.monotonic()
@@ -654,15 +673,16 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 _write_running(queue, me, command)
                 _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {_description(me, 80)}")
                 ran = time.monotonic()
+                turn.let_go = lambda: drop(active)
                 try:
                     yield turn
                 finally:
                     turn.run_s = time.monotonic() - ran
-                    _clear_running(queue, name)
-                    _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
+                    if not gone:
+                        _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
             finally:
-                _unlock(active)
+                drop(active)
     finally:
-        release(queue, name, fh)
+        drop()
 
 

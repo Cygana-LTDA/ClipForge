@@ -9,6 +9,7 @@ import subprocess
 import sys
 import textwrap
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -295,6 +296,25 @@ def test_a_run_compiles_when_a_source_is_newer_than_what_the_lane_built(tmp_path
     assert run_tests.compiles("api", run_tests.LIGHT, tmp_path)
 
 
+@contextmanager
+def somebody_with_the_machine(slots: int, ram_mib: int):
+    """Another process, not a parent of the run under test: a child of who has the machine goes on inside its turn."""
+    code = """
+        import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
+        with r.machine_place("outro", need=r.scheduler.Need(int(sys.argv[2]), False, float(sys.argv[3]), 0.0, 50.0)):
+            print("tenho", flush=True); sys.stdin.read()
+    """
+    holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(code), str(SCRIPTS), str(slots), str(ram_mib)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                              env={**os.environ, "CLIPFORGE_SCHEDULER_USAGE": "off"})
+    try:
+        while "tenho" not in (line := holder.stdout.readline()):
+            assert line, "o dono das vagas morreu"
+        yield
+    finally:
+        holder.communicate(timeout=20)
+
+
 def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, monkeypatch, capfd):
     """What an agent asks for all day: seconds of test that waited 8 minutes behind a suite (24/12/2026)."""
     own_root(tmp_path)
@@ -303,22 +323,96 @@ def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, m
     monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
     monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
     run_tests.keep_seconds("amostra", [str(case)], False, 5, 0, 300, 200)
-    slots = run_tests.scheduler.load_profile().cpu_slots
-    with run_tests.test_turn("suíte inteira", False), run_tests.test_turn("outra", False, run_tests.QUICK):
-        out = subprocess.Popen([sys.executable, "-c", textwrap.dedent("""
-            import sys, time; sys.path.insert(0, sys.argv[1]); import run_tests as r
-            with r.machine_place("cheia", need=r.scheduler.Need(int(sys.argv[2]), False, 3000.0, 0.0, 90.0)):
-                print("tenho", flush=True); sys.stdin.read()
-            """), str(SCRIPTS), str(slots)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
-            env={**os.environ, "CLIPFORGE_SCHEDULER_USAGE": "off"})
+    with run_tests.test_turn("suíte inteira", False), run_tests.test_turn("outra", False, run_tests.QUICK), \
+            somebody_with_the_machine(run_tests.scheduler.load_profile().cpu_slots, 3000):
+        started = time.monotonic()
+        assert run_tests.main(["amostra", "--", str(case)]) == 0, capfd.readouterr()
+        assert time.monotonic() - started < 15
+
+
+LANE_RUN = """
+    import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
+    r.WAITS_S = 0.3
+    r.SUITES = {sys.argv[4]: (r.Step("pytest", sys.argv[2]),)}
+    r.lane_of = lambda *a: (r.QUICK, True)
+    r.expected_seconds = lambda *a: 5.0
+    r.light_ram_mib = lambda *a: None
+    r.machine_need = lambda *a: {"need": r.scheduler.Need(1, False, float(sys.argv[3]), 0.0, 5.0)}
+    sys.exit(r.main([sys.argv[4], "--no-reuse"]))
+"""
+
+
+def test_a_run_that_finds_no_room_in_the_machine_gives_its_lane_to_the_next(tmp_path, monkeypatch):
+    """47 s of test that needed 1.8 GB held the lane for 6 minutes, with one that fitted behind it (24/12/2026)."""
+    own_root(tmp_path)
+    ran = tmp_path / "ordem.txt"
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    machine(monkeypatch, tmp_path, ramUsedMiB=11000)                    # the limit is 13175
+    folder = Path(os.environ["CLIPFORGE_SCHEDULER_DIR"])
+    folder.mkdir()
+    (folder / "machine.json").write_text(json.dumps({"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2}))
+
+    def ask(name: str, ram: int) -> subprocess.Popen:
+        case = script(tmp_path, f"test_{name}.py", f"def test_ok(): open({str(ran)!r}, 'a').write('{name} ')\n")
+        return subprocess.Popen([sys.executable, "-c", textwrap.dedent(LANE_RUN), str(SCRIPTS), str(case), str(ram), name],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+
+    queue = run_tests.lane_queue(run_tests.QUICK)
+    with somebody_with_the_machine(1, 100):
+        big = ask("grande", 4000)
         try:
-            while "tenho" not in (line := out.stdout.readline()):
-                assert line, "o dono das vagas morreu"
-            started = time.monotonic()
-            assert run_tests.main(["amostra", "--", str(case)]) == 0, capfd.readouterr()
-            assert time.monotonic() - started < 15
+            wait_for(lambda: run_tests.jq.read_running(queue), "a rodada grande com a faixa")
+            small = ask("pequena", 100)
+            said, _ = small.communicate(timeout=40)
+            assert small.returncode == 0, said
+            assert ran.read_text() == "pequena " and big.poll() is None
+            machine(monkeypatch, tmp_path, ramUsedMiB=5000)             # room at last
+            said, _ = big.communicate(timeout=40)
+            assert big.returncode == 0 and ran.read_text() == "pequena grande ", said
+            assert "vai para o próximo" in said
         finally:
-            out.communicate(timeout=20)
+            big.kill()
+
+
+def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatch, capfd):
+    monkeypatch.setattr(run_tests, "OVERRUNS_S", {run_tests.QUICK: 0.1})
+    queue, said = run_tests.lane_queue(run_tests.QUICK), []
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, True, run_tests.QUICK, poll=0.05) as ticket, \
+                run_tests.lane_for_who_waits(ticket, run_tests.QUICK, name, poll=0.05) as machine_given:
+            machine_given(True)
+            yield ticket
+
+    with run("demorada") as first:
+        time.sleep(0.4)
+        assert (queue / first).is_file()                                # nobody waits: it keeps the lane
+        same, handle = run_tests.jq.enqueue(queue, "demorada")
+        time.sleep(0.4)
+        assert (queue / first).is_file()                                # the same request waits, to reuse this one
+        run_tests.jq.release(queue, same, handle)
+        with run("seguinte") as second:                                 # would wait for ever if the first kept the lane
+            assert second != first
+            other, handle = run_tests.jq.enqueue(queue, "terceira")
+            time.sleep(0.4)
+            assert (queue / second).is_file()                           # one at a time out of the lane
+            run_tests.jq.release(queue, other, handle)
+            monkeypatch.setenv(run_tests.HELD_ENV, first)               # what a test of the first run would start
+            with run_tests.test_turn("filha", True, run_tests.QUICK) as inner:
+                assert inner == first and inner.let_go is None
+            monkeypatch.delenv(run_tests.HELD_ENV)
+    assert capfd.readouterr().out.count("vai para o próximo") == 1
+    assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
+
+
+def test_two_runs_of_one_lane_never_write_in_the_same_folder():
+    quick, second = run_tests.QUICK, f"{run_tests.QUICK}-2"
+    with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
+            run_tests.output_folder("vertical-ad", quick) as ad:
+        assert (api, core, ad) == (quick, second, quick)                # the .NET suites build the same projects
+    with run_tests.output_folder("core", quick) as core:
+        assert core == quick
 
 
 def test_every_suite_has_a_first_guess_of_its_time():
