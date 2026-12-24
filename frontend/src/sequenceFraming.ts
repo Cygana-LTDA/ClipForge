@@ -2,7 +2,7 @@
  * Browser side of the framing on the source: the same arithmetic as `SequenceFraming.Window` in C# and the crop of the
  * render graph (docs/index.html#enquadramento-fonte). The fixture source-framing.json keeps them together.
  */
-import { parseCurve } from '../../animation/src/time/curve.ts'
+import { fitCurve, parseCurve } from '../../animation/src/time/curve.ts'
 
 export type FramingPoint = { frame: number; x: number; y: number; curve: string }
 export type SourceFraming = { points: FramingPoint[]; size: number; aspect: number }
@@ -17,11 +17,11 @@ const eases: Record<string, (ratio: number) => number> = {
   'ease-in-out': ratio => ratio * ratio * (3 - 2 * ratio),
 }
 
-/** How much of the way is done at `ratio` of the time. A curve still being typed counts as linear; the API refuses it. */
-export function progress(curve: string, ratio: number): number {
+/** How much of the way is done at `ratio` of the time, between two points `frames` apart. A curve still being typed counts as linear; the API refuses it. */
+export function progress(curve: string, ratio: number, frames: number): number {
   if (eases[curve]) return eases[curve](ratio)
   const shaped = parseCurve(curve)
-  return shaped.ok ? shaped.curve.at(ratio) : ratio
+  return shaped.ok ? fitCurve(shaped.curve, frames).at(ratio) : ratio
 }
 
 export function framingWindow({ points, size, aspect }: SourceFraming, frame: number,
@@ -38,7 +38,7 @@ export function framingWindow({ points, size, aspect }: SourceFraming, frame: nu
       if (frame >= to.frame) continue
       const ratio = clamp((frame - from.frame) / (to.frame - from.frame), 0, 1)
       // A curve that passes its ends is held inside the picture too.
-      return clamp(corner(from) + (corner(to) - corner(from)) * progress(from.curve, ratio), 0, source - window)
+      return clamp(corner(from) + (corner(to) - corner(from)) * progress(from.curve, ratio, to.frame - from.frame), 0, source - window)
     }
     return corner(points[points.length - 1])
   }

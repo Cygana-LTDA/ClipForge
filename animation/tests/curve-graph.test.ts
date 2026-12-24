@@ -69,6 +69,8 @@ describe('picture of a movement', () => {
     const say = (curve: string) => describeStretch(...stretch(curve), 30, PX);
     assert.equal(say('speed(0.1,0.4)'), 'Vai de 0 px a 300 px em 1 s: acelera durante 0,10 s e freia nos últimos 0,60 s.');
     assert.equal(say('speed(0.7,1)'), 'Vai de 0 px a 300 px em 1 s: acelera durante 0,70 s e termina na maior velocidade.');
+    assert.equal(say('elastic(1,0.08)'), 'Vai de 0 px a 300 px em 1 s: chega depressa, passa do ponto e volta (324 px) e assenta.');
+    assert.equal(say('bounce(2,0.25)'), 'Vai de 0 px a 300 px em 1 s: cai cada vez mais depressa e bate no fim aos 0,40 s; pula 2 vezes, cada uma menor (até 225 px e 281 px).');
     assert.match(say('hold'), /salta para 300 px/);
     assert.match(say('bezier(0.3,1.5,0.6,1)'), /passa até 3\d\d px e volta/);
     assert.equal(describeStretch(...stretch('linear', 5, 5), 30, PX), 'Fica parado em 5 px.');

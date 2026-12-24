@@ -12,7 +12,7 @@
  * on the same frame. Frames are local to whoever owns the value (a layer).
  */
 
-import { parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
+import { fitCurve, parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
 
 export const MAX_TRACK_POINTS = 64;
 /** Far beyond any pixel, degree or factor; it keeps `b - a` finite. Each property has its own range on top of it. */
@@ -24,11 +24,13 @@ const SLACK = 1e-9;
 /** A shaped segment needs this many frames for the shape to be seen, and a ramp of `speed` this many to be one. */
 const MIN_SHAPED_FRAMES = 4;
 const MIN_RAMP_FRAMES = 2;
+/** A hop of `bounce` or a swing of `elastic` shorter than this has no frame that shows it away from the end. */
+const MIN_STRETCH_FRAMES = 2;
 
 export interface TrackPoint {
   frame: number;
   value: number;
-  /** Shape of the way to the NEXT point; unused in the last one. */
+  /** Shape of the way to the NEXT point, fitted to its frames; unused in the last one. */
   curve: MotionCurve;
 }
 
@@ -51,7 +53,7 @@ export type TrackErrorCode =
   | 'track.range';
 
 /** Not mistakes: the video would not show what the text asks for. */
-export type TrackWarningCode = 'track.segment_short' | 'track.ramp_short';
+export type TrackWarningCode = 'track.segment_short' | 'track.ramp_short' | 'track.stretch_short';
 
 export interface TrackIssue {
   code: TrackErrorCode | TrackWarningCode;
@@ -141,7 +143,9 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
 
   if (issues.length > 0) return { track: null, issues };
   if (has(input, 'value')) return { track: { kind: 'fixed', value: input.value as number }, issues };
-  return { track: points && { kind: 'points', points }, issues };
+  if (!points) return { track: null, issues };
+  const fitted = points.map((point, i) => (i === points.length - 1 ? point : { ...point, curve: fitCurve(point.curve, points[i + 1].frame - point.frame) }));
+  return { track: { kind: 'points', points: fitted }, issues };
 }
 
 type Report = (code: TrackErrorCode, path: string, message: string) => void;
@@ -360,9 +364,9 @@ export function trackRangeIssues(track: Track, min: number, max: number): TrackI
 }
 
 /**
- * What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of `speed`
- * shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a segment between
- * equal values does not move: neither is reported.
+ * What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of `speed` or a
+ * hop of `bounce` or `elastic` shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked
+ * for, and a segment between equal values does not move: neither is reported.
  */
 export function trackWarnings(track: Track): TrackIssue[] {
   if (track.kind === 'fixed') return [];
@@ -374,6 +378,12 @@ export function trackWarnings(track: Track): TrackIssue[] {
     const path = `/points/${i}/curve`;
     if (frames < MIN_SHAPED_FRAMES) {
       return [{ code: 'track.segment_short', path, message: `O trecho tem ${frames} quadro(s): a curva ${curve.text} não chega a ser vista. Alongue para ${MIN_SHAPED_FRAMES} ou mais, ou use linear.` }];
+    }
+    const { stretches = [] } = curve;
+    const lengths = stretches.map((end, n) => (end - (n === 0 ? 0 : stretches[n - 1])) * frames);
+    const least = Math.min(...lengths);
+    if (least < MIN_STRETCH_FRAMES - SLACK) {
+      return [{ code: 'track.stretch_short', path, message: `Em ${curve.text}, a parte ${lengths.indexOf(least) + 1} de ${lengths.length} dura ${least.toFixed(0)} quadro(s) dos ${frames} do trecho: não chega a ser vista. Alongue o trecho ou peça menos.` }];
     }
     const short = (curve.ramps ?? []).map((share) => share * frames).filter((ramp) => ramp > 0 && ramp < MIN_RAMP_FRAMES - SLACK);
     if (short.length === 0) return [];

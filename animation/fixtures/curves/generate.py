@@ -23,8 +23,11 @@ BEZIER_TOLERANCE = 5e-9
 # The time almost stops halfway (x' = 0): rounding in x decides where s lands.
 STALLED = {"bezier(1,0,0,1)": 4e-6}
 CLOSED_FORM_TOLERANCE = 1e-15
+# A short stretch multiplies the rounding of u by its share of the segment.
+HOP_TOLERANCE = 1e-14
 EXACT_HALVINGS = 70
 
+HOPPING = ("elastic", "bounce")
 SIMPLE = ("linear", "hold", "ease-in", "ease-out", "ease-in-out")
 
 
@@ -45,7 +48,30 @@ def horner(k, s):
     return ((k[0] * s + k[1]) * s + k[2]) * s
 
 
-def progress(text, u):
+def hops(text, frames=None):
+    """Of elastic and bounce: where each stretch ends, and the extreme it reaches (elastic) or the height of its hop (bounce)."""
+    count, size = (float(n) for n in numbers(text))
+    if text.startswith("elastic"):
+        levels, sums, swing = [0.0], [1.5], size
+        for k in range(1, int(count) + 1):
+            levels.append(1 + swing if k % 2 else 1 - swing)
+            sums.append(sums[-1] + 1)
+            swing = swing * 0.4
+        levels.append(1.0)
+    else:
+        rebound = math.sqrt(size)
+        levels, sums, half = [1.0], [1.0], rebound
+        for _ in range(int(count)):
+            levels.append(levels[-1] * size)
+            sums.append(sums[-1] + 2 * half)
+            half = half * rebound
+    total = sums[-1]
+    ends = [s / total if frames is None else math.floor(frames * s / total + 0.5) / frames for s in sums]
+    return ends, levels
+
+
+def progress(text, u, frames=None):
+    """frames: length of the segment, for the curves whose hits fall on whole frames (`fit` in the contract)."""
     if u <= 0:
         return 0.0
     if u >= 1:
@@ -74,6 +100,16 @@ def progress(text, u):
             w = (1 - u) / (1 - b)
             return 1 - top * (1 - b) * (w * w * w * (1 - w / 2))
         return top * (u - a / 2)
+    if text.startswith(HOPPING):
+        ends, levels = hops(text, frames)
+        i = next(n for n, end in enumerate(ends) if u < end)
+        start = ends[i - 1] if i else 0
+        v = (u - start) / (ends[i] - start)
+        w = 1 - v
+        if text.startswith("elastic"):
+            share = v * v * (3 - 2 * v) if i else 1 - w * w * w
+            return levels[i] + (levels[i + 1] - levels[i]) * share
+        return 1 - levels[i] * 4 * v * (1 - v) if i else v * v
     x1, y1, x2, y2 = values
     x, y = coefficients(x1, x2), coefficients(y1, y2)
     lo, hi = 0.0, 1.0
@@ -86,7 +122,14 @@ def progress(text, u):
     return horner(y, (lo + hi) / 2)
 
 
-def turns(text):
+def turns(text, frames=None):
+    if text.startswith("elastic"):
+        ends, levels = hops(text, frames)
+        return [] if levels[1] == 1 else [{"u": u, "value": value} for u, value in zip(ends[:-1], levels[1:])]
+    if text.startswith("bounce"):
+        ends, levels = hops(text, frames)
+        return [turn for u0, u1, top in zip(ends, ends[1:], levels[1:]) if u1 > u0
+                for turn in ({"u": u0, "value": 1.0}, {"u": (u0 + u1) / 2, "value": 1 - top})]
     if not text.startswith("bezier"):
         return []
     x1, y1, x2, y2 = (float(n) for n in numbers(text))
@@ -114,7 +157,29 @@ def ramp(z):
     return z ** 3 - z ** 4 / 2
 
 
-def exact(text, u):
+def exact_hops(text, u, frames):
+    """The same movement told by its physics: a fall and parabolas between hits, or ease-out and S ways between extremes."""
+    count, size = (F(n) for n in numbers(text))
+    count = int(count)
+    if text.startswith("elastic"):
+        lengths = [F(3, 2)] + [F(1)] * count
+        reached = [F(0)] + [1 - (-1) ** k * size * F(2, 5) ** (k - 1) for k in range(1, count + 1)] + [F(1)]
+    else:
+        root = F(math.isqrt(size.numerator * size.denominator * 10 ** 60), size.denominator * 10 ** 30)
+        lengths = [F(1)] + [2 * root ** k for k in range(1, count + 1)]
+    marks = [sum(lengths[:n + 1]) / sum(lengths) for n in range(len(lengths))]
+    if frames is not None:
+        marks = [F(math.floor(frames * mark + F(1, 2)), frames) for mark in marks]
+    i = next(n for n, mark in enumerate(marks) if u < mark)
+    start = marks[i - 1] if i else F(0)
+    v = (u - start) / (marks[i] - start)
+    if text.startswith("elastic"):
+        share = 3 * v ** 2 - 2 * v ** 3 if i else 3 * v - 3 * v ** 2 + v ** 3
+        return (1 - share) * reached[i] + share * reached[i + 1]
+    return 1 - size ** i * (1 - (2 * v - 1) ** 2) if i else v ** 2
+
+
+def exact(text, u, frames=None):
     if u <= 0 or text == "hold" and u < 1:
         return F(0)
     if u >= 1:
@@ -132,6 +197,8 @@ def exact(text, u):
         if u <= b:
             return (a / 2 + (u - a)) / area
         return 1 - (1 - b) * ramp((1 - u) / (1 - b)) / area
+    if text.startswith(HOPPING):
+        return exact_hops(text, u, frames)
     x1, y1, x2, y2 = values
     lo, hi = F(0), F(1)
     for _ in range(EXACT_HALVINGS):
@@ -141,6 +208,8 @@ def exact(text, u):
 
 
 def tolerance(text):
+    if text.startswith(HOPPING):
+        return HOP_TOLERANCE
     return STALLED.get(text, BEZIER_TOLERANCE) if text.startswith("bezier") else CLOSED_FORM_TOLERANCE
 
 
@@ -164,6 +233,14 @@ def curve_case(text, frames, at=None):
     return {"curve": text, "frames": frames, "at": at, "values": values}
 
 
+def fit_case(text, frames):
+    ends = hops(text, frames)[0]
+    values = [progress(text, k / frames, frames) for k in range(frames + 1)]
+    for k, value in enumerate(values):
+        check("fitted", value, exact(text, F(k, frames), frames), HOP_TOLERANCE, f"{text} {k}/{frames} fitted")
+    return {"curve": text, "frames": frames, "stretches": ends, "values": values}
+
+
 def extent_case(text):
     found = turns(text)
     if text.startswith("bezier"):
@@ -178,6 +255,9 @@ def extent_case(text):
             # Exact value at the instant of the turn: tells a right number at a wrong time.
             if text not in STALLED:
                 check("turn value", turn["value"], exact(text, F(turn["u"])), BEZIER_TOLERANCE, f"{text} turn")
+    if text.startswith(HOPPING):
+        for turn in found:
+            check("hop turn", turn["value"], exact(text, F(turn["u"])), HOP_TOLERANCE, f"{text} turn")
     values = [0.0, 1.0] + [t["value"] for t in found]
     return {"curve": text, "min": min(values), "max": max(values), "turns": found}
 
@@ -205,12 +285,12 @@ def track_case(name, track, duration, at, words=None):
             value = float(points[-1][1])
         else:
             (f0, v0, text), (f1, v1, _) = next(pair for pair in zip(points, points[1:]) if pair[0][0] <= q < pair[1][0])
-            value = v0 + (v1 - v0) * progress(text, (q - f0) / (f1 - f0))
-            wanted = F(v0) + (F(v1) - F(v0)) * exact(text, (F(q) - f0) / (f1 - f0))
+            value = v0 + (v1 - v0) * progress(text, (q - f0) / (f1 - f0), f1 - f0)
+            wanted = F(v0) + (F(v1) - F(v0)) * exact(text, (F(q) - f0) / (f1 - f0), f1 - f0)
             check("track", value, wanted, tolerance(text) * abs(v1 - v0) + 1e-12, f"{name} {q}")
         values.append(value)
     found = [{"frame": f0 + (f1 - f0) * t["u"], "value": v0 + (v1 - v0) * t["value"]}
-             for (f0, v0, text), (f1, v1, _) in zip(points, points[1:]) if v0 != v1 for t in turns(text)]
+             for (f0, v0, text), (f1, v1, _) in zip(points, points[1:]) if v0 != v1 for t in turns(text, f1 - f0)]
     reached = [float(p[1]) for p in points] + [t["value"] for t in found]
     return {"name": name, "track": track, "durationFrames": duration, "words": words, "at": at, "values": values,
             "min": min(reached), "max": max(reached), "turns": found}
@@ -226,11 +306,13 @@ BEZIERS = (
 )
 SPEEDS = ("speed(0,0)", "speed(0,1)", "speed(1,1)", "speed(0.5,0.5)", "speed(0.1,0.3)", "speed(0.2,0.4)", "speed(0.15,0.85)",
           "speed(0.8,1)", "speed(0,.3)", "speed(0.3333,0.6667)")
+HOPS = ("elastic(1,0.08)", "elastic(2,0.1)", "elastic(3,.25)", "elastic(4,0.5)", "elastic(1,0)", "bounce(1,0.25)", "bounce(2,0.25)",
+        "bounce(3,0.25)", "bounce(4,0.5)", "bounce(3,.1)", "bounce(2,0)", "bounce(1,0.0001)")
 FAR = [1, 250, 498, 499, 748, 996]
 
 
 def curves():
-    for text in SIMPLE + SPEEDS + BEZIERS:
+    for text in SIMPLE + SPEEDS + BEZIERS + HOPS:
         yield curve_case(text, 12)
         yield curve_case(text, 7, [1, 2, 3, 4, 5, 6])
         yield curve_case(text, 997, FAR)
@@ -238,9 +320,20 @@ def curves():
         yield curve_case(text, 36000, [1, 17999, 35999])
 
 
+def fits():
+    # Shorter than its stretches too: a stretch without a frame is skipped, never a division by zero.
+    for text in HOPS:
+        for frames in (1, 2, 3, 6, 9, 12, 18, 29):
+            yield fit_case(text, frames)
+
+
 ENTRANCE = {"points": [{"frame": 0, "value": -300, "curve": "speed(0.2,0.4)"}, {"frame": 18, "value": 0}]}
 HOP = {"points": [{"frame": 5, "value": 0, "curve": "ease-out"}, {"frame": 11, "value": -24.5, "curve": "bezier(.34,1.56,.64,1)"},
                   {"frame": 20, "value": 0.1, "curve": "hold"}, {"frame": 24, "value": 0.7}, {"frame": 29, "value": 0.3, "curve": "ease-in"}]}
+
+
+STAMP = {"points": [{"frame": 3, "value": -260, "curve": "bounce(2,0.25)"}, {"frame": 15, "value": 0, "curve": "elastic(2,0.1)"},
+                    {"frame": 27, "value": 40.5, "curve": "bounce(4,0.5)"}, {"frame": 29, "value": 0}]}
 
 
 def many_points(count):
@@ -256,6 +349,7 @@ def tracks():
     yield track_case("fora de ordem de propósito: mesma resposta", HOP, 30, [19, 6, 28, 11, 5, 20, 12, 23, 24, 7])
     yield track_case("valores iguais: nenhuma curva mexe", {"points": [{"frame": 0, "value": 0.1, "curve": "bezier(0,2,1,-1)"}, {"frame": 9, "value": 0.1}]},
                      10, [0, 3, 6, 9])
+    yield track_case("quique e elástico: as batidas caem em quadros inteiros", STAMP, 30, list(range(30)) + [7.5, 21.25])
     yield track_case("palavras e a partir do fim",
                      {"points": [{"word": 3, "value": 0, "curve": "ease-in-out"}, {"word": 4, "value": 1, "curve": "speed(0.1,0.3)"},
                                  {"frame": 6, "from": "end", "value": 1, "curve": "ease-in"}, {"frame": 0, "from": "end", "value": 0}]},
@@ -268,7 +362,10 @@ def tracks():
 INVALID_CURVES = [
     ("", "curve.unknown"), ("Linear", "curve.unknown"), ("ease", "curve.unknown"), ("cubic", "curve.unknown"), ("BEZIER(0,0,1,1)", "curve.unknown"),
     ("cubic-bezier(0.16, 1, 0.3, 1)", "curve.unknown"), ("steps(4)", "curve.unknown"), ("(0,1)", "curve.unknown"), ("\u00a0linear", "curve.unknown"),
-    ("elastic(2,0.1)", "curve.reserved"), ("bounce(2,0.25)", "curve.reserved"), ("elastic", "curve.reserved"), ("bounce(", "curve.reserved"),
+    ("Elastic(2,0.1)", "curve.unknown"), ("elastic", "curve.arguments"), ("bounce(", "curve.syntax"), ("elastic(2)", "curve.arguments"),
+    ("bounce(2,0.25,1)", "curve.arguments"), ("elastic(2, 0.1)", "curve.space"), ("bounce(two,0.1)", "curve.number"),
+    ("elastic(0,0.1)", "curve.range"), ("elastic(5,0.1)", "curve.range"), ("bounce(1.5,0.1)", "curve.range"), ("bounce(-1,0.1)", "curve.range"),
+    ("elastic(2,0.5001)", "curve.range"), ("bounce(2,-0.1)", "curve.range"),
     (" linear", "curve.space"), ("linear\n", "curve.space"), ("ease out", "curve.space"), ("bezier (0,0,1,1)", "curve.space"),
     ("bezier(0.16, 1, 0.3, 1)", "curve.space"), ("speed(0.1,0.3 )", "curve.space"),
     ("bezier(0,0,1,1", "curve.syntax"), ("speed(0,1)\n", "curve.syntax"), ("speed(0,1))", "curve.syntax"), ("speed(0,1)x", "curve.syntax"),
@@ -331,7 +428,7 @@ INVALID_TRACKS = [
     ("palavras invertidas", pts({"word": 4, "value": 0}, {"word": 5, "value": 1}), [("track.order", "/points/1/word")]),
     ("o fim cai antes do ponto anterior", pts({"frame": 25, "value": 0}, {"frame": 10, "from": "end", "value": 1}), [("track.order", "/points/1/frame")]),
     ("curva que não é texto", pts({**A, "curve": None}, B), [("track.type", "/points/0/curve")]),
-    ("curva reservada", pts({**A, "curve": "elastic(1,0.08)"}, B), [("curve.reserved", "/points/0/curve")]),
+    ("elástico fora da faixa", pts({**A, "curve": "elastic(9,0.08)"}, B), [("curve.range", "/points/0/curve")]),
     ("curva errada no último ponto também é recusada", pts(A, {**B, "curve": "ease"}), [("curve.unknown", "/points/1/curve")]),
     ("vários erros de uma vez", {**pts({**B, "curve": "speed(0.4,0.2)"}, {"frame": 9, "value": True}), "wobble": 1},
      [("track.reserved", "/wobble"), ("curve.range", "/points/0/curve"), ("track.value", "/points/1/value"), ("track.order", "/points/1/frame")]),
@@ -369,6 +466,11 @@ WARNINGS = [
     ("rampas de 2 quadros exatos", segment("speed(0.2,0.8)", 10), []),
     ("rampa zero foi pedida", segment("speed(0,0.5)", 10), []),
     ("trecho curto com rampa: um aviso só", segment("speed(0.2,0.4)", 3), [("track.segment_short", "/points/0/curve")]),
+    ("quique com folga", segment("bounce(2,0.25)", 12), []),
+    ("quique curto: um pulo com 1 quadro", segment("bounce(2,0.25)", 6), [("track.stretch_short", "/points/0/curve")]),
+    ("elástico curto", segment("elastic(4,0.1)", 9), [("track.stretch_short", "/points/0/curve")]),
+    ("elástico em 3 quadros: um aviso só", segment("elastic(1,0.1)", 3), [("track.segment_short", "/points/0/curve")]),
+    ("quique que não se move", segment("bounce(4,0.5)", 6, 5, 5), []),
     ("um aviso por trecho", pts({"frame": 0, "value": 0, "curve": "ease-in"}, {"frame": 2, "value": 1, "curve": "speed(0.05,1)"}, {"frame": 12, "value": 0}),
      [("track.segment_short", "/points/0/curve"), ("track.ramp_short", "/points/1/curve")]),
 ]
@@ -382,6 +484,8 @@ RANGES = [
     ("descendo, passa de 0%", pts({"frame": 0, "value": 1, "curve": "bezier(.34,1.56,.64,1)"}, {"frame": 9, "value": 0}), 0, 1, ["/points/0/curve"]),
     ("passa do ponto, mas cabe", pts({**A, "curve": "bezier(.34,1.56,.64,1)"}, {"frame": 9, "value": 0.9}), 0, 1, []),
     ("ponto fora: só o ponto é acusado", pts({**A, "curve": "bezier(.34,1.56,.64,1)"}, {"frame": 9, "value": 1.2}), 0, 1, ["/points/1/value"]),
+    ("o elástico passa de 100%", pts({**A, "curve": "elastic(1,0.08)"}, B), 0, 1, ["/points/0/curve"]),
+    ("o quique nunca passa", pts({**A, "curve": "bounce(3,0.5)"}, B), 0, 1, []),
     ("sai dos dois lados: um aviso só", pts({**A, "curve": "bezier(0.68,-0.6,0.32,1.6)"}, B), 0, 1, ["/points/0/curve"]),
 ]
 
@@ -391,7 +495,8 @@ ROUNDING = [(0, 0), (0.49, 0), (0.5, 1), (1.5, 2), (2.5, 3), (262.5, 263), (-0.4
 def build():
     return {
         "curves": list(curves()),
-        "extents": [extent_case(text) for text in SIMPLE + SPEEDS + BEZIERS],
+        "extents": [extent_case(text) for text in SIMPLE + SPEEDS + BEZIERS + HOPS],
+        "fits": list(fits()),
         "invalidCurves": [{"curve": text, "code": code} for text, code in INVALID_CURVES],
         "tracks": list(tracks()),
         "invalidTracks": {"durationFrames": 30, "words": WORDS,

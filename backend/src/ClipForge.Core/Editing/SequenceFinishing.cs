@@ -213,16 +213,16 @@ public static partial class SequenceFinishing
             var to = keys[i];
             if (position >= to.Frame) continue;
             var ratio = Math.Clamp((position - from.Frame) / (to.Frame - from.Frame), 0, 1);
-            return from.Value + (to.Value - from.Value) * Ease(from.Curve, ratio);
+            return from.Value + (to.Value - from.Value) * Ease(from, to, ratio);
         }
         return keys[^1].Value;
     }
 
-    private static double Ease(string curve, double ratio) => curve switch
+    private static double Ease(FinishKey from, FinishKey to, double ratio) => from.Curve switch
     {
         "hold" => 0, "ease-in" => ratio * ratio * ratio,
         "ease-out" => 1 - Math.Pow(1 - ratio, 3), "ease-in-out" => ratio * ratio * (3 - 2 * ratio), "linear" => ratio,
-        _ => SequenceCurves.Shaped(curve)!.At(ratio)
+        _ => SequenceCurves.Shaped(from.Curve, to.Frame - from.Frame)!.At(ratio)
     };
 
     internal static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>

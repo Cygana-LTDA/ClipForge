@@ -87,7 +87,7 @@ internal sealed partial record SequenceRenderPlan
             // How much of the way was travelled on each frame: 0 before the interval and 1 after it.
             string Shape(FramingPoint from, FramingPoint to)
             {
-                var curve = SequenceCurves.Shaped(from.Curve)!;
+                var curve = SequenceCurves.Shaped(from.Curve, to.Frame - from.Frame)!;
                 overshoots |= curve.Min < 0 || curve.Max > 1;
                 return Table(Frames(count, frame => curve.At((double)(start + frame - from.Frame) / (to.Frame - from.Frame))), "n", 0);
             }

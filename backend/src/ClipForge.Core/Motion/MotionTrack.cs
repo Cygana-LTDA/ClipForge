@@ -3,7 +3,7 @@ using static System.FormattableString;
 
 namespace ClipForge.Core.Motion;
 
-/// <summary><c>Curve</c> shapes the way to the NEXT point; unused in the last one.</summary>
+/// <summary><c>Curve</c> shapes the way to the NEXT point, fitted to its frames; unused in the last one.</summary>
 public sealed record MotionPoint(int Frame, double Value, MotionCurve Curve);
 
 /// <summary><c>Code</c> is stable and <c>Path</c> is a JSON Pointer inside the value ("" is the value itself): the same in TypeScript.</summary>
@@ -49,6 +49,9 @@ public sealed class MotionTrack
     /// <summary>A shaped segment needs this many frames for the shape to be seen, and a ramp of speed this many to be one.</summary>
     private const int MinShapedFrames = 4;
     private const int MinRampFrames = 2;
+
+    /// <summary>A hop of <c>bounce</c> or a swing of <c>elastic</c> shorter than this has no frame that shows it away from the end.</summary>
+    private const int MinStretchFrames = 2;
 
     private const string ValueMessage = "Falta um número em value, entre -1000000 e 1000000.";
     private static readonly string[] Sources = ["value", "points", "link", "formula"];
@@ -109,8 +112,11 @@ public sealed class MotionTrack
         var points = input.TryGetProperty("points", out var pointsElement) ? ReadPoints(pointsElement, timing, issues) : null;
 
         if (issues.Count > 0) return new(null, issues);
-        return new(value is { } number ? new(number) : points is null ? null : new(points), issues);
+        return new(value is { } number ? new(number) : points is null ? null : new(Fitted(points)), issues);
     }
+
+    private static MotionPoint[] Fitted(List<MotionPoint> points) =>
+        points.Select((point, i) => i == points.Count - 1 ? point : point with { Curve = point.Curve.Fit(points[i + 1].Frame - point.Frame) }).ToArray();
 
     /// <summary>
     /// Value at a frame, whole or not. The first and the last value are held outside the points. No memory between
@@ -197,7 +203,7 @@ public sealed class MotionTrack
 
     /// <summary>
     /// What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of
-    /// <c>speed</c> shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a
+    /// <c>speed</c> or a hop of <c>bounce</c> or <c>elastic</c> shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a
     /// segment between equal values does not move: neither is reported.
     /// </summary>
     public IReadOnlyList<MotionIssue> Warnings()
@@ -215,6 +221,19 @@ public sealed class MotionTrack
             {
                 warnings.Add(new("track.segment_short", path,
                     Invariant($"O trecho tem {frames} quadro(s): a curva {curve.Text} não chega a ser vista. Alongue para {MinShapedFrames} ou mais, ou use linear.")));
+                continue;
+            }
+
+            if (curve.Stretches.Count > 0)
+            {
+                var lengths = curve.Stretches.Select((end, n) => (end - (n == 0 ? 0 : curve.Stretches[n - 1])) * frames).ToArray();
+                var least = lengths.Min();
+                if (least < MinStretchFrames - Slack)
+                {
+                    warnings.Add(new("track.stretch_short", path,
+                        Invariant($"Em {curve.Text}, a parte {Array.IndexOf(lengths, least) + 1} de {lengths.Length} dura {least:F0} quadro(s) dos {frames} do trecho: não chega a ser vista. Alongue o trecho ou peça menos.")));
+                }
+
                 continue;
             }
 

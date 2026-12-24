@@ -64,5 +64,17 @@
       {"frame": 35, "left": 463.979926, "top": 147.670012, "width": 500, "height": 500},
       {"frame": 50, "left": 150, "top": 200, "width": 500, "height": 500}
     ]
+  },
+  {
+    "name": "elástico e quique: o pico e as batidas em quadros inteiros", "source": [1920, 1080],
+    "framing": {"points": [{"frame": 0, "x": 0.25, "y": 0.5, "curve": "elastic(1,0.1)"}, {"frame": 12, "x": 0.75, "y": 0.5, "curve": "bounce(2,0.25)"}, {"frame": 24, "x": 0.25, "y": 0.5, "curve": "linear"}], "size": 1, "aspect": 0.5625},
+    "windows": [
+      {"frame": 7, "left": 1232.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 12, "left": 1136.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 17, "left": 176.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 19, "left": 406.4, "top": 0, "width": 608, "height": 1080},
+      {"frame": 22, "left": 176.0, "top": 0, "width": 608, "height": 1080},
+      {"frame": 24, "left": 176.0, "top": 0, "width": 608, "height": 1080}
+    ]
   }
 ]

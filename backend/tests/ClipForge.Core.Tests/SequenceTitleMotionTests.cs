@@ -62,7 +62,7 @@ public sealed class SequenceTitleMotionTests
     [Theory]
     [InlineData("scaleX", 0, 1, "linear", "Parâmetro desconhecido")]
     [InlineData("x", -1081, 450, "linear", "x: use um valor entre -1080 e 2160")]
-    [InlineData("x", 0, 450, "elastic(1,0.3)", "ainda não existe")]
+    [InlineData("x", 0, 450, "elastic(1.5,0.3)", "1, 2, 3 ou 4")]
     [InlineData("opacity", 0, 1, "bezier(0.3,0,0.3,1.8)", "opacity: a curva")]
     public void AKeyOutsideTheRulesIsRefused(string name, double from, double to, string curve, string message) =>
         Assert.Contains(message, Assert.Throws<AssemblyOperationException>(() => Apply(Title(new() { [name] = [new(0, from, curve), new(20, to)] }))).Message);

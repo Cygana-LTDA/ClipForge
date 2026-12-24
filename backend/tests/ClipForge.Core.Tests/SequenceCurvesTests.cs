@@ -39,9 +39,23 @@ public sealed class SequenceCurvesTests
         SequenceFinishing.Validate(new VideoFinish(Framing: new([new(0, 0, .5, "bezier(0.16,1,0.3,1)"), new(30, 1, .5)])), Length);
     }
 
+    [Fact]
+    public void AHitOfABounceAndTheExtremeOfAnElasticAreFramesOfTheSegment()
+    {
+        FinishKey[] stamp = [new(30, -300, "bounce(2,0.25)"), new(43, 0, "elastic(1,0.1)"), new(60, 100)];
+        Assert.Equal([0, 0, 0], Values(stamp, 35, 40, 43));
+        Assert.Equal(-300 * .24, SequenceFinishing.Sample(stamp, 38, 0), 9);
+        Assert.Equal(110, Enumerable.Range(43, 18).Max(frame => SequenceFinishing.Sample(stamp, frame, 0)), 9);
+        // It never passes the end, so it fits where the end is the limit.
+        SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "bounce(3,0.5)"), new(30, 1)]), Length);
+        Refused("leva o valor a 1.1", () => SequenceFinishing.Validate(Moving("opacity", [new(0, 0, "elastic(1,0.1)"), new(30, 1)]), Length));
+
+        static double[] Values(FinishKey[] keys, params int[] frames) => frames.Select(frame => Math.Round(SequenceFinishing.Sample(keys, frame, 0), 9)).ToArray();
+    }
+
     [Theory]
-    [InlineData("elastic(2,0.1)", "ainda não existe")]
-    [InlineData("bounce(2,0.2)", "ainda não existe")]
+    [InlineData("elastic(9,0.1)", "quantas vezes passa do ponto")]
+    [InlineData("bounce(2,0.9)", "vai de 0 a 0.5")]
     [InlineData("wiggle(2)", "Curva desconhecida")]
     [InlineData("cubic-bezier(0.16,1,0.3,1)", "Escreva bezier(x1,y1,x2,y2)")]
     [InlineData("bezier(0,16,1,0,3,1)", "a casa decimal é com ponto")]

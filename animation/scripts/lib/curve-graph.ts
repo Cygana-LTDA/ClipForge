@@ -90,6 +90,11 @@ export function describeStretch(from: TrackPoint, to: TrackPoint, fps: number, l
     return `${way}: ${steps.join(' e ')}.`;
   }
   const turns = trackTurns({ kind: 'points', points: [from, to] });
+  if (curve.kind === 'elastic') return `${way}: chega depressa${turns.length > 0 ? `, passa do ponto e volta (${turns.map((turn) => shown(turn.value, look)).join(', ')})` : ''} e assenta.`;
+  if (curve.kind === 'bounce') {
+    const hops = turns.filter((_, i) => i % 2 === 1);
+    return `${way}: cai cada vez mais depressa e bate no fim aos ${at(curve.stretches![0])}${hops.length > 0 ? `; pula ${hops.length === 1 ? 'uma vez' : `${hops.length} vezes, cada uma menor`} (até ${hops.map((turn) => shown(turn.value, look)).join(' e ')})` : ''}.`;
+  }
   return `${way}, com uma curva própria${turns.length > 0 ? `: passa até ${turns.map((turn) => shown(turn.value, look)).join(' e ')} e volta` : ''}.`;
 }
 

@@ -54,7 +54,7 @@ public static class SequenceFraming
     /// The render graph and the browser (frontend/src/sequenceFraming.ts) repeat this arithmetic; the fixture
     /// source-framing.json keeps the three together. Each point is held inside the picture before interpolating:
     /// the window never leaves the source and does not stand still at an edge while an outside centre travels back.
-    /// A curve that passes its ends (<c>bezier</c> with y outside 0 to 1) is held inside the picture as well, at every frame.
+    /// A curve that passes its ends (<c>elastic</c>, or <c>bezier</c> with y outside 0 to 1) is held inside the picture as well, at every frame.
     /// </remarks>
     public static FramingWindow Window(SourceFraming framing, double position, int sourceWidth, int sourceHeight)
     {

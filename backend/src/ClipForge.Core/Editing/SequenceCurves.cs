@@ -4,14 +4,14 @@ namespace ClipForge.Core.Editing;
 
 /// <summary>
 /// Which curves the sequence takes (docs/index.html#ritmo-edicao). The five of <see cref="SequenceFinishing.Curves"/> keep the
-/// arithmetic and the filter text they always had. The shaped ones, <c>bezier(...)</c> and <c>speed(...)</c>, are
-/// <see cref="MotionCurve"/>: only C# computes them, and FFmpeg receives the value of every frame.
+/// arithmetic and the filter text they always had. The shaped ones, <c>bezier(...)</c>, <c>speed(...)</c>, <c>elastic(...)</c>
+/// and <c>bounce(...)</c>, are <see cref="MotionCurve"/>: only C# computes them, and FFmpeg receives the value of every frame.
 /// </summary>
 public static class SequenceCurves
 {
     /// <summary>Two minutes. The filter that moves the picture gets slower and larger with every frame it has to be told about.</summary>
     public const int MaxMovingFrames = 3600;
-    public static IReadOnlyList<string> Shapes { get; } = Array.AsReadOnly(new[] { "bezier(x1,y1,x2,y2)", "speed(a,b)" });
+    public static IReadOnlyList<string> Shapes { get; } = Array.AsReadOnly(new[] { "bezier(x1,y1,x2,y2)", "speed(a,b)", "elastic(n,força)", "bounce(n,altura)" });
 
     /// <summary>Null for the five simple curves.</summary>
     /// <exception cref="ArgumentException">The text is not a curve; the message says what to write.</exception>
@@ -21,6 +21,9 @@ public static class SequenceCurves
         if (SequenceFinishing.Curves.Contains(curve)) return null;
         return MotionCurve.Parse(curve, out var error) ?? throw new ArgumentException(error!.Message);
     }
+
+    /// <summary>The curve between two points: the hits of <c>elastic</c> and <c>bounce</c> fall on its whole frames.</summary>
+    public static MotionCurve? Shaped(string? curve, long frames) => Shaped(curve)?.Fit((int)Math.Min(frames, int.MaxValue));
 
     /// <summary>A place that only takes the five simple curves.</summary>
     internal static void RequireSimple(string? curve, string name, string reason)
@@ -38,7 +41,7 @@ public static class SequenceCurves
     {
         foreach (var (from, to) in Pairs(keys))
         {
-            if (from.Value == to.Value || Shaped(from.Curve) is not { } curve) continue;
+            if (from.Value == to.Value || Shaped(from.Curve, to.Frame - from.Frame) is not { } curve) continue;
             foreach (var turn in curve.Turns)
             {
                 var value = from.Value + (to.Value - from.Value) * turn.Value;
@@ -58,7 +61,7 @@ public static class SequenceCurves
         var moving = MovingFrames(start, length, keys);
         if (moving > MaxMovingFrames)
             throw new ArgumentException(FormattableString.Invariant(
-                $"{name}: com curva bezier ou speed, o movimento soma até {MaxMovingFrames / 1800} minutos por trecho, e aqui soma {moving / 30d:0} s. Divida o trecho e anime cada parte, ou use linear, ease-in, ease-out ou ease-in-out."));
+                $"{name}: com curva de números ({string.Join(", ", Shapes.Select(shape => shape[..shape.IndexOf('(')]))}), o movimento soma até {MaxMovingFrames / 1800} minutos por trecho, e aqui soma {moving / 30d:0} s. Divida o trecho e anime cada parte, ou use linear, ease-in, ease-out ou ease-in-out."));
     }
 
     /// <summary>Frames where at least one of the values changes, inside <c>[start, start + length)</c>.</summary>

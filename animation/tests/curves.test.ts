@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseCurve, type MotionCurve } from '../src/time/curve.ts';
+import { fitCurve, parseCurve, type MotionCurve } from '../src/time/curve.ts';
 import { Easing } from '../src/time/easing.ts';
 import { resolveTrack, roundHalfUp, trackAt, trackExtent, trackRangeIssues, trackTurns, trackWarnings, type Track, type TrackTiming } from '../src/time/track.ts';
 import { fixturesRoot } from './helpers/fixtures.ts';
@@ -46,6 +46,14 @@ describe('shared fixture', () => {
       same(read.min, min, `${curve} min`);
       same(read.max, max, `${curve} max`);
       assert.deepEqual(read.turns, turns, curve);
+    }
+  });
+
+  test('elastic and bounce fitted to a segment', () => {
+    for (const { curve, frames, stretches, values } of fixture.fits) {
+      const read = fitCurve(curveOf(curve), frames);
+      assert.deepEqual(read.stretches, stretches, `${curve} em ${frames}`);
+      values.forEach((value: number, k: number) => same(read.at(k / frames), value, `${curve} ${k}/${frames}`));
     }
   });
 
@@ -120,6 +128,14 @@ describe('numbers of the approved plan (plano-tecnico, sections 2 and 11)', () =
     assert.equal(pixels('linear', 40, 6), '0 7 13 20 27 33 40');
     assert.equal(pixels('bezier(.16,1,.3,1)', 40, 6), '0 27 36 39 40 40 40');
     assert.equal(pixels('speed(0.1,0.3)', 40, 6), '0 8 19 29 36 39 40');
+    assert.equal(pixels('elastic(2,0.1)', 40, 6), '0 31 42 44 38 39 40');
+  });
+
+  test('a stamp that falls 40 px, and an arrow that passes the point by 8%', () => {
+    assert.equal(pixels('bounce(3,0.25)', 40, 6), '0 10 40 30 40 40 40');
+    assert.equal(pixels('bounce(2,0.25)', 40, 9), '0 3 10 23 40 31 31 40 38 40');
+    assert.equal(pixels('bounce(2,0.25)', 40, 12), '0 2 6 14 26 40 34 30 30 34 40 38 40');
+    assert.equal(pixels('elastic(1,0.08)', 300, 18), '0 81 147 199 241 271 294 308 317 322 324 324 323 319 315 309 305 301 300');
   });
 });
 
@@ -147,12 +163,23 @@ describe('curves', () => {
     }
   });
 
-  test('the message of a reserved, CSS or comma-decimal text says what to do', () => {
+  test('every hit of a bounce and every extreme of an elastic is a drawn frame, whatever the length', () => {
+    for (let frames = 8; frames <= 90; frames++) {
+      const bounce = fitCurve(curveOf('bounce(2,0.25)'), frames);
+      for (const end of bounce.stretches!) same(bounce.at(Math.round(end * frames) / frames), 1, `batida em ${end * frames} de ${frames}`);
+      const elastic = fitCurve(curveOf('elastic(2,0.1)'), frames);
+      const drawn = Array.from({ length: frames + 1 }, (_, k) => elastic.at(k / frames));
+      same(Math.max(...drawn), 1.1, `pico em ${frames}`);
+      assert.equal(drawn.at(-1), 1);
+    }
+  });
+
+  test('the message of a CSS or comma-decimal text says what to do', () => {
     const message = (text: string) => {
       const parsed = parseCurve(text);
       return parsed.ok ? '' : parsed.error.message;
     };
-    assert.match(message('elastic(2,0.1)'), /reservado/);
+    assert.match(message('elastic(7,0.1)'), /quantas vezes passa do ponto/);
     assert.match(message('cubic-bezier(0.16, 1, 0.3, 1)'), /bezier\(0\.16,1,0\.3,1\)/);
     assert.match(message('bezier(0,16,1,0,3,1)'), /casa decimal é com ponto/);
   });

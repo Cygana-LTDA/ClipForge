@@ -15,7 +15,7 @@ export default function SequenceCurveField({ label, value, simple, shapes = [], 
     </select></label>
     {curveNumbers[kind] && <div className="curve-numbers">
       {curveNumbers[kind].map((number, index) => <label key={number.label}>{number.label}
-        <input type="number" required step={.0001} value={numbers[index] ?? ''}
+        <input type="number" required step={number.step ?? .0001} value={numbers[index] ?? ''}
           min={kind === 'speed' && index === 1 ? Number(numbers[0]) || 0 : number.min} max={number.max}
           onChange={event => onChange(changeCurve(value, index, event.target.value))} /></label>)}
     </div>}

@@ -45,6 +45,15 @@ public sealed class MotionCurveTests
                 Same(turns[i].GetProperty("value").GetDouble(), curve.Turns[i].Value, curve.Text + " value");
             }
         }
+
+        foreach (var item in Cases("fits"))
+        {
+            var frames = item.GetProperty("frames").GetInt32();
+            var curve = Curve(Text(item, "curve")).Fit(frames);
+            Assert.Equal(Numbers(item, "stretches"), curve.Stretches);
+            var values = Numbers(item, "values");
+            for (var k = 0; k <= frames; k++) Same(values[k], curve.At((double)k / frames), $"{curve.Text} {k}/{frames}, ajustada");
+        }
     });
 
     [Theory]

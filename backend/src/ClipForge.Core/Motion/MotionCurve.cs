@@ -11,7 +11,7 @@ public readonly record struct MotionCurveTurn(double U, double Value);
 public sealed record MotionCurveError(string Code, string Message);
 
 /// <summary>
-/// Motion curve written as text: <c>bezier(.16,1,.3,1)</c>, <c>speed(0.1,0.3)</c>, <c>ease-out</c>. Twin of
+/// Motion curve written as text: <c>bezier(.16,1,.3,1)</c>, <c>speed(0.1,0.3)</c>, <c>elastic(1,0.08)</c>, <c>bounce(2,0.25)</c>, <c>ease-out</c>. Twin of
 /// animation/src/time/curve.ts: both give the same numbers to the last bit, compared by equality with
 /// animation/fixtures/curves/curves.json. So only + - * / and Math.Sqrt, in the ORDER written here, with fixed
 /// iteration counts: no Math.Pow, no Math.Round, no FusedMultiplyAdd. An equivalent formula in another order changes the
@@ -24,27 +24,43 @@ public sealed partial class MotionCurve
     public const string Hold = "hold";
     public const string Bezier = "bezier";
     public const string Speed = "speed";
+    public const string Elastic = "elastic";
+    public const string Bounce = "bounce";
 
     public static readonly IReadOnlyList<string> Simple = [Linear, Hold, "ease-in", "ease-out", "ease-in-out"];
 
-    /// <summary>Names kept for <c>elastic(n,strength)</c> and <c>bounce(n,height)</c>: refused until their arithmetic exists.</summary>
-    public static readonly IReadOnlyList<string> Reserved = ["elastic", "bounce"];
+    /// <summary>Curves with numbers, and how each is written.</summary>
+    private static readonly Dictionary<string, (string Written, int Numbers)> Shapes = new(StringComparer.Ordinal)
+    {
+        [Bezier] = ("bezier(x1,y1,x2,y2)", 4),
+        [Speed] = ("speed(a,b)", 2),
+        [Elastic] = ("elastic(n,força)", 2),
+        [Bounce] = ("bounce(n,altura)", 2),
+    };
+
+    /// <summary>Each swing of <c>elastic</c> has this much of the one before.</summary>
+    private const double ElasticDecay = 0.4;
+
+    /// <summary>The first stretch of <c>elastic</c>, which covers the whole way, in lengths of the others.</summary>
+    private const double ElasticFirst = 1.5;
 
     private const int Bisections = 30;
 
     /// <summary>A root this close to an end is the end itself, moved by rounding.</summary>
     private const double EndNoise = 1e-9;
 
-    private const string Examples = "linear, hold, ease-in, ease-out, ease-in-out, bezier(0.16,1,0.3,1) ou speed(0.2,0.4)";
+    private const string Examples = "linear, hold, ease-in, ease-out, ease-in-out, bezier(0.16,1,0.3,1), speed(0.2,0.4), elastic(1,0.08) ou bounce(2,0.25)";
     private static readonly char[] Spaces = [' ', '\t', '\r', '\n'];
 
     private readonly Func<double, double> inside;
+    private readonly Func<int, MotionCurve>? fit;
 
-    private MotionCurve(string text, string kind, Func<double, double> inside, IReadOnlyList<MotionCurveTurn>? turns = null)
+    private MotionCurve(string text, string kind, Func<double, double> inside, IReadOnlyList<MotionCurveTurn>? turns = null, Func<int, MotionCurve>? fit = null)
     {
         Text = text;
         Kind = kind;
         this.inside = inside;
+        this.fit = fit;
         Turns = turns ?? [];
         Max = 1;
         foreach (var turn in Turns)
@@ -57,7 +73,7 @@ public sealed partial class MotionCurve
     /// <summary>As written. Never normalized: the document keeps its bytes.</summary>
     public string Text { get; }
 
-    /// <summary>One of <see cref="Simple"/>, <see cref="Bezier"/> or <see cref="Speed"/>.</summary>
+    /// <summary>One of <see cref="Simple"/>, <see cref="Bezier"/>, <see cref="Speed"/>, <see cref="Elastic"/> or <see cref="Bounce"/>.</summary>
     public string Kind { get; }
 
     /// <summary>Extremes of the progress in continuous time, so the answer does not depend on which frames exist.</summary>
@@ -70,6 +86,15 @@ public sealed partial class MotionCurve
 
     /// <summary><c>speed</c> only: shares of the time spent speeding up and braking.</summary>
     public (double Up, double Down)? Ramps { get; private init; }
+
+    /// <summary><c>elastic</c> and <c>bounce</c> only: where each of their stretches ends, as shares of the time. The last one is 1.</summary>
+    public IReadOnlyList<double> Stretches { get; private init; } = [];
+
+    /// <summary>
+    /// The curve for a segment of this many frames. Only <c>elastic</c> and <c>bounce</c> change: their hits and extremes
+    /// fall on whole frames. Whoever draws a segment must ask for it; without it the curve is the ideal one.
+    /// </summary>
+    public MotionCurve Fit(int frames) => fit is null ? this : fit(frames);
 
     /// <summary>Progress at <paramref name="u"/>, the share of the segment's time: exactly 0 up to 0 and exactly 1 from 1 on.</summary>
     public double At(double u) => u <= 0 ? 0 : u >= 1 ? 1 : inside(u);
@@ -86,19 +111,13 @@ public sealed partial class MotionCurve
 
         var open = text.IndexOf('(');
         var name = open < 0 ? text : text[..open];
-        if (Reserved.Contains(name, StringComparer.Ordinal))
-        {
-            error = new("curve.reserved", $"A curva «{name}» ainda não existe: o nome está reservado para uma entrega futura. Por enquanto, use {Examples}.");
-            return null;
-        }
-
         if (name == "cubic-bezier")
         {
             error = new("curve.unknown", "A forma do CSS não é aceita. Escreva bezier(x1,y1,x2,y2), sem espaços e com até 4 casas: bezier(0.16,1,0.3,1).");
             return null;
         }
 
-        if (name is not (Bezier or Speed))
+        if (!Shapes.TryGetValue(name, out var written))
         {
             error = name.IndexOfAny(Spaces) >= 0
                 ? new("curve.space", $"A curva {Quoted(text)} tem espaço. Escreva sem espaços: {Examples}.")
@@ -108,7 +127,7 @@ public sealed partial class MotionCurve
             return null;
         }
 
-        var shape = name == Bezier ? "bezier(x1,y1,x2,y2)" : "speed(a,b)";
+        var (shape, count) = written;
         if (open < 0)
         {
             error = new("curve.arguments", $"Faltam os números de «{name}». Escreva {shape}.");
@@ -130,7 +149,6 @@ public sealed partial class MotionCurve
         }
 
         var parts = body.Split(',');
-        var count = name == Bezier ? 4 : 2;
         if (parts.Length != count)
         {
             error = new("curve.arguments", Invariant($"«{name}» leva {count} números e recebeu {(body.Length == 0 ? 0 : parts.Length)}: {shape}. A vírgula separa os números; a casa decimal é com ponto."));
@@ -145,7 +163,30 @@ public sealed partial class MotionCurve
 
         // The machine may run in pt-BR, where "0.16" would be 16.
         var numbers = parts.Select(part => double.Parse(part, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture)).ToArray();
-        return name == Speed ? ReadSpeed(text, numbers[0], numbers[1], out error) : ReadBezier(text, numbers, out error);
+        return name switch
+        {
+            Speed => ReadSpeed(text, numbers[0], numbers[1], out error),
+            Bezier => ReadBezier(text, numbers, out error),
+            _ => ReadHops(text, name, numbers[0], numbers[1], out error),
+        };
+    }
+
+    private static MotionCurve? ReadHops(string text, string name, double count, double strength, out MotionCurveError? error)
+    {
+        error = null;
+        if (!(Math.Floor(count) == count && count is >= 1 and <= 4))
+        {
+            error = new("curve.range", $"Em {Quoted(text)}, o primeiro número é quantas vezes {(name == Elastic ? "passa do ponto e volta" : "pula depois de bater")}: 1, 2, 3 ou 4.");
+            return null;
+        }
+
+        if (!(strength is >= 0 and <= 0.5))
+        {
+            error = new("curve.range", $"Em {Quoted(text)}, {(name == Elastic ? "a força (quanto passa do ponto)" : "a altura do primeiro pulo")} vai de 0 a 0.5 do caminho.");
+            return null;
+        }
+
+        return name == Elastic ? ElasticCurve(text, (int)count, strength, null) : BounceCurve(text, (int)count, strength, null);
     }
 
     private static MotionCurve? ReadSpeed(string text, double a, double b, out MotionCurveError? error)
@@ -225,6 +266,81 @@ public sealed partial class MotionCurve
         }
 
         return top * (u - a / 2);
+    }
+
+    /// <summary>
+    /// Where the stretches end, from their lengths added up. With the frames of the segment each end falls on a whole
+    /// frame: without it the frame nearest to a hit would show the drawing before it touches.
+    /// </summary>
+    private static double[] EndsOf(double[] sums, int? frames)
+    {
+        var total = sums[^1];
+        return sums.Select(sum => frames is { } length ? Math.Floor(length * sum / total + 0.5) / length : sum / total).ToArray();
+    }
+
+    /// <summary>The stretch of <paramref name="u"/> and the share of it already gone. One that got no frame is never chosen.</summary>
+    private static (int Index, double Share) StretchAt(double[] ends, double u)
+    {
+        var i = 0;
+        while (u >= ends[i]) i++;
+        var start = i == 0 ? 0 : ends[i - 1];
+        return (i, (u - start) / (ends[i] - start));
+    }
+
+    /// <summary>Passes the end by <paramref name="strength"/>, comes back past it by less, <paramref name="count"/> times in all. It stops at each extreme: no corner.</summary>
+    private static MotionCurve ElasticCurve(string text, int count, double strength, int? frames)
+    {
+        var extremes = new double[count + 2];
+        var sums = new double[count + 1];
+        sums[0] = ElasticFirst;
+        var swing = strength;
+        for (var k = 1; k <= count; k++)
+        {
+            extremes[k] = k % 2 == 1 ? 1 + swing : 1 - swing;
+            sums[k] = sums[k - 1] + 1;
+            swing = swing * ElasticDecay;
+        }
+
+        extremes[count + 1] = 1;
+        var ends = EndsOf(sums, frames);
+        MotionCurveTurn[] turns = strength == 0 ? [] : ends[..^1].Select((u, i) => new MotionCurveTurn(u, extremes[i + 1])).ToArray();
+        return new(text, Elastic, At, turns, length => ElasticCurve(text, count, strength, length)) { Stretches = ends };
+
+        double At(double u)
+        {
+            var (i, v) = StretchAt(ends, u);
+            var w = 1 - v;
+            var share = i == 0 ? 1 - w * w * w : v * v * (3 - 2 * v);
+            return extremes[i] + (extremes[i + 1] - extremes[i]) * share;
+        }
+    }
+
+    /// <summary>Falls on the end and leaves it <paramref name="count"/> times, each hop <paramref name="height"/> of the one before. The corner of a hit is wanted.</summary>
+    private static MotionCurve BounceCurve(string text, int count, double height, int? frames)
+    {
+        var rebound = Math.Sqrt(height);
+        var heights = new double[count + 1];
+        var sums = new double[count + 1];
+        heights[0] = 1;
+        sums[0] = 1;
+        var half = rebound;
+        for (var i = 1; i <= count; i++)
+        {
+            heights[i] = heights[i - 1] * height;
+            sums[i] = sums[i - 1] + 2 * half;
+            half = half * rebound;
+        }
+
+        var ends = EndsOf(sums, frames);
+        var turns = Enumerable.Range(1, count).Where(i => ends[i] > ends[i - 1])
+            .SelectMany(i => new MotionCurveTurn[] { new(ends[i - 1], 1), new((ends[i - 1] + ends[i]) / 2, 1 - heights[i]) }).ToArray();
+        return new(text, Bounce, At, turns, length => BounceCurve(text, count, height, length)) { Stretches = ends };
+
+        double At(double u)
+        {
+            var (i, v) = StretchAt(ends, u);
+            return i == 0 ? v * v : 1 - heights[i] * 4 * v * (1 - v);
+        }
     }
 
     /// <summary>Halving in s, not Newton: it needs no derivative, so a vertical tangent costs no precision.</summary>
