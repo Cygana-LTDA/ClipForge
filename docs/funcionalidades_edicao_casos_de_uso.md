@@ -1,7 +1,7 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
-funcionalidade, tire o item daqui. São 223 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 410 sem cobertura.
+funcionalidade, tire o item daqui. São 269 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 470 sem cobertura.
 
 O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
@@ -1690,3 +1690,423 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Comparar a preservação de estruturas visuais entre a saída e uma imagem de referência.
 - **PSNR:** avaliação da diferença entre o conteúdo original e o processado.  
   **Caso de uso:** Medir a diferença de sinal entre quadros originais e processados, como apoio à avaliação técnica.
+
+# **30. Criação de animação**
+
+O que os programas feitos só para animar oferecem e que falta aqui, ou existe em parte. Pesquisa de 24/12/2026, pelas páginas dos próprios programas;
+nenhum foi testado. «(não confirmado)» marca o que veio só de busca ou de terceiros.
+
+## Começar sem marcar quadro a quadro
+
+- **Comportamentos prontos de movimento (Behaviors):** a pessoa aplica «cair», «girar», «ser arremessado» ou «entrar pela borda» como uma peça, e o programa faz o movimento sem quadros-chave.  
+  **Cobertura parcial no ClipForge.** A animação tem entradas prontas da marca, pulso e deslocamento. Faltam os comportamentos de física, como cair e ser arremessado.  
+  **Onde existe:** Apple Motion, Cavalry.  
+  **Caso de uso:** Dez figurinhas de um vídeo curto entram na tela, cada uma do seu jeito, sem animar uma por uma.
+- **Entrar, destacar e sair (Build In / Action / Build Out):** cada elemento recebe três animações prontas: uma para chegar, uma para chamar atenção e uma para ir embora.  
+  **Cobertura parcial no ClipForge.** As peças da animação têm entrada, pulso e saída da marca. A pessoa não escolhe esses três efeitos por elemento numa lista.  
+  **Onde existe:** Keynote, PowerPoint, VideoScribe, Powtoon, Jitter, Figma Motion, Manim (destaques prontos, como circular e piscar).  
+  **Caso de uso:** Numa aula, o item entra deslizando, pulsa quando a voz o cita e some quando o assunto muda.
+- **Animar a página inteira com um clique (Magic Animate):** o programa escolhe um estilo e anima todos os elementos da página de uma vez (não confirmado).  
+  **Onde existe:** Canva (não confirmado).  
+  **Caso de uso:** Um carrossel parado de cinco páginas vira vídeo para os stories no mesmo dia.
+- **Ordem de animação em lista (Animation Pane / Build Order):** os efeitos ficam numa lista, marcados como «junto com o anterior» ou «depois do anterior», e basta arrastar para mudar a ordem.  
+  **Onde existe:** PowerPoint, Keynote, Jitter.  
+  **Caso de uso:** Cinco vantagens de um curso entram em sequência, e a terceira passa a ser a primeira só arrastando a linha.
+- **Gravar o movimento com a mão (Motion Sketch):** a pessoa arrasta o objeto pela tela, e o programa guarda o caminho e a velocidade da mão como animação.  
+  **Onde existe:** After Effects, Canva (não confirmado), Procreate Dreams; Animaker, Keynote e PowerPoint gravam só o caminho.  
+  **Caso de uso:** Um ponteiro passeia pela planilha como se fosse a mão do professor.
+
+## Animar entre duas telas
+
+- **Transição que reconhece o mesmo objeto (Morph / Magic Move / Smart Animate):** a pessoa duplica a tela e muda posição, tamanho ou cor, e cada objeto viaja do lugar antigo ao novo.  
+  **Onde existe:** PowerPoint, Keynote, Figma, Canva (não confirmado), GSAP Flip, Anime.js, Canvas Commons.  
+  **Caso de uso:** Os cartões das maiores empresas de 2016 trocam de lugar até formar a lista de 2026.
+- **Dizer quem vira quem:** quando o programa erra o par, a pessoa dá o mesmo nome aos dois objetos, e um se transforma no outro.  
+  **Onde existe:** PowerPoint, Figma.  
+  **Caso de uso:** O ponto de uma cidade no mapa cresce e vira o cartão com os dados dela.
+- **Palavras e letras que se rearrumam (By Word / By Character):** as palavras iguais das duas frases viajam para o novo lugar, e só as diferentes entram ou saem.  
+  **Cobertura parcial no ClipForge.** A animação troca uma palavra dentro de uma frase fixa. As palavras iguais ainda não viajam para um novo lugar.  
+  **Onde existe:** Keynote, PowerPoint.  
+  **Caso de uso:** No gancho de um vídeo curto, «você não precisa de sorte» vira «você precisa de método» sem trocar a tela.
+
+## Regras e controles
+
+- **Modificadores empilháveis (Path Operations / Modifiers):** operações como tremer, dobrar e arredondar ficam numa pilha sobre o desenho e podem ser desligadas sem estragá-lo.  
+  **Onde existe:** After Effects, Cavalry, Autograph.  
+  **Caso de uso:** O contorno de um país treme só durante a frase sobre a invasão e depois volta ao normal.
+- **Ligar um valor a outro (Pick Whip / Link):** a pessoa arrasta de uma propriedade para outra, e a segunda passa a seguir a primeira, sem fórmula.  
+  **Onde existe:** After Effects, Apple Motion, Fusion, Cavalry.  
+  **Caso de uso:** A sombra no chão encolhe sozinha quando o personagem pula.
+- **Painel com estados prontos (Rig / Expression Controls):** um botão ou menu muda vários ajustes de uma vez, entre situações definidas antes.  
+  **Cobertura parcial no ClipForge.** No pixel art, um ajuste só muda a sala inteira, da luz à hora do dia. É feito por código, sem botão na tela.  
+  **Onde existe:** Apple Motion, After Effects, Cavalry.  
+  **Caso de uso:** A opção «noite» troca o céu, acende as janelas e escurece a rua do cenário.
+- **Zona de influência (Falloff):** uma área invisível diz onde o efeito age e com que força; quando ela anda, o efeito passa pelos elementos.  
+  **Onde existe:** Cavalry.  
+  **Caso de uso:** Uma onda sai da capital e acende as cidades do mapa conforme a notícia se espalha.
+- **Letras com variação própria (Wiggly Selector):** cada letra recebe um valor diferente de posição, giro ou transparência, sorteado ou por regra.  
+  **Cobertura parcial no ClipForge.** A animação tem letras soltas que se montam na frase e letras embaralhadas. Não há ajuste livre por letra.  
+  **Onde existe:** After Effects, Autograph, Fusion.  
+  **Caso de uso:** Num vídeo de mistério, a palavra «desaparecido» fica instável, letra por letra.
+- **Fonte que engorda e estica (Variable Font):** o peso, a largura ou a inclinação da letra muda aos poucos, sem trocar de fonte.  
+  **Onde existe:** After Effects, Cavalry.  
+  **Caso de uso:** No anúncio, a palavra «dobro» engorda no momento em que é dita.
+
+## Estados e interação
+
+- **Máquina de estados (State Machine):** o desenho tem situações com nome, como parado, andando e assustado, e regras que dizem quando passar de uma para outra.  
+  **Cobertura parcial no ClipForge.** No pixel art, um comando troca a ação ou a expressão, com passagem suave. Faltam regras que façam a troca sozinhas.  
+  **Onde existe:** Rive, LottieFiles Creator, GB Studio (troca por comando).  
+  **Caso de uso:** Na história, o personagem ouve a notícia e passa de «parado» para «assustado» com um só comando.
+- **Movimentos somados em camadas (State Machine Layers / Blend States):** dois movimentos rodam juntos no mesmo personagem, ou se misturam conforme um valor.  
+  **Cobertura parcial no ClipForge.** No pixel art, piscar, respirar e falar somam-se a qualquer ação. Não dá para misturar duas ações inteiras.  
+  **Onde existe:** Rive.  
+  **Caso de uso:** O personagem continua piscando e respirando enquanto caminha até a porta.
+- **Resposta a clique e toque (Listeners / Triggers):** clique, toque ou mouse em cima dispara a animação; só vale fora do vídeo, em site ou aplicativo.  
+  **Onde existe:** Rive, LottieFiles, SVGator, Figma, PowerPoint.  
+  **Caso de uso:** A página do curso mostra o mesmo mapa do vídeo, e cada região abre seus números ao toque.
+
+## Tempo guiado pela fala e pelo som
+
+- **Marcos de tempo que comandam a animação (Time Events / On Bookmark):** a animação espera um marco com nome; a pessoa arrasta o marco, e os seguintes podem andar junto.  
+  **Cobertura parcial no ClipForge.** As cenas seguem as palavras da narração, mesmo regravada. Não há marcos com nome para arrastar.  
+  **Onde existe:** Motion Canvas, Canvas Commons; PowerPoint (marca dentro do áudio ou do vídeo).  
+  **Caso de uso:** A narração foi regravada mais devagar, e basta arrastar os marcos para o gráfico voltar ao tempo certo.
+- **Aviso preso a um quadro (Events):** um quadro da animação carrega um som ou uma informação, que vai junto quando a velocidade muda.  
+  **Cobertura parcial no ClipForge.** No pixel art, cada som fica preso a um plano ou a uma fala. Ele não acompanha um quadro da ação, como o pé no chão.  
+  **Onde existe:** Spine (menos na edição Essential), Live2D, Pixelorama (só a informação).  
+  **Caso de uso:** O som do passo toca quando o pé encosta no chão, na caminhada lenta e na corrida.
+
+## Modelos, dados e versões
+
+- **Entrada e saída protegidas (Responsive Design – Time):** quando o modelo estica, só o meio cresce; a entrada e a saída mantêm a velocidade.  
+  **Cobertura parcial no ClipForge.** Na animação, a entrada e a saída da marca têm tempo fixo. Uma peça pronta esticada na Edição não tem essa proteção.  
+  **Onde existe:** After Effects, Apple Motion, Fusion (não confirmado).  
+  **Caso de uso:** A mesma chamada serve para uma fala de 2 segundos e outra de 9 sem a entrada ficar lenta.
+- **Lugar reservado para a mídia (Drop Zone):** o modelo marca onde entra a foto ou o vídeo, já com recorte e efeitos aplicados.  
+  **Cobertura parcial no ClipForge.** Alguns modelos da animação têm lugar para imagem, já com movimento. A Edição não tem.  
+  **Onde existe:** Apple Motion, After Effects.  
+  **Caso de uso:** Na abertura da série, só se troca a foto do caso da semana.
+- **Desenho que se reorganiza por formato (Responsive Layout):** os elementos se posicionam em relação à tela, então deitado, quadrado e em pé saem do mesmo projeto sem cortar.  
+  **Cobertura parcial no ClipForge.** A animação e o pixel art têm arranjos para tela em pé e deitada. Falta o quadrado e o ajuste automático de qualquer peça.  
+  **Onde existe:** Autograph, Rive.  
+  **Caso de uso:** A animação de mapa do vídeo longo sai também em pé, com o texto embaixo em vez de ao lado.
+- **Um vídeo por linha da planilha (Bulk Generation):** cada linha da tabela vira um vídeo, e alguns programas refazem só a linha que mudou.  
+  **Onde existe:** Creatomate, Remotion, Shotstack, Plainly, Jitter, Cavalry, After Effects, Fusion (por código), Autograph (versão paga).  
+  **Caso de uso:** Uma rede de lojas recebe 30 anúncios, cada um com sua cidade e seu preço.
+- **Duração calculada pelos dados:** o tamanho do vídeo sai da quantidade de informação, e não de um tempo fixo.  
+  **Cobertura parcial no ClipForge.** O modelo confere se o tempo combina com a quantidade de itens. Quem monta a cena ainda precisa informar a duração.  
+  **Onde existe:** Remotion.  
+  **Caso de uso:** Com o mesmo modelo, o ranking de 5 itens dura 20 segundos e o de 15 dura 50.
+- **Temas trocáveis (Themes):** a mesma animação guarda versões de cor e estilo, trocadas sem refazer nada.  
+  **Cobertura parcial no ClipForge.** Na animação, a marca escolhida define cor, fonte e movimento. A Edição não troca de tema.  
+  **Onde existe:** LottieFiles, dotLottie, GEOlayers.app, Mult.dev (estilos de mapa).  
+  **Caso de uso:** A mesma abertura e os mesmos mapas saem nas cores de cada canal.
+- **Kit de marca (Brand Kit):** cores, fontes e logotipo ficam guardados e à mão em todo projeto.  
+  **Cobertura parcial no ClipForge.** A animação e o pixel art guardam a aparência de cada marca. A Edição não usa esse kit, e ele não é editado pela tela.  
+  **Onde existe:** Jitter, Vyond, Animaker, Powtoon, Canva (não confirmado).  
+  **Caso de uso:** Três pessoas fazem anúncios do mesmo cliente, e todos saem com a mesma cara.
+
+## Personagem: montar
+
+- **Montador de personagem por peças (Character Creator):** a pessoa escolhe corpo, cabelo, rosto, roupa e cores e recebe o personagem pronto para usar.  
+  **Cobertura parcial no ClipForge.** No pixel art, um personagem novo é montado com peças de cabelo, rosto e roupa. É feito por código, sem tela de escolha.  
+  **Onde existe:** Vyond, Animaker, Doodly, Powtoon, RPG Maker MZ, Universal LPC, Character Animator, Cartoon Animator.  
+  **Caso de uso:** Criar numa tarde 20 figurantes diferentes para a feira de uma história medieval.
+- **Personagem chamado por características (Layered Image):** roupa, cabelo e expressão são camadas com nome, e o programa junta as pedidas sem misturar duas do mesmo tipo.  
+  **Cobertura parcial no ClipForge.** No pixel art, roupa, expressão e objeto na mão são escolhidos pelo nome em alguns personagens. Nem toda combinação existe.  
+  **Onde existe:** Ren'Py.  
+  **Caso de uso:** Quatro roupas, quatro cabelos e seis expressões rendem 96 combinações sem desenhar 96 imagens.
+- **Roupas trocáveis sobre a mesma animação (Skins):** o visual muda, e a caminhada e os gestos continuam os mesmos.  
+  **Cobertura parcial no ClipForge.** No pixel art, as ações servem a qualquer roupa. Cada roupa nova é preparada por código, e nem todo personagem tem mais de uma.  
+  **Onde existe:** Spine, GB Studio.  
+  **Caso de uso:** O herói aparece de pijama, de uniforme e de armadura sem refazer o andar.
+- **Personagem a partir de uma foto (Photo to Character):** a pessoa envia uma foto e recebe um boneco parecido, que pode trocar de roupa.  
+  **Onde existe:** Vyond.  
+  **Caso de uso:** O professor ganha uma versão desenhada que abre todas as aulas.
+- **Troca de desenho (Drawing Substitution / Switch Layer):** mão, boca e olho têm várias versões, e escolhe-se qual aparece em cada momento.  
+  **Cobertura parcial no ClipForge.** No pixel art, boca, olhos, mãos e objetos trocam conforme a cena. Não dá para fazer isso com um desenho trazido de fora.  
+  **Onde existe:** Moho, Cartoon Animator, Harmony (não confirmado), Character Animator (não confirmado).  
+  **Caso de uso:** A mão passa de fechada a apontando quando a narração diz «este número».
+- **Virada de cabeça com poucos desenhos (Head Turn):** o programa cria os ângulos do meio entre posições preparadas do rosto.  
+  **Cobertura parcial no ClipForge.** No pixel art, a cabeça tem vistas de frente, lado e costas. Os ângulos do meio não são criados sozinhos.  
+  **Onde existe:** Cartoon Animator, Live2D (só rosto desenhado de frente), Moho, Harmony (não confirmado).  
+  **Caso de uso:** O narrador desenhado olha para o gráfico ao lado e volta para o público.
+- **Um controle para uma pose inteira (Smart Bones / Joysticks):** a pose é preparada uma vez, e depois um só botão move todas as partes envolvidas.  
+  **Cobertura parcial no ClipForge.** No pixel art, o nome de uma expressão muda o rosto inteiro. A pessoa não cria os próprios controles pela tela.  
+  **Onde existe:** Moho, Live2D, Harmony, Rive.  
+  **Caso de uso:** O botão «bravo» franze a testa, fecha a boca e levanta os ombros em qualquer episódio.
+- **Gaiola e curva que entortam o desenho (Deformers):** uma grade ou linha em volta do desenho dobra tudo o que está dentro, de forma suave.  
+  **Onde existe:** Live2D, Moho, Adobe Animate, Harmony (não confirmado).  
+  **Caso de uso:** A bandeira do castelo ondula, e a cauda do dragão se mexe, com um desenho só de cada.
+- **Cabelo, roupa e acessório que balançam sozinhos (Spring Bones / Physics):** o que está pendurado no personagem reage ao movimento, com peso, vento e gravidade.  
+  **Cobertura parcial no ClipForge.** No pixel art, o cabelo se mexe com atraso e com vento. Não há simulação de peso para qualquer roupa ou acessório.  
+  **Onde existe:** Spine (menos na edição Essential), Live2D, Cartoon Animator, Moho, Harmony (não confirmado).  
+  **Caso de uso:** A capa e o cabelo do herói ainda se movem depois que ele para de correr.
+- **Traço vivo (Line Boil):** o contorno treme de leve, como se cada quadro tivesse sido desenhado à mão.  
+  **Onde existe:** Moho.  
+  **Caso de uso:** Um canal de lendas tem cara de caderno rabiscado, mesmo quando o personagem está parado.
+
+## Personagem: atuar
+
+- **Copiar e colar pose (Pose Copier):** a posição do corpo inteiro é guardada e aplicada em outro momento ou outra cena.  
+  **Onde existe:** TVPaint (troca de poses), Harmony (não confirmado).  
+  **Caso de uso:** O apresentador volta exatamente à posição neutra entre duas falas da aula.
+- **Correção de uma boca só (Viseme Track):** depois do automático, a pessoa troca à mão o desenho de boca de um instante.  
+  **Onde existe:** Moho, Cartoon Animator (não confirmado), Adobe Animate (não confirmado).  
+  **Caso de uso:** O automático errou um nome estrangeiro, e só aquelas três bocas são consertadas.
+- **Atuação pela câmera (Face and Body Tracking):** a pessoa atua diante da câmera, e o personagem copia cabeça, olhos, boca e, em alguns programas, o corpo.  
+  **Onde existe:** Character Animator, Cartoon Animator, Moho (rosto), VTube Studio (não confirmado).  
+  **Caso de uso:** O dono de um canal sem rosto grava a própria reação, e o público vê só o boneco.
+- **Atuar e gravar por partes (Live Recording):** a pessoa mexe no personagem enquanto o áudio toca, e tudo vira animação que ainda dá para corrigir.  
+  **Onde existe:** Moho, Live2D, Procreate Dreams (não confirmado).  
+  **Caso de uso:** Grava-se primeiro a cabeça ouvindo a narração e depois os braços, por cima.
+- **Gesto por tecla (Triggers):** uma tecla ou botão dispara uma expressão, um gesto ou uma atuação guardada.  
+  **Onde existe:** Character Animator, Cartoon Animator, Moho, VTube Studio (não confirmado).  
+  **Caso de uso:** Num vídeo de reação, a tecla 3 faz o boneco pôr a mão na testa.
+- **Personagem ao vivo (Live Streaming):** o boneco entra em transmissão ou reunião no lugar da câmera.  
+  **Onde existe:** Moho, Character Animator, Cartoon Animator, VTube Studio (não confirmado).  
+  **Caso de uso:** Um professor desenhado responde perguntas numa aula ao vivo.
+
+## Desenho quadro a quadro
+
+- **Papel cebola (Onion Skin):** os quadros vizinhos aparecem transparentes por baixo do que está sendo desenhado.  
+  **Onde existe:** Aseprite, Pixelorama, Pro Motion NG, OpenToonz, TVPaint, Krita, Clip Studio Paint, Procreate Dreams.  
+  **Caso de uso:** A moeda de uma história em pixel art gira sem pular de lugar.
+- **Mesa de luz com referência que se move (Shift and Trace / Out of Pegs):** o desenho de referência é mudado de lugar só para guiar o próximo, sem alterar a animação.  
+  **Onde existe:** OpenToonz, TVPaint.  
+  **Caso de uso:** No meio de um salto, o corpo é desenhado no ponto certo do arco.
+- **Planilha de quadros (X-sheet):** uma tabela mostra, quadro a quadro, qual desenho, som e anotação estão em cada camada.  
+  **Onde existe:** OpenToonz, TVPaint, Harmony (não confirmado).  
+  **Caso de uso:** Numa cena de diálogo, vê-se de relance em que quadro cada sílaba começa.
+- **Um desenho em vários quadros (Linked Cels):** o mesmo desenho aparece em muitos quadros, cada um com sua duração, e é corrigido uma vez só.  
+  **Onde existe:** Aseprite, OpenToonz, Pro Motion NG (só a duração), Harmony (não confirmado).  
+  **Caso de uso:** A janela torta do fundo é consertada num quadro e muda nos outros 39.
+- **Desenhos do meio automáticos (In-betweens):** o programa cria os quadros entre duas posições desenhadas.  
+  **Onde existe:** TVPaint (edição Professional), Clip Studio Paint, Blender Grease Pencil (não confirmado).  
+  **Caso de uso:** Uma porta desenhada aberta e fechada ganha o movimento sem ninguém desenhar os seis quadros do meio.
+
+## Pixel art
+
+- **Paleta ligada ao desenho (Indexed Color):** cada ponto usa uma cor da paleta, e trocar a cor na paleta repinta tudo.  
+  **Cobertura parcial no ClipForge.** No pixel art, trocar uma sequência de tons repinta o que a usa. É feito por código e só vale para desenhos do próprio estúdio.  
+  **Onde existe:** Aseprite, Pixelorama, Pro Motion NG, OpenToonz.  
+  **Caso de uso:** A mesma praça vira cena de noite, e o mesmo soldado vira o do exército inimigo.
+- **Cores que giram na paleta (Color Cycling):** as cores mudam com o tempo sem nenhum desenho novo.  
+  **Onde existe:** Pro Motion NG, OpenToonz, Aseprite (por script, não confirmado).  
+  **Caso de uso:** A cachoeira corre, e o letreiro do bar pisca, numa cena de um desenho só.
+- **Conferência de limites de máquina antiga (Color Constraints):** o programa confere se o desenho respeita as cores de um console ou computador da época.  
+  **Onde existe:** Pro Motion NG, GB Studio (quatro cores nas caixas e nos balões).  
+  **Caso de uso:** A lembrança de infância do personagem aparece com visual fiel de videogame portátil de 1989.
+- **Traço e giro que respeitam o pixel (Pixel-perfect / RotSprite):** a linha sai sem cantos dobrados, e girar o desenho não vira borrão.  
+  **Onde existe:** Aseprite, Pixelorama, Pro Motion NG (só o traço).  
+  **Caso de uso:** A espada gira no golpe e continua nítida em todos os quadros.
+- **Sombra pela sequência de tons (Shading Ink):** pintar por cima clareia ou escurece usando só os tons escolhidos da paleta.  
+  **Cobertura parcial no ClipForge.** No pixel art, a sombra usa só os tons da cor escolhida. Não há pincel para pintar.  
+  **Onde existe:** Aseprite, Pro Motion NG.  
+  **Caso de uso:** A luz da fogueira bate no rosto do viajante sem criar cor fora da paleta.
+- **Cenário por blocos com encaixe automático (Tilemap / Autotile):** o cenário é montado com peças repetidas, e o programa escolhe bordas e cantos.  
+  **Onde existe:** Aseprite (sem encaixe automático confirmado), Pixelorama, Pro Motion NG.  
+  **Caso de uso:** O chão de terra de uma vila inteira vira pedra trocando um bloco.
+- **Desenho sem emenda e simetria (Tiled Mode):** a pessoa desenha vendo a repetição em volta, ou com o traço espelhado.  
+  **Onde existe:** Aseprite, Pixelorama, Pro Motion NG.  
+  **Caso de uso:** Um céu estrelado passa sem fim atrás do personagem que caminha.
+- **Folha de quadros com descrição (Sprite Sheet + JSON):** todos os quadros saem numa imagem, com um arquivo que diz posição, duração e nome.  
+  **Onde existe:** Aseprite, Pixelorama, Pro Motion NG, Spine.  
+  **Caso de uso:** Um personagem desenhado fora entra no programa do vídeo já com os tempos certos.
+- **Ponto de apoio e moldura que estica (Slices / 9-slice):** o desenho guarda o ponto que fica parado e as bordas que não podem deformar.  
+  **Cobertura parcial no ClipForge.** No pixel art, os pés servem de apoio e o balão cresce com o texto. Não dá para marcar isso num desenho trazido de fora.  
+  **Onde existe:** Aseprite; GB Studio (só a moldura).  
+  **Caso de uso:** Os pés ficam no mesmo lugar em todas as poses, e o balão cresce com o texto.
+
+## História e cenário
+
+- **Caixa de diálogo com nome e rosto (Dialogue Box):** a fala aparece numa moldura com o nome ou o retrato de quem fala.  
+  **Cobertura parcial no ClipForge.** No pixel art, há balão de fala e legenda com o nome. Falta a caixa com o retrato de quem fala.  
+  **Onde existe:** GB Studio (retrato), RPG Maker MZ (nome; retrato não confirmado).  
+  **Caso de uso:** A conversa entre o rei e o mensageiro é entendida no celular sem som.
+- **Cena dirigida por comandos (Move Route / Camera Events):** a cena é uma lista: ande até a porta, vire, trema a tela, siga o personagem com a câmera.  
+  **Cobertura parcial no ClipForge.** No pixel art, a cena já é uma lista de ações, câmera e tremor. Os lugares são dados por medidas em código, e não por nomes como «porta».  
+  **Onde existe:** GB Studio, RPG Maker MZ.  
+  **Caso de uso:** O roteirista muda «vai até a janela» para «vai até a porta», e a cena se refaz.
+- **Acervo de cenas no mesmo estilo:** escritório, sala de aula e objetos já desenhados com o mesmo traço são arrastados para a tela.  
+  **Cobertura parcial no ClipForge.** O pixel art tem salas, ruas e objetos prontos para reusar. São chamados por código, sem arrastar na tela.  
+  **Onde existe:** Vyond, Animaker, Powtoon, Doodly, VideoScribe.  
+  **Caso de uso:** Um canal de finanças monta «banco», «casa» e «mercado» sem desenhar nada.
+
+## Lousa e quadro grande
+
+- **Mão que desenha (Hand Draw):** o elemento aparece traçado por uma mão com caneta, giz ou marcador.  
+  **Cobertura parcial no ClipForge.** A animação tem um lápis que acompanha o traço. Falta a mão e o traçado de uma imagem qualquer.  
+  **Onde existe:** VideoScribe, Doodly, Powtoon (não confirmado).  
+  **Caso de uso:** Numa aula de biologia, a célula se monta traço a traço enquanto a voz explica.
+- **Ordem do traçado da própria imagem:** a pessoa decide o que a mão desenha primeiro e por onde termina.  
+  **Cobertura parcial no ClipForge.** Na animação, linhas, ícones e setas se desenham em sequência. Falta escolher a ordem dentro de uma imagem trazida de fora.  
+  **Onde existe:** VideoScribe (ordem das camadas do desenho), Doodly.  
+  **Caso de uso:** O mapa começa pela fronteira, e as cidades só aparecem depois.
+- **Quadro gigante com a câmera passeando:** tudo fica num quadro só, e a câmera vai de um desenho a outro, com tempo de parada em cada um.  
+  **Cobertura parcial no ClipForge.** A animação tem uma linha do tempo em que a câmera para em cada marco, com até oito. Falta o quadro livre, com volta para a vista geral.  
+  **Onde existe:** VideoScribe, Manim.  
+  **Caso de uso:** A história de uma guerra é percorrida de fato em fato, e no fim a câmera abre o quadro inteiro.
+
+## Aula: código, fórmula e diagrama
+
+- **Código como objeto da cena:** um trecho de programação aparece colorido, numerado e dentro de uma janela, sem gravar a tela.  
+  **Cobertura parcial no ClipForge.** A animação tem uma janela de terminal com texto digitado. Faltam as cores do código e os números de linha.  
+  **Onde existe:** Manim, Canvas Commons, Snappify, Code Hike.  
+  **Caso de uso:** Uma aula de planilha mostra a fórmula em letras grandes, legível no celular.
+- **Destaque de uma parte do código:** só a linha ou a palavra citada fica acesa, e o destaque anda para a próxima.  
+  **Onde existe:** Canvas Commons, Code Hike (não confirmado).  
+  **Caso de uso:** A voz diz «esta função», e todo o resto escurece.
+- **Código que se transforma (Token Transitions / Magic Move):** entre duas versões, o que ficou desliza para o novo lugar, e só o novo aparece.  
+  **Onde existe:** Code Hike, Shiki Magic Move, Canvas Commons.  
+  **Caso de uso:** Um vídeo curto mostra dez linhas virando três, passo a passo.
+- **Fórmula que se transforma (TransformMatchingTex):** ao mudar a equação, os termos iguais viajam para a nova posição.  
+  **Cobertura parcial no ClipForge.** A animação mostra a fórmula termo a termo, com destaque. Os termos ainda não viajam para a nova posição.  
+  **Onde existe:** Manim, Canvas Commons.  
+  **Caso de uso:** O aluno vê o 5 mudar de lado enquanto o x fica sozinho.
+- **Um número que move o desenho todo (Value Tracker):** ao mudar um valor, o ponto, a curva e o rótulo do gráfico andam juntos.  
+  **Cobertura parcial no ClipForge.** Num cartão de número, a contagem e a linha embaixo andam juntas. Falta ligar um valor a gráficos e desenhos.  
+  **Onde existe:** Manim, Motion Canvas, Revideo.  
+  **Caso de uso:** O juro sobe de 1% a 10%, e a parcela cresce na tela ao mesmo tempo.
+- **Deformar o plano inteiro (Linear Transformation):** a grade e tudo sobre ela se esticam ou giram juntos, com a posição original marcada.  
+  **Onde existe:** Manim.  
+  **Caso de uso:** Um canal de matemática mostra o que uma matriz faz com um quadrado.
+- **Diagrama de ligações que se arruma sozinho (Graph):** pontos e linhas se organizam em árvore, círculo ou rede, e as linhas seguem os pontos.  
+  **Cobertura parcial no ClipForge.** A animação tem árvore e fluxograma que se desenham. Falta a rede com ligações livres.  
+  **Onde existe:** Manim.  
+  **Caso de uso:** O organograma de um golpe financeiro cresce conforme novos nomes entram na história.
+
+## Gráficos que contam história
+
+- **Corrida de barras (Bar Chart Race):** as barras crescem e trocam de posição ao longo dos anos, com a data em destaque.  
+  **Cobertura parcial no ClipForge.** A animação tem barras que crescem. Elas ainda não trocam de posição ao longo dos anos.  
+  **Onde existe:** Flourish, bar_chart_race, Cavalry, D3 (por código).  
+  **Caso de uso:** As maiores cidades do mundo de 1900 até hoje disputam o topo num vídeo longo.
+- **Comentário preso a uma data dos dados (Timed Captions):** uma frase aparece quando o gráfico chega a certo ano, ou o programa calcula quem lidera.  
+  **Cobertura parcial no ClipForge.** O mapa de territórios mostra uma legenda por ano. Os gráficos ainda não têm isso.  
+  **Onde existe:** Flourish, bar_chart_race.  
+  **Caso de uso:** A frase «em 2008 veio a crise» surge quando a corrida de barras chega a 2008.
+- **O mesmo dado em outro gráfico:** as barras viram pizza ou pontos, e cada pedaço segue para o novo lugar.  
+  **Onde existe:** Vizzu.  
+  **Caso de uso:** O gasto total de uma família se abre por categoria sem corte de cena.
+
+## Mapas e globo
+
+- **Rota que se desenha (Route Reveal):** a linha avança pelo mapa, com ícone do meio de transporte se a pessoa quiser.  
+  **Onde existe:** Mapbox, MapTiler, Mult.dev, GEOlayers, kepler.gl, Remotion com MapLibre.  
+  **Caso de uso:** O caminho de uma fuga é riscado enquanto a história é contada.
+- **Câmera que segue a rota (Follow Camera):** a câmera acompanha a ponta da linha e suaviza as curvas.  
+  **Onde existe:** Mapbox, MapTiler, Mult.dev, GEOlayers (não confirmado).  
+  **Caso de uso:** Uma viagem de moto de 3 mil quilômetros é vista sempre olhando para a frente.
+- **Voo do espaço até a rua (Zoom-To):** a câmera sai do planeta inteiro e desce até um lugar, ou passa por vários pontos.  
+  **Onde existe:** Google Earth Studio (só em conteúdo que não seja propaganda), Mapbox, Google Maps 3D, GEOlayers.app (plano Studio).  
+  **Caso de uso:** Um vídeo de caso real abre no globo e mergulha até a cidade onde tudo aconteceu.
+- **Câmera presa a um lugar (Orbit / Camera Target):** a câmera gira ou se desloca sem parar de olhar para o ponto escolhido.  
+  **Onde existe:** Google Earth Studio, Google Maps 3D, kepler.gl.  
+  **Caso de uso:** A imagem dá a volta no estádio enquanto a voz conta a final de 1950.
+- **Acender país ou região (GeoFeatures / Choropleth):** a pessoa escolhe a região numa base pronta e a pinta, também conforme um valor.  
+  **Cobertura parcial no ClipForge.** A animação acende países em sequência. Faltam estados e cidades, e a cor conforme um valor.  
+  **Onde existe:** Flourish, Datawrapper (parado), GEOlayers (não confirmado).  
+  **Caso de uso:** Os países de um bloco econômico acendem um a um, na ordem em que entraram.
+- **Trajeto importado de arquivo (GPX / KML):** o mapa se monta com o registro do GPS, ou com o lugar guardado nas fotos.  
+  **Onde existe:** Mult.dev, Google Earth Studio (KML), GEOlayers (não confirmado), MapTiler.  
+  **Caso de uso:** O registro de uma trilha no relógio vira um vídeo de 30 segundos.
+- **Milhares de pontos ao longo do tempo:** cada registro tem hora e lugar, e o mapa toca como um filme.  
+  **Onde existe:** Flourish, kepler.gl (não confirmado).  
+  **Caso de uso:** Os terremotos de 50 anos aparecem no mapa, um piscar por tremor.
+- **Arcos entre cidades (Arc Map):** linhas curvas ligam a origem ao destino e mostram o volume do que circula (não confirmado).  
+  **Onde existe:** Flourish (não confirmado).  
+  **Caso de uso:** As exportações de café saem do Brasil em arcos para cada comprador.
+- **Hora do dia no mapa:** o sol muda de posição, e o globo ganha céu, horizonte e estrelas.  
+  **Onde existe:** Google Earth Studio, Mapbox.  
+  **Caso de uso:** Amanhece sobre a cidade na primeira frase do vídeo.
+- **Crédito do mapa gravado na imagem (Attribution):** o programa põe na tela o crédito obrigatório de quem forneceu as imagens.  
+  **Cobertura parcial no ClipForge.** Os mapas da animação têm linha de fonte, obrigatória em alguns modelos. Falta o crédito automático de imagem de satélite.  
+  **Onde existe:** Google Earth Studio.  
+  **Caso de uso:** Um vídeo com imagem de satélite sai com o crédito certo durante toda a cena.
+
+## Imagem e vídeo gerados por IA
+
+- **Primeiro e último quadro (Start / End Frames):** a pessoa entrega as duas pontas, e a IA inventa o caminho; o meio pode deformar objetos.  
+  **Onde existe:** Google Flow, Kling, Seedance, Firefly (não confirmado), Midjourney (não confirmado).  
+  **Caso de uso:** Um anúncio de reforma vai da foto da cozinha velha à da nova numa passagem só.
+- **Vários desenhos na linha do tempo (Image Keyframes):** a pessoa coloca imagens aprovadas em momentos escolhidos, e a IA passa por todas; cada geração tem no máximo cerca de 20 a 30 segundos.  
+  **Onde existe:** Kling 4.0 (até 10), Luma Ray3.2 (até 16).  
+  **Caso de uso:** Seis ilustrações aprovadas de uma lenda viram uma cena contínua, na ordem certa.
+- **Pincel do que mexe e do que fica parado (Motion Brush):** a pessoa pinta a parte que se move, mostra a direção e protege o resto.  
+  **Onde existe:** Kling (até seis partes).  
+  **Caso de uso:** Numa foto antiga de rua, só o rio e as nuvens andam, e o letreiro não deforma.
+- **Personagem salvo e chamado pelo nome (Characters / Elements):** rosto e roupa, e às vezes voz, ficam guardados para outras cenas; ainda há falhas de semelhança.  
+  **Cobertura parcial no ClipForge.** No pixel art, o personagem fica guardado e é chamado pelo nome. Não há isso para vídeo gerado por IA.  
+  **Onde existe:** Google Flow, Kling, LTX Studio, Higgsfield.  
+  **Caso de uso:** A mesma investigadora aparece nos 30 vídeos de uma série.
+- **Várias referências num pedido (Reference-to-Video):** a pessoa junta imagens de personagem, produto, lugar e estilo para a IA respeitar.  
+  **Onde existe:** Vidu (até 7), Kling 4.0 (até 15), Seedance 2.5 (até 50), Google Flow.  
+  **Caso de uso:** O mesmo frasco, a mesma pessoa e a mesma cozinha aparecem nos três planos do anúncio.
+- **Copiar a atuação de um vídeo (Motion Transfer / Act-Two):** o personagem de uma imagem repete corpo e rosto de um vídeo-guia, em alguns com ajuste do exagero.  
+  **Onde existe:** Kling, Runway, Viggle, Wan-Animate, Pika, Vyond (gestos de até 10 segundos).  
+  **Caso de uso:** A pessoa se grava levando um susto no celular, e o personagem desenhado reage igual.
+- **Trocar a pessoa filmada por um personagem (Swap):** o cenário e a câmera ficam, e só quem aparece muda.  
+  **Onde existe:** Pika, Autodesk Flow Studio (não confirmado), Wan 2.2 Animate (não confirmado), Viggle (não confirmado).  
+  **Caso de uso:** Um tutorial gravado em casa passa a ser apresentado por um robô.
+- **Fala e som gerados junto com a cena (Native Audio):** diálogo, boca e ruídos saem de uma vez; no guia do Kling 3.0, a fala não inclui português.  
+  **Onde existe:** Kling, Seedance.  
+  **Caso de uso:** Duas pessoas discutem num café, com barulho de xícara ao fundo.
+- **Movimento de câmera no menu (Camera Controls):** aproximar, girar ou dar a volta é escolhido numa lista, em vez de descrito em texto.  
+  **Onde existe:** LTX Studio, Higgsfield, Kling (não confirmado), Firefly (não confirmado).  
+  **Caso de uso:** O anúncio de um tênis tem uma volta lenta em torno do produto.
+- **Copiar a câmera de outro vídeo (Camera Reference):** a IA reaproveita só o movimento da câmera do vídeo enviado.  
+  **Onde existe:** Firefly, Seedance, Kling 4.0.  
+  **Caso de uso:** Uma cena desenhada repete o voo de drone que funcionou em outro vídeo.
+- **Outro ângulo de uma cena pronta (Viewpoint Control):** a pessoa pede a mesma cena vista de outro lugar; o que não foi filmado é inventado.  
+  **Onde existe:** Google Flow, Seedance, Wan-Animate.  
+  **Caso de uso:** Só existe a gravação de frente, e a de lado é criada para permitir um corte.
+- **Várias cenas num pedido (Multi-shot):** a pessoa define quantos planos, o que acontece em cada um e quanto duram, dentro do limite de segundos.  
+  **Onde existe:** Kling, Seedance, Runway.  
+  **Caso de uso:** Uma história de 15 segundos sai com vista geral, susto em close e desfecho.
+- **Roteiro que vira quadrinhos (AI Storyboard):** o roteiro é separado em cenas com imagem, personagem e lugar, antes de gerar vídeo.  
+  **Cobertura parcial no ClipForge.** No pixel art, o roteiro vira um rascunho de cenas e uma folha com um quadro por plano. Não há imagem gerada por IA.  
+  **Onde existe:** LTX Studio (a partir do plano Standard).  
+  **Caso de uso:** Os 12 quadros de um anúncio são aprovados antes de gastar créditos.
+- **Corrigir um quadro e espalhar a mudança (Frame-based Edit):** a pessoa acerta uma imagem parada, e a correção vale para o vídeo e seus cortes, em trechos de até 30 segundos.  
+  **Onde existe:** Runway Aleph 2.0.  
+  **Caso de uso:** A jaqueta muda de cor num quadro, a prévia é aprovada, e o vídeo todo acompanha.
+- **Mudar só um intervalo (Timestamp Control):** a pessoa aponta de que segundo a que segundo a mudança vale.  
+  **Onde existe:** Seedance 2.5, Google Flow (trechos de até 10 a 15 segundos).  
+  **Caso de uso:** Só a reação do segundo 6 ao 9 é refeita, e o resto aprovado fica.
+- **Rascunho barato antes do definitivo (Draft Mode):** a cena é gerada em qualidade baixa para escolher, e só a aprovada sobe de qualidade.  
+  **Cobertura parcial no ClipForge.** A animação e o pixel art têm prévia pequena antes da entrega. Não há geração de vídeo por IA.  
+  **Onde existe:** Google Gemini Omni, Seedance 2.5 no Runway.  
+  **Caso de uso:** Cinco aberturas são testadas, e só a vencedora é paga em alta.
+
+## Assistente, revisão e troca com outros programas
+
+- **Ajuste com o mouse que volta para o código (Studio Interactivity):** a pessoa arrasta, gira e muda o tempo na tela, e o ajuste é gravado no próprio arquivo da cena.  
+  **Cobertura parcial no ClipForge.** A animação tem formulário na tela, que grava no documento da cena. Falta arrastar e girar com o mouse.  
+  **Onde existe:** Remotion Studio, Theatre.js (guarda no projeto), HyperFrames (em evolução).  
+  **Caso de uso:** O agente monta a cena, e a pessoa só puxa a seta um pouco para a direita.
+- **Comentário preso a um instante:** quem revisa escreve sobre um momento exato, e a equipe vê no mesmo projeto.  
+  **Cobertura parcial no ClipForge.** A prévia do pixel art pode mostrar plano e segundo no canto, para a pessoa dizer onde mexer. Não há comentário preso ao vídeo.  
+  **Onde existe:** Jitter, Figma.  
+  **Caso de uso:** O cliente escreve «este texto some rápido demais» no segundo 4,2.
+- **Desenho em camadas que já entra pronto para mover (SVG / PSD):** o arquivo do ilustrador chega separado em partes, cada uma animável.  
+  **Onde existe:** After Effects, Apple Motion, Cavalry, Fusion, Autograph, Moho, Cartoon Animator.  
+  **Caso de uso:** A ilustração de um castelo chega com torre, bandeira e nuvens separadas.
+- **Animação leve para site e aplicativo (Lottie / Rive / SVG):** a animação sai num arquivo pequeno que o site toca, ou entra pronta no vídeo.  
+  **Cobertura parcial no ClipForge.** A animação aceita peças Lottie dentro do vídeo. Não exporta nesse formato.  
+  **Onde existe:** LottieFiles, Rive, Figma, Jitter, SVGator, Cavalry, Friction; DaVinci Resolve (só importa).  
+  **Caso de uso:** O selo animado do vídeo vira também o ícone animado da página de vendas.
+- **Movimento entregue como código:** tempos e curvas são copiados num formato que quem faz o site usa direto.  
+  **Onde existe:** Figma, Jitter (só a curva).  
+  **Caso de uso:** A página do produto repete exatamente a entrada do anúncio.
+- **Saída para plataforma de curso (SCORM):** o vídeo sai num pacote que a plataforma de ensino reconhece e acompanha.  
+  **Onde existe:** Vyond (planos Enterprise e Agency).  
+  **Caso de uso:** Um treinamento obrigatório registra quem assistiu até o fim.
+- **Personagem exportado para jogo (Runtime Export):** sai o personagem com seus movimentos, e não um vídeo.  
+  **Onde existe:** Spine, Live2D, Moho.  
+  **Caso de uso:** O mascote do canal vira personagem de um joguinho de divulgação.
+- **Vídeo dividido entre várias máquinas (Distributed Rendering):** o vídeo é cortado em pedaços, cada máquina na internet faz um, e no fim eles são juntados.  
+  **Cobertura parcial no ClipForge.** A animação retoma os trechos já prontos, mas tudo é feito numa máquina só.  
+  **Onde existe:** Remotion, HyperFrames.  
+  **Caso de uso:** Cem vídeos personalizados ficam prontos na mesma tarde.
