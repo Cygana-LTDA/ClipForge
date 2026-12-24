@@ -263,6 +263,14 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
 112. `voz.py mixar` usa o FFmpeg por cerca de 1 min num vídeo de 10 min sem pedir a vez da máquina, como o `final` pede.
 
+### Motor de animação
+
+113. A lista de camadas de fundo que o `motion.move` recusa está escrita em TypeScript (`GROUND_ELEMENTS`, em
+    `layer-hosting.ts`) e em C#. Só o lado TypeScript tem teste que compara a lista com o catálogo: um fundo novo pode ficar
+    fora da lista do C# sem ninguém ver.
+114. `FullFrameGuard` e `StrokeLayer` (`animation/src/elements/diagram/StrokeLayer.tsx`) têm 1080 × 1920 fixos. Na tela deitada
+    não cobrem o quadro inteiro. Trocar na etapa da animação horizontal.
+
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)

@@ -4,6 +4,8 @@
 
 - **0.49.0 (2026-12-24, texto que vem de fora da tela).** Nenhum desenho muda.
   - O lint de área segura aceita o texto que um `motion.move` traz de fora da tela, ou leva para lá, quando ele só passa pela borda e para dentro da área (`references/lint.md`).
+  - `npm run curves`: desenha a posição e a velocidade de uma camada no tempo, com os pontos em segundos, quadros e palavras.
+  - `render:example --full` faz o MP4 em 1080 × 1920. Exemplo de antes e depois: `animation/examples/rhythm-demo.json`.
 
 - **0.48.0 (2026-12-24, mover camada).** Elemento novo; nenhum desenho publicado muda.
   - `motion.move` v1: outra camada da cena anda, cresce, gira ou muda de opacidade, com valores animados (`references/elements-frames.md`). Exemplo: `animation/examples/move-demo.json`.

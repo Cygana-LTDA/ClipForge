@@ -8,7 +8,7 @@ continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-run
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
-| `motion.move` v1 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json` |
+| `motion.move` v1 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
@@ -62,6 +62,24 @@ por trecho. Forma, curvas e limites: `docs/index.html#animacao-documento`, «Val
 - A camada de fundo é recusada (`props.layer_ref.ground`). Uma camada por `motion.move`.
 - O lint mede a camada também nos pontos e nos extremos. Texto pode vir de fora da tela, ou sair para lá, se só passa
   pela borda e para dentro da área segura; parado fora dela, ou devagar demais, é erro. Limites em [`lint.md`](lint.md).
+
+### Ritmo: o que cada curva faz
+
+Ritmo é uma opção para quando o pedido ou o canal quer. Não é o padrão nem regra de estilo: sem `curve`, o
+movimento é reto, e uma camada sem `motion.move` fica como sempre foi. Os trechos abaixo são ponto de partida.
+
+| Para | `points` |
+|---|---|
+| Entrar rápido e frear | `x`: `{ "frame": 0, "value": -900, "curve": "speed(0.1,0.35)" }, { "frame": 30, "value": 0 }` |
+| Crescer com calma nas duas pontas | `scale`: `{ "frame": 0, "value": 0.3, "curve": "speed(0.2,0.5)" }, { "frame": 30, "value": 1 }` |
+| Sair acelerando | `x`: `{ "frame": 30, "from": "end", "value": 0, "curve": "speed(0.7,1)" }, { "frame": 0, "from": "end", "value": 800 }` |
+| Entrar quando a palavra 3 é dita | `x`: `{ "word": 3, "value": -700, "curve": "ease-out" }, { "word": 5, "value": 0 }` |
+
+`speed(a,b)`: acelera até `a` e começa a frear em `b`, em parte do trecho (0 a 1). Quem sai pela borda precisa ir além dela:
+800 px não bastam para uma camada larga. O último ponto cai no último quadro da camada, para ela não parar à vista.
+
+Para ver a posição e a velocidade: `npm run curves` ([`package-and-templates.md`](package-and-templates.md)). O antes e
+depois está em `animation/examples/rhythm-demo.json`: as mesmas camadas retas e com ritmo.
 
 ## `ui.window-frame` v1
 

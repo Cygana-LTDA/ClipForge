@@ -40,13 +40,18 @@ export const defaultColumns = (cells: number) => (cells <= 1 ? 1 : cells <= 4 ? 
 
 /** Writes the sheet as PNG, or as JPEG when `out` says so. */
 export async function writeSheet(executablePath: string, cells: readonly SheetCell[], out: string, options: { title: string; columns?: number }): Promise<void> {
+  await screenshotPage(executablePath, sheetHtml(cells, options.columns ?? defaultColumns(cells.length), options.title), out);
+}
+
+/** The whole height of a page as wide as a phone screen, as PNG or JPEG. */
+export async function screenshotPage(executablePath: string, html: string, out: string): Promise<void> {
   const puppeteer = createRequire(join(renderRoot, 'package.json'))('puppeteer-core');
   const { chromiumArgs } = await import(pathToFileURL(join(renderRoot, 'lib', 'flags.mjs')).href);
   const folder = mkdtempSync(join(tmpdir(), 'clipforge-sheet-'));
   let browser;
   try {
     const page = join(folder, 'sheet.html');
-    writeFileSync(page, sheetHtml(cells, options.columns ?? defaultColumns(cells.length), options.title));
+    writeFileSync(page, html);
     browser = await puppeteer.launch({
       executablePath,
       headless: 'shell',

@@ -29,6 +29,7 @@
     "import:example": "node scripts/import-example.ts",
     "compare:hashes": "node scripts/compare-hashes.ts",
     "moments": "node scripts/moments.ts",
+    "curves": "node scripts/curves.ts",
     "poses": "node scripts/poses.ts",
     "sheet": "node scripts/sheet.ts",
     "preview": "node scripts/preview.ts"

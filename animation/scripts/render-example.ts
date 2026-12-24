@@ -1,10 +1,10 @@
 // Renders an example document to MP4 through the real renderer and the machine queue, without the API.
 //
-//   npm run render:example -- examples/<name>.json --out <file.mp4> [--brand <id>] [--software] [--hashes <file.json>]
+//   npm run render:example -- examples/<name>.json --out <file.mp4> [--brand <id>] [--full] [--software] [--hashes <file.json>]
 //                             [--repeat <n>] [--replace]
 //
 // For looking at a new element or gesture, not for deliveries: profile `draft` (720 x 1280, JPEG capture), no audio,
-// no delivery gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
+// no delivery gate. `--full` draws at 1080 x 1920, still without audio and gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
 // (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
 // every captured frame: two renders of a document with the same hashes prove that its frames repeat
 // (`npm run compare:hashes` compares only the frames of two of those files). `--repeat` does it in one go: it renders
@@ -23,7 +23,7 @@ import { packageRoot, prepareExample, repoRoot } from './lib/example-input.ts';
 import { compareFrameHashes, formatPsnr, parsePsnr, readFrameHashes } from './lib/frame-hashes.ts';
 import { checkFree, placeResult } from './lib/place-result.ts';
 
-const USAGE = 'uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--software] [--hashes <arquivo.json>] [--repeat <n>] [--replace]';
+const USAGE = 'uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--full] [--software] [--hashes <arquivo.json>] [--repeat <n>] [--replace]';
 
 /** Holds the machine turn while the renderer runs; the renderer's exit code is the program's. */
 const QUEUED = `
@@ -47,7 +47,7 @@ runTool(async () => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      out: { type: 'string' }, brand: { type: 'string' }, software: { type: 'boolean', default: false }, hashes: { type: 'string' },
+      out: { type: 'string' }, brand: { type: 'string' }, full: { type: 'boolean', default: false }, software: { type: 'boolean', default: false }, hashes: { type: 'string' },
       repeat: { type: 'string', default: '1' }, replace: { type: 'boolean', default: false }, help: { type: 'boolean' },
     },
   });
@@ -80,9 +80,9 @@ runTool(async () => {
       const input = {
         ...base,
         workDir,
-        profile: 'draft',
+        profile: values.full ? 'delivery' : 'draft',
         jobId: 'f6000000-0000-4000-8000-0000000000e2',
-        capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
+        capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, ...(values.full ? { deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 } : { deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 }) },
         plan: expectedPlan(composition.durationFrames, { cuts: perspectiveCuts(perspectiveScenes, composition.durationFrames) }),
         encoder: { preference: ['h264_amf', 'libx264'] },
         audio: null,
