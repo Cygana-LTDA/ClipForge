@@ -230,6 +230,8 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
   Por isso uma fala longe pode sumir embaixo de música ou chuva: `mixar` avisa qual e quanto falta. Os números de cada lugar estão em `som/espaco.py`.
 - `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
 - A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`. Um vídeo com mais de 3 minutos espera a vez da máquina.
+- Música composta com mais de 3 minutos espera a vez da máquina, como a mistura. Dez minutos levam de 7 a 10 minutos para compor, com cerca de 450 MB de memória, e pedem até 4,6 GB livres na pasta temporária do Windows enquanto compõem.
+  O comando confere o espaço antes de começar e apaga os provisórios no fim, também se for cancelado.
 - **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
   Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
 - **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.
