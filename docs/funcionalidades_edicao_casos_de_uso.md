@@ -1,10 +1,9 @@
-## Cobertura no ClipForge
+## O que está nesta lista
 
-**187 funcionalidades com cobertura no ClipForge.** O total soma os itens marcados como **Implementado no ClipForge** ou **Cobertura parcial no ClipForge**.
+**Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
+funcionalidade, tire o item daqui. São 44 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 690 sem cobertura.
 
-As entregas de edição para Reels estão na branch `codex/clipforge-briefing-reels`, ainda pendente de integração à `main`. As observações de cobertura parcial descrevem os limites atuais de cada item.
-
-[Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia)
+O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia)
 
 # **1. Timeline e manipulação de clipes**
 
@@ -13,27 +12,9 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Montar uma entrevista com fala, música, imagens de apoio e legendas editáveis separadamente.
 - **Magnetic Timeline:** reorganização automática dos clipes para evitar espaços vazios e sobreposições indesejadas.  
   **Caso de uso:** Reorganizar uma sequência rapidamente sem criar lacunas acidentais entre cenas.
-- **Playhead:** indicador da posição temporal atual do vídeo.  
-  **Implementado no ClipForge.** Posição de reprodução visível na timeline do editor de corte.  
-  **Caso de uso:** Localizar o instante exato em que se deseja cortar, inserir ou modificar um elemento.
-- **Scrubbing:** navegação rápida pelo vídeo arrastando o indicador de reprodução.  
-  **Implementado no ClipForge.** Navegação pela régua temporal do editor de corte.  
-  **Caso de uso:** Encontrar rapidamente uma reação ou mudança de cena sem assistir a toda a gravação.
 - **Selection Tool:** seleção e movimentação de elementos.  
   **Cobertura parcial no ClipForge.** Seleção de item e movimentação de trechos por quadro em Montagem.  
   **Caso de uso:** Selecionar e reposicionar um clipe, título ou efeito durante a montagem.
-- **Razor / Blade Tool:** divisão de um clipe em determinado ponto.  
-  **Implementado no ClipForge.** Dividir trecho pelo quadro de saída informado em Montagem.  
-  **Caso de uso:** Separar uma fala em dois trechos para eliminar uma parte indesejada.
-- **Trim:** ajuste dos pontos inicial e final de um clipe.  
-  **Implementado no ClipForge.** Aparar por quadros ou pelos índices de palavras da transcrição vinculada.  
-  **Caso de uso:** Retirar o início ou final inútil de uma tomada sem modificar o arquivo original.
-- **Ripple Edit:** alteração da duração de um clipe, reposicionando automaticamente os elementos posteriores.  
-  **Implementado no ClipForge.** Ao fechar a lacuna, o trim desloca os trechos posteriores da sequência. Trechos sobrepostos em outras faixas impedem esse fechamento.  
-  **Caso de uso:** Encurtar uma fala mantendo o restante da montagem contínuo.
-- **Ripple Delete:** exclusão de um elemento preenchendo automaticamente o espaço deixado.  
-  **Implementado no ClipForge.** A exclusão pode fechar a lacuna em Montagem.  
-  **Caso de uso:** Eliminar uma tomada descartada sem precisar mover manualmente os clipes seguintes.
 - **Rolling Edit:** movimentação do ponto de corte entre dois clipes sem alterar a duração total da sequência.  
   **Caso de uso:** Ajustar o momento da troca de câmera sem modificar a duração do vídeo.
 - **Slip Edit:** alteração do trecho utilizado de um vídeo sem alterar sua posição ou duração na timeline.  
@@ -42,26 +23,14 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Deslocar uma tomada entre suas vizinhas sem alterar a duração total do conjunto.
 - **Rate Stretch:** ajuste da velocidade de reprodução pela alteração da duração do clipe.  
   **Caso de uso:** Fazer uma demonstração caber em um intervalo de tempo predeterminado.
-- **Insert Edit:** inserção de um clipe deslocando os elementos posteriores.  
-  **Implementado no ClipForge.** Inserção de uma revisão salva de corte em uma borda ou lacuna com deslocamento dos trechos posteriores.  
-  **Caso de uso:** Acrescentar uma explicação no meio de uma sequência preservando o material posterior.
 - **Overwrite Edit:** inserção de um clipe substituindo os elementos existentes naquele intervalo.  
   **Caso de uso:** Substituir um intervalo por uma imagem de apoio sem deslocar os demais cortes.
 - **Replace Clip:** substituição de um clipe preservando sua posição e, quando possível, seus atributos.  
   **Caso de uso:** Trocar uma gravação provisória pela definitiva mantendo o posicionamento e os efeitos compatíveis.
-- **Lift:** remoção de um trecho preservando o espaço vazio.  
-  **Implementado no ClipForge.** A exclusão pode preservar a lacuna.  
-  **Caso de uso:** Retirar um clipe deixando espaço para inserir outro posteriormente.
-- **Extract:** remoção de um trecho fechando o espaço vazio.  
-  **Implementado no ClipForge.** Divida nas bordas desejadas e exclua o trecho com fechamento de lacuna.  
-  **Caso de uso:** Excluir um intervalo inteiro e unir imediatamente os trechos restantes.
 - **Snapping:** encaixe automático entre clipes, marcadores e pontos de corte.  
   **Caso de uso:** Alinhar cortes, legendas e efeitos sonoros com precisão sem ajustes manuais minuciosos.
 - **Track Lock:** bloqueio de trilhas contra alterações.  
   **Caso de uso:** Proteger a música ou as legendas enquanto outras trilhas são editadas.
-- **Track Mute:** desativação de uma trilha de áudio.  
-  **Implementado no ClipForge.** Silenciamento por faixa em Tratar a voz e mixar faixa de áudio.  
-  **Caso de uso:** Comparar a montagem com e sem música de fundo.
 - **Track Visibility:** controle da visibilidade de uma trilha de vídeo.  
   **Caso de uso:** Inspecionar o vídeo sem a interferência de sobreposições gráficas.
 - **Track Solo:** reprodução isolada de uma trilha.  
@@ -80,15 +49,9 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Aplicar uma correção de cor comum a várias tomadas de uma vez.
 - **Markers:** marcações temporais para referência.  
   **Caso de uso:** Marcar ganchos, erros ou pontos de revisão para retornar a eles posteriormente.
-- **In/Out Points:** definição de pontos de entrada e saída.  
-  **Implementado no ClipForge.** Bordas editáveis no corte e no trim da sequência.  
-  **Caso de uso:** Selecionar somente o trecho aproveitável de uma gravação para inserir ou exportar.
 - **Frame-by-frame Navigation:** navegação quadro a quadro.  
   **Cobertura parcial no ClipForge.** Seleção de um quadro exato em Prévia e QC.  
   **Caso de uso:** Encontrar o quadro ideal para cortar uma ação ou sincronizar um efeito.
-- **Timeline Zoom:** alteração da escala temporal de visualização.  
-  **Implementado no ClipForge.** Zoom na timeline do editor de corte.  
-  **Caso de uso:** Ampliar a timeline para cortes precisos ou reduzi-la para revisar a estrutura geral.
 - **Copy/Paste Attributes:** transferência de propriedades entre clipes.  
   **Caso de uso:** Replicar enquadramento, cor ou efeitos de um clipe em outros semelhantes.
 - **Match Frame:** localização do quadro correspondente no arquivo original.  
@@ -99,9 +62,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Identificar e fechar lacunas que causariam telas pretas involuntárias.
 - **Multicam Editing:** alternância entre diferentes câmeras sincronizadas.  
   **Caso de uso:** Editar podcasts com várias câmeras sem precisar alinhar cada troca manualmente.
-- **Audio Waveform:** representação visual das ondas sonoras na timeline.  
-  **Implementado no ClipForge.** Forma de onda na timeline do editor de corte.  
-  **Caso de uso:** Localizar falas, pausas e batidas diretamente pela representação sonora.
 - **Filmstrip:** visualização de miniaturas dos quadros de um clipe.&#x20;  
   **Cobertura parcial no ClipForge.** A prévia gera uma prancha amostrada de quadros, em uma execução da versão.  
   **Caso de uso:** Identificar visualmente o conteúdo de tomadas sem abrir cada arquivo.
@@ -114,45 +74,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **2. Transformação espacial e enquadramento**
 
-- **Position:** alteração da posição horizontal e vertical.  
-  **Implementado no ClipForge.** Posição X/Y por trecho em Compor e tratar imagem.  
-  **Caso de uso:** Reposicionar uma pessoa ou título para melhorar a composição.
-- **Scale:** ampliação ou redução do elemento.  
-  **Implementado no ClipForge.** Escala por trecho e por quadro-chave.  
-  **Caso de uso:** Aumentar uma tomada distante ou reduzir uma imagem sobreposta.
-- **Uniform Scale:** redimensionamento proporcional.  
-  **Implementado no ClipForge.** Aplique o mesmo fator aos dois eixos.  
-  **Caso de uso:** Redimensionar um logotipo sem deformar suas proporções.
-- **Non-uniform Scale:** redimensionamento independente dos eixos.  
-  **Implementado no ClipForge.** Escalas X e Y independentes no acabamento.  
-  **Caso de uso:** Ajustar um elemento a um espaço específico quando a deformação for intencional.
-- **Rotation:** rotação do elemento.  
-  **Implementado no ClipForge.** Rotação por trecho, com opção de quadros-chave.  
-  **Caso de uso:** Corrigir uma gravação inclinada ou criar uma composição diagonal.
-- **Anchor Point:** definição do ponto de referência para transformações.  
-  **Implementado no ClipForge.** Âncora X/Y configurável no vídeo do trecho.  
-  **Caso de uso:** Fazer um objeto girar em torno de sua extremidade, em vez de seu centro.
-- **Crop:** recorte das extremidades da imagem.  
-  **Implementado no ClipForge.** Recorte independente das quatro bordas.  
-  **Caso de uso:** Remover bordas indesejadas ou excluir elementos periféricos.
-- **Pan:** movimentação horizontal do enquadramento.  
-  **Implementado no ClipForge.** Posição X animável para deslocar o enquadramento.  
-  **Caso de uso:** Acompanhar horizontalmente uma pessoa que se desloca dentro de um quadro recortado.
-- **Tilt:** movimentação vertical do enquadramento.  
-  **Implementado no ClipForge.** Posição Y animável para deslocar o enquadramento.  
-  **Caso de uso:** Ajustar o enquadramento vertical para incluir o rosto ou as mãos de um apresentador.
-- **Zoom In:** aproximação da imagem.  
-  **Implementado no ClipForge.** Preset de aproximação com região de interesse, âncora por palavra ou quadro e chaves editáveis.  
-  **Caso de uso:** Destacar um detalhe pequeno durante uma demonstração.
-- **Zoom Out:** afastamento da imagem.  
-  **Implementado no ClipForge.** Preset de afastamento com rampa e retorno opcionais na sequência.  
-  **Caso de uso:** Revelar o ambiente ao redor de um personagem ou objeto.
-- **Punch In:** aproximação rápida para enfatizar determinado momento.  
-  **Implementado no ClipForge.** Preset de aproximação imediata na palavra ou no quadro escolhido, com retorno definido e prévia do antes, durante e depois.  
-  **Caso de uso:** Enfatizar uma reação, uma piada ou uma informação importante.
-- **Dynamic Zoom:** aproximação ou afastamento progressivo.  
-  **Implementado no ClipForge.** Preset de zoom progressivo e escala animável por quadros-chave.  
-  **Caso de uso:** Adicionar movimento suave a fotografias ou tomadas estáticas.
 - **Flip Horizontal:** espelhamento horizontal.  
   **Caso de uso:** Corrigir uma composição invertida ou direcionar um personagem para o lado desejado.
 - **Flip Vertical:** espelhamento vertical.  
@@ -163,15 +84,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Fazer uma imagem frontal parecer posicionada em uma parede inclinada.
 - **Corner Pin:** manipulação independente dos quatro cantos de uma imagem.  
   **Caso de uso:** Encaixar uma interface nos quatro cantos de uma tela filmada.
-- **Opacity:** controle da transparência.  
-  **Implementado no ClipForge.** Opacidade estática ou animada da camada.  
-  **Caso de uso:** Sobrepor uma marca-d'água discretamente ou fazer um elemento desaparecer.
-- **Fit:** ajuste proporcional do conteúdo dentro do quadro.  
-  **Implementado no ClipForge.** Encaixe proporcional na composição vertical.  
-  **Caso de uso:** Exibir todo o vídeo sem cortar conteúdo, aceitando barras quando necessário.
-- **Fill:** preenchimento completo do quadro, podendo recortar extremidades.  
-  **Implementado no ClipForge.** Preenchimento com recorte central na composição vertical.  
-  **Caso de uso:** Preencher um vídeo vertical sem barras, priorizando a região mais importante.
 - **Stretch:** preenchimento do quadro por deformação das proporções.  
   **Caso de uso:** Ocupar toda uma área com um elemento abstrato que admite deformação.
 - **Aspect Ratio Conversion:** conversão entre formatos como 16:9, 9:16, 4:5 e 1:1.  
@@ -195,60 +107,15 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Aplicar regras de composição e posicionar elementos com precisão.
 - **Split Screen:** divisão da tela entre múltiplos vídeos.  
   **Caso de uso:** Exibir duas perspectivas, como entrevistador e convidado, simultaneamente.
-- **Picture-in-Picture (PiP):** inserção de um vídeo menor sobre outro.  
-  **Implementado no ClipForge.** Preset de janela sobreposta em uma faixa superior de vídeo.  
-  **Caso de uso:** Mostrar a webcam do narrador sobre uma gravação de tela.
-- **Blurred Background:** preenchimento do espaço restante com uma versão desfocada do vídeo.  
-  **Implementado no ClipForge.** Fundo desfocado configurável no acabamento do trecho.  
-  **Caso de uso:** Adaptar conteúdo horizontal para vertical sem deixar áreas pretas nem cortar a imagem principal.
 
 # **3. Animações e Keyframes**
 
-- **Keyframes:** definição de valores de propriedades em momentos específicos.  
-  **Implementado no ClipForge.** Quadros-chave para transformação de vídeo, títulos e automação de áudio.  
-  **Caso de uso:** Fazer um título entrar, permanecer e sair em momentos definidos.
-- **Position Keyframes:** animação de posição.  
-  **Implementado no ClipForge.** Posição X/Y animável no vídeo e no título.  
-  **Caso de uso:** Mover uma seta até o objeto que está sendo explicado.
-- **Scale Keyframes:** animação de tamanho.  
-  **Implementado no ClipForge.** Escala X/Y animável no vídeo e escala animável das camadas no Carrossel em vídeo.  
-  **Caso de uso:** Criar aproximações graduais ou fazer elementos crescerem ao aparecer.
-- **Rotation Keyframes:** animação de rotação.  
-  **Implementado no ClipForge.** Rotação animável no vídeo.  
-  **Caso de uso:** Animar um logotipo giratório ou uma transição de rotação.
-- **Opacity Keyframes:** animação de transparência.  
-  **Implementado no ClipForge.** Opacidade animável no vídeo e no título.  
-  **Caso de uso:** Fazer títulos e sobreposições surgirem e desaparecerem suavemente.
 - **Effect Keyframes:** animação dos parâmetros de efeitos.  
   **Caso de uso:** Aumentar um desfoque ou brilho somente durante um momento específico.
-- **Audio Keyframes:** animação de volume e propriedades sonoras.  
-  **Implementado no ClipForge.** Quadros-chave de ganho e balanço por trecho.  
-  **Caso de uso:** Reduzir a música gradualmente quando uma narração começa.
 - **Mask Keyframes:** animação de máscaras.  
   **Caso de uso:** Mover ou alterar o formato de uma máscara conforme o assunto se desloca.
-- **Linear Interpolation:** movimentação com velocidade constante.  
-  **Implementado no ClipForge.** Curva linear no acabamento da sequência.  
-  **Caso de uso:** Criar um deslocamento uniforme, como créditos com velocidade constante.
-- **Bezier Interpolation:** movimentação controlada por curvas.  
-  **Implementado no ClipForge.** Curva `bezier(x1,y1,x2,y2)` na imagem, no enquadramento e nos títulos da sequência.  
-  **Caso de uso:** Controlar a aceleração de uma animação para torná-la mais natural.
-- **Hold Interpolation:** manutenção de um valor até o próximo keyframe.  
-  **Implementado no ClipForge.** Curva de retenção no acabamento da sequência.  
-  **Caso de uso:** Trocar instantaneamente a posição ou a visibilidade de um elemento.
-- **Ease In:** começa devagar e acelera até o próximo keyframe, onde chega na velocidade máxima.  
-  **Implementado no ClipForge.** Curva ease-in no acabamento da sequência.  
-  **Caso de uso:** Fazer um elemento partir suavemente de uma posição de repouso e sair da tela acelerando.
-- **Ease Out:** começa na velocidade máxima e freia até parar no próximo keyframe.  
-  **Implementado no ClipForge.** Curva ease-out no acabamento da sequência.  
-  **Caso de uso:** Fazer um elemento parar suavemente ao atingir sua posição final.
-- **Ease In-Out:** suavização da aceleração e desaceleração.  
-  **Implementado no ClipForge.** Curva ease-in-out no acabamento da sequência.  
-  **Caso de uso:** Criar movimentos que começam e terminam suavemente.
 - **Graph Editor:** edição gráfica das curvas de animação.  
   **Caso de uso:** Refinar manualmente o ritmo de entradas, saídas e movimentos complexos.
-- **Speed Graph:** controle da velocidade das animações.  
-  **Implementado no ClipForge.** Curva `speed(a,b)`: até quando acelera e a partir de quando freia, em números e sem o gráfico.  
-  **Caso de uso:** Ajustar quando um título acelera, desacelera ou atinge sua velocidade máxima.
 - **Value Graph:** controle da evolução dos valores das propriedades.  
   **Caso de uso:** Controlar a evolução exata de uma propriedade, como escala ou transparência.
 - **Motion Path:** definição da trajetória de movimentação.  
@@ -335,12 +202,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **5. Cortes e mecanismos de montagem**
 
-- **Hard Cut:** corte direto entre duas imagens.  
-  **Implementado no ClipForge.** Corte direto entre trechos adjacentes.  
-  **Caso de uso:** Alternar entre cenas de maneira direta e sem distrações.
-- **Jump Cut:** remoção de intervalos de uma mesma cena, gerando saltos temporais.  
-  **Implementado no ClipForge.** Montagem de intervalos não contíguos da mesma fonte.  
-  **Caso de uso:** Eliminar hesitações e acelerar o ritmo de uma fala mantendo o mesmo enquadramento.
 - **Match Cut:** conexão entre cenas por semelhança visual, sonora ou de movimento.  
   **Caso de uso:** Conectar duas cenas por um elemento semelhante para criar continuidade narrativa.
 - **J-Cut:** início do áudio da próxima cena antes da troca de imagem.  
@@ -351,9 +212,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Mostrar o ambiente ou um detalhe para contextualizar a fala e ocultar cortes.
 - **Cut-in:** inserção de um enquadramento mais próximo da mesma cena.  
   **Caso de uso:** Destacar um detalhe da ação sem abandonar a cena principal.
-- **B-Roll Insertion:** inserção de imagens complementares sobre o conteúdo principal.  
-  **Implementado no ClipForge.** A faixa superior aceita imagens autorizadas (JPEG, PNG ou WebP) e vídeos MP4 H.264. Cada inserção tem posição, duração e créditos próprios, com prévia das bordas e preservação do áudio da fala.  
-  **Caso de uso:** Ilustrar uma explicação com exemplos visuais em vez de manter apenas o apresentador na tela.
 - **Reaction Cut:** alternância para a reação de uma pessoa.  
   **Caso de uso:** Mostrar a resposta emocional de outra pessoa a um acontecimento.
 - **Cut on Action:** corte realizado durante um movimento.  
@@ -364,9 +222,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Resumir uma evolução, viagem ou processo por meio de momentos representativos.
 - **Beat Cutting:** sincronização dos cortes com batidas musicais.  
   **Caso de uso:** Aumentar a sensação de ritmo em trailers e montagens musicais.
-- **Dialogue Cutting:** cortes orientados pela alternância entre falantes.  
-  **Implementado no ClipForge.** Aparo e inserção por índices de palavras da transcrição vinculada.  
-  **Caso de uso:** Mostrar o falante relevante e alternar enquadramentos conforme a conversa.
 - **Silence Cutting:** remoção de intervalos sem fala.  
   **Cobertura parcial no ClipForge.** A partir de um alerta de silêncio, o editor pode revisar uma proposta de encurtamento entre duas palavras indexadas, ajustar a margem nas bordas e ouvir o A/B antes de aplicar o corte.  
   **Caso de uso:** Encurtar gravações longas removendo silêncios que não contribuem para a narrativa.
@@ -393,24 +248,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **6. Transições**
 
-- **Cross Dissolve:** sobreposição progressiva entre dois clipes.  
-  **Implementado no ClipForge.** Dissolução de entrada com duração e curva ajustáveis.  
-  **Caso de uso:** Suavizar a passagem entre cenas relacionadas ou sugerir passagem de tempo.
-- **Fade In:** aparecimento gradual.  
-  **Implementado no ClipForge.** Fade de entrada por quadro para vídeo e áudio.  
-  **Caso de uso:** Introduzir um vídeo ou elemento sem aparecimento brusco.
-- **Fade Out:** desaparecimento gradual.  
-  **Implementado no ClipForge.** Fade de saída por quadro para vídeo e áudio.  
-  **Caso de uso:** Encerrar uma cena ou título de maneira gradual.
-- **Dip to Black:** transição intermediada por uma tela preta.  
-  **Implementado no ClipForge.** Transição de entrada por preto em Compor e tratar imagem.  
-  **Caso de uso:** Separar capítulos ou marcar uma pausa narrativa.
-- **Dip to White:** transição intermediada por uma tela branca.  
-  **Implementado no ClipForge.** Transição de entrada por branco em Compor e tratar imagem.  
-  **Caso de uso:** Sugerir um flashback, uma lembrança ou mudança luminosa entre cenas.
-- **Slide Transition:** deslocamento de um clipe para revelar outro.  
-  **Implementado no ClipForge.** Deslize de entrada à esquerda ou à direita no acabamento da sequência.  
-  **Caso de uso:** Apresentar uma nova seção com deslocamento visual claro.
 - **Push Transition:** deslocamento de uma imagem empurrando a anterior.  
   **Caso de uso:** Reforçar a ideia de progressão entre cartões, telas ou capítulos.
 - **Wipe:** revelação progressiva de uma imagem por determinada direção ou forma.  
@@ -613,15 +450,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **10. Correção de cor — Color Correction**
 
-- **Exposure:** ajuste da exposição.  
-  **Implementado no ClipForge.** Ajuste de exposição no fluxo de Anúncios verticais.  
-  **Caso de uso:** Corrigir uma tomada subexposta ou excessivamente clara.
-- **Brightness:** ajuste do brilho.  
-  **Implementado no ClipForge.** Controle de brilho no acabamento da sequência.  
-  **Caso de uso:** Melhorar a visibilidade geral de uma imagem escura.
-- **Contrast:** ajuste da diferença entre regiões claras e escuras.  
-  **Implementado no ClipForge.** Controle de contraste no acabamento da sequência e nos Anúncios verticais.  
-  **Caso de uso:** Dar separação visual entre elementos sem deixar a imagem lavada.
 - **Highlights:** ajuste das regiões mais iluminadas.  
   **Caso de uso:** Recuperar detalhes de nuvens, janelas ou reflexos quando o material permite.
 - **Shadows:** ajuste das regiões escuras.  
@@ -630,17 +458,8 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Ajustar o ponto branco para dar brilho sem perder informação desnecessariamente.
 - **Blacks:** controle dos tons próximos ao preto.  
   **Caso de uso:** Ajustar o ponto preto para obter profundidade sem esmagar sombras.
-- **Temperature:** ajuste entre tonalidades quentes e frias.  
-  **Implementado no ClipForge.** Ajuste de temperatura no fluxo de Anúncios verticais.  
-  **Caso de uso:** Corrigir a aparência azulada ou amarelada de uma iluminação.
-- **Tint:** equilíbrio entre tonalidades verdes e magentas.  
-  **Implementado no ClipForge.** Ajuste de matiz no fluxo de Anúncios verticais.  
-  **Caso de uso:** Neutralizar uma dominante esverdeada ou magenta causada pela iluminação.
 - **White Balance:** neutralização das dominantes de cor.  
   **Caso de uso:** Fazer objetos neutros parecerem neutros e manter cores consistentes.
-- **Saturation:** ajuste da intensidade das cores.  
-  **Implementado no ClipForge.** Controle de saturação no acabamento da sequência e nos Anúncios verticais.  
-  **Caso de uso:** Devolver intensidade a uma imagem apagada ou conter cores exageradas.
 - **Vibrance:** ajuste seletivo da saturação.  
   **Caso de uso:** Valorizar cores pouco saturadas preservando melhor as já intensas.
 - **Gamma:** ajuste dos tons médios.  
@@ -712,9 +531,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Destacar um objeto colorido em um cenário dessaturado.
 - **Split Toning:** aplicação de tonalidades diferentes em sombras e realces.  
   **Caso de uso:** Criar atmosferas contrastantes, como sombras frias e luzes quentes.
-- **Vignette:** escurecimento ou clareamento das bordas.  
-  **Implementado no ClipForge.** Controle de vinheta no fluxo de Anúncios verticais.  
-  **Caso de uso:** Direcionar a atenção do espectador para o centro ou iluminar as bordas.
 - **Halation:** simulação de dispersão luminosa nas áreas de alto brilho.  
   **Caso de uso:** Reproduzir halos luminosos característicos de certas películas.
 - **Film Grain:** simulação de granulação de película.  
@@ -729,9 +545,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Separar correções técnicas e criativas em etapas controláveis e reutilizáveis.
 - **Layer-based Grading:** organização das correções em camadas.  
   **Caso de uso:** Organizar ajustes em camadas que possam ser modificadas individualmente.
-- **Grade Presets:** armazenamento e reutilização de configurações cromáticas.  
-  **Implementado no ClipForge.** O fluxo de Anúncios verticais aceita presets com ajustes por cima.  
-  **Caso de uso:** Manter a mesma aparência visual em uma série de vídeos.
 
 # **12. Instrumentos de análise de imagem**
 
@@ -758,12 +571,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Split View:** comparação simultânea entre versões.  
   **Cobertura parcial no ClipForge.** Prévia põe a composição e a referência lado a lado no mesmo quadro de saída.  
   **Caso de uso:** Comparar duas correções ou tomadas lado a lado.
-- **Reference Frame:** utilização de um quadro como referência visual.  
-  **Implementado no ClipForge.** Comparação por quadro com a fonte ou outra revisão do mesmo projeto.  
-  **Caso de uso:** Igualar a aparência de outras cenas a um quadro aprovado.
-- **Before/After Comparison:** comparação entre conteúdo original e processado.  
-  **Implementado no ClipForge.** Comparação por quadro entre revisões e prévia neutra versus tratada nos Anúncios verticais.  
-  **Caso de uso:** Verificar se um tratamento realmente melhorou o material original.
 - **Gamut Warning:** identificação de cores fora do espaço cromático de destino.&#x20;  
   **Caso de uso:** Detectar cores que podem ser alteradas ou cortadas na conversão para o formato de entrega.
 
@@ -775,9 +582,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **13. Efeitos visuais — VFX**
 
-- **Gaussian Blur:** desfoque gaussiano.  
-  **Implementado no ClipForge.** Desfoque gaussiano estático por trecho.  
-  **Caso de uso:** Suavizar fundos, esconder detalhes ou criar áreas de apoio para texto.
 - **Directional Blur:** desfoque orientado por direção.  
   **Caso de uso:** Simular movimento rápido em uma direção específica.
 - **Radial Blur:** desfoque radial.  
@@ -816,9 +620,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Criar uma aparência óptica imperfeita ou estilizada.
 - **RGB Split:** deslocamento independente dos canais de cor.  
   **Caso de uso:** Simular interferências digitais ou enfatizar um impacto visual.
-- **Glitch:** simulação de falhas digitais.  
-  **Implementado no ClipForge.** Glitch de marca no fluxo de Anúncios verticais.  
-  **Caso de uso:** Representar falhas de transmissão, corrupção ou estética tecnológica.
 - **VHS Effect:** simulação de gravações analógicas.  
   **Caso de uso:** Evocar vídeos caseiros ou gravações de décadas passadas.
 - **CRT Effect:** simulação de monitores antigos.  
@@ -884,9 +685,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **14. Composição visual — Compositing**
 
-- **Layer Compositing:** combinação de elementos por camadas.  
-  **Implementado no ClipForge.** Vídeo, títulos e legendas compostos em camadas na sequência.  
-  **Caso de uso:** Combinar vídeo, títulos, máscaras e efeitos em uma imagem final.
 - **Node Compositing:** combinação de elementos por nós conectados.  
   **Caso de uso:** Construir efeitos complexos com fluxos de processamento explícitos e ramificações.
 - **Blend Modes:** modos matemáticos de combinação entre pixels.  
@@ -966,18 +764,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **15. Textos e tipografia**
 
-- **Text Layer:** criação de camadas de texto.  
-  **Implementado no ClipForge.** Títulos gráficos têm faixa própria na sequência.  
-  **Caso de uso:** Inserir títulos, informações explicativas e chamadas editáveis.
-- **Font Selection:** seleção de fontes.  
-  **Implementado no ClipForge.** Seleção de famílias de fontes locais em Estilizar título e legendas.  
-  **Caso de uso:** Selecionar uma tipografia coerente com a marca e a legibilidade.
-- **Font Weight:** controle do peso tipográfico.  
-  **Implementado no ClipForge.** Peso normal ou negrito em títulos e legendas.  
-  **Caso de uso:** Diferenciar informações principais e secundárias pela espessura dos caracteres.
-- **Font Size:** controle do tamanho.  
-  **Implementado no ClipForge.** Tamanho de fonte configurável.  
-  **Caso de uso:** Criar hierarquia e manter textos legíveis no tamanho de tela de destino.
 - **Kerning:** ajuste do espaçamento entre pares de caracteres.  
   **Caso de uso:** Corrigir espaços visualmente irregulares entre letras específicas de um título.
 - **Tracking:** ajuste geral do espaçamento entre caracteres.  
@@ -986,23 +772,14 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Evitar que linhas de um texto fiquem apertadas ou excessivamente afastadas.
 - **Baseline Shift:** deslocamento vertical dos caracteres.  
   **Caso de uso:** Posicionar sobrescritos, subscritos ou caracteres em alturas específicas.
-- **Text Alignment:** alinhamento do texto.  
-  **Implementado no ClipForge.** Alinhamento à esquerda, ao centro ou à direita para títulos.  
-  **Caso de uso:** Organizar textos em relação aos demais elementos do quadro.
 - **Text Justification:** justificação do texto.  
   **Caso de uso:** Criar blocos de texto com margens alinhadas quando apropriado.
 - **Text Wrapping:** quebra automática de linhas.  
   **Caso de uso:** Fazer uma frase se adaptar automaticamente à largura disponível.
-- **Stroke:** contorno dos caracteres.  
-  **Implementado no ClipForge.** Contorno configurável em títulos.  
-  **Caso de uso:** Separar letras do fundo para facilitar a leitura sobre imagens complexas.
 - **Text Fill:** preenchimento dos caracteres.  
   **Caso de uso:** Definir a cor principal das letras de acordo com a identidade visual.
 - **Text Gradient:** aplicação de degradês.  
   **Caso de uso:** Criar uma aparência metálica, luminosa ou colorida em títulos.
-- **Text Shadow:** aplicação de sombras.  
-  **Implementado no ClipForge.** Sombra configurável em títulos.  
-  **Caso de uso:** Melhorar a legibilidade e a separação visual de letras sobre a filmagem.
 - **Text Background:** adição de fundo ao texto.  
   **Caso de uso:** Manter textos legíveis mesmo sobre fundos com muito movimento.
 - **Text Box:** delimitação de áreas de texto.  
@@ -1037,23 +814,11 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Apresentar nomes e créditos de uma produção de maneira organizada.
 - **Lower Thirds:** identificação visual de pessoas ou informações na parte inferior da tela.  
   **Caso de uso:** Identificar entrevistados, cargos, locais ou outras informações sem interromper a imagem.
-- **Title Templates:** modelos reutilizáveis de títulos.  
-  **Implementado no ClipForge.** Presets de título na área segura no acabamento da sequência.  
-  **Caso de uso:** Manter títulos consistentes em vários episódios ou peças de uma campanha.
 
 # **16. Legendas e transcrição**
 
-- **Speech-to-Text:** conversão de fala em texto.  
-  **Implementado no ClipForge.** Transcrição local com faster-whisper e histórico de revisões.  
-  **Caso de uso:** Gerar texto pesquisável de podcasts, entrevistas e narrações.
-- **Automatic Captions:** geração automática de legendas.  
-  **Implementado no ClipForge.** Cues gerados a partir da transcrição, editáveis no corte ou na sequência.  
-  **Caso de uso:** Criar legendas acessíveis sem transcrever manualmente cada fala.
 - **Sentence-level Timing:** sincronização por sentenças.  
   **Caso de uso:** Exibir frases completas no momento em que são pronunciadas.
-- **Word-level Timing:** sincronização individual de palavras.  
-  **Implementado no ClipForge.** Tempos por palavra registrados na revisão da transcrição.  
-  **Caso de uso:** Destacar cada palavra falada ou editar cortes com precisão temporal.
 - **Character-level Timing:** sincronização individual de caracteres.  
   **Caso de uso:** Sincronizar animações de letras ou sistemas de escrita que exigem granularidade por caractere.
 - **Speaker Diarization:** separação da transcrição por falante.  
@@ -1068,12 +833,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Atender simultaneamente públicos de duas línguas ou criar conteúdo educacional.
 - **Forced Alignment:** alinhamento temporal entre uma transcrição existente e o áudio.  
   **Caso de uso:** Corrigir os timestamps de um roteiro já existente usando a gravação real.
-- **Word Highlighting:** destaque da palavra pronunciada.  
-  **Implementado no ClipForge.** O estilo de legenda pode usar os tempos das palavras vinculadas ao cue.  
-  **Caso de uso:** Orientar o olhar do espectador durante a leitura de legendas rápidas.
-- **Karaoke Captions:** preenchimento ou destaque progressivo conforme a fala.  
-  **Implementado no ClipForge.** Preset karaoke no editor de corte.  
-  **Caso de uso:** Mostrar o progresso de uma letra de música ou frase acompanhando a fala.
 - **Dynamic Captions:** legendas com animações sincronizadas.  
   **Caso de uso:** Reforçar ritmo e ênfase em vídeos curtos usando legendas animadas.
 - **Word Pop:** ampliação momentânea de palavras.  
@@ -1093,18 +852,9 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Transformar uma transcrição bruta em texto mais compreensível.
 - **Profanity Filtering:** filtragem ou censura de palavras.  
   **Caso de uso:** Adequar a versão publicada a regras editoriais ou de audiência, mantendo a coerência com o áudio.
-- **Caption Positioning:** controle da posição das legendas.  
-  **Implementado no ClipForge.** Posicionamento no acabamento de legenda e ajustes de âncora por cue na revisão de legibilidade.  
-  **Caso de uso:** Colocar legendas em uma região legível que não cubra conteúdo importante.
 - **Collision Avoidance:** reposicionamento para evitar sobreposição com elementos visuais.  
   **Cobertura parcial no ClipForge.** A análise sugere reposicionamento de legendas em caso de conflito com títulos ou com a área reservada aos controles do Reels. O editor revisa a sugestão antes de aplicar.  
   **Caso de uso:** Evitar que legendas escondam rostos, gráficos ou outros textos relevantes.
-- **Caption Styling:** personalização da aparência das legendas.  
-  **Implementado no ClipForge.** Estilo de legenda editável no corte e no acabamento da sequência.  
-  **Caso de uso:** Alinhar tipografia, contorno e cores à identidade visual do vídeo.
-- **Caption Presets:** reutilização de estilos.  
-  **Implementado no ClipForge.** Presets de estilo disponíveis no editor de corte.  
-  **Caso de uso:** Reutilizar uma aparência consistente de legendas em diversos projetos.
 - **Closed Captions:** legendas que podem ser ativadas ou desativadas pelo espectador.  
   **Caso de uso:** Permitir que o público escolha se deseja visualizar as legendas.
 - **Open Captions:** legendas incorporadas à imagem.  
@@ -1113,17 +863,8 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Reaproveitar transcrições ou traduções produzidas em outros sistemas.
 - **Subtitle Export:** exportação em formatos como SRT, VTT, ASS e TTML.  
   **Caso de uso:** Entregar legendas editáveis e compatíveis com diferentes plataformas.
-- **Subtitle Burn-in:** renderização permanente das legendas no vídeo.  
-  **Implementado no ClipForge.** Cues da revisão são gravados na imagem do MP4.  
-  **Caso de uso:** Incorporar legendas estilizadas permanentemente à imagem final.
 - **Transcript Search:** pesquisa por palavras na transcrição.  
   **Caso de uso:** Encontrar uma frase ou assunto sem assistir a todo o material.
-- **Transcript-based Navigation:** navegação pelo vídeo selecionando palavras da transcrição.  
-  **Implementado no ClipForge.** Selecione um trecho transcrito para posicionar a reprodução no editor de corte.  
-  **Caso de uso:** Ir diretamente ao momento de uma fala clicando na transcrição.
-- **Caption Synchronization:** correção de diferenças temporais entre fala e legenda.&#x20;  
-  **Implementado no ClipForge.** Os tempos da transcrição e os ajustes de borda dos cues alimentam a prévia e o render.  
-  **Caso de uso:** Corrigir legendas que aparecem antes ou depois da fala correspondente.
 
   [image](https://www.google.com/s2/favicons?domain=https://www.adobe.com\&sz=32)
 
@@ -1133,41 +874,17 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **17. Edição e manipulação de áudio**
 
-- **Volume Control:** controle do volume.  
-  **Implementado no ClipForge.** Controle de volume no corte e de ganho na sequência.  
-  **Caso de uso:** Equilibrar fala, música e efeitos para que sejam ouvidos adequadamente.
-- **Clip Gain:** ajuste do ganho individual de um clipe.  
-  **Implementado no ClipForge.** Ganho estático ou animado no acabamento do trecho.  
-  **Caso de uso:** Corrigir uma gravação individual que está mais alta ou baixa que as demais.
-- **Track Gain:** ajuste do ganho de uma trilha.  
-  **Implementado no ClipForge.** Ganho por faixa em Tratar a voz e mixar faixa de áudio.  
-  **Caso de uso:** Ajustar de uma vez o nível de uma trilha inteira, como a música.
 - **Audio Mixer:** controle centralizado de múltiplas fontes sonoras.  
   **Cobertura parcial no ClipForge.** Mixagem da sequência com ganho, balanço e silêncio por faixa.  
   **Caso de uso:** Equilibrar todas as fontes sonoras e conferir seus níveis em um único local.
-- **Pan:** posicionamento do áudio entre os canais esquerdo e direito.  
-  **Implementado no ClipForge.** Balanço estéreo por trecho ou faixa na sequência.  
-  **Caso de uso:** Criar localização sonora, como um veículo passando da esquerda para a direita.
-- **Stereo Balance:** ajuste do equilíbrio estéreo.  
-  **Implementado no ClipForge.** Balanceamento independente da contribuição esquerda e direita.  
-  **Caso de uso:** Corrigir uma gravação cuja reprodução está mais forte em um lado.
 - **Mono Conversion:** conversão para áudio mono.  
   **Caso de uso:** Centralizar uma fala ou preparar uma faixa compatível com saída mono.
 - **Stereo Conversion:** configuração ou conversão para estéreo.  
   **Caso de uso:** Preparar uma faixa de dois canais para o formato de entrega, sem presumir ganho de espacialidade.
 - **Channel Mapping:** associação de canais de entrada e saída.  
   **Caso de uso:** Direcionar microfones ou canais específicos para as saídas corretas.
-- **Audio Fade In:** aumento gradual do volume.  
-  **Implementado no ClipForge.** Fade de entrada em quadros por trecho de áudio.  
-  **Caso de uso:** Introduzir música ou ambiência suavemente.
-- **Audio Fade Out:** redução gradual do volume.  
-  **Implementado no ClipForge.** Fade de saída em quadros por trecho de áudio.  
-  **Caso de uso:** Encerrar música ou efeitos sem interrupção abrupta.
 - **Audio Crossfade:** transição gradual entre dois áudios.  
   **Caso de uso:** Unir trechos sonoros evitando estalos e mudanças perceptíveis.
-- **Audio Keyframes:** alterações automatizadas de parâmetros sonoros.  
-  **Implementado no ClipForge.** Tratar a voz e automatizar áudio do trecho permite quadros-chave de ganho e balanço.  
-  **Caso de uso:** Reduzir ou aumentar volume e efeitos em pontos específicos da montagem.
 - **Audio Automation:** registro e reprodução de alterações de parâmetros ao longo do tempo.  
   **Cobertura parcial no ClipForge.** A automação da sequência cobre ganho e balanço.  
   **Caso de uso:** Registrar ajustes de mixagem que devem variar ao longo da cena.
@@ -1175,9 +892,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Colocar gravações em níveis de referência mais consistentes.
 - **Peak Normalization:** normalização baseada nos picos.  
   **Caso de uso:** Ajustar o pico máximo de um clipe sem necessariamente uniformizar o volume percebido.
-- **Loudness Normalization:** normalização baseada na intensidade sonora percebida.  
-  **Implementado no ClipForge.** Ajuste de ganho ou normalização do MP4 da sequência pelo loudness integrado e pelo teto de pico verdadeiro. A escuta A/B compara os níveis, e a saída ajustada mantém o vídeo codificado do MP4 de origem.  
-  **Caso de uso:** Aproximar o volume percebido de diferentes vídeos ou falas.
 - **Automatic Gain Control:** controle automático de ganho.  
   **Caso de uso:** Compensar mudanças de intensidade na voz durante uma gravação.
 - **Audio Synchronization:** sincronização entre arquivos de áudio e vídeo.  
@@ -1188,9 +902,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Alinhar múltiplos equipamentos usando códigos temporais compatíveis.
 - **Voice-over Recording:** gravação de narração diretamente na timeline.  
   **Caso de uso:** Gravar uma narração enquanto se observa a montagem.
-- **Audio Extraction:** extração da trilha sonora de um vídeo.  
-  **Implementado no ClipForge.** Prévia em WAV da mixagem, de uma faixa ou de um item.  
-  **Caso de uso:** Obter a fala ou trilha de um vídeo para transcrição ou tratamento separado.
 - **Audio Replacement:** substituição do áudio original.  
   **Caso de uso:** Trocar um áudio de baixa qualidade por uma gravação melhor.
 - **Audio Looping:** repetição contínua de áudio.  
@@ -1243,9 +954,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Aumentar a separação entre fala e ruído de baixo nível.
 - **Noise Gate:** atenuação de sinais abaixo de determinado limite.  
   **Caso de uso:** Atenuar o ruído ambiente entre falas sem eliminar palavras importantes.
-- **De-esser:** redução de sibilância.  
-  **Implementado no ClipForge.** Controle do «s» do tratamento de voz, por trecho ou por faixa, com um controle de força.  
-  **Caso de uso:** Reduzir sons de S e outras sibilâncias que incomodam o ouvinte.
 - **De-noise:** redução de ruído de fundo.  
   **Cobertura parcial no ClipForge.** O tratamento de voz reduz até 18 dB do ruído contínuo, medido na gravação, e sai na prévia e no MP4. Ruído que varia e outras vozes saem pouco. Prévia e QC → Redução de ruído (A/B) continua uma experiência à parte, só em WAV.  
   **Caso de uso:** Diminuir ventiladores, ar-condicionado ou ruído constante de gravação.
@@ -1278,9 +986,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Recuperar entrevistas, registros históricos ou áudios com vários defeitos.
 - **Dereverberation:** redução da ambiência acústica capturada.  
   **Caso de uso:** Reduzir o som refletido de salas grandes ou ambientes pouco tratados.
-- **Automatic Audio Ducking:** redução da música durante as falas.  
-  **Implementado no ClipForge.** O fluxo de Anúncios verticais pode abaixar a trilha durante a fala.  
-  **Caso de uso:** Manter a música audível sem encobrir o diálogo.
 - **Dialogue Leveling:** uniformização do volume das falas.  
   **Caso de uso:** Compensar diferenças de volume entre participantes de um podcast.
 - **Source Separation:** separação de fontes sonoras presentes em uma mesma gravação.  
@@ -1336,12 +1041,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Encontrar ataques de bateria, impactos ou outros sons curtos e definidos.
 - **Audio Peak Detection:** identificação de picos sonoros.  
   **Caso de uso:** Localizar momentos de intensidade máxima para análise ou destaques.
-- **Silence Detection:** identificação de regiões silenciosas.  
-  **Implementado no ClipForge.** Percepção assistida identifica intervalos silenciosos por amostra na mixagem.  
-  **Caso de uso:** Identificar pausas que podem ser encurtadas ou problemas de gravação.
-- **Voice Activity Detection (VAD):** identificação de regiões contendo atividade vocal.  
-  **Implementado no ClipForge.** Detecção de atividade de voz na etapa de transcrição.  
-  **Caso de uso:** Delimitar intervalos de fala para transcrição, cortes ou redução de música.
 - **Music Detection:** identificação de trechos contendo música.  
   **Caso de uso:** Separar trechos com trilha musical de regiões dominadas por fala ou ambiente.
 - **Sound Event Detection:** identificação de eventos sonoros específicos.  
@@ -1373,17 +1072,8 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Peak Meter:** monitoramento dos picos de áudio.  
   **Cobertura parcial no ClipForge.** QC informa o pico de amostra da mixagem em dBFS.  
   **Caso de uso:** Conferir se os sinais estão próximos do limite de amplitude.
-- **LUFS Meter:** monitoramento da intensidade sonora percebida.  
-  **Implementado no ClipForge.** QC de Anúncios verticais e revisão de áudio da sequência medem o LUFS integrado do MP4 de entrega.  
-  **Caso de uso:** Verificar se a intensidade percebida atende ao padrão de publicação.
-- **True Peak Meter:** estimativa dos picos reais do sinal reconstruído.  
-  **Implementado no ClipForge.** QC de Anúncios verticais e revisão de áudio da sequência medem o pico verdadeiro do MP4 de entrega.  
-  **Caso de uso:** Identificar picos entre amostras que podem causar distorção após codificação.
 - **Phase Meter:** análise das relações de fase entre canais.  
   **Caso de uso:** Detectar possíveis cancelamentos ou incompatibilidade entre os canais estéreo.
-- **Clipping Detection:** identificação de saturação sonora.  
-  **Implementado no ClipForge.** QC marca clipping a partir do pico de amostra da mixagem float.  
-  **Caso de uso:** Encontrar regiões distorcidas porque o áudio ultrapassou o limite de sinal.
 - **Dynamic Range Analysis:** análise da faixa dinâmica.  
   **Caso de uso:** Avaliar se a gravação alterna entre níveis confortáveis ou excessivamente variáveis.
 - **Audio/Video Drift Detection:** identificação de perda progressiva de sincronização.  
@@ -1395,9 +1085,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Shape Layers:** criação de formas vetoriais.  
   **Cobertura parcial no ClipForge.** O Carrossel em vídeo oferece camadas de formas retangulares.  
   **Caso de uso:** Criar gráficos escaláveis para títulos, interfaces e elementos de marca.
-- **Rectangle Tool:** criação de retângulos.  
-  **Implementado no ClipForge.** Adicione e ajuste uma forma retangular no Carrossel em vídeo.  
-  **Caso de uso:** Construir fundos, cartões informativos e caixas de texto.
 - **Ellipse Tool:** criação de círculos e elipses.  
   **Caso de uso:** Criar indicadores circulares, marcadores ou elementos decorativos.
 - **Polygon Tool:** criação de polígonos.  
@@ -1703,9 +1390,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Animar fotografias e ilustrações para criar imagens de apoio.
 - **Video-to-Video:** transformação generativa de um vídeo existente.  
   **Caso de uso:** Estilizar ou transformar gravações mantendo características relevantes do material de entrada.
-- **Text-to-Speech:** geração de fala a partir de texto.  
-  **Implementado no ClipForge.** A produção narrativa gera áudio do roteiro com o worker local Kokoro.  
-  **Caso de uso:** Gerar narração para vídeos explicativos a partir de um roteiro.
 - **Voice Cloning:** reprodução sintética das características de uma voz autorizada.  
   **Caso de uso:** Produzir narração com características de uma voz cujo uso foi autorizado.
 - **Automatic Dubbing:** geração automatizada de dublagens.  
@@ -1743,9 +1427,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Reunir automaticamente mídias que correspondem a critérios como resolução ou etiqueta.
 - **Media Pool:** gerenciamento centralizado dos arquivos de mídia.  
   **Caso de uso:** Administrar todos os arquivos utilizados por uma ou mais sequências.
-- **Metadata Extraction:** extração de informações técnicas.  
-  **Implementado no ClipForge.** Importação lê duração, resolução, FPS e codecs da fonte.  
-  **Caso de uso:** Identificar codec, resolução, duração e outros dados necessários ao processamento.
 - **Metadata Editing:** edição de metadados.  
   **Caso de uso:** Corrigir nomes, descrições ou informações de organização de uma mídia.
 - **Media Tagging:** associação de etiquetas.  
@@ -1758,9 +1439,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Encontrar mídias específicas em projetos com centenas de arquivos.
 - **Thumbnail Generation:** geração de miniaturas.  
   **Caso de uso:** Reconhecer visualmente o conteúdo de cada arquivo sem reproduzi-lo.
-- **Contact Sheet:** geração de uma grade de quadros representativos.  
-  **Implementado no ClipForge.** Prancha com quadros amostrados na janela da revisão.  
-  **Caso de uso:** Examinar uma gravação por uma grade de imagens representativas.
 - **Scene Indexing:** indexação das cenas.  
   **Caso de uso:** Localizar rapidamente cenas específicas dentro de gravações longas.
 - **Media Relinking:** recuperação de vínculos com arquivos movidos.  
@@ -1789,9 +1467,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Recuperar a montagem após falha, corrupção ou perda de dados.
 - **Autosave:** salvamento automático.  
   **Caso de uso:** Reduzir a perda de alterações em caso de fechamento inesperado.
-- **Version History:** histórico de versões.  
-  **Implementado no ClipForge.** Histórico de revisões de sequência com links estáveis e seleção da versão atual.  
-  **Caso de uso:** Recuperar uma versão anterior ou comparar mudanças importantes.
 - **Undo/Redo:** reversão e reaplicação de operações.  
   **Cobertura parcial no ClipForge.** Desfazer última montagem grava uma nova revisão. O histórico permite restaurar versões já salvas.  
   **Caso de uso:** Corrigir uma operação indesejada ou reaplicar uma alteração desfeita.
@@ -1802,9 +1477,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Reutilizar músicas, gráficos, fontes e elementos de identidade visual.
 - **Stock Media Integration:** acesso a bancos de mídias.  
   **Caso de uso:** Encontrar material de apoio licenciado sem sair do ambiente de edição.
-- **Media Ingest:** importação estruturada de arquivos.  
-  **Implementado no ClipForge.** Importação local e download autorizado vinculam a mídia original ao projeto.  
-  **Caso de uso:** Importar arquivos, conferir características e organizá-los de maneira consistente.
 
 # **26. Reprodução, preview e desempenho**
 
@@ -1814,17 +1486,8 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Reduzir o custo do preview durante edições que não exigem máxima nitidez.
 - **Dynamic Preview Resolution:** adaptação da resolução conforme o desempenho.  
   **Caso de uso:** Manter a reprodução fluida adaptando a qualidade à carga de trabalho.
-- **Render Cache:** armazenamento temporário de regiões processadas.  
-  **Implementado no ClipForge.** Cache por assinatura da revisão, das entradas, da janela e da receita, com validação por hash.  
-  **Caso de uso:** Reproduzir efeitos complexos sem recalculá-los a cada visualização.
 - **Smart Cache:** identificação automática de regiões que precisam de cache.  
   **Caso de uso:** Armazenar automaticamente trechos pesados que prejudicam a reprodução.
-- **Background Rendering:** renderização durante a edição.  
-  **Implementado no ClipForge.** Jobs de prévia e exportação com espera local, progresso, cancelamento e consulta dos resultados confirmados.  
-  **Caso de uso:** Processar partes da montagem enquanto o editor continua trabalhando.
-- **Pacote compacto de revisão:** consulta das evidências e do estado de uma janela da sequência.  
-  **Implementado no ClipForge.** Reúne fala literal com índices de palavras, quadros disponíveis, alertas, alterações, QC e estado dos jobs e do cache. As referências permitem abrir PNGs e WAVs sob demanda.  
-  **Caso de uso:** Retomar uma revisão interrompida ou enviar ao agente o contexto necessário para avaliar um trecho.
 - **GPU Acceleration:** aceleração de operações por GPU.  
   **Caso de uso:** Acelerar filtros, composição e outras operações gráficas compatíveis.
 - **Hardware Decoding:** decodificação acelerada por hardware.  
@@ -1839,22 +1502,10 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Evitar gastar recursos calculando elementos que ainda não precisam ser exibidos.
 - **Region of Interest Rendering:** processamento limitado a determinada região.  
   **Caso de uso:** Processar somente a área visível ou relevante para uma operação.
-- **Selective Rendering:** renderização de elementos ou intervalos específicos.  
-  **Implementado no ClipForge.** Prévia por quadro ou intervalo, com isolamento de faixa e item nos modos compatíveis.  
-  **Caso de uso:** Atualizar apenas as partes alteradas de uma composição ou sequência.
 - **Pre-rendering:** processamento antecipado de composições complexas.  
   **Caso de uso:** Preparar efeitos pesados para que possam ser reproduzidos sem interrupções.
-- **Frame Caching:** armazenamento temporário de quadros.  
-  **Implementado no ClipForge.** O cache da revisão reutiliza quadros PNG e pranchas já confirmados.  
-  **Caso de uso:** Reutilizar quadros já calculados durante navegação e revisão.
-- **Audio Caching:** armazenamento temporário do áudio processado.  
-  **Implementado no ClipForge.** O cache da revisão reutiliza WAV confirmados, inclusive a comparação A/B.  
-  **Caso de uso:** Evitar recalcular tratamento e efeitos sonoros a cada reprodução.
 - **Memory Caching:** utilização da memória RAM para conteúdo intermediário.  
   **Caso de uso:** Acessar rapidamente dados intermediários durante a edição, dentro do limite de RAM.
-- **Disk Caching:** armazenamento de conteúdo intermediário em disco.  
-  **Implementado no ClipForge.** Resultados de revisão persistem em disco com recibo e hash.  
-  **Caso de uso:** Armazenar resultados maiores ou persistentes sem ocupar toda a memória RAM.
 - **Dropped Frame Detection:** identificação de quadros perdidos durante a reprodução.  
   **Caso de uso:** Identificar quando o preview não está exibindo todos os quadros no tempo correto.
 - **Performance Monitoring:** monitoramento do desempenho.  
@@ -1863,12 +1514,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Desativar efeitos pesados para agilizar a montagem e conferir a imagem original.
 - **Low-resolution Proxies:** utilização de arquivos de baixa resolução para edição.  
   **Caso de uso:** Permitir navegação fluida em gravações 4K ou de codecs exigentes.
-- **Source Monitor:** reprodução independente do arquivo original.  
-  **Implementado no ClipForge.** O editor de corte e a sequência permitem reproduzir a fonte original.  
-  **Caso de uso:** Selecionar trechos aproveitáveis de uma gravação antes de inseri-los na timeline.
-- **Program Monitor:** reprodução do resultado da edição.  
-  **Implementado no ClipForge.** Prévia em MP4 da composição a partir da revisão selecionada.  
-  **Caso de uso:** Conferir a composição final com os cortes, efeitos e sobreposições aplicados.
 - **Loop Preview:** reprodução repetida de um intervalo.  
   **Caso de uso:** Revisar repetidamente um corte, transição ou sincronização específica.
 - **Full-screen Preview:** pré-visualização em tela cheia.  
@@ -1880,24 +1525,12 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **27. Presets, templates e extensibilidade**
 
-- **Effect Presets:** armazenamento de configurações de efeitos.  
-  **Implementado no ClipForge.** Presets de composição e tratamento de imagem em Edição.  
-  **Caso de uso:** Reutilizar a mesma configuração de desfoque, nitidez ou outro efeito.
 - **Animation Presets:** armazenamento de configurações de animações.  
   **Caso de uso:** Padronizar movimentos de títulos e gráficos sem criar novos keyframes.
 - **Transition Presets:** armazenamento de configurações de transições.  
   **Caso de uso:** Aplicar transições recorrentes com duração e comportamento consistentes.
 - **Color Presets:** armazenamento de configurações cromáticas.  
   **Caso de uso:** Reproduzir a aparência cromática de uma série ou campanha.
-- **Audio Presets:** armazenamento de configurações sonoras.  
-  **Implementado no ClipForge.** Presets de mixagem na sequência e pontos de partida do tratamento de voz (Rua, Vento, Multidão). Não há como salvar os próprios.  
-  **Caso de uso:** Reutilizar tratamentos de voz ou configurações de mixagem.
-- **Caption Templates:** modelos de legendas.  
-  **Implementado no ClipForge.** Presets de legenda no editor de corte e no acabamento da sequência.  
-  **Caso de uso:** Padronizar legendas de clipes sem configurar tipografia manualmente.
-- **Motion Graphics Templates:** modelos editáveis de elementos animados.  
-  **Implementado no ClipForge.** O Carrossel em vídeo oferece modelos editáveis de título animado e cartão de destaque.  
-  **Caso de uso:** Editar textos e parâmetros de animações prontas sem reconstruir sua estrutura.
 - **Layout Templates:** modelos de distribuição visual.  
   **Caso de uso:** Aplicar rapidamente composições recorrentes, como webcam sobre gameplay.
 - **Sequence Templates:** modelos de sequências.  
@@ -1916,9 +1549,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Editar propriedades de uma composição interna sem precisar abri-la.
 - **Parameterized Templates:** modelos controlados por variáveis.  
   **Caso de uso:** Gerar variações de vídeos a partir de dados como nome, cor, preço e duração.
-- **Batch Editing:** aplicação de operações em múltiplos elementos.  
-  **Implementado no ClipForge.** Lotes de montagem com simulação, lista de alterações, erros por operação e aplicação atômica em uma revisão. Os presets de zoom entram no mesmo fluxo, com prévia visual e chaves editáveis.  
-  **Caso de uso:** Aplicar uma mudança de estilo, posição ou efeito a diversos clipes de uma vez.
 - **Batch Processing:** processamento automatizado de múltiplos arquivos.  
   **Caso de uso:** Transcrever, converter ou exportar vários arquivos sem intervenção individual.
 - **Macros:** agrupamento de operações repetitivas.  
@@ -1937,33 +1567,15 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Reduzir o número de ações com mouse durante operações frequentes.
 - **Custom Workspaces:** personalização das áreas de trabalho.  
   **Caso de uso:** Organizar painéis conforme a atividade, como montagem, cor ou áudio.
-- **API Integration:** controle e integração por interfaces programáticas.  
-  **Implementado no ClipForge.** API local para ler revisões, simular e aplicar operações, revisar e exportar.  
-  **Caso de uso:** Permitir que agentes, sistemas e aplicações externas controlem a edição programaticamente.
 - **Command-line Rendering:** renderização por linha de comando.  
   **Caso de uso:** Renderizar projetos por scripts, pipelines ou comandos automatizados.
-- **Headless Rendering:** renderização sem interface gráfica.  
-  **Implementado no ClipForge.** A exportação MP4 da sequência pode ser agendada pela API local.  
-  **Caso de uso:** Executar processamento e exportação em servidores ou workers sem abrir o editor.
 - **External Tool Integration:** integração com ferramentas externas de processamento.  
   **Caso de uso:** Delegar tarefas específicas a ferramentas especializadas de áudio, vídeo ou IA.
 
 # **28. Renderização e exportação**
 
-- **Render Queue:** fila de renderização.  
-  **Implementado no ClipForge.** Fila local de jobs com consulta de estado, progresso e cancelamento.  
-  **Caso de uso:** Organizar vários trabalhos de renderização para execução controlada.
 - **Batch Export:** exportação de múltiplos vídeos.  
   **Caso de uso:** Exportar diversos clipes ou versões sem repetir cada configuração manualmente.
-- **Background Export:** exportação sem bloquear a edição.  
-  **Implementado no ClipForge.** Exportação em job da revisão escolhida.  
-  **Caso de uso:** Continuar a edição enquanto uma versão do projeto é exportada.
-- **Variantes por conta:** preparação e aprovação de uma entrega por perfil de destino.  
-  **Implementado no ClipForge.** Cada variante vincula uma revisão e um MP4 aprovados a uma conta. A ficha e o manifesto local guardam público, abertura, chamada, título, descrição ou texto de postagem, idioma, autoria, créditos e quadro de capa conforme preenchidos.  
-  **Caso de uso:** Entregar duas versões da mesma pauta com abertura, ritmo e chamada adequados ao público de cada conta.
-- **Metadados de exportação:** gravação de campos editoriais no contêiner MP4.  
-  **Implementado no ClipForge.** A prévia mostra as tags públicas selecionadas. A exportação grava os valores com cópia dos streams e verifica os hashes de áudio e vídeo.  
-  **Caso de uso:** Atualizar título, descrição, idioma, autoria ou créditos de uma entrega aprovada mantendo o áudio e o vídeo codificados.
 - **Partial Export:** exportação de intervalos específicos.  
   **Cobertura parcial no ClipForge.** Trechos MP4 e WAV são baixáveis pela prévia. A exportação da sequência usa a revisão inteira.  
   **Caso de uso:** Gerar apenas um trecho para aprovação, teste ou publicação.
@@ -2003,9 +1615,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Atender à resolução exigida pela plataforma ou pelo cliente.
 - **Frame Rate Control:** definição da taxa de quadros.  
   **Caso de uso:** Definir a fluidez da reprodução e adequar o vídeo ao padrão de entrega.
-- **Constant Frame Rate:** exportação com taxa de quadros constante.  
-  **Implementado no ClipForge.** A exportação MP4 da sequência gera 30 fps constantes.  
-  **Caso de uso:** Produzir arquivos com temporização previsível para edição e publicação.
 - **Variable Frame Rate:** exportação com taxa de quadros variável, quando suportado.  
   **Caso de uso:** Representar variações de taxa de quadros quando o destino aceita esse comportamento.
 - **Constant Bitrate:** codificação com taxa de bits constante.  
@@ -2040,20 +1649,8 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Renderizar quadros individuais para VFX, animação ou recuperação de renderizações interrompidas.
 - **GIF Export:** exportação como GIF animado.  
   **Caso de uso:** Criar animações curtas para ambientes que aceitam GIF, respeitando suas limitações.
-- **Audio-only Export:** exportação somente do áudio.  
-  **Implementado no ClipForge.** Download da janela de escuta em WAV estéreo a 48 kHz.  
-  **Caso de uso:** Entregar podcasts, narrações ou trilhas para tratamento separado.
 - **Subtitle-only Export:** exportação somente das legendas.  
   **Caso de uso:** Fornecer legendas externas para publicação, tradução ou revisão.
-- **Frame Export:** exportação de um quadro como imagem.  
-  **Implementado no ClipForge.** Quadro isolado baixável em PNG.  
-  **Caso de uso:** Extrair uma imagem específica para referência, aprovação ou material gráfico.
-- **Thumbnail Export:** exportação de miniaturas.  
-  **Implementado no ClipForge.** A variante por conta pode incluir uma capa PNG extraída do quadro escolhido no MP4 aprovado.  
-  **Caso de uso:** Gerar a imagem de capa que será usada na apresentação do vídeo.
-- **Loudness Target:** definição de um nível sonoro de referência.  
-  **Implementado no ClipForge.** A revisão de áudio da sequência aceita alvo de LUFS, tolerância e teto de pico verdadeiro no perfil de entrega.  
-  **Caso de uso:** Adequar o volume percebido ao padrão escolhido de publicação ou transmissão.
 - **Estimated File Size:** estimativa do tamanho do arquivo final.  
   **Caso de uso:** Verificar antecipadamente se a saída atende a limites de armazenamento ou upload.
 - **Maximum Render Quality:** utilização de algoritmos de processamento de maior qualidade.  
@@ -2079,9 +1676,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 
 # **29. Controle de qualidade — Quality Control**
 
-- **Black Frame Detection:** identificação de quadros completamente pretos.  
-  **Implementado no ClipForge.** QC detecta intervalos de quadros com predominância de preto.  
-  **Caso de uso:** Encontrar telas pretas acidentais antes da publicação.
 - **Frozen Frame Detection:** identificação de quadros congelados involuntariamente.  
   **Caso de uso:** Identificar pausas involuntárias da imagem causadas por falhas na edição ou renderização.
 - **Duplicate Frame Detection:** identificação de quadros repetidos.  
@@ -2090,44 +1684,17 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Verificar descontinuidades inesperadas na sequência temporal dos quadros.
 - **Corrupted Frame Detection:** identificação de quadros corrompidos.  
   **Caso de uso:** Localizar quadros com defeitos de decodificação ou corrupção de dados.
-- **Blank Gap Detection:** identificação de espaços vazios na timeline.  
-  **Implementado no ClipForge.** QC e Percepção assistida alertam sobre lacunas de vídeo e áudio.  
-  **Caso de uso:** Encontrar intervalos vazios que provocariam interrupções involuntárias da montagem.
-- **Audio Clipping Detection:** identificação de saturação sonora.  
-  **Implementado no ClipForge.** QC mede clipping no pico de amostra da mixagem antes do AAC.  
-  **Caso de uso:** Identificar trechos com distorção causada por amplitude sonora excessiva.
-- **Audio Silence Detection:** identificação de ausência de áudio.  
-  **Implementado no ClipForge.** Percepção assistida exibe intervalos de silêncio e associa lacunas quando aplicável.  
-  **Caso de uso:** Encontrar falhas de áudio ou pausas não planejadas para revisão.
 - **Audio Sync Validation:** verificação da sincronização audiovisual.  
   **Cobertura parcial no ClipForge.** QC verifica mapeamento da fonte, inícios e durações dos streams com tolerância de um quadro.  
   **Caso de uso:** Verificar se movimentos labiais, impactos e outras ações correspondem ao áudio.
 - **Subtitle Sync Validation:** verificação da sincronização das legendas.  
   **Cobertura parcial no ClipForge.** Os cues têm tempos inspecionáveis e a mesma revisão alimenta a prévia e o render.  
   **Caso de uso:** Conferir se as legendas aparecem no momento correto das falas.
-- **Subtitle Overflow Detection:** identificação de legendas que ultrapassam seus limites.  
-  **Implementado no ClipForge.** A revisão de legibilidade mede a área ocupada pelo texto renderizado e aponta excesso de largura ou altura e velocidade de leitura.  
-  **Caso de uso:** Impedir que textos longos sejam cortados ou saiam da região reservada.
-- **Text Safe Area Validation:** verificação do posicionamento de textos.  
-  **Implementado no ClipForge.** A prévia de Anúncios verticais e a revisão de legibilidade da sequência assinalam texto em áreas cobertas pelos controles, conforme o perfil usado.  
-  **Caso de uso:** Evitar que textos sejam ocultados pelas bordas ou interfaces da plataforma.
 - **Visual Collision Detection:** identificação de sobreposições indesejadas.  
   **Cobertura parcial no ClipForge.** O QC marca sobreposição temporal de cues, e a revisão de legibilidade identifica interseções entre caixas renderizadas de legendas e títulos.  
   **Caso de uso:** Encontrar conflitos entre legendas, gráficos, rostos e outros elementos.
-- **Aspect Ratio Validation:** verificação da proporção final.  
-  **Implementado no ClipForge.** QC e validação do render conferem o quadro vertical esperado.  
-  **Caso de uso:** Confirmar que a saída respeita o formato de tela solicitado.
-- **Resolution Validation:** verificação da resolução final.  
-  **Implementado no ClipForge.** Validação do MP4 confere a resolução planejada.  
-  **Caso de uso:** Conferir se as dimensões do arquivo final atendem à especificação.
-- **Frame Rate Validation:** verificação da taxa de quadros.  
-  **Implementado no ClipForge.** A validação da sequência confere duração, contagem de quadros e cadência planejada.  
-  **Caso de uso:** Verificar se a taxa de quadros corresponde ao padrão planejado.
 - **Bitrate Validation:** verificação da taxa de bits.  
   **Caso de uso:** Confirmar que a taxa de bits atende aos limites técnicos da entrega.
-- **Loudness Compliance:** verificação da conformidade dos níveis sonoros.  
-  **Implementado no ClipForge.** QC de Anúncios verticais e revisão de áudio da sequência comparam LUFS integrado e pico verdadeiro com o perfil de entrega.  
-  **Caso de uso:** Conferir se o volume percebido e, quando exigido, os picos respeitam o padrão estabelecido.
 - **Color Gamut Validation:** identificação de cores fora do espaço cromático permitido.  
   **Caso de uso:** Detectar cores que ultrapassam os limites da especificação de entrega.
 - **Flicker Detection:** identificação de oscilações visuais.  
@@ -2140,9 +1707,6 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Caso de uso:** Conferir se a pessoa ou objeto importante permanece visível após o reenquadramento.
 - **Face Crop Detection:** identificação de rostos cortados inadequadamente.  
   **Caso de uso:** Identificar momentos em que o recorte elimina partes relevantes do rosto involuntariamente.
-- **Render Integrity Check:** verificação da integridade do arquivo renderizado.  
-  **Implementado no ClipForge.** A validação confere streams e duração; os artefatos da sequência têm hash de integridade.  
-  **Caso de uso:** Verificar se o arquivo abre, decodifica e possui as características esperadas.
 - **VMAF:** avaliação computacional da qualidade perceptual de vídeo.  
   **Caso de uso:** Comparar a qualidade perceptual estimada de versões comprimidas com uma referência adequada.
 - **SSIM:** avaliação da similaridade estrutural entre imagens.  
