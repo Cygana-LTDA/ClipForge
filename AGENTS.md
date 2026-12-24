@@ -196,5 +196,5 @@ reference, and create no phase, status or roadmap documents unless asked.
 
 1. Review the final diff and confirm that no unrelated user files are included.
 2. Run the appropriate validation; update documentation and comments where needed.
-3. Report the tests run and any validation not performed.
-4. Commit only when explicitly requested.
+3. Every asset of an approved video, brand-only ones too, is in the library (`python -m library`) with owner and license; client data never is.
+4. Report the tests run and any validation not performed. Commit only when explicitly requested.
