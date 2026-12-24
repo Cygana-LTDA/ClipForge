@@ -109,6 +109,8 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
   `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
 - **Câmera de um lugar na horizontal:** `S.deitada=dict(cx=240, hz=..., f=...)` na função do lugar, com as chaves de `camera=` (o que faltar é o da vertical). `S.abertura` é a câmera com que o lugar aparece no formato em uso;
   `S.cam0` continua a da vertical, porque as texturas se ancoram no que ela via. Lugar sem `deitada` aparece com o enquadramento da vertical, puxado para a esquerda, e `planos` e `confere` avisam.
+- **As salas de marca têm a mesma lente:** `f=335` (`LENTE_DEITADA`, em `motor/salas_.py`) e `z=0`; `cx` e `hz` (82 a 92) variam por sala. Uma pessoa a 3,6 m ocupa cerca de 60% da altura, com os pés na tela, e não muda de
+  tamanho ao trocar de sala. Meio corpo: `camera=dict(z=1.5)`.
 - **Lugares fora das salas de marca:** os fechados usam `f=335`; os abertos ou altos (`praia`, `rua_*`, `galpao`, `galpao_patio`, `terraco`) e a padaria usam `f=252`, `hz=130` (142 na rua de lojas), porque de perto perdem letreiro, telhado, copa ou
   varal; neles a pessoa ocupa cerca de 45% da altura. Para ela ter o tamanho das salas: `camera=dict(f=335, hz=90)`. Em `floricultura` e `casa`, quem fica na frente do balcão ou da mesa pede `camera=dict(f=252, hz=100)`, senão os pés saem da tela.
   Móvel de primeiro plano que ficaria cortado na borda muda de lugar com `formato.escolhe(vertical, horizontal)`. `CAMERAS` da Cygana e da praia já vêm com o horizonte da tela em uso.
