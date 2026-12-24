@@ -229,18 +229,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-60. Os vídeos foram conferidos só por folhas de quadros. Em 23/12 ele abriu o da AtomX no celular («Deu boa»). Falta ver os
-    outros quatro tocando.
-64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
-98. **«Não pisca» (Cygana): robô leve ou médio na voz do olho?** Ele vai decidir com o pessoal. As duas versões estão em
-    `artifacts/historias/cygana-sexta/entrega-v2/`, com a receita no `LEIA.md`.
-99. **«Casa comigo?» (IRISAC): a versão 3 com vozes está boa?** `artifacts/melhorias-ondas/irisac-final/irisac-casa-comigo-teste-v3.mp4`.
-100. **Vozes para publicar.** O áudio dos dois vídeos é do plano grátis do ElevenLabs, só para teste. Falta o usuário assinar o
-    Starter, na conta que escolher; depois, gerar as falas de novo e montar as versões finais.
-101. **Ouvir os temas sozinhos.** Ninguém ouviu `sons.py tema` das duas músicas. Há 20 s de cada em `artifacts/melhorias-ondas/sons-acervo/`.
-102. O efeito de robô e o corte das falas são scripts da história da Cygana (`vozes/robo.py`, `vozes/cortar.py`). Levar ao estúdio
-    se a voz com robô for aprovada ou outra história precisar deles.
-103. **Acabamento do olho da Cygana: linha lisa ou com luz?** Os vídeos usam «com luz», escolha provisória do agente.
+102. **Voz de robô no estúdio.** Aprovada pelo usuário em 24/12. Falta levar o efeito e o corte das falas (`vozes/robo.py` e
+    `vozes/cortar.py`, da história da Cygana) para o estúdio, com a dose como opção.
+103. **Olho da Cygana: acabamento com luz.** Escolhido pelo usuário em 24/12. Falta trocar no código o aviso de escolha provisória.
 109. Na vertical, `Efeito('sombra_de_cima')` ignora `em=`. Corrigir muda um desenho registrado: decidir junto com o registro.
 110. Na vertical, dois `Close` no mesmo plano escurecem o primeiro. Na horizontal está certo.
 111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
