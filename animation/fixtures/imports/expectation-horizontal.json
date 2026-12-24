@@ -1,0 +1,7 @@
+{
+  "description": "O mesmo projeto com a revisão atual horizontal: o formato já está decidido (formato do harness, não é contrato público).",
+  "projectId": "f1000000-0000-4000-8000-000000000001",
+  "currentRevisionId": "f2000000-0000-4000-8000-000000000001",
+  "manifestSha256": "70ca4ddcaee621214e0163975fcf2bdaddacacd9312b36bbdf7a26734f4995df",
+  "format": "horizontal"
+}

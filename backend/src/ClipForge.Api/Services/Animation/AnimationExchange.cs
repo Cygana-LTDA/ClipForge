@@ -96,6 +96,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         var basis = new AnimationImportBasis(projectId, project.CurrentRevisionId, manifest.Sha256, brand.Id, narration);
         var catalog = ParseJson(manifest.Bytes).AsObject();
         var english = request.Language == "en";
+        // Without a revision nothing settled the format: that package is the vertical one, which also offers the horizontal.
+        var horizontal = await store.SettledFormatAsync(project, ct) == FrameFormat.Horizontal;
 
         var package = new JsonObject
         {
@@ -110,7 +112,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["basis"] = "<copie basis sem alterar | copy basis unchanged>",
                 ["document"] = $"<{AnimationComposition.ContractName} v{AnimationComposition.CurrentVersion}>",
             },
-            ["instructions"] = new JsonArray(Instructions(english, narration is not null).Select(line => (JsonNode?)line).ToArray()),
+            ["instructions"] = new JsonArray(Instructions(english, narration is not null, horizontal).Select(line => (JsonNode?)line).ToArray()),
             ["project"] = new JsonObject
             {
                 ["id"] = projectId.ToString("D"),
@@ -119,7 +121,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["revisionCount"] = project.RevisionCount,
             },
             ["brief"] = request.Brief,
-            ["format"] = new JsonObject
+            ["format"] = horizontal ? HorizontalFormatNode() : new JsonObject
             {
                 ["documentContract"] = AnimationComposition.ContractName,
                 ["documentVersion"] = AnimationComposition.CurrentVersion,
@@ -144,7 +146,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             ["limits"] = new JsonObject
             {
                 ["maxDocumentBytes"] = AnimationDocumentValidator.MaxDocumentBytes,
-                ["maxScenes"] = AnimationComposition.MaxScenes(FrameFormat.Vertical),
+                ["maxScenes"] = AnimationComposition.MaxScenes(horizontal ? FrameFormat.Horizontal : FrameFormat.Vertical),
                 ["maxLayersPerScene"] = AnimationDocumentValidator.MaxLayersPerScene,
                 ["maxDataSeries"] = AnimationDocumentValidator.MaxDataSeries,
                 ["minDataPoints"] = AnimationDocumentValidator.MinDataPoints,
@@ -235,6 +237,9 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             if (result.Stale && OnlyStale(result) && await SameAsCurrentAsync(project, built, ct) is { } same)
                 return await store.SaveImportAsync(projectId, envelope.ImportSha256, project.CurrentRevisionId, same, envelope.Document, built,
                     result.Document, ct);
+            // Same code as POST /revisions. A stale package goes first: its format may be the old project's.
+            if (!result.Stale && result.Issues.Any(issue => issue.Code == AnimationImportCodes.FormatMismatch))
+                throw new AnimationFormatFixedException(FrameFormat.Get(project.Format), envelope.Declared.Format!, result.Issues);
             throw new AnimationImportRefusedException(result.Stale
                 ? "O projeto ou o manifesto mudou depois da exportação do pacote; nada foi gravado."
                 : "A importação não passou na validação; nada foi gravado.", result.Issues, result.Stale);
@@ -248,7 +253,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     {
         // The same context POST /revisions builds: manifest, fonts, narration and transcript, tracks and the project's assets.
         var built = await contexts.BuildAsync(envelope.Document, revisionId, project.Id, ct);
-        var expected = new AnimationImportExpectation(project.Id, project.CurrentRevisionId, built.Manifest.Sha256);
+        var expected = new AnimationImportExpectation(project.Id, project.CurrentRevisionId, built.Manifest.Sha256,
+            await store.SettledFormatAsync(project, ct));
         return (AnimationImport.Validate(envelope, expected, built.Context), built);
     }
 
@@ -359,13 +365,28 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             }).ToArray());
     }
 
-    /// <summary>Authoring instructions in the package language (pt-BR and English are both supported).</summary>
+    /// <summary>The measures of a horizontal project: its own at the top, and no other format to choose.</summary>
+    private static JsonObject HorizontalFormatNode() => new()
+    {
+        ["documentContract"] = AnimationComposition.ContractName,
+        ["documentVersion"] = AnimationComposition.CurrentVersion,
+        ["acceptedDocumentVersions"] = new JsonArray(AnimationComposition.FirstVersion, AnimationComposition.CurrentVersion),
+        ["name"] = FrameFormat.Horizontal.Name,
+        ["width"] = FrameFormat.Horizontal.Width,
+        ["height"] = FrameFormat.Horizontal.Height,
+        ["fps"] = FrameFormat.Horizontal.Fps,
+        ["maxDurationFrames"] = FrameFormat.Horizontal.MaxFrames,
+        ["textArea"] = AreaNode(FrameFormat.Horizontal.TextArea!),
+        ["captionArea"] = AreaNode(FrameFormat.Horizontal.CaptionArea!),
+    };
+
     private static JsonObject AreaNode(FrameArea area) => new()
     {
         ["left"] = area.Left, ["top"] = area.Top, ["right"] = area.Right, ["bottom"] = area.Bottom,
     };
 
-    private static IEnumerable<string> Instructions(bool english, bool narrated)
+    /// <summary>Authoring instructions in the package language (pt-BR and English are both supported).</summary>
+    private static IEnumerable<string> Instructions(bool english, bool narrated, bool horizontal)
     {
         var import = AnimationExchangeContracts.ImportContract;
         var document = AnimationComposition.ContractName;
@@ -381,7 +402,9 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             yield return "Every number on screen comes from a series in document.data[] with a real source you checked (source.publisher, source.url, source.accessedAt). Never invent data, sources or quotes; unchecked data is marked PLACEHOLDER in the label and the source.";
             yield return "Hook: text or the main element on frame 0 and the promise within 3 s. Give each scene a new UUID and a unique, descriptive name; keep the ids and names of currentRevision for the scenes you keep, so adjustments can be asked by scene name.";
             yield return "asset props only take an assetId from assets; audio.music.trackId only an available track from tracks.";
-            yield return "The piece is vertical (format.width × format.height) unless the brief asks for horizontal; then use format.horizontal, only entries whose constraints.sizes list 1920 × 1080, with the durationRule and prop limits of their formats.horizontal where it has them, and no destination.";
+            yield return horizontal
+                ? "The piece is horizontal (format.width × format.height) and stays so: another size is refused. Use only entries whose constraints.sizes list 1920 × 1080, with the durationRule and prop limits of their formats.horizontal where it has them, and no destination. Text stays inside format.textArea; format.captionArea is for captions."
+                : "The piece is vertical (format.width × format.height) unless the brief asks for horizontal; then use format.horizontal, only entries whose constraints.sizes list 1920 × 1080, with the durationRule and prop limits of their formats.horizontal where it has them, and no destination.";
             yield return "Respect format and limits. After the import, the same validation as a saved revision runs, then the browser layout lint (safe area, minimum text size, contrast).";
             yield return "Do not change basis: another project, current revision, manifest, brand or narration makes the import be refused; export a new package instead.";
             yield return "Approving or rendering a piece never authorizes publishing it.";
@@ -397,7 +420,9 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         yield return "Todo número na tela vem de uma série em document.data[] com fonte real que você consultou (source.publisher, source.url, source.accessedAt). Nunca invente dado, fonte ou citação; dado não conferido leva PLACEHOLDER no rótulo e na fonte.";
         yield return "Gancho: texto ou o elemento principal no quadro 0 e a proposta em até 3 s. Dê a cada cena um UUID novo e um name único e descritivo; mantenha os ids e nomes de currentRevision nas cenas que continuarem, para os ajustes serem pedidos pelo nome da cena.";
         yield return "Props asset só aceitam um assetId de assets; audio.music.trackId só uma faixa disponível de tracks.";
-        yield return "A peça é vertical (format.width × format.height), salvo se o brief pedir horizontal; aí use format.horizontal, só entradas que tenham 1920 × 1080 em constraints.sizes, com a durationRule e os limites das props de formats.horizontal quando ela os tiver, e sem destination.";
+        yield return horizontal
+            ? "A peça é horizontal (format.width × format.height) e continua assim: outro tamanho é recusado. Use só entradas que tenham 1920 × 1080 em constraints.sizes, com a durationRule e os limites das props de formats.horizontal quando ela os tiver, e sem destination. O texto fica dentro de format.textArea; format.captionArea é das legendas."
+            : "A peça é vertical (format.width × format.height), salvo se o brief pedir horizontal; aí use format.horizontal, só entradas que tenham 1920 × 1080 em constraints.sizes, com a durationRule e os limites das props de formats.horizontal quando ela os tiver, e sem destination.";
         yield return "Respeite format e limits. Depois da importação roda a mesma validação de uma revisão salva e, em seguida, o lint de layout no navegador (área segura, texto mínimo, contraste).";
         yield return "Não altere basis: outro projeto, revisão atual, manifesto, marca ou narração fazem a importação ser recusada; exporte um pacote novo.";
         yield return "Aprovar ou renderizar uma peça nunca autoriza publicá-la.";

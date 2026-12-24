@@ -1,11 +1,23 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
 
+/// <summary>
+/// A project as <c>project.json</c> keeps it, plus <see cref="Format"/>, which the store reads from the current document
+/// and never writes: the document is the only authority on its size, and an old file needs no migration.
+/// </summary>
 public sealed record AnimationProject(Guid Id, string Name, Guid? CurrentRevisionId, int RevisionCount,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
+{
+    /// <summary>Name of the <see cref="FrameFormat"/>; vertical while there is no revision.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Format { get; init; }
+}
 
 /// <summary>
 /// Metadata of an immutable revision. The document itself is stored as the exact bytes received
@@ -42,6 +54,18 @@ public sealed class AnimationValidationFailedException(string message, IReadOnly
     public IReadOnlyList<AnimationIssue> Issues { get; } = issues;
 }
 
+/// <summary>
+/// The document is of another video format than the project's (422, <c>animation.format_fixed</c>): every element is
+/// arranged for its screen, so the format is settled by the first revision. <see cref="Issues"/> only for an import.
+/// </summary>
+public sealed class AnimationFormatFixedException(FrameFormat expected, FrameFormat actual, IReadOnlyList<AnimationIssue>? issues = null)
+    : Exception(AnimationImport.FixedFormatMessage(expected, actual) + " Nada foi gravado.")
+{
+    public FrameFormat Expected { get; } = expected;
+    public FrameFormat Actual { get; } = actual;
+    public IReadOnlyList<AnimationIssue>? Issues { get; } = issues;
+}
+
 public sealed class AnimationConflictException(string message, Guid? expected, Guid? actual) : Exception(message)
 {
     public Guid? Expected { get; } = expected;
@@ -69,6 +93,8 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
 
     private readonly string _root = paths.SafeUnderRoot(Path.Combine(paths.Root, "animation"));
     private readonly SemaphoreSlim _writes = new(1, 1);
+    /// <summary>Format by revision: the documents never change, so the list opens each one once.</summary>
+    private readonly ConcurrentDictionary<Guid, FrameFormat> _formats = new();
 
     private string ProjectPath(Guid id) => Path.Combine(_root, "projects", id.ToString("N"));
     private string ProjectFile(Guid id) => Path.Combine(ProjectPath(id), "project.json");
@@ -96,7 +122,8 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         if (!Directory.Exists(root)) return [];
         var projects = new List<AnimationProject>();
         foreach (var folder in Directory.EnumerateDirectories(root))
-            if (await ReadAsync<AnimationProject>(Path.Combine(folder, "project.json"), ct) is { } project) projects.Add(project);
+            if (await ReadAsync<AnimationProject>(Path.Combine(folder, "project.json"), ct) is { } project)
+                projects.Add(await WithFormatAsync(project, ct));
         return projects.OrderByDescending(project => project.UpdatedAt).ToArray();
     }
 
@@ -107,7 +134,7 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         var now = DateTimeOffset.UtcNow;
         var project = new AnimationProject(Guid.NewGuid(), name.Trim(), null, 0, now, now);
         await WriteAsync(ProjectFile(project.Id), project, ct);
-        return project;
+        return project with { Format = FrameFormat.Default.Name };
     }
 
     public async Task<AnimationProjectDetail> GetAsync(Guid id, CancellationToken ct)
@@ -127,7 +154,45 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     }
 
     public async Task<AnimationProject> RequireProjectAsync(Guid id, CancellationToken ct) =>
-        await ReadAsync<AnimationProject>(ProjectFile(id), ct) ?? throw new KeyNotFoundException("Projeto de animação não encontrado.");
+        await WithFormatAsync(await ReadAsync<AnimationProject>(ProjectFile(id), ct)
+            ?? throw new KeyNotFoundException("Projeto de animação não encontrado."), ct);
+
+    private async Task<AnimationProject> WithFormatAsync(AnimationProject project, CancellationToken ct) =>
+        project with { Format = (await SettledFormatAsync(project, ct) ?? FrameFormat.Default).Name };
+
+    /// <summary>
+    /// The format the current document settled, or null when nothing did: no revision yet, or a document that cannot be
+    /// read (reported by whoever opens it, so that one damaged project does not take the list down).
+    /// </summary>
+    internal async Task<FrameFormat?> SettledFormatAsync(AnimationProject project, CancellationToken ct)
+    {
+        if (project.CurrentRevisionId is not { } revision) return null;
+        if (_formats.TryGetValue(revision, out var known)) return known;
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(DocumentFile(project.Id, revision), ct);
+            return SizeOf(bytes) is { } format ? _formats.GetOrAdd(revision, format) : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>Reads only the root <c>width</c> and <c>height</c>, without building the document.</summary>
+    private static FrameFormat? SizeOf(ReadOnlySpan<byte> document)
+    {
+        if (document.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])) document = document[3..];
+        var reader = new Utf8JsonReader(document);
+        // As doubles: the document validator takes 1080.0 as 1080.
+        double? width = null, height = null;
+        while ((width is null || height is null) && reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1) continue;
+            var isWidth = reader.ValueTextEquals("width"u8);
+            if (!isWidth && !reader.ValueTextEquals("height"u8)) continue;
+            if (!reader.Read() || reader.TokenType != JsonTokenType.Number || !reader.TryGetDouble(out var value)) return null;
+            if (isWidth) width = value; else height = value;
+        }
+        return FrameFormat.All.FirstOrDefault(format => format.Width == width && format.Height == height);
+    }
 
     public async Task<AnimationRevision> RequireRevisionAsync(Guid id, Guid revision, CancellationToken ct) =>
         await ReadAsync<AnimationRevision>(RevisionFile(id, revision), ct) is { ProjectId: var owner } found && owner == id
@@ -164,6 +229,7 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     /// Saves a new immutable revision and makes it current. <paramref name="expectCurrent"/> set means
     /// <paramref name="expectedCurrent"/> must equal the current pointer (null: no revision yet), otherwise 409.
     /// Sending again the bytes of the current revision returns it without a new revision (idempotent retry).
+    /// A document of another format than the current one is refused (<see cref="AnimationFormatFixedException"/>).
     /// </summary>
     public async Task<AnimationSaveResult> SaveRevisionAsync(Guid id, byte[] document, bool expectCurrent, Guid? expectedCurrent,
         CancellationToken ct)
@@ -189,6 +255,8 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
                 if (current.DocumentSha256 == built.DocumentSha256 && current.ManifestSha256 == built.Manifest.Sha256)
                     return new(project, current, false, result.Composition.WithRevisionId(current.Id));
             }
+            if (await SettledFormatAsync(project, ct) is { } settled && result.Composition.GetFormat() != settled)
+                throw new AnimationFormatFixedException(settled, result.Composition.GetFormat());
 
             var revision = await WriteRevisionLockedAsync(project, revisionId, document, built, result, ct);
             return new(revision.Project, revision.Revision, true, result.Composition);
@@ -210,9 +278,9 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         await WriteBytesOnceAsync(DocumentFile(id, revisionId), document, ct);
         await WriteAsync(RevisionFile(id, revisionId), revision, ct);
         // The pointer is published last, so readers always see a complete immutable revision.
-        var next = project with { CurrentRevisionId = revisionId, RevisionCount = revision.Number, UpdatedAt = revision.CreatedAt };
+        var next = project with { CurrentRevisionId = revisionId, RevisionCount = revision.Number, UpdatedAt = revision.CreatedAt, Format = null };
         await WriteAsync(ProjectFile(id), next, ct);
-        return (next, revision);
+        return (await WithFormatAsync(next, ct), revision);
     }
 
     /// <summary>The receipt of an applied <c>clipforge.animation-import</c>, or null when that file was never applied here.</summary>
@@ -268,7 +336,10 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
         WriteAsync(ImportReceiptFile(id, importSha256),
             new AnimationImportReceipt(importSha256, id, revision.Id, revision.DocumentSha256, DateTimeOffset.UtcNow), ct);
 
-    /// <summary>Moves the current pointer to an existing revision; the revisions themselves never change.</summary>
+    /// <summary>
+    /// Moves the current pointer to an existing revision; the revisions themselves never change. The format is not checked:
+    /// a project from before it was fixed may hold revisions of both, and every one of them must stay reachable.
+    /// </summary>
     public async Task<AnimationProject> SetCurrentAsync(Guid id, Guid revisionId, bool expectCurrent, Guid? expectedCurrent, CancellationToken ct)
     {
         await _writes.WaitAsync(ct);
@@ -280,9 +351,9 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
                     expectedCurrent, project.CurrentRevisionId);
             await RequireRevisionAsync(id, revisionId, ct);
             if (project.CurrentRevisionId == revisionId) return project;
-            var next = project with { CurrentRevisionId = revisionId, UpdatedAt = DateTimeOffset.UtcNow };
+            var next = project with { CurrentRevisionId = revisionId, UpdatedAt = DateTimeOffset.UtcNow, Format = null };
             await WriteAsync(ProjectFile(id), next, ct);
-            return next;
+            return await WithFormatAsync(next, ct);
         }
         finally { _writes.Release(); }
     }

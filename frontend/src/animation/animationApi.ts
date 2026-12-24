@@ -1,4 +1,5 @@
 import type { ResolvedComposition, ValidationIssue } from '@clipforge/animation'
+import type { FrameFormatName } from '../frameFormats'
 
 /**
  * Client of the local animation API (/api/animation, docs/index.html "API local",
@@ -18,6 +19,8 @@ export type AnimationProject = {
   name: string
   currentRevisionId: string | null
   revisionCount: number
+  /** Read by the API from the current document; vertical while there is no revision. */
+  format: FrameFormatName
   createdAt: string
   updatedAt: string
 }

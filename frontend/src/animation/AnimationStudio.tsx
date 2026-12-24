@@ -101,7 +101,7 @@ function ProjectList() {
     {projects && projects.length > 0 && <ul className="animation-project-list">
       {projects.map(project => <li key={project.id}>
         <a href={animationPath + '/' + project.id}>{project.name}</a>
-        <span className="animation-muted">{project.revisionCount} {project.revisionCount === 1 ? 'revisão' : 'revisões'} · atualizada em {new Date(project.updatedAt).toLocaleString('pt-BR')}</span>
+        <span className="animation-muted">{formatLabel(frameFormat(project.format))} · {project.revisionCount} {project.revisionCount === 1 ? 'revisão' : 'revisões'} · atualizada em {new Date(project.updatedAt).toLocaleString('pt-BR')}</span>
       </li>)}
     </ul>}
   </main>

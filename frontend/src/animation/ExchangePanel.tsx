@@ -9,7 +9,7 @@ import {
   packageLanguages, parseApplyResult, parseImportPreview, previewVerdict, staleReasons,
 } from './animationExchange'
 import type { ApplyResult, ExchangeError, ImportPreview } from './animationExchange'
-import { formatLabel, importFormatChange } from './documentFormat'
+import { importFormatChange } from './documentFormat'
 
 /**
  * GPT/Claude exchange of the animation engine (docs/index.html#animacao-intercambio) on screen: export the
@@ -68,9 +68,9 @@ function download(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function ExportCard({ projectId, format, project, currentRevision, brands, editorDocument, dirty }: Pick<Props, 'projectId' | 'format' | 'project' | 'currentRevision' | 'brands' | 'editorDocument' | 'dirty'>) {
+function ExportCard({ projectId, project, currentRevision, brands, editorDocument, dirty }: Pick<Props, 'projectId' | 'project' | 'currentRevision' | 'brands' | 'editorDocument' | 'dirty'>) {
   // The package asks for a vertical piece unless the brief says otherwise, so the horizontal starts written there.
-  const [form, setForm] = useState({ language: 'pt-BR', brief: format.name === 'vertical' ? '' : 'Vídeo ' + formatLabel(format).toLowerCase() + '.', brand: '', narrationRevisionId: '', transcriptRevisionId: '' })
+  const [form, setForm] = useState({ language: 'pt-BR', brief: '', brand: '', narrationRevisionId: '', transcriptRevisionId: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ExchangeError | null>(null)
   const [done, setDone] = useState('')
@@ -287,7 +287,7 @@ function ImportCard({ projectId, format, currentRevision, dirty, onApplied, onOp
 export default function ExchangePanel(props: Props) {
   return <div className="animation-props animation-exchange">
     <p className="animation-muted">Intercâmbio por arquivos com o ChatGPT ou o Claude: o ClipForge exporta um pacote e importa a resposta; nenhuma IA é chamada daqui. Aprovar ou aplicar uma importação não autoriza publicar a peça.</p>
-    <ExportCard projectId={props.projectId} format={props.format} project={props.project} currentRevision={props.currentRevision} brands={props.brands} editorDocument={props.editorDocument} dirty={props.dirty} />
+    <ExportCard projectId={props.projectId} project={props.project} currentRevision={props.currentRevision} brands={props.brands} editorDocument={props.editorDocument} dirty={props.dirty} />
     <ImportCard projectId={props.projectId} format={props.format} currentRevision={props.currentRevision} dirty={props.dirty} onApplied={props.onApplied} onOpenRevision={props.onOpenRevision} />
   </div>
 }

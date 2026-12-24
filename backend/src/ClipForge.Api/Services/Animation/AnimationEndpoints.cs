@@ -502,6 +502,14 @@ public static class AnimationEndpoints
                 : Results.Json(new { code = "animation.import_invalid", error = error.Message, issues = error.Issues },
                     statusCode: StatusCodes.Status422UnprocessableEntity);
         }
+        catch (AnimationFormatFixedException error)
+        {
+            const string code = "animation.format_fixed";
+            var (expected, actual) = (error.Expected.Name, error.Actual.Name);
+            return error.Issues is { } issues
+                ? Results.Json(new { code, error = error.Message, expected, actual, issues }, statusCode: StatusCodes.Status422UnprocessableEntity)
+                : Results.Json(new { code, error = error.Message, expected, actual }, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
         catch (AnimationPackageRefusedException error)
         {
             return Results.Json(new { code = error.Code, error = error.Message }, statusCode: StatusCodes.Status422UnprocessableEntity);
