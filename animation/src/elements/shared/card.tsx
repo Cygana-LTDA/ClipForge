@@ -1,6 +1,7 @@
 /** Card surface of the brand (shape from `look.card`, colors from the surface) and a box that crops hosted layers without moving them. */
 import type { CSSProperties, ReactNode } from 'react';
 import { useBrand, useSurface } from '../../runtime/environment.tsx';
+import { useScreen } from '../../runtime/screen.tsx';
 import type { Rect } from './rect.ts';
 
 /** Opacity 0..1 as the last two digits of #RRGGBBAA. */
@@ -35,9 +36,10 @@ export function WindowDots({ size, style, children }: { size: number; style?: CS
  * and not `clip-path` because the layout lint reads it: a text cut by the box is reported.
  */
 export function Crop({ rect, style, children }: { rect: Rect; style?: CSSProperties; children?: ReactNode }) {
+  const { width, height } = useScreen();
   return (
     <div style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height, overflow: 'hidden', ...style }}>
-      <div style={{ position: 'absolute', left: -rect.x, top: -rect.y, width: 1080, height: 1920 }}>{children}</div>
+      <div style={{ position: 'absolute', left: -rect.x, top: -rect.y, width, height }}>{children}</div>
     </div>
   );
 }
