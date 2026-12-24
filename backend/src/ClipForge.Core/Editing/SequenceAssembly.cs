@@ -79,7 +79,8 @@ public sealed record LayoutCaption(Guid SegmentId, string CueId, string? Text, C
 public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
 public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
-public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings) : AssemblyOperation;
+public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
 public sealed record SetTextFinish(Guid SegmentId, [property: JsonRequired] TextFinish? Settings) : AssemblyOperation;
 public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackMix? Settings) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
@@ -221,12 +222,17 @@ public static class SequenceAssembler
                         break;
                     case SetAudioFinish finish:
                         var audible = Find(segments, finish.SegmentId);
+                        // Without it, changing only the voice of a trimmed segment would restart its volume animation.
+                        var heard = finish.PreserveClock ? audible.AudioFinish : null;
+                        if (finish.PreserveClock && (heard is null || finish.Settings is null))
+                            throw Invalid("Preservar o relógio exige um acabamento de som existente e novos ajustes.");
                         if (finish.Settings is { } audio)
                         {
                             if (audible.Audio is null) throw Invalid("Associe o trecho a uma faixa de áudio antes do acabamento.");
-                            SequenceFinishing.Validate(audio, audible.Length);
+                            SequenceFinishing.Validate(audio, audible.Length, heard?.Offset ?? 0, heard?.Settings);
                         }
-                        Replace(segments, audible with { AudioFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        Replace(segments, audible with { AudioFinish = finish.Settings is null ? null
+                            : new(finish.Settings, heard?.Offset ?? 0) });
                         break;
                     case SetTextFinish finish:
                         var text = Find(segments, finish.SegmentId);

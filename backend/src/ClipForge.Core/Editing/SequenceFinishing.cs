@@ -99,8 +99,7 @@ public static partial class SequenceFinishing
             throw new ArgumentException("Transição inválida. Informe tipo, curva e 2 a 60 quadros dentro do trecho.");
         // A trimmed segment keeps the original interpolation knots and advances its clock.
         // Keep that extent editable without extending the original key grid.
-        var inheritedEnd = Math.Max(inherited?.Keys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0,
-            inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
+        var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
         var extent = Math.Max(length + offset, inheritedEnd);
         Validate(finish.Keys, Video, extent);
         if (finish.Framing is not { } framing) return;
@@ -109,6 +108,9 @@ public static partial class SequenceFinishing
             throw new ArgumentException("Use o recorte por bordas ou o enquadramento na fonte, não os dois.");
         SequenceFraming.Validate(framing, extent);
     }
+
+    private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
+        keys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
 
     public static void Validate(TextFinish finish, long length)
     {
@@ -125,9 +127,10 @@ public static partial class SequenceFinishing
         Validate(finish.Keys, Title, length);
     }
 
-    public static void Validate(AudioFinish finish, long length)
+    public static void Validate(AudioFinish finish, long length, long offset = 0, AudioFinish? inherited = null)
     {
-        Validate(finish.Keys, Audio, length);
+        // Like the picture: a trimmed segment keeps its keys and only advances the clock.
+        Validate(finish.Keys, Audio, Math.Max(length + offset, KeyExtent(inherited?.Keys)));
         SequenceVoice.Validate(finish.Voice);
     }
 

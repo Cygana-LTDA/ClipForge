@@ -8,19 +8,24 @@ namespace ClipForge.Core.Editing;
 /// <summary>
 /// A whole vertical clip in one document (docs/index.html#montagem-clipe). Every time is in seconds: cuts and framing points on
 /// the clock of the original, titles on the clock of the finished clip. Members are nullable on purpose: a missing value has to
-/// reach <see cref="SequenceMontage.Compile"/>, which names the field and says what to write in it.
+/// reach <see cref="SequenceMontage.Compile"/>, which names the field and says what to write in it. A member added later is left
+/// out when absent: the saved hash of a request covers its JSON, and the same old request has to be recognised again.
 /// </summary>
+/// <param name="Voice">Treatment of the whole clip, kept in the audio track. A segment with its own does not follow it.</param>
 public sealed record ClipMontage(string? Contract, int? Version, Guid? RequestId, Guid? ExpectedCurrentRevisionId, string? Name,
     MontageSource? Source, MontageTranscript? Transcript, MontageSegment?[]? Segments, MontageCaptions? Captions,
-    MontageTitle?[]? Titles, MontageVolume? Volume);
+    MontageTitle?[]? Titles, MontageVolume? Volume,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
 
 /// <summary>Optional guard: the montage is refused when the project's original has other bytes.</summary>
 public sealed record MontageSource(string? Sha256);
 public sealed record MontageTranscript(Guid? RevisionId, string? ContentHash);
 
 /// <summary>A piece of the original: either <c>startSeconds</c> + <c>endSeconds</c> or <c>words</c>.</summary>
+/// <param name="Voice">Without any part (<c>{}</c>) it turns off the treatment of the clip in this segment.</param>
 public sealed record MontageSegment(string? Label, decimal? StartSeconds, decimal? EndSeconds, MontageWords? Words,
-    MontageLayout? Layout, MontageSegmentCaptions? Captions, MontageSegmentVolume? Volume);
+    MontageLayout? Layout, MontageSegmentCaptions? Captions, MontageSegmentVolume? Volume,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
 
 /// <summary>Word indexes of the transcript, both included, with an optional breath around them.</summary>
 public sealed record MontageWords(int? Start, int? End, decimal? LeadSeconds, decimal? TailSeconds);
@@ -129,8 +134,7 @@ public static class SequenceMontage
                 pieces.Add(piece);
                 cursor = piece.EndFrame;
             }
-            if (montage.Volume?.GainDb is { } gain && hasAudio && Holds("volume.gainDb", () => SequenceFinishing.Validate(new TrackMix(gain))))
-                Add("volume.gainDb", new SetTrackMix("audio", new TrackMix(gain)));
+            Sound();
             // With a broken segment the length of the clip is unknown, and a title error would only repeat that.
             if (problems.Count == 0) Titles(cursor);
             foreach (var word in replacements.Keys.Except(usedReplacements).Order())
@@ -185,6 +189,7 @@ public static class SequenceMontage
             if (fadeIn < 0 || fadeOut < 0 || fadeIn + fadeOut > length)
                 Problem($"{field}.volume", $"As duas emendas de som precisam caber nos {length} quadros do trecho.");
             if (volume?.GainDb is { } gain) Holds($"{field}.volume.gainDb", () => SequenceFinishing.Validate(Gain(gain), length));
+            Holds($"{field}.voice", () => SequenceVoice.Validate(segment.Voice));
             if (problems.Count != before) return null;
 
             var ids = layers.Select(layer => IdFor(requestId, $"segment:{index}:{layer.Part}")).ToArray();
@@ -200,7 +205,11 @@ public static class SequenceMontage
             }
             // Sound, captions and text belong to the first layer; the second one is only a picture.
             if (sound && fadeIn + fadeOut > 0) Add($"{field}.volume", new SetFade(ids[0], "audio", fadeIn, fadeOut));
-            if (sound && volume?.GainDb is { } level) Add($"{field}.volume.gainDb", new SetAudioFinish(ids[0], Gain(level)));
+            // One operation for both: finish-audio replaces the whole group, so a second one would erase the first.
+            if (sound && (volume?.GainDb is not null || segment.Voice is not null))
+                Add(volume?.GainDb is null ? $"{field}.voice" : $"{field}.volume.gainDb",
+                    new SetAudioFinish(ids[0], volume?.GainDb is { } level ? Gain(level) with { Voice = segment.Voice } : new(Voice: segment.Voice)));
+            if (!sound && segment.Voice is { IsOn: true }) SilentVoice($"{field}.voice");
             var words = Speech(segment, field, ids[0], start, end);
             return new(index, segment.Label, start, end, atFrame, atFrame + length, ids, words);
         }
@@ -504,6 +513,22 @@ public static class SequenceMontage
             static long Frame(decimal seconds) => seconds is < -1 or > 1_000_000 ? -1 :
                 (long)decimal.Round(seconds * SequenceProjection.FrameRate.Numerator, MidpointRounding.AwayFromZero);
         }
+
+        /// <summary>Volume and voice of the clip, in one operation: mix-track replaces the whole mix of the track.</summary>
+        private void Sound()
+        {
+            var gain = montage.Volume?.GainDb;
+            // Here «no part» only repeats what an absent field says, so it leaves no trace in the document.
+            var voice = montage.Voice is { IsOn: true } on ? on : null;
+            if (voice is not null && !hasAudio) SilentVoice("voice");
+            var holds = Holds("voice", () => SequenceVoice.Validate(voice));
+            if (hasAudio && gain is { } level) holds &= Holds("volume.gainDb", () => SequenceFinishing.Validate(new TrackMix(level)));
+            if (!holds || !hasAudio || gain is null && voice is null) return;
+            Add(gain is null ? "voice" : "volume.gainDb", new SetTrackMix("audio", new TrackMix(gain ?? 0, Voice: voice)));
+        }
+
+        private void SilentVoice(string field) =>
+            notes.Add(new("voice-without-sound", field, "O tratamento de voz não foi usado: aqui não há som para tratar."));
 
         private void Loudness()
         {
