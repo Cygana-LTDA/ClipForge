@@ -6,15 +6,16 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
   python video.py folha [t0 t1] [n=24] [passo=1] [zoom=2]
   python video.py quadro 3.2                   um desenho grande
   python video.py previa [t0 t1]               mp4 pequeno, para mandar e ver no celular, sem trava. numeros=1 escreve plano e segundo no canto; som=voz.wav põe o áudio;
-                                               mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280)
+                                               mega=8 limita o tamanho em MB; escala=3 a 6 (padrão 4: 720x1280); na horizontal, 2 a 4 (padrão 3: 1440x810)
   python video.py confere                      avisos
-  python video.py final                        mp4 1080x1920 e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe. Pede a vez da máquina
+  python video.py final                        mp4 1080x1920 (1920x1080 na horizontal) e o arquivo de tempos; nunca escreve por cima de um vídeo que já existe. Pede a vez da máquina
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
-import numpy as np, caixas
+import numpy as np, caixas, formato
+from formato import W,H,ZOOM
 from io_ import write
-W,H,QPS=180,320,12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
+QPS=12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
 BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
 def baixa_prioridade():
     try:
@@ -130,7 +131,7 @@ def chaves(v):
     """Chave de cada plano. Calculada uma vez, antes de qualquer desenho: desenhar enche memórias dos módulos do vídeo e a chave sairia outra."""
     import salas,efeitos; v.monta()
     if v._K: return v._K
-    r=[]; comum=_codigo()+_emprestado()
+    r=[]; comum=_codigo()+_emprestado()+(repr(formato.FORMATO).encode() if formato.HORIZONTAL else b'')      # a chave do vertical é a de sempre
     for p in v.planos:
         h=hashlib.sha1(comum); _desc(p,h,set()); _desc(v.estilo,h,set())
         for q in [p]+list(p.quadros or []):
@@ -144,10 +145,11 @@ def _chave(v,K,p):
     """A chave do plano. A linha da legenda automática depende também do plano anterior: entra aqui, senão mexer nele deixaria este com a linha velha."""
     auto=isinstance(p.legenda,dict) and p.legenda.get('y')=='auto' and p.trechos
     return hashlib.sha1(f'{K[p.i]}{v.linha_legenda(p,0.)}'.encode()).hexdigest()[:16] if auto else K[p.i]
+def _cache(v): return os.path.join(v.pasta,formato.CACHE,v.nome)
 def _arq(v,K,n):
     p=v.em(n/QPS+1e-6); k=_chave(v,K,p); viz=''.join(_chave(v,K,v.planos[q.i-1])+_chave(v,K,q) for q in v.planos if q.entra and q.i>0 and abs(n/QPS-q.ini)<=q.entra[1]/2)
     if viz: k=hashlib.sha1((k+viz).encode()).hexdigest()[:16]
-    return os.path.join(v.pasta,'cache',v.nome,f'{k}-{n-int(round(p.ini*QPS)):04d}.npz')
+    return os.path.join(_cache(v),f'{k}-{n-int(round(p.ini*QPS)):04d}.npz')
 _V=None
 def carrega(arquivo):
     """Importa o arquivo do vídeo e devolve o objeto Video dele (a variável `v` ou `video`)."""
@@ -172,7 +174,7 @@ def desenhos(v,ns,procs=2,mudo=False):
             at.append(n)
         L.append(at); procs=max(1,min(procs,len(L))); vivo=sys.stdout.isatty(); marco=.25
         mudo or print(f'faltam {len(falta)} de {len(ns)} desenhos ({len(ns)-len(falta)} já prontos); {procs} processo{"s" if procs>1 else ""}',flush=True)
-        with ProcessPoolExecutor(procs,initializer=_inicia,initargs=(v.arquivo,{k:y for k,y in v._linhas.items() if isinstance(k,int)})) as ex:
+        with formato.para_os_filhos(),ProcessPoolExecutor(procs,initializer=_inicia,initargs=(v.arquivo,{k:y for k,y in v._linhas.items() if isinstance(k,int)})) as ex:
             feitos=0
             for f in as_completed([ex.submit(_faz,(l,[R[n] for n in l])) for l in L]):
                 feitos+=len(f.result()[0]); u=feitos/len(falta); q=time.time()-t; linha=f'{feitos}/{len(falta)} desenhos, {q:.0f}s, faltam uns {q/u-q:.0f}s'
@@ -181,10 +183,13 @@ def desenhos(v,ns,procs=2,mudo=False):
                 elif u>=marco: print(linha,flush=True); marco=u+.25
         mudo or not vivo or print()
     return R
-def le(a): return np.load(a)['i']
+def le(a):
+    i=np.load(a)['i']
+    if i.shape[:2]!=(H,W): raise formato.FormatoErrado(f'{a} tem {i.shape[1]}x{i.shape[0]} e este vídeo é {formato.NOME}, {W}x{H}: desenho de outro formato')
+    return i
 def limpa(v,R):
     """Tira do cache os desenhos que o vídeo atual não usa mais."""
-    d=os.path.join(v.pasta,'cache',v.nome); vivos={os.path.basename(a) for a in R.values()}
+    d=_cache(v); vivos={os.path.basename(a) for a in R.values()}
     if os.path.isdir(d): [os.remove(os.path.join(d,f)) for f in os.listdir(d) if f.endswith('.npz') and f not in vivos]
 def _livre(a):
     """O próprio nome ou, se já houver um arquivo ali, nome-2, nome-3...: um vídeo entregue nunca é trocado por outro."""
@@ -196,14 +201,14 @@ def _carimba(i,texto):
     import fonte; m=fonte.escreve(texto); i=i.copy(); h,w=m.shape; i[2:4+h,2:6+w]=(17,18,25); i[3:3+h,4:4+w][m]=(255,217,102); return i
 # o ffmpeg 9 grava só a matriz: os quadros crus chegam sem primárias nem transferência e valem mais que as opções da saída. O filtro escreve as três no fluxo pronto, sem recodificar
 CORES='h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1'
-def mp4(v,saida=None,procs=5,escala=6,t0=0.,t1=None,trancar=True,numeros=False,som=None,mega=None):
-    if escala not in (3,4,5,6): raise SystemExit('escala: de 3 a 6')
+def mp4(v,saida=None,procs=5,escala=ZOOM,t0=0.,t1=None,trancar=True,numeros=False,som=None,mega=None):
+    if escala not in range(formato.PREVIA[0],ZOOM+1): raise SystemExit(f'escala: de {formato.PREVIA[0]} a {ZOOM}')
     if som and not os.path.isfile(som): raise SystemExit(f'som: não achei {som}')
     v.monta(); a=int(round(t0*QPS)); b=v.n if t1 is None else min(v.n,int(round(t1*QPS))); saida=saida or os.path.join(v.pasta,v.nome+'.mp4'); T=time.time()
     def vai():
         R=desenhos(v,list(range(a,b)),procs); N=int(round((b-a)/QPS*30)); tmp=saida+'.parcial.mp4'; taxa=int(max(float(mega)*8000/max(N/30,.1)*.92-(96 if som else 0),60)) if mega else 0
-        # yuv444 perderia compatibilidade; em 6x cada pixel é um bloco par, então 4:2:0 não borra a cor
-        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-',*(['-ss',f'{a/QPS:.3f}','-i',som,'-map','0:v','-map','1:a','-c:a','aac','-b:a','96k','-af','apad','-t',f'{N/30:.3f}'] if som else []),'-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==6 else '20',*(['-maxrate',f'{taxa}k','-bufsize',f'{taxa*2}k'] if mega else []),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-bsf:v',CORES,'-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
+        # yuv444 perderia compatibilidade; no final (6x, ou 4x na horizontal) cada pixel é um bloco par, então 4:2:0 não borra a cor
+        P=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-',*(['-ss',f'{a/QPS:.3f}','-i',som,'-map','0:v','-map','1:a','-c:a','aac','-b:a','96k','-af','apad','-t',f'{N/30:.3f}'] if som else []),'-vf',f'scale={W*escala}:{H*escala}:flags=neighbor:out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','14' if escala==ZOOM else '20',*(['-maxrate',f'{taxa}k','-bufsize',f'{taxa*2}k'] if mega else []),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-bsf:v',CORES,'-threads','4','-movflags','+faststart',tmp],stdin=subprocess.PIPE,**BAIXA)
         ant=-1
         for f in range(N):
             n=min(b-1,a+f*QPS//30)
@@ -223,11 +228,11 @@ def tempos(v,saida):
     F={}
     for p in v.monta().planos:
         for f,ta,tb,ini in p.trechos: d=F.setdefault(f.id,dict(id=f.id,quem=f.quem,texto=f.texto,ini=round(p.ini+ini-ta,3),dur=f.dur))
-    json.dump(dict(video=v.nome,dur=round(v.dur,3),falas=list(F.values()),planos=[dict(plano=p.i+1,ini=round(p.ini,3),dur=round(p.dur,3),sala=p.sala,entra=p.entra and p.entra[0]) for p in v.planos]),open(saida,'w',encoding='utf8'),ensure_ascii=False,indent=1)
+    json.dump(dict(video=v.nome,**(dict(formato=formato.NOME) if formato.HORIZONTAL else {}),dur=round(v.dur,3),falas=list(F.values()),planos=[dict(plano=p.i+1,ini=round(p.ini,3),dur=round(p.dur,3),sala=p.sala,entra=p.entra and p.entra[0]) for p in v.planos]),open(saida,'w',encoding='utf8'),ensure_ascii=False,indent=1)
 def folha(v,saida=None,t0=0.,t1=None,n=24,procs=2,zoom=None,cols=None,passo=None):
     """Folha de quadros para olhar com Read: n quadros entre t0 e t1 (ou um a cada `passo` desenhos), com o tempo e o plano em cada um."""
     import fonte; v.monta(); t1=v.dur if t1 is None else t1; a,b=int(round(t0*QPS)),max(int(round(t0*QPS))+1,min(v.n,int(round(t1*QPS)))); ns=list(range(a,b,passo)) if passo else sorted({int(x) for x in np.linspace(a,b-1,min(n,b-a)).round()}); R=desenhos(v,ns,procs)
-    cols=cols or min(len(ns),8 if len(ns)>8 else len(ns)); zoom=zoom or (1 if len(ns)>8 else 2); L=[]
+    muitos=len(ns)>formato.escolhe(8,4); cols=cols or min(len(ns),formato.escolhe(8,4) if muitos else formato.escolhe(8,2)); zoom=zoom or (1 if muitos else 2); L=[]      # na horizontal cada quadro tem 480 de largura: menos por fila
     for k in ns:
         i=le(R[k]).astype(np.float32)/255; i=i.repeat(zoom,0).repeat(zoom,1); p=v.em(k/QPS+1e-6); m=fonte.escreve(f'{k/QPS:.2f}  p{p.i+1}'); f=np.zeros((14,i.shape[1]+4,3),np.float32)+.1; f[1:13,2:2+m.shape[1]][m]=(1,.85,.4); L.append(np.concatenate([f,np.pad(i,((0,2),(2,2),(0,0)),constant_values=.1)],0))
     while len(L)%cols: L.append(np.zeros_like(L[0])+.1)
@@ -256,10 +261,10 @@ def instante(v,p):
         melhor=max(melhor,(nota,t))
     return min(melhor[1],ult)
 def _num(x,c=1): return f'{x:.{c}f}'.replace('.',',')
-def quadros(v,saida=None,p0=1,p1=None,procs=2,cols=3,zoom=3,linhas=3):
+def quadros(v,saida=None,p0=1,p1=None,procs=2,cols=formato.escolhe(3,2),zoom=formato.escolhe(3,2),linhas=formato.escolhe(3,4)):
     """Um quadro por plano, em folhas de `cols` x `linhas` feitas para o celular: número do plano, começo, duração e, embaixo, a fala inteira."""
     import fonte; v.monta(); cols=min(max(cols,1),3); P=[p for p in v.planos if p0<=p.i+1<=(p1 or len(v.planos))]; N={p.i:min(v.n-1,int(round((p.ini+instante(v,p))*QPS))) for p in P}
-    R=desenhos(v,sorted(set(N.values())),procs); FUNDO=(.07,.07,.10); M=6*zoom; larg=W*zoom; T=zoom+2; topo=24*zoom; amb,clara,cinza=(1,.80,.38),(.95,.92,.85),(.62,.60,.62); C=[]
+    R=desenhos(v,sorted(set(N.values())),procs); FUNDO=(.07,.07,.10); u=formato.escolhe(zoom,zoom+1); M=6*u; larg=W*zoom; T=u+2; topo=24*u; amb,clara,cinza=(1,.80,.38),(.95,.92,.85),(.62,.60,.62); C=[]
     def escreve(i,s,x,y,z,cor): m=fonte.escreve(s).repeat(z,0).repeat(z,1); m=m[max(0,-y):max(0,i.shape[0]-y),:max(0,i.shape[1]-x)]; y=max(y,0); i[y:y+m.shape[0],x:x+m.shape[1]][m]=cor; return x+m.shape[1]
     for p in P:
         L=[]
@@ -271,13 +276,13 @@ def quadros(v,saida=None,p0=1,p1=None,procs=2,cols=3,zoom=3,linhas=3):
     for f,cel in enumerate(folhas):
         B=[]
         for i in range(0,len(cel),cols):
-            fila=cel[i:i+cols]; alt=topo+H*zoom+max(len(L) for _,L in fila)*12*T+8*zoom; b=np.zeros((alt,cols*(larg+M)+M,3),np.float32)+FUNDO
+            fila=cel[i:i+cols]; alt=topo+H*zoom+max(len(L) for _,L in fila)*12*T+8*u; b=np.zeros((alt,cols*(larg+M)+M,3),np.float32)+FUNDO
             for j,(p,L) in enumerate(fila):
-                x=M+j*(larg+M); escreve(b,f'dura {_num(p.dur)} s',escreve(b,_num(p.ini)+' s',escreve(b,str(p.i+1),x,-2*zoom,T+2,amb)+5*zoom,3*zoom,T,clara)+6*zoom,3*zoom,T,cinza)
+                x=M+j*(larg+M); escreve(b,f'dura {_num(p.dur)} s',escreve(b,_num(p.ini)+' s',escreve(b,str(p.i+1),x,-2*u,T+2,amb)+5*u,3*u,T,clara)+6*u,3*u,T,cinza)
                 q=le(R[N[p.i]]).astype(np.float32)/255; b[topo:topo+H*zoom,x:x+larg]=q.repeat(zoom,0).repeat(zoom,1)
-                for k,(s,cor) in enumerate(L): escreve(b,s,x,topo+H*zoom+2*zoom+k*12*T,T,cor)
+                for k,(s,cor) in enumerate(L): escreve(b,s,x,topo+H*zoom+2*u+k*12*T,T,cor)
             B.append(b)
-        cab=np.zeros((25*zoom,cols*(larg+M)+M,3),np.float32)+FUNDO; escreve(cab,f'{v.nome}   {_num(v.dur)} s, {len(v.planos)} planos   folha {f+1} de {len(folhas)}',M,3*zoom,T,cinza)
+        cab=np.zeros((25*u,cols*(larg+M)+M,3),np.float32)+FUNDO; escreve(cab,f'{v.nome}   {_num(v.dur)} s, {len(v.planos)} planos   folha {f+1} de {len(folhas)}',M,3*u,T,cinza)
         a=base if len(folhas)==1 else f'{raiz}-{f+1}{ext}'; write(a,np.concatenate([cab]+B,0)); S.append(a); print(a,f'planos {cel[0][0].i+1} a {cel[-1][0].i+1}')
     return S
 
@@ -294,6 +299,7 @@ def revisa(v):
     for p in v.planos:
         n=f'plano {p.i+1}'
         for q in [p]+list(p.quadros or []):
+            if q.sala in salas.AMBIENTES and salas.sala(q.sala).camera_emprestada and not (isinstance(q.camera,dict) and 'cx' in q.camera): av.append(f'o lugar {q.sala!r} ainda não tem câmera própria para a tela horizontal: sai com a da vertical, e o enquadramento é seu (camera=dict(cx=..., f=..., ...))')
             if q.sala is not None and q.sala not in salas.AMBIENTES: av.append(f'{n}: o lugar {q.sala!r} não existe; há {sorted(salas.AMBIENTES)}')
             for a in q.atores:
                 def acoes(x): return [nome_acao(c) for c in _constantes(x)]
@@ -304,7 +310,7 @@ def revisa(v):
             for x in q.textos:
                 for l in x.texto.split('|'):
                     g=fonte.largura(l,x.tam,x.negrito) if '|' in x.texto else max((fonte.largura(w,x.tam,x.negrito) for w in l.split()),default=0)
-                    if g>172: av.append(f'{n}: {l!r} não cabe em tam={x.tam!r}')
+                    if g>W-8: av.append(f'{n}: {l!r} não cabe em tam={x.tam!r}')
         av+=[f'{F.id}: a palavra {w!r} não cabe na legenda' for F,*_ in p.trechos for w in F.texto.split() if fonte.largura(w)>123]
     return list(dict.fromkeys(av))
 def _dentro(k,cx): a,b,c,d=max(int(cx[1]),0),min(int(np.ceil(cx[3])),H),max(int(cx[0]),0),min(int(np.ceil(cx[2])),W); return float(k[a:b,c:d].mean()) if b>a and d>c else 0.
@@ -400,9 +406,9 @@ def confere(v,procs=2):
 def main(v,argv=None):
     a=list(sys.argv[1:] if argv is None else argv) or ['folha']; baixa_prioridade(); c=a[0]; r=[float(x) for x in a[1:] if x.replace('.','',1).isdigit()]; op=dict(x.split('=',1) for x in a[1:] if '=' in x); k=dict(saida=op['saida']) if op.get('saida') else {}; procs=max(1,int(op.get('procs',5 if c=='final' else 2))); t=dict(t0=r[0] if r else 0.,t1=r[1] if len(r)>1 else None)
     if c=='folha': folha(v,n=int(op.get('n',24)),passo=int(op['passo']) if 'passo' in op else None,zoom=int(op['zoom']) if 'zoom' in op else None,procs=procs,**t,**k)
-    elif c=='quadros': quadros(v,p0=int(r[0]) if r else 1,p1=int(r[1]) if len(r)>1 else int(r[0]) if r else None,cols=int(op.get('cols',3)),procs=procs,**k)
+    elif c=='quadros': quadros(v,p0=int(r[0]) if r else 1,p1=int(r[1]) if len(r)>1 else int(r[0]) if r else None,procs=procs,**(dict(cols=int(op['cols'])) if 'cols' in op else {}),**k)
     elif c=='quadro': i=v.quadro(int(round((r[0] if r else 0)*QPS))); s=op.get('saida') or os.path.join(v.pasta,v.nome+'-quadro.png'); write(s,i,3); print(s)
-    elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=int(op.get('escala',4)),trancar=False,numeros=op.get('numeros','').lower() in ('1','sim'),som=op.get('som'),mega=float(op['mega'].replace(',','.')) if 'mega' in op else None,**t)
+    elif c=='previa': mp4(v,op.get('saida') or os.path.join(v.pasta,v.nome+'-previa.mp4'),procs=procs,escala=int(op.get('escala',formato.PREVIA[1])),trancar=False,numeros=op.get('numeros','').lower() in ('1','sim'),som=op.get('som'),mega=float(op['mega'].replace(',','.')) if 'mega' in op else None,**t)
     elif c=='final': mp4(v,_livre(op.get('saida') or os.path.join(v.pasta,v.nome+'.mp4')),procs=procs)
     elif c=='confere': confere(v,procs)
     elif c=='planos':

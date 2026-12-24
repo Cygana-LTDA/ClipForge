@@ -17,6 +17,7 @@ def _abre():
     P=[os.path.normcase(os.path.abspath(p or '.')) for p in sys.path]; k=P.index(os.path.normcase(A))+1 if os.path.normcase(A) in P else len(P)
     sys.path[k:k]=[d for d in (os.path.join(A,n) for n in ('motor','gente','comandos')) if os.path.normcase(d) not in P]
 _abre()
+import formato      # primeiro: decide a tela deste processo, e o resto copia W e H dela
 import numpy as np, motor, fonte, logo, efeitos, caixas
 from motor import Camera, W, H, acaso, hexs, reescala, Tela, desenho
 from salas_ import sala, ambiente, AMBIENTES
@@ -147,7 +148,8 @@ class Plano:
         if isinstance(legenda,str): s.legenda=dict(y=legenda)      # 'auto'
         s.dur=dur or 1.; s.ini=0.; s.marcas={}
     def monta(s,tab):
-        """Calcula duração e o tempo de cada fala dentro do plano. tab = {id: Fala}."""
+        """Calcula duração e o tempo de cada fala dentro do plano. tab = {id: Fala}. Recusa o que ainda não tem arranjo na tela horizontal."""
+        formato.confere_plano(s)
         t=s.antes; s.trechos=[]
         for i,f in enumerate(s.falas):
             q=f.split('#'); F=tab.get(q[0])
@@ -223,6 +225,7 @@ class Video:
     def __init__(s,marca,falas=None,nome=None,pasta=None,titulo=None,estilo=None,alvo=None,legenda=True):
         s.marca=marca; s.nome=nome or marca; q=inspect.stack()[1].filename; s.arquivo=os.path.abspath(q); s.pasta=pasta or os.path.dirname(s.arquivo); s.planos=[]; s.pronto=False; s.estilo=estilo_de(marca,estilo); s.alvo=alvo; s.anota=False; s.tab={}; s.legenda_padrao=legenda; s._linhas={}
         if not pasta and os.path.dirname(s.arquivo)==A: s.pasta=os.path.join(tempfile.gettempdir(),'pixelstudio',s.nome); os.makedirs(s.pasta,exist_ok=True)      # demo.py: nada do que é produzido fica no repositório
+        formato.confere(s.pasta,os.path.dirname(s.arquivo))
         if falas is None: falas=next((c for d in (s.pasta,os.path.join(s.pasta,'..','roteiros')) for n in (s.nome,marca) for c in [os.path.join(d,n+'.falas.json')] if os.path.exists(c)),None)
         if isinstance(falas,str): falas=json.load(open(falas if os.path.isabs(falas) else os.path.join(s.pasta,falas),encoding='utf8'))
         if isinstance(falas,dict): falas=falas.get('falas') or [dict(v,id=k) for k,v in falas.items()]
@@ -242,7 +245,7 @@ class Video:
         return s.planos[-1]
     # --- um desenho
     def quadro(s,n):
-        """O desenho n (12 por segundo) pronto, 320x180, com transição e legenda."""
+        """O desenho n (12 por segundo) pronto, H x W, com transição e legenda."""
         s.monta(); t=n/QPS; p=s.em(t+1e-6); img=None
         for q in s.planos:      # perto de um corte com transição, precisa dos dois lados
             if q.entra and q.i>0:
@@ -252,7 +255,7 @@ class Video:
         if img is None: img=s.cena(p,t-p.ini)
         return s.legenda(img,p,t-p.ini)
     def camera(s,p,t,S=None):
-        S=S or sala(p.sala); c0=S.cam0; c=valor(p.camera,t,p); c={**c}; mira=c.pop('mira',None); na=c.pop('na_tela',(90,150)); tr=c.pop('treme',0.); solta=c.pop('encaixa',True); cam=c0.com(**c); zref=4.
+        S=S or sala(p.sala); c0=S.abertura; c=valor(p.camera,t,p); c={**c}; mira=c.pop('mira',None); na=c.pop('na_tela',(90,150)); tr=c.pop('treme',0.); solta=c.pop('encaixa',True); cam=c0.com(**c); zref=4.
         if mira is not None:
             if isinstance(mira,str): a=s._ator(p,mira); x,z=a.onde(t,p); mira=(x,valor(a.y,t,p)+1.1,z)
             X,Y,z=cam.ve(mira); cam=cam.mais(cx=na[0]-X if 'cx' not in c else 0,hz=na[1]-Y if 'hz' not in c else 0); zref=max(z,.6)
@@ -562,7 +565,7 @@ def _redondo(x):
 def cartao_final(marca,dur=2.2,linha=None,fundo=None,entra=None,nome=None,cor=None):
     """Plano de fecho em fundo liso: logotipo oficial em pixels ou, para quem não tem, `nome` escrito; embaixo, uma linha de texto.
     A linha é digitada e fica pelo menos meio segundo inteira na tela; em cartão curto demais para isso, aparece de uma vez."""
-    f=fundo or dict(pixel='#BE1622',atomx='#494949',shiva='#DDDDDD').get(marca,'#111219'); luz=claro(f); T=[]
+    formato.precisa('cartão final'); f=fundo or dict(pixel='#BE1622',atomx='#494949',shiva='#DDDDDD').get(marca,'#111219'); luz=claro(f); T=[]
     if linha:
         n=len(linha)/28; ini=min(.7,dur-.5-n); inteira=ini<.25; T=[Texto(linha,90,196,'p',cor or ('#111219' if luz else '#F3ECD6'),ini=min(.3,dur*.2) if inteira else ini,entra='corta' if inteira else 'letras',contorno=not luz)]
     return Plano(None,dur=dur,cor_fundo=f,entra=entra,legenda=False,parado_ok=True,sobre=[Sobre(lambda t:efeitos.logotipo(marca,cor or ('#111219' if luz else '#F6F1E4'),t,nome=nome),(90,130))],textos=T)

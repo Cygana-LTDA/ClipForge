@@ -1,12 +1,12 @@
 # Estúdio: como fazer um vídeo
 
-Histórias em pixel art para qualquer canal. Tudo em pixels de 180×320, 12 desenhos por segundo, entregue em 1080×1920 a 30 quadros. Só Python,
-numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
+Histórias em pixel art para qualquer canal. 12 desenhos por segundo, num MP4 de 30 quadros por segundo: em pé, 180×320 entregue em 1080×1920;
+deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tela)). Só Python, numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
 
 | Onde | O que tem |
 |---|---|
 | `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
-| `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
+| `motor/` | formato da tela, câmera, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons` e `musicas`, um arquivo por assunto |
 | `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
@@ -55,13 +55,13 @@ python video.py planos                   # onde cada plano começa e as falas de
 python video.py quadros                  # um quadro por plano, para aprovar antes de animar
 python video.py folha 3 8 n=24           # folha de 3 s a 8 s; passo=1 mostra todos os desenhos; zoom=2
 python video.py quadro 4.2               # um desenho grande
-python video.py previa                   # mp4 pequeno, 720×1280, para mandar e ver no celular; `previa 0 10` faz um trecho
+python video.py previa                   # mp4 pequeno, 720×1280 (1440×810 na horizontal), para mandar e ver no celular; `previa 0 10` faz um trecho
 python video.py confere                  # avisos
-python video.py final                    # mp4 1080×1920; também grava <nome>-tempos.json para a voz
+python video.py final                    # mp4 1080×1920 (1920×1080 na horizontal); também grava <nome>-tempos.json para a voz
 ```
 
 - `planos` termina em erro se houver nome que não existe em efeito, transição, moldura, câmera, curva ou `estado` (também parâmetro e chave), e diz o parecido: `'poera' não existe. Quis dizer 'poeira'?`. Rode-o antes de desenhar.
-- `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão).
+- `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão; na horizontal, de 2 a 4, e o padrão é 3).
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
 - Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária), e ele pede a vez ao agendador (`docs/index.html#fila-recursos`): espera dizendo por quê.
@@ -82,6 +82,34 @@ O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser se
 - `Plano(..., letra_ok=True)`: a placa é só cenário, ninguém precisa ler.
 
 Ele não vê feiura nem ritmo: olhe as folhas.
+
+## Formato da tela
+
+| Formato | Desenho | Ampliação | Vídeo | Como pedir |
+|---|---|---|---|---|
+| vertical | 180×320 | 6 | 1080×1920 | nada: é o padrão, e nenhum arquivo o escreve |
+| horizontal | 480×270 | 4 | 1920×1080 | `comandos/novo.py <pasta> --nome <nome> --canal <canal> --formato horizontal` |
+
+Quem diz é o `projeto.json` da pasta da história, `{"formato": "horizontal"}`; vale também para as subpastas dela. O formato é escolhido antes do primeiro desenho e não muda:
+a história que já tem desenhos ou vídeo no outro formato, ou que mistura pastas de dois formatos, é recusada. Para ter as duas versões, abra duas pastas. O cache do horizontal fica em
+`cache-horizontal/`. Um processo desenha um formato só; quem importa o estúdio de fora da pasta da história define `PIXELSTUDIO_FORMATO=horizontal` antes do `import`.
+
+**No código, ninguém escreve 180, 320 nem 90.** As medidas da tela estão em `motor/formato.py`, em pixels da grade, e os números vêm de `formats/formats.json`, na raiz:
+
+```python
+import formato
+formato.W, formato.H, formato.ZOOM      # 180, 320, 6 ou 480, 270, 4
+formato.HORIZONTAL                      # True ou False
+formato.CX, formato.CY                  # o centro
+formato.TEXTO, formato.LEGENDA          # áreas: .x0 .y0 .x1 .y1 .larg .alt .cx .cy
+formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
+```
+
+- **O que ainda não tem arranjo na horizontal é recusado** quando o plano é montado, com tudo o que falta e o que fazer. A lista está em `FALTA`, `FALTA_EFEITO`, `FALTA_TRANSICAO`, `FALTA_MOLDURA` e
+  `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
+- **Câmera de um lugar na horizontal:** `S.deitada=dict(cx=240, hz=..., f=...)` na função do lugar, com as chaves de `camera=` (o que faltar é o da vertical). `S.abertura` é a câmera com que o lugar aparece no formato em uso;
+  `S.cam0` continua a da vertical, porque as texturas se ancoram no que ela via. Lugar sem `deitada` aparece com o enquadramento da vertical, puxado para a esquerda, e `planos` e `confere` avisam.
+- **O vertical não muda.** `tests/test_vertical.py` compara desenho, legenda, chave de cache e comando do FFmpeg com o registro de antes da horizontal.
 
 ## O arquivo do vídeo
 
@@ -212,7 +240,7 @@ uma função que põe as peças da história.
 - Nome em tudo o que vai mexer: `with S.nome('caixa'): caixa_papelao(S,...)`.
 - Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
 - `Sala(..., limpa=True)`, para lugar novo: parede lisa sem manchas de tom e fio de 1 px que não some. Sem ela o desenho é o de sempre, para lugar já aprovado não mudar.
-- Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
+- Olhe de três ângulos antes de filmar: `S.render(cam=S.abertura.mais(giro=15),estavel=True)`.
 
 ### Peças (`acervo/objetos/`; a linha de cada função diz os parâmetros)
 Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.

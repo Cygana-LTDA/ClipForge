@@ -11,7 +11,7 @@ O json é a lista inteira num arquivo só, para outro programa ler; também não
 import os,sys,json,argparse,importlib,unicodedata,textwrap
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
-import numpy as np, estudio
+import numpy as np, estudio, formato
 from acervo import TIPOS,fichas,exemplos
 FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
 
@@ -116,7 +116,7 @@ def _chama(d,larg,alt):
 def _lugar(d,larg,alt):
     import salas
     if '/sala_' not in d['arquivo']: modulo(d)      # as cinco aprovadas entram pelo nome (motor/salas_.py)
-    e=exemplo(d); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
+    e=exemplo(d); S=salas.sala(codigo(d)); I=S.render(cam=S.abertura.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
 _V=[]
 def _filme():
     """Um plano neutro, de um ator, para mostrar os efeitos do jeito que o vídeo os desenha."""
@@ -142,11 +142,11 @@ def desenho(d,larg,alt):
     if d['tipo']=='personagem': return _pessoa(d,larg,alt,vista=d['vistas'][0],acao='sentado' if d['id']=='gato' else 'em_pe',t=.4)
     if d['tipo']=='lugar': return _lugar(d,larg,alt)
     if d['tipo']=='acao': return _acao(d,larg,alt)
-    if d['tipo']=='efeito': return _efeito(d,larg,alt)
+    if d['tipo']=='efeito': formato.so_vertical('a imagem dos efeitos do acervo'); return _efeito(d,larg,alt)
     return _na_mao(d,larg,alt) if d['id'].startswith('mao_') else _chama(d,larg,alt) if d['id'].startswith('desenho_') and 'codigo' in d else _objeto(d,larg,alt)
 
 # folha -----------------------------------------------------------------------------------------------------------------------
-CELAS=dict(personagem=(84,134),lugar=(90,160),objeto=(96,90),acao=(84,120),efeito=(90,140)); COLUNAS=12; SEM_FIGURA=('som','musica')
+CELAS=dict(personagem=(84,134),lugar=(formato.W//2,formato.H//2),objeto=(96,90),acao=(84,120),efeito=(90,140)); COLUNAS=formato.escolhe(12,6); SEM_FIGURA=('som','musica')
 def _escreve(img,s,x,y,cor,neg=False):
     import fonte
     M=[]      # a fonte não tem sublinhado: ele entra como um traço embaixo da letra

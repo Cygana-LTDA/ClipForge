@@ -8,8 +8,9 @@ A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)
 import numpy as np
 from comandos import acervo as C
+from motor import W,H
 VERSAO=1      # some um quando este comando passar a desenhar de outro jeito: todas as imagens são refeitas
-CELAS=dict(personagem=(100,150),lugar=(180,320),objeto=(170,170),acao=(110,150),efeito=(180,280)); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
+CELAS=dict(personagem=(100,150),lugar=(W,H),objeto=(170,170),acao=(110,150),efeito=(180,280)); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
 SEM='a ficha diz que este item não tem figura própria'; SEM_SOM='som e música não têm imagem'
 COMPARA=dict(raio_ceu=1,tremor=1)      # efeitos que um quadro só não mostra, e a versão de como são mostrados: some um ao mudar
 SO_TEXTO=('resumo','nome','canal','arquivo','exemplo')      # o que se lê na ficha e não muda o desenho
