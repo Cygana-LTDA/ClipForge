@@ -60,8 +60,8 @@ por trecho. Forma, curvas e limites: `docs/index.html#animacao-documento`, «Val
   meio, escreva o centro dele.
 - Dê ao `motion.move` o mesmo `startFrame` e `endFrame` da camada. Fora do tempo dele, ela volta a ser desenhada no lugar próprio.
 - A camada de fundo é recusada (`props.layer_ref.ground`). Uma camada por `motion.move`.
-- O lint mede a camada também nos pontos e nos extremos. Texto que atravessa a borda da área segura é acusado no caminho
-  (`lint.safe_area.minimum`), mesmo quando para dentro dela: entre de perto, ou com `opacity` em 0 até chegar à área.
+- O lint mede a camada também nos pontos e nos extremos. Texto pode vir de fora da tela, ou sair para lá, se só passa
+  pela borda e para dentro da área segura; parado fora dela, ou devagar demais, é erro. Limites em [`lint.md`](lint.md).
 
 ## `ui.window-frame` v1
 

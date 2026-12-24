@@ -87,6 +87,30 @@ public sealed class AnimationLintTests
         Assert.Equal([9, 28, 51, 55, 81, 117, 213], AnimationLint.SampleFrames(composition).Except(AnimationLint.SampleFrames(plain)));
     }
 
+    /// <summary>
+    /// The renderer decides whether a text that crosses the edge of the safe area only passes by, from these frames
+    /// (animation/tests/lint-passage.test.ts runs the same cases to the end). Every place where the text stops is in them.
+    /// </summary>
+    [Fact]
+    public void Sample_frames_of_the_shared_passages_are_the_ones_the_lint_judges()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("lint", "passages.json")));
+        var duration = fixture.RootElement.GetProperty("durationFrames").GetInt32();
+        var composition = Composition("template-and-layers.json");
+        var scene = composition.Scenes.First(item => item.Layers is { Count: > 0 });
+        var layer = scene.Layers![0];
+        Assert.All(fixture.RootElement.GetProperty("cases").EnumerateArray(), item =>
+        {
+            var move = layer with { StartFrame = 0, EndFrame = duration, Props = JsonNode.Parse(item.GetProperty("move").GetRawText())!.AsObject() };
+            var one = composition with
+            {
+                DurationFrames = duration,
+                Scenes = [scene with { StartFrame = 0, EndFrame = duration, DurationFrames = duration, Transition = composition.Scenes[0].Transition, Layers = [move] }],
+            };
+            Assert.Equal(item.GetProperty("frames").EnumerateArray().Select(frame => frame.GetInt32()), AnimationLint.SampleFrames(one));
+        });
+    }
+
     [Fact]
     public void The_lint_output_path_is_written_before_the_frame_hashes_and_only_when_set()
     {

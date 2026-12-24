@@ -67,7 +67,7 @@ Resposta:
 
 | Código | Nível | O que mede | Limite | Como corrigir |
 |---|---|---|---|---|
-| `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel). Exceção: a entrada que encolhe (veja abaixo) | Mude a prop do `path` (no DataSound, `layout: "safe"`, o padrão da v2); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
+| `lint.safe_area.minimum` | erro | Caixas de linha do texto (ascendente a descendente da fonte) em todo quadro amostrado em que o texto aparece | topo 120, base 340 (y ≤ 1580), esquerda 48, direita 130 (x ≤ 950); tolerância de 1 px (arredondamento sub-pixel). Exceções: a entrada que encolhe e o texto que só passa (veja abaixo) | Mude a prop do `path` (no DataSound, `layout: "safe"`, o padrão da v2); mova `x`/`y` de um `basic.text`; encurte o texto se ele cresce para a borda. |
 | `lint.safe_area.conservative` | aviso | O mesmo para texto `critical` e `caption`; zona orgânica de Reels/TikTok/Shorts (15/12/2026; antes, a de anúncio: topo 290, y ≤ 1240, legenda y ≤ 1300) | topo 200, base 540 (y ≤ 1380; legenda: base 460, y ≤ 1460), esquerda 70, direita 200 (x ≤ 880) | Opcional. Suba o texto se ele for o principal; rótulos de apoio podem ser marcados como `secondary` no elemento. |
 | `lint.safe_area.ad` | aviso | Entra no lugar do anterior quando o documento tem `"destination": "ad"`: texto `critical` ou `caption` fora da área livre ao mesmo tempo em Reels, Meta Ads, TikTok e Shorts | x 120 a 780, y 288 a 1248 (de `verticalad/scripts/comum/zones.py`) | Suba ou estreite o texto. Nas cenas e legendas com `area: ad` ele já nasce ali |
 | `lint.text.too_small` | erro | `font-size` × escala das transformações, no maior tamanho que o texto atinge | < 24 px | Aumente `size`; encurte o texto (templates diminuem a fonte de textos longos). |
@@ -91,9 +91,20 @@ aparece, com uma exceção (F6, 15/12/2026): uma amostra até 12 quadros depois 
 primeira em que o texto aparece, seguida em até 15 quadros por uma amostra do
 mesmo texto desenhada mais de 2% menor, é uma entrada que encolhe (o carimbo do
 `story.myth-truth` entra a 2,4× e assenta em 6 quadros) e não conta; a amostra
-assentada conta. Texto que fica grande mais tempo, cresce, sai ou só se move é
-medido em toda amostra. Não é mais preciso mexer em `stampAt` para escapar do
+assentada conta. Texto que fica grande mais tempo, cresce ou só se move é
+medido em toda amostra, menos na passagem abaixo. Não é mais preciso mexer em `stampAt` para escapar do
 lint.
+
+**Texto que vem de fora da tela.** Com [`motion.move`](elements-frames.md), o texto pode cruzar as margens
+enquanto se move, na entrada e na saída (decisão do usuário, 24/12/2026). A passagem é aceita quando:
+
+- o texto se move em todo quadro em que aparece fora da área (menos de 0,5 px de um quadro para o outro é parado);
+- ele fica fora da área, à vista, por até 24 quadros (0,8 s);
+- de um lado dessa passagem ele está dentro da área e fica parado ali por 9 quadros (0,3 s) ou mais; do outro,
+  não aparece: está fora da tela, com `opacity` em 0, ou a camada ainda não começou ou já acabou.
+
+Texto parado fora da área, que passa devagar demais, que atravessa a tela sem parar ou que sai e volta continua com
+o erro. Vale do mesmo jeito para o aviso da área conservadora ou de anúncio. As outras regras não mudam.
 
 **Texto inclinado.** Texto girado, inclinado ou em perspectiva tem o contraste, o
 tamanho e o contorno medidos pelos quatro cantos reais da linha. A área segura

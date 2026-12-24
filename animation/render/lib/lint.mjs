@@ -41,7 +41,7 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, math, motion, templates, lottie, transition, objects, tone, place] = await Promise.all([
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
@@ -49,9 +49,10 @@ async function loadAnalyzers() {
       import('../../src/lint/transition.ts'),
       import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'),
       import('../../src/lint/horizontal-place.ts'),
+      import('../../src/lint/passage.ts'),
     ]);
     return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace };
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -118,7 +119,8 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
-  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination);
+  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination,
+    analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA));
   const captions = new analyzers.CaptionObjectsLint();
   const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);

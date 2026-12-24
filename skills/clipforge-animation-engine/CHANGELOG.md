@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **0.49.0 (2026-12-24, texto que vem de fora da tela).** Nenhum desenho muda.
+  - O lint de área segura aceita o texto que um `motion.move` traz de fora da tela, ou leva para lá, quando ele só passa pela borda e para dentro da área (`references/lint.md`).
+
 - **0.48.0 (2026-12-24, mover camada).** Elemento novo; nenhum desenho publicado muda.
   - `motion.move` v1: outra camada da cena anda, cresce, gira ou muda de opacidade, com valores animados (`references/elements-frames.md`). Exemplo: `animation/examples/move-demo.json`.
   - Ponto por palavra (`word`) em todo valor animado, pelo tempo da transcrição.

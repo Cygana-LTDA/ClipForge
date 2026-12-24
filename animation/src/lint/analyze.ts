@@ -12,9 +12,11 @@
  * at samples where the text is near its own full size and opacity. The safe
  * area and overflow are checked at every sample where the text is visible:
  * a text under the platform UI for part of its life is still under it, with
- * ONE exception, the transient scale-in (isEntranceOvershoot below): a text
- * that slams in larger than it settles (the story.myth-truth stamp enters at
- * 2.4×) is judged by its settled samples, not by the oversized first one.
+ * TWO exceptions: the transient scale-in (isEntranceOvershoot below), where a
+ * text that slams in larger than it settles (the story.myth-truth stamp enters
+ * at 2.4×) is judged by its settled samples, not by the oversized first one;
+ * and the passage of a text that a motion.move brings from outside the screen or
+ * takes there (passage.ts).
  */
 
 import {
@@ -45,9 +47,10 @@ import {
   worstOverrun,
   type Margins,
 } from './math.ts';
+import { isPassage, type LayerMotion, type MotionOf } from './passage.ts';
 import type { Destination } from '../composition/types.ts';
 import type { TextRole } from '../runtime/text-marks.ts';
-import { LintCodes, type FrameMeasurement, type LintIssue, type MeasuredStroke, type MeasuredText, type PixelImage } from './types.ts';
+import { LintCodes, type FrameMeasurement, type LintIssue, type MeasuredStroke, type MeasuredText, type PixelImage, type Rect } from './types.ts';
 
 /** A text counts as visible from this effective alpha (color alpha × opacity). */
 export const VISIBLE_ALPHA = 0.1;
@@ -107,6 +110,8 @@ interface Placement {
   conservative: number;
   detail: string;
   sideways: boolean;
+  /** Whole text, clips aside. */
+  bounds: Rect;
 }
 
 interface TextRecord {
@@ -116,6 +121,7 @@ interface TextRecord {
   sidePath: string;
   label: string;
   role: MeasuredText['role'];
+  motion: LayerMotion | null;
   samples: TextSample[];
   placements: Placement[];
   minimum: Worst | null;
@@ -193,14 +199,17 @@ export class LayoutLint {
   private firstFrameMeasured = false;
   private readonly sidePlace: SidePlace;
   private readonly destination: Destination;
+  private readonly motionOf: MotionOf;
 
   /**
    * `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names.
    * `destination`: the one of the document, which picks the ruler of the warning.
+   * `motionOf`: how a motion.move carries the layer of a text (passage.ts); without it, no passage is known.
    */
-  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic') {
+  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic', motionOf: MotionOf = () => null) {
     this.sidePlace = sidePlace;
     this.destination = destination;
+    this.motionOf = motionOf;
   }
 
   private margins(role: TextRole): Margins {
@@ -244,6 +253,7 @@ export class LayoutLint {
         sidePath: placePath({ ...text, place: this.sidePlace(text) ?? text.place }),
         label: quote(text.text),
         role: text.role,
+        motion: this.motionOf(text),
         samples: [],
         placements: [],
         minimum: null,
@@ -272,6 +282,7 @@ export class LayoutLint {
       conservative: conservative > SAFE_AREA_TOLERANCE ? conservative : 0,
       detail: describeMargins(marginsOf(visible)),
       sideways: Math.max(overrun.left, overrun.right) > Math.max(overrun.top, overrun.bottom),
+      bounds,
     });
 
     // Overflow: lines cut by an ancestor (inside the frame; the frame edge is the safe area's job) and wrapped lines over maxLines.
@@ -303,7 +314,7 @@ export class LayoutLint {
   }
 
   issues(): LintIssue[] {
-    for (const record of this.texts.values()) settleSafeAreas(record);
+    for (const record of this.texts.values()) settleSafeAreas(record, this.margins(record.role));
     const issues: LintIssue[] = [];
     const seen = new Set<string>();
     const push = (issue: LintIssue) => {
@@ -481,14 +492,16 @@ export function isEntranceOvershoot(placements: readonly { frame: number; fontSi
   );
 }
 
-/** Worst minimum and conservative overrun of a text over its non-entrance samples. */
-function settleSafeAreas(record: TextRecord): void {
+/** Worst minimum and conservative overrun of a text over the samples where neither an entrance nor a passage explains it. */
+function settleSafeAreas(record: TextRecord, conservative: Margins): void {
   const placements = [...record.placements].sort((a, b) => a.frame - b.frame);
   record.minimum = null;
   record.conservative = null;
   placements.forEach((placement, index) => {
     if (placement.minimum === 0 && placement.conservative === 0) return;
     if (isEntranceOvershoot(placements, index)) return;
+    const margins = placement.minimum > 0 ? MINIMUM_MARGINS : conservative;
+    if (record.motion && isPassage(record.motion, placements, placement.frame, margins, SAFE_AREA_TOLERANCE)) return;
     if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail, placement.sideways);
     else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail, placement.sideways);
   });
