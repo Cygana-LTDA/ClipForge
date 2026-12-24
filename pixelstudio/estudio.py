@@ -8,7 +8,7 @@ Um vídeo é uma lista de planos. Um plano tem lugar, câmera, atores, falas e e
 """
 import os
 for _k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS'): os.environ.setdefault(_k,'1')
-import sys,re,json,time,hashlib,inspect,subprocess,tempfile      # os vídeos fazem `from estudio import *` e usam alguns destes
+import sys,re,json,time,hashlib,inspect,subprocess,tempfile,bisect      # os vídeos fazem `from estudio import *` e usam alguns destes
 A=os.path.dirname(os.path.abspath(__file__))
 def _abre():
     """Põe motor/, gente/ e comandos/ no caminho do Python, logo depois desta pasta: assim cada arquivo tem um nome só (fonte, rosto, voz...) e um só módulo.
@@ -251,15 +251,13 @@ def corpo(quem,e,**k):
         def f(): i,m=reescala(d['img'],d['m'],r); return dict(img=i,m=m,ancora=(d['ancora'][0]*r,d['ancora'][1]*r),cabeca=d.get('cabeca') and tuple(c*r for c in d['cabeca']),maos={a:p and (p[0]*r,p[1]*r) for a,p in (d.get('maos') or {}).items()},caixa=d.get('caixa') and tuple(c*r for c in d['caixa']))
         return _guarda((*chave,r),f)
     return d
+_PISCA={}      # {(quem, semente): os segundos do vídeo em que ele pisca}: contar do começo a cada desenho custaria mais quanto mais longe no vídeo
 def _piscada(quem,t,semente=0):
     """0 aberto, 1 meio, 2 fechado; a cada 2 a 4,5 s, em hora própria de cada um."""
-    a=0.; i=0
-    while a<t+1: a+=2.+2.5*acaso(quem,semente,i); i+=1; d=t-a; 
-    a=0.
-    for j in range(i):
-        a+=2.+2.5*acaso(quem,semente,j); d=(t-a)*QPS
-        if 0<=d<3: return (1,2,1)[int(d)]
-    return 0
+    L=_PISCA.setdefault((quem,semente),[])
+    while not L or L[-1]<=t: L.append((L[-1] if L else 0.)+2.+2.5*acaso(quem,semente,len(L)))
+    j=bisect.bisect_right(L,t)-1; d=(t-L[j])*QPS if j>=0 else 3
+    return (1,2,1)[int(d)] if d<3 else 0
 
 def _extra(a,t,p):
     """Os argumentos a mais do Ator ou do Close no instante t; mandam nos que o estúdio calcula (piscar=True, por exemplo). Cada mão, pé e acessório de uma lista também anda no tempo."""
@@ -288,20 +286,26 @@ class Video:
         if s.pronto: return s
         t=0.
         for i,p in enumerate(s.planos): p.ini=t; p.i=i; p.monta(s.tab); t+=p.dur
-        s.dur=t; s.n=int(round(t*QPS)); s._K=None; s._linhas={}; s.pronto=True; return s
+        s.dur=t; s.n=int(round(t*QPS)); s._K=None; s._linhas={}; s._cabe_no_formato(); T=[q for q in s.planos if q.entra and q.i>0]
+        s._indice=dict(fins=[p.ini+p.dur-1e-9 for p in s.planos],trocas=T,inis=[q.ini for q in T],meia=max((q.entra[1]/2 for q in T),default=0.)); s.pronto=True; return s
+    def _cabe_no_formato(s):
+        """A tela horizontal tem duração máxima (formats/formats.json). A vertical do pixel art nunca teve: não ganha uma aqui."""
+        n,maxi=int(round(s.dur*FPS)),formato.FORMATO.max_frames; minutos=lambda q:f'{q//(60*FPS)} min'+(f' {q//FPS%60} s' if q//FPS%60 else '')
+        if formato.HORIZONTAL and n>maxi: raise ValueError(f'o vídeo tem {minutos(n)} ({n} quadros) e a tela horizontal aceita até {minutos(maxi)} ({maxi} quadros): encurte ou divida em dois vídeos')
     def em(s,t):
-        for p in s.planos:
-            if t<p.ini+p.dur-1e-9: return p
-        return s.planos[-1]
+        """O plano do segundo t do vídeo; depois do fim, o último."""
+        s.monta(); return s.planos[min(bisect.bisect_right(s._indice['fins'],t),len(s.planos)-1)]
+    def trocas_perto(s,t):
+        """Os planos que entram com transição e podem estar trocando no segundo t do vídeo, em ordem; quem chama confere a duração de cada um."""
+        s.monta(); I=s._indice; m=I['meia']+1e-3; return I['trocas'][bisect.bisect_left(I['inis'],t-m):bisect.bisect_right(I['inis'],t+m)]
     # --- um desenho
     def quadro(s,n):
         """O desenho n (12 por segundo) pronto, H x W, com transição e legenda."""
         s.monta(); t=n/QPS; p=s.em(t+1e-6); img=None
-        for q in s.planos:      # perto de um corte com transição, precisa dos dois lados
-            if q.entra and q.i>0:
-                nome,d=q.entra[0],q.entra[1]; k=q.entra[2] if len(q.entra)>2 else {}
-                if abs(t-q.ini)<d/2-1e-6 or abs(t-q.ini)<1e-6:
-                    a=s.planos[q.i-1]; X=s.cena(a,min(t-a.ini,a.dur-1/QPS)); Y=s.cena(q,max(t-q.ini,0.)); u=(t-q.ini+d/2)/d; img=efeitos.TRANSICOES[nome](X,Y,min(max(u,0),1),_cor(s.estilo['cor']),n,**k)
+        for q in s.trocas_perto(t):      # perto de um corte com transição, precisa dos dois lados
+            nome,d=q.entra[0],q.entra[1]; k=q.entra[2] if len(q.entra)>2 else {}
+            if abs(t-q.ini)<d/2-1e-6 or abs(t-q.ini)<1e-6:
+                a=s.planos[q.i-1]; X=s.cena(a,min(t-a.ini,a.dur-1/QPS)); Y=s.cena(q,max(t-q.ini,0.)); u=(t-q.ini+d/2)/d; img=efeitos.TRANSICOES[nome](X,Y,min(max(u,0),1),_cor(s.estilo['cor']),n,**k)
         if img is None: img=s.cena(p,t-p.ini)
         return s.legenda(img,p,t-p.ini)
     def camera(s,p,t,S=None):
@@ -422,7 +426,7 @@ class Video:
         if c.deitado and k.get('mao'): k['mao']=[{'lado':'esq' if c.vista=='frente' and not c.espelho else 'dir',**(dict(pose=q) if isinstance(q,str) else q)} for q in (k['mao'] if isinstance(k['mao'],(list,tuple)) else [k['mao']]) if q]      # deitado, gesticula o braço que está por cima
         X,Y,e=_onde_close(p,c,t); e=round(e*50)/50
         if _gente().PROPRIOS.get(c.quem,{}).get('close'): k['perto']=k.get('perto',1.)*e; e=1.      # quem se desenha em qualquer escala não tem o pixel ampliado
-        chave=('rosto',c.quem,repr(sorted(k.items()))); d=_guarda(chave,lambda:rosto.busto(c.quem,**k)); i,m,(ax,ay)=d['img'],d['m'],d['ancora']
+        chave=('rosto',c.quem,repr(sorted(k.items()))); d=_guarda(chave,lambda:rosto.busto(c.quem,**k),120); i,m,(ax,ay)=d['img'],d['m'],d['ancora']
         if abs(e-1)>.01: i,m=_guarda((*chave,e),lambda:reescala(i,m,e),120); ax,ay=ax*e,ay*e
         luz=c.cor if c.luz is None else valor(c.luz,t,p); mede={}
         if luz is not None and len(luz): i=np.clip(i*np.array(luz,float),0,1)

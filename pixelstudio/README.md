@@ -63,7 +63,7 @@ python video.py final                    # mp4 1080×1920 (1920×1080 na horizon
 - `planos` termina em erro se houver nome que não existe em efeito, transição, moldura, câmera, curva ou `estado` (também parâmetro e chave), e diz o parecido: `'poera' não existe. Quis dizer 'poeira'?`. Rode-o antes de desenhar.
 - `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão; na horizontal, de 2 a 4, e o padrão é 3).
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
-- Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
+- Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali. Desenho gravado pela metade (falta de luz, disco cheio) é feito de novo.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária), e ele pede a vez ao agendador (`docs/index.html#fila-recursos`): espera dizendo por quê.
 - **`quadros`** grava `<nome>-quadros.png` (ou `-1`, `-2`... de 9 em 9 planos): número do plano, começo, duração e a fala escrita embaixo, legível no
   celular. `quadros 4 9` faz só os planos 4 a 9; `cols=2` aumenta tudo. O instante é escolhido sozinho (fala no meio, ação feita, longe da transição);
@@ -93,6 +93,8 @@ Ele não vê feiura nem ritmo: olhe as folhas.
 Quem diz é o `projeto.json` da pasta da história, `{"formato": "horizontal"}`; vale também para as subpastas dela. O formato é escolhido antes do primeiro desenho e não muda:
 a história que já tem desenhos ou vídeo no outro formato, ou que mistura pastas de dois formatos, é recusada. Para ter as duas versões, abra duas pastas. O cache do horizontal fica em
 `cache-horizontal/`. Um processo desenha um formato só; quem importa o estúdio de fora da pasta da história define `PIXELSTUDIO_FORMATO=horizontal` antes do `import`.
+
+O vídeo horizontal vai até 20 minutos (36.000 quadros, em `formats/formats.json`); acima disso, qualquer comando recusa antes de desenhar. O vertical não tem limite aqui.
 
 **No código, ninguém escreve 180, 320 nem 90.** As medidas da tela estão em `motor/formato.py`, em pixels da grade, e os números vêm de `formats/formats.json`, na raiz:
 
@@ -222,6 +224,7 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 - A lista de efeitos (formato no começo de `som/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
   aprovadas, em `acervo/sons/listas/`, servem de exemplo.
 - `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
+- A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`.
 - **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
   Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
 - **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.

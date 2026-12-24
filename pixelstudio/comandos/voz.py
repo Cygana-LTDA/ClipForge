@@ -247,7 +247,8 @@ def _mistura(tmp,dv,N,T,mudas,audios,E,pasta,ganho,trilha,volume_trilha,cama):
                     k=voz/r*_db(-9) if voz else 1.      # sozinha, a trilha fica 9 dB abaixo da voz
                     g=_db(-12*(1-g))*some      # debaixo da voz, mais 12 dB
                     g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); _fecha(som,lambda a,b:baixa(musica(a,b)*k,a)*estica(g,a,b)*_db(volume_trilha),fx)
-    _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i',mistura,'-c:a','pcm_f32le',os.path.join(tmp,'bruto.wav')); [os.remove(os.path.join(tmp,a)) for a in os.listdir(tmp) if a.endswith('.f32')]; return avisos
+    solta=lambda *menos:[os.remove(os.path.join(tmp,a)) for a in os.listdir(tmp) if a.endswith('.f32') and a not in menos]; solta('mistura.f32')      # antes de gravar o próximo: o disco também conta
+    _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i',mistura,'-c:a','pcm_f32le',os.path.join(tmp,'bruto.wav')); solta(); return avisos
 def _fecha(som,*mais):
     """Soma às vozes, pedaço a pedaço, o que cada função dá para o trecho (a, b), nessa ordem."""
     pico=0.

@@ -388,7 +388,8 @@ def _sombra_chao(T): pass
 def _tela(espelho,perto):
     if perto<=1.: return Tela(W,H,ANC[0],ANC[1],espelho)
     d=round(2*perto); T=Tela(W+40,400,110+(d if not espelho else -d),round(142+43*perto),espelho); T.z=perto; return T
-@lru_cache(maxsize=256)
+# cada desenho destes tem o tamanho da tela (1,7 MB na horizontal): o limite é o que um vídeo longo pode ocupar em cada processo
+@lru_cache(maxsize=32)
 def _corpo(q,vista,resp,espelho,traje,perto,sem=()):
     T=_tela(espelho,perto); c=Corpo(T,q,resp,sem); GENTE[q]['roupa'+traje](c,vista); return T.img,T.m
 def _traje(q,extras): return next(('_'+k for k,_ in extras if 'roupa_'+k in GENTE[q]),'')
@@ -396,7 +397,7 @@ def mangas(q,vista,traje=''):
     """{'dir', 'esq'}: (cor, manga comprida?, xadrez?, rampa do friso da manga ou None) de cada braço que a roupa desenha."""
     c=Corpo(_tela(False,1.),q,0,('dir','esq')); GENTE[q]['roupa'+traje](c,vista); return {k:(*v,c.xadrez,c.barra) for k,v in c.mangas.items()}
 
-@lru_cache(maxsize=1024)
+@lru_cache(maxsize=128)
 def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras,sobr,giro,perto,sem=()):
     if q=='gato':
         import rosto_gato as RG; i,m=RG.gato(W,H,ANC,expr,boca,olhar,piscar,cab,resp//2,espelho,extras); i.setflags(write=False); m.setflags(write=False); return i,m,ANC
@@ -407,7 +408,7 @@ def _busto(q,vista,boca,olhar,piscar,expr,cab,cabelo,resp,espelho,falando,extras
     h.base(); h.cabelo_tras(); bi,bm=_corpo(q,vista,min(resp,1),espelho,_traje(q,extras),perto,sem); T.img[bm]=bi[bm]; T.m|=bm
     h.tudo(); T.img.setflags(write=False); T.m.setflags(write=False); return T.img,T.m,(T.ox,T.oy)
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=128)
 def _com_mao(k,maos):
     import rosto_mao; L=rosto_mao.lados(maos)
     if not L: return (*_busto(*k),())

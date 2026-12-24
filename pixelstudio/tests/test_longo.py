@@ -1,4 +1,4 @@
-"""Vídeo de dez minutos ou mais: som e imagem não se afastam e a mistura em pedaços é a mesma. Nada aqui desenha ou codifica dez minutos."""
+"""Vídeo de dez minutos ou mais: som e imagem não se afastam, a mistura em pedaços é a mesma, e quem parou no meio só refaz o que faltava. Nada aqui desenha ou codifica dez minutos."""
 import json,os,subprocess,sys,time,types,wave
 import numpy as np,pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +28,40 @@ def test_dez_minutos_em_sincronia(tmp_path,monkeypatch):
     for f in T['falas']: grava(a/(f['id']+'.wav'),np.r_[np.zeros(R//2),.5*np.sin(np.arange(R)*.9),np.zeros(R//2)],R)
     N=len(Q)*R//30; voz._mistura(str(tmp_path),v.dur,N,T,T['falas'],str(a),[],str(tmp_path),{},None,0.,False); x=np.abs(voz.le_som(str(tmp_path/'bruto.wav'))[:,0]); assert len(x)==N
     for i in (0,75,149): k=int(corte[i]*R); ouvido=k+np.argmax(x[k:]>.05); assert abs(ouvido/R-.03-corte[i])<1/30      # voz.util deixa 30 ms de folga antes da fala
+
+def test_indice_acha_o_mesmo_plano(tmp_path):
+    v=longo(tmp_path,40,1.3).monta()
+    for n in range(-1,v.n+3):
+        t=n/12+1e-6; assert v.em(t) is next((p for p in v.planos if t<p.ini+p.dur-1e-9),v.planos[-1])
+        perto=lambda L:[q.i for q in L if q.entra and q.i>0 and abs(n/12-q.ini)<=q.entra[1]/2]; assert perto(v.trocas_perto(n/12))==perto(v.planos)
+    from motor import acaso
+    a,L=0.,[]
+    for j in range(300): a+=2.+2.5*acaso('lotus',0,j); L.append(a)
+    for t in (*np.arange(0,30,1/12),*np.arange(590,620,1/12)): assert estudio._piscada('lotus',t)==next(((1,2,1)[int((t-q)*12)] for q in L if 0<=(t-q)*12<3),0)
+
+def test_limite_so_na_horizontal(tmp_path,monkeypatch):
+    v=longo(tmp_path,1,1200.); w=longo(tmp_path,1,1200.1); w.monta()      # na vertical não há limite
+    monkeypatch.setattr(formato,'HORIZONTAL',True); monkeypatch.setattr(formato,'FORMATO',formats.get('horizontal')); assert round(v.monta().dur*30)==36000
+    w.pronto=False
+    with pytest.raises(ValueError,match=r'20 min \(36002 quadros\).*até 20 min \(36000 quadros\).*divida'): w.monta()
+
+VIDEO='''import sys,time; sys.path.insert(0,{p!r})
+from estudio import *
+def ponto(t): time.sleep(.04); return np.ones((4,4,3),np.float32),np.ones((4,4),bool)
+v=Video('lotus',nome='t')
+for i in range(3): v.plano(dur=2.,sobre=Sobre(ponto))
+if __name__=='__main__': import render_; render_.desenhos(v,list(range(v.monta().n)),1)
+'''
+def test_interrompido_so_refaz_o_que_faltava(tmp_path):
+    """O processo é morto no meio, um desenho perde o fim e outro fica vazio, como depois de uma queda de luz: na volta, os prontos não são tocados."""
+    (tmp_path/'video.py').write_text(VIDEO.format(p=P),'utf-8'); c=tmp_path/'cache'/'t'; roda=[sys.executable,'-X','utf8',str(tmp_path/'video.py')]; prontos=lambda:[a for a in c.glob('*.npz') if '.tmp' not in a.name]
+    p=subprocess.Popen(roda,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL); fim=time.time()+40
+    while len(prontos())<12 and time.time()<fim and p.poll() is None: time.sleep(.02)
+    p.kill(); p.wait(); time.sleep(.6); n=len(prontos()); time.sleep(.4); L=sorted(prontos()); assert 12<=len(L)==n<72      # quem desenhava parou junto
+    L[0].write_bytes(L[0].read_bytes()[:-30]); L[1].write_bytes(b''); antes={a.name:a.stat().st_mtime_ns for a in L[2:]}
+    r=subprocess.run(roda,capture_output=True,text=True,encoding='utf-8',stdin=subprocess.DEVNULL); assert r.returncode==0,r.stderr[-2000:]
+    assert f'faltam {72-n+2} de 72 desenhos ({n-2} já prontos)' in r.stdout and len(prontos())==72 and {a:(c/a).stat().st_mtime_ns for a in antes}==antes
+    for a in prontos(): assert np.load(a)['i'].shape==(320,180,3)
 
 def test_som_em_pedacos_e_o_mesmo(tmp_path):
     """O que se lê aos pedaços é igual ao inteiro, amostra por amostra; o volume de música longa, medido aos poucos, fica a menos de um milésimo de dB."""

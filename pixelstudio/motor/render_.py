@@ -57,7 +57,8 @@ def vez(quem):
     pasta=os.path.join(os.path.dirname(A),'scheduler'); sys.path.insert(0,pasta)
     try: import scheduler
     finally: sys.path.remove(pasta)
-    return scheduler.machine_turn('pixelstudio-final',f'{quem}: final do pixel art')
+    # a linha da tabela é a da vertical; na horizontal, medido em 3 min de vídeo com 5 processos (24/12/2026): 1.929 MiB, e as memórias de desenho já no limite delas
+    return scheduler.machine_turn('pixelstudio-final',f'{quem}: final do pixel art',declare=formato.escolhe(None,dict(ramMiB=2000)))
 
 # cache: a chave de um plano junta o código das bases com tudo que o plano descreve, até o código das funções dele -----------------
 PASTAS=('motor','gente','acervo','comandos')      # comandos/ não desenha: nunca muda a chave
@@ -102,7 +103,7 @@ def _desc(x,h,visto,fundo=0):
     elif isinstance(x,type):
         h.update(x.__qualname__.encode())
         if _de_fora(_arquivo(x)): [_desc(getattr(v,'__func__',v),h,visto,fundo+1) for k,v in vars(x).items() if not k.startswith('__') or k=='__init__']; [_desc(b,h,visto,fundo+1) for b in x.__bases__]
-    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_linhas','_K','anota')]
+    elif hasattr(x,'__dict__'): _desc(type(x),h,visto,fundo+1); [(h.update(k.encode()),_desc(v,h,visto,fundo+1)) for k,v in x.__dict__.items() if k not in ('_fundos','info','_leg','_linhas','_K','_indice','anota')]
     else: h.update(repr(type(x)).encode())
 _COD=None
 def _codigo():
@@ -147,7 +148,7 @@ def _chave(v,K,p):
     return hashlib.sha1(f'{K[p.i]}{v.linha_legenda(p,0.)}'.encode()).hexdigest()[:16] if auto else K[p.i]
 def _cache(v): return os.path.join(v.pasta,formato.CACHE,v.nome)
 def _arq(v,K,n):
-    p=v.em(n/QPS+1e-6); k=_chave(v,K,p); viz=''.join(_chave(v,K,v.planos[q.i-1])+_chave(v,K,q) for q in v.planos if q.entra and q.i>0 and abs(n/QPS-q.ini)<=q.entra[1]/2)
+    p=v.em(n/QPS+1e-6); k=_chave(v,K,p); viz=''.join(_chave(v,K,v.planos[q.i-1])+_chave(v,K,q) for q in v.trocas_perto(n/QPS) if abs(n/QPS-q.ini)<=q.entra[1]/2)
     if viz: k=hashlib.sha1((k+viz).encode()).hexdigest()[:16]
     return os.path.join(_cache(v),f'{k}-{n-int(round(p.ini*QPS)):04d}.npz')
 _V=None
@@ -156,16 +157,27 @@ def carrega(arquivo):
     s=importlib.util.spec_from_file_location('video_'+os.path.basename(arquivo)[:-3],arquivo); m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; sys.path.insert(0,os.path.dirname(arquivo)); s.loader.exec_module(m)
     import estudio
     return next(getattr(m,n) for n in ('v','video') if isinstance(getattr(m,n,None),estudio.Video))
-def _inicia(arq,linhas={}): global _V; baixa_prioridade(); _V=carrega(arq).monta(); _V._linhas.update(linhas)
+def _com_o_pai():
+    """Acaba junto com o processo que o criou: morto no meio (janela fechada, tarefa encerrada), ele deixaria estes desenhando ou parados, com a memória presa."""
+    import multiprocessing,threading; pai=multiprocessing.parent_process()
+    if pai: threading.Thread(target=lambda:(pai.join(),os._exit(1)),daemon=True).start()
+def _inicia(arq,linhas={}): global _V; _com_o_pai(); baixa_prioridade(); _V=carrega(arq).monta(); _V._linhas.update(linhas)
 def _faz(tarefa):
     ns,arqs=tarefa; t=time.time()
     for n,a in zip(ns,arqs):
-        i=np.clip(np.round(_V.quadro(n)*255),0,255).astype(np.uint8); os.makedirs(os.path.dirname(a),exist_ok=True); tmp=f'{a[:-4]}.{os.getpid()}.tmp.npz'; np.savez_compressed(tmp,i=i); os.replace(tmp,a)
+        i=np.clip(np.round(_V.quadro(n)*255),0,255).astype(np.uint8); os.makedirs(os.path.dirname(a),exist_ok=True); tmp=f'{a[:-4]}.{os.getpid()}.tmp.npz'
+        with open(tmp,'wb') as f: np.savez_compressed(f,i=i); f.flush(); os.fsync(f.fileno())      # no disco antes de ganhar o nome: se faltar luz, não sobra um desenho vazio com cara de pronto
+        os.replace(tmp,a)
     return ns,time.time()-t
+def _inteiro(a):
+    """O desenho está no cache e foi escrito até o fim: o .npz é um zip, que acaba numa marca de 22 bytes. O que ficou pela metade é feito de novo."""
+    try:
+        with open(a,'rb') as f: f.seek(-22,2); return f.read(4)==b'PK\5\6'
+    except OSError: return False      # não existe, ou é menor que isso
 def desenhos(v,ns,procs=2,mudo=False):
     """Garante no cache os desenhos ns e devolve {n: arquivo}. Diz quantos faltam antes de começar; o que ficar pronto não se perde."""
     from concurrent.futures import ProcessPoolExecutor,as_completed
-    K=chaves(v); R={n:_arq(v,K,n) for n in ns}; falta=[n for n in ns if not os.path.exists(R[n])]; t=time.time()
+    K=chaves(v); R={n:_arq(v,K,n) for n in ns}; falta=[n for n in ns if not _inteiro(R[n])]; t=time.time()
     if falta:
         # lotes do mesmo plano: quem tem câmera parada calcula o fundo uma vez só
         L=[]; at=[]
@@ -175,8 +187,9 @@ def desenhos(v,ns,procs=2,mudo=False):
         L.append(at); procs=max(1,min(procs,len(L))); vivo=sys.stdout.isatty(); marco=.25
         mudo or print(f'faltam {len(falta)} de {len(ns)} desenhos ({len(ns)-len(falta)} já prontos); {procs} processo{"s" if procs>1 else ""}',flush=True)
         with formato.para_os_filhos(),ProcessPoolExecutor(procs,initializer=_inicia,initargs=(v.arquivo,{k:y for k,y in v._linhas.items() if isinstance(k,int)})) as ex:
-            feitos=0
-            for f in as_completed([ex.submit(_faz,(l,[R[n] for n in l])) for l in L]):
+            feitos=0; Q=[ex.submit(_faz,(l,[R[n] for n in l])) for l in L]
+            for f in as_completed(Q):
+                if f.exception(): [q.cancel() for q in Q]      # senão o erro só apareceria depois de desenhar todo o resto
                 feitos+=len(f.result()[0]); u=feitos/len(falta); q=time.time()-t; linha=f'{feitos}/{len(falta)} desenhos, {q:.0f}s, faltam uns {q/u-q:.0f}s'
                 if mudo: continue
                 if vivo: print('\r'+linha+'   ',end='',flush=True)

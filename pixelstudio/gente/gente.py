@@ -144,7 +144,7 @@ def _confere_extra(quem,x):
         if k not in sabe:
             import difflib; q=difflib.get_close_matches(k,sorted(sabe|{'vista','acao','expressao','olhar','objeto','escala','espelho','pos','visivel','sombra','fala','anda','deita','luz'}),1,.7)
             raise ValueError(f"{quem}: argumento desconhecido: {k}={x[k]!r}. {f'Você quis dizer {q[0]}=?' if q else 'Nenhuma ação, roupa ou objeto o lê.'}")
-_CACHE=OrderedDict(); LIMITE=1500
+_CACHE=OrderedDict(); LIMITE=400      # uns quatro planos de duas pessoas: num vídeo longo, guardar mais só ocupa memória em cada processo que desenha
 def _chave(v):
     if isinstance(v,dict): return tuple(sorted((k,_chave(z)) for k,z in v.items()))
     if isinstance(v,(list,tuple)): return tuple(_chave(z) for z in v)
