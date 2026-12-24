@@ -321,7 +321,8 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayer(layer, layerState);
             if (layerState is { Id: { } id, Element: not null, FramesValid: true })
             {
-                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs));
+                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
+                    layer.TryGetProperty("props", out var props) ? props : default));
             }
         }
 
@@ -339,6 +340,12 @@ internal sealed partial class AnimationDocumentValidation
             sink.Error(AnimationIssueCodes.PropsLayerRefGround, reference.Path,
                 "Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.", actual: JsonValue.Create(reference.Target),
                 hint: "Aponte a camada que se move e deixe o fundo como camada comum, parado.");
+        }
+
+        foreach (var (at, lacks) in AnimationLayerHosting.Squashes(hosting))
+        {
+            sink.Error(AnimationIssueCodes.PropsSquashUnsupported, at, $"Para amassar no quique é preciso que {string.Join("; que ", lacks)}.",
+                hint: "Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.");
         }
     }
 

@@ -4,11 +4,13 @@ Revelar, mover, dividir, emoldurar ou pulsar: o elemento não tem conteúdo pró
 cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
+Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor); `ui.window-frame`; `layout.split-screen`.
+
 | Elemento | Para quê | Exemplo |
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
-| `motion.move` v1 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json` |
+| `motion.move` v2 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json`, `live-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
@@ -41,7 +43,7 @@ partir do ponto `x`, `y`. Um pulso por item de `at` ou de `cueWords`, até seis;
 se somam. É o golpe da Shiva Labs no ponto do defeito: um por ideia, nunca de enfeite. Deixe folga até a borda da
 área segura: no auge o texto fica 8% maior.
 
-## `motion.move` v1
+## `motion.move` v2
 
 Muda uma camada inteira no tempo, sem versão nova dela. O que ela já faz sozinha (desenhar-se, contar) continua por dentro.
 `x`, `y`, `scale`, `rotation` e `opacity` são **valores animados** (`track`): `{ "value": n }` ou pontos com uma curva
@@ -80,6 +82,27 @@ movimento é reto, e uma camada sem `motion.move` fica como sempre foi. Os trech
 
 Para ver a posição e a velocidade: `npm run curves` ([`package-and-templates.md`](package-and-templates.md)). O antes e
 depois está em `animation/examples/rhythm-demo.json`: as mesmas camadas retas e com ritmo.
+
+### Elástico, quique, repetição e tremor
+
+**Só quando o pedido ou o roteiro quer.** Não ofereça por conta própria nem use para dar vida a uma cena parada. Regras e
+limites: `docs/index.html#animacao-repeticao` e `#animacao-tremor`. Exemplo com os quatro: `animation/examples/live-demo.json`.
+
+| Para | Como |
+|---|---|
+| Selo que chega e assenta | `scale`: `{ "frame": 0, "value": 0.3, "curve": "elastic(2,0.12)" }, { "frame": 20, "value": 1 }`, com `pivotX` e `pivotY` no meio dele |
+| Ícone que cai e quica | `y`: `{ "frame": 0, "value": -1400, "curve": "bounce(2,0.18)" }, { "frame": 34, "value": 0 }` |
+| Seta que chama atenção 3 vezes | `y` com ida e volta em três pontos e `"repeat": { "mode": "restart", "passes": 3, "pauseFrames": 12 }` |
+| Placa que balança | `rotation` de −5 a 5 e `"repeat": { "mode": "ping-pong", "finish": "brake" }`, com o ponto de giro no prego |
+| Câmera na mão, discreta | na camada da cena, `"wobble": { "amount": 10, "hz": 0.7, "smooth": 0.85, "seed": 11 }` em `x` e `y`, 0,5 grau em `rotation` e `scale` 1,05 |
+
+- **Texto:** no máximo `elastic(1,0.08)`, sem quique. Tremor de até 6 px na ponta do texto; acima disso o lint avisa.
+- **Quique** é para o que cai: o valor precisa andar na direção do chão. Texto que cruza a margem não volta para fora: o lint recusa.
+- **Seta** usa `passes`, nunca laço sem fim. Laço por muito tempo cansa: prefira `lap` ou `brake`.
+- **Tela cheia que treme mostra a borda.** Dê folga com `scale`: 1,05 cobre 10 px e 0,5 grau. Confira os quadros.
+- Uma camada por `motion.move`: peças de uma mesma placa levam cada uma o seu, com os mesmos números e o mesmo ponto de giro.
+- `squash` (v2) achata o ícone em cada batida, menos na última: 0,1 é discreto e 0,15, o comum. Só `diagram.icon-draw` e
+  `data.ghost-icon`, com `bounce` em `y` sem repetição e `pivotY` na base do ícone.
 
 ## `ui.window-frame` v1
 

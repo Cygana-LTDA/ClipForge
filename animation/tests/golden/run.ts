@@ -15,6 +15,7 @@
 //   text-formula-block examples/text-formula-block-demo.json  (terms in sequence, highlight, fractions, roots, sums; KaTeX fonts)
 //   gesture-<brand> examples/gesture-demo.json (three gray blocks in each kit: basic.block and the brand gestures)
 //   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
+//   media          examples/media-demo.json (media.image, media.ken-burns and media.video: cover and contain, zoom, fade, the last frame held and the loop)
 //   media-lottie   examples/media-lottie-demo.json  (Lottie in a box: hold, loop, speed, matte, mask, glyph text)
 //   kinetic-text   examples/kinetic-text-demo.json (word rotate, word stack, char scramble, letter scatter, marker highlight)
 //   caption-brand  examples/caption-brand-demo.json (text.caption v2: phase pills and phrase; diagram.line-draw v2 with outline)
@@ -55,6 +56,7 @@
 //   english-speech examples/english-speech-demo.json (character.client v3: one opening of the mouth in «fine» or «note»)
 //   server-room-v3 examples/server-room-demo.json with the scene in v3 (the racks begin below the title in the shot detail)
 //   move           examples/move-demo.json (three layers that move, one of them on the words of the narration)
+//   live           examples/live-demo.json (an icon that bounces and squashes, a badge with elastic, a repeated arrow and a sign that sways and wobbles)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -147,6 +149,7 @@ const SUITES: Record<string, Suite> = {
   'text-formula-block': { frames: [0, 6, 13, 30, 58, 64, 99, 100, 112, 133, 150, 165, 199], hashes: 'text-formula-block.hashes.json', doc: 'text-formula-block-demo.json' },
   ...Object.fromEntries(brands.map((brand) => [`gesture-${brand.id}`, { frames: [0, 2, 5, 9, 14, 24, 60, 66, 71, 74], hashes: `gesture-${brand.id}.hashes.json`, doc: 'gesture-demo.json', brand: brand.id }])),
   'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },
+  'media': { frames: [0, 15, 29, 30, 34, 59, 60, 74, 89], hashes: 'media.hashes.json', doc: 'media-demo.json' },
   'media-lottie': { frames: [0, 6, 14, 19, 23, 27, 32, 50, 74, 75, 83, 90, 119, 120, 149, 150, 157, 165, 180, 209], hashes: 'media-lottie.hashes.json', doc: 'media-lottie-demo.json' },
   'kinetic-text': { frames: [0, 29, 30, 32, 35, 90, 94, 119, 120, 124, 132, 150, 176, 179, 180, 184, 190, 200, 254, 255, 262, 275, 314, 315, 328, 334, 345, 374], hashes: 'kinetic-text.hashes.json', doc: 'kinetic-text-demo.json' },
   'caption-brand': { frames: [0, 3, 20, 44, 45, 60, 80, 100, 101, 120, 150, 200, 249, 250, 258, 266, 274, 294], hashes: 'caption-brand.hashes.json', doc: 'caption-brand-demo.json' },
@@ -194,6 +197,7 @@ const SUITES: Record<string, Suite> = {
   'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
   'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
+  'live': { frames: [15, 16, 28, 50, 89], hashes: 'live.hashes.json', doc: 'live-demo.json' },
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   'horizontal-map': { frames: [60, 89, 179, 220, 226, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
   'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },

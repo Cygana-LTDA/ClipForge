@@ -11,6 +11,10 @@ export interface HostingLayer {
   startFrame: number;
   endFrame: number;
   refs: readonly LayerRefUse[];
+  /** Pointer of the layer. */
+  path?: string;
+  /** Props as written, without the defaults. */
+  props?: Record<string, unknown>;
 }
 
 /**
@@ -25,6 +29,27 @@ export const GROUND_REFUSING_HOSTS: readonly string[] = ['motion.move'];
 export function hostedGrounds(layers: readonly HostingLayer[]): LayerRefUse[] {
   const grounds = new Set(layers.filter((layer) => GROUND_ELEMENTS.includes(layer.element)).map((layer) => layer.id));
   return layers.filter((layer) => GROUND_REFUSING_HOSTS.includes(layer.element)).flatMap((layer) => layer.refs.filter((ref) => grounds.has(ref.target)));
+}
+
+/**
+ * What motion.move may squash on the beats of a bounce: icons, drawn as one thing. Squashed letters are hard to read, and a
+ * drawing with parts, or with other layers inside, would come apart.
+ */
+export const SQUASH_ELEMENTS: readonly string[] = ['diagram.icon-draw', 'data.ghost-icon'];
+
+/** Every `squash` that cannot be done, with what it lacks. Twin of AnimationLayerHosting.Squashes. */
+export function wrongSquashes(layers: readonly HostingLayer[]): { path: string; lacks: string[] }[] {
+  return layers.flatMap(({ element, path, props = {}, refs }) => {
+    if (element !== 'motion.move' || typeof props.squash !== 'number' || props.squash <= 0) return [];
+    const y = props.y as { points?: { curve?: unknown }[]; repeat?: unknown } | undefined;
+    const content = layers.find((layer) => layer.id === refs[0]?.target)?.element;
+    const lacks = [
+      ...(content !== undefined && !SQUASH_ELEMENTS.includes(content) ? [`content seja um ícone (${SQUASH_ELEMENTS.join(' ou ')})`] : []),
+      ...(!Array.isArray(y?.points) || y.repeat !== undefined || !y.points.slice(0, -1).some((point) => typeof point?.curve === 'string' && point.curve.startsWith('bounce(')) ? ['y tenha um trecho com a curva bounce, sem repetição'] : []),
+      ...(typeof props.pivotY !== 'number' ? ['pivotY fique na base do ícone'] : []),
+    ];
+    return lacks.length > 0 ? [{ path: `${path}/props/squash`, lacks }] : [];
+  });
 }
 
 /**

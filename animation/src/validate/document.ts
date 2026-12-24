@@ -71,7 +71,7 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
-import { hostedGrounds, hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { hostedGrounds, hostingCycles, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -1057,7 +1057,7 @@ class DocumentValidator {
       const refs: LayerRefUse[] = [];
       const layerStart = sceneStart === null || startFrame === undefined ? null : sceneStart + startFrame;
       this.checkEntryProps(entry, propsNode, layerPath, frames, layerStart, siblings, refs);
-      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, startFrame: startFrame!, endFrame: endFrame!, refs });
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1088,6 +1088,11 @@ class DocumentValidator {
       this.issues.error('props.layer_ref.ground', ref.path, 'Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.', {
         actual: ref.target,
         hint: 'Aponte a camada que se move e deixe o fundo como camada comum, parado.',
+      });
+    }
+    for (const { path: at, lacks } of wrongSquashes(hosting)) {
+      this.issues.error('props.squash.unsupported', at, `Para amassar no quique é preciso que ${lacks.join('; que ')}.`, {
+        hint: 'Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.',
       });
     }
     return { kind: 'layers', layers };

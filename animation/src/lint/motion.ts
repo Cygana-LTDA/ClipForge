@@ -92,6 +92,8 @@ export interface FlashWindow {
  */
 export class FlashDetector {
   private readonly fps: number;
+  private readonly delta: number;
+  private readonly darkLimit: number;
   private cols = 0;
   private rows = 0;
   private direction: Int8Array = new Int8Array(0);
@@ -101,8 +103,11 @@ export class FlashDetector {
   private lastDirection = 0;
   private readonly transitions: number[] = [];
 
-  constructor(fps: number) {
+  /** The limits are those of the general flash; the red one (light.ts) counts with its own. */
+  constructor(fps: number, { delta = FLASH_DELTA, darkLimit = FLASH_DARK_LIMIT }: { delta?: number; darkLimit?: number } = {}) {
     this.fps = fps;
+    this.delta = delta;
+    this.darkLimit = darkLimit;
   }
 
   add(frame: number, grid: BlockGrid): void {
@@ -124,11 +129,11 @@ export class FlashDetector {
       const direction = this.direction[index];
       if (direction === 0) {
         // No turning point yet: compare with the darkest and brightest values seen.
-        if (value - this.low[index] >= FLASH_DELTA && this.low[index] < FLASH_DARK_LIMIT) {
+        if (value - this.low[index] >= this.delta && this.low[index] < this.darkLimit) {
           up[index] = 1;
           this.direction[index] = 1;
           this.extreme[index] = value;
-        } else if (this.high[index] - value >= FLASH_DELTA && value < FLASH_DARK_LIMIT) {
+        } else if (this.high[index] - value >= this.delta && value < this.darkLimit) {
           down[index] = 1;
           this.direction[index] = -1;
           this.extreme[index] = value;
@@ -138,14 +143,14 @@ export class FlashDetector {
         }
       } else if (direction === 1) {
         if (value > this.extreme[index]) this.extreme[index] = value;
-        else if (this.extreme[index] - value >= FLASH_DELTA && value < FLASH_DARK_LIMIT) {
+        else if (this.extreme[index] - value >= this.delta && value < this.darkLimit) {
           down[index] = 1;
           this.direction[index] = -1;
           this.extreme[index] = value;
         }
       } else {
         if (value < this.extreme[index]) this.extreme[index] = value;
-        else if (value - this.extreme[index] >= FLASH_DELTA && this.extreme[index] < FLASH_DARK_LIMIT) {
+        else if (value - this.extreme[index] >= this.delta && this.extreme[index] < this.darkLimit) {
           up[index] = 1;
           this.direction[index] = 1;
           this.extreme[index] = value;
@@ -306,6 +311,11 @@ export class MotionLint {
 
   get flashWindow(): FlashWindow | null {
     return this.flash.worstWindow();
+  }
+
+  /** Frames where the flash rule counted a change between light and dark. */
+  get flashFrames(): readonly number[] {
+    return this.flash.transitionFrames;
   }
 
   /** `firstFrameHasText` comes from the layout pass (frame 0 is always sampled). */

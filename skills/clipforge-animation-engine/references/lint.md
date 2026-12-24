@@ -80,6 +80,10 @@ Resposta:
 | `lint.contrast.low` | erro | Contraste WCAG do texto sobre o fundo real atrás dele (capturado sem os glifos), percentil 10 dos pixels | < 4,5:1 (normal); < 3:1 (grande: ≥ 66 px, ou ≥ 52 px com peso ≥ 700) | Mude a cor do texto ou do fundo (`color`, `background`, tokens da marca); afaste o texto de áreas claras/escuras do fundo. |
 | `lint.contrast.near` | aviso | O mesmo | abaixo de 5:1 ou 3,5:1 | Opcional; prefira folga quando o vídeo for comprimido. |
 | `lint.flash` | erro | WCAG 2.3.1 flash geral: variações de ≥ 0,1 de luminância (lado escuro < 0,8) cobrindo 25% de uma janela de 864 × 864 px | > 3 flashes em 1 s | Espace cortes entre cenas claras e escuras, reduza a diferença de brilho ou a área que pisca. |
+| `lint.flash.red` | aviso | Vermelho vivo que aparece e some em área grande | > 1 vez em 1 s | Troque por um vermelho mais escuro, deixe a troca suave ou diminua a área. |
+| `lint.flash.sustained` | aviso | Claro e escuro se alternando sem parar, mesmo dentro do limite por segundo | > 5 s | Pare de piscar antes, ou diminua a área ou a diferença. |
+| `lint.flash.stripes` | aviso | 5 pares ou mais de listras regulares que piscam ou vão e voltam; correndo num sentido só, passam | 25% da tela; 2 vezes em 5 s | Deixe as listras paradas ou correndo, ou diminua o contraste. |
+| `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
 | `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
 | `lint.transition.reading_time` | aviso | Checagem estática: sem os quadros da transição, o texto novo da cena não dá tempo de ler, ou um bloco da legenda passa quase todo durante ela | > 10 palavras por segundo no que sobra; bloco com < 9 quadros | Encurte a transição, alongue a cena ou faça o texto entrar depois dela. |

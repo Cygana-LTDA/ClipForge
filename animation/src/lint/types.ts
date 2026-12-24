@@ -152,6 +152,10 @@ export const LintCodes = {
   textSmall: 'lint.text.small',
   strokeTooThin: 'lint.stroke.too_thin',
   flash: 'lint.flash',
+  // Within the flash limit and still bad for people sensitive to light (lint/light.ts) (warnings).
+  flashRed: 'lint.flash.red',
+  flashSustained: 'lint.flash.sustained',
+  flashStripes: 'lint.flash.stripes',
   contrastLow: 'lint.contrast.low',
   contrastNear: 'lint.contrast.near',
   textOverflow: 'lint.text.overflow',

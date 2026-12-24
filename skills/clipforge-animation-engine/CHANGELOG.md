@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **0.52.0 (2026-12-24, movimento vivo).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
+  - Curvas `elastic(n,força)` e `bounce(n,altura)`, com batidas e picos em quadros inteiros.
+  - Valor animado com `repeat` (recomeçar, vai e volta, somar) e `wobble` (tremor com semente).
+  - `motion.move` v2: `squash` amassa um ícone nas batidas do quique. Guia em `references/elements-frames.md`; exemplo `animation/examples/live-demo.json`.
+  - Avisos do lint: `lint.flash.red`, `lint.flash.sustained`, `lint.flash.stripes` e `lint.text.wobble`.
+  - `npm run curves` desenha também o que se repete e o que treme.
+
 - **As famílias na tela deitada (2026-12-24).** Nenhum desenho vertical muda, salvo o primeiro quadro de `diagram.icon-draw` com `drawFrames: 1`, que já mostra o ícone.
   - Mapas, diagramas, dados, fundos, mídia, textos, legenda, assinatura e `data-sound.*` v3 aceitam 1920 × 1080. O arranjo de cada um está na reference da família.
   - `fit: whole` e `fit: travel` para foto em pé, só na horizontal (`references/elements-media.md`).

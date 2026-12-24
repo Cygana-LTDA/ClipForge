@@ -8,12 +8,13 @@ import assert from 'node:assert/strict';
 import { generateManifestText } from '../scripts/build-manifest.ts';
 import { sampleFrames } from '../scripts/lint-example.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
-import { moveStyle } from '../src/elements/motion/move/logic.ts';
+import { moveStyle, squashAt } from '../src/elements/motion/move/logic.ts';
 import type { AnimationManifest } from '../src/manifest/types.ts';
 import { GROUND_ELEMENTS } from '../src/validate/layer-hosting.ts';
 import { importTsx } from './helpers/bundle.ts';
 import { validateExample } from './helpers/example-context.ts';
 import { fixturesRoot, loadContext } from './helpers/fixtures.ts';
+import { resolveTrack } from '../src/time/track.ts';
 import { validateDocument } from '../src/validate/document.ts';
 
 const REST = { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 };
@@ -36,6 +37,17 @@ describe('motion.move', () => {
     assert.deepEqual(moveStyle({ x: 12.34567, y: -3, scale: 0.4, rotation: 45, opacity: 1 / 3 }, 480), {
       transform: 'translate(12.346px, -3.000px) rotate(45.000deg) scale(0.40000)', transformOrigin: '480px 50%', opacity: 0.3333,
     });
+  });
+
+  test('an icon squashes on every beat but the last, less each time, and rests whole', () => {
+    // bounce(2,0.25) in 40 frames: it hits at 16, 32 and 40.
+    const { track } = resolveTrack({ points: [{ frame: 5, value: -300, curve: 'bounce(2,0.25)' }, { frame: 45, value: 0 }] }, { durationFrames: 90 });
+    const lost = Array.from({ length: 60 }, (_, frame) => squashAt(track!, frame, 0.2)).flatMap((share, frame) => (share > 0 ? [[frame, share]] : []));
+    assert.deepEqual(lost, [[20, 0.1], [21, 0.2], [22, 0.1], [36, 0.05], [37, 0.1], [38, 0.05]]);
+    assert.equal(squashAt(track!, 21, 0), 0);
+    assert.equal(squashAt(resolveTrack({ points: [{ frame: 0, value: 0, curve: 'elastic(2,0.1)' }, { frame: 40, value: 9 }] }, { durationFrames: 90 }).track!, 10, 0.2), 0);
+    assert.deepEqual(moveStyle({ ...REST, squash: 0.2 }, 540, 900), { transform: 'translate(0.000px, 0.000px) scale(1.25000, 0.80000) rotate(0.000deg) scale(1.00000)', transformOrigin: '540px 900px' });
+    assert.deepEqual(moveStyle({ ...REST, squash: 0 }, 540, 900), {});
   });
 
   test('the points by word start on the frame the transcript says', () => {

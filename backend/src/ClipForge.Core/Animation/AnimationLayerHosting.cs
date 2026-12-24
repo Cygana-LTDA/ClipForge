@@ -1,9 +1,11 @@
+using System.Text.Json;
+
 namespace ClipForge.Core.Animation;
 
 /// <summary>One <c>layerRef</c> prop of a layers scene: where it is and the lowercase id of the layer it names.</summary>
 internal sealed record AnimationLayerRefUse(string Path, string Target);
 
-internal sealed record AnimationHostingLayer(string Id, string Element, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs);
+internal sealed record AnimationHostingLayer(string Id, string Element, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs, string Path, JsonElement Props);
 
 /// <summary>
 /// The refs that close a circle of layers on screen at the same frame, where each one would be drawn inside the other and
@@ -26,6 +28,32 @@ internal static class AnimationLayerHosting
         return layers.Where(layer => GroundRefusingHosts.Contains(layer.Element))
             .SelectMany(layer => layer.Refs.Where(reference => grounds.Contains(reference.Target)));
     }
+
+    /// <summary>What <c>motion.move</c> may squash on the beats of a bounce: icons, drawn as one thing.</summary>
+    private static readonly string[] SquashElements = ["diagram.icon-draw", "data.ghost-icon"];
+
+    /// <summary>Every <c>squash</c> that cannot be done, with what it lacks. Twin of <c>wrongSquashes</c>.</summary>
+    public static IEnumerable<(string Path, string[] Lacks)> Squashes(IReadOnlyList<AnimationHostingLayer> layers) =>
+        from layer in layers
+        where layer.Element == "motion.move" && Number(layer.Props, "squash") > 0
+        let content = layers.FirstOrDefault(other => other.Id == layer.Refs.FirstOrDefault()?.Target)?.Element
+        let lacks = new[]
+        {
+            content is null || SquashElements.Contains(content) ? null : $"content seja um ícone ({string.Join(" ou ", SquashElements)})",
+            Bounces(layer.Props) ? null : "y tenha um trecho com a curva bounce, sem repetição",
+            Number(layer.Props, "pivotY") is null ? "pivotY fique na base do ícone" : null,
+        }.OfType<string>().ToArray()
+        where lacks.Length > 0
+        select ($"{layer.Path}/props/squash", lacks);
+
+    private static double? Number(JsonElement props, string name) =>
+        props.ValueKind == JsonValueKind.Object && props.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
+
+    private static bool Bounces(JsonElement props) =>
+        props.TryGetProperty("y", out var y) && y.ValueKind == JsonValueKind.Object && !y.TryGetProperty("repeat", out _)
+        && y.TryGetProperty("points", out var points) && points.ValueKind == JsonValueKind.Array
+        && points.EnumerateArray().SkipLast(1).Any(point => point.ValueKind == JsonValueKind.Object && point.TryGetProperty("curve", out var curve)
+            && curve.ValueKind == JsonValueKind.String && curve.GetString()!.StartsWith("bounce(", StringComparison.Ordinal));
 
     public static IReadOnlyCollection<AnimationLayerRefUse> Cycles(IReadOnlyList<AnimationHostingLayer> layers)
     {

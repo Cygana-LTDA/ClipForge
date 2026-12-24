@@ -112,6 +112,7 @@ public static class AnimationIssueCodes
     public const string PropsLayerRefNotFound = "props.layer_ref.not_found";
     public const string PropsLayerRefCycle = "props.layer_ref.cycle";
     public const string PropsLayerRefGround = "props.layer_ref.ground";
+    public const string PropsSquashUnsupported = "props.squash.unsupported";
     public const string PropsListLength = "props.list.length";
 
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>

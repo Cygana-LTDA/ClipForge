@@ -33,6 +33,22 @@ export const moveEntry = defineEntry({
   formats: { horizontal: { durationRule: WHOLE_HORIZONTAL, props: { pivotY: { max: 1080 } } } },
 });
 
+/**
+ * `motion.move` v2: an icon that bounces can also squash on each beat. Without `squash` it is v1. What may be squashed is in
+ * validate/layer-hosting.ts: never letters, never a drawing with parts.
+ */
+export const moveEntryV2 = defineEntry({
+  ...moveEntry,
+  version: 2,
+  props: {
+    ...moveEntry.props,
+    squash: {
+      type: 'number', required: false, default: 0, min: 0, max: 0.3, label: 'Amassar no quique',
+      description: 'Quanto o ícone achata em cada batida de um quique em y: 0,1 é discreto, 0,15 é o comum. A última batida nunca amassa. Só vale para ícone, com pivotY na base dele.',
+    },
+  },
+});
+
 export interface MoveProps {
   content: string;
   x: TrackValue;
@@ -42,4 +58,6 @@ export interface MoveProps {
   opacity: TrackValue;
   pivotX?: number;
   pivotY?: number;
+  /** Never there in v1. */
+  squash?: number;
 }

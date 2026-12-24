@@ -41,7 +41,7 @@ const HOOKS_EXPRESSION = `(() => {
 async function loadAnalyzers() {
   try {
     const wide = await import('../../src/lint/wide-screen.ts');
-    const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage, wobble] = await Promise.all([
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage, wobble, light] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
@@ -49,10 +49,10 @@ async function loadAnalyzers() {
       import('../../src/lint/transition.ts'),
       import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'),
       import('../../src/lint/horizontal-place.ts'),
-      import('../../src/lint/passage.ts'), import('../../src/lint/text-wobble.ts'),
+      import('../../src/lint/passage.ts'), import('../../src/lint/text-wobble.ts'), import('../../src/lint/light.ts'),
     ]);
     return { ...wide, ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts, TextWobbleLint: wobble.TextWobbleLint };
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts, TextWobbleLint: wobble.TextWobbleLint, LightLint: light.LightLint };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -127,7 +127,9 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const captions = new analyzers.CaptionObjectsLint(ruler.frame);
   const wide = new analyzers.WideScreenLint(composition);
   const wobbling = new analyzers.TextWobbleLint(composition);
-  const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
+  const spans = composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame }));
+  const motion = new analyzers.MotionLint(composition.fps, spans);
+  const light = new analyzers.LightLint(composition.fps, spans);
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
   const hashes = [];
   let environment = null;
@@ -196,7 +198,9 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         if (moved.needs(frame)) moved.add(frame, (await evaluate(session, 'window.__clipforgeLint.measure()')).texts);
         const bytes = await captureFrame(session, { method: second.method, ...motionSettings, where: at });
         assertPageHealthy(state, at);
-        motion.add(frame, analyzers.blockLuminance(decode(bytes, at)));
+        const image = decode(bytes, at);
+        motion.add(frame, analyzers.blockLuminance(image));
+        light.add(frame, image);
         progress.add(1);
         activity[0] = now();
       }
@@ -210,7 +214,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   }
   if (ctx.aborted) throw ctx.aborted;
 
-  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
+  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...light.issues(motion.flashFrames), ...analyzers.templateStaticIssues(composition),
     ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
     ...wide.issues(),
     ...captions.issues(), ...wobbling.issues(), ...analyzers.captionToneIssues(composition)]);

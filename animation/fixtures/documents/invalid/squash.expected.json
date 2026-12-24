@@ -1,0 +1,23 @@
+{
+  "document": "squash.json",
+  "context": "../../context/templates.context.json",
+  "note": "Amassar só vale para ícone, com quique em y sem repetição e pivotY na base. A primeira camada que se move está certa e a última, com 0, não amassa.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.squash.unsupported",
+      "path": "/scenes/0/layers/3/props/squash"
+    },
+    {
+      "severity": "error",
+      "code": "props.squash.unsupported",
+      "path": "/scenes/0/layers/4/props/squash"
+    },
+    {
+      "severity": "error",
+      "code": "props.squash.unsupported",
+      "path": "/scenes/0/layers/5/props/squash"
+    }
+  ]
+}
