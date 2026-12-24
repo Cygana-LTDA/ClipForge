@@ -12,6 +12,9 @@
 //                     (direct use only; the API promotes by itself)
 //   --force-fallback  capture with capture.fallback instead of beginFrame
 //                     (diagnostics; recorded in the result)
+//   --resume-dir <d>  keep the finished chunks of a video in the existing folder
+//                     <d>, outside workDir and on its volume, and start from the
+//                     ones an interrupted render of the same input left there
 //
 // Stdout follows the protocol in lib/protocol.mjs; stderr is free-form
 // diagnostics. Exit codes: 0 ok, 1 render failed, 2 invalid input,
@@ -22,7 +25,7 @@ import path from 'node:path';
 import { EXIT_OK, RenderError, toRenderError } from './lib/errors.mjs';
 import { Cleanup, installCancellation } from './lib/lifecycle.mjs';
 import { chunksForWorker } from './lib/plan.mjs';
-import { checkEnvironment, checkInputFiles } from './lib/preflight.mjs';
+import { checkEnvironment, checkInputFiles, checkResumeDir } from './lib/preflight.mjs';
 import { Protocol } from './lib/protocol.mjs';
 import { render } from './lib/render.mjs';
 import { chromiumArgs } from './lib/flags.mjs';
@@ -40,8 +43,9 @@ export function parseArgs(argv) {
     else if (arg === '--watch-stdin') options.watchStdin = true;
     else if (arg === '--promote') options.promote = true;
     else if (arg === '--force-fallback') options.forceFallback = true;
+    else if (arg === '--resume-dir') options.resumeDir = argv[++index] ?? '';
     else if (!arg.startsWith('--') && options.input === null) options.input = arg;
-    else throw new RenderError('render.input_invalid', 'Argumento desconhecido: ' + arg + '. Uso: node cli.mjs --input <render-input.json> [--dry-run] [--watch-stdin] [--promote] [--force-fallback]');
+    else throw new RenderError('render.input_invalid', 'Argumento desconhecido: ' + arg + '. Uso: node cli.mjs --input <render-input.json> [--dry-run] [--watch-stdin] [--promote] [--force-fallback] [--resume-dir <pasta>]');
   }
   if (!options.input) throw new RenderError('render.input_invalid', 'Informe o arquivo de entrada: node cli.mjs --input <render-input.json>');
   return options;
@@ -104,6 +108,7 @@ export async function main(argv, { stdout = process.stdout, proc = process } = {
     removeCancellation = installCancellation({ proc, watchStdin: options.watchStdin, onCancel: reason => controller.abort(reason) });
     const input = await loadInput(options.input);
     await checkInputFiles(input);
+    if (options.resumeDir !== undefined) await checkResumeDir(input, options.resumeDir);
     await checkEnvironment(input);
     const version = await rendererVersion();
     if (options.dryRun) {
@@ -112,7 +117,7 @@ export async function main(argv, { stdout = process.stdout, proc = process } = {
     }
     if (controller.signal.aborted) throw new RenderError('render.cancelled', 'Render cancelado antes de começar.');
     started = true;
-    const result = await render(input, { protocol, cleanup, signal: controller.signal, forceFallback: options.forceFallback, promote: options.promote, rendererVersion: version });
+    const result = await render(input, { protocol, cleanup, signal: controller.signal, forceFallback: options.forceFallback, promote: options.promote, resumeDir: options.resumeDir, rendererVersion: version });
     protocol.result(result);
     return EXIT_OK;
   } catch (caught) {

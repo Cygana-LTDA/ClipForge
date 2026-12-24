@@ -8,8 +8,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { RenderError, exitCodeFor } from '../../lib/errors.mjs';
 import { buildBoot } from '../../lib/browser.mjs';
+import { HORIZONTAL, VERTICAL } from '../../lib/format.mjs';
 import {
-  countFramesFrom, extractionOrigin, frameUrlPattern, MAX_EXTRACTED_FRAMES, plannedFrames, primaryRanges, profileWindows,
+  countFramesFrom, extractionOrigin, frameUrlPattern, MAX_EXTRACTED_FRAMES, maxExtractedFrames, plannedFrames, primaryRanges, profileWindows,
   resolveVideoFrames, VideoFramesError, videoFrameArgs, videoUsages, withVideoFrames,
 } from '../../lib/video-frames.mjs';
 
@@ -85,6 +86,8 @@ for (const fixture of FIXTURES.cases) {
 test('o limite é 2 × o máximo de quadros de um documento', () => {
   assert.equal(MAX_EXTRACTED_FRAMES, 10_800);
   assert.equal(FIXTURES.limit, MAX_EXTRACTED_FRAMES);
+  assert.deepEqual([VERTICAL, HORIZONTAL].map(maxExtractedFrames), [FIXTURES.limit, FIXTURES.limitHorizontal]);
+  assert.equal(FIXTURES.limitHorizontal, 72_000);
 });
 
 test('argumentos: origem em segundo inteiro, -frames e -start_number absolutos, sem áudio, JPEG BT.601 de faixa cheia', () => {

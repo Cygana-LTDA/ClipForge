@@ -23,7 +23,7 @@
 //     s + produced (a lower bound no usage reaches, so loop and hold never trigger). A range that produced nothing
 //     while no range of the composition reveals N is an error (startSeconds after the end of the video); with a
 //     cache that already knows N, a range at or past N without any range crossing N is the same error.
-//   - At most MAX_EXTRACTED_FRAMES frames are planned per render: 2 × the 5 400-frame document limit.
+//   - At most maxExtractedFrames(format) frames are planned per render: 2 × the document limit of the format.
 //   - Windows (profileWindows): a profile that draws part of the composition (overlay, frame) counts only the usages
 //     visible in its frames plus frame 0, which the runtime mounts and settles in `ready` before any seek, and the
 //     last frame of a scene held by the transition of the next one (withHeldFrames).
@@ -35,13 +35,22 @@ import { mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RenderError, untrustedTail } from './errors.mjs';
-import { nearestFormat, VERTICAL } from './format.mjs';
+import { HORIZONTAL, nearestFormat, VERTICAL } from './format.mjs';
 import { runProcess } from './encode.mjs';
+import { longLimitMs } from './plan.mjs';
 
 /** Extraction rate: the composition's frame rate (document v1/v2 are always 30 fps). */
 export const VIDEO_FRAME_FPS = 30;
-/** Upper bound of planned extracted frames per render (2 × AnimationComposition.MaxDurationFrames). */
+/** Upper bound of planned extracted frames per render of a vertical document (2 × AnimationComposition.MaxDurationFrames). */
 export const MAX_EXTRACTED_FRAMES = 10_800;
+/** The same for a horizontal document: 2 × its 36 000 frames. */
+export const MAX_EXTRACTED_FRAMES_HORIZONTAL = 72_000;
+
+/** Twin of AnimationVideoFrames.MaxExtractedFramesOf; both limits are in the fixtures. */
+export function maxExtractedFrames(format) {
+  return format === HORIZONTAL ? MAX_EXTRACTED_FRAMES_HORIZONTAL : MAX_EXTRACTED_FRAMES;
+}
+
 /** The layer element whose `asset` is a video played from the layer's first frame. */
 export const VIDEO_ELEMENT_ID = 'media.video';
 const FILE_PATTERN = /^f-(\d{6})\.jpg$/;
@@ -378,7 +387,7 @@ const RENDER_CODES = { frames_limit: 'render.video_frames_limit', start_after_en
  *
  * `dir` must be empty or absent: the caller owns it (workDir/.renderer/video-frames).
  */
-export async function withVideoFrames(input, { dir, cleanup, run = runProcess, limit = MAX_EXTRACTED_FRAMES }) {
+export async function withVideoFrames(input, { dir, cleanup, run = runProcess, limit = maxExtractedFrames(nearestFormat(input.composition)) }) {
   const videos = input.assets.filter(asset => asset.kind === 'video');
   if (videos.length === 0) return input;
   const kinds = new Map(input.assets.map(asset => [asset.assetId.toLowerCase(), asset.kind]));
@@ -391,7 +400,7 @@ export async function withVideoFrames(input, { dir, cleanup, run = runProcess, l
     const { asset, outputDir } = folders.get(assetId);
     await mkdir(outputDir, { recursive: true });
     const args = videoFrameArgs({ input: asset.path, outputDir, start, length, frame: nearestFormat(input.composition) });
-    const { code, stderr } = await run(input.ffmpeg.executablePath, args, { cleanup, timeoutMs: 600_000 })
+    const { code, stderr } = await run(input.ffmpeg.executablePath, args, { cleanup, timeoutMs: longLimitMs(600_000, length) })
       .catch(error => ({ code: -1, stderr: error.message }));
     if (code !== 0) {
       throw new RenderError('render.asset_missing', 'O FFmpeg não extraiu os quadros do vídeo ' + asset.assetId + ' (saída ' + code + '): ' + untrustedTail(stderr, 400),

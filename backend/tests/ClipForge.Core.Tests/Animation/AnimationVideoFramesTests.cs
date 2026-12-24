@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Core.Tests.Animation;
@@ -86,6 +87,9 @@ public sealed class AnimationVideoFramesTests
     {
         Assert.Equal(10_800, AnimationVideoFrames.MaxExtractedFrames);
         Assert.Equal(AnimationVideoFrames.MaxExtractedFrames, Fixtures["limit"]!.GetValue<int>());
+        Assert.Equal(AnimationVideoFrames.MaxExtractedFrames, AnimationVideoFrames.MaxExtractedFramesOf(FrameFormat.Vertical));
+        Assert.Equal(72_000, AnimationVideoFrames.MaxExtractedFramesOf(FrameFormat.Horizontal));
+        Assert.Equal(72_000, Fixtures["limitHorizontal"]!.GetValue<int>());
     }
 
     [Theory]

@@ -1,6 +1,7 @@
 {
   "description": "Range rule of the pre-extracted video frames (docs/index.html#animacao-runtime, 'Video como quadros extraidos'). Each case is run by animation/render/lib/video-frames.mjs (test/unit/video-frames.test.mjs) and by ClipForge.Core AnimationVideoFrames (AnimationVideoFramesTests) with a simulated FFmpeg: extracting [s, s + L) of a video of N frames produces clamp(N - s, 0, L) frames. `composition` is a minimal resolved composition (only the fields the rule reads); `videoFrames` is N per asset; `known` are earlier extraction results (the API frame cache); `windows` are absolute frame ranges [start, end) (overlay range, frame requests); a case may give `request` instead ({ profile, frames } or { profile, overlay: { startFrame, endFrame } }, as in the render input), whose windows both implementations compute with their profile-window rule (profileWindows / AnimationVideoFrames.ProfileWindows: the requested frames plus the mount frame [0, 1) the runtime settles in ready, merged; null for the whole-composition profiles) and compare with `expected.windows`. Expected: `usages` compared as a set sorted by (assetId, start, length, loop), `primaryRanges`, `plannedFrames`, `extractions` ([start, length] in call order, per asset) and `count` per asset, or `error` ({ code, assetId }) and nothing else.",
   "limit": 10800,
+  "limitHorizontal": 72000,
   "cases": [
     {
       "name": "layer-basic",

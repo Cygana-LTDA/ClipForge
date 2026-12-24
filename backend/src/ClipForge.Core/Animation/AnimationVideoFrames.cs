@@ -64,6 +64,8 @@ public static class AnimationVideoFrames
     public const int Fps = 30;
     /// <summary>Planned extracted frames per render or request: 2 × <see cref="AnimationComposition.MaxDurationFrames"/>.</summary>
     public const int MaxExtractedFrames = 2 * AnimationComposition.MaxDurationFrames;
+    /// <summary>The same bound for a document of <paramref name="format"/>: twice its longest document (the horizontal has 72 000).</summary>
+    public static int MaxExtractedFramesOf(FrameFormat format) => 2 * format.MaxFrames;
     public const string VideoElementId = "media.video";
     /// <summary>The largest index the six-digit frame file name (<c>f-%06d.jpg</c>) can hold.</summary>
     public const int MaxIndex = 999_999;
