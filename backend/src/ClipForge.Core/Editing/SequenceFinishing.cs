@@ -14,8 +14,11 @@ public sealed record VideoFinish(string Fit = "fit", string Background = "blur",
     FinishCrop? Crop = null, double Blur = 0, FinishTransition? Transition = null,
     IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SourceFraming? Framing = null);
-public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null);
-public sealed record TrackMix(double Gain = 0, double Pan = 0, bool Muted = false);
+/// <summary>The voice of a segment wins over the one of its track, whole: the two are never mixed part by part.</summary>
+public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
+public sealed record TrackMix(double Gain = 0, double Pan = 0, bool Muted = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
 public sealed record FinishType(string Font = "sans", int Size = 64, bool Bold = true, string Color = "#FFFFFF",
     string Align = "center", double Outline = 4, double Shadow = 1, bool Box = false, double Tracking = 0,
     double X = 540, double Y = 1500,
@@ -122,12 +125,17 @@ public static partial class SequenceFinishing
         Validate(finish.Keys, Title, length);
     }
 
-    public static void Validate(AudioFinish finish, long length) => Validate(finish.Keys, Audio, length);
+    public static void Validate(AudioFinish finish, long length)
+    {
+        Validate(finish.Keys, Audio, length);
+        SequenceVoice.Validate(finish.Voice);
+    }
 
     public static void Validate(TrackMix mix)
     {
         Range(mix.Gain, -60, 12, "Ganho da faixa em dB");
         Range(mix.Pan, -1, 1, "Balanço da faixa");
+        SequenceVoice.Validate(mix.Voice);
     }
 
     public static void Validate(SequenceLoudness loudness)
