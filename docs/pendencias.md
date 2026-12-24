@@ -261,7 +261,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 109. Na vertical, `Efeito('sombra_de_cima')` ignora `em=`. Corrigir muda um desenho registrado: decidir junto com o registro.
 110. Na vertical, dois `Close` no mesmo plano escurecem o primeiro. Na horizontal está certo.
 111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
-112. `voz.py mixar` usa o FFmpeg por cerca de 1 min num vídeo de 10 min sem pedir a vez da máquina, como o `final` pede.
 
 ### Motor de animação
 

@@ -18,6 +18,7 @@ Linhas que não são som:
   {"silencio": {"plano": 14, "ate_plano": 15}, "menos": ["chiclete"]}      cala tudo, a música também, menos estes sons
   {"trilha_some": [20.1, 21.4]}                            cala só a música
   {"fala": "x-f03", "volume_db": 4}                        ajuste de uma voz (comandos/voz.py)
+  {"fala": "x-f03", "voz": {"lugar": "rua", "distancia": "longe"}}      de onde ela vem (som/espaco.py); com "personagem": "grilo" no lugar de "fala", todas as dele
 """
 import importlib
 import json
@@ -223,7 +224,7 @@ def acerta(lista, T, musica=None):
                 raise ruim("trilha_some é [de, até], em segundos")
             out.append(e)
             continue
-        if "fala" in e:      # de voz.py, que confere
+        if "fala" in e or "personagem" in e:      # de voz.py, que confere
             out.append(e)
             continue
         e = json.loads(json.dumps(e))
