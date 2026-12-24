@@ -1,14 +1,13 @@
-"""Chuva e trovão, da demonstração horizontal do gato. O visual dela foi aprovado; estes sons ainda não foram aprovados de ouvido:
-quem usar mostra o som ao usuário antes. Som por código: som/pecas.py. Ouvir: comandos/sons.py gerar."""
+"""Chuva e trovão, da demonstração horizontal do gato, aprovados de ouvido em 24/12/2026. Som por código: som/pecas.py. Ouvir: comandos/sons.py gerar."""
 import numpy as np
 
 from som.base import SR, papel, ruido, sopro
 from som.pecas import S
 
 FICHAS=[
- {'id': 'fundo_chuva_na_rua', 'nome': 'fundo de chuva na rua', 'resumo': 'fundo de chuva aberta, com gotas perto (ainda não aprovado de ouvido)', 'cena': 'rua, temporal', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 3, 'ataque': 0.0, 'dura': 8.0, 'volume_db': -13, 'soa': 'fraco', 'fundo': True},
- {'id': 'fundo_chuva_la_fora', 'nome': 'fundo de chuva lá fora', 'resumo': 'fundo de chuva abafada, de dentro de casa (ainda não aprovado de ouvido)', 'cena': 'casa em dia de chuva', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 4, 'ataque': 0.0, 'dura': 8.0, 'volume_db': -20, 'soa': 'fraco', 'fundo': True},
- {'id': 'trovao', 'nome': 'trovão', 'resumo': 'trovão longe, que rola e some (ainda não aprovado de ouvido)', 'cena': 'temporal, susto, suspense', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 11, 'ataque': 0.0, 'dura': 3.6, 'volume_db': -13, 'soa': 'médio'},
+ {'id': 'fundo_chuva_na_rua', 'nome': 'fundo de chuva na rua', 'resumo': 'fundo de chuva aberta, com gotas perto', 'cena': 'rua, temporal', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 3, 'ataque': 0.0, 'dura': 8.0, 'volume_db': -13, 'soa': 'fraco', 'fundo': True},
+ {'id': 'fundo_chuva_la_fora', 'nome': 'fundo de chuva lá fora', 'resumo': 'fundo de chuva abafada, de dentro de casa', 'cena': 'casa em dia de chuva', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 4, 'ataque': 0.0, 'dura': 8.0, 'volume_db': -20, 'soa': 'fraco', 'fundo': True},
+ {'id': 'trovao', 'nome': 'trovão', 'resumo': 'trovão longe, que rola e some', 'cena': 'temporal, susto, suspense', 'canal': 'livre', 'direitos': 'código próprio, sem amostra', 'semente': 11, 'ataque': 0.0, 'dura': 3.6, 'volume_db': -13, 'soa': 'médio'},
 ]
 
 
