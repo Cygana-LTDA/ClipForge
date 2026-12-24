@@ -42,8 +42,9 @@ or the branch against main when nothing is uncommitted; or the PATHs given) and 
 those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
-A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A filter that finds
-no .NET test fails too: `dotnet test` alone would call it a pass.
+A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A focused
+run where no test ran fails too, in every tool: `dotnet test` and node alone would call it a pass. A short name of a file
+(`captions`) is found (short_names); one that finds none, or more than one, is refused before the queue.
 
 The suites of RENDER_SUITES (golden frames, transitions, renderer integration, animation end to end) drive a real
 browser: only --full or their own name runs them, never --changed, which says so. They run after the others. Those of
@@ -64,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import hashlib
 import json
 import os
@@ -282,7 +284,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
 NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
 NO_RULE = 3                         # exit code: a changed file no rule knows
-NO_TEST_FOUND = 5                   # exit code: the filter found no test (pytest's own number for it)
+NO_TEST_FOUND = 5                   # exit code: no test ran in a focused run (pytest's own number for it)
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -581,6 +583,124 @@ def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
     return missing
 
 
+# node reads the value of these from the next argument too, where it would look like the name of a file
+_NODE_VALUES = {"--test-name-pattern", "--test-skip-pattern", "--test-reporter", "--test-reporter-destination",
+                "--test-timeout", "--test-concurrency"}
+
+
+def one_spelling(args: list[str]) -> list[str]:
+    """`--filter=X` as two arguments and the options of node as one: the rest of this file reads only these."""
+    out: list[str] = []
+    rest = iter(args)
+    for arg in rest:
+        if arg.startswith(("--filter=", "--filter:")):
+            out += ["--filter", arg[len("--filter="):]]
+        elif arg in _NODE_VALUES:
+            value = next(rest, None)
+            if value is None:
+                raise UsageError(f"{arg} está sem valor")
+            out.append(f"{arg}={value}")
+        else:
+            out.append(arg)
+    return out
+
+
+def suite_files(suite: str, root: Path = ROOT) -> list[str]:
+    """The test files of the pytest and node steps of a suite, from the root of the repository."""
+    found: set[str] = set()
+    for step in SUITES[suite]:
+        base = root / step.cwd
+        if step.kind == "node":
+            found |= {os.path.relpath(path, root) for path in base.glob(step.target) if "node_modules" not in path.parts}
+        elif step.kind == "pytest" and (base / step.target).is_dir():
+            found |= {os.path.relpath(base / name, root) for name in suite_parts.test_files(base / step.target, base)}
+        elif step.kind == "pytest":
+            found.add(step.target)
+    return sorted(name.replace("\\", "/") for name in found)
+
+
+def file_stem(name: str) -> str:
+    """What people call a test file: `captions` for captions.test.ts, `fit` for test_fit.py."""
+    stem = re.sub(r"(\.test)?\.(py|ts|mjs|js)$", "", name.rpartition("/")[2].lower()).replace("-", "_")
+    return stem.removeprefix("test_").removesuffix("_test")
+
+
+def alike(word: str, names, limit: int = 5) -> list[str]:
+    """The names that contain the word, or are written almost like it."""
+    known = {name.lower(): name for name in names}
+    inside = sorted((name for name in known if word.lower() in name), key=len)
+    close = difflib.get_close_matches(word.lower(), known, limit, 0.6)
+    return [known[name] for name in dict.fromkeys(inside + close)][:limit]
+
+
+def maybe(names: list[str]) -> str:
+    return f". Parecidos: {', '.join(names)}" if names else ""
+
+
+def alike_files(name: str, files: list[str]) -> list[str]:
+    stems: dict[str, list[str]] = {}
+    for file in files:
+        stems.setdefault(file_stem(file), []).append(file)
+    return [file for stem in alike(file_stem(name.replace("\\", "/")), stems) for file in stems[stem]][:5]
+
+
+def short_names(suite: str, args: list[str], root: Path = ROOT) -> tuple[list[str], list[str]]:
+    """(args with every name of a test file or folder written whole, what to say about it). node ignores a name it does
+    not find when another one is there, and without one the whole suite ran in its place: both ended in «ok»
+    (24/12/2026). So a name that is not of one file is an error here, and node only gets files."""
+    steps = [step for step in SUITES[suite] if step.tests and step.kind in ("pytest", "node")]
+    if not steps:
+        if args and not args[0].startswith("-") and any(step.kind == "script" for step in SUITES[suite]):
+            raise UsageError(f"{suite} não recebe nome solto: {args[0]}. O conjunto vai em --suite")
+        return args, []
+    out, notes, value_next, files = [], [], False, None
+    for arg in args:
+        head, sep, tail = arg.partition("::")
+        if value_next or head.startswith("-") or not head:
+            value_next = not value_next and arg in _VALUE_OPTIONS and arg != "-s"
+            out.append(arg)
+            continue
+        files = suite_files(suite, root) if files is None else files
+        found = {name for step in steps for name in [focus(step, [head], root)[0][0]] if focus(step, [head], root)[1]
+                 for name in [os.path.relpath(root / step.cwd / name, root).replace("\\", "/")]}
+        whole = next((name for name in sorted(found) if (root / name).is_file()), None)
+        if whole is not None:
+            if whole.endswith((".ts", ".mjs", ".js")):
+                if sep:
+                    raise UsageError(f"o node não escolhe teste com «::»: use {head} --test-name-pattern={tail or 'NOME'}")
+                if whole not in files and ".test." not in whole:
+                    raise UsageError(f"{arg} não é um arquivo de teste{maybe(alike_files(head, files))}")
+            out.append(arg)
+            continue
+        if any(char in head for char in "*?["):
+            chosen = [file for file in files if any(Path(file).match(pattern) for pattern in (head, f"**/{head}"))]
+        else:
+            # a folder only counts with tests of this suite inside: every suite sees the folders of the repository
+            folders = [folder for folder in dict.fromkeys([*sorted(found), *(f"{Path(step.cwd, step.target.split('*', 1)[0]).as_posix()}/{head}" for step in steps)])
+                       if any(file.startswith(folder.rstrip("/") + "/") for file in files)]
+            if folders:
+                folder = folders[0].rstrip("/")
+                inside = [file for file in files if file.startswith(folder + "/")]
+                out += inside if inside[0].endswith((".ts", ".mjs", ".js")) else [folder]
+                continue
+            stem = file_stem(head.replace("\\", "/"))
+            chosen = [file for file in files if file_stem(file) == stem] or [file for file in files if stem in file_stem(file)]
+            if len(chosen) > 1:
+                raise UsageError(f"«{arg}» serve para {len(chosen)} arquivos de teste de {suite}: {some(chosen)}. Escreva o nome de um, ou de cada um")
+        if not chosen:
+            raise UsageError(f"«{arg}» não é nenhum arquivo de teste de {suite}{maybe(alike_files(head, files))}")
+        out += [file + sep + tail for file in chosen] if not chosen[0].endswith((".ts", ".mjs", ".js")) or not sep else chosen
+        notes.append(f"«{arg}» é {some(chosen)}")
+    return out, notes
+
+
+def meant_for(step: Step, args: list[str], root: Path = ROOT) -> bool:
+    """Whether the files named are of this step's tool: a suite may have pytest and node."""
+    files = [arg.partition("::")[0] for arg in focus(step, args, root)[0] if not arg.startswith("-")]
+    kinds = {"py" if name.endswith(".py") else "js" for name in files if name.endswith((".py", ".ts", ".mjs", ".js"))}
+    return step.kind not in ("pytest", "node") or not kinds or ("py" if step.kind == "pytest" else "js") in kinds
+
+
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
                 root: Path = ROOT, lane: str | None = None, times: Path | None = None) -> list[str]:
     """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
@@ -836,7 +956,7 @@ class Peaks:
     private_mib: float = 0.0            # the same without the pages processes share: what the machine really loses
     processes: int = 0                  # processes alive together, sampled
     total_processes: int = 0
-    tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
+    tests: int | None = None            # tests a focused run really ran, None when nobody counted
     new_tests_s: float = 0.0            # what the new tests of the changed files took (the budget of a phase)
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
@@ -992,11 +1112,62 @@ def test_times(report: Path) -> list[tuple[str, float]]:
 
 
 def ran_tests(report: Path) -> int:
-    """How many tests a TRX lists; no file means that none ran."""
+    """How many tests of a TRX ran, without the skipped ones; no file means none."""
     try:
-        return sum(1 for item in ET.parse(report).getroot().iter() if item.tag.endswith("UnitTestResult"))
+        return sum(1 for item in ET.parse(report).getroot().iter()
+                   if item.tag.endswith("UnitTestResult") and item.get("outcome") != "NotExecuted")
     except (OSError, ET.ParseError):
         return 0
+
+
+def focused_count(step: Step, times: Path) -> tuple[int, int] | None:
+    """(tests that ran, tests that skipped themselves) of a focused run of pytest or node, by the lines that the
+    plugin and the reporter write; None when there is no file. node calls a file where no test was chosen a test that
+    passed, with the name of the file."""
+    try:
+        lines = times.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    ran = skipped = 0
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if step.kind == "node":
+            path = event.get("path") or []
+            if len(path) == 1 and Path(path[0]).name == Path(event.get("file") or "").name:
+                continue
+        elif "ended" not in event:
+            continue
+        ran, skipped = ran + (not event.get("skipped")), skipped + bool(event.get("skipped"))
+    return ran, skipped
+
+
+_FILTER_WORDS = {"and", "or", "not", "FullyQualifiedName", "Name", "DisplayName", "ClassName", "Category", "Render"}
+
+
+def alike_tests(suite: str, step: Step, args: list[str], root: Path = ROOT) -> list[str]:
+    """Names of tests written almost like the ones that the filter of a focused run asks for."""
+    asked = [arg.partition("=")[2] for arg in args if arg.startswith("--test-name-pattern=")]
+    asked += [args[i + 1] for i, arg in enumerate(args[:-1]) if arg in ("-k", "--filter")]
+    asked += [arg.rpartition("::")[2] for arg in args if "::" in arg and not arg.startswith("-")]
+    if step.kind == "node":
+        words = asked
+    else:
+        words = [part for text in asked for word in re.findall(r"[\w.]+", text) for part in [word.rpartition(".")[2]] if part and part not in _FILTER_WORDS]
+    if step.kind == "dotnet":
+        files, named = (root / step.target).parent.rglob("*.cs"), r"\bclass (\w+)|\b(?:void|Task) (\w+)\("
+    else:
+        chosen = [root / step.cwd / arg.partition("::")[0] for arg in focus(step, args, root)[0]]
+        files = [path for path in chosen if path.is_file()] or [root / name for name in suite_files(suite, root)]
+        named = r"^\s*(?:async )?def (test_\w+)" if step.kind == "pytest" else r"""\b(?:test|it|describe)\(\s*['"`](.+?)['"`],"""
+    names: set[str] = set()
+    for path in files if words else ():
+        if not {"bin", "obj"} & set(path.parts):
+            names |= {name for found in re.finditer(named, path.read_text(encoding="utf-8-sig", errors="replace"), re.M)
+                      for name in found.groups() if name}
+    return list(dict.fromkeys(name for word in words for name in alike(word, names)))[:5]
 
 
 def slowest_table(times: list[tuple[str, float]], limit: int = SLOWEST) -> str:
@@ -1141,6 +1312,26 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
     return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
+def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
+    """What a focused run that renders for real declares: never more than one part of the suite, since it is one process
+    after the other, nor than what this same request took here the last time it went to the end, with a margin. Another
+    request says nothing: the next file may render something larger. A run of 30 s waited 332 for the memory of the
+    whole suite (24/12/2026)."""
+    row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+    if suite in SPLITS:
+        row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    try:
+        record = json.loads(times_path(suite, args, False).read_text(encoding="utf-8"))
+        # without a code: of an older runner, which also kept the runs that died at the first line
+        used = record_ram_mib(suite, record) if "code" in record else None
+    except (OSError, ValueError, KeyError, TypeError):
+        used = None
+    if not used:
+        return row
+    used *= 1.25
+    return replace(row, ram_mib=min(row.ram_mib, max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, QUICK) else used))
+
+
 def quick_ram_mib(suite: str) -> float | None:
     """The memory `--changed` of a suite took here the last time, with a margin; None when it is not known, and for .NET,
     where it depends on what there is to compile. The row has the peak of the whole suite, render tests included: the
@@ -1155,9 +1346,10 @@ def quick_ram_mib(suite: str) -> float | None:
 
 def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
                  ram_mib: float = 0.0, compiled: bool = False) -> None:
-    """How long this same request took. A failure only counts when it took longer than what is known: one that
-    stops at the first line says nothing. Only the queue uses it, so a write that fails is no error."""
-    if code and seconds < (known_seconds(suite, args, quick) or 0):
+    """How long this same request took. A failure only counts when it took longer than what is known or, before that,
+    than the first guess: one that stops at the first line says nothing, not even of the memory. Only the queue uses it,
+    so a write that fails is no error."""
+    if code and seconds < (known_seconds(suite, args, quick) or expected_seconds({suite: args}, quick)):
         return
     path = times_path(suite, args, quick)
     try:
@@ -1167,7 +1359,7 @@ def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code:
                 old.unlink(missing_ok=True)
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
         temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib),
-                                         "ramMiB": round(ram_mib), "compiled": compiled}), encoding="utf-8")
+                                         "ramMiB": round(ram_mib), "compiled": compiled, "code": code}), encoding="utf-8")
         os.replace(temporary, path)
     except OSError:
         pass
@@ -1197,6 +1389,31 @@ def keep_part_seconds(suite: str, quick: bool, seconds: dict[str, float]) -> Non
         pass
 
 
+# One set of golden frames nobody timed here, and one frame of a review with --frames (desktop, 24/12/2026: the sets
+# took from 3 to 23 s, and 0.5 to 0.6 s a frame). The table has the 390 s of all of them, for any request that was new.
+GOLDEN_SET_S = 12
+GOLDEN_FRAME_S = 0.6
+
+
+def option_values(args: list[str], option: str) -> list[str]:
+    """What a program of kind `script` gets in an option, its commas apart."""
+    return [value for i, arg in enumerate(args[:-1]) if arg == option for value in args[i + 1].split(",") if value]
+
+
+def golden_jobs(args: list[str]) -> int:
+    value = next(iter(option_values(args, "--jobs")), "1")
+    return min(max(int(value), 1), 8) if value.isdecimal() else 1
+
+
+def golden_seconds(args: list[str]) -> float | None:
+    """The sum of the sets of --suite, each by what it took alone; None when the request is of all of them."""
+    names = list(dict.fromkeys(option_values(args, "--suite")))
+    if frames := option_values(args, "--frames"):
+        return max(3.0, len(frames) * GOLDEN_FRAME_S) if names else None
+    alone = [known_seconds("animation-golden", ["--suite", name], False) or GOLDEN_SET_S for name in names]
+    return max(sum(alone) / golden_jobs(args), max(alone)) if alone else None
+
+
 def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
     """How long the run should take: the last time of the same request, else what is known of the suite."""
     total = 0.0
@@ -1205,6 +1422,8 @@ def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT)
         whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
         if known is not None:
             total += known
+        elif suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
+            total += golden
         elif not args or (renders_for_real({suite: args}, root) and not names_one_test(args)):
             total += whole
         else:
@@ -1710,6 +1929,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if args and not step.tests:
             say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
+        if args and not meant_for(step, args, root):
+            continue
         report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
         if quick and step.tests:
@@ -1737,7 +1958,19 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
             peaks.tests = (peaks.tests or 0) + ran_tests(trx)
             if not peaks.tests and not step_code:
-                say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)")
+                say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)"
+                    + maybe(alike_tests(name, step, args, root)))
+        # in the quick level the render tests are out on purpose, and nothing may be left
+        if args and not quick and step.kind in ("pytest", "node") and not {"--collect-only", "--co"} & set(args):
+            count = focused_count(step, times) if timed else None
+            if count is not None:
+                peaks.tests = (peaks.tests or 0) + count[0]
+            elif not timed and not step_code:
+                say(f"{name}: com --test-reporter eu não conto os testes: confira na saída se algum rodou")
+            # pytest: 4 is a name it did not find, 5 a selection that left nothing
+            if step.kind == "pytest" and step_code in (4, 5) or not step_code and count is not None and not count[0]:
+                say(f"{name}: NENHUM teste rodou: " + (f"os {count[1]} escolhidos se pularam" if count and count[1] else
+                    f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{maybe(alike_tests(name, step, args, root))}"))
         if report is not None and report.exists():
             reports.append(report)
         if timed:
@@ -1751,7 +1984,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     seconds = time.monotonic() - started
     if report_dir is not None:
         write_measure(report_dir, name, seconds, code, peaks, reports)
-    say(f"{name}: {'ok' if code == 0 else f'FALHOU (código {code})'} em {seconds:.0f} s, "
+    say(f"{name}: {f'FALHOU (código {code})' if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
     return code
 
@@ -1992,7 +2225,8 @@ def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
 
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
     """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
-    focused run that renders nothing the most that such runs of it have used, when that is less. Several
+    focused run that renders nothing the most that such runs of it have used, when that is less (render_need for one
+    that renders). Several
     run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
     together. A `--changed` (`quick`) declares less than the row when quick_ram_mib knows it.
     End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
@@ -2004,7 +2238,10 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
         (suite, args), = plan.items()
         if suite in parts:
             return {"need": at_once_need(suite, parts[suite], profile)}
-        used = focused_ram_mib(suite, args, QUICK) if args and not renders_for_real(plan) else None
+        if args and renders_for_real(plan):
+            need = render_need(suite, args, profile)
+            return {} if need == scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) else {"need": need}
+        used = focused_ram_mib(suite, args, QUICK) if args else None
         if quick and not args:
             used = (quick_ram_mib(suite) or 0) / 1.1
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
@@ -2213,10 +2450,16 @@ def main(argv: list[str] | None = None) -> int:
                 raise UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
             if args and not any(step.tests for step in SUITES[options.suites[0]]):
                 raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
+            args = one_spelling(args)
             plan = {name: args for name in options.suites}
             if lost := missing_paths(plan):
                 raise UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
-                                 "da pasta de testes dela)")
+                                 f"da pasta de testes dela){maybe(alike_files(lost[0].partition('::')[0], suite_files(options.suites[0])))}")
+            for name in options.suites if args else ():
+                plan[name], notes = short_names(name, args)
+                for note in notes:
+                    say(note)
+            args = plan[options.suites[0]]
         if any(name in RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
             if not options.full:
                 raise UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in RENDER_SUITES)} não pode rodar aqui")
@@ -2264,6 +2507,7 @@ def main(argv: list[str] | None = None) -> int:
     deselected = 0
     asked_ns = time.time_ns()
     ran_at: list[float] = []
+    nothing_ran: list[str] = []
     # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
     may_reuse = not e2e_switched and any(Reuse.allowed(s, a) for s, a in plan.items())
     identity = tools_identity(python_for_env, env) if may_reuse else {}
@@ -2371,12 +2615,14 @@ def main(argv: list[str] | None = None) -> int:
                                                  quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
                                                  touched=files)
                             seconds = time.monotonic() - started
-                            if peaks.tests != 0:                # a filter that found nothing took no time
+                            if peaks.tests == 0:
+                                nothing_ran.append(name)
+                            else:                               # a filter that found nothing took no time
                                 keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
                                              peaks.private_mib, compiled)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
-                            if peaks.tests != 0:
+                            if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse
                                 reuse.keep(name, focused, state, after, code, seconds, skipped)
                             state = after
                             return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
@@ -2425,7 +2671,8 @@ def main(argv: list[str] | None = None) -> int:
             delivery.close()
         note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
                   "lane": lane_of(plan, expected_seconds(plan, options.changed))[0], "first": first, "what": description[:200],
-                  "suites": results, "together": sorted(together), "reused": sorted(reused)})
+                  "suites": results, "together": sorted(together), "reused": sorted(reused),
+                  **({"nothingRan": nothing_ran} if nothing_ran else {})})
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
         summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
@@ -2436,7 +2683,7 @@ def main(argv: list[str] | None = None) -> int:
     if code and others:
         say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {some(others)}")
     if counts and not any(count is None or count for count in counts) and not reused and not code:
-        say("nenhum teste rodou: o filtro não achou nada. Isto não é um «ok»")
+        say("nenhum teste rodou. Isto não é um «ok»")
         return NO_TEST_FOUND
     if no_rule:
         say_no_rule(no_rule)

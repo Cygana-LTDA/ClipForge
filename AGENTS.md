@@ -164,7 +164,7 @@ Skill gets a row here.
 Run tests only through `python scripts/run_tests.py` (three lanes, low priority, RAM ceiling; finds the `.venv`, also from a worktree). Two levels:
 
 ```powershell
-python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused
+python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
 python scripts/run_tests.py --changed              # every agent: the suites of what changed
 python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating
 ```

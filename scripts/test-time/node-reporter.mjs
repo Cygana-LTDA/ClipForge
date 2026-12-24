@@ -9,6 +9,6 @@ export default async function* seconds(source) {
     stack.length = Math.min(stack.length, data.nesting);
     stack[data.nesting] = data.name;
     if (type === 'test:start' || data.details?.type === 'suite') continue;
-    yield JSON.stringify({ file: data.file, path: [...stack], seconds: data.details.duration_ms / 1000 }) + '\n';
+    yield JSON.stringify({ file: data.file, path: [...stack], seconds: data.details.duration_ms / 1000, ...(data.skip === undefined || data.skip === false ? {} : { skipped: true }) }) + '\n';
   }
 }

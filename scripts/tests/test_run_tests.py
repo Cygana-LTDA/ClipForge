@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -792,6 +793,103 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
     assert "core: o filtro não achou NENHUM teste" in capfd.readouterr().out
 
 
+@pytest.fixture
+def node_suite(tmp_path, monkeypatch):
+    """A repository of its own with a node suite and a pytest one."""
+    for name in ("web/tests/captions.test.ts", "web/tests/caption-look.test.ts", "web/tests/sub/time.test.ts", "web/tests/helpers/tool.ts",
+                 "py/tests/test_fit.py", "py/tests/shapes/test_round.py", "captions/other.txt", "shapes/other.txt"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("test('one thing', () => {});\n" if name.endswith(".ts") else "def test_one_thing(): pass\n", encoding="utf-8")
+    monkeypatch.setattr(run_tests, "SUITES", {"web": (run_tests.Step("node", "tests/**/*.test.ts", "web"),),
+                                              "py": (run_tests.Step("pytest", "py/tests"),),
+                                              "both": (run_tests.Step("pytest", "py/tests"), run_tests.Step("node", "tests/captions.test.ts", "web")),
+                                              "quadros": (run_tests.Step("script", "run.ts", "web"),)})
+    return lambda suite, *args: run_tests.short_names(suite, list(args), tmp_path)[0]
+
+
+def test_a_short_name_becomes_the_one_file_it_names(node_suite):
+    # a folder of the repository with the same name and no test of the suite inside does not count
+    assert node_suite("web", "captions", "-x") == ["web/tests/captions.test.ts", "-x"]
+    assert node_suite("web", "Time", "tests/captions.test.ts") == ["web/tests/sub/time.test.ts", "tests/captions.test.ts"]
+    assert node_suite("web", "look") == node_suite("web", "tests/caption-l*") == ["web/tests/caption-look.test.ts"]
+    assert node_suite("web", "tests/sub") == ["web/tests/sub/time.test.ts"]                         # node does not open a folder
+    assert node_suite("py", "fit::test_one_thing", "-k", "nada") == ["py/tests/test_fit.py::test_one_thing", "-k", "nada"]
+    assert node_suite("py", "shapes") == ["py/tests/shapes"]
+
+
+@pytest.mark.parametrize("suite, args, says", [
+    ("web", ["captions.test.ts", "legendas"], "«legendas» não é nenhum arquivo de teste de web"),
+    ("web", ["captoins"], "Parecidos: web/tests/captions.test.ts"),
+    ("web", ["caption"], "serve para 2 arquivos"),
+    ("web", ["zz*.test.ts"], "não é nenhum arquivo"),
+    ("web", ["tests/helpers/tool.ts"], "não é um arquivo de teste"),
+    ("web", ["captions.test.ts::one"], "--test-name-pattern=one"),
+    ("quadros", ["story"], "--suite"),
+])
+def test_a_name_of_no_test_file_is_refused(node_suite, suite, args, says):
+    with pytest.raises(run_tests.UsageError, match=re.escape(says)):
+        node_suite(suite, *args)
+
+
+def test_each_tool_of_a_suite_gets_only_its_own_files(node_suite, monkeypatch):
+    pytest_step, node_step = run_tests.SUITES["both"]
+    assert [run_tests.meant_for(step, ["test_fit.py", "-q"]) for step in (pytest_step, node_step)] == [True, False]
+    assert [run_tests.meant_for(step, ["captions.test.ts"]) for step in (pytest_step, node_step)] == [False, True]
+    assert run_tests.meant_for(pytest_step, ["-q"]) and run_tests.meant_for(node_step, ["-q"])
+
+
+def test_every_spelling_of_a_filter_is_the_same_filter():
+    assert run_tests.one_spelling(["--filter=A=b", "-q", "--test-name-pattern", "x y"]) == ["--filter", "A=b", "-q", "--test-name-pattern=x y"]
+    with pytest.raises(run_tests.UsageError, match="sem valor"):
+        run_tests.one_spelling(["--test-name-pattern"])
+
+
+def test_what_ran_is_counted_without_the_skipped_and_the_empty_files(tmp_path):
+    lines = tmp_path / "times.jsonl"
+    node, py = run_tests.Step("node", "x"), run_tests.Step("pytest", "x")
+    assert run_tests.focused_count(node, lines) is None
+    write = lambda *events: lines.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+    empty = {"file": "C:\\a\\tests\\b.test.ts", "path": ["tests\\b.test.ts"], "seconds": 0.1}
+    write(empty)
+    assert run_tests.focused_count(node, lines) == (0, 0)
+    write(empty, {**empty, "path": ["grupo", "um"]}, {**empty, "path": ["dois"], "skipped": True})
+    assert run_tests.focused_count(node, lines) == (1, 1)
+    write({"collected": ["a"]}, {"ended": "a", "seconds": 0}, {"ended": "b", "seconds": 0, "skipped": True})
+    assert run_tests.focused_count(py, lines) == (1, 1)
+
+
+@pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
+def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, events, code):
+    def run_process(cmd, cwd, env, *args):
+        Path(env[run_tests.suite_parts.RECORD_ENV]).write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    assert run_tests.main(["amostra", "--", "-q"]) == code
+    out = capfd.readouterr().out
+    assert ("NADA RODOU" in out and "NENHUM teste rodou" in out) == bool(code)
+    assert run_tests.main(["amostra", "--", "-q"]) == code
+    assert ("REAPROVEITADO" in capfd.readouterr().out) == (not code)
+
+
+def test_a_filter_that_finds_nothing_suggests_names():
+    step = run_tests.SUITES["scripts"][0]
+    asked = ["test_run_tests.py", "-k", "every_spelling_of_the_filter"]
+    assert "test_every_spelling_of_a_filter_is_the_same_filter" in run_tests.alike_tests("scripts", step, asked)
+
+
+def test_the_contract_filters_of_the_quick_level_still_name_something():
+    """`--changed` runs them beside whole suites, so one that finds nothing would not be seen there."""
+    backend = "".join(path.read_text(encoding="utf-8-sig") for path in (run_tests.ROOT / "backend" / "tests").glob("*/*.cs"))
+    for _, suites in run_tests.CHANGE_RULES:
+        for suite, args in suites.items():
+            if args and args[0] == "--filter":
+                assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
+            elif args:
+                files = run_tests.suite_files(suite)
+                assert all(any(f"/{arg}" in f"/{file}" for file in files) for arg in args), (suite, args)
+
+
 def test_changed_and_full_do_not_mix_with_other_selections():
     assert run_tests.main(["--changed", "--full"]) == 2
     assert run_tests.main(["--full", "scripts"]) == 2
@@ -996,6 +1094,36 @@ def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_n
     run_tests.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
     run_tests.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
     assert ran == [["tests/golden/run.ts", "--jobs", "3"], ["tests/golden/tilted-text.ts"], ["tests/golden/run.ts", "--suite", "story"]]
+
+
+def test_golden_sets_are_expected_to_take_what_each_one_took():
+    expected = lambda *args: run_tests.expected_seconds({"animation-golden": list(args)}, False)
+    run_tests.keep_seconds("animation-golden", ["--suite", "story"], False, 15, 0)
+    assert expected("--suite", "nova") == run_tests.GOLDEN_SET_S
+    assert expected("--suite", "story,nova,story", "--update") == 15 + run_tests.GOLDEN_SET_S
+    assert expected("--suite", "story,nova", "--jobs", "2") == 15               # never less than the longest one
+    assert expected("--suite", "nova", "--frames", ",".join("1" * 100)) == 100 * run_tests.GOLDEN_FRAME_S
+    assert expected("--jobs", "2") == expected() == run_tests.SUITE_SECONDS["animation-golden"][1]
+
+
+def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    row = lambda suite: run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage=suite)
+    declared = lambda suite, *args: run_tests.machine_need({suite: list(args)}, False).get("need", row(suite)).ram_mib
+    split = run_tests.SPLITS["vertical-ad"]
+    ask = ["test_scene_mask.py"]
+    assert declared("vertical-ad", *ask) == row("vertical-ad").ram_mib - (split.parts - 1) * split.ram_mib
+    golden = run_tests.SPLITS["animation-golden"]
+    assert declared("animation-golden", "--suite", "a,b") == row("animation-golden").ram_mib - 3 * golden.ram_mib
+    assert declared("animation-golden", "--suite", "a,b", "--jobs", "4") == row("animation-golden").ram_mib
+    # a suite that is one process: the row until this same request went to the end here
+    ask = ["test_comandos.py"]
+    assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
+    run_tests.keep_seconds("pixelstudio", ask, False, 1, 1, 50, 40)             # died at the first line
+    run_tests.keep_seconds("pixelstudio", ["test_sons.py"], False, 30, 0, 50, 40)
+    assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
+    run_tests.keep_seconds("pixelstudio", ask, False, 30, 0, 900, 800)
+    assert declared("pixelstudio", *ask) == 1000
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------

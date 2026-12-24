@@ -69,6 +69,8 @@ def pytest_fixture_setup(fixturedef, request):
 
 def pytest_runtest_logreport(report):
     _seconds[report.nodeid] = _seconds.get(report.nodeid, 0.0) + report.duration
+    if report.skipped and not hasattr(report, "wasxfail"):      # an expected failure did run
+        _facts["skipped"] = True
 
 
 def pytest_runtest_logfinish(nodeid):
