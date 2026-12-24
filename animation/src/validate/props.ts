@@ -10,6 +10,7 @@
 import { retiredValue } from '../catalog/retired.ts';
 import type { ItemSchema, PropSchema } from '../manifest/types.ts';
 import { BASE_COLOR_TOKENS } from '../manifest/types.ts';
+import { nodeShare, resolvePath } from '../time/path.ts';
 import { resolveTrack, trackRangeIssues, type Track, type TrackTiming } from '../time/track.ts';
 import { childPointer, toPlain, type JsonNode } from './json.ts';
 import type { LayerRefUse } from './layer-hosting.ts';
@@ -65,6 +66,8 @@ export interface TrackUse {
   value: unknown;
   min: number;
   max: number;
+  /** Of the path it walks (TrackTiming.nodeAt). */
+  nodeAt?: TrackTiming['nodeAt'];
 }
 
 /** `/scenes/0/layers/2/props/x` is `x`: what a component asks useTracks for. */
@@ -72,7 +75,7 @@ export const propOf = ({ path }: Pick<TrackUse, 'path'>) => path.slice(path.last
 
 /** Reports the errors of a track prop and returns it with its points on frames, or null (an error, or timing not known). */
 export function checkTrack(use: TrackUse, timing: TrackTiming, issues: IssueList): Track | null {
-  const { track, issues: found } = resolveTrack(use.value, { ...timing, prop: propOf(use) });
+  const { track, issues: found } = resolveTrack(use.value, { ...timing, nodeAt: use.nodeAt, prop: propOf(use) });
   if (track) found.push(...trackRangeIssues(track, use.min, use.max));
   for (const { code, path, message } of found) issues.error(code, use.path + path, message);
   return found.length > 0 ? null : track;
@@ -306,6 +309,11 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
       }
       return;
     }
+    case 'path': {
+      if (node.kind !== 'object') return typeError('object');
+      for (const issue of resolvePath(toPlain(node)).issues) issues.error(issue.code, path + issue.path, issue.message);
+      return;
+    }
     case 'list': {
       if (node.kind !== 'array') return typeError('array');
       if (node.items.length < schema.min || node.items.length > schema.max) {
@@ -387,7 +395,15 @@ export function validateProps(
       continue;
     }
     validateValue(value, schema, propPath, ctx, issues);
+    const use = ctx.tracks?.at(-1);
+    if (schema.type === 'track' && schema.along && use?.path === propPath) use.nodeAt = nodesOf(node.map.get(schema.along));
   }
+}
+
+/** The nodes a value may name. null when the path has an error, which was reported on it. */
+function nodesOf(written: JsonNode | undefined): TrackTiming['nodeAt'] {
+  const { path } = resolvePath(written && toPlain(written));
+  return path && ((id) => nodeShare(path, id));
 }
 
 function sortKeys(value: Record<string, unknown>): Record<string, unknown> {

@@ -119,7 +119,7 @@ public sealed record AnimationFrameSize(int Width, int Height);
 /// <summary>
 /// Declarative prop schema. Only the constraints of <see cref="Type"/> are set:
 /// text/richText use <see cref="MaxChars"/>, <see cref="MaxLines"/>, <see cref="MinChars"/>
-/// (and <see cref="MaxKeywords"/>); number, integer, track and list use <see cref="Min"/>/<see cref="Max"/>;
+/// (and <see cref="MaxKeywords"/>); track also <see cref="Along"/>; number, integer, track and list use <see cref="Min"/>/<see cref="Max"/>;
 /// enum uses <see cref="Values"/>; asset uses <see cref="Kinds"/>; list uses <see cref="Of"/>;
 /// object uses <see cref="Fields"/>. <see cref="Default"/> is a detached JSON value that already
 /// passed the prop's own validation; it fills an absent optional prop in the composition only.
@@ -140,7 +140,8 @@ public sealed record AnimationPropSchema(
     IReadOnlyList<string>? Kinds = null,
     AnimationPropSchema? Of = null,
     IReadOnlyDictionary<string, AnimationPropSchema>? Fields = null,
-    bool BrandSurface = false)
+    bool BrandSurface = false,
+    string? Along = null)
 {
     public const string Text = "text";
     public const string RichText = "richText";
@@ -155,11 +156,13 @@ public sealed record AnimationPropSchema(
     public const string LayerRef = "layerRef";
     /// <summary>Animated value (<c>MotionTrack</c>); <see cref="Min"/> and <see cref="Max"/> bound every value it reaches, curves included.</summary>
     public const string Track = "track";
+    /// <summary>A line drawn by nodes (<c>MotionPath</c>). A track beside it names it in <see cref="Along"/>, and its points may then say <c>node</c>.</summary>
+    public const string Path = "path";
     public const string List = "list";
     public const string Object = "object";
 
     public static readonly IReadOnlyList<string> Types =
-        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, LayerRef, Track, List, Object];
+        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, LayerRef, Track, Path, List, Object];
 
     public static readonly IReadOnlyList<string> AssetKinds = ["image", "video", "audio", "lottie"];
 

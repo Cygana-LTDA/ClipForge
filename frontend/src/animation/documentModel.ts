@@ -78,6 +78,8 @@ export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
     case 'dataRef': return context.dataIds[0] ?? ''
     // Which layer goes inside is the author's choice: the validator points at the empty one.
     case 'layerRef': return ''
+    // A line inside the screen in both formats: its shape is the author's choice.
+    case 'path': return { nodes: [{ x: 240, y: 540 }, { x: 840, y: 540 }] }
     case 'track': return { value: clamp(0, schema.min, schema.max) }
     case 'list': return Array.from({ length: schema.min }, () => blankValue(schema.of, context))
     case 'object': return requiredBlanks(schema.fields, context)

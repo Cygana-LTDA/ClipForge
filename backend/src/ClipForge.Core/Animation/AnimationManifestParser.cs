@@ -903,9 +903,19 @@ public static class AnimationManifestParser
                 {
                     complete = false;
                 }
+
+                if (property.Value.ValueKind == JsonValueKind.Object && property.Value.TryGetProperty("along", out var along) && !NamesPath(props, along))
+                {
+                    SchemaError(propPath + "/along", "along precisa apontar uma prop path ao lado desta.");
+                    complete = false;
+                }
             }
 
             return complete ? result : null;
+
+            static bool NamesPath(JsonElement props, JsonElement along) =>
+                along.ValueKind == JsonValueKind.String && props.TryGetProperty(along.GetString()!, out var target) && target.ValueKind == JsonValueKind.Object &&
+                target.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == AnimationPropSchema.Path;
         }
 
         /// <summary>
@@ -933,7 +943,8 @@ public static class AnimationManifestParser
             {
                 AnimationPropSchema.Text => ["maxChars", "maxLines", "minChars"],
                 AnimationPropSchema.RichText => ["maxChars", "maxLines", "minChars", "maxKeywords"],
-                AnimationPropSchema.Number or AnimationPropSchema.Integer or AnimationPropSchema.Track => ["min", "max"],
+                AnimationPropSchema.Number or AnimationPropSchema.Integer => ["min", "max"],
+                AnimationPropSchema.Track => ["min", "max", "along"],
                 AnimationPropSchema.Enum => ["values", "brandSurface"],
                 AnimationPropSchema.Asset => ["kinds"],
                 AnimationPropSchema.List => ["of", "min", "max"],
@@ -1074,7 +1085,8 @@ public static class AnimationManifestParser
             }
 
             var schema = new AnimationPropSchema(type, required, null, label, description, maxChars, maxLines, minChars,
-                maxKeywords, min, max, values, kinds, of, fields, brandSurface);
+                maxKeywords, min, max, values, kinds, of, fields, brandSurface,
+                element.TryGetProperty("along", out var alongElement) && alongElement.ValueKind == JsonValueKind.String ? alongElement.GetString() : null);
 
             if (isListItem || !element.TryGetProperty("default", out var defaultElement))
             {

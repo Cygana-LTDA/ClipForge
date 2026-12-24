@@ -19,8 +19,14 @@ public sealed record MotionIssue(string Code, string Path, string Message);
 /// narration (a point by word is an error).
 /// </param>
 /// <param name="WordsUnknown">The words cannot be told now, because the narration has an error: they are not reported.</param>
+/// <param name="NodeAt">
+/// Value of a node, by id, for the progress along a path (<see cref="MotionPath"/>); null for a node the path does not have.
+/// Absent in any other value (a point by node is an error).
+/// </param>
+/// <param name="NodesUnknown">The path has an error of its own: a point by node is not reported.</param>
 /// <param name="Prop">Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it.</param>
-public sealed record MotionTiming(int? DurationFrames, Func<int, int?>? WordFrame = null, bool WordsUnknown = false, string Prop = "x");
+public sealed record MotionTiming(int? DurationFrames, Func<int, int?>? WordFrame = null, bool WordsUnknown = false, string Prop = "x",
+    Func<string, double?>? NodeAt = null, bool NodesUnknown = false);
 
 /// <summary>
 /// <c>Track</c> is null when there is an issue, or when a point has no frame yet because the timing is not known.
@@ -63,7 +69,7 @@ public sealed class MotionTrack
         ("formula", "Fórmula não é aceita: o lugar está reservado. Use value ou points."),
     ];
     private static readonly string[] TrackKeys = [.. Sources, "repeat", "wobble"];
-    private static readonly string[] PointKeys = ["frame", "from", "word", "value", "curve"];
+    private static readonly string[] PointKeys = ["frame", "from", "word", "value", "node", "curve"];
 
     private readonly double fixedValue;
 
@@ -392,7 +398,7 @@ public sealed class MotionTrack
                 from.Frame + (to.Frame - from.Frame) * turn.U,
                 from.Value + (to.Value - from.Value) * turn.Value));
 
-    /// <summary>Null when a point has no frame. The list is only meaningful when nothing was reported.</summary>
+    /// <summary>Null when a point has no frame, or no value because it cannot be told now. The list is only meaningful when nothing was reported.</summary>
     private static List<MotionPoint>? ReadPoints(JsonElement input, MotionTiming timing, List<MotionIssue> issues)
     {
         if (input.ValueKind != JsonValueKind.Array)
@@ -423,8 +429,7 @@ public sealed class MotionTrack
             }
 
             MotionFields.UnknownKeys(point, PointKeys, path, issues);
-            // An absent value is reported like a wrong one: default(JsonElement) is Undefined, not a number.
-            var value = ReadValue(point.TryGetProperty("value", out var valueElement) ? valueElement : default, path + "/value", issues);
+            var value = ReadAmount(point, path, timing, issues);
             var curve = ReadCurve(point, path, issues);
             var moment = ReadMoment(point, path, timing, issues);
             if (moment is { } now && before is { } last && now.Frame <= last.Frame)
@@ -439,6 +444,26 @@ public sealed class MotionTrack
         }
 
         return points.Count == count ? points : null;
+    }
+
+    /// <summary>How much a point asks for; null after reporting, or when the path of its node is broken.</summary>
+    private static double? ReadAmount(JsonElement point, string path, MotionTiming timing, List<MotionIssue> issues)
+    {
+        // An absent value is reported like a wrong one: default(JsonElement) is Undefined, not a number.
+        var written = point.TryGetProperty("value", out var valueElement);
+        if (!point.TryGetProperty("node", out var node)) return ReadValue(valueElement, path + "/value", issues);
+        string? problem = null;
+        if (written) problem = "Diga quanto com um só: value ou node.";
+        else if (timing.NodeAt is null && !timing.NodesUnknown) problem = "node só existe no andamento de um caminho. Use value.";
+        else if (node.ValueKind != JsonValueKind.String) problem = "node é o id de um nó do caminho.";
+        else if (!timing.NodesUnknown)
+        {
+            if (timing.NodeAt!(node.GetString()!) is { } value) return value;
+            problem = $"O caminho não tem um nó com o id \"{node.GetString()}\".";
+        }
+
+        if (problem is not null) issues.Add(new("track.node", path + "/node", problem));
+        return null;
     }
 
     private static MotionCurve? ReadCurve(JsonElement point, string path, List<MotionIssue> issues)

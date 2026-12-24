@@ -40,8 +40,11 @@ export type AssetPropSchema = { type: 'asset'; kinds: AssetKind[] };
 export type DataRefPropSchema = { type: 'dataRef' };
 /** Id of another layer of the same scene, drawn inside this one (runtime/hosted-layers.tsx). */
 export type LayerRefPropSchema = { type: 'layerRef' };
-/** Animated value: fixed or points in time (time/track.ts). `min` and `max` bound every value it reaches, curves included. */
-export type TrackPropSchema = { type: 'track'; min: number; max: number };
+/** Animated value: fixed or points in time (time/track.ts). `min` and `max` bound every value it reaches, curves included. `along` names the `path` prop beside
+ * it that the value walks: its points may then say `node` (time/path.ts). */
+export type TrackPropSchema = { type: 'track'; min: number; max: number; along?: string };
+/** A line drawn by nodes, in pixels of the document (time/path.ts). */
+export type PathPropSchema = { type: 'path' };
 export type ListPropSchema = { type: 'list'; of: ItemSchema; min: number; max: number };
 export type ObjectPropSchema = { type: 'object'; fields: Record<string, PropSchema> };
 
@@ -58,6 +61,7 @@ export type ItemSchema = (
   | DataRefPropSchema
   | LayerRefPropSchema
   | TrackPropSchema
+  | PathPropSchema
   | ListPropSchema
   | ObjectPropSchema
 ) & { label?: string; description?: string };
@@ -76,6 +80,7 @@ export const PROP_TYPES: readonly PropType[] = [
   'dataRef',
   'layerRef',
   'track',
+  'path',
   'list',
   'object',
 ];

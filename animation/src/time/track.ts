@@ -12,6 +12,9 @@
  * A point says when with one of: `frame`; `frame` with `"from": "end"` (0 is the last frame); `word`, the index of a
  * word of the transcript. The three become frames BEFORE order and duration are checked, because two words can start
  * on the same frame. Frames are local to whoever owns the value (a layer).
+ *
+ * A point says how much with `value`, or, in the progress along a path, with `node`: the id of a node of it (path.ts). «Be
+ * at the bridge on this word» then survives a change of the drawing.
  */
 
 import { fitCurve, parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
@@ -52,13 +55,18 @@ export type TrackErrorCode =
   | 'track.source'
   | 'track.count'
   | 'track.value'
+  | 'track.node'
   | 'track.time'
   | 'track.word'
   | 'track.duration'
   | 'track.order'
   | 'track.repeat'
   | 'track.wobble'
-  | 'track.range';
+  | 'track.range'
+  | PathErrorCode;
+
+/** Of a path (path.ts), which reports like a value does. */
+export type PathErrorCode = 'path.type' | 'path.unknown_key' | 'path.count' | 'path.value' | 'path.handle' | 'path.id' | 'path.same_point';
 
 /** Not mistakes: the video would not show what the text asks for. */
 export type TrackWarningCode =
@@ -89,6 +97,11 @@ export interface TrackTiming {
    * no narration (a point by word is an error); null when it cannot be told now (it is not reported).
    */
   wordFrame?: ((word: number) => number | undefined) | null;
+  /**
+   * Value of a node, by id, for the progress along a path (path.ts); undefined when the path has no such node. Absent in
+   * any other value (a point by node is an error); null when the path has an error of its own (it is not reported).
+   */
+  nodeAt?: ((id: string) => number | undefined) | null;
   /** Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it. */
   prop?: string;
 }
@@ -117,7 +130,7 @@ const RESERVED: Record<string, string> = {
   formula: 'Fórmula não é aceita: o lugar está reservado. Use value ou points.',
 };
 const TRACK_KEYS = [...SOURCES, 'repeat', 'wobble'];
-const POINT_KEYS = ['frame', 'from', 'word', 'value', 'curve'];
+const POINT_KEYS = ['frame', 'from', 'word', 'value', 'node', 'curve'];
 
 const isValue = (value: unknown): value is number =>
   typeof value === 'number' && value >= -MAX_TRACK_VALUE && value <= MAX_TRACK_VALUE;
@@ -189,7 +202,7 @@ function checkValue(value: unknown, path: string, report: Report): void {
   else if (!isValue(value)) report('track.value', path, VALUE_MESSAGE);
 }
 
-/** null when a point has no frame. The list is only meaningful when nothing was reported. */
+/** null when a point has no frame, or no value because it cannot be told now. The list is only meaningful when nothing was reported. */
 function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackPoint[] | null {
   if (!Array.isArray(input)) {
     report('track.type', '/points', 'points é uma lista de pontos: [{ "frame": 0, "value": 0 }, … ].');
@@ -210,7 +223,7 @@ function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackP
       return;
     }
     unknownKeys(point, POINT_KEYS, path, report);
-    checkValue(point.value, `${path}/value`, report);
+    const value = readAmount(point, path, timing, report);
     const written = has(point, 'curve') ? point.curve : 'linear';
     let curve: MotionCurve | undefined;
     if (typeof written !== 'string') {
@@ -228,9 +241,28 @@ function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackP
         : `${moment.label} (quadro ${moment.frame}) vem depois de ${before.label} (quadro ${before.frame}). Escreva os pontos na ordem do tempo.`);
     }
     before = moment;
-    if (moment && curve) points.push({ frame: moment.frame, value: point.value as number, curve });
+    if (moment && curve && value !== undefined) points.push({ frame: moment.frame, value, curve });
   });
   return points.length === input.length ? points : null;
+}
+
+/** How much a point asks for; undefined after reporting, or when the path of its node is broken. */
+function readAmount(point: Fields, path: string, timing: TrackTiming, report: Report): number | undefined {
+  if (!has(point, 'node')) {
+    checkValue(point.value, `${path}/value`, report);
+    return isValue(point.value) ? point.value : undefined;
+  }
+  const { node } = point;
+  const at = `${path}/node`;
+  if (has(point, 'value')) report('track.node', at, 'Diga quanto com um só: value ou node.');
+  else if (timing.nodeAt === undefined) report('track.node', at, 'node só existe no andamento de um caminho. Use value.');
+  else if (typeof node !== 'string') report('track.node', at, 'node é o id de um nó do caminho.');
+  else if (timing.nodeAt) {
+    const value = timing.nodeAt(node);
+    if (value !== undefined) return value;
+    report('track.node', at, `O caminho não tem um nó com o id "${node}".`);
+  }
+  return undefined;
 }
 
 interface Moment {

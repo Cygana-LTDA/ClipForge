@@ -150,11 +150,14 @@ describe('manifest validator extras', () => {
       [{ min: 0, max: 1, default: 1 }, ['manifest.default_invalid /default']],
       [{ min: 0, max: 1, default: { value: 2 } }, ['manifest.default_invalid /default']],
       [{ min: 0, max: 1, default: { points: [{ frame: 0, value: 1 }] } }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, along: 'road' }, []],
+      [{ min: 0, max: 1, along: 'sea' }, ['manifest.prop_schema_invalid /along']],
+      [{ min: 0, max: 1, along: 1 }, ['manifest.prop_schema_invalid /along']],
     ];
     for (const [fields, expected] of cases) {
       const manifest = JSON.parse(text) as AnimationManifest;
       const last = manifest.templates.length - 1;
-      (manifest.templates[last].props as Record<string, unknown>).x = { type: 'track', required: false, ...fields };
+      Object.assign(manifest.templates[last].props, { x: { type: 'track', required: false, ...fields }, road: { type: 'path', required: true } });
       const at = `/templates/${last}/props/x`;
       assert.deepEqual(validateManifest(manifest).issues.map(({ code, path }) => `${code} ${path.replace(at, '')}`), expected, JSON.stringify(fields));
     }

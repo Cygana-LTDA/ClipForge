@@ -11,6 +11,12 @@ internal sealed record AnimationTrackUse(string Path, JsonElement Value, double 
 {
     /// <summary><c>/scenes/0/layers/2/props/x</c> is <c>x</c>.</summary>
     public string Prop => Path[(Path.LastIndexOf('/') + 1)..];
+
+    /// <summary>The value walks a path beside it.</summary>
+    public bool WalksPath { get; init; }
+
+    /// <summary>That path; null when it has an error, which was reported on it.</summary>
+    public MotionPath? Along { get; init; }
 }
 
 /// <summary>What a prop value may reference while it is validated.</summary>
@@ -96,6 +102,10 @@ internal static class AnimationPropValidator
             if (obj.TryGetProperty(name, out var value))
             {
                 resolved[name] = ValidateValue(value, prop, propPath, environment, sink);
+                if (prop.Along is { } along && !environment.IsManifestDefault && environment.Tracks is [.., var use] && use.Path == propPath)
+                {
+                    environment.Tracks[^1] = use with { WalksPath = true, Along = obj.TryGetProperty(along, out var walked) ? MotionPath.Resolve(walked).Path : null };
+                }
             }
             else if (prop.Required)
             {
@@ -245,6 +255,19 @@ internal static class AnimationPropValidator
 
                 return AnimationStrictJson.ToNode(value);
 
+            case AnimationPropSchema.Path:
+                if (!RequireKind(value, JsonValueKind.Object, prop, path, sink))
+                {
+                    return null;
+                }
+
+                foreach (var issue in MotionPath.Resolve(value).Issues)
+                {
+                    sink.Error(issue.Code, path + issue.Path, issue.Message);
+                }
+
+                return AnimationStrictJson.ToNode(value);
+
             case AnimationPropSchema.List:
                 return ValidateList(value, prop, path, environment, sink);
 
@@ -268,7 +291,12 @@ internal static class AnimationPropValidator
     /// </summary>
     public static MotionTrack? CheckTrack(AnimationTrackUse use, MotionTiming timing, AnimationIssueSink sink)
     {
-        var (track, issues) = MotionTrack.Resolve(use.Value, timing with { Prop = use.Prop });
+        var (track, issues) = MotionTrack.Resolve(use.Value, timing with
+        {
+            Prop = use.Prop,
+            NodeAt = use.Along is null ? null : use.Along.NodeShare,
+            NodesUnknown = use.WalksPath && use.Along is null,
+        });
         if (track is not null)
         {
             issues = track.RangeIssues(use.Min, use.Max);
@@ -703,6 +731,7 @@ internal static class AnimationPropValidator
         AnimationPropSchema.DataRef => "Espera o id de uma série de data[].",
         AnimationPropSchema.LayerRef => "Espera o id de outra camada da mesma cena.",
         AnimationPropSchema.Track => $"Espera um valor animado, {{ \"value\": n }} ou {{ \"points\": [ … ] }}, de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)}.",
+        AnimationPropSchema.Path => "Espera um caminho, { \"nodes\": [{ \"x\": 120, \"y\": 900 }, … ] }, em pixels do documento.",
         AnimationPropSchema.List => $"Espera uma lista de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)} itens do tipo {prop.Of!.Type}.",
         AnimationPropSchema.Object => "Espera um objeto com os campos: " + string.Join(", ", prop.Fields!.Keys) + ".",
         _ => "",

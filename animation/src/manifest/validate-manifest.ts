@@ -50,7 +50,8 @@ const TYPE_KEYS: Record<string, string[]> = {
   asset: ['kinds'],
   dataRef: [],
   layerRef: [],
-  track: ['min', 'max'],
+  track: ['min', 'max', 'along'],
+  path: [],
   list: ['of', 'min', 'max'],
   object: ['fields'],
 };
@@ -393,6 +394,13 @@ function validatePropSchemas(props: JsonObjectNode, path: string, read: Reader, 
       continue;
     }
     validatePropSchema(node, propPath, read, issues, false);
+    const along = node.kind === 'object' ? node.map.get('along') : undefined;
+    if (along === undefined) continue;
+    const target = along.kind === 'string' ? props.map.get(along.value) : undefined;
+    const targetType = target?.kind === 'object' ? target.map.get('type') : undefined;
+    if (targetType?.kind !== 'string' || targetType.value !== 'path') {
+      issues.error('manifest.prop_schema_invalid', `${propPath}/along`, 'along precisa apontar uma prop path ao lado desta.');
+    }
   }
 }
 

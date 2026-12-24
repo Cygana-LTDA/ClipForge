@@ -265,6 +265,10 @@ function ValueControl(props: ValueProps) {
         {layers.map(layer => <option key={layer.id} value={layer.id}>{layer.label}</option>)}
       </select>
     }
+    case 'path': {
+      const path = asObj(value)
+      return <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{value === undefined ? 'Sem caminho.' : `Caminho${path.closed === true ? ' fechado' : ''} de ${asArr(path.nodes).length} nós, escrito no documento.`}</span>
+    }
     case 'track': {
       const track = asObj(value)
       const points = asArr(track.points).length

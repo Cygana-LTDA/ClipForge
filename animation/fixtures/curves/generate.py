@@ -653,7 +653,7 @@ INVALID_TRACKS = [
     ("nenhum ponto", pts(), [("track.count", "/points")]),
     ("65 pontos", many_points(65), [("track.count", "/points")]),
     ("ponto nulo não acusa o vizinho", pts(B, None, B), [("track.type", "/points/1")]),
-    ("ponto sem valor e com campo a mais", pts({"frame": 0, "node": "ponte"}, B), [("track.unknown_key", "/points/0/node"), ("track.value", "/points/0/value")]),
+    ("ponto sem valor e com campo a mais", pts({"frame": 0, "lugar": "ponte"}, B), [("track.unknown_key", "/points/0/lugar"), ("track.value", "/points/0/value")]),
     ("sem quadro", pts({"value": 0}, B), [("track.time", "/points/0")]),
     ("quadro e palavra juntos", pts({"frame": 0, "word": 3, "value": 0}, B), [("track.time", "/points/0")]),
     ("quadro quebrado", pts({"frame": 0.5, "value": 0}, B), [("track.time", "/points/0/frame")]),

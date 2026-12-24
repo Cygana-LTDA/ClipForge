@@ -197,6 +197,7 @@ errado (inclusive `null`) é `props.type`.
 | `dataRef` | `id` de uma série de `data[]`. |
 | `layerRef` | `id` de outra camada da mesma cena ([`elements-frames.md`](elements-frames.md)). |
 | `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Um ponto também pode dizer quando com `word`, o índice de uma palavra da narração. `repeat` repete os pontos e `wobble` faz tremer, só quando pedido. Quem usa: `motion.move` ([`elements-frames.md`](elements-frames.md)). |
+| `path` | Caminho desenhado por 2 a 32 nós, em px do documento: `{ "nodes": [{ "x", "y", "in"?, "out"?, "corner"?, "id"? }, …], "closed"? }`. Forma e regras: `docs/index.html#animacao-caminho`. O `track` que o percorre aceita `"node": "<id>"` no lugar de `value`. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
 

@@ -146,6 +146,9 @@ public sealed class MotionCurveTests
     [InlineData("""{ "min": 0, "max": 1, "default": 1 }""", "manifest.default_invalid", "/default")]
     [InlineData("""{ "min": 0, "max": 1, "default": { "value": 2 } }""", "manifest.default_invalid", "/default")]
     [InlineData("""{ "min": 0, "max": 1, "default": { "points": [{ "frame": 0, "value": 1 }] } }""", "manifest.default_invalid", "/default")]
+    [InlineData("""{ "min": 0, "max": 1, "along": "road" }""", null, null)]
+    [InlineData("""{ "min": 0, "max": 1, "along": "sea" }""", "manifest.prop_schema_invalid", "/along")]
+    [InlineData("""{ "min": 0, "max": 1, "along": 1 }""", "manifest.prop_schema_invalid", "/along")]
     public void Track_props_of_a_manifest(string fields, string? code, string? path)
     {
         var manifest = System.Text.Json.Nodes.JsonNode.Parse(AnimationFixtures.ReadText(AnimationFixtures.FullPath("manifest", "templates.manifest.json")))!;
@@ -154,6 +157,7 @@ public sealed class MotionCurveTests
         prop["required"] = false;
         var templates = manifest["templates"]!.AsArray();
         templates[^1]!["props"]!["x"] = prop;
+        templates[^1]!["props"]!["road"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "path", ["required"] = true };
         var issues = AnimationManifestParser.Parse(manifest.ToJsonString()).Issues.Select(issue => (issue.Code, issue.Path));
         Assert.Equal(code is null ? [] : [(code, $"/templates/{templates.Count - 1}/props/x{path}")], issues);
     }
