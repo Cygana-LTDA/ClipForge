@@ -264,7 +264,8 @@ internal sealed class FakeAnimationProcesses : IExternalProcessRunner, IAnimatio
             var count = 0;
             foreach (var frame in input["frames"]!.AsArray().Select(node => node!.GetValue<int>()))
             {
-                await File.WriteAllBytesAsync(Path.Combine(folder, $"frame-{frame}.png"), AnimationSandbox.Png(1080, 1920), ct);
+                await File.WriteAllBytesAsync(Path.Combine(folder, $"frame-{frame}.png"), AnimationSandbox.Png(
+                    input["capture"]!["outputWidth"]!.GetValue<int>(), input["capture"]!["outputHeight"]!.GetValue<int>()), ct);
                 stdout((++count).ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
         }

@@ -72,7 +72,7 @@ ausência. Caminhos absolutos com letra de unidade.
 | Campo | O que pôr |
 |---|---|
 | `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920), `frame` (PNGs), `lint` (lint de layout, [`lint.md`](lint.md)) ou `overlay` (só na v3: trecho com alpha para a sequência, [`overlay.md`](overlay.md)). |
-| `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 e 30 fps. O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
+| `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 ou 1920 × 1080 e 30 fps; a captura, a janela e o arquivo seguem esse tamanho (as medidas verticais desta página se invertem). O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
 | `runtime.entry` | `index.html` do bundle do pacote `animation/`, dentro de uma pasta de `allowedRoots`. |
 | `runtime.bundleSha256` | SHA-256 de `animation/dist/runtime/runtime.js` (o valor de `files["runtime.js"]` em `build-info.json`). O renderer confere o `runtime.js` da pasta de `entry` antes de abrir o navegador. |
 | `browser` | Caminho, versão `159.0.8154.59`, SHA-256 do executável e `gpu`: `{ mode: "gpu", adapterLuid: "0,85225", expectedAdapter: "AMD Radeon RX 9060 XT" }` ou `{ mode: "software", adapterLuid: null, expectedAdapter: null }`. |

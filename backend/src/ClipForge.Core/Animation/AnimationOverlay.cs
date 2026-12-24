@@ -22,6 +22,7 @@ public static class AnimationOverlay
 
     public const string RangeInvalid = "overlay.range_invalid";
     public const string FpsMismatch = "overlay.fps_mismatch";
+    public const string SizeUnsupported = "overlay.size_unsupported";
     public const string AudioNotAllowed = "overlay.audio_not_allowed";
     public const string AlphaUnsupported = "overlay.alpha_unsupported";
 
@@ -41,6 +42,15 @@ public static class AnimationOverlay
             issues.Add(Error(FpsMismatch, "/fps",
                 $"A animação roda a {composition.Fps} fps e a sequência a {SequenceFps} fps; o overlay não reamostra o tempo.",
                 "Use uma revisão a 30 fps."));
+        }
+
+        // The sequence does not compare the size of an overlay with its own yet, and a lying overlay over a vertical video
+        // would come out cropped. Open this when it does (docs/index.html#animacao-overlay).
+        if (composition.GetFormat() != FrameFormat.Vertical)
+        {
+            issues.Add(Error(SizeUnsupported, "/width",
+                $"O overlay ainda só existe na vertical; esta animação é {composition.Width} × {composition.Height}.",
+                "Use uma revisão em 1080 × 1920, ou renderize a animação horizontal como vídeo."));
         }
 
         if (composition.Narration is not null || composition.Music is not null || composition.Sonify is not null)

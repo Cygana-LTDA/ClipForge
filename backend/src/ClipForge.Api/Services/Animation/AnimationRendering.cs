@@ -79,10 +79,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public const int MaxFramesPerRequest = 32;
     public const int MaxContactSheetTiles = 48;
     public const int MaxContactSheetSamples = 24;
-    private const int TileWidth = 270;
-    private const int TileHeight = 480;
+    /// <summary>A tile of the contact sheet is a quarter of the frame, on each side.</summary>
+    private const int TileScale = 4;
     private const int LabelHeight = 44;
-    private const int SheetColumns = 6;
     internal static readonly TimeSpan VideoTimeout = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan FrameTimeout = TimeSpan.FromMinutes(3);
     private readonly SemaphoreSlim _requests = new(1, 1);
@@ -163,7 +162,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public async Task<Job> CreateAsync(Guid projectId, Guid revisionId, string profile, CancellationToken ct)
     {
         if (!IsVideoProfile(profile))
-            throw new ArgumentException("Use o perfil draft (720 × 1280) ou delivery (1080 × 1920). Quadros avulsos usam o endpoint de frames.");
+            throw new ArgumentException("Use o perfil draft (rascunho, 2/3 do tamanho) ou delivery (tamanho cheio). Quadros avulsos usam o endpoint de frames.");
         var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
         // Assets and the video frame bound are checked before any file or job exists (422 / 500, nothing written).
         RenderAssets(revision, revision.Composition, profile, null, null);
@@ -248,7 +247,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             if (!File.Exists(partial)) throw Failed("render.output_missing", "O renderer terminou sem gravar o arquivo parcial.", protocol);
             var probe = await ProbeAsync(environment.Ffprobe, partial, ct);
             var problems = overlay is not null
-                ? AnimationProbe.OverlayProblems(probe, overlay.Frames)
+                ? AnimationProbe.OverlayProblems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, overlay.Frames)
                 : AnimationProbe.Problems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, composition.DurationFrames,
                     input.Audio is not null);
             if (problems.Count > 0)
@@ -304,7 +303,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     }
 
     /// <summary>
-    /// PNGs of frames of a saved revision (profile <c>frame</c>, 1080 × 1920), cached per revision and environment:
+    /// PNGs of frames of a saved revision (profile <c>frame</c>, full size), cached per revision and environment:
     /// renders are deterministic, so a cached PNG stays valid until the runtime or the manifest changes. One Chromium at
     /// a time; frame requests do not go through the job queue.
     /// </summary>
@@ -354,9 +353,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             foreach (var frame in frames)
             {
                 var file = Path.Combine(input.Output.FramesDir!, $"frame-{frame}.png");
-                // Renderer output is untrusted: only a 1080 × 1920 PNG is cached.
-                if (!IsPng(file, AnimationComposition.RequiredWidth, AnimationComposition.RequiredHeight))
-                    throw Failed("render.output_missing", $"O renderer não gravou um PNG 1080 × 1920 do quadro {frame}.", protocol);
+                // Renderer output is untrusted: only a PNG of the size of the document is cached.
+                if (!IsPng(file, input.Capture.OutputWidth, input.Capture.OutputHeight))
+                    throw Failed("render.output_missing", $"O renderer não gravou um PNG {input.Capture.OutputWidth} × {input.Capture.OutputHeight} do quadro {frame}.", protocol);
                 Directory.CreateDirectory(cache);
                 File.Move(file, FramePath(cache, frame), true);
             }
@@ -366,8 +365,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
 
     /// <summary>
     /// A labelled grid of the middle frame of every scene plus <paramref name="samples"/> evenly spaced frames, for an
-    /// agent to check a revision at a glance. Tiles are 270 × 480 (a quarter of the frame) with the frame number and the
-    /// scene name below, six per row.
+    /// agent to check a revision at a glance. Tiles are a quarter of the frame (270 × 480, or 480 × 270) with the frame number
+    /// and the scene name below, six per row, or four of the lying ones.
     /// </summary>
     public async Task<(string Path, IReadOnlyList<AnimationSheetTile> Tiles)> ContactSheetAsync(Guid projectId, Guid revisionId, int samples,
         CancellationToken ct)
@@ -387,6 +386,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         {
             Directory.CreateDirectory(scratch);
             File.Copy(tools.RepositoryFile(font.File), Path.Combine(scratch, "font.ttf"));
+            var (tileWidth, tileHeight) = (revision.Composition.Width / TileScale, revision.Composition.Height / TileScale);
+            var columns = tileWidth > tileHeight ? 4 : 6;
             var arguments = new List<string> { "-v", "error", "-y" };
             var graph = new StringBuilder();
             for (var index = 0; index < tiles.Count; index++)
@@ -400,15 +401,15 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
                     $"{tile.Frame} · {name}" + (tile.SceneMiddle ? " (meio)" : ""), new UTF8Encoding(false), ct);
                 arguments.AddRange(["-i", $"f{index}.png"]);
                 graph.Append(CultureInfo.InvariantCulture,
-                    $"[{index}:v]scale={TileWidth}:{TileHeight}:flags=area,pad={TileWidth}:{TileHeight + LabelHeight}:0:0:color=0x161616," +
-                    $"drawtext=fontfile=font.ttf:textfile=l{index}.txt:expansion=none:fontsize=17:fontcolor=white:x=8:y={TileHeight + 13}[t{index}];");
+                    $"[{index}:v]scale={tileWidth}:{tileHeight}:flags=area,pad={tileWidth}:{tileHeight + LabelHeight}:0:0:color=0x161616," +
+                    $"drawtext=fontfile=font.ttf:textfile=l{index}.txt:expansion=none:fontsize=17:fontcolor=white:x=8:y={tileHeight + 13}[t{index}];");
             }
             if (tiles.Count == 1) graph.Append("[t0]null[out]");
             else
             {
                 for (var index = 0; index < tiles.Count; index++) graph.Append(CultureInfo.InvariantCulture, $"[t{index}]");
                 var layout = string.Join('|', Enumerable.Range(0, tiles.Count).Select(index =>
-                    $"{index % SheetColumns * TileWidth}_{index / SheetColumns * (TileHeight + LabelHeight)}"));
+                    $"{index % columns * tileWidth}_{index / columns * (tileHeight + LabelHeight)}"));
                 graph.Append(CultureInfo.InvariantCulture, $"xstack=inputs={tiles.Count}:layout={layout}:fill=0x0c0c0c[out]");
             }
             arguments.AddRange(["-filter_complex", graph.ToString(), "-map", "[out]", "-frames:v", "1", "sheet.png"]);
@@ -547,7 +548,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             assets,
             roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             work,
-            AnimationRenderCapture.ForProfile(profile),
+            AnimationRenderCapture.ForProfile(profile, composition.GetFormat()),
             isFrame ? AnimationRenderPlan.ForFrames()
                 : overlay is not null ? AnimationRenderPlan.ForRange(overlay.StartFrame, overlay.EndFrame,
                     AnimationRenderPlan.PerspectiveCuts(composition, revision.Context.Manifest.Manifest, overlay.StartFrame, overlay.EndFrame))

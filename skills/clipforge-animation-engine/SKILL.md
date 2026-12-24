@@ -1,14 +1,15 @@
 ---
 name: clipforge-animation-engine
-description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
+description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 e horizontais 1920 × 1080 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.49.0"
+  version: "0.50.0"
 ---
 
 # Motor de animação do ClipForge
 
 O motor transforma um documento JSON versionado (`clipforge.animation-document`
-v2; a v1 continua aceita) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
+v2; a v1 continua aceita) em MP4 vertical ou, quando pedido, horizontal
+(`references/document-contract.md`, «Horizontal»). O documento descreve cenas de template ou de camadas; o
 renderer Node (`animation/render/`) desenha cada quadro num
 `chrome-headless-shell` fixado e codifica com FFmpeg. Tudo roda na máquina: a
 API valida, guarda revisões imutáveis e controla os jobs.
@@ -267,7 +268,7 @@ Invoke-RestMethod "$api/projects/$($project.id)/revisions/$rev/frames?at=0,45,89
 - A **folha de contato** mostra o quadro do meio de cada cena e `samples`
   quadros espaçados do início ao fim (até 48 blocos), com o número do quadro e
   o nome da cena embaixo. O cabeçalho `X-Animation-Frames` lista os quadros.
-- O PNG avulso tem 1080 × 1920. Os quadros ficam em cache por revisão e por
+- O PNG avulso tem o tamanho do documento. Os quadros ficam em cache por revisão e por
   versão do runtime e do manifesto; pedir de novo é instantâneo.
 - Um navegador por vez: pedidos de quadro esperam um pelo outro.
 
@@ -285,7 +286,7 @@ $status.job.status; $status.output.probe; $status.next
 Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
 ```
 
-- `draft` sai em 720 × 1280 com o mesmo layout; `delivery` em 1080 × 1920. A
+- `draft` sai em 2/3 do tamanho com o mesmo layout; `delivery`, no tamanho cheio. A
   entrega é sempre um render novo do mesmo documento, nunca ampliação do
   rascunho.
 - O pedido é idempotente por revisão e perfil: repetir devolve o job em

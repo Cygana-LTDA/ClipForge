@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
@@ -128,11 +129,22 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["fps"] = AnimationComposition.RequiredFps,
                 ["maxDurationFrames"] = AnimationComposition.MaxDurationFrames,
                 ["reelsWarningFrames"] = AnimationComposition.ReelsDurationFrames,
+                // The measures above are the vertical, the default. The horizontal is a choice of the brief, and only for
+                // entries that list its size in constraints.sizes.
+                ["horizontal"] = new JsonObject
+                {
+                    ["width"] = FrameFormat.Horizontal.Width,
+                    ["height"] = FrameFormat.Horizontal.Height,
+                    ["maxDurationFrames"] = FrameFormat.Horizontal.MaxFrames,
+                    ["maxScenes"] = AnimationComposition.MaxScenes(FrameFormat.Horizontal),
+                    ["textArea"] = AreaNode(FrameFormat.Horizontal.TextArea!),
+                    ["captionArea"] = AreaNode(FrameFormat.Horizontal.CaptionArea!),
+                },
             },
             ["limits"] = new JsonObject
             {
                 ["maxDocumentBytes"] = AnimationDocumentValidator.MaxDocumentBytes,
-                ["maxScenes"] = AnimationDocumentValidator.MaxScenes,
+                ["maxScenes"] = AnimationComposition.MaxScenes(FrameFormat.Vertical),
                 ["maxLayersPerScene"] = AnimationDocumentValidator.MaxLayersPerScene,
                 ["maxDataSeries"] = AnimationDocumentValidator.MaxDataSeries,
                 ["minDataPoints"] = AnimationDocumentValidator.MinDataPoints,
@@ -348,6 +360,11 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     }
 
     /// <summary>Authoring instructions in the package language (pt-BR and English are both supported).</summary>
+    private static JsonObject AreaNode(FrameArea area) => new()
+    {
+        ["left"] = area.Left, ["top"] = area.Top, ["right"] = area.Right, ["bottom"] = area.Bottom,
+    };
+
     private static IEnumerable<string> Instructions(bool english, bool narrated)
     {
         var import = AnimationExchangeContracts.ImportContract;
@@ -364,6 +381,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             yield return "Every number on screen comes from a series in document.data[] with a real source you checked (source.publisher, source.url, source.accessedAt). Never invent data, sources or quotes; unchecked data is marked PLACEHOLDER in the label and the source.";
             yield return "Hook: text or the main element on frame 0 and the promise within 3 s. Give each scene a new UUID and a unique, descriptive name; keep the ids and names of currentRevision for the scenes you keep, so adjustments can be asked by scene name.";
             yield return "asset props only take an assetId from assets; audio.music.trackId only an available track from tracks.";
+            yield return "The piece is vertical (format.width × format.height) unless the brief asks for horizontal; then use format.horizontal, only entries whose constraints.sizes list 1920 × 1080, and no destination.";
             yield return "Respect format and limits. After the import, the same validation as a saved revision runs, then the browser layout lint (safe area, minimum text size, contrast).";
             yield return "Do not change basis: another project, current revision, manifest, brand or narration makes the import be refused; export a new package instead.";
             yield return "Approving or rendering a piece never authorizes publishing it.";
@@ -379,6 +397,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         yield return "Todo número na tela vem de uma série em document.data[] com fonte real que você consultou (source.publisher, source.url, source.accessedAt). Nunca invente dado, fonte ou citação; dado não conferido leva PLACEHOLDER no rótulo e na fonte.";
         yield return "Gancho: texto ou o elemento principal no quadro 0 e a proposta em até 3 s. Dê a cada cena um UUID novo e um name único e descritivo; mantenha os ids e nomes de currentRevision nas cenas que continuarem, para os ajustes serem pedidos pelo nome da cena.";
         yield return "Props asset só aceitam um assetId de assets; audio.music.trackId só uma faixa disponível de tracks.";
+        yield return "A peça é vertical (format.width × format.height), salvo se o brief pedir horizontal; aí use format.horizontal, só entradas que tenham 1920 × 1080 em constraints.sizes, e sem destination.";
         yield return "Respeite format e limits. Depois da importação roda a mesma validação de uma revisão salva e, em seguida, o lint de layout no navegador (área segura, texto mínimo, contraste).";
         yield return "Não altere basis: outro projeto, revisão atual, manifesto, marca ou narração fazem a importação ser recusada; exporte um pacote novo.";
         yield return "Aprovar ou renderizar uma peça nunca autoriza publicá-la.";

@@ -85,15 +85,15 @@ public static class AnimationProbe
     }
 
     /// <summary>
-    /// The overlay MOV (render-input v3, profile <c>overlay</c>): one PNG stream with straight alpha (<c>rgba</c>), 1080 × 1920,
-    /// 30 fps constant, exactly <paramref name="frames"/> frames and no audio. PNG frames carry no colour tags: they are
+    /// The overlay MOV (render-input v3, profile <c>overlay</c>): one PNG stream with straight alpha (<c>rgba</c>), the size of
+    /// the capture, 30 fps constant, exactly <paramref name="frames"/> frames and no audio. PNG frames carry no colour tags: they are
     /// sRGB and the sequence converts them with the BT.709 matrix when composing.
     /// </summary>
-    public static IReadOnlyList<string> OverlayProblems(AnimationProbeResult probe, int frames)
+    public static IReadOnlyList<string> OverlayProblems(AnimationProbeResult probe, int width, int height, int frames)
     {
         var problems = new List<string>();
         if (probe.VideoCodec != "png") problems.Add($"codec de vídeo {probe.VideoCodec ?? "ausente"}, esperado png");
-        if (probe.Width != 1080 || probe.Height != 1920) problems.Add($"tamanho {probe.Width}×{probe.Height}, esperado 1080×1920");
+        if (probe.Width != width || probe.Height != height) problems.Add($"tamanho {probe.Width}×{probe.Height}, esperado {width}×{height}");
         if (probe.PixelFormat != "rgba") problems.Add($"pix_fmt {probe.PixelFormat ?? "ausente"}, esperado rgba (alpha)");
         if (probe.FrameRate != "30/1" || probe.AverageFrameRate != "30/1")
             problems.Add($"taxa {probe.FrameRate ?? "?"} (média {probe.AverageFrameRate ?? "?"}), esperado 30/1 constante");

@@ -39,6 +39,7 @@ public sealed class AnimationExchangeTests
         Assert.Equal("#BE1622", package["brand"]!["colors"]!["accent"]!.GetValue<string>());
         Assert.Equal("basic.title-card", package["catalog"]!["templates"]![0]!["id"]!.GetValue<string>());
         Assert.Equal(5400, package["format"]!["maxDurationFrames"]!.GetValue<int>());
+        Assert.Equal((1920, 36_000), (package["format"]!["horizontal"]!["width"]!.GetValue<int>(), package["format"]!["horizontal"]!["maxDurationFrames"]!.GetValue<int>()));
         Assert.Null(package["narration"]);
         Assert.Null(package["currentRevision"]);
         Assert.Contains("Responda", package["instructions"]![0]!.GetValue<string>());

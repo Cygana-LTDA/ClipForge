@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Models;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
@@ -265,11 +266,11 @@ public static class AnimationEndpoints
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(assets.ContentPath(found), found.MediaType, enableRangeProcessing: true);
         }));
-        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name,
+        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name, string? format,
             AnimationAssetStore assets, AnimationVideoFrameCache frames, HttpResponse response, CancellationToken ct) => Handle(async () =>
         {
             await assets.RequireAsync(project, asset, ct);
-            if (frames.FramePath(project, asset, name) is not { } file)
+            if (frames.FramePath(project, asset, name, FrameFormat.Get(format)) is not { } file)
                 return NotFound("Quadro não extraído: peça os assets do Player (POST …/player-assets) com o documento antes.");
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(file, "image/jpeg");

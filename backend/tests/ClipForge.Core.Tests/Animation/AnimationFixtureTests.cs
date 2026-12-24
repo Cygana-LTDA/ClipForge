@@ -211,6 +211,11 @@ public sealed class AnimationFixtureTests
             Assert.Equal(version.GetInt32(), composition.Version);
         }
 
+        if (resolved.TryGetProperty("width", out var width))
+        {
+            Assert.Equal((width.GetInt32(), resolved.GetProperty("height").GetInt32()), (composition.Width, composition.Height));
+        }
+
         // Only when the document has it, so a composition from before the field keeps its bytes.
         Assert.Equal(resolved.TryGetProperty("destination", out var expectedDestination) ? expectedDestination.GetString() : null,
             serialized.RootElement.TryGetProperty("destination", out var destination) ? destination.GetString() : null);

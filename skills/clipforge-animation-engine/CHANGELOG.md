@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **0.50.0 (2026-12-24, documento horizontal).** Nenhum desenho vertical muda.
+  - O documento v2 aceita 1920 × 1080, até 20 minutos e 800 cenas (`references/document-contract.md`, «Horizontal»). A vertical continua o padrão e com os limites de sempre.
+  - Validador, renderer e lint usam a tela do documento; as áreas da horizontal vêm de `formats/`.
+  - `constraint.size_unsupported` diz o que fazer, e também recusa `destination: "ad"` na horizontal. Erro novo no overlay: `overlay.size_unsupported`.
+
 - **0.49.0 (2026-12-24, texto que vem de fora da tela).** Nenhum desenho muda.
   - O lint de área segura aceita o texto que um `motion.move` traz de fora da tela, ou leva para lá, quando ele só passa pela borda e para dentro da área (`references/lint.md`).
   - `npm run curves`: desenha a posição e a velocidade de uma camada no tempo, com os pontos em segundos, quadros e palavras.

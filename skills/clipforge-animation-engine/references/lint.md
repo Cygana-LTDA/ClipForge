@@ -9,6 +9,9 @@ Conteúdo:
 - [DataSound](#datasound)
 - [Como o lint funciona](#como-o-lint-funciona)
 
+Os limites desta página são os da vertical. Na horizontal as áreas são as do
+formato, e o resto é igual (`docs/index.html#animacao-lint-horizontal`).
+
 O lint mede a revisão **renderizada**: onde cada texto caiu, de que tamanho,
 sobre que fundo, se foi cortado, e como os quadros mudam no tempo. Ele
 complementa a validação do documento (que não vê pixels) e decide se o render

@@ -27,11 +27,11 @@ internal sealed partial class AnimationDocumentValidation
 
     private void CheckTotal(int total)
     {
-        if (total > AnimationComposition.MaxDurationFrames)
+        if (total > format.MaxFrames)
         {
             sink.Error(AnimationIssueCodes.DocumentDurationExceeded, "/scenes",
-                $"O documento tem {total} quadros ({Seconds(total)} s); o limite é 5400 quadros (180 s, limite do Shorts).",
-                expected: new JsonObject { ["max"] = AnimationComposition.MaxDurationFrames }, actual: JsonValue.Create(total),
+                $"O documento tem {total} quadros ({Seconds(total)} s); o limite de {SizeText(format)} é {format.MaxFrames} quadros ({Seconds(format.MaxFrames)} s).",
+                expected: new JsonObject { ["max"] = format.MaxFrames }, actual: JsonValue.Create(total),
                 hint: "Encurte ou remova cenas.");
         }
 
@@ -118,7 +118,7 @@ internal sealed partial class AnimationDocumentValidation
             }
         }
 
-        if (total > AnimationComposition.ReelsDurationFrames)
+        if (format == FrameFormat.Vertical && total > AnimationComposition.ReelsDurationFrames)
         {
             sink.Warning(AnimationIssueCodes.DocumentDurationOverReels, "/scenes",
                 $"O documento tem {Seconds(total)} s, acima de 90 s (limite do Reels do Facebook).",
@@ -224,9 +224,9 @@ internal sealed partial class AnimationDocumentValidation
             context.RevisionId,
             context.DocumentSha256 ?? documentSha256,
             context.ManifestSha256 ?? context.Manifest.Sha256,
-            AnimationComposition.RequiredWidth,
-            AnimationComposition.RequiredHeight,
-            AnimationComposition.RequiredFps,
+            format.Width,
+            format.Height,
+            format.Fps,
             total,
             brandId!,
             narrationReference,

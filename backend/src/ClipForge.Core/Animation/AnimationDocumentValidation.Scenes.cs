@@ -70,18 +70,19 @@ internal sealed partial class AnimationDocumentValidation
 
     private void ReadScenes(JsonElement root)
     {
-        if (!reader.TryGetRequired(root, "scenes", "", out var array, hint: "Informe de 1 a 120 cenas.") ||
+        if (!reader.TryGetRequired(root, "scenes", "", out var array, hint: $"Informe de 1 a {AnimationComposition.MaxScenes(format)} cenas.") ||
             !reader.RequireArray(array, "/scenes", "scenes"))
         {
             return;
         }
 
         var count = array.GetArrayLength();
-        if (count is < 1 or > AnimationDocumentValidator.MaxScenes)
+        var maxScenes = AnimationComposition.MaxScenes(format);
+        if (count < 1 || count > maxScenes)
         {
             sink.Error(AnimationIssueCodes.SchemaArrayLength, "/scenes",
-                $"O documento tem {count} cenas; o aceito é de 1 a {AnimationDocumentValidator.MaxScenes}.",
-                expected: AnimationFieldReader.Range(1, AnimationDocumentValidator.MaxScenes), actual: JsonValue.Create(count));
+                $"O documento tem {count} cenas; o aceito é de 1 a {maxScenes}.",
+                expected: AnimationFieldReader.Range(1, maxScenes), actual: JsonValue.Create(count));
         }
 
         scenesUsable = count >= 1;
@@ -415,8 +416,8 @@ internal sealed partial class AnimationDocumentValidation
 
     /// <summary>
     /// Reads <c>{ id, version }</c> and resolves it in the manifest. Any problem leaves the entry
-    /// unknown, which suppresses prop and duration-rule validation of that node. A missing
-    /// 1080 × 1920 size is reported but suppresses nothing.
+    /// unknown, which suppresses prop and duration-rule validation of that node. An entry
+    /// without the size of the document is reported but suppresses nothing.
     /// </summary>
     private (AnimationEntryReference? Reference, AnimationCatalogEntry? Entry) ReadEntryReference(
         JsonElement parent, string field, string parentPath, bool isTemplate)
@@ -480,13 +481,17 @@ internal sealed partial class AnimationDocumentValidation
             return (null, null);
         }
 
-        if (!match.SupportsSize(AnimationComposition.RequiredWidth, AnimationComposition.RequiredHeight))
+        if (!match.SupportsSize(format.Width, format.Height))
         {
+            var other = candidates.LastOrDefault(entry => entry.SupportsSize(format.Width, format.Height));
+            var alternative = other is null
+                ? $"outro {noun} que declare {SizeText(format)} em constraints.sizes no manifesto"
+                : $"\"{id}\" v{other.Version}";
             sink.Error(AnimationIssueCodes.ConstraintSizeUnsupported, path,
-                $"O {noun} \"{id}\" v{version} não aceita 1080 × 1920.",
+                $"O {noun} \"{id}\" v{version} ainda não tem arranjo para {SizeText(format)}.",
                 expected: new JsonArray(match.Constraints.Sizes.Select(size => (JsonNode?)JsonValue.Create($"{size.Width}x{size.Height}")).ToArray()),
-                actual: JsonValue.Create("1080x1920"),
-                hint: $"Escolha um {noun} que declare 1080 × 1920 em constraints.sizes.");
+                actual: JsonValue.Create($"{format.Width}x{format.Height}"),
+                hint: $"Use {alternative}, ou faça a peça em {string.Join(" ou ", match.Constraints.Sizes.Select(size => $"{size.Width} × {size.Height}"))}.");
         }
 
         return (new(id, version.Value), match);
@@ -614,8 +619,8 @@ internal sealed partial class AnimationDocumentValidation
 
         if (hasFrames)
         {
-            if (reader.TryInteger(framesElement, path + "/durationFrames", 1, AnimationComposition.MaxDurationFrames, out var frames,
-                    hint: "durationFrames vai de 1 a 5400 (30 quadros = 1 s).") &&
+            if (reader.TryInteger(framesElement, path + "/durationFrames", 1, format.MaxFrames, out var frames,
+                    hint: $"durationFrames vai de 1 a {format.MaxFrames} (30 quadros = 1 s).") &&
                 sink.ErrorCount == errors)
             {
                 state.Timing = new(frames, null, null);

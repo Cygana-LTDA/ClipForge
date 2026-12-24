@@ -64,6 +64,7 @@ overlay com o FFmpeg. Especificação normativa:
 | Código | Caminho | Corrija |
 |---|---|---|
 | `overlay.range_invalid` | `""` | Trecho vazio, negativo ou além de `durationFrames`. |
+| `overlay.size_unsupported` | `/width` | Use uma revisão 1080 × 1920: o overlay ainda não existe na horizontal. |
 | `overlay.fps_mismatch` | `/fps` | A revisão precisa de `fps: 30`. |
 | `overlay.audio_not_allowed` | `/audio` | Tire narração, música e Sonify da revisão do overlay. |
 | `overlay.alpha_unsupported` | `/scenes/i/template` ou `/scenes/i/layers/j/element` | Troque a entrada por uma com `alpha: true`, ou tire do trecho a camada que desenha fundo (camadas fora do trecho não contam; se ele começa dentro de uma transição, conta o último quadro da cena anterior). |

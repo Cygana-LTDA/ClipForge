@@ -61,14 +61,14 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | Campo | Regra |
 |---|---|
 | `contract`, `version` | `"clipforge.animation-document"` e `1`. Valor diferente encerra a validação com um único erro. |
-| `width`, `height`, `fps` | Sempre `1080`, `1920` e `30`. O rascunho 720 × 1280 é escala do render, não do documento. |
+| `width`, `height`, `fps` | `1080`, `1920` e `30`, a vertical, que é o padrão. Na v2, também `1920`, `1080` e `30`: veja [Horizontal](#horizontal). O rascunho menor é escala do render, não do documento. |
 | `brand` | Slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 64) de uma marca do manifesto. As fontes da marca precisam existir no disco com o hash do manifesto; não há fonte substituta. |
 | `destination` | Opcional, só na v2: `organic` (post) ou `ad` (anúncio). Não muda o desenho nem a duração; em `ad`, o lint confere texto e legenda contra a área que nenhuma interface de anúncio cobre ([`lint.md`](lint.md)). Sem o campo, vale a régua do post. |
 | `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
 | `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
 | `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
-| `scenes[]` | 1 a 120 cenas, contíguas na ordem do array. |
+| `scenes[]` | 1 a 120 cenas (800 na horizontal), contíguas na ordem do array. |
 
 UUID: formato `8-4-4-4-12` em hexadecimal, maiúsculas ou minúsculas, diferente
 do UUID nulo. UUIDs são comparados sem diferenciar maiúsculas. Tamanhos de
@@ -81,7 +81,7 @@ string contam **code points** Unicode (um emoji vale 1).
 | `id` | UUID único entre as cenas. |
 | `name` | 1 a 80 caracteres, não só espaços, único no documento (comparação exata). Agentes pedem ajustes pelo nome. |
 | `kind` | `template` ou `layers`. |
-| `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com 1080 × 1920 em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
+| `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com o tamanho do documento em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
 | `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
 | `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
 | `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
@@ -95,9 +95,22 @@ relativos ao início da cena e `endFrame` é exclusivo: uma camada de um quadro 
 de `n` a `n + 1`, e `endFrame` vai no máximo até a duração da cena. As camadas
 são desenhadas em `z` crescente; empate segue a ordem do array.
 
+## Horizontal
+
+Só quando o pedido diz horizontal: `version` 2, `width` 1920, `height` 1080.
+
+- Até 36 000 quadros (20 min), no total ou numa cena, e até 800 cenas. O aviso
+  de 90 s do Reels não existe.
+- Texto em x 96–1824 e y 56–1024; legenda em x 336–1584 e y 728–928
+  (`docs/index.html#formato-video`).
+- Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`. Os
+  outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
+  tela, e nenhum é esticado, cortado ou posto no meio com barras.
+- Sem `destination: "ad"` e sem overlay: os dois são da vertical.
+
 ## Tempo: quadros ou palavras
 
-**Por quadros.** `durationFrames` de 1 a 5400. A primeira cena começa no quadro 0
+**Por quadros.** `durationFrames` de 1 a 5400 (36 000 na horizontal). A primeira cena começa no quadro 0
 e cada cena começa onde a anterior termina.
 
 **Por palavras.** `wordStart` e `wordEnd` são índices (a partir de 0) das
@@ -120,7 +133,7 @@ Conversão de segundos para quadros, igual em C# e JavaScript:
 transcrição de teste: a palavra que termina em 3,35 s fecha no quadro 101
 (100,5 → 101); 5,00 s é exatamente o quadro 150; 8,31 s é o quadro 250.
 
-**Duração total.** Soma das cenas de até 5400 quadros (180 s, limite do Shorts).
+**Duração total.** Soma das cenas de até 5400 quadros (180 s, limite do Shorts); na horizontal, 36 000.
 Acima de 2700 (90 s, limite do Reels do Facebook) a validação só avisa. Com
 narração, nenhuma palavra pode terminar depois do fim do documento; se só o
 silêncio final do áudio passa do fim, o render corta o áudio e a validação avisa.
@@ -273,8 +286,8 @@ passa a ser verificável:
 |---|---|
 | `document.contract_unsupported` | `contract` diferente de `clipforge.animation-document`. |
 | `document.version_unsupported` | `version` diferente de 1 e 2. Escreva 2 em documentos novos; a v1 continua aceita. |
-| `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30. |
-| `document.duration_exceeded` | Total acima de 5400 quadros. Encurte ou remova cenas. |
+| `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30 ou, na v2, 1920, 1080 e 30. |
+| `document.duration_exceeded` | Total acima de 5400 quadros (36 000 na horizontal). Encurte ou remova cenas. |
 | `document.duration_over_reels` (aviso) | Total acima de 2700 quadros. Só afeta o Reels do Facebook. |
 | `brand.not_found` | Marca fora do manifesto; `expected` lista as marcas. |
 | `brand.font_missing` | Fonte da marca ausente ou com outro hash (`actual` traz o arquivo). Restaure o kit ou troque de marca. |
@@ -298,7 +311,7 @@ passa a ser verificável:
 | `props.tex.invalid` | TeX fora da lista aceita numa fórmula. A mensagem traz a posição do trecho recusado; a lista e as trocas comuns estão em [`elements-formula.md`](elements-formula.md). |
 | `template.not_found`, `element.not_found` | `id` fora do manifesto; `expected` lista os ids. |
 | `template.version_not_found`, `element.version_not_found` | O `id` existe, a versão não; `expected` lista as versões. |
-| `constraint.size_unsupported` | Template ou elemento sem 1080 × 1920. Escolha outro. |
+| `constraint.size_unsupported` | Template ou elemento sem o tamanho do documento, ou `destination: "ad"` na horizontal. Escolha um que declare o tamanho, ou faça a peça no outro formato. |
 | `layer.frames_inverted` | `endFrame` ≤ `startFrame`. |
 | `layer.outside_scene` | `endFrame` além da duração da cena (`expected.max`). |
 

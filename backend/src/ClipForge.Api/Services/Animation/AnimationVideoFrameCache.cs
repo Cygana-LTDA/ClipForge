@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
@@ -44,17 +45,22 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
     [GeneratedRegex(@"^f-(\d{6})\.jpg$", RegexOptions.CultureInvariant)]
     public static partial Regex FrameName();
 
-    public string FramesFolder(Guid project, Guid asset) => Path.Combine(assets.AssetFolder(project, asset), CacheFolder);
+    /// <summary>
+    /// The horizontal has a folder of its own: the same frame of the same video is a different image there, because
+    /// <see cref="Arguments"/> never makes it larger than the frame of the document.
+    /// </summary>
+    public string FramesFolder(Guid project, Guid asset, FrameFormat? format = null) => Path.Combine(assets.AssetFolder(project, asset),
+        format is null || format == FrameFormat.Default ? CacheFolder : $"{CacheFolder}-{format.Name}");
     private static string MarkersFolder(string frames) => Path.Combine(frames, "ranges");
 
     /// <summary>
     /// The cached JPEG of a frame, or null: the name must match <see cref="FrameName"/> exactly, so the path stays inside
     /// the asset's cache folder.
     /// </summary>
-    public string? FramePath(Guid project, Guid asset, string name)
+    public string? FramePath(Guid project, Guid asset, string name, FrameFormat? format = null)
     {
         if (!FrameName().IsMatch(name)) return null;
-        var file = Path.Combine(FramesFolder(project, asset), name);
+        var file = Path.Combine(FramesFolder(project, asset, format), name);
         return File.Exists(file) ? file : null;
     }
 
@@ -63,13 +69,14 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
     /// so a cached index is the same image the renderer extracts. The reason for the whole-second origin with
     /// <c>-copyts</c> is explained there: the index → image mapping must not depend on where a range starts.
     /// </summary>
-    public static IReadOnlyList<string> Arguments(string input, string outputDir, int start, int length)
+    public static IReadOnlyList<string> Arguments(string input, string outputDir, int start, int length, FrameFormat? format = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
         var (seconds, skip) = AnimationVideoFrames.Origin(start);
         var origin = seconds.ToString(CultureInfo.InvariantCulture);
-        const string scale = @"scale=w=min(1080\,iw):h=min(1920\,ih):force_original_aspect_ratio=decrease" +
+        var frame = format ?? FrameFormat.Default;
+        var scale = string.Create(CultureInfo.InvariantCulture, $@"scale=w=min({frame.Width}\,iw):h=min({frame.Height}\,ih):force_original_aspect_ratio=decrease") +
             ":in_color_matrix=auto:in_range=auto:out_color_matrix=bt601:out_range=pc:flags=bicubic+accurate_rnd";
         return
         [
@@ -100,17 +107,19 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
         foreach (var group in usages.GroupBy(usage => usage.AssetId, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal))
         {
             var file = byId[group.Key];
-            var resolution = await EnsureAsync(file, group.ToArray(), ct);
+            var resolution = await EnsureAsync(file, group.ToArray(), composition.GetFormat(), ct);
             counts[group.Key] = resolution.Count;
             extracted += resolution.Extracted.Sum(item => item.Produced);
         }
         var root = $"/api/animation/projects/{project}/assets";
+        // The vertical keeps the URL it always had.
+        var query = composition.GetFormat() == FrameFormat.Default ? "" : $"?format={composition.GetFormat().Name}";
         var result = new SortedDictionary<string, AnimationPlayerAsset>(StringComparer.Ordinal);
         foreach (var id in referenced)
         {
             var asset = byId[id].Asset;
             result[id] = new(asset.Kind, $"{root}/{asset.AssetId}/content",
-                counts.TryGetValue(id, out var count) ? new($"{root}/{asset.AssetId}/frames/f-%06d.jpg", count, AnimationVideoFrames.Fps) : null,
+                counts.TryGetValue(id, out var count) ? new($"{root}/{asset.AssetId}/frames/f-%06d.jpg{query}", count, AnimationVideoFrames.Fps) : null,
                 asset.Kind == "lottie" ? await ReadLottieAsync(byId[id], ct) : null);
         }
         return (result, extracted);
@@ -127,20 +136,20 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
 
     /// <summary>Makes sure the cache holds every frame <paramref name="usages"/> (all of one asset) show; one asset at a time.</summary>
     internal async Task<AnimationVideoFramesResolution> EnsureAsync(AnimationAssetFile file, IReadOnlyList<AnimationVideoUsage> usages,
-        CancellationToken ct)
+        FrameFormat format, CancellationToken ct)
     {
         var gate = _locks.GetOrAdd(file.Asset.AssetId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
         try
         {
             assets.Verify(file);
-            var frames = FramesFolder(file.Asset.ProjectId, file.Asset.AssetId);
+            var frames = FramesFolder(file.Asset.ProjectId, file.Asset.AssetId, format);
             var known = new Dictionary<string, IReadOnlyList<AnimationVideoExtraction>>(StringComparer.Ordinal)
             {
                 [file.Asset.AssetId.ToString()] = await ReadMarkersAsync(frames, ct),
             };
             var resolved = await AnimationVideoFrames.ResolveAsync(usages,
-                (_, start, length, token) => ExtractAsync(file, frames, start, length, token), known, ct);
+                (_, start, length, token) => ExtractAsync(file, frames, format, start, length, token), known, ct);
             return resolved[file.Asset.AssetId.ToString()];
         }
         finally { gate.Release(); }
@@ -161,13 +170,13 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
         return results;
     }
 
-    private async Task<int> ExtractAsync(AnimationAssetFile file, string frames, int start, int length, CancellationToken ct)
+    private async Task<int> ExtractAsync(AnimationAssetFile file, string frames, FrameFormat format, int start, int length, CancellationToken ct)
     {
         var temporary = Path.Combine(assets.AssetFolder(file.Asset.ProjectId, file.Asset.AssetId), "frames-tmp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
         try
         {
-            await processes.RunAsync(tools.RequireFfmpeg(), Arguments(file.Path, temporary, start, length), ct, timeout: TimeSpan.FromMinutes(10));
+            await processes.RunAsync(tools.RequireFfmpeg(), Arguments(file.Path, temporary, start, length, format), ct, timeout: TimeSpan.FromMinutes(10));
             ct.ThrowIfCancellationRequested();
             var produced = new HashSet<int>();
             foreach (var path in Directory.EnumerateFiles(temporary))
