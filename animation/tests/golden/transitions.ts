@@ -22,6 +22,8 @@ const STRAY = { pixels: 20, difference: 8 };
 const SIZE = 1080 * 1920;
 
 const args = process.argv.slice(2);
+const unknown = args.filter((arg, i) => arg !== '--software' && arg !== '--out' && args[i - 1] !== '--out');
+if (unknown.length > 0) throw new Error(`argumento desconhecido: ${unknown.join(' ')}`);
 const software = args.includes('--software');
 const outDir = args.includes('--out') ? resolve(args[args.indexOf('--out') + 1]) : undefined;
 

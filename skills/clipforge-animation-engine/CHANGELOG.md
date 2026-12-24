@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
+  - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
+  - `make-placeholders.mjs <arquivo>` gera só aquela imagem.
+
 - **0.51.0 (2026-12-24, a tela chega aos elementos).** Nenhum desenho vertical muda.
   - `basic.text`, `basic.solid` e `motion.move` aceitam 1920 × 1080, com arranjo próprio.
   - Manifesto v2: `formats.horizontal` diz o que muda na duração e nas medidas das props. A v1 continua lida.

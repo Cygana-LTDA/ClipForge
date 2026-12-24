@@ -308,7 +308,7 @@ ordens de seek opostas e os dois hashes precisam ser iguais.
 ```powershell
 npm run test:golden -- --suite <slug> --update     # grava (primeira vez, ou depois de mudança aprovada) e
                                                    # a folha artifacts/golden/<slug>.png: olhe antes do commit
-npm run test:golden -- --suite <slug>              # confere
+npm run test:golden -- --suite <slug>              # confere; --suite a,b,c confere (ou grava) só essas
 npm run test:golden -- --suite <slug> --out C:\temp\quadros   # também grava os PNGs
 npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros, só para ver
 ```

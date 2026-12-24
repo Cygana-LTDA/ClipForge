@@ -84,7 +84,9 @@
 //   node tests/golden/run.ts --out <dir>     also write frame-<n>.png for visual review
 //   node tests/golden/run.ts --frames 0,60   other frames (with --out; not compared)
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
-//   node tests/golden/run.ts --suite <name>  only one suite (needed with --update, --out, --frames, --doc)
+//   node tests/golden/run.ts --suite <a,b>   only these suites (needed with --update, --out, --frames, --doc); --update
+//                                            records them and no other; --out gets a folder for each when they are
+//                                            several; --frames and --doc take one suite
 //   node tests/golden/run.ts --jobs <n>      n suites at a time, each with its own browser and work folder (default 1);
 //                                            scripts/run_tests.py asks for as many as the free memory takes
 //
@@ -110,6 +112,7 @@ import { validateDocument } from '../../src/validate/document.ts';
 import { buildExampleVideo, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
 import { exampleContext } from '../helpers/example-context.ts';
 import { packageRoot, repoRoot } from '../helpers/fixtures.ts';
+import { parseGoldenRequest } from './request.ts';
 
 interface Suite {
   frames: number[];
@@ -194,7 +197,7 @@ const SUITES: Record<string, Suite> = {
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   'horizontal-map': { frames: [60, 89, 179, 220, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
   'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },
-  'horizontal-data': { frames: [8, 49, 58, 109, 135, 159, 215, 269, 300, 309, 340, 351, 360, 450, 466, 529, 565, 599, 635, 700, 758, 818], hashes: 'horizontal-data.hashes.json', doc: 'horizontal-data-demo.json' },
+  'horizontal-data': { frames: [8, 49, 58, 109, 135, 159, 215, 269, 300, 309, 340, 351, 353, 360, 391, 450, 466, 529, 543, 565, 597, 599, 635, 700, 758, 818], hashes: 'horizontal-data.hashes.json', doc: 'horizontal-data-demo.json' },
   'horizontal-text': { frames: [14, 40, 75, 98, 165, 190, 245, 303, 344, 372, 420, 445, 479, 520, 540, 614, 659, 668, 719, 749, 779, 809, 854], hashes: 'horizontal-text.hashes.json', doc: 'horizontal-text-demo.json' },
   'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
@@ -202,12 +205,7 @@ const SUITES: Record<string, Suite> = {
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
 const DECODE_ORDERS = ['raster-first', 'decode-first'] as const;
 
-const args = process.argv.slice(2);
-const flag = (name: string) => args.includes(name);
-const option = (name: string) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
+const request = parseGoldenRequest(process.argv.slice(2), Object.keys(SUITES));
 
 let installed: { executablePath: string; version: string } | null | undefined;
 function browserInfo(): { executablePath: string; version: string } | null {
@@ -226,16 +224,8 @@ function askBrowser(): { executablePath: string; version: string } | null {
 }
 
 async function main(): Promise<number> {
-  const only = option('--suite');
-  if (only !== undefined && !SUITES[only]) throw new Error(`suite desconhecida: ${only} (${Object.keys(SUITES).join(', ')})`);
-  if (only === undefined && (flag('--update') || option('--out') || option('--frames') || option('--doc'))) {
-    throw new Error('--update, --out, --frames e --doc exigem --suite');
-  }
-  const jobs = Number(option('--jobs') ?? 1);
-  if (!Number.isInteger(jobs) || jobs < 1 || jobs > 8) throw new Error('--jobs pede um inteiro de 1 a 8');
-  if (only !== undefined) return runSuite(only, SUITES[only]);
-
-  const names = Object.keys(SUITES);
+  const { suites: only, jobs } = request;
+  const names = only ?? Object.keys(SUITES);
   const waiting = [...names];
   const ended: string[] = [];
   const failed: string[] = [];
@@ -251,10 +241,12 @@ async function main(): Promise<number> {
     }
   };
   await Promise.all(Array.from({ length: jobs }, worker));
+  if (only?.length === 1) return failed.length > 0 ? 1 : 0;
 
   const golden = join(packageRoot, 'tests', 'golden');
   const compared = new Set(Object.values(SUITES).map(({ hashes }) => hashes));
-  const orphans = readdirSync(golden).filter((file) => file.endsWith('.hashes.json') && !compared.has(file));
+  // Hashes without a suite are the business of the whole run: another agent may be adding one.
+  const orphans = only ? [] : readdirSync(golden).filter((file) => file.endsWith('.hashes.json') && !compared.has(file));
   if (orphans.length > 0) console.log(`golden: FALHOU, nenhum conjunto confere ${orphans.join(', ')}`);
   const once = ended.length === names.length && names.every((name) => ended.includes(name));
   if (!once) console.log(`golden: FALHOU, a lista de conjuntos não rodou inteira uma vez (${ended.length} de ${names.length})`);
@@ -349,18 +341,17 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const { chromiumArgs } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'flags.mjs')).href);
 
   const { manifest, page: pageScript } = await compile();
-  const docPath = option('--doc');
+  const docPath = request.doc;
   const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
   const result = validateDocument(docText, exampleContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
   const composition = result.composition;
   const brand = manifest.brands.find((b) => b.id === composition.brand)!;
 
-  const outDir = option('--out');
+  const outDir = request.out !== undefined && request.suites!.length > 1 ? join(request.out, name) : request.out;
   // Custom frames or document: review renders only, never compared or recorded.
-  const custom = option('--frames') ?? docPath;
-  const framesOption = option('--frames');
-  const frames = framesOption ? framesOption.split(',').map(Number) : GOLDEN_FRAMES;
+  const custom = request.frames !== undefined || docPath !== undefined;
+  const frames = request.frames ?? GOLDEN_FRAMES;
 
   const work = mkdtempSync(join(tmpdir(), 'clipforge-golden-'));
   const boot = {
@@ -417,7 +408,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
         mkdirSync(outDir, { recursive: true });
         writeFileSync(join(outDir, `frame-${frame}.png`), png);
       }
-      if (flag('--update')) writeFileSync(join(work, `sheet-${frame}.png`), png);
+      if (request.update) writeFileSync(join(work, `sheet-${frame}.png`), png);
     }
     for (const frame of [...frames].reverse()) {
       const png = await capture(frame);
@@ -440,7 +431,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
         await context.close().catch(() => {});
       }
     }
-    if (flag('--update') && !custom) {
+    if (request.update) {
       const folder = join(repoRoot, 'artifacts', 'golden');
       mkdirSync(folder, { recursive: true });
       sheet = join(folder, `${name}.png`);
@@ -468,8 +459,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     }
   }
   const current = Object.fromEntries(frames.map((f) => [f, hashes[f][0]]));
-  if (flag('--update')) {
-    if (custom) throw new Error('--update grava só os quadros dourados padrão do demo');
+  if (request.update) {
     writeFileSync(HASHES_FILE, JSON.stringify({ environment, frames: current }, null, 2) + '\n');
     console.log(`golden ${name}: ${frames.length} hashes gravados em tests/golden/${suite.hashes}\n  olhe a folha antes do commit: ${sheet}`);
   } else if (!custom && existsSync(HASHES_FILE)) {
