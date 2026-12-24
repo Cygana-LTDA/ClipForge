@@ -195,8 +195,9 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
-# A module that starts to draw with the formats adds its own rule.
-FORMAT_PARITY = {"scripts": ["test_formats.py"], "core": ["--filter", "FullyQualifiedName~FrameFormat"],
+# A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
+FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"]}
+FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
                  "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
@@ -226,7 +227,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
     (r"formats/formats\.json$", FORMAT_PARITY),
-    (r"formats/.*\.py$", {"scripts": ["test_formats.py"]}),
+    (r"formats/.*\.py$", FORMAT_USERS),
     (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
     (r"worker/", {"worker": None}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),

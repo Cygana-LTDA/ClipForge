@@ -610,7 +610,8 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["verticalad/README.md"], {"scripts": []}),
     # the shared video formats: only the tests that compare the copies, never a whole suite
     (["formats/formats.json"], run_tests.FORMAT_PARITY),
-    (["formats/__init__.py"], {"scripts": ["test_formats.py"]}),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"]}),
+    (["formats/formats.json", "pixelstudio/motor/motor.py"], {**run_tests.FORMAT_PARITY, "pixelstudio": []}),
     (["animation/src/frame-formats.ts"], {"animation": [], "frontend": ["tests/frameFormats.test.ts"]}),
     (["README.md"], {}),
 ])
