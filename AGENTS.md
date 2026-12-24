@@ -156,7 +156,7 @@ Pick the Skill for the task, read its `SKILL.md`, then only the references it po
 
 Before creating or changing a Skill, follow `skills/README.md` (SKILL.md as a short index,
 detail in references, sections cited by anchor); `scripts/check_skills.py` must pass. A new
-Skill gets a row here. Archived Skills live in `skills/_arquivadas/`.
+Skill gets a row here.
 
 ## Validation
 
