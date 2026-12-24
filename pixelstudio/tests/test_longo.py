@@ -73,3 +73,28 @@ def test_som_em_pedacos_e_o_mesmo(tmp_path):
     E=pista.acerta([dict(arquivo='a',plano=1,em=.2,fundo=True,ate=dict(plano=2,fim=-1.),lado=[-1,1],cede_db=3),dict(arquivo='a',plano=1,em=4.5,corta=True,cede_db=6),dict(silencio=dict(plano=2),menos=['a']),dict(arquivo='a',plano=2,em=6.5)],T)
     (tmp_path/'a').write_bytes(b''); C=pista.camadas(E,T,n,str(tmp_path),lambda a:som); m=x[:,:n]; V=pista.presencas(C); K=[(0,70001),(70001,239999),(239999,n-100),(n-100,n)]
     assert np.array_equal(pista.soma(C,n),np.concatenate([pista.soma(C,n,i,j) for i,j in K],1)); y=pista.abaixa(m,E,C,T); assert np.array_equal(y,np.concatenate([pista.abaixa(m[:,i:j],E,C,T,i,V) for i,j in K],1)) and not np.array_equal(y,m)
+
+@pytest.mark.parametrize('m,fica',[('cygana_assalto',('baixo',)),('irisac_orquestra',('violinos1',))])
+def test_musica_longa_em_janelas_e_a_mesma(m,fica,monkeypatch):
+    """O acorde final, em 4 s, composto em janelas de 1 s, como uma música de dez minutos em janelas de 30: o som é o da conta inteira."""
+    from comandos import sons
+    from som import compor as C,fita as F
+    def toca():
+        p=json.loads(json.dumps(sons.modulo(m).tema(12.))); g='esqueleto' if 'esqueleto' in p else 'trechos'; u=p[g][-1]; u['de'],u['ate']={'plano':1,'em':0},{'fim_video':0}; p[g]=[u]
+        for b in u['blocos'] if g=='trechos' else p['trechos'][u['id']]: b['notas']=[q for q in b['notas'] if q[0] in fica]
+        T=pista.Tempos(dict(dur=4.,planos=[dict(plano=1,ini=0,dur=4.)],falas=[]))
+        return C.compor(p,T,proc=1)
+    a,fa,ia=toca()
+    if m=='cygana_assalto': monkeypatch.setattr(F,'INTEIRO',4*F.SR); assert np.array_equal(toca()[0],a)      # no limite certo ainda é a conta inteira, também para a cauda da sala, que passa do fim
+    lido=[]; le=F.Fita.le; monkeypatch.setattr(F,'INTEIRO',0); monkeypatch.setattr(F,'PASSO',F.SR); monkeypatch.setattr(F.Fita,'le',lambda s,i,j:(lido.append((s.canais,(j-i)/F.SR)),le(s,i,j))[1]); b,fb,ib=toca(); assert fa.keys()==fb.keys()=={*fica}
+    for x,y in [(a,b)]+[(fa[i],fb[i]) for i in fica]: d=np.abs(x-y); assert d[:,F.SR:-F.SR//2].max()<1e-4 and d.max()<.05      # nas pontas, a conta inteira emenda o fim com o começo (som/fita.py)
+    assert abs(ia['lufs']-ib['lufs'])<.02 and [t['ini'] for t in ia['trechos']]==[t['ini'] for t in ib['trechos']]
+    assert sum(c==2 and q>3.9 for c,q in lido)==len(fica)+1      # só a leitura final deste teste pede inteiras as faixas e a soma
+def test_limitador_e_cliques_em_pedacos_iguais_bit_a_bit():
+    from som import fita as F
+    r=np.random.default_rng(3); n=F.SR*3+17; x=.3*r.standard_normal((2,n)); x[:,70000]+=5; le=lambda i,j:x[:,i:j]
+    inteiro=B.limiter(x*1.7,.8,release=.09); y=F.Limitador(le,n,19200)(1.7,.8); assert np.array_equal(np.concatenate([y(a,min(n,a+5000)) for a in range(0,n,5000)],1),inteiro)
+    z=.1*np.sin(np.arange(n)/50)*np.ones((2,1)); z[:,60000]+=.5; assert B.cliques(z)==B.cliques_aos_poucos(lambda i,j:z[:,i:j],n,48*100)==[1.249,1.25]
+    assert abs(F.pico_real(lambda i,j:z[:,i:j],n,n-1)-B.true_peak(z))<1e-3
+    from som.instrumentos import amplificador
+    w=x[0]; assert np.array_equal(amplificador(w[5000:9000],trem=.4,inicio=2.,pico=np.abs(w).max(),a=5000),amplificador(w,trem=.4,inicio=2.)[5000:9000])      # o tremolo não recomeça em cada janela

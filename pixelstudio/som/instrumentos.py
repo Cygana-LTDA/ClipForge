@@ -608,11 +608,12 @@ def mola(semente=3, dur=1.5):
     return h / np.sqrt((h ** 2).sum(1).mean())
 
 
-def amplificador(y, ganho=2.2, trem_hz=6.4, trem=.0, inicio=0.0):
-    p = np.abs(y).max() + 1e-9
+def amplificador(y, ganho=2.2, trem_hz=6.4, trem=.0, inicio=0.0, pico=None, a=0):
+    """Uma janela de um som maior diz o pico dele inteiro e a amostra `a` em que ela começa."""
+    p = (np.abs(y).max() if pico is None else pico) + 1e-9
     y = np.tanh(ganho * y / p) / np.tanh(ganho) * p
     if trem:
-        t = np.arange(len(y)) / SR + inicio
+        t = np.arange(a, a + len(y)) / SR + inicio
         y = y * (1 - trem * (.5 + .5 * np.tanh(2.2 * np.sin(2 * np.pi * trem_hz * t))))
     return y
 

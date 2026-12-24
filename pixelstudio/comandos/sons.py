@@ -14,7 +14,7 @@ import os,sys,re,json,argparse,importlib,importlib.util
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
 import numpy as np
-from som import base as B, pista as P, compor as C
+from som import base as B, pista as P, compor as C, fita as F
 def _novo(a,fim):
     a=os.path.abspath(a)
     if not a.lower().endswith(fim): raise P.Erro(f'a saída precisa terminar em {fim}')
@@ -64,9 +64,10 @@ def intensidade(ref):
 def compor(part,T,saida,faixas=None,proc=2):
     saida=_novo(saida,'.wav'); q=_novo(saida[:-4]+'-quebras.json','.json'); faixas=faixas and os.path.abspath(faixas)
     if faixas and os.path.exists(faixas): raise P.Erro(f'{faixas} já existe; escolha outra pasta')
-    mix,F,info=C.compor(part,T,proc=proc); B.grava(saida,mix)
+    with C.composta(part,T,proc=proc) as (mix,n,L,info):
+        B.grava_aos_poucos(saida,mix,n)
+        if faixas: os.makedirs(faixas); [B.grava_aos_poucos(os.path.join(faixas,k+'.wav'),v,n) for k,v in L.items()]
     with open(q,'x',encoding='utf-8',newline='\n') as f: json.dump(C.plano_da_musica(part,T),f,ensure_ascii=False,indent=1); f.write('\n')
-    if faixas: os.makedirs(faixas); [B.grava(os.path.join(faixas,k+'.wav'),v) for k,v in F.items()]
     for t in info['trechos']: print(f"  {_s(t['ini'],2):>6} a {_s(t['fim'],2):>6} s  {t['id']}")
     for a in info['avisos']: print('- andamento fora da faixa: '+a)
     medir([saida]); print(q)
@@ -81,7 +82,8 @@ def provar(musica,tempos,vezes=150):
     print(f'{vezes} vídeos simulados, de {_s(min(D))} a {_s(max(D))} s; fora da faixa: '+('; '.join(f'{k} ({n}x)' for k,n in ruim.items()) or 'nenhum')); return ruim
 def medir(arquivos):
     for a in arquivos:
-        x=B.le(a); c=B.cliques(x); p=B.true_peak(x); print(f'{a}  {_s(x.shape[1]/B.SR,2)} s, {_s(B.lufs(x))} LUFS, pico real {_s(20*np.log10(p+1e-9))} dB, '+(f'cliques em {", ".join(_s(t,2) for t in c)} s' if c else 'nenhum clique'))
+        with B.aberto(a) as (le,n): c=B.cliques_aos_poucos(le,n); p=F.pico_real(le,n,F.passo(n)); v=F.volume(le,n,F.passo(n))
+        print(f'{a}  {_s(n/B.SR,2)} s, {_s(v)} LUFS, pico real {_s(20*np.log10(p+1e-9))} dB, '+(f'cliques em {", ".join(_s(t,2) for t in c)} s' if c else 'nenhum clique'))
 def main(argv=None):
     for f in (sys.stdout,sys.stderr):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')

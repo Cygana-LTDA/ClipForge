@@ -2,6 +2,7 @@
 Som é sempre (2 canais, amostras) a 48 kHz, ou uma linha só enquanto ainda não entrou numa sala."""
 import math
 import wave
+from contextlib import contextmanager
 from functools import lru_cache
 
 import numpy as np
@@ -219,11 +220,11 @@ def limiter(x: np.ndarray, ceil: float, look: float = 0.004, release: float = 0.
     return y * (ceil / over) if over > ceil else y
 
 
-def inteiros(x):
+def inteiros(x, rng=None):
     """O som em 16 bits, com dither de semente fixa. Onde ele é zero de verdade continua zero: o silêncio de uma piada
-    não ganha chiado."""
+    não ganha chiado. Em pedaços, o mesmo `rng` passa de um para o outro."""
     y = x.T * 32767
-    y = np.where(y == 0, 0, y + np.random.default_rng(0).triangular(-1, 0, 1, y.shape))
+    y = np.where(y == 0, 0, y + (np.random.default_rng(0) if rng is None else rng).triangular(-1, 0, 1, y.shape))
     return np.clip(np.round(y), -32768, 32767).astype("<i2")
 
 
@@ -234,25 +235,56 @@ def pronto(x):
 
 def grava(path, x):
     """WAV novo de 16 bits; não sobrescreve."""
+    grava_aos_poucos(path, lambda i, j: x[:, i:j], x.shape[1])
+
+
+def grava_aos_poucos(path, le, n, passo=30 * SR):
+    """O mesmo WAV sem ter o som inteiro na memória: le(i, j) devolve as amostras i a j."""
+    rng = np.random.default_rng(0)
     with open(path, "xb") as f, wave.open(f, "wb") as w:
-        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(inteiros(x).tobytes())
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.setnframes(n)
+        for a in range(0, n, passo):
+            w.writeframes(inteiros(le(a, min(n, a + passo)), rng).tobytes())
+
+
+def _confere(w, path):
+    if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, SR):
+        raise ValueError(f"{path}: precisa ser WAV estéreo, 16 bits, {SR} Hz")
 
 
 def le(path):
     """Um WAV estéreo de 16 bits a 48 kHz, como os que `grava` faz."""
     with wave.open(str(path)) as w:
-        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, SR):
-            raise ValueError(f"{path}: precisa ser WAV estéreo, 16 bits, {SR} Hz")
+        _confere(w, path)
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2).T / 32768
+
+
+@contextmanager
+def aberto(path):
+    """(le, n) do mesmo WAV, lido só onde se pede."""
+    with wave.open(str(path)) as w:
+        _confere(w, path)
+
+        def trecho(i, j):
+            w.setpos(i)
+            return np.frombuffer(w.readframes(j - i), "<i2").reshape(-1, 2).T / 32768
+        yield trecho, w.getnframes()
 
 
 def cliques(x):
     """Saltos isolados: 2ª diferença muito acima do que há 1 ms antes e depois."""
-    d = np.abs(np.diff(x.mean(0), 2))
+    return cliques_aos_poucos(lambda i, j: x[:, i:j], x.shape[1])
+
+
+def cliques_aos_poucos(le, n, passo=30 * SR):
     w = 48
-    m = d[:len(d) // w * w].reshape(-1, w)
-    pico, med = m.max(1), np.median(m, 1)
+    fim = (n - 2) // w * w
+    pico, med = [np.empty(0)], [np.empty(0)]
+    for a in range(0, fim, passo):
+        m = np.abs(np.diff(le(a, min(fim, a + passo) + 2).mean(0), 2)).reshape(-1, w)
+        pico.append(m.max(1))
+        med.append(np.median(m, 1))
+    pico, med = np.concatenate(pico), np.concatenate(med)
     viz = np.maximum(np.roll(pico, 2), np.roll(pico, -2))
     k = (pico > .02) & (pico > 25 * (med + 1e-6)) & (pico > 8 * viz)
     return [round(float(i * w / SR), 3) for i in np.where(k)[0]]
