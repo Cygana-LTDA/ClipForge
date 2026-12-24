@@ -1,10 +1,12 @@
 import { useBrand, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
+import { repaintKey } from '../shared/repaint.ts';
 import { POP_LINES, POP_PADDING, popLayout, popScale } from './logic.ts';
 import type { TitlePopProps } from './manifest.ts';
 
@@ -18,10 +20,11 @@ export function TitlePop({ props }: { props: TitlePopProps }) {
   const { ink, block } = useSurface();
   const face = useTitleFace();
   const fontFamily = useFontFamily('display');
+  const { horizontal, width: screen } = useScreen();
   const [start] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.startAt);
   if (frame < start) return <FullFrameGuard />;
   const balloon = props.shape === 'balloon';
-  const { size, lines, width } = popLayout(face, props.text, props.size, balloon);
+  const { size, lines, width } = popLayout(face, props.text, props.size, balloon, horizontal);
   const pad = balloon ? { x: POP_PADDING.x * size, y: POP_PADDING.y * size } : { x: 0, y: 0 };
   const box = { width: Math.ceil(width + 2 * pad.x), height: Math.ceil(lines.length * size * LINE_HEIGHT + 2 * pad.y) };
   const scale = popScale(frame - start, props.from, motion.spring, fps);
@@ -30,7 +33,7 @@ export function TitlePop({ props }: { props: TitlePopProps }) {
   const origin = balloon ? `${left ? TAIL : box.width - TAIL}px ${box.height + TAIL}px` : '50% 50%';
   return (
     <>
-      <div style={{ position: 'absolute', left: Math.round(540 - box.width / 2), top: Math.round(props.y - box.height / 2), ...box, ...(scale !== 1 && { transform: `scale(${scale.toFixed(5)})`, transformOrigin: origin }) }}>
+      <div key={repaintKey(horizontal, scale)} style={{ position: 'absolute', left: Math.round(screen / 2 - box.width / 2), top: Math.round(props.y - box.height / 2), ...box, ...(scale !== 1 && { transform: `scale(${scale.toFixed(5)})`, transformOrigin: origin }) }}>
         {balloon && (
           <>
             <div style={{ position: 'absolute', left: 0, top: 0, ...box, background: block.fill, borderRadius: Math.min(look.pill.radius, 56, box.height / 2) }} />

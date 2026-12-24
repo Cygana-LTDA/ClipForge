@@ -1,8 +1,8 @@
 /** Pure layout and scale of text.title-pop (no React). */
 import type { BrandMotion } from '../../../brand/types.ts';
 import { spring } from '../../../time/spring.ts';
-import { COLUMN } from '../shared/column.ts';
-import { fitLines, placeWords, type PlacedLine, type TypeFace } from '../shared/glyphs.ts';
+import { COLUMN, WIDE_COLUMN } from '../shared/column.ts';
+import { balanced, fitLines, placeWords, type PlacedLine, type TypeFace } from '../shared/glyphs.ts';
 
 export const POP_LINES = 3;
 /** Room of the balloon around the text, em. */
@@ -18,15 +18,15 @@ export function popScale(frame: number, from: number, config: BrandMotion['sprin
 }
 
 /** The balloon keeps the room of the overshoot, so even at its largest the text stays in the column. */
-export function popLayout(face: TypeFace, text: string, maxSize: number, balloon: boolean): { size: number; lines: PlacedLine[]; width: number } {
+export function popLayout(face: TypeFace, text: string, maxSize: number, balloon: boolean, horizontal = false): { size: number; lines: PlacedLine[]; width: number } {
   const words = text.split(/\s+/u).filter(Boolean);
-  const room = COLUMN.center.width / (1 + MAX_OVERSHOOT);
+  const room = (horizontal ? WIDE_COLUMN : COLUMN).center.width / (1 + MAX_OVERSHOOT);
   let size = maxSize;
   for (;;) {
     const inner = room - (balloon ? 2 * POP_PADDING.x * size : 0);
-    const fitted = fitLines(face, words, inner, POP_LINES, size);
+    const fitted = fitLines(face, words, inner, horizontal ? 2 : POP_LINES, size);
     if (fitted >= size || size <= 32) {
-      const lines = placeWords(face, words, size, inner);
+      const lines = horizontal ? balanced(inner, (width) => placeWords(face, words, size, width)) : placeWords(face, words, size, inner);
       return { size, lines, width: Math.max(...lines.map((line) => line.width)) };
     }
     size -= 2;

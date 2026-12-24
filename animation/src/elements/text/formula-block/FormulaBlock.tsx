@@ -3,6 +3,7 @@ import katex from 'katex';
 import { interpolateColor } from '../../../time/interpolate.ts';
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { KATEX_CSS } from './katex-css.ts';
@@ -50,13 +51,14 @@ function Term({ placed, term, props, frame }: { placed: PlacedTerm; term: Formul
 
 const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' } as const;
 /** The lines sit in a box wider than the frame, so an overflowing formula stays anchored and the lint measures it. */
-const REACH = 2160;
+const REACH_SCREENS = 2;
 
 /** text.formula-block v1. A term not yet on screen keeps its place, so nothing moves when it enters. */
 export function FormulaBlock({ props }: { props: FormulaBlockProps }) {
   const frame = useFrame();
   const lines = useMemo(() => layoutTerms(props.terms, props.staggerFrames), [props.terms, props.staggerFrames]);
-  const left = props.align === 'left' ? props.x : props.align === 'right' ? props.x - REACH : props.x - REACH / 2;
+  const reach = useScreen().width * REACH_SCREENS;
+  const left = props.align === 'left' ? props.x : props.align === 'right' ? props.x - reach : props.x - reach / 2;
   return (
     <>
       <style>{KATEX_CSS + OWN_CSS}</style>
@@ -65,7 +67,7 @@ export function FormulaBlock({ props }: { props: FormulaBlockProps }) {
           position: 'absolute',
           left,
           top: props.y,
-          width: REACH,
+          width: reach,
           height: 0,
           display: 'flex',
           flexDirection: 'column',

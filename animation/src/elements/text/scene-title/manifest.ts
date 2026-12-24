@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import { ALIGN_VALUES, AREA_VALUES, type ColumnAlign, type TextArea } from '../shared/column.ts';
 
 /**
@@ -14,7 +14,7 @@ export const sceneTitleEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'richText', required: true, maxChars: 72, maxLines: 3, maxKeywords: 1, label: 'Título', description: 'Marque a palavra-chave com [[ ]]. A quebra de linha é automática.' },
     keywordAt: { type: 'integer', required: false, default: 0, min: 0, max: 600, label: 'Quadro em que a palavra-chave entra', description: '0: já está na tela. O lugar dela fica guardado.' },
@@ -22,6 +22,15 @@ export const sceneTitleEntry = defineEntry({
     top: { type: 'integer', required: false, default: 220, min: 200, max: 1200, label: 'Topo (px)' },
     size: { type: 'integer', required: false, default: 112, min: 52, max: 160, label: 'Tamanho máximo (px)' },
     align: { type: 'enum', required: false, default: 'left', values: ALIGN_VALUES, label: 'Alinhamento' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        top: { default: 96, min: 56, max: 900 },
+        size: { default: 120, max: 200 },
+      },
+    },
   },
 });
 

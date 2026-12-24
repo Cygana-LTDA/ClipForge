@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `text.title-band` v1 (TitleBand): the dark band across the top (~12% of the
@@ -16,7 +16,7 @@ export const titleBandEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 48, maxLines: 2, label: 'Texto', description: 'Mostrado em caixa alta.' },
     y: { type: 'integer', required: false, default: 230, min: 120, max: 800, label: 'Centro vertical da faixa (px)', description: '230 é ~12% da altura, como nas referências.' },
@@ -25,6 +25,15 @@ export const titleBandEntry = defineEntry({
     opacity: { type: 'integer', required: false, default: 100, min: 50, max: 100, label: 'Opacidade da faixa (%)' },
     textColor: { type: 'color', required: false, default: '#FFD60A', label: 'Cor do texto' },
     enterFrames: { type: 'integer', required: false, default: 8, min: 0, max: 30, label: 'Quadros da entrada' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        y: { default: 126, min: 100, max: 980, description: 'Em 126, a faixa começa no topo da área de texto.' },
+        height: { default: 140, max: 320 },
+      },
+    },
   },
 });
 

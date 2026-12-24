@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 import { ALIGN_VALUES, type ColumnAlign } from '../shared/column.ts';
 
@@ -16,7 +16,7 @@ export const wordRotateEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     prefix: { type: 'text', required: true, maxChars: 48, maxLines: 2, label: 'Parte fixa' },
     words: { type: 'list', required: true, min: 2, max: 6, of: { type: 'text', maxChars: 16, maxLines: 1 }, label: 'Palavras' },
@@ -27,6 +27,14 @@ export const wordRotateEntry = defineEntry({
     align: { type: 'enum', required: false, default: 'left', values: ALIGN_VALUES, label: 'Alinhamento' },
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor da frase' },
     wordColor: { type: 'color', required: false, label: 'Cor da palavra', description: 'Sem valor, a cor de destaque da marca.' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        y: { default: 400, min: 120, max: 960 },
+        size: { default: 128, max: 240 },
+      },
+    },
   },
 });
 

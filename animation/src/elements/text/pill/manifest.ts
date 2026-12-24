@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `text.pill` v1: fixed pill with one line of text, centered horizontally.
@@ -15,15 +15,25 @@ export const pillEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 36, maxLines: 1, label: 'Texto' },
     icon: { type: 'enum', required: false, default: 'none', values: ['none', 'sound'], label: 'Ícone' },
     background: { type: 'color', required: false, default: 'fg' },
     textColor: { type: 'color', required: false, default: 'bg' },
     y: { type: 'integer', required: false, default: 192, min: 0, max: 1920, label: 'Centro vertical' },
-    widthPercent: { type: 'integer', required: false, default: 65, min: 30, max: 90, label: 'Largura (% de 1080)' },
+    widthPercent: { type: 'integer', required: false, default: 65, min: 30, max: 90, label: 'Largura (% da tela)' },
     height: { type: 'integer', required: false, default: 84, min: 48, max: 200 },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        y: { default: 120, max: 1080 },
+        widthPercent: { default: 50 },
+        height: { default: 112, min: 106 },
+      },
+    },
   },
 });
 
