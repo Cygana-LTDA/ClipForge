@@ -114,15 +114,20 @@ public sealed class AnimationProjectFormatTests
         Assert.DoesNotContain(wide["instructions"]!.AsArray(), line => line!.GetValue<string>().Contains("vertical", StringComparison.Ordinal));
         Assert.Null(wide["brief"]);
 
-        // Vertical and not settled yet: the package of always, which offers the horizontal as a choice of the brief.
-        foreach (var id in new[] { (await SavedAsync(sandbox, Vertical())).Id, (await sandbox.Store.CreateAsync("Vazia", default)).Id })
+        // Same measures for the vertical and for the project not settled yet, but only the second still lets the brief choose.
+        foreach (var (id, line) in new[]
+        {
+            ((await SavedAsync(sandbox, Vertical())).Id, "A peça é vertical (format.width × format.height) e o formato é fixo"),
+            ((await sandbox.Store.CreateAsync("Vazia", default)).Id, "A peça é vertical (format.width × format.height), salvo se o brief pedir horizontal"),
+        })
         {
             var tall = await PackageAsync(exchange, id);
             Assert.Equal(["documentContract", "documentVersion", "acceptedDocumentVersions", "width", "height", "fps", "maxDurationFrames",
                 "reelsWarningFrames", "horizontal"], tall["format"]!.AsObject().Select(pair => pair.Key));
             Assert.Equal((1080, 5400, 120), (tall["format"]!["width"]!.GetValue<int>(), tall["format"]!["maxDurationFrames"]!.GetValue<int>(),
                 tall["limits"]!["maxScenes"]!.GetValue<int>()));
-            Assert.Contains(tall["instructions"]!.AsArray(), line => line!.GetValue<string>().StartsWith("A peça é vertical", StringComparison.Ordinal));
+            Assert.StartsWith(line, Assert.Single(tall["instructions"]!.AsArray(),
+                item => item!.GetValue<string>().StartsWith("A peça é", StringComparison.Ordinal))!.GetValue<string>());
         }
     }
 

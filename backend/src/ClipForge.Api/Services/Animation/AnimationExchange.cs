@@ -97,7 +97,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         var catalog = ParseJson(manifest.Bytes).AsObject();
         var english = request.Language == "en";
         // Without a revision nothing settled the format: that package is the vertical one, which also offers the horizontal.
-        var horizontal = await store.SettledFormatAsync(project, ct) == FrameFormat.Horizontal;
+        var settled = await store.SettledFormatAsync(project, ct);
+        var horizontal = settled == FrameFormat.Horizontal;
 
         var package = new JsonObject
         {
@@ -112,7 +113,7 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
                 ["basis"] = "<copie basis sem alterar | copy basis unchanged>",
                 ["document"] = $"<{AnimationComposition.ContractName} v{AnimationComposition.CurrentVersion}>",
             },
-            ["instructions"] = new JsonArray(Instructions(english, narration is not null, horizontal).Select(line => (JsonNode?)line).ToArray()),
+            ["instructions"] = new JsonArray(Instructions(english, narration is not null, settled).Select(line => (JsonNode?)line).ToArray()),
             ["project"] = new JsonObject
             {
                 ["id"] = projectId.ToString("D"),
@@ -386,8 +387,9 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
     };
 
     /// <summary>Authoring instructions in the package language (pt-BR and English are both supported).</summary>
-    private static IEnumerable<string> Instructions(bool english, bool narrated, bool horizontal)
+    private static IEnumerable<string> Instructions(bool english, bool narrated, FrameFormat? settled)
     {
+        var horizontal = settled == FrameFormat.Horizontal;
         var import = AnimationExchangeContracts.ImportContract;
         var document = AnimationComposition.ContractName;
         if (english)
@@ -404,6 +406,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
             yield return "asset props only take an assetId from assets; audio.music.trackId only an available track from tracks.";
             yield return horizontal
                 ? "The piece is horizontal (format.width × format.height) and stays so: another size is refused. Use only entries whose constraints.sizes list 1920 × 1080, with the durationRule and prop limits of their formats.horizontal where it has them, and no destination. Text stays inside format.textArea; format.captionArea is for captions."
+                : settled is not null
+                ? "The piece is vertical (format.width × format.height) and its format is fixed: another size is refused, even if the brief asks for it. Use only entries whose constraints.sizes list 1080 × 1920."
                 : "The piece is vertical (format.width × format.height) unless the brief asks for horizontal; then use format.horizontal, only entries whose constraints.sizes list 1920 × 1080, with the durationRule and prop limits of their formats.horizontal where it has them, and no destination.";
             yield return "Respect format and limits. After the import, the same validation as a saved revision runs, then the browser layout lint (safe area, minimum text size, contrast).";
             yield return "Do not change basis: another project, current revision, manifest, brand or narration makes the import be refused; export a new package instead.";
@@ -422,6 +426,8 @@ public sealed class AnimationExchange(AnimationStore store, AnimationTools tools
         yield return "Props asset só aceitam um assetId de assets; audio.music.trackId só uma faixa disponível de tracks.";
         yield return horizontal
             ? "A peça é horizontal (format.width × format.height) e continua assim: outro tamanho é recusado. Use só entradas que tenham 1920 × 1080 em constraints.sizes, com a durationRule e os limites das props de formats.horizontal quando ela os tiver, e sem destination. O texto fica dentro de format.textArea; format.captionArea é das legendas."
+            : settled is not null
+            ? "A peça é vertical (format.width × format.height) e o formato é fixo: outro tamanho é recusado, mesmo que o brief peça. Use só entradas que tenham 1080 × 1920 em constraints.sizes."
             : "A peça é vertical (format.width × format.height), salvo se o brief pedir horizontal; aí use format.horizontal, só entradas que tenham 1920 × 1080 em constraints.sizes, com a durationRule e os limites das props de formats.horizontal quando ela os tiver, e sem destination.";
         yield return "Respeite format e limits. Depois da importação roda a mesma validação de uma revisão salva e, em seguida, o lint de layout no navegador (área segura, texto mínimo, contraste).";
         yield return "Não altere basis: outro projeto, revisão atual, manifesto, marca ou narração fazem a importação ser recusada; exporte um pacote novo.";
