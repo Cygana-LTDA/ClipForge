@@ -77,7 +77,7 @@ import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -90,7 +90,8 @@ for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
 
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
-import suite_parts  # noqa: E402  (beside this file)
+import deliveries  # noqa: E402  (beside this file)
+import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
@@ -1344,6 +1345,7 @@ def output_folder(suite: str, lane: str, poll: float = 0.5):
 
 FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
 FIRST_LABEL = "[com prioridade]"
+DELIVERY_ENV = "CLIPFORGE_TEST_DELIVERY"    # the file where --alone tells the runner of the copy what it put there
 
 
 def first_place(queue: Path) -> int | None:
@@ -1358,9 +1360,10 @@ def first_place(queue: Path) -> int | None:
 
 @contextmanager
 def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0,
-              first: bool = False):
+              first: bool = False, asked_ns: int | None = None, leave=None):
     """One test run at a time in each lane. A run started by a test of a run that holds a turn goes on inside it
-    (it would wait for its own parent for ever). `first`: see FIRST_ENV; who runs is not interrupted."""
+    (it would wait for its own parent for ever). `first`: see FIRST_ENV; who runs is not interrupted.
+    `asked_ns` keeps the place of a run that left the queue and came back; `leave`: see jobqueue.fifo_turn."""
     queue = lane_queue(lane, directory)
     if scheduler.measuring_tree() is not None:
         # measured (scheduler.py --measure): a run that holds this queue may be waiting for the machine,
@@ -1376,7 +1379,7 @@ def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Pat
                 return
     with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else f"run_tests: {LANES[lane]}",
                       priority=jq.SHORT if short or first else jq.LONG,
-                      seniority_ns=first_place(queue) if first else None) as turn:
+                      seniority_ns=first_place(queue) if first else asked_ns, leave=leave) as turn:
         ticket = LaneTicket(turn.ticket)
         ticket.let_go = turn.let_go
         yield ticket
@@ -1446,7 +1449,7 @@ REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, s
 # the code running, not the files of later
 RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
@@ -1623,6 +1626,29 @@ def say_reused(suite: str, record: dict) -> None:
     say(f"{suite}: REAPROVEITADO, não rodou agora. Passou em {datetime.fromtimestamp(record['finished']):%d/%m %H:%M} "
         f"(há {minutes:.0f} min, levou {record['seconds']:.0f} s) com a mesma árvore, os mesmos argumentos e as mesmas "
         "ferramentas. Para rodar de novo: --no-reuse")
+
+
+RUNS_LOG, RUNS_LOG_BYTES = "rodadas.jsonl", 1_000_000
+
+
+def note_run(record: dict) -> None:
+    """One line per run: when it was asked for, when it began and how it ended. The history of the scheduler does not know
+    the time in the lane nor who was tested with whom. Only for measuring, so a write that fails is no error."""
+    path = lock_dir() / RUNS_LOG
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > RUNS_LOG_BYTES:
+            os.replace(path, path.with_suffix(".old.jsonl"))
+        with open(path, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def say_together(suite: str, record: dict) -> None:
+    say(f"{suite}: PASSOU JUNTO com a mudança de outra(s) rodada(s) (há {(time.time() - record['finished']) / 60:.0f} min, levou "
+        f"{record['seconds']:.0f} s). Também estavam na cópia: {some(record['with']) or 'os mesmos arquivos'}")
+    say(f"{suite}: isto não prova a sua mudança sozinha. Se esses arquivos não entrarem no commit, rode de novo com --no-reuse")
 
 
 def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
@@ -1975,11 +2001,12 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
 
 
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
-              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = ()) -> None:
+              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
+              together: set[str] = frozenset()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
     failed = [s for s, code in results.items() if code]
     say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
-        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else '') for s in results)})")
+        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
     if not quick:
         if left_out:
             say(f"validação INCOMPLETA: {', '.join(s for s in SUITES if s in RENDER_SUITES)} não rodaram, falta {left_out}")
@@ -2047,6 +2074,9 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
                 say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
             for name in mine:
                 cc.put(ROOT / name, copy / name)
+            about = copy.parent / "entrega.json"
+            about.write_text(json.dumps({"commit": commit, "worktree": str(ROOT), "taken": time.time(),
+                                         "files": {name: deliveries.sha(copy / name) for name in mine}}), encoding="utf-8")
             ask = mine or list(options.suites)
             if options.changed:
                 ask.insert(0, "--changed")
@@ -2064,6 +2094,9 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             if options.no_reuse:
                 ask.append("--no-reuse")
             env = child_env(python)
+            env.pop(DELIVERY_ENV, None)
+            if mine and not options.no_reuse and not options.measure and not options.report:
+                env[DELIVERY_ENV] = str(about)
             if (options.changed or options.full or {"library", "animation-e2e"} & set(options.suites)) \
                     and (copy / "animation" / "node_modules").is_dir():
                 # not versioned, and the library's tests read it
@@ -2196,6 +2229,7 @@ def main(argv: list[str] | None = None) -> int:
     first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
     if first:
         description = f"{FIRST_LABEL} {description}"
+    about = env.pop(DELIVERY_ENV, "")
     e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
@@ -2209,12 +2243,30 @@ def main(argv: list[str] | None = None) -> int:
     results: dict[str, int] = {}
     counts: list[int | None] = []
     reused: set[str] = set()
+    together: set[str] = set()
     deselected = 0
+    asked_ns = time.time_ns()
+    ran_at: list[float] = []
     # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
     may_reuse = not e2e_switched and any(Reuse.allowed(s, a) for s, a in plan.items())
     identity = tools_identity(python_for_env, env) if may_reuse else {}
     reuses = [Reuse(identity, options.changed, ram, read=may_reuse and not options.no_reuse and report_dir is None and not e2e,
                     write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
+
+    delivery: deliveries.Delivery | None = None
+
+    def take_answers() -> None:
+        nonlocal deselected
+        for name, record in delivery.answers().items():
+            if name in plan and name not in results:
+                say_together(name, record)
+                results[name] = 0
+                together.add(name)
+                deselected += record["deselected"]
+
+    def called() -> bool:
+        """Whether there is something better than waiting for the turn: somebody tests my change, or has."""
+        return delivery.claimed() or bool(delivery.answers().keys() - results.keys())
 
     def take_what_passed() -> None:
         nonlocal deselected
@@ -2229,13 +2281,26 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         take_what_passed()
-        waiting = {name: focused for name, focused in plan.items() if name not in results}
-        if waiting:
+        if about and options.changed and len(results) < len(plan):
+            delivery = deliveries.Delivery(lock_dir() / "entregas", ROOT, {**json.loads(Path(about).read_text(encoding="utf-8")),
+                                           "level": f"rapida {ceilings[0]}"}, {n: a for n, a in plan.items() if n not in results})
+        while waiting := {name: focused for name, focused in plan.items() if name not in results}:
+            if delivery is not None:
+                if delivery.claimed():
+                    say("outra rodada está testando a minha mudança junto com a dela: espero a resposta fora da fila")
+                    delivery.wait()
+                known = len(results)
+                take_answers()
+                if len(results) != known:
+                    continue
             expected = expected_seconds(waiting, options.changed)
             lane, short = lane_of(waiting, expected)
             light = light_ram_mib(waiting, expected) if lane == LIGHT else None
-            with test_turn(description, short, lane, first=first) as ticket, \
+            with suppress(jq.Left), test_turn(description, short, lane, first=first, asked_ns=asked_ns,
+                                              leave=called if delivery is not None else None) as ticket, \
                     lane_for_who_waits(ticket, lane, description) as machine_given:
+                if delivery is not None:
+                    take_answers()
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
                     todo = {name: focused for name, focused in part.items() if name not in results}
@@ -2250,6 +2315,11 @@ def main(argv: list[str] | None = None) -> int:
                                **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
                                   else machine_need(todo, e2e, parts))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
+                        if delivery is not None:
+                            if not delivery.start():
+                                break               # who got the machine first is testing my change: its answer comes sooner
+                            take_answers()
+                            todo = {name: focused for name, focused in todo.items() if name not in results}
                         machine_given(True)
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
@@ -2264,8 +2334,12 @@ def main(argv: list[str] | None = None) -> int:
                             ticket_env[DESELECTED_ENV] = str(counter)
                             ticket_env["PYTHONPATH"] = os.pathsep.join(
                                 p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
+                        ran_at.append(time.time())
                         state = tree_state() if reuse.write else None
-                        for name, focused in todo.items():
+
+                        def run_one(name: str, focused: list[str]) -> dict:
+                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`."""
+                            nonlocal state
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
                             peaks = Peaks()
@@ -2276,28 +2350,68 @@ def main(argv: list[str] | None = None) -> int:
                                     + (f" ({'; '.join(why)})" if why else ""))
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)
-                                results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                          quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
-                                                          touched=files)
-                            new_tests_s += peaks.new_tests_s
+                                code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
+                                                 quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
+                                                 touched=files)
                             seconds = time.monotonic() - started
-                            counts.append(peaks.tests)
                             if peaks.tests != 0:                # a filter that found nothing took no time
-                                keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib,
+                                keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
                                              peaks.private_mib, compiled)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
-                            deselected += skipped
                             after = tree_state() if reuse.write else None
                             if peaks.tests != 0:
-                                reuse.keep(name, focused, state, after, results[name], seconds, skipped)
+                                reuse.keep(name, focused, state, after, code, seconds, skipped)
                             state = after
+                            return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
+                                    "deselected": skipped, "finished": time.time()}
+
+                        def run_together(name: str, focused: list[str]) -> dict | None:
+                            """The same suite for who else waits for it (deliveries.py); None when it proved nothing."""
+                            nonlocal state
+                            team = delivery and delivery.gather(name, focused, lambda file: name in plan_changed([file])[0])
+                            if not team:
+                                return None
+                            mine, record = delivery.name, None
+                            try:
+                                with team.mounted() as ready:
+                                    if ready:
+                                        say(f"{name}: {len(team.others) + 1} entregas numa rodada só. Junto com a minha: {some(team.files_but(mine))}")
+                                        state = tree_state() if reuse.write else None
+                                        record = run_one(name, focused)
+                                if record and not record["code"]:
+                                    team.answer(record)
+                                    together.add(name)
+                                    say_together(name, {**record, "with": team.files_but(mine)})
+                                    return record
+                                say(f"{name}: " + ("falhou com as entregas juntas, o que não diz de quem é: rodo de novo só com a minha"
+                                                   if record else "as entregas não couberam numa cópia só: rodo a minha sozinha"))
+                                team.keep_apart()
+                                team.let_go()                   # they need not wait for the second run
+                                state = tree_state() if reuse.write else None
+                                return run_one(name, focused)
+                            finally:
+                                team.let_go()
+                                state = tree_state() if reuse.write else None       # what the next suite will see
+
+                        for name, focused in todo.items():
+                            record = run_together(name, focused) or run_one(name, focused)
+                            results[name] = record["code"]
+                            counts.append(record["tests"])
+                            new_tests_s += record["newTestsS"]
+                            deselected += record["deselected"]
                     machine_given(False)
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
         return 130
+    finally:
+        if delivery is not None:
+            delivery.close()
+        note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
+                  "lane": lane_of(plan, expected_seconds(plan, options.changed))[0], "first": first, "what": description[:200],
+                  "suites": results, "together": sorted(together), "reused": sorted(reused)})
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
-        summarize(results, plan, deselected, options.changed, reused, left_out, touched)
+        summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
     if new_tests_s > time_limit.PHASE_BUDGET_S:
         say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
             f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")

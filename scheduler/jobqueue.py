@@ -585,10 +585,14 @@ class Turn:
     let_go: Callable[[], None] | None = None
 
 
+class Left(Exception):
+    """The caller of fifo_turn no longer needs its turn: it left the queue while it waited."""
+
+
 @contextmanager
 def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
               priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
-              replaces: tuple | None = None):
+              replaces: tuple | None = None, leave: Callable[[], bool] | None = None):
     """Keep the ticket locked throughout the caller's work, even when it raises.
 
     `priority` is SHORT for jobs of a few minutes at most (range previews), LONG otherwise; the
@@ -596,6 +600,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
     the queue with that turn's place, for a job that releases the slot between its stages.
     `replaces` is a (name, fh) seat from enqueue() that this turn takes over: it is released
     only once the new ticket is in the queue, so the job never leaves the queue in between.
+    `leave` is asked at each look while the job waits: True takes it out of the queue, with Left.
     Yields a Turn with the queue wait; its run time is filled when the block exits.
 
     Inside a command wrapped by whisper_lock.py (its live ticket of this queue in
@@ -647,6 +652,8 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 first = shorts_first(queue)
                 if not ahead_of(me, live, first) and _try_lock(active):
                     break
+                if leave is not None and leave():
+                    raise Left
                 running = read_running(queue)
                 ahead = queue_view(me, live, running, first)
                 waited = time.monotonic() - started
