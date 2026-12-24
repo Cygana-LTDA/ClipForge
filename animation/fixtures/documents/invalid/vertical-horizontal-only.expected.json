@@ -1,0 +1,13 @@
+{
+  "document": "vertical-horizontal-only.json",
+  "context": "../../context/formats.context.json",
+  "note": "O elemento só declara 1920 × 1080.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "constraint.size_unsupported",
+      "path": "/scenes/0/layers/0/element"
+    }
+  ]
+}

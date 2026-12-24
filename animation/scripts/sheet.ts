@@ -56,7 +56,7 @@ runTool(async () => {
     const cells = frames.map((frame) => ({ image: file(frame), label: `quadro ${frame} · ${(frame / fps).toFixed(1).replace('.', ',')} s` }));
     const title = `${basename(target, '.json')}${values.brand ? ` (${values.brand})` : ''}`;
     const drawn = join(prepared.scratch, `sheet${extname(out)}`);
-    await writeSheet(prepared.browserPath, cells, drawn, { title, columns });
+    await writeSheet(prepared.browserPath, cells, drawn, { title, columns, frame: prepared.composition });
     const previous = placeResult(drawn, out, values.replace);
     console.log(`${cells.length} quadros em ${out}${previous ? `\no anterior ficou em ${previous}` : ''}`);
     return 0;

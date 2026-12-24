@@ -1,0 +1,13 @@
+{
+  "document": "horizontal-destination-ad.json",
+  "context": "../../context/formats.context.json",
+  "note": "A área livre de anúncio foi medida em pé; não vale na horizontal.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "constraint.size_unsupported",
+      "path": "/destination"
+    }
+  ]
+}

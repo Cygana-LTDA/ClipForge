@@ -19,6 +19,7 @@ e atualize as fixtures e os dois validadores juntos.
 | `manifest/invalid/` | Manifestos inválidos, cada um com `*.expected.json`. |
 | `context/default.context.json` | Contexto de validação usado pelas fixtures de documento (exceto as de regra por template). |
 | `manifest/templates.manifest.json` e `context/templates.context.json` | Manifesto com versões mínimas de templates reais (`story.hook-reveal`, `story.myth-truth`, `curiosity.scene` e `dev-board.scene` v1, só com as props que a regra lê, mais `text.formula-block`, `media.lottie`, `layout.split-screen` e `character.client` v1) e o contexto que aponta para ele; usados pelas fixtures `documents/*/scene-frame*` da regra `template.frame_beyond_scene` (F5), cuja lista de props é por id e versão de template, e pelas `documents/*/tex-*` da regra `props.tex.invalid`, pelas `documents/*/layer-ref*` da regra `props.layer_ref.not_found` pela `documents/invalid/retired-clients` (personagens retirados) e pelas `documents/*/track*` do valor animado (`test.track` e `test.track-scene`, que só existem aqui; `track-word*` são os pontos por palavra), com uma versão curta de `motion.move` v1 para `layer-ref-ground`. |
+| `manifest/formats.manifest.json` e `context/formats.context.json` | Manifesto pequeno com elementos das duas telas, só da vertical e só da horizontal, e o contexto que aponta para ele; usados pelas fixtures `documents/*/horizontal-*`, `documents/invalid/vertical-horizontal-only` e `documents/invalid/format-square`. |
 | `transcripts/` | Revisão de transcrição de teste: o JSON bruto do worker (`narration-short.whisper.json`), o snapshot que o Core recebe (`narration-short.snapshot.json`) e um snapshot legado sem palavras. |
 | `documents/valid/` | Documentos válidos. O `*.expected.json` traz os avisos e a resolução esperada. |
 | `documents/invalid/` | Documentos inválidos. O `*.expected.json` traz os erros esperados. |
@@ -58,7 +59,7 @@ e atualize as fixtures e os dois validadores juntos.
    JSON; a ordem das chaves não importa. O documento armazenado continua como
    foi escrito: os defaults só aparecem na composição. Nas fixtures v2,
    `resolved` traz também `version`, `music` e `sonify` da composição; uma
-   composição v1 não pode ter essas chaves. `destination` só aparece quando o
+   composição v1 não pode ter essas chaves. `width` e `height` são comparados quando `resolved` os traz (fixtures de formato). `destination` só aparece quando o
    documento o traz; sem ele em `resolved`, a composição não pode ter a chave. `scenes[].transition` aparece nas
    fixtures de transição; sem ela, a cena resolvida tem `{"kind":"cut"}`.
 

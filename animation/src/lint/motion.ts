@@ -5,7 +5,7 @@
  *
  * Grid: the motion pass captures at device scale 0.25 (270 × 480) and averages
  * 10 × 10 pixel blocks, so a block covers 40 × 40 layout pixels and the grid is
- * 27 × 48. Averaging linear luminance per block also removes the film grain of
+ * 27 × 48 (48 × 27 in the horizontal, at 480 × 270). Averaging linear luminance per block also removes the film grain of
  * the templates (2 px noise at 6% opacity), which would otherwise make every
  * frame "different".
  */

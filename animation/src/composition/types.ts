@@ -5,6 +5,8 @@
  * builds the same one with the same rules.
  */
 
+import { DEFAULT_FRAME_FORMAT, FRAME_FORMATS, type FrameFormat, type FrameFormatName } from '../frame-formats.ts';
+
 export const DOCUMENT_CONTRACT = 'clipforge.animation-document';
 /** Version of new documents (v2 adds audio.music and audio.sonify). */
 export const DOCUMENT_VERSION = 2;
@@ -12,10 +14,18 @@ export const DOCUMENT_VERSION = 2;
 export const DOCUMENT_VERSIONS = [1, 2] as const;
 export type DocumentVersion = (typeof DOCUMENT_VERSIONS)[number];
 
-/** The only document format of v1. */
+/** The only document format of v1, and the one of a v2 document nobody asked to be horizontal. */
 export const DOCUMENT_WIDTH = 1080;
 export const DOCUMENT_HEIGHT = 1920;
 export const DOCUMENT_FPS = 30;
+
+/** The formats a version accepts. A document says its format by `width` and `height`; there is no other field. */
+export function documentFormats(version: DocumentVersion): readonly FrameFormat[] {
+  return version === 1 ? FRAME_FORMATS.filter((format) => format.name === DEFAULT_FRAME_FORMAT) : FRAME_FORMATS;
+}
+
+/** Scenes of a document. The horizontal keeps the rhythm of the vertical at its longest: one scene each 1.5 s. */
+export const MAX_SCENES: Readonly<Record<FrameFormatName, number>> = { vertical: 120, horizontal: 800 };
 
 /** Where the piece runs. It changes no pixel: it picks the ruler of the layout lint (lint/math.ts). */
 export const DESTINATIONS = ['organic', 'ad'] as const;

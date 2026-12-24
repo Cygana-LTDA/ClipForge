@@ -1,0 +1,18 @@
+{
+  "document": "horizontal-v1.json",
+  "context": "../../context/formats.context.json",
+  "note": "O documento v1 só tem a vertical.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/width"
+    },
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/height"
+    }
+  ]
+}

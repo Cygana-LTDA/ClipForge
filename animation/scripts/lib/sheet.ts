@@ -10,7 +10,7 @@ const renderRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 
 
 export interface SheetCell {
   label: string;
-  /** Absolute path of a 1080 x 1920 picture. */
+  /** Absolute path of a picture of the whole frame. */
   image: string;
   /** The same picture on black, when `image` is on white: the cell shows the silhouette, which is what is equal in the two. */
   onBlack?: string;
@@ -20,9 +20,13 @@ export interface SheetCell {
 const WIDTH = 1080;
 const GAP = 16;
 
+/** Size of the frame in every cell. */
+type Frame = { width: number; height: number };
+const VERTICAL: Frame = { width: 1080, height: 1920 };
+
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-export function sheetHtml(cells: readonly SheetCell[], columns: number, title: string): string {
+export function sheetHtml(cells: readonly SheetCell[], columns: number, title: string, frame = VERTICAL): string {
   const width = (WIDTH - GAP * (columns + 1)) / columns;
   const picture = (file: string) => `<img src="${pathToFileURL(file).href}">`;
   const items = cells.map((cell) => `<figure>${cell.onBlack ? `<div>${picture(cell.image)}${picture(cell.onBlack)}</div>` : picture(cell.image)}<figcaption>${escape(cell.label)}</figcaption></figure>`).join('');
@@ -30,17 +34,17 @@ export function sheetHtml(cells: readonly SheetCell[], columns: number, title: s
     '<!doctype html><meta charset="utf-8"><style>' +
     `body{margin:0;padding:${GAP}px;box-sizing:border-box;width:${WIDTH}px;background:#fff;color:#111;font:600 30px/1.25 "Segoe UI",Arial,sans-serif}` +
     `h1{margin:0 0 ${GAP}px;font-size:36px;overflow-wrap:anywhere}main{display:grid;grid-template-columns:repeat(${columns},${width}px);gap:${GAP}px}` +
-    `figure{margin:0}img{display:block;width:${width}px;height:${(width * 16) / 9}px;outline:1px solid #999}div{position:relative;isolation:isolate}div img+img{position:absolute;inset:0;mix-blend-mode:difference}figcaption{padding:6px 0 4px;overflow-wrap:anywhere}` +
+    `figure{margin:0}img{display:block;width:${width}px;height:${(width * frame.height) / frame.width}px;outline:1px solid #999}div{position:relative;isolation:isolate}div img+img{position:absolute;inset:0;mix-blend-mode:difference}figcaption{padding:6px 0 4px;overflow-wrap:anywhere}` +
     `</style><h1>${escape(title)}</h1><main>${items}</main>`
   );
 }
 
-/** Two columns for a few frames; three keep a label readable on a phone. */
-export const defaultColumns = (cells: number) => (cells <= 1 ? 1 : cells <= 4 ? 2 : 3);
+/** Two columns for a few frames; three keep a label readable on a phone. A lying frame is too low in three. */
+export const defaultColumns = (cells: number, frame = VERTICAL) => (cells <= 1 ? 1 : cells <= 4 || frame.width > frame.height ? 2 : 3);
 
 /** Writes the sheet as PNG, or as JPEG when `out` says so. */
-export async function writeSheet(executablePath: string, cells: readonly SheetCell[], out: string, options: { title: string; columns?: number }): Promise<void> {
-  await screenshotPage(executablePath, sheetHtml(cells, options.columns ?? defaultColumns(cells.length), options.title), out);
+export async function writeSheet(executablePath: string, cells: readonly SheetCell[], out: string, options: { title: string; columns?: number; frame?: Frame }): Promise<void> {
+  await screenshotPage(executablePath, sheetHtml(cells, options.columns ?? defaultColumns(cells.length, options.frame), options.title, options.frame), out);
 }
 
 /** The whole height of a page as wide as a phone screen, as PNG or JPEG. */

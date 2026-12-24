@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { FrameMeasurement, Rect } from '../../src/lint/types.ts';
 import { ExampleError } from './example-error.ts';
-import { packageRoot, type PreparedExample } from './example-input.ts';
+import { frameCapture, packageRoot, type PreparedExample } from './example-input.ts';
 import type { MeasuredBox } from './moments.ts';
 
 /**
@@ -26,7 +26,7 @@ const FIGURES = `[...document.querySelectorAll('canvas[data-cf-object]')].map((c
 
 const load = (file: string) => import(pathToFileURL(join(packageRoot, 'render', 'lib', file)).href);
 
-export async function measureAreas({ base, workDir }: PreparedExample, frames: readonly number[]): Promise<{ frame: number; boxes: MeasuredBox[] }[]> {
+export async function measureAreas({ base, composition, workDir }: PreparedExample, frames: readonly number[]): Promise<{ frame: number; boxes: MeasuredBox[] }[]> {
   const [{ openRuntimePage, startBrowsers }, { evaluate, seekFrame }, { Cleanup }, { Protocol }, { withLottieData }, { withVideoFrames }] = await Promise.all(
     ['render.mjs', 'browser.mjs', 'lifecycle.mjs', 'protocol.mjs', 'lottie.mjs', 'video-frames.mjs'].map(load),
   );
@@ -36,7 +36,7 @@ export async function measureAreas({ base, workDir }: PreparedExample, frames: r
     let input: any = {
       ...base,
       profile: 'lint',
-      capture: { method: 'captureScreenshot', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+      capture: frameCapture(composition, 'captureScreenshot'),
       plan: { workers: 1, chunkFrames: null, chunks: [] },
       frames,
     };

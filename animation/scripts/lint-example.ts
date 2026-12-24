@@ -15,7 +15,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ExampleError, runTool } from './lib/example-error.ts';
-import { packageRoot, prepareExample } from './lib/example-input.ts';
+import { frameCapture, packageRoot, prepareExample } from './lib/example-input.ts';
 import { acquireHeavyLock } from './lib/heavy-lock.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
 import { resolveTrack, trackFrames, wordFrameFrom } from '../src/time/track.ts';
@@ -69,7 +69,7 @@ async function main(): Promise<number> {
   const input = {
     ...base,
     profile: 'lint',
-    capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+    capture: frameCapture(composition),
     plan: { workers: 1, chunkFrames: null, chunks: [] },
     frames: sampleFrames(composition),
     encoder: null,

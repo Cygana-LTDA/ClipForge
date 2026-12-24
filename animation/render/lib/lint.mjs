@@ -3,12 +3,12 @@
 //
 // Two passes, one Chromium at a time (the API runs a lint like a frame
 // request, never in parallel with another browser of its own):
-//   1. layout, device scale 1 (1080 × 1920): for each sampled frame
+//   1. layout, device scale 1 (the size of the composition): for each sampled frame
 //      (input.frames, chosen by the API: scene start/middle/end, layer edges
 //      and every 10th frame), seek, measure texts and strokes through
 //      window.__clipforgeLint, hide the glyphs and capture a PNG of what is
 //      behind them for the contrast rule.
-//   2. motion, device scale 0.25 (270 × 480): every frame in order, PNG,
+//   2. motion, device scale 0.25 (270 × 480, or 480 × 270 in the horizontal): every frame in order, PNG,
 //      reduced to 10 × 10 luminance blocks for the flash, static-segment and
 //      first-frame rules. Flashes and stills need consecutive frames; a
 //      quarter-size capture keeps that affordable (a 25 s piece is 750
@@ -23,14 +23,13 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertPageHealthy, captureFrame, evaluate, seekFrame } from './browser.mjs';
 import { RenderError } from './errors.mjs';
+import { captureSize, formatOf } from './format.mjs';
 import { decodePng } from './png.mjs';
 import { ProgressCounter } from './protocol.mjs';
 import { captureSettings, environmentOf, openRuntimePage, startBrowsers, startWatchdog, writeFrameHashes } from './render.mjs';
 
-// Fixed by the contract: the API's cache of lint results depends on them.
+// Fixed by the contract: the API's cache of lint results depends on it.
 export const MOTION_DEVICE_SCALE = 0.25;
-export const MOTION_WIDTH = 270;
-export const MOTION_HEIGHT = 480;
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -51,7 +50,7 @@ async function loadAnalyzers() {
       import('../../src/lint/horizontal-place.ts'),
       import('../../src/lint/passage.ts'),
     ]);
-    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
+    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
       CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
@@ -106,7 +105,7 @@ function decode(bytes, at) {
 
 // The input of the motion pass: same composition and browser, smaller device scale.
 export function motionInput(input) {
-  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, outputWidth: MOTION_WIDTH, outputHeight: MOTION_HEIGHT } };
+  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, ...captureSize(formatOf(input.composition), MOTION_DEVICE_SCALE) } };
 }
 
 async function closeBrowsers(started, cleanup) {
@@ -119,9 +118,10 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
+  const ruler = analyzers.lintRuler(composition);
   const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination,
-    analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA));
-  const captions = new analyzers.CaptionObjectsLint();
+    analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA), ruler);
+  const captions = new analyzers.CaptionObjectsLint(ruler.frame);
   const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
   const hashes = [];
@@ -205,13 +205,14 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
     ...captions.issues(), ...analyzers.captionToneIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
+  const motionSize = captureSize(formatOf(composition), MOTION_DEVICE_SCALE);
   const document = {
     revisionId: input.revisionId,
     documentSha256: composition.documentSha256,
     profile: 'lint',
     environment,
     layoutFrames,
-    motion: { frames: motion.frames, width: MOTION_WIDTH, height: MOTION_HEIGHT, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
+    motion: { frames: motion.frames, width: motionSize.outputWidth, height: motionSize.outputHeight, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
     summary,
     issues,
   };

@@ -1,0 +1,13 @@
+{
+  "document": "format-square.json",
+  "context": "../../context/formats.context.json",
+  "note": "Uma medida de cada formato: no empate vale a vertical, e só a altura está errada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/height"
+    }
+  ]
+}

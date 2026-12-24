@@ -4,7 +4,7 @@
 //                             [--repeat <n>] [--replace]
 //
 // For looking at a new element or gesture, not for deliveries: profile `draft` (720 x 1280, JPEG capture), no audio,
-// no delivery gate. `--full` draws at 1080 x 1920, still without audio and gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
+// no delivery gate. `--full` draws at the size of the document, still without audio and gate. `--brand` renders the same document in another kit; the acceptance test of the brand gestures
 // (docs/identidade-animacao-lotus.md) is examples/gesture-demo.json once per brand. `--hashes` keeps the hash of
 // every captured frame: two renders of a document with the same hashes prove that its frames repeat
 // (`npm run compare:hashes` compares only the frames of two of those files). `--repeat` does it in one go: it renders
@@ -71,6 +71,8 @@ runTool(async () => {
   };
   try {
     const { expectedPlan, perspectiveCuts } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'plan.mjs')).href);
+    const { captureSize } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'format.mjs')).href);
+    const deviceScaleFactor = values.full ? 1 : 0.6666667;
     const description = `exemplo ${basename(target, '.json')}${brand ? ` (${brand})` : ''}`;
     const videoOf = (turn: number) => join(scratch, `animation-${turn}.mp4`);
     const hashesOf = (turn: number) => join(scratch, `render-${turn}`, 'frame-hashes.json');
@@ -82,7 +84,7 @@ runTool(async () => {
         workDir,
         profile: values.full ? 'delivery' : 'draft',
         jobId: 'f6000000-0000-4000-8000-0000000000e2',
-        capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, ...(values.full ? { deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 } : { deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 }) },
+        capture: { method: 'beginFrame', fallback: 'captureScreenshot', format: 'jpeg', quality: 92, deviceScaleFactor, ...captureSize(composition, deviceScaleFactor) },
         plan: expectedPlan(composition.durationFrames, { cuts: perspectiveCuts(perspectiveScenes, composition.durationFrames) }),
         encoder: { preference: ['h264_amf', 'libx264'] },
         audio: null,

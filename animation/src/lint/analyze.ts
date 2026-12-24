@@ -22,15 +22,10 @@
 import {
   AD_FREE_AREA,
   AD_MARGINS,
-  CAPTION_CONSERVATIVE_MARGINS,
-  CAPTION_LIMIT_Y,
-  CONSERVATIVE_LIMIT_Y,
-  CONSERVATIVE_MARGINS,
   CONTRAST_WARNING_BAND,
-  FRAME_RECT,
+  LINT_RULERS,
   MIN_STROKE_PX,
   MIN_TEXT_PX,
-  MINIMUM_MARGINS,
   SMALL_TEXT_WARNING_PX,
   clipOverrun,
   contrastMinimum,
@@ -45,6 +40,7 @@ import {
   round2,
   union,
   worstOverrun,
+  type LintRuler,
   type Margins,
 } from './math.ts';
 import { isPassage, type LayerMotion, type MotionOf } from './passage.ts';
@@ -164,15 +160,15 @@ function keep(current: Worst | null, value: number, frame: number, detail: strin
 }
 
 /** Background pixels behind the line boxes, every CONTRAST_STEP pixels, as per-pixel contrast with the text color. */
-export function textContrast(text: MeasuredText, alpha: number, background: PixelImage): number | null {
+export function textContrast(text: MeasuredText, alpha: number, background: PixelImage, frame: Rect = LINT_RULERS.vertical.frame): number | null {
   const values: number[] = [];
   const color: [number, number, number] = [text.color[0], text.color[1], text.color[2]];
-  const scaleX = background.width / FRAME_RECT.right;
-  const scaleY = background.height / FRAME_RECT.bottom;
+  const scaleX = background.width / frame.right;
+  const scaleY = background.height / frame.bottom;
   // A tilted text is read against what is behind its own slanted lines, not behind the upright box around them.
   const areas = text.quads?.map((quad) => ({ box: quadBounds(quad), quad })) ?? text.lines.map((line) => ({ box: line, quad: null }));
   for (const { box: line, quad } of areas) {
-    let box = intersect(line, FRAME_RECT);
+    let box = intersect(line, frame);
     if (text.clip) box = intersect(box, text.clip);
     if (isEmptyRect(box)) continue;
     const x0 = Math.floor(box.left * scaleX);
@@ -200,20 +196,23 @@ export class LayoutLint {
   private readonly sidePlace: SidePlace;
   private readonly destination: Destination;
   private readonly motionOf: MotionOf;
+  private readonly ruler: LintRuler;
 
   /**
    * `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names.
    * `destination`: the one of the document, which picks the ruler of the warning.
    * `motionOf`: how a motion.move carries the layer of a text (passage.ts); without it, no passage is known.
+   * `ruler`: the one of the format (math.ts).
    */
-  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic', motionOf: MotionOf = () => null) {
+  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic', motionOf: MotionOf = () => null, ruler: LintRuler = LINT_RULERS.vertical) {
     this.sidePlace = sidePlace;
     this.destination = destination;
     this.motionOf = motionOf;
+    this.ruler = ruler;
   }
 
   private margins(role: TextRole): Margins {
-    return this.destination === 'ad' ? AD_MARGINS : role === 'caption' ? CAPTION_CONSERVATIVE_MARGINS : CONSERVATIVE_MARGINS;
+    return this.destination === 'ad' ? AD_MARGINS : role === 'caption' ? this.ruler.caption : this.ruler.conservative;
   }
 
   /**
@@ -240,7 +239,7 @@ export class LayoutLint {
     const bounds = union(text.lines);
     if (!bounds || alpha < VISIBLE_ALPHA) return;
     const visible = text.clip ? intersect(bounds, text.clip) : bounds;
-    if (isEmptyRect(intersect(visible, FRAME_RECT))) return;
+    if (isEmptyRect(intersect(visible, this.ruler.frame))) return;
     if (frame === 0) this.firstFrameText = true;
 
     const path = textPath(text);
@@ -268,11 +267,11 @@ export class LayoutLint {
 
     // Safe areas: the visible part of the text (an ancestor clip hides the rest; that is an overflow).
     // Judged in issues(), after the entrance rule has seen the later samples.
-    let overrun = marginOverrun(visible, MINIMUM_MARGINS);
+    let overrun = marginOverrun(visible, this.ruler.minimum, this.ruler.frame);
     const minimum = worstOverrun(overrun);
     let conservative = 0;
     if (minimum <= SAFE_AREA_TOLERANCE && (text.role === 'critical' || text.role === 'caption')) {
-      overrun = marginOverrun(visible, this.margins(text.role));
+      overrun = marginOverrun(visible, this.margins(text.role), this.ruler.frame);
       conservative = worstOverrun(overrun);
     }
     record.placements.push({
@@ -280,7 +279,7 @@ export class LayoutLint {
       fontSize: text.fontSize,
       minimum: minimum > SAFE_AREA_TOLERANCE ? minimum : 0,
       conservative: conservative > SAFE_AREA_TOLERANCE ? conservative : 0,
-      detail: describeMargins(marginsOf(visible)),
+      detail: describeMargins(marginsOf(visible, this.ruler.frame)),
       sideways: Math.max(overrun.left, overrun.right) > Math.max(overrun.top, overrun.bottom),
       bounds,
     });
@@ -288,7 +287,7 @@ export class LayoutLint {
     // Overflow: lines cut by an ancestor (inside the frame; the frame edge is the safe area's job) and wrapped lines over maxLines.
     if (text.clip) {
       let worst = 0;
-      for (const line of text.lines) worst = Math.max(worst, clipOverrun(intersect(line, FRAME_RECT), text.clip));
+      for (const line of text.lines) worst = Math.max(worst, clipOverrun(intersect(line, this.ruler.frame), text.clip));
       if (worst > CLIP_TOLERANCE) record.clipped = keep(record.clipped, worst, frame, `${round2(worst)} px cortados`);
     }
     if (text.maxLines !== null && text.lines.length > text.maxLines) {
@@ -296,12 +295,12 @@ export class LayoutLint {
     }
     if (text.strokeWidth > 0) record.stroke = keep(record.stroke, text.strokeWidth, frame, `${round2(text.strokeWidth)} px`);
 
-    const contrast = text.role === 'decorative' || !background ? null : textContrast(text, alpha, background);
+    const contrast = text.role === 'decorative' || !background ? null : textContrast(text, alpha, background, this.ruler.frame);
     record.samples.push({ frame, alpha, fontSize: text.fontSize, fontWeight: text.fontWeight, contrast });
   }
 
   private addStroke(frame: number, stroke: MeasuredStroke): void {
-    if (stroke.opacity < VISIBLE_ALPHA || stroke.width <= 0 || isEmptyRect(intersect(stroke.bounds, FRAME_RECT))) return;
+    if (stroke.opacity < VISIBLE_ALPHA || stroke.width <= 0 || isEmptyRect(intersect(stroke.bounds, this.ruler.frame))) return;
     const path = propsPath(stroke.scene, stroke.layer);
     const key = `${path}#${stroke.kind}:${stroke.tag}:${stroke.ordinal}`;
     let record = this.strokes.get(key);
@@ -314,7 +313,11 @@ export class LayoutLint {
   }
 
   issues(): LintIssue[] {
-    for (const record of this.texts.values()) settleSafeAreas(record, this.margins(record.role));
+    const { frame, minimum } = this.ruler;
+    const vertical = this.ruler.format === 'vertical';
+    const size = `${frame.right} × ${frame.bottom}`;
+    const [floor, side] = [frame.bottom - minimum.bottom, frame.right - minimum.right];
+    for (const record of this.texts.values()) settleSafeAreas(record, this.margins(record.role), this.ruler);
     const issues: LintIssue[] = [];
     const seen = new Set<string>();
     const push = (issue: LintIssue) => {
@@ -338,9 +341,11 @@ export class LayoutLint {
         path,
         frame: worst.frame,
         message: `Texto ${record.label} fora da área segura mínima: passa ${round2(worst.value)} px da margem.`,
-        expected: describeMargins(MINIMUM_MARGINS) + ' ou mais',
+        expected: describeMargins(minimum) + ' ou mais',
         actual: worst.detail,
-        hint: `Altere ${path} para trazer o texto para dentro da área mínima; abaixo de y ${FRAME_RECT.bottom - MINIMUM_MARGINS.bottom} ou à direita de x ${FRAME_RECT.right - MINIMUM_MARGINS.right} ele fica sob a interface das redes.`,
+        hint: `Altere ${path} para trazer o texto para dentro da área mínima; ${vertical
+          ? `abaixo de y ${floor} ou à direita de x ${side} ele fica sob a interface das redes.`
+          : `na tela deitada ela vai de x ${minimum.left} a ${side} e de y ${minimum.top} a ${floor}.`}`,
       });
     }
     for (const record of byWorst((r) => r.conservative)) {
@@ -356,7 +361,9 @@ export class LayoutLint {
         actual: worst.detail,
         hint: ad
           ? `Aviso: o documento tem destination "ad". Fora de x ${AD_FREE_AREA.left} a ${AD_FREE_AREA.right} e y ${AD_FREE_AREA.top} a ${AD_FREE_AREA.bottom}, a interface de anúncio de Reels, Meta Ads, TikTok ou Shorts pode cobrir o texto.`
-          : `Aviso: a área conservadora é a zona orgânica de Reels, TikTok e Shorts (texto crítico até y ${CONSERVATIVE_LIMIT_Y}; legendas até y ${CAPTION_LIMIT_Y}). Texto de apoio pode ser marcado com o papel secondary no elemento.`,
+          : !vertical
+          ? `Aviso: na tela deitada a legenda fica de x ${this.ruler.caption.left} a ${frame.right - this.ruler.caption.right} e até y ${frame.bottom - this.ruler.caption.bottom}, acima da barra do player.`
+          : `Aviso: a área conservadora é a zona orgânica de Reels, TikTok e Shorts (texto crítico até y ${frame.bottom - this.ruler.conservative.bottom}; legendas até y ${frame.bottom - this.ruler.caption.bottom}). Texto de apoio pode ser marcado com o papel secondary no elemento.`,
       });
     }
     for (const record of byWorst((r) => r.clipped)) {
@@ -394,7 +401,7 @@ export class LayoutLint {
           code: LintCodes.textTooSmall,
           path: record.path,
           frame: largest.frame,
-          message: `Texto ${record.label} desenhado com ${round2(largest.fontSize)} px; o mínimo em 1080 × 1920 é ${MIN_TEXT_PX} px.`,
+          message: `Texto ${record.label} desenhado com ${round2(largest.fontSize)} px; o mínimo em ${size} é ${MIN_TEXT_PX} px.`,
           expected: `≥ ${MIN_TEXT_PX} px`,
           actual: `${round2(largest.fontSize)} px`,
           hint: 'Aumente o tamanho na prop do elemento ou encurte o texto, que o template reduz quando é longo.',
@@ -432,7 +439,7 @@ export class LayoutLint {
         code: LintCodes.strokeTooThin,
         path: record.path,
         frame: worst.frame,
-        message: `${record.label} com ${worst.detail}; traços abaixo de ${MIN_STROKE_PX} px em 1080 × 1920 somem na compressão.`,
+        message: `${record.label} com ${worst.detail}; traços abaixo de ${MIN_STROKE_PX} px em ${size} somem na compressão.`,
         expected: `≥ ${MIN_STROKE_PX} px`,
         actual: worst.detail,
         hint: 'Engrosse o traço no elemento (a largura é medida depois das transformações).',
@@ -493,15 +500,15 @@ export function isEntranceOvershoot(placements: readonly { frame: number; fontSi
 }
 
 /** Worst minimum and conservative overrun of a text over the samples where neither an entrance nor a passage explains it. */
-function settleSafeAreas(record: TextRecord, conservative: Margins): void {
+function settleSafeAreas(record: TextRecord, conservative: Margins, { minimum, frame }: LintRuler): void {
   const placements = [...record.placements].sort((a, b) => a.frame - b.frame);
   record.minimum = null;
   record.conservative = null;
   placements.forEach((placement, index) => {
     if (placement.minimum === 0 && placement.conservative === 0) return;
     if (isEntranceOvershoot(placements, index)) return;
-    const margins = placement.minimum > 0 ? MINIMUM_MARGINS : conservative;
-    if (record.motion && isPassage(record.motion, placements, placement.frame, margins, SAFE_AREA_TOLERANCE)) return;
+    const margins = placement.minimum > 0 ? minimum : conservative;
+    if (record.motion && isPassage(record.motion, placements, placement.frame, margins, SAFE_AREA_TOLERANCE, frame)) return;
     if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail, placement.sideways);
     else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail, placement.sideways);
   });

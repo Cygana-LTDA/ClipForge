@@ -1,7 +1,7 @@
 // The picture of one layer or scene, asked to the page of the real runtime (scripts/preview.ts).
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { packageRoot, type PreparedExample } from './example-input.ts';
+import { frameCapture, packageRoot, type PreparedExample } from './example-input.ts';
 
 export interface Shot {
   key: string;
@@ -18,7 +18,6 @@ export interface Box {
   bottom: number;
 }
 
-const FRAME = { width: 1080, height: 1920 };
 /** The comparison is made at this part of the size: enough to find an element, and sixteen times fewer pixels. */
 const PROBE = 0.25;
 /** Side of the longest edge of the picture. */
@@ -43,14 +42,14 @@ export function difference(a: Picture, b: Picture, scale = PROBE): { box: Box | 
 }
 
 /** The part of the frame to show: the element with some room around it, or everything when it takes most of the frame. */
-export function cut({ left, top, right, bottom }: Box): { x: number; y: number; width: number; height: number } {
-  if ((right - left) * (bottom - top) > 0.6 * FRAME.width * FRAME.height) return { x: 0, y: 0, ...FRAME };
+export function cut({ left, top, right, bottom }: Box, frame = { width: 1080, height: 1920 }): { x: number; y: number; width: number; height: number } {
+  if ((right - left) * (bottom - top) > 0.6 * frame.width * frame.height) return { x: 0, y: 0, ...frame };
   const room = 0.08 * Math.max(right - left, bottom - top) + 24;
   // A long line would be a strip on the screen: it keeps at least a third of its longer side.
-  const width = Math.min(FRAME.width, Math.max(right - left + 2 * room, (bottom - top) / 3, SMALLEST));
-  const height = Math.min(FRAME.height, Math.max(bottom - top + 2 * room, width / 3, SMALLEST));
+  const width = Math.min(frame.width, Math.max(right - left + 2 * room, (bottom - top) / 3, SMALLEST));
+  const height = Math.min(frame.height, Math.max(bottom - top + 2 * room, width / 3, SMALLEST));
   const within = (centre: number, size: number, limit: number) => Math.round(Math.min(Math.max(0, centre - size / 2), limit - size));
-  return { x: within((left + right) / 2, width, FRAME.width), y: within((top + bottom) / 2, height, FRAME.height), width: Math.round(width), height: Math.round(height) };
+  return { x: within((left + right) / 2, width, frame.width), y: within((top + bottom) / 2, height, frame.height), width: Math.round(width), height: Math.round(height) };
 }
 
 /** Leaves on screen only the layer and the grounds, or takes the layer (or the whole scene) away. */
@@ -75,13 +74,14 @@ export async function* drawPictures({ base, workDir, composition }: PreparedExam
   const [{ openRuntimePage, startBrowsers }, { evaluate, seekFrame }, { Cleanup }, { Protocol }, { withLottieData }, { withVideoFrames }, { decodePng }] = await Promise.all(
     ['render.mjs', 'browser.mjs', 'lifecycle.mjs', 'protocol.mjs', 'lottie.mjs', 'video-frames.mjs', 'png.mjs'].map(load),
   );
+  const screen = { width: composition.width, height: composition.height };
   const cleanup = new Cleanup();
   const privateDir = join(workDir, 'previa');
   try {
     let input: any = {
       ...base,
       profile: 'lint',
-      capture: { method: 'captureScreenshot', fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+      capture: frameCapture(composition, 'captureScreenshot'),
       plan: { workers: 1, chunkFrames: null, chunks: [] },
       frames: [...new Set(shots.flatMap(({ frames }) => frames))].sort((a, b) => a - b),
     };
@@ -92,7 +92,7 @@ export async function* drawPictures({ base, workDir, composition }: PreparedExam
       const { page, session } = await openRuntimePage(input, started.browsers[0], started.method, {});
       const photo = async (clip: Record<string, number>, options: Record<string, unknown>) =>
         Buffer.from((await session.send('Page.captureScreenshot', { ...options, clip, fromSurface: true, captureBeyondViewport: false })).data, 'base64');
-      const probe = async () => decodePng(await photo({ x: 0, y: 0, ...FRAME, scale: PROBE }, { format: 'png' })) as Picture;
+      const probe = async () => decodePng(await photo({ x: 0, y: 0, ...screen, scale: PROBE }, { format: 'png' })) as Picture;
       const own = composition.scenes.find(({ id }) => id === scene)!;
       const grounds = 'layers' in own && own.layers ? own.layers.filter(({ element }) => GROUNDS.includes(element.id)).map(({ id }) => id) : [];
       const seen: { frame: number; box: Box; points: number }[] = [];
@@ -112,7 +112,7 @@ export async function* drawPictures({ base, workDir, composition }: PreparedExam
       else {
         await seekFrame(session, best.frame, { beginFrame: false, where: { frame: best.frame } });
         await evaluate(session, show(scene, layer, grounds, true));
-        const part = cut(best.box);
+        const part = cut(best.box, screen);
         yield { key, picture: await photo({ ...part, scale: Math.min(1, LONGEST / Math.max(part.width, part.height)) }, { format: 'jpeg', quality: 86 }) };
       }
       await page.close().catch(() => {});

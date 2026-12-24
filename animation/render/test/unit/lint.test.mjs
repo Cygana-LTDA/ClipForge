@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { motionInput, MOTION_DEVICE_SCALE, MOTION_HEIGHT, MOTION_WIDTH } from '../../lib/lint.mjs';
+import { motionInput, MOTION_DEVICE_SCALE } from '../../lib/lint.mjs';
 import { decodePng, opaqueToRgba } from '../../lib/png.mjs';
 import { validateRenderInput } from '../../lib/validate.mjs';
 
@@ -69,9 +69,11 @@ test('passada de movimento: mesma entrada em escala 0,25 (270x480)', () => {
   const input = load('lint');
   const small = motionInput(input);
   assert.equal(MOTION_DEVICE_SCALE, 0.25);
-  assert.deepEqual([small.capture.deviceScaleFactor, small.capture.outputWidth, small.capture.outputHeight], [0.25, MOTION_WIDTH, MOTION_HEIGHT]);
+  assert.deepEqual([small.capture.deviceScaleFactor, small.capture.outputWidth, small.capture.outputHeight], [0.25, 270, 480]);
   assert.equal(small.composition, input.composition);
   assert.equal(input.capture.deviceScaleFactor, 1, 'a entrada original não muda');
+  const { capture } = motionInput({ ...input, composition: { ...input.composition, version: 2, width: 1920, height: 1080 } });
+  assert.deepEqual([capture.outputWidth, capture.outputHeight], [480, 270]);
 });
 
 test('os analisadores em TypeScript carregam no Node do renderer', async () => {

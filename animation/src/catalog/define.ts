@@ -13,3 +13,5 @@ export function defineEntry<P extends Record<string, PropSchema>>(entry: Catalog
 
 /** The only size of document v1. */
 export const VERTICAL_1080 = { width: 1080, height: 1920 } as const;
+/** The horizontal of document v2. Declared only by an entry that has its own arrangement for it. */
+export const HORIZONTAL_1080 = { width: 1920, height: 1080 } as const;

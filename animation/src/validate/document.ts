@@ -19,11 +19,10 @@ import {
   DESTINATIONS,
   DOCUMENT_CONTRACT,
   DOCUMENT_FPS,
-  DOCUMENT_HEIGHT,
   DOCUMENT_VERSION,
   DOCUMENT_VERSIONS,
   DIRECTED_TRANSITIONS,
-  DOCUMENT_WIDTH,
+  MAX_SCENES,
   MUSIC_DEFAULTS,
   MUSIC_MAX_START_SECONDS,
   MUSIC_TRACK_ID_MAX_LENGTH,
@@ -37,6 +36,7 @@ import {
   TRANSITION_DIRECTIONS,
   TRANSITION_FRAMES,
   TRANSITION_KINDS,
+  documentFormats,
   microsecondsToFrameCeil,
   microsecondsToFrameFloor,
   secondsToMicroseconds,
@@ -55,6 +55,7 @@ import {
   type SceneTiming,
   type Transition,
 } from '../composition/types.ts';
+import { frameFormat, type FrameFormat } from '../frame-formats.ts';
 import { trackWarnings, wordFrameFrom, type Track } from '../time/track.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
@@ -78,10 +79,7 @@ import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-template
 
 /** Maximum document size in UTF-8 bytes. */
 export const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
-export const MAX_TOTAL_FRAMES = 5400; // 180 s, YouTube Shorts limit
-export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit
-export const MAX_SCENE_FRAMES = 5400;
-export const MAX_SCENES = 120;
+export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit; Reels is vertical
 export const MAX_LAYERS = 32;
 export const MAX_SERIES = 32;
 export const MIN_POINTS = 2;
@@ -242,6 +240,8 @@ class DocumentValidator {
   private brandSurfaces: readonly string[] | null = null;
   /** Version as written; decides the audio members and the composition shape. */
   private version: DocumentVersion = DOCUMENT_VERSION;
+  /** Format as written, or the nearest one when the size is refused, so the other errors still make sense. */
+  private format: FrameFormat = frameFormat();
   private narration: NarrationState = { status: 'absent' };
   private music: ResolvedMusic | null = null;
   private musicTrack: MusicTrackSnapshot | null = null;
@@ -281,12 +281,18 @@ class DocumentValidator {
     const width = this.read.integer(root, 'width', '', { required: true });
     const height = this.read.integer(root, 'height', '', { required: true });
     const fps = this.read.integer(root, 'fps', '', { required: true });
-    this.checkFormat('width', width, DOCUMENT_WIDTH);
-    this.checkFormat('height', height, DOCUMENT_HEIGHT);
-    this.checkFormat('fps', fps, DOCUMENT_FPS);
+    this.checkSize(width, height);
+    if (fps !== undefined && fps !== DOCUMENT_FPS) this.formatError('fps', fps, DOCUMENT_FPS);
 
     const brand = this.checkBrand(root);
     const destination = this.version === 1 ? undefined : this.read.enumeration(root, 'destination', '', DESTINATIONS);
+    if (destination === 'ad' && this.format.name !== 'vertical') {
+      this.issues.error('constraint.size_unsupported', '/destination', `destination "ad" só existe na vertical: a área livre de anúncio foi medida em telas de celular em pé.`, {
+        expected: frameSize(frameFormat()),
+        actual: frameSize(this.format),
+        hint: 'Tire destination do documento horizontal, ou faça o anúncio em 1080 × 1920.',
+      });
+    }
     this.checkAudio(root);
     const data = this.checkData(root);
     const scenes = this.checkScenes(root);
@@ -330,13 +336,24 @@ class DocumentValidator {
     return null;
   }
 
-  private checkFormat(field: string, value: number | undefined, expected: number): void {
-    if (value !== undefined && value !== expected) {
-      this.issues.error('document.format_unsupported', `/${field}`, `${field} precisa ser ${expected} (formato 1080 × 1920 a 30 fps).`, {
-        expected,
-        actual: value,
-      });
-    }
+  /**
+   * The document is in the format with more of its two measures, the vertical when they tie, and only the measure that
+   * differs is an error: 1920 × 1200 is a horizontal with a wrong height. A measure that is missing or is no integer has
+   * its own error and does not count.
+   */
+  private checkSize(width: number | undefined, height: number | undefined): void {
+    const matches = (format: FrameFormat) => Number(width === format.width) + Number(height === format.height);
+    this.format = documentFormats(this.version).reduce((best, format) => (matches(format) > matches(best) ? format : best), frameFormat());
+    if (width !== undefined && width !== this.format.width) this.formatError('width', width, this.format.width);
+    if (height !== undefined && height !== this.format.height) this.formatError('height', height, this.format.height);
+  }
+
+  private formatError(field: string, value: number, expected: number): void {
+    const sizes = documentFormats(this.version).map(frameSize).join(' ou ');
+    this.issues.error('document.format_unsupported', `/${field}`, `${field} precisa ser ${expected}: o documento v${this.version} é ${sizes}, a 30 fps.`, {
+      expected,
+      actual: value,
+    });
   }
 
   private checkBrand(root: JsonObjectNode): string | undefined {
@@ -638,7 +655,7 @@ class DocumentValidator {
   private checkScenes(root: JsonObjectNode): SceneOutcome[] | null {
     const list = this.read.array(this.read.required(root, 'scenes', ''), '/scenes');
     if (!list) return null;
-    this.read.arrayLength(list, '/scenes', 1, MAX_SCENES);
+    this.read.arrayLength(list, '/scenes', 1, MAX_SCENES[this.format.name]);
     if (list.items.length === 0) return null;
 
     const sceneIds = new Set<string>();
@@ -784,7 +801,7 @@ class DocumentValidator {
       return { duration: null };
     }
     if (hasDuration) {
-      const frames = this.read.integer(timing, 'durationFrames', timingPath, { min: 1, max: MAX_SCENE_FRAMES });
+      const frames = this.read.integer(timing, 'durationFrames', timingPath, { min: 1, max: this.format.maxFrames });
       if (frames === undefined || this.issues.errorCount !== errors) return { duration: null };
       return { duration: frames, written: { durationFrames: frames } };
     }
@@ -884,9 +901,14 @@ class DocumentValidator {
       return null;
     }
     // An unsupported size does not suppress anything else.
-    if (!entry.constraints.sizes.some((s) => s.width === DOCUMENT_WIDTH && s.height === DOCUMENT_HEIGHT)) {
-      this.issues.error('constraint.size_unsupported', refPath, `"${id}" v${version} não aceita 1080 × 1920.`, {
+    const fits = (e: CatalogEntry) => e.constraints.sizes.some((s) => s.width === this.format.width && s.height === this.format.height);
+    if (!fits(entry)) {
+      const other = candidates.filter(fits).map((e) => `v${e.version}`).pop();
+      const noun = field === 'template' ? 'outro template' : 'outro elemento';
+      this.issues.error('constraint.size_unsupported', refPath, `"${id}" v${version} ainda não tem arranjo para ${frameSize(this.format)}.`, {
         expected: entry.constraints.sizes,
+        actual: { width: this.format.width, height: this.format.height },
+        hint: `Use ${other ? `"${id}" ${other}` : `${noun} que declare ${frameSize(this.format)} em constraints.sizes no manifesto`}, ou faça a peça em ${entry.constraints.sizes.map(frameSize).join(' ou ')}.`,
       });
     }
     return entry;
@@ -1118,9 +1140,10 @@ class DocumentValidator {
   }
 
   private checkTotals(total: number, scenes: SceneOutcome[]): void {
-    if (total > MAX_TOTAL_FRAMES) {
-      this.issues.error('document.duration_exceeded', '/scenes', `O total de ${total} quadros passa de ${MAX_TOTAL_FRAMES} (180 s).`, {
-        expected: { max: MAX_TOTAL_FRAMES },
+    const { maxFrames, fps } = this.format;
+    if (total > maxFrames) {
+      this.issues.error('document.duration_exceeded', '/scenes', `O total de ${total} quadros passa de ${maxFrames} (${maxFrames / fps} s), o limite de ${frameSize(this.format)}.`, {
+        expected: { max: maxFrames },
         actual: total,
       });
     }
@@ -1180,7 +1203,7 @@ class DocumentValidator {
         this.issues.warning('data.unused', `/data/${i}`, `A série "${id.value}" não é referenciada por nenhum dataRef.`);
       }
     });
-    if (total > REELS_WARNING_FRAMES) {
+    if (this.format.name === 'vertical' && total > REELS_WARNING_FRAMES) {
       this.issues.warning('document.duration_over_reels', '/scenes', `${total} quadros passam de 90 s, o limite do Reels do Facebook.`, {
         expected: { max: REELS_WARNING_FRAMES },
         actual: total,
@@ -1280,8 +1303,8 @@ class DocumentValidator {
       revisionId: this.context.revisionId ?? null,
       documentSha256: this.context.documentSha256 ?? this.documentHash(),
       manifestSha256: this.context.manifestSha256 ?? null,
-      width: DOCUMENT_WIDTH,
-      height: DOCUMENT_HEIGHT,
+      width: this.format.width,
+      height: this.format.height,
       fps: DOCUMENT_FPS,
       durationFrames: total,
       brand,
@@ -1295,6 +1318,10 @@ class DocumentValidator {
       scenes,
     };
   }
+}
+
+function frameSize({ width, height }: { width: number; height: number }): string {
+  return `${width} × ${height}`;
 }
 
 function groupEntries(entries: CatalogEntry[]): Map<string, CatalogEntry[]> {

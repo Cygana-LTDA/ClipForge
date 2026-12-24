@@ -5,6 +5,8 @@
 // docs/index.html#animacao-render-input (profiles) + #animacao-renderer (F0: h264_amf for draft AND delivery,
 // libx264 as the fallback and the path without an AMD GPU).
 
+import { VERTICAL } from './format.mjs';
+
 export const FPS = 30;
 
 // Chromium frames are full-range RGB that the MJPEG/PNG decoder hands over as
@@ -116,8 +118,8 @@ export function packOverlayArgs({ framesDir, output }) {
 }
 
 // The checks the API applies to the overlay MOV: one PNG stream with alpha
-// (rgba), 1080x1920, constant 30 fps, the exact frame count and no audio.
-export function overlayProbeMismatches(probe, { frames }) {
+// (rgba), the size of the frame, constant 30 fps, the exact frame count and no audio.
+export function overlayProbeMismatches(probe, { width = VERTICAL.width, height = VERTICAL.height, frames }) {
   const problems = [];
   const expect = (label, actual, expected) => {
     if (actual !== expected) problems.push(label + ': esperado ' + JSON.stringify(expected) + ', obtido ' + JSON.stringify(actual));
@@ -126,8 +128,8 @@ export function overlayProbeMismatches(probe, { frames }) {
   const v = probe.video;
   if (v) {
     expect('codec de vídeo', v.codec, 'png');
-    expect('largura', v.width, 1080);
-    expect('altura', v.height, 1920);
+    expect('largura', v.width, width);
+    expect('altura', v.height, height);
     expect('pix_fmt', v.pixFmt, 'rgba');
     if (v.rFrameRate === null || Math.abs(v.rFrameRate - FPS) > 1e-6 || v.avgFrameRate === null || Math.abs(v.avgFrameRate - FPS) > 1e-6) {
       problems.push('fps: esperado 30 constante, obtido r=' + v.rFrameRate + ' avg=' + v.avgFrameRate);

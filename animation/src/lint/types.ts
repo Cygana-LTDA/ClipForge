@@ -11,7 +11,7 @@
 
 import type { TextRole } from '../runtime/text-marks.ts';
 
-/** Axis-aligned box in layout pixels of the 1080 × 1920 frame. */
+/** Axis-aligned box in layout pixels of the frame. */
 export interface Rect {
   left: number;
   top: number;

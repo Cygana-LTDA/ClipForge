@@ -1,0 +1,161 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 10800
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5400,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 5400,
+          "endFrame": 10800,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5040
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5040,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5040
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000013",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5040,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "name": "Cena 4",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5040
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000014",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5040,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "name": "Cena 5",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5040
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000015",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5040,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "name": "Cena 6",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5041
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000016",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5040,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        }
+      ]
+    }
+  ]
+}

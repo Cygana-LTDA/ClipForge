@@ -17,6 +17,7 @@ import {
 import { pngColor } from './image.mjs';
 import { opaqueToRgba } from './png.mjs';
 import { chromiumArgs } from './flags.mjs';
+import { formatOf } from './format.mjs';
 import { checkGpu } from './gpu.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
 import { chunkFileName, chunksForWorker } from './plan.mjs';
@@ -91,9 +92,10 @@ export function captureSettings(input) {
 // method (one method per render, reported in `started` and `result`).
 export async function startBrowsers(input, job, count, { cleanup, protocol, ctx, forceFallback }) {
   const settings = captureSettings(input);
+  const layout = formatOf(input.composition);
   const gpu = input.browser.gpu;
   const launchAll = async (beginFrame, tag) => {
-    const args = chromiumArgs({ gpuMode: gpu.mode, adapterLuid: gpu.adapterLuid, beginFrame, deviceScaleFactor: settings.deviceScaleFactor });
+    const args = chromiumArgs({ gpuMode: gpu.mode, adapterLuid: gpu.adapterLuid, beginFrame, deviceScaleFactor: settings.deviceScaleFactor, layout });
     await mkdir(job.privateDir, { recursive: true });
     const settled = await Promise.allSettled(Array.from({ length: count }, async (_, worker) => {
       const browser = await launchBrowser({ executablePath: input.browser.executablePath, args, userDataDir: path.join(job.privateDir, 'profile-' + tag + worker) });
@@ -112,7 +114,7 @@ export async function startBrowsers(input, job, count, { cleanup, protocol, ctx,
         throw new RenderError('render.browser_mismatch', 'O navegador se identificou como ' + untrustedTail(version, 80) + '; esperado ' + PINNED_BROWSER_VERSION + '.');
       }
     }
-    const probes = await Promise.all(browsers.map(browser => probeBrowser(browser, { beginFrame, ...settings })));
+    const probes = await Promise.all(browsers.map(browser => probeBrowser(browser, { beginFrame, ...settings, layout })));
     let gpuRenderer = null;
     probes.forEach((probe, worker) => {
       const verdict = checkGpu(probe.webgl, { mode: gpu.mode, expectedAdapter: gpu.expectedAdapter });
@@ -175,7 +177,7 @@ export async function writeFrameHashes(input, job, environment, frames) {
 // frame's history a function of the static plan (#animacao-determinismo).
 export async function openRuntimePage(input, browser, method, where) {
   const beginFrame = method === 'beginFrame';
-  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor, transparent: input.profile === 'overlay' });
+  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor, transparent: input.profile === 'overlay', layout: formatOf(input.composition) });
   const state = await guardPage(session, input.allowedRoots);
   await loadRuntime(session, { entry: input.runtime.entry, boot: buildBoot(input), beginFrame, durationFrames: input.composition.durationFrames, state, where });
   return { page, session, state };
@@ -446,7 +448,7 @@ async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, fo
     } catch {
       throw new RenderError('render.concat_failed', 'ffprobe devolveu JSON ilegível para o MOV do overlay.');
     }
-    const problems = overlayProbeMismatches(probe, { frames: total });
+    const problems = overlayProbeMismatches(probe, { width: settings.width, height: settings.height, frames: total });
     if (problems.length > 0) throw new RenderError('render.concat_failed', 'O MOV do overlay não passou na conferência: ' + problems.join('; ') + '.', { detail: { problems, probe } });
   } else if (promote) {
     throw new RenderError('render.ffmpeg_missing', '--promote exige ffprobe ao lado do FFmpeg (' + path.dirname(ffmpeg) + ').');

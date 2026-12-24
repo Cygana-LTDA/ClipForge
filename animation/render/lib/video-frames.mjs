@@ -35,6 +35,7 @@ import { mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RenderError, untrustedTail } from './errors.mjs';
+import { nearestFormat, VERTICAL } from './format.mjs';
 import { runProcess } from './encode.mjs';
 
 /** Extraction rate: the composition's frame rate (document v1/v2 are always 30 fps). */
@@ -43,9 +44,6 @@ export const VIDEO_FRAME_FPS = 30;
 export const MAX_EXTRACTED_FRAMES = 10_800;
 /** The layer element whose `asset` is a video played from the layer's first frame. */
 export const VIDEO_ELEMENT_ID = 'media.video';
-/** Extracted frames never exceed the composition frame; smaller videos are not upscaled. */
-const MAX_WIDTH = 1080;
-const MAX_HEIGHT = 1920;
 const FILE_PATTERN = /^f-(\d{6})\.jpg$/;
 /** The largest index the six-digit file name can hold. */
 const MAX_INDEX = 999_999;
@@ -313,10 +311,11 @@ export function extractionOrigin(start) {
  * The JPEG is full-range BT.601 (what browsers assume for a JPEG), so the scale filter converts from the video's
  * own matrix and range explicitly; without it the colors of a BT.709 video would come out shifted.
  */
-export function videoFrameArgs({ input, outputDir, start = 0, length, fps = VIDEO_FRAME_FPS }) {
+export function videoFrameArgs({ input, outputDir, start = 0, length, fps = VIDEO_FRAME_FPS, frame = VERTICAL }) {
   if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1) throw new Error('Intervalo de quadros inválido.');
   const origin = extractionOrigin(start);
-  const scale = `scale=w=min(${MAX_WIDTH}\\,iw):h=min(${MAX_HEIGHT}\\,ih):force_original_aspect_ratio=decrease`
+  // Extracted frames never exceed the composition frame; smaller videos are not upscaled.
+  const scale = `scale=w=min(${frame.width}\\,iw):h=min(${frame.height}\\,ih):force_original_aspect_ratio=decrease`
     + ':in_color_matrix=auto:in_range=auto:out_color_matrix=bt601:out_range=pc:flags=bicubic+accurate_rnd';
   return [
     '-hide_banner', '-nostdin', '-v', 'error', '-y',
@@ -391,7 +390,7 @@ export async function withVideoFrames(input, { dir, cleanup, run = runProcess, l
   const extract = async (assetId, start, length) => {
     const { asset, outputDir } = folders.get(assetId);
     await mkdir(outputDir, { recursive: true });
-    const args = videoFrameArgs({ input: asset.path, outputDir, start, length });
+    const args = videoFrameArgs({ input: asset.path, outputDir, start, length, frame: nearestFormat(input.composition) });
     const { code, stderr } = await run(input.ffmpeg.executablePath, args, { cleanup, timeoutMs: 600_000 })
       .catch(error => ({ code: -1, stderr: error.message }));
     if (code !== 0) {

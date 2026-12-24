@@ -78,7 +78,7 @@ export interface MeasuredBounds {
  * for up to PASSAGE_MAX_FRAMES; on one side of that time it is in the area, where it stops; on the other it is not seen
  * at all. So a text that leaves the area and comes back is not one. `measured`: every box of the text.
  */
-export function isPassage(motion: LayerMotion, measured: readonly MeasuredBounds[], frame: number, margins: Margins, tolerance: number): boolean {
+export function isPassage(motion: LayerMotion, measured: readonly MeasuredBounds[], frame: number, margins: Margins, tolerance: number, screen: Rect = FRAME_RECT): boolean {
   const { start, end } = motion;
   if (frame < start || frame >= end) return false;
   const where = (at: number): 'gone' | 'inside' | 'outside' => {
@@ -89,8 +89,8 @@ export function isPassage(motion: LayerMotion, measured: readonly MeasuredBounds
     const there = motion.at(near.frame);
     const [dx, dy] = [here.x - there.x, here.y - there.y];
     const box = { left: near.bounds.left + dx, right: near.bounds.right + dx, top: near.bounds.top + dy, bottom: near.bounds.bottom + dy };
-    if (isEmptyRect(intersect(box, FRAME_RECT))) return 'gone';
-    return worstOverrun(marginOverrun(box, margins)) > tolerance ? 'outside' : 'inside';
+    if (isEmptyRect(intersect(box, screen))) return 'gone';
+    return worstOverrun(marginOverrun(box, margins, screen)) > tolerance ? 'outside' : 'inside';
   };
   const step = (from: number, to: number) => {
     if (to < start || to >= end) return 0;

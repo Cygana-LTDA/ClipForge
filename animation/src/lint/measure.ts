@@ -6,7 +6,7 @@
  * by the renderer's lint profile, between two captures that never reach a
  * video.
  *
- * Coordinates are layout pixels of the 1080 × 1920 frame: the lint page runs
+ * Coordinates are layout pixels of the frame, 1080 × 1920 or 1920 × 1080: the lint page runs
  * at device scale 1, and everything is taken relative to [data-cf-root].
  */
 
