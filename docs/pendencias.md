@@ -146,29 +146,17 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Marcas em movimento
 
-8. **Jeito de cada marca se mover (gestos).** À espera da resposta sobre os seis vídeos. (MOT S62)
-9. **Transições entre cenas.** À espera da resposta sobre as cinco. Quer uma própria por marca? (MOT S62 e S5)
 10. **Lottie e fórmula.** À espera da resposta sobre os exemplos. Um arquivo Lottie real precisa ter a
     licença conferida antes. (MOT S62)
-11. **Regras de marca que o documento de identidade assume**, até ele dizer outra coisa: logotipo com corte
-    seco, sem animação; Rosa Destaque como cor do problema também na Lotus; título com peso 600 no motor
-    (o anúncio usa 800); texto cinético até 200 px, acima do teto de 120 do manual; título em degradê
-    fora; andamento da trilha de cada braço (a da Cygana pode soar como «música de elevador», que ele vetou no
-    carrossel). (MOT S63)
 12. **Trajetória da Lotus (2020, 2022, 2024, 2026).** Confirmar as datas antes de virar peça. (MOT S64)
 13. **Arquivos que faltam:** os seis PDFs dos manuais 2027; o logotipo da Lotus Squad em vetor, sem o qual
     o fecho da Lotus não sai; a versão certa do logotipo da Cygana, AtomX, Shiva e IRISAC em cada fundo; um
     PNG aprovado, com fundo transparente, de peças da Shiva; medidas reais para os gráficos. Os manuais iriam para uma
     pasta única fora do Git, com SHA-256, citada pelos kits. (MOT S6 e S66)
 14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada. (MOT, «A conferir»)
-15. **IRISAC na mesa da Lotus.** A mesa tem quatro abas, sem o IRISAC, por proposta do documento de identidade. Confirmar.
-    (MOT S65)
 
 ### Personagens
 
-16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
-    onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
-    personagem. Com os nomes, falta a busca de marca registrada. (MOT S67)
 84. **Desenhos novos em pixel art.** Em 23/12: «A arte em si esta legal, mas o posicionamento das mãos está bem esquisito.
     Tipo, o braço fica grandao do nada». Os braços foram refeitos, com ombro e cotovelo: falta ele ver e aprovar
     `artifacts/melhorias-ondas/bracos-4/gestos-novos.mp4`. Nenhum vídeo
@@ -200,8 +188,6 @@ O que falta: `docs/melhorias-skills-contexto.md`.
    roteador do `AGENTS.md`.
 3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
    um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
-78. **Regras que passaram a valer só para a Lotus.** No máximo 2 glitches, trilha 18 dB abaixo da voz, pílula laranja proibida e
-    zoom só na troca de trecho. Alguma devia valer para todo canal?
 79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
     Git ignora. Enquanto não houver resposta, `canais/`.
 4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook? (SKI S27)
@@ -220,8 +206,6 @@ O que falta: `docs/melhorias-organizacao.md`.
     repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
 91. **Pasta única das marcas.** Cor e fonte de cada marca ficam em quatro lugares, e agora um teste avisa quando um deles muda
     sozinho. Juntar tudo numa pasta só mexeria em 88 arquivos para ganhar pouco. Deixar como está? Indicação: sim. (ORG S12)
-92. **Vermelho da Lotus no pixel art.** O estúdio usa `#C9303A`; o manual, `#BE1622`. Fica, ou os desenhos novos passam ao do
-    manual? Os vídeos aprovados não mudam.
 
 ## Melhorias pedidas pelos agentes
 
