@@ -110,6 +110,17 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
 - **Efeitos, transições, molduras e desenhos de tela** (`acervo/efeitos` e `acervo/objetos/na_tela.py`) valem nos dois formatos. Na horizontal, chuva, respingo, partículas, confete, vento, gotas no vidro e linhas de velocidade
   têm mais elementos quando ninguém diz `n=`, para ficarem tão juntos quanto na vertical (um `n=` dito vale como está); o que tinha lugar fixo (`escuro`, `sombra_de_cima`, íris, `facho`, linhas, faixa dos olhos) ganha o da tela deitada;
   o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py` e `imagens.py` desenham a imagem de efeito só na vertical.
+- **Letra, close, balão, tela dividida e cartelas têm arranjo próprio na horizontal.** O vídeo diz as mesmas coisas; o que ele não disser (`x`, `y`, `larg`, `escala`, `pos`, `centro`) é calculado para a tela deitada:
+  - **Letra:** `tam='p'` e `'g'` saem com a maiúscula de 14 e 21 pixels, e não 7 e 14: num celular deitado, com 7 cm de altura, é o tamanho que a vertical tem no celular em pé. `efeitos.LETRA`, `MEDIDA` e `LEG` guardam as medidas.
+  - **Legenda:** no meio, a partir da linha 189, dentro da área de legenda do formato, até duas linhas de 296 pixels. As opções são as mesmas. Sem `y`, se ali estiver o rosto de alguém durante a fala, ela vai para a linha livre.
+  - **`Texto`:** sem `y`, no alto; sem `larg`, até 400 pixels e nunca além da margem. Num quadro da tela dividida, o meio e a margem são os do pedaço dele. As linhas saem parecidas em largura.
+  - **`Balao`:** acha lugar ao lado do rosto, ou em cima, sem cobrir rosto, mão, letra nem a legenda, e fica parado; se a pessoa anda, vai com ela. Com `dx` ou `dy`, vale o que o vídeo disse, contado do alto da cabeça.
+    Até 5 linhas de 200 pixels (uns 85 caracteres).
+  - **`Close`:** rosto 1,5 vez maior, com o queixo acima da legenda. Dois ou mais no mesmo plano dividem a largura, na ordem da lista.
+  - **`mira=` sem `na_tela`:** o ponto fica em (240, 120). **`Sobre` sem `pos`:** no meio ou, com legenda e cabendo, acima dela.
+  - **Cartelas:** o celular fica deitado, seguro pelos dois lados (`h=160` deixa lugar para a legenda embaixo); o papel comprido vai para duas colunas; `tela_cheia` tem 392×220.
+  - **O que não cabe é recusado** ao montar o plano ou a cartela, com o tamanho e o que fazer: texto maior que a área, balão de mais de 5 linhas, palavra mais larga que a legenda, papel que não cabe em duas colunas, mensagem maior que o celular.
+    `confere` avisa da letra que passa da margem.
 - **Câmera de um lugar na horizontal:** `S.deitada=dict(cx=240, hz=..., f=...)` na função do lugar, com as chaves de `camera=` (o que faltar é o da vertical). `S.abertura` é a câmera com que o lugar aparece no formato em uso;
   `S.cam0` continua a da vertical, porque as texturas se ancoram no que ela via. Lugar sem `deitada` aparece com o enquadramento da vertical, puxado para a esquerda, e `planos` e `confere` avisam.
 - **As salas de marca têm a mesma lente:** `f=335` (`LENTE_DEITADA`, em `motor/salas_.py`) e `z=0`; `cx` e `hz` (82 a 92) variam por sala. Uma pessoa a 3,6 m ocupa cerca de 60% da altura, com os pés na tela, e não muda de

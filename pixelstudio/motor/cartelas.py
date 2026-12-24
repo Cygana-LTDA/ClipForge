@@ -1,5 +1,5 @@
 """Desenhos de tela inteira ou quase, para Sobre(...): celular na mão com conversa, folha legível, recado, mapa de luzes. Cada função
-devolve f(t) -> (img, m), com t em segundos do plano, e aceita tempos em segundos."""
+devolve f(t) -> (img, m), com t em segundos do plano, e aceita tempos em segundos. Na tela deitada cada uma tem o seu desenho, mais largo e com letra maior."""
 import numpy as np, fonte, efeitos
 from efeitos import C,cola,PRETO
 def _tela(w,h): return np.zeros((h,w,3),np.float32),np.zeros((h,w),bool)

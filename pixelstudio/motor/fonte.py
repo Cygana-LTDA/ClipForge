@@ -1,5 +1,5 @@
-"""Letra em pixels, desenhada em grade: maiúscula de 7 de altura, minúscula de 5, acentos do português. Dois tamanhos:
-'p' (legenda, balão, placa) e 'g' (título: o dobro, com as diagonais arredondadas). escreve(texto) -> máscara; largura(texto) em pixels."""
+"""Letra em pixels, desenhada em grade: maiúscula de 7 de altura, minúscula de 5, acentos do português. Três tamanhos:
+'p' (legenda, balão, placa), 'g' (título: o dobro, com as diagonais arredondadas) e 'gg' (o triplo: título da tela deitada). escreve(texto) -> máscara; largura(texto) em pixels."""
 import numpy as np
 from functools import lru_cache
 G={
@@ -28,6 +28,7 @@ ACENTO={'á':'a´','à':'a`','â':'a^','ã':'a~','é':'e´','ê':'e^','í':'i´'
 AC={'´':'..x/.x.','`':'x../.x.','^':'.x./x.x','~':'.x.x/x.x.','¨':'x.x/...'}
 def _g(s): return np.array([[c=='x' for c in l] for l in s.split('/')])
 TOPO=3      # linhas livres acima da maiúscula, para o acento
+VEZES=dict(p=1,g=2,gg=3)      # quantas vezes cada tamanho amplia a letra de 12 linhas
 @lru_cache(None)
 def glifo(c):
     """Máscara de 12 linhas: 3 de acento, 7 de corpo, 2 de perna."""
@@ -45,8 +46,8 @@ def glifo(c):
     return o
 @lru_cache(4096)
 def escreve(texto,tam='p',negrito=False):
-    """Máscara (altura, largura). 'p' = 12 linhas; 'g' = 24. A linha de base é a 10 (ou a 20)."""
-    if not texto: return np.zeros((12 if tam=='p' else 24,0),bool)
+    """Máscara (altura, largura). 'p' = 12 linhas; 'g' = 24; 'gg' = 36. A linha de base é a 10 (a 20, a 30)."""
+    if not texto: return np.zeros((12*VEZES[tam],0),bool)
     p=[]
     for c in texto:
         g=glifo(c)
@@ -57,11 +58,15 @@ def escreve(texto,tam='p',negrito=False):
         a=np.pad(m,1); C=a[1:-1,1:-1]; A,B,D,E=a[:-2,1:-1],a[1:-1,2:],a[1:-1,:-2],a[2:,1:-1]; o=np.empty((24,m.shape[1]*2),bool)
         # só preenche o canto de dentro das diagonais: nada some, a haste fica com 2 px
         o[::2,::2]=C|(A&D); o[::2,1::2]=C|(A&B); o[1::2,::2]=C|(D&E); o[1::2,1::2]=C|(B&E); m=o
+    elif tam=='gg':      # a mesma regra: cada ponto vira 3x3 e só o canto de dentro da diagonal é preenchido
+        a=np.pad(m,1); C=a[1:-1,1:-1]; A,B,D,E=a[:-2,1:-1],a[1:-1,2:],a[1:-1,:-2],a[2:,1:-1]; o=C.repeat(3,0).repeat(3,1)
+        for l,k,q in ((0,0,A&D),(0,2,A&B),(2,0,D&E),(2,2,B&E)): o[l::3,k::3]|=q
+        m=o
     return m
 def largura(texto,tam='p',negrito=False): return escreve(texto,tam,negrito).shape[1]
 def quebra(texto,larg,tam='p',negrito=False):
     """Quebra em linhas que cabem em `larg` pixels. Devolve lista de listas de índices de palavra."""
-    P=texto.split(); linhas=[[]]; x=0; e=largura(' ',tam,negrito)+(4 if tam=='g' else 2)
+    P=texto.split(); linhas=[[]]; x=0; e=largura(' ',tam,negrito)+2*VEZES[tam]
     for i,p in enumerate(P):
         w=largura(p,tam,negrito)
         if linhas[-1] and x+e+w>larg: linhas.append([]); x=0

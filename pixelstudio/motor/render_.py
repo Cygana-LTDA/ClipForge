@@ -12,7 +12,7 @@ Linha de comando de qualquer vídeo (ver README.md). procs= vale em todos os que
 Em todos, saida=arquivo troca o nome."""
 import os,sys,time,json,hashlib,subprocess,functools,importlib.util,sysconfig,tempfile,types
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
-import numpy as np, caixas, formato
+import numpy as np, caixas, formato, efeitos
 from formato import W,H,ZOOM
 from io_ import write
 QPS=12; TRAVA=os.path.join(tempfile.gettempdir(),'pixelstudio-render.lock')      # uma por máquina, fora do repositório
@@ -309,9 +309,9 @@ def revisa(v):
             for c in q.close: av+=[f'{n}: a expressão {e!r} de {c.nome} não existe em Close; há {rosto.EXPRESSOES}' for e in _constantes(c.expressao) if e not in rosto.EXPRESSOES]
             for x in q.textos:
                 for l in x.texto.split('|'):
-                    g=fonte.largura(l,x.tam,x.negrito) if '|' in x.texto else max((fonte.largura(w,x.tam,x.negrito) for w in l.split()),default=0)
+                    tam=efeitos.LETRA[x.tam]; g=fonte.largura(l,tam,x.negrito) if '|' in x.texto else max((fonte.largura(w,tam,x.negrito) for w in l.split()),default=0)
                     if g>W-8: av.append(f'{n}: {l!r} não cabe em tam={x.tam!r}')
-        av+=[f'{F.id}: a palavra {w!r} não cabe na legenda' for F,*_ in p.trechos for w in F.texto.split() if fonte.largura(w)>123]
+        av+=[f'{F.id}: a palavra {w!r} não cabe na legenda' for F,*_ in p.trechos for w in F.texto.split() if fonte.largura(w,efeitos.LETRA['p'])>efeitos.LEG.cabe]
     return list(dict.fromkeys(av))
 def _dentro(k,cx): a,b,c,d=max(int(cx[1]),0),min(int(np.ceil(cx[3])),H),max(int(cx[0]),0),min(int(np.ceil(cx[2])),W); return float(k[a:b,c:d].mean()) if b>a and d>c else 0.
 def _olha(p,info,leg,diz,caindo=()):
@@ -330,6 +330,9 @@ def _olha(p,info,leg,diz,caindo=()):
                 if a.get('close'): x0,y0,m=a['tela']; h,w=m.shape; a0,b0,c0,d0=max(y0,0),min(y0+h,H),max(x0,0),min(x0+w,W); k[a0:b0,c0:d0]&=~m[a0-y0:b0-y0,c0-x0:d0-x0]
             if k.sum()>7: diz("no fundo do close o lustre perde o fio e vira pedaços: use Close(lustre='inteiro') ou Close(lustre='sem')")
     if 'quadros' in info: return      # tela dividida: corte de borda ali é normal
+    for oque,texto,k in info['letras'] if formato.HORIZONTAL else ():
+        l,c=np.where(k); T=formato.TEXTO
+        if len(l) and texto not in caindo and (c.min()<T.x0-4 or c.max()>=T.x1+4 or l.min()<T.y0-4 or l.max()>=T.y1+4): diz(f'{oque} {texto!r} passa da margem da tela horizontal ({T.x0} a {T.x1} de largura, {T.y0} a {T.y1} de altura)')
     for a in info['atores']:
         cx=caixas.rosto(a,info); nome=a['nome']
         for oque,texto,k in info['letras']:
@@ -399,7 +402,7 @@ def confere(v,procs=2):
     # por último o que precisa de todos os desenhos: assim os avisos de cima não se perdem se o tempo acabar
     R=desenhos(v,list(range(v.n)),procs); ant=None; parado=0
     for n in range(v.n):
-        t=n/QPS; p=v.em(t+1e-6); i=le(R[n]); k=i.copy(); y=int(v.linha_legenda(p,t-p.ini)); k[max(0,y-6):y+24]=0      # a legenda mexendo não conta como movimento
+        t=n/QPS; p=v.em(t+1e-6); i=le(R[n]); k=i.copy(); y=int(v.linha_legenda(p,t-p.ini)); k[max(0,y-efeitos.LEG.cima-2):y+efeitos.LEG.passo+efeitos.LEG.alto+efeitos.LEG.baixo]=0      # a legenda mexendo não conta como movimento
         mov=ant is not None and (ant!=k).any(-1).sum()>25; parado=0 if mov or p.parado_ok else parado+1; ant=k
         if parado==int(2.5*QPS)+1: av.append(f'{t:.1f}s (plano {p.i+1}): mais de 2,5 s sem nada mexer'); print('- '+av[-1])
     av=list(dict.fromkeys(av)); print(f'{len(av)} aviso{"s" if len(av)>1 else ""}' if av else 'nenhum aviso'); return av

@@ -42,9 +42,7 @@ def main(argv=None):
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     try: R=cria(a.pasta,a.nome,a.canal,a.formato)
     except ValueError as e: print(f'erro: {e}',file=sys.stderr); return 2
-    import formato
-    falta=[q for q in ('legenda','close','cartão final') if a.formato=='horizontal' and q in formato.FALTA]      # o que o exemplo do modelo usa
-    print('\n'.join(R)); print(f'\nPreencha nessa ordem. O exemplo do video.py só roda sem {", ".join(falta)}: ainda não há arranjo para a tela horizontal' if falta else f'\nPreencha nessa ordem. O exemplo já roda: python "{os.path.join(os.path.abspath(a.pasta),"video.py")}" planos')
+    print('\n'.join(R)); print(f'\nPreencha nessa ordem. O exemplo já roda: python "{os.path.join(os.path.abspath(a.pasta),"video.py")}" planos')
     if not _dentro(a.pasta,os.path.dirname(A)) and not os.environ.get('PIXELSTUDIO'): print(f'Fora do repositório: antes de rodar, diga onde está o estúdio na variável PIXELSTUDIO ({A}).')
     return 0
 if __name__=='__main__': sys.exit(main())

@@ -71,10 +71,6 @@ def escolhe(vertical,horizontal): return horizontal if HORIZONTAL else vertical
 # o que a tela deitada ainda não tem ----------------------------------------------------------------------------------------
 # {o que é: o que fazer até lá}. Em efeito e transição, um valor (parâmetro) diz que só falta o padrão: com o parâmetro dito, vale.
 FALTA={
- # letra, close, cartões e tela dividida (estudio.py, motor/efeitos.py, motor/cartelas.py)
- 'legenda':'use legenda=False no plano','texto':'tire textos=','balão':'tire baloes=','close':'use Ator com a câmera perto','tela dividida':'faça um plano por quadro','cartão final':'termine num plano comum','Sobre sem pos':'diga pos=(coluna, linha)',
- # câmera (motor/salas_.py e acervo/lugares)
- 'mira sem na_tela':'diga na_tela=(coluna, linha) na câmera',
 }
 # efeitos de tela, transições, molduras e desenhos prontos (acervo/efeitos e acervo/objetos/na_tela.py): todos têm arranjo nas duas telas. O que ainda não
 # tiver entra aqui: {efeito ou transição: parâmetro que falta dizer, ou ''}, {moldura} e {(módulo, função) do desenho}.
@@ -85,19 +81,13 @@ FALTA_DESENHO=set()
 def so_vertical(o_que,faca=''):
     """Recusa, na horizontal, o que só existe na vertical."""
     if HORIZONTAL: raise SemArranjo(f'{o_que}: ainda não há arranjo para a tela horizontal ({W}x{H})'+(f'; {faca}' if faca else ''))
-def precisa(o_que):
-    """Recusa o que ainda está em FALTA."""
-    if o_que in FALTA: so_vertical(o_que,FALTA[o_que])
 def _falta_no_plano(p):
     R=[]; diz=lambda q,n='':R.append(f'{n or q} ({FALTA[q]})') if q in FALTA else None
     if p.falas and p.legenda is not False: diz('legenda')
     for q,tem in (('texto',p.textos),('balão',p.baloes),('close',p.close),('tela dividida',p.quadros)): tem and diz(q)
-    c=p.camera if isinstance(p.camera,dict) else {}
-    if c.get('mira') is not None and 'na_tela' not in c: diz('mira sem na_tela')
     for o in p.sobre:
         f=(getattr(o.fazer,'__module__',''),getattr(o.fazer,'__qualname__','').split('.')[0])
         if f in FALTA_DESENHO: R.append(f'desenho {f[1]!r} (tire de sobre=)')
-        elif o.pos==(90,140): diz('Sobre sem pos')      # o padrão da tela em pé
     for f in p.efeitos:
         k=FALTA_EFEITO.get(f.tipo)
         if k=='' or k and f.k.get(k) is None and getattr(f,k,None) is None: R.append(f'efeito {f.tipo!r} ('+(f'diga {k}=' if k else 'tire de efeitos=')+')')
