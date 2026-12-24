@@ -265,6 +265,24 @@ function ValueControl(props: ValueProps) {
         {layers.map(layer => <option key={layer.id} value={layer.id}>{layer.label}</option>)}
       </select>
     }
+    case 'track': {
+      const track = asObj(value)
+      const points = asArr(track.points).length
+      // The form only edits a fixed value: a number typed over points would silently throw the movement away.
+      if ('points' in track) return <div className="animation-row">
+        <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>Movimento em {points} {points === 1 ? 'ponto' : 'pontos'}, escrito no documento.</span>
+        <button type="button" className="animation-link" onClick={() => onChange(blankValue(schema, context))}>trocar por valor fixo</button>
+      </div>
+      return <div className="animation-row">
+        <input {...common} type="number" min={schema.min} max={schema.max} step="any" value={typeof track.value === 'number' ? track.value : ''}
+          placeholder={describeDefault(fallback === undefined ? undefined : asObj(fallback).value)}
+          onChange={event => {
+            if (event.target.value === '') onChange(undefined)
+            else if (Number.isFinite(event.target.valueAsNumber)) onChange({ value: event.target.valueAsNumber })
+          }} />
+        <span className="animation-muted">{schema.min} a {schema.max}, valor fixo</span>
+      </div>
+    }
     case 'list':
       return <ListControl {...props} schema={schema} />
     case 'object':

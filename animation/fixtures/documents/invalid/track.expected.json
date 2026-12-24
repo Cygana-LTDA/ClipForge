@@ -1,0 +1,63 @@
+{
+  "document": "track.json",
+  "context": "../../context/templates.context.json",
+  "note": "Um erro de cada família, no lugar exato. Com erro no documento, o trecho curto da última camada não vira aviso.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "track.range",
+      "path": "/scenes/0/layers/0/props/opacity/points/0/curve"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/0/layers/0/props/x/points/1/frame"
+    },
+    {
+      "severity": "error",
+      "code": "track.range",
+      "path": "/scenes/0/layers/0/props/copies/0/scale/value"
+    },
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/layers/0/props/copies/1/scale"
+    },
+    {
+      "severity": "error",
+      "code": "curve.reserved",
+      "path": "/scenes/0/layers/1/props/opacity/points/0/curve"
+    },
+    {
+      "severity": "error",
+      "code": "track.reserved",
+      "path": "/scenes/0/layers/1/props/x/repeat"
+    },
+    {
+      "severity": "error",
+      "code": "track.order",
+      "path": "/scenes/0/layers/1/props/x/points/1/frame"
+    },
+    {
+      "severity": "error",
+      "code": "track.unknown_key",
+      "path": "/scenes/0/layers/2/props/opacity/__proto__"
+    },
+    {
+      "severity": "error",
+      "code": "track.reserved",
+      "path": "/scenes/0/layers/2/props/x/formula"
+    },
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/layers/2/props/copies/0/scale"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/1/props/x/points/1/frame"
+    }
+  ]
+}

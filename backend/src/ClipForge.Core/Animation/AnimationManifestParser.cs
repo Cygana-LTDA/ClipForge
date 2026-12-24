@@ -788,7 +788,7 @@ public static class AnimationManifestParser
             {
                 AnimationPropSchema.Text => ["maxChars", "maxLines", "minChars"],
                 AnimationPropSchema.RichText => ["maxChars", "maxLines", "minChars", "maxKeywords"],
-                AnimationPropSchema.Number or AnimationPropSchema.Integer => ["min", "max"],
+                AnimationPropSchema.Number or AnimationPropSchema.Integer or AnimationPropSchema.Track => ["min", "max"],
                 AnimationPropSchema.Enum => ["values", "brandSurface"],
                 AnimationPropSchema.Asset => ["kinds"],
                 AnimationPropSchema.List => ["of", "min", "max"],
@@ -854,6 +854,7 @@ public static class AnimationManifestParser
 
                     break;
                 case AnimationPropSchema.Number:
+                case AnimationPropSchema.Track:
                 case AnimationPropSchema.Integer:
                     min = ConstraintNumber(element, path, "min", type == AnimationPropSchema.Integer);
                     max = ConstraintNumber(element, path, "max", type == AnimationPropSchema.Integer);

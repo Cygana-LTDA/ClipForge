@@ -530,6 +530,36 @@
           }
         }
       }
+    },
+    {
+      "id": "test.track-scene",
+      "version": 1,
+      "name": "Cena com valor animado",
+      "description": "Valor animado contado do início da cena.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "x": {
+          "type": "track",
+          "required": true,
+          "min": -2000,
+          "max": 2000
+        }
+      }
     }
   ],
   "elements": [
@@ -701,6 +731,62 @@
           "values": [
             "pixel-person"
           ]
+        }
+      }
+    },
+    {
+      "id": "test.track",
+      "version": 1,
+      "name": "Valor animado",
+      "description": "Um valor animado em cada lugar em que o contrato o aceita.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "opacity": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 1
+          },
+          "min": 0,
+          "max": 1
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "min": -2000,
+          "max": 2000
+        },
+        "copies": {
+          "type": "list",
+          "required": false,
+          "of": {
+            "type": "object",
+            "fields": {
+              "scale": {
+                "type": "track",
+                "required": true,
+                "min": 0.05,
+                "max": 4
+              }
+            }
+          },
+          "min": 1,
+          "max": 4
         }
       }
     }

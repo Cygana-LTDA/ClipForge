@@ -179,6 +179,7 @@ errado (inclusive `null`) é `props.type`.
 | `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`, `lottie`). |
 | `dataRef` | `id` de uma série de `data[]`. |
 | `layerRef` | `id` de outra camada da mesma cena ([`elements-frames.md`](elements-frames.md)). |
+| `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Nenhum item publicado usa ainda. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
 
@@ -187,7 +188,7 @@ composição resolvida; a revisão gravada fica como foi escrita. A aplicação 
 recursiva: um objeto (presente ou default) recebe os defaults dos seus campos, e
 cada item de lista também. Prop opcional sem default continua ausente. Default
 de cor é sempre hex ou token base (`bg`, `fg`, `accent`, `muted`), por isso vale
-em qualquer marca.
+em qualquer marca. Default de `track` é sempre fixo.
 
 ## Séries de dados
 

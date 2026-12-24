@@ -1,5 +1,6 @@
 /**
  * Animated value: where a number is at each frame. Pure, and the same in every language (animation/fixtures/curves).
+ * C# twin: `MotionTrack` (backend/src/ClipForge.Core/Motion/MotionTrack.cs).
  *
  * Written as an object whose KEY says what it is, so a new kind of source never changes an old document:
  * - `{ "value": 40 }`: fixed;
@@ -18,8 +19,11 @@ export const MAX_TRACK_POINTS = 64;
 export const MAX_TRACK_VALUE = 1_000_000;
 /** Frames and word indexes are Int32 in C#. */
 const MAX_INDEX = 2147483647;
-/** Slack of the range check, for a curve that reaches exactly the limit. */
-const RANGE_SLACK = 1e-9;
+/** Rounding noise accepted in a comparison with a limit. */
+const SLACK = 1e-9;
+/** A shaped segment needs this many frames for the shape to be seen, and a ramp of `speed` this many to be one. */
+const MIN_SHAPED_FRAMES = 4;
+const MIN_RAMP_FRAMES = 2;
 
 export interface TrackPoint {
   frame: number;
@@ -33,6 +37,7 @@ export type Track = { kind: 'fixed'; value: number } | { kind: 'points'; points:
 
 export type TrackErrorCode =
   | CurveErrorCode
+  | 'number.not_finite'
   | 'track.type'
   | 'track.unknown_key'
   | 'track.reserved'
@@ -45,8 +50,11 @@ export type TrackErrorCode =
   | 'track.order'
   | 'track.range';
 
+/** Not mistakes: the video would not show what the text asks for. */
+export type TrackWarningCode = 'track.segment_short' | 'track.ramp_short';
+
 export interface TrackIssue {
-  code: TrackErrorCode;
+  code: TrackErrorCode | TrackWarningCode;
   /** JSON Pointer inside the value; '' is the value itself. */
   path: string;
   /** In Portuguese. */
@@ -54,13 +62,24 @@ export interface TrackIssue {
 }
 
 export interface TrackTiming {
-  /** Frames of the owner of the value: points go from 0 to durationFrames - 1. */
-  durationFrames: number;
-  /** First frame of a transcript word, local to the owner; undefined when the word does not exist. */
-  wordFrame?: (word: number) => number | undefined;
+  /**
+   * Frames of the owner of the value: points go from 0 to durationFrames - 1. null when a validator does not know it
+   * because of another error: what depends on it is then not reported.
+   */
+  durationFrames: number | null;
+  /**
+   * First frame of a transcript word, local to the owner; undefined when the word does not exist. Absent when there is
+   * no narration (a point by word is an error); null when it cannot be told now (it is not reported).
+   */
+  wordFrame?: ((word: number) => number | undefined) | null;
 }
 
-export type TrackResult = { ok: true; track: Track } | { ok: false; issues: TrackIssue[] };
+export interface TrackResult {
+  /** null when there is an issue, or when a point has no frame yet because the timing is not known. */
+  track: Track | null;
+  /** Errors only; the warnings of a good track come from `trackWarnings`. */
+  issues: TrackIssue[];
+}
 
 const SOURCES = ['value', 'points', 'link', 'formula'];
 const RESERVED: Record<string, string> = {
@@ -87,7 +106,7 @@ const VALUE_MESSAGE = `Falta um número em value, entre -${MAX_TRACK_VALUE} e ${
  * once; nothing is repaired, sorted or cut.
  */
 export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
-  if (!isIndex(timing.durationFrames) || timing.durationFrames < 1) {
+  if (timing.durationFrames !== null && (!isIndex(timing.durationFrames) || timing.durationFrames < 1)) {
     throw new RangeError(`resolveTrack: durationFrames must be a positive integer (got ${timing.durationFrames})`);
   }
   const issues: TrackIssue[] = [];
@@ -95,7 +114,7 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
 
   if (!isObject(input)) {
     report('track.type', '', 'O valor animado é um objeto: { "value": 0 } ou { "points": [ … ] }.');
-    return { ok: false, issues };
+    return { track: null, issues };
   }
   unknownKeys(input, TRACK_KEYS, '', report);
   for (const key of Object.keys(RESERVED)) if (has(input, key)) report('track.reserved', `/${key}`, RESERVED[key]);
@@ -106,14 +125,27 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
       : `O valor só pode ter uma fonte, e tem ${sources.join(' e ')}. Escolha uma.`);
   }
 
-  if (has(input, 'value') && !isValue(input.value)) report('track.value', '/value', VALUE_MESSAGE);
-  const points = has(input, 'points') ? readPoints(input.points, timing, report) : [];
+  if (has(input, 'value')) checkValue(input.value, '/value', report);
+  const points = has(input, 'points') ? readPoints(input.points, timing, report) : null;
 
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, track: has(input, 'value') ? { kind: 'fixed', value: input.value as number } : { kind: 'points', points } };
+  if (issues.length > 0) return { track: null, issues };
+  if (has(input, 'value')) return { track: { kind: 'fixed', value: input.value as number }, issues };
+  return { track: points && { kind: 'points', points }, issues };
 }
 
 type Report = (code: TrackErrorCode, path: string, message: string) => void;
+
+const isNotFinite = (value: unknown) => typeof value === 'number' && !Number.isFinite(value);
+
+/** A literal such as 1e400, where a number is read: the code every other field of a document gives. */
+function reportNotFinite(path: string, report: Report): void {
+  report('number.not_finite', path, 'O número não cabe num double finito.');
+}
+
+function checkValue(value: unknown, path: string, report: Report): void {
+  if (isNotFinite(value)) reportNotFinite(path, report);
+  else if (!isValue(value)) report('track.value', path, VALUE_MESSAGE);
+}
 
 function unknownKeys(fields: Fields, allowed: readonly string[], path: string, report: Report): void {
   for (const key of Object.keys(fields)) {
@@ -123,15 +155,15 @@ function unknownKeys(fields: Fields, allowed: readonly string[], path: string, r
   }
 }
 
-/** The list is only meaningful when nothing was reported. */
-function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackPoint[] {
+/** null when a point has no frame. The list is only meaningful when nothing was reported. */
+function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackPoint[] | null {
   if (!Array.isArray(input)) {
     report('track.type', '/points', 'points é uma lista de pontos: [{ "frame": 0, "value": 0 }, … ].');
-    return [];
+    return null;
   }
   if (input.length < 1 || input.length > MAX_TRACK_POINTS) {
     report('track.count', '/points', `A lista tem ${input.length} pontos; o aceito é de 1 a ${MAX_TRACK_POINTS}.`);
-    return [];
+    return null;
   }
   const points: TrackPoint[] = [];
   // The previous point, only when its frame is known: a broken point must not make its neighbour look out of order.
@@ -144,7 +176,7 @@ function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackP
       return;
     }
     unknownKeys(point, POINT_KEYS, path, report);
-    if (!isValue(point.value)) report('track.value', `${path}/value`, VALUE_MESSAGE);
+    checkValue(point.value, `${path}/value`, report);
     const written = has(point, 'curve') ? point.curve : 'linear';
     let curve: MotionCurve | undefined;
     if (typeof written !== 'string') {
@@ -164,7 +196,7 @@ function readPoints(input: unknown, timing: TrackTiming, report: Report): TrackP
     before = moment;
     if (moment && curve) points.push({ frame: moment.frame, value: point.value as number, curve });
   });
-  return points;
+  return points.length === input.length ? points : null;
 }
 
 interface Moment {
@@ -188,14 +220,19 @@ function readMoment(point: Fields, path: string, timing: TrackTiming, report: Re
   const key = byWord ? 'word' : 'frame';
   const written = point[key];
   const at = `${path}/${key}`;
+  if (isNotFinite(written)) {
+    reportNotFinite(at, report);
+    return undefined;
+  }
   if (!isIndex(written)) {
     report(byWord ? 'track.word' : 'track.time', at, `${key} é um número inteiro a partir de 0.`);
     return undefined;
   }
-  const last = timing.durationFrames - 1;
+  const last = timing.durationFrames === null ? null : timing.durationFrames - 1;
   let frame: number | undefined;
   let label: string;
   if (byWord) {
+    if (timing.wordFrame === null) return undefined;
     frame = timing.wordFrame?.(written);
     label = `A palavra ${written}`;
     if (frame === undefined) {
@@ -205,13 +242,14 @@ function readMoment(point: Fields, path: string, timing: TrackTiming, report: Re
       return undefined;
     }
   } else if (has(point, 'from')) {
+    if (last === null) return undefined;
     frame = last - written;
     label = `O ponto a ${written} quadros do fim`;
   } else {
     frame = written;
     label = `O ponto do quadro ${written}`;
   }
-  if (frame < 0 || frame > last) {
+  if (last !== null && (frame < 0 || frame > last)) {
     report('track.duration', at, `${label} cai no quadro ${frame}, fora da duração (0 a ${last}).`);
   }
   return { frame, path: at, label };
@@ -287,7 +325,7 @@ export function trackRangeIssues(track: Track, min: number, max: number): TrackI
     const issues = written(`/points/${i}/value`, from.value);
     const to = track.points[i + 1];
     if (!to || outside(from.value, 0) || outside(to.value, 0)) return issues;
-    const worst = trackTurns({ kind: 'points', points: [from, to] }).filter((turn) => outside(turn.value, RANGE_SLACK))
+    const worst = trackTurns({ kind: 'points', points: [from, to] }).filter((turn) => outside(turn.value, SLACK))
       .sort((a, b) => excess(b.value) - excess(a.value))[0];
     if (worst) {
       issues.push({
@@ -302,6 +340,28 @@ export function trackRangeIssues(track: Track, min: number, max: number): TrackI
   function excess(value: number): number {
     return Math.max(min - value, value - max);
   }
+}
+
+/**
+ * What a good track asks for and the video does not show: a curve in a segment of 1 to 3 frames, or a ramp of `speed`
+ * shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a segment between
+ * equal values does not move: neither is reported.
+ */
+export function trackWarnings(track: Track): TrackIssue[] {
+  if (track.kind === 'fixed') return [];
+  return track.points.slice(0, -1).flatMap((from, i): TrackIssue[] => {
+    const to = track.points[i + 1];
+    const { curve } = from;
+    if (to.value === from.value || curve.kind === 'linear' || curve.kind === 'hold') return [];
+    const frames = to.frame - from.frame;
+    const path = `/points/${i}/curve`;
+    if (frames < MIN_SHAPED_FRAMES) {
+      return [{ code: 'track.segment_short', path, message: `O trecho tem ${frames} quadro(s): a curva ${curve.text} não chega a ser vista. Alongue para ${MIN_SHAPED_FRAMES} ou mais, ou use linear.` }];
+    }
+    const short = (curve.ramps ?? []).map((share) => share * frames).filter((ramp) => ramp > 0 && ramp < MIN_RAMP_FRAMES - SLACK);
+    if (short.length === 0) return [];
+    return [{ code: 'track.ramp_short', path, message: `Em ${curve.text}, uma rampa dura ${Math.min(...short).toFixed(1)} quadro(s) dos ${frames} do trecho: abaixo de ${MIN_RAMP_FRAMES}, parece um salto. Alongue o trecho ou a rampa.` }];
+  });
 }
 
 /** Half goes up, for negatives too. The one rounding to a pixel, once, at the end: the built-in ones differ by language. */

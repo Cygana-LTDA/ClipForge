@@ -2,16 +2,20 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
+
+/// <summary>One <c>track</c> prop as written, with the range of its manifest entry.</summary>
+internal sealed record AnimationTrackUse(string Path, JsonElement Value, double Min, double Max);
 
 /// <summary>What a prop value may reference while it is validated.</summary>
 internal sealed class AnimationPropEnvironment
 {
     /// <summary>
     /// Validation of a manifest <c>default</c>: a color must be hex or a base token (so it works in
-    /// any brand), and asset/dataRef/layerRef defaults are refused because they depend on one
-    /// project or one document.
+    /// any brand), asset/dataRef/layerRef defaults are refused because they depend on one
+    /// project or one document, and a track is a fixed value because points depend on a duration.
     /// </summary>
     public static AnimationPropEnvironment ManifestDefault { get; } = new() { IsManifestDefault = true };
 
@@ -39,6 +43,12 @@ internal sealed class AnimationPropEnvironment
 
     /// <summary>The layers named by the props of the layer being read, for the hosting circles. Set with <see cref="SiblingLayerIds"/>.</summary>
     public List<AnimationLayerRefUse>? LayerRefs { get; set; }
+
+    /// <summary>
+    /// The track props of the template or element being read. They are checked by the document validator once the duration
+    /// of the layer or scene is known (<see cref="AnimationPropValidator.CheckTrack"/>).
+    /// </summary>
+    public List<AnimationTrackUse> Tracks { get; set; } = [];
 
     /// <summary>Version of the document; null for a manifest default. Assets of kind <c>lottie</c> came with v2.</summary>
     public int? DocumentVersion { get; init; }
@@ -209,6 +219,28 @@ internal static class AnimationPropValidator
 
                 return JsonValue.Create(layerId);
 
+            case AnimationPropSchema.Track:
+                if (!RequireKind(value, JsonValueKind.Object, prop, path, sink))
+                {
+                    return null;
+                }
+
+                var use = new AnimationTrackUse(path, value, prop.Min!.Value, prop.Max!.Value);
+                if (!environment.IsManifestDefault)
+                {
+                    environment.Tracks.Add(use);
+                }
+                else if (value.TryGetProperty("points", out _))
+                {
+                    sink.Error(AnimationIssueCodes.PropsType, path, "O default de um valor animado é fixo: { \"value\": 0 }.");
+                }
+                else
+                {
+                    CheckTrack(use, new MotionTiming(null), sink);
+                }
+
+                return AnimationStrictJson.ToNode(value);
+
             case AnimationPropSchema.List:
                 return ValidateList(value, prop, path, environment, sink);
 
@@ -224,6 +256,26 @@ internal static class AnimationPropValidator
                 // The manifest parser rejects unknown types, so this is a programming error.
                 throw new InvalidOperationException($"Tipo de prop desconhecido: {prop.Type}.");
         }
+    }
+
+    /// <summary>
+    /// Reports the errors of a track prop and returns it with its points on frames, or null (an error, or timing not
+    /// known). Twin of <c>checkTrack</c> in animation/src/validate/props.ts.
+    /// </summary>
+    public static MotionTrack? CheckTrack(AnimationTrackUse use, MotionTiming timing, AnimationIssueSink sink)
+    {
+        var (track, issues) = MotionTrack.Resolve(use.Value, timing);
+        if (track is not null)
+        {
+            issues = track.RangeIssues(use.Min, use.Max);
+        }
+
+        foreach (var issue in issues)
+        {
+            sink.Error(issue.Code, use.Path + issue.Path, issue.Message);
+        }
+
+        return issues.Count > 0 ? null : track;
     }
 
     /// <summary>
@@ -646,6 +698,7 @@ internal static class AnimationPropValidator
         AnimationPropSchema.Asset => "Espera o UUID de um asset do projeto (" + string.Join(", ", prop.Kinds!) + ").",
         AnimationPropSchema.DataRef => "Espera o id de uma série de data[].",
         AnimationPropSchema.LayerRef => "Espera o id de outra camada da mesma cena.",
+        AnimationPropSchema.Track => $"Espera um valor animado, {{ \"value\": n }} ou {{ \"points\": [ … ] }}, de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)}.",
         AnimationPropSchema.List => $"Espera uma lista de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)} itens do tipo {prop.Of!.Type}.",
         AnimationPropSchema.Object => "Espera um objeto com os campos: " + string.Join(", ", prop.Fields!.Keys) + ".",
         _ => "",

@@ -337,6 +337,42 @@ INVALID_TRACKS = [
      [("track.reserved", "/wobble"), ("curve.range", "/points/0/curve"), ("track.value", "/points/1/value"), ("track.order", "/points/1/frame")]),
 ]
 
+# What a validator cannot know because of another error is not reported: (name, track, duration or None, words, issues).
+# words: a map; None when the narration has an error; "none" when there is no narration.
+LATE = pts({"frame": 0, "value": 0}, {"frame": 500, "value": 1})
+BY_WORD = pts({"word": 3, "value": 0}, {"frame": 20, "value": 1})
+FROM_END = pts({"frame": 5, "from": "end", "value": 0}, {"frame": 0, "from": "end", "value": 1})
+PARTIAL_TIMING = [
+    ("duração desconhecida: o fim não é conferido", LATE, None, {}, []),
+    ("duração desconhecida: a ordem continua conferida", pts(B, A), None, {}, [("track.order", "/points/1/frame")]),
+    ("duração desconhecida: ponto a partir do fim fica sem quadro", FROM_END, None, {}, []),
+    ("sem narração, ponto por palavra é erro", BY_WORD, 30, "none", [("track.word", "/points/0/word")]),
+    ("narração com erro: a palavra não é conferida", BY_WORD, 30, None, []),
+    ("narração com erro: o resto continua conferido", pts({"word": 3, "value": 0}, {**B, "curve": "ease"}), 30, None, [("curve.unknown", "/points/1/curve")]),
+]
+
+
+def segment(text, frames, start=0, end=1):
+    return pts({"frame": 0, "value": start, "curve": text}, {"frame": frames, "value": end})
+
+
+# (name, track, [(code, path)]): good tracks, 60 frames.
+WARNINGS = [
+    ("fixo", {"value": 1}, []),
+    ("trecho de 3 quadros", segment("ease-out", 3), [("track.segment_short", "/points/0/curve")]),
+    ("trecho de 4 quadros", segment("ease-out", 4), []),
+    ("curto, mas reto", segment("linear", 1), []),
+    ("curto, mas é um salto pedido", segment("hold", 1), []),
+    ("curto, mas nada se move", segment("ease-in", 2, 5, 5), []),
+    ("rampa de subida com 1,2 quadro", segment("speed(0.1,0.3)", 12), [("track.ramp_short", "/points/0/curve")]),
+    ("rampa de freio com 1,2 quadro", segment("speed(0.7,0.9)", 12), [("track.ramp_short", "/points/0/curve")]),
+    ("rampas de 2 quadros exatos", segment("speed(0.2,0.8)", 10), []),
+    ("rampa zero foi pedida", segment("speed(0,0.5)", 10), []),
+    ("trecho curto com rampa: um aviso só", segment("speed(0.2,0.4)", 3), [("track.segment_short", "/points/0/curve")]),
+    ("um aviso por trecho", pts({"frame": 0, "value": 0, "curve": "ease-in"}, {"frame": 2, "value": 1, "curve": "speed(0.05,1)"}, {"frame": 12, "value": 0}),
+     [("track.segment_short", "/points/0/curve"), ("track.ramp_short", "/points/1/curve")]),
+]
+
 # (name, track, min, max, [paths of track.range])
 RANGES = [
     ("fixo dentro", {"value": 1}, 0, 1, []),
@@ -360,6 +396,9 @@ def build():
         "tracks": list(tracks()),
         "invalidTracks": {"durationFrames": 30, "words": WORDS,
                           "cases": [{"name": n, "track": t, "issues": [{"code": c, "path": p} for c, p in found]} for n, t, found in INVALID_TRACKS]},
+        "partialTiming": [{"name": n, "track": t, "durationFrames": d, "words": w, "issues": [{"code": c, "path": p} for c, p in found]}
+                          for n, t, d, w, found in PARTIAL_TIMING],
+        "warnings": [{"name": n, "track": t, "durationFrames": 60, "issues": [{"code": c, "path": p} for c, p in found]} for n, t, found in WARNINGS],
         "ranges": [{"name": n, "track": t, "durationFrames": 30, "min": lo, "max": hi, "paths": p} for n, t, lo, hi, p in RANGES],
         "rounding": [{"value": v, "pixel": p} for v, p in ROUNDING],
     }

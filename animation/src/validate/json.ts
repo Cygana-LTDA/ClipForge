@@ -320,9 +320,8 @@ export function decodeUtf8(bytes: Uint8Array): string | null {
 export function toPlain(node: JsonNode): unknown {
   switch (node.kind) {
     case 'object': {
-      const out: Record<string, unknown> = {};
-      for (const [key, value] of node.entries) out[key] = toPlain(value);
-      return out;
+      // Not `out[key] = …`: that would lose a key called "__proto__", which the C# validator reports.
+      return Object.fromEntries(node.entries.map(([key, value]) => [key, toPlain(value)]));
     }
     case 'array':
       return node.items.map(toPlain);

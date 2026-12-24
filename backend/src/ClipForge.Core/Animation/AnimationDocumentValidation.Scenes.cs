@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -16,6 +17,9 @@ internal sealed partial class AnimationDocumentValidation
     private readonly HashSet<string> sceneNames = new(StringComparer.Ordinal);
     private readonly HashSet<Guid> layerIds = [];
     private bool scenesUsable;
+
+    /// <summary>Good track props of the whole document, for their warnings.</summary>
+    private readonly List<(string Path, MotionTrack Track)> tracks = [];
 
     /// <summary>
     /// Absolute start of the next scene. It becomes null as soon as one scene has no duration;
@@ -36,6 +40,7 @@ internal sealed partial class AnimationDocumentValidation
         public AnimationEntryReference? TemplateReference { get; set; }
         public AnimationCatalogEntry? Template { get; set; }
         public JsonObject? Props { get; set; }
+        public IReadOnlyList<AnimationTrackUse> Tracks { get; set; } = [];
         public List<LayerState> Layers { get; } = [];
         public AnimationSceneTiming? Timing { get; set; }
         public AnimationTransition Transition { get; set; } = new(AnimationTransition.Cut);
@@ -126,6 +131,7 @@ internal sealed partial class AnimationDocumentValidation
         ReadTransition(scene, state);
         ReadTiming(scene, state);
         CheckTransitionFits(state);
+        CheckTracks(state.Tracks, state.DurationFrames);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -221,6 +227,7 @@ internal sealed partial class AnimationDocumentValidation
         if (state.Template is { } template)
         {
             state.Props = ValidateEntryProps(props, template, state.Path + "/props");
+            state.Tracks = environment.Tracks;
         }
     }
 
@@ -228,6 +235,7 @@ internal sealed partial class AnimationDocumentValidation
     private JsonObject ValidateEntryProps(JsonElement props, AnimationCatalogEntry entry, string path)
     {
         environment.EntryId = entry.Id;
+        environment.Tracks = [];
         var resolved = AnimationPropValidator.ValidateProps(props, entry.Props, path, environment, sink);
         foreach (var hit in AnimationTex.Invalid(entry, resolved))
         {
@@ -238,6 +246,20 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         return resolved;
+    }
+
+    /// <param name="uses">The track props of one layer or template scene.</param>
+    /// <param name="durationFrames">Of that layer or scene; null when it is not known.</param>
+    private void CheckTracks(IReadOnlyList<AnimationTrackUse> uses, int? durationFrames)
+    {
+        foreach (var use in uses)
+        {
+            // No WordFrame yet: a point by word is refused until something resolves it against the transcript.
+            if (AnimationPropValidator.CheckTrack(use, new(durationFrames), sink) is { } track)
+            {
+                tracks.Add((use.Path, track));
+            }
+        }
     }
 
     private void ReadLayersScene(JsonElement scene, SceneState state)
@@ -365,6 +387,7 @@ internal sealed partial class AnimationDocumentValidation
             state.Element is { } element)
         {
             state.Props = ValidateEntryProps(props, element, path + "/props");
+            CheckTracks(environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null);
         }
 
         // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.

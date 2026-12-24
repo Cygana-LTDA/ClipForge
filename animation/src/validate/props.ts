@@ -10,7 +10,8 @@
 import { retiredValue } from '../catalog/retired.ts';
 import type { ItemSchema, PropSchema } from '../manifest/types.ts';
 import { BASE_COLOR_TOKENS } from '../manifest/types.ts';
-import { childPointer, type JsonNode } from './json.ts';
+import { resolveTrack, trackRangeIssues, type Track, type TrackTiming } from '../time/track.ts';
+import { childPointer, toPlain, type JsonNode } from './json.ts';
 import type { LayerRefUse } from './layer-hosting.ts';
 import { reportNotFinite } from './reader.ts';
 import {
@@ -52,8 +53,26 @@ export interface PropContext {
   colorMode: 'document' | 'manifest-default';
   /** Collector of the layers named by the props of one layer (for the hosting circles). */
   layerRefs?: LayerRefUse[];
+  /** Collector of the track props: they are checked once the duration of the layer or scene is known (checkTrack). */
+  tracks?: TrackUse[];
   /** Collector of referenced series ids (for data.unused). */
   usedDataIds?: Set<string>;
+}
+
+/** One `track` prop as written. */
+export interface TrackUse {
+  path: string;
+  value: unknown;
+  min: number;
+  max: number;
+}
+
+/** Reports the errors of a track prop and returns it with its points on frames, or null (an error, or timing not known). */
+export function checkTrack(use: TrackUse, timing: TrackTiming, issues: IssueList): Track | null {
+  const { track, issues: found } = resolveTrack(use.value, timing);
+  if (track) found.push(...trackRangeIssues(track, use.min, use.max));
+  for (const { code, path, message } of found) issues.error(code, use.path + path, message);
+  return found.length > 0 ? null : track;
 }
 
 export type RichTextParse = { ok: true; visible: string; keywords: number } | { ok: false; reason: string };
@@ -269,6 +288,18 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
         });
       } else {
         ctx.layerRefs?.push({ path, target: node.value.toLowerCase() });
+      }
+      return;
+    }
+    case 'track': {
+      if (node.kind !== 'object') return typeError('object');
+      const use: TrackUse = { path, value: toPlain(node), min: schema.min, max: schema.max };
+      if (ctx.colorMode === 'manifest-default') {
+        // Points depend on the duration of a layer that does not exist yet.
+        if (node.map.has('points')) issues.error('props.type', path, 'O default de um valor animado é fixo: { "value": 0 }.');
+        else checkTrack(use, { durationFrames: null }, issues);
+      } else {
+        ctx.tracks?.push(use);
       }
       return;
     }

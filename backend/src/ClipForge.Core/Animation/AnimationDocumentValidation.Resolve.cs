@@ -110,6 +110,14 @@ internal sealed partial class AnimationDocumentValidation
 
     private void AddWarnings(int total)
     {
+        foreach (var (path, track) in tracks)
+        {
+            foreach (var warning in track.Warnings())
+            {
+                sink.Warning(warning.Code, path + warning.Path, warning.Message);
+            }
+        }
+
         if (total > AnimationComposition.ReelsDurationFrames)
         {
             sink.Warning(AnimationIssueCodes.DocumentDurationOverReels, "/scenes",

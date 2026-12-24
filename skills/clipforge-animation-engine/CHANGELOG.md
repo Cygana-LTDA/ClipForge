@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **0.47.0 (2026-12-24, valor animado no contrato).** Nenhum desenho muda e nenhum item publicado usa ainda.
+  - Tipo de prop `track`: um número fixo ou com pontos no tempo e curva por trecho, conferido igual em TypeScript e C# (`docs/index.html#animacao-documento`).
+  - Erros `curve.*` e `track.*`, e os avisos `track.segment_short` e `track.ramp_short` (`docs/index.html#animacao-validacao`).
+
 - **0.46.2 (2026-12-23).** **Os testes citados passam pelo `scripts/run_tests.py` (23/12/2026).** Só texto.
 
 - **0.46.1 (2026-12-23, trilhas que a máquina tem).** Nenhum desenho muda.

@@ -135,6 +135,28 @@ describe('manifest validator extras', () => {
     );
   });
 
+  // The same table as in MotionCurveTests.cs (Track_props_of_a_manifest).
+  test('track props: a range is required and the default is a fixed value inside it', () => {
+    const text = readFileSync(join(fixturesRoot, 'manifest', 'templates.manifest.json'), 'utf8');
+    const cases: [Record<string, unknown>, string[]][] = [
+      [{ min: 0, max: 1 }, []],
+      [{ min: 0, max: 1, default: { value: 1 } }, []],
+      [{ max: 1 }, ['manifest.prop_schema_invalid /min']],
+      [{ min: 2, max: 1 }, ['manifest.prop_schema_invalid /max']],
+      [{ min: 0, max: 1, unit: 'px' }, ['manifest.prop_schema_invalid /unit']],
+      [{ min: 0, max: 1, default: 1 }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, default: { value: 2 } }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, default: { points: [{ frame: 0, value: 1 }] } }, ['manifest.default_invalid /default']],
+    ];
+    for (const [fields, expected] of cases) {
+      const manifest = JSON.parse(text) as AnimationManifest;
+      const last = manifest.templates.length - 1;
+      (manifest.templates[last].props as Record<string, unknown>).x = { type: 'track', required: false, ...fields };
+      const at = `/templates/${last}/props/x`;
+      assert.deepEqual(validateManifest(manifest).issues.map(({ code, path }) => `${code} ${path.replace(at, '')}`), expected, JSON.stringify(fields));
+    }
+  });
+
   test('rejects required/default inside list.of', () => {
     const manifest = base();
     (manifest.templates[0].props as Record<string, unknown>).tags = {

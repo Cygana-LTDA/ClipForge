@@ -1,0 +1,33 @@
+{
+  "document": "track-unknown-duration.json",
+  "context": "../../context/templates.context.json",
+  "note": "Sem a duração da camada ou da cena, o fim do valor animado não é conferido nem acusado de novo, e o ponto contado do fim fica sem quadro (a faixa dele também espera). A ordem dos pontos continua conferida.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "layer.frames_inverted",
+      "path": "/scenes/0/layers/0/endFrame"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/0/layers/1/props/x/points/1/frame"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/1/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "schema.range",
+      "path": "/scenes/2/timing/durationFrames"
+    },
+    {
+      "severity": "error",
+      "code": "track.order",
+      "path": "/scenes/2/props/x/points/1/frame"
+    }
+  ]
+}

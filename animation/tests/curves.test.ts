@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCurve, type MotionCurve } from '../src/time/curve.ts';
 import { Easing } from '../src/time/easing.ts';
-import { resolveTrack, roundHalfUp, trackAt, trackExtent, trackRangeIssues, trackTurns, type Track, type TrackTiming } from '../src/time/track.ts';
+import { resolveTrack, roundHalfUp, trackAt, trackExtent, trackRangeIssues, trackTurns, trackWarnings, type Track, type TrackTiming } from '../src/time/track.ts';
 import { fixturesRoot } from './helpers/fixtures.ts';
 
 const fixture = JSON.parse(readFileSync(join(fixturesRoot, 'curves', 'curves.json'), 'utf8'));
@@ -20,9 +20,9 @@ function curveOf(text: string): MotionCurve {
 const timing = (durationFrames: number, words: Record<string, number> = {}): TrackTiming => ({ durationFrames, wordFrame: (word) => words[word] });
 
 function trackOf(input: unknown, at: TrackTiming): Track {
-  const result = resolveTrack(input, at);
-  assert.ok(result.ok, JSON.stringify(result));
-  return result.track;
+  const { track, issues } = resolveTrack(input, at);
+  assert.ok(track, JSON.stringify(issues));
+  return track;
 }
 
 const issueKeys = (issues: readonly { code: string; path: string }[]) => issues.map(({ code, path }) => `${code} ${path}`).sort();
@@ -71,8 +71,23 @@ describe('shared fixture', () => {
     const { durationFrames, words, cases } = fixture.invalidTracks;
     for (const { name, track, issues } of cases) {
       const result = resolveTrack(track, timing(durationFrames, words));
-      assert.ok(!result.ok, name);
+      assert.equal(result.track, null, name);
       assert.deepEqual(issueKeys(result.issues), issueKeys(issues), name);
+    }
+  });
+
+  test('what depends on a timing nobody knows is not reported', () => {
+    for (const { name, track, durationFrames, words, issues } of fixture.partialTiming) {
+      const wordFrame = words === 'none' ? undefined : words && ((word: number) => words[word]);
+      assert.deepEqual(issueKeys(resolveTrack(track, { durationFrames, wordFrame }).issues), issueKeys(issues), name);
+    }
+    assert.equal(resolveTrack({ points: [{ frame: 0, from: 'end', value: 0 }] }, { durationFrames: null }).track, null);
+  });
+
+  test('warnings', () => {
+    for (const { name, track, durationFrames, issues } of fixture.warnings) {
+      const warnings = trackWarnings(trackOf(track, timing(durationFrames)));
+      assert.deepEqual(issueKeys(warnings), issueKeys(issues), name);
     }
   });
 
@@ -146,9 +161,9 @@ describe('curves', () => {
 describe('tracks', () => {
   test('numbers that JSON does not write are refused', () => {
     for (const value of [Number.NaN, Infinity, -Infinity]) {
-      const result = resolveTrack({ value }, timing(30));
-      assert.ok(!result.ok);
-      assert.deepEqual(issueKeys(result.issues), ['track.value /value']);
+      const points = [{ frame: value, value }];
+      assert.deepEqual(issueKeys(resolveTrack({ value }, timing(30)).issues), ['number.not_finite /value']);
+      assert.deepEqual(issueKeys(resolveTrack({ points }, timing(30)).issues), ['number.not_finite /points/0/frame', 'number.not_finite /points/0/value']);
     }
     assert.throws(() => trackAt({ kind: 'fixed', value: 1 }, Number.NaN), RangeError);
     assert.throws(() => resolveTrack({ value: 1 }, timing(0)), RangeError);
@@ -156,10 +171,8 @@ describe('tracks', () => {
 
   test('a point by word needs narration, and a collision names the words', () => {
     const silent = resolveTrack({ points: [{ word: 3, value: 0 }] }, { durationFrames: 30 });
-    assert.ok(!silent.ok);
     assert.match(silent.issues[0].message, /narração/);
     const collision = resolveTrack({ points: [{ word: 3, value: 0 }, { word: 4, value: 1 }] }, timing(30, { 3: 12, 4: 12 }));
-    assert.ok(!collision.ok);
     assert.match(collision.issues[0].message, /palavra 4 e a palavra 3 .*mesmo quadro/i);
   });
 

@@ -48,6 +48,7 @@ const TYPE_KEYS: Record<string, string[]> = {
   asset: ['kinds'],
   dataRef: [],
   layerRef: [],
+  track: ['min', 'max'],
   list: ['of', 'min', 'max'],
   object: ['fields'],
 };
@@ -401,6 +402,7 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
       break;
     }
     case 'number':
+    case 'track':
     case 'integer': {
       const min = finite('min', type === 'integer');
       const max = finite('max', type === 'integer');
@@ -469,7 +471,7 @@ function validatePropSchema(node: JsonNode, path: string, read: Reader, issues: 
     return;
   }
   // The default must pass the prop's own validation, with no document context:
-  // colors only as hex or base token, and no asset or series can be referenced.
+  // colors only as hex or base token, no asset or series can be referenced, and a track is a fixed value.
   const scratch = new IssueList();
   validateValue(
     defaultNode,

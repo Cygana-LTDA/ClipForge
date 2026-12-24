@@ -55,6 +55,7 @@ import {
   type SceneTiming,
   type Transition,
 } from '../composition/types.ts';
+import { trackWarnings, type Track } from '../time/track.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
   ENTRY_ID_PATTERN,
@@ -67,7 +68,7 @@ import {
   sameUuid,
   type ValidationIssue,
 } from './issues.ts';
-import { countNewWords, resolveProps, validateProps, visibleTexts, type PropContext } from './props.ts';
+import { checkTrack, countNewWords, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
 import { hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
@@ -252,6 +253,8 @@ class DocumentValidator {
    */
   private dataIds: Set<string> | null = new Set<string>();
   private readonly usedDataIds = new Set<string>();
+  /** Good track props of the whole document, for their warnings. */
+  private readonly tracks: { path: string; track: Track }[] = [];
   private readonly assets: Map<string, string>;
   private readonly documentHash: () => string;
 
@@ -889,7 +892,7 @@ class DocumentValidator {
     return entry;
   }
 
-  private propContext(entryId: string, siblingLayerIds: ReadonlySet<string> | null, layerRefs?: LayerRefUse[]): PropContext {
+  private propContext(entryId: string, siblingLayerIds: ReadonlySet<string> | null, layerRefs: LayerRefUse[] | undefined, tracks: TrackUse[]): PropContext {
     return {
       entryId,
       documentVersion: this.version,
@@ -899,15 +902,25 @@ class DocumentValidator {
       dataIds: this.dataIds,
       siblingLayerIds,
       layerRefs,
+      tracks,
       colorMode: 'document',
       usedDataIds: this.usedDataIds,
     };
   }
 
-  /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
-  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
+  /**
+   * Props of a template or element: the manifest schema, then the rules the schema cannot express. `durationFrames` is
+   * the one of the layer or template scene; null when it is not known.
+   */
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, durationFrames: number | null, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
     if (propsNode === undefined) return;
-    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs), this.issues);
+    const tracks: TrackUse[] = [];
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs, tracks), this.issues);
+    for (const use of tracks) {
+      // No wordFrame yet: a point by word is refused until something resolves it against the transcript.
+      const track = checkTrack(use, { durationFrames }, this.issues);
+      if (track) this.tracks.push({ path: use.path, track });
+    }
     if (propsNode.kind !== 'object') return;
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
@@ -927,7 +940,7 @@ class DocumentValidator {
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
-    this.checkEntryProps(entry, propsNode, path);
+    this.checkEntryProps(entry, propsNode, path, duration);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -1008,7 +1021,7 @@ class DocumentValidator {
       if (!entry) return;
       const siblings = sceneIds.includes(null) ? null : new Set(sceneIds.filter((other): other is string => other !== sceneIds[j]));
       const refs: LayerRefUse[] = [];
-      this.checkEntryProps(entry, propsNode, layerPath, siblings, refs);
+      this.checkEntryProps(entry, propsNode, layerPath, frames, siblings, refs);
       if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), startFrame: startFrame!, endFrame: endFrame!, refs });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
@@ -1146,6 +1159,9 @@ class DocumentValidator {
 
   /** Warnings are only computed when there is no error. */
   private computeWarnings(total: number, dataNodes: (JsonObjectNode | undefined)[], scenes: SceneOutcome[]): void {
+    for (const { path, track } of this.tracks) {
+      for (const warning of trackWarnings(track)) this.issues.warning(warning.code, path + warning.path, warning.message);
+    }
     dataNodes.forEach((node, i) => {
       const id = node?.map.get('id');
       if (id?.kind === 'string' && !this.usedDataIds.has(id.value)) {

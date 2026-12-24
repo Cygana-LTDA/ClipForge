@@ -35,6 +35,8 @@ export interface MotionCurve {
   max: number;
   /** In time order. Empty for a curve that never turns back. */
   turns: readonly CurveTurn[];
+  /** `speed` only: shares of the time spent speeding up and braking. */
+  ramps?: readonly [up: number, down: number];
 }
 
 export type CurveErrorCode =
@@ -212,7 +214,9 @@ export function parseCurve(text: string): CurveParse {
     if (!(a >= 0 && a <= b && b <= 1)) {
       return refuse('curve.range', `Em ${quoted(text)}, vale 0 ≤ a ≤ b ≤ 1: a é onde chega à velocidade máxima e b, onde começa a frear.`);
     }
-    return curve(text, 'speed', (u) => speedAt(a, b, u));
+    const parsed = curve(text, 'speed', (u) => speedAt(a, b, u));
+    if (parsed.ok) parsed.curve.ramps = [a, 1 - b];
+    return parsed;
   }
   const [x1, y1, x2, y2] = numbers;
   if (!(x1 >= 0 && x1 <= 1 && x2 >= 0 && x2 <= 1)) {
