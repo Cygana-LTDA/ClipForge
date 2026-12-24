@@ -13,6 +13,7 @@ lista.json: [{"som": "gaivota:duas", "plano": 4, "em": 0.3}, {"arquivo": "porta.
   descem 10 dB embaixo de cada fala. Sem --cama, a trilha é uma faixa qualquer: repete se for curta, e só ela desce. Vídeo sem voz: escreva - no lugar da pasta dos áudios.
 Nada é sobrescrito."""
 import os,sys,re,json,argparse,subprocess,tempfile,math
+for _k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS'): os.environ.setdefault(_k,'1')      # antes do numpy: cada linha de execução que ele abre reserva memória
 import numpy as np
 TAXA=48000; ALVO=-14.; PICO=-1.5      # LUFS e dBTP que as redes esperam
 CAMA=-16.      # LUFS da música quando os volumes de uma lista foram acertados com ela (comandos/sons.py compor)
@@ -116,7 +117,33 @@ voz.falas_atual=anota; v=render_.carrega(sys.argv[2]).monta(); print("\\n"+json.
 
 # mistura -----------------------------------------------------------------------------------------------------------------------
 def _db(x): return 10**(x/20)
-def _rms(x): p=TAXA//20; n=len(x)//p; q=(x[:n*p].reshape(n,-1)**2).mean(1) if n else (x**2).mean(keepdims=True); q=q[q>max(q.max()*1e-3,1e-10)]; return float(np.sqrt(q.mean())) if len(q) else 0.
+def _rms(x):
+    """A força de um som, sem contar o silêncio. x = as amostras ou os pedaços delas, em ordem (_cortes)."""
+    p=TAXA//20; Q=[]
+    for y in [x] if isinstance(x,np.ndarray) else x:
+        n=len(y)//p
+        if n: Q.append((y[:n*p].reshape(n,-1)**2).mean(1))
+    q=np.concatenate(Q) if Q else (y**2).mean(keepdims=True); q=q[q>max(q.max()*1e-3,1e-10)]; return float(np.sqrt(q.mean())) if len(q) else 0.
+PEDACO=TAXA*10      # múltiplo do vigésimo de segundo de _rms: assim a conta em pedaços é a mesma, bit a bit, do som inteiro
+def _cortes(n): return [(a,min(n,a+PEDACO)) for a in range(0,n,PEDACO)]
+class _Disco:
+    """Som estéreo num arquivo provisório, lido e escrito por trechos: um vídeo de 20 minutos ocupa a memória de dez segundos."""
+    def __init__(s,a,n=None):
+        s.f=open(a,'rb' if n is None else 'w+b')
+        if n is not None: s.f.truncate(n*8)      # nasce em silêncio
+        s.n=os.path.getsize(a)//8 if n is None else n
+    def le(s,a,b): s.f.seek(a*8); return np.frombuffer(s.f.read((b-a)*8),np.float32).reshape(-1,2)
+    def poe(s,x,a): s.f.seek(a*8); s.f.write(np.ascontiguousarray(x,np.float32).data)
+    def pedacos(s): return (s.le(a,b) for a,b in _cortes(s.n))
+    def __enter__(s): return s
+    def __exit__(s,*a): s.f.close()
+def _musica(m,repete,a,b):
+    """O trecho a..b da trilha no tempo do vídeo: repetida desde o começo ou, sem repetir, com silêncio depois do fim."""
+    x=np.zeros((b-a,2),np.float32); i=a
+    while i<b and (repete or i<m.n): j=i%m.n; k=min(b-i,m.n-j); x[i-a:i-a+k]=m.le(j,j+k); i+=k
+    return x
+CURTO=TAXA*180      # até 3 minutos a música é medida inteira, como sempre foi: o som das histórias já feitas não muda
+def _lufs(B,d): return B.lufs(d.le(0,d.n).T) if d.n<=CURTO else B.lufs_aos_poucos(lambda i,j:d.le(i,j).T,d.n)
 def _rampa(alvo,desce,sobe):
     """Suaviza um ganho (um valor a cada 10 ms) e o estica para as amostras: desce em `desce` segundos, antes da fala, e sobe em `sobe`, depois dela."""
     n=max(1,round(desce*100)); m=max(1,round(sobe*100)); g=alvo.copy()
@@ -147,63 +174,21 @@ def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None,ca
     else: mudas=T['falas']
     falta=[f['id'] for f in T['falas'] if not _voz(audios,f['id'])]
     if falta: raise Erro('falta o áudio de: '+', '.join(falta))
-    E=_json(efeitos) if efeitos else []; ganho={}; niveis={}
+    E=_json(efeitos) if efeitos else []; ganho={}
     if not isinstance(E,list): raise Erro(f'{efeitos}: precisa ser uma lista')
     for e in [e for e in E if isinstance(e,dict) and 'fala' in e]:
         if set(e)!={'fala','volume_db'} or not isinstance(e['fala'],str) or not _num(e['volume_db']): raise Erro(f'ajuste de fala que não entendi: {json.dumps(e,ensure_ascii=False)}; use {{"fala": id, "volume_db": número}}')
         if e['fala'] not in {f['id'] for f in T['falas']}: raise Erro(f'o ajuste é da fala {e["fala"]!r}, que não está no vídeo; há {", ".join(f["id"] for f in T["falas"])}')
         if e['fala'] in ganho: raise Erro(f'há dois ajustes para a fala {e["fala"]!r}')
         ganho[e['fala']]=e['volume_db']
-    som=np.zeros((N,2),np.float32); fala=np.zeros(N//(TAXA//100)+1,bool); F=sorted(T['falas'],key=lambda f:f['ini'])
-    def poe(x,ini):
-        a=int(round(ini*TAXA)); x=x[:max(0,N-a)]; som[a:a+len(x)]+=x; return len(x)
-    for i,f in enumerate(F):
-        x=le_som(_voz(audios,f['id'])); u=util(x)
-        if u is None: raise Erro(f'{f["id"]}: o áudio está em silêncio')
-        x=x[u[0]:u[1]].copy(); k=min(240,len(x)//2); r=np.linspace(0,1,k)[:,None]; x[:k]*=r; x[len(x)-k:]*=r[::-1]; d=len(x)/TAXA; x*=_db(ganho.get(f['id'],0)); niveis[f['id']]=_rms(x)      # 5 ms nas pontas: sem estalo
-        if abs(d-f['dur'])>.08: avisos.append(f'{f["id"]} dura {_s(d)} s e o vídeo foi feito com {_s(f["dur"])} s: rode medir e final de novo, ou a boca e a legenda ficam fora do tempo')
-        if f['ini']+d>dv+.02: avisos.append(f'{f["id"]} passa do fim do vídeo e foi cortada')
-        if i+1<len(F) and f['ini']+d>F[i+1]['ini']+.05: avisos.append(f'{f["id"]} entra por cima de {F[i+1]["id"]}')
-        poe(np.repeat(x,2,1),f['ini']); fala[int(f['ini']*100):int((f['ini']+d)*100)+1]=True
-    meio=float(np.median(list(niveis.values()))) if len(niveis)>2 else 0.
-    for i,q in niveis.items() if meio else ():
-        d=20*math.log10(q/meio)
-        if abs(d)>6: avisos.append(f'{i} está {abs(d):.0f} dB mais {"alta" if d>0 else "baixa"} que o meio das falas; se não é {"grito" if d>0 else "sussurro"}, ponha na lista {{"fala": "{i}", "volume_db": {round(ganho.get(i,0)-d)}}}')
-    voz=_rms(som); cala=np.zeros(len(fala),bool); fx=np.zeros_like(som); P=_pista() if E or cama else None; C=[]
-    if P:
-        try:
-            q=P.Tempos({**T,'falas':mudas,'planos':[p for p in T.get('planos',[]) if isinstance(p,dict) and 'plano' in p]}); q.dur=dv; E=P.acerta(E,q,P.pulsos_de(trilha) if trilha else None)
-            C=P.camadas(E,q,N,os.path.dirname(os.path.abspath(efeitos or tempos)),lambda a:le_som(a,2).T)
-        except P.Erro as e: raise Erro(str(e)) from None
-        if C: fx=P.soma(C,N).T.astype(np.float32)
-        for e in E:
-            if 'trilha_some' in e: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True
-    if trilha:
-        m=le_som(trilha,2); g=_rampa(np.where(fala,0.,1.),.18,.45); some=_rampa(np.where(cala,0.,1.),.25,.4); estica=lambda g:np.interp(np.arange(N)/(TAXA/100),np.arange(len(g)),g).astype(np.float32)[:,None]
-        if len(m)<N and not cama: avisos.append(f'a trilha tem {_s(len(m)/TAXA)} s e foi repetida para cobrir o vídeo'); m=np.tile(m,(-(-N//len(m)),1))
-        if len(m)<N-TAXA//10: avisos.append(f'a música tem {_s(len(m)/TAXA)} s e o vídeo, {_s(dv)} s: componha de novo com os tempos deste vídeo')
-        m=np.pad(m[:N],((0,max(0,N-len(m))),(0,0))); r=_rms(m)
-        if not r: raise Erro('a trilha está em silêncio')
-        baixa=lambda m:P.abaixa(m.T,E,C,q).T.astype(np.float32) if P else m      # o que a lista pede: cede_db e silencio
-        if cama:      # os volumes da lista valem para a música em CAMA LUFS; juntas, música e lista ficam na força da voz
-            m=baixa(m*_db(CAMA-P.B.lufs(m.T)))*estica(some)+fx; fx=np.zeros_like(som)
-            if voz: m*=voz/_db(P.B.lufs(m.T))
-            m*=estica(_db(-10*(1-g)))
-        else:
-            if voz: m*=voz/r*_db(-9)      # sozinha, a trilha fica 9 dB abaixo da voz
-            g=_db(-12*(1-g))*some      # debaixo da voz, mais 12 dB
-            g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); m=baixa(m)*estica(g)
-        som+=m*_db(volume_trilha)
-    som+=fx
-    if not np.abs(som).max()>1e-5: raise Erro('não há som para misturar')
-    os.makedirs(os.path.dirname(os.path.abspath(saida)),exist_ok=True); parcial=saida[:-4]+'.parcial.mp4'
     with tempfile.TemporaryDirectory() as tmp:
-        bruto,pronto=os.path.join(tmp,'bruto.wav'),os.path.join(tmp,'pronto.wav'); _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i','-','-c:a','pcm_f32le',bruto,entrada=som.tobytes()); g=alvo-volume(bruto)[0]
+        avisos+=_mistura(tmp,dv,N,T,mudas,audios,E,os.path.dirname(os.path.abspath(efeitos or tempos)),ganho,trilha,volume_trilha,cama); bruto,pronto=os.path.join(tmp,'bruto.wav'),os.path.join(tmp,'pronto.wav'); g=alvo-volume(bruto)[0]
         if not math.isfinite(g): raise Erro('o som é baixo ou curto demais para medir o volume')
         for _ in range(4):      # o limitador tira um pouco do volume: mede e corrige
             _roda('ffmpeg','-v','error','-y','-i',bruto,'-af',f'volume={g:.3f}dB,aresample={TAXA*4},alimiter=limit={_db(PICO-.3):.4f}:level=false:attack=2:release=60,aresample={TAXA}','-c:a','pcm_f32le',pronto); i,_p=volume(pronto)
             if abs(alvo-i)<.3: break
             g+=alvo-i
+        os.makedirs(os.path.dirname(os.path.abspath(saida)),exist_ok=True); parcial=saida[:-4]+'.parcial.mp4'
         try:
             _roda('ffmpeg','-v','error','-y','-i',video,'-i',pronto,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',parcial); i,p=volume(parcial)
             if os.path.exists(saida): raise Erro(f'{saida} apareceu enquanto eu misturava; escolha outro nome')
@@ -211,7 +196,66 @@ def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None,ca
         finally:
             if os.path.exists(parcial): os.remove(parcial)
     if abs(i-alvo)>1: avisos.append('o volume não chegou ao alvo: há pico muito acima do resto em alguma fala ou efeito')
-    print(f'{saida}  {_s(dv)} s, {len(F)} falas, {i:.1f} LUFS, pico {p:.1f} dBTP, imagem copiada sem recompressão'.replace(' -',' −')); [print('- '+a) for a in avisos]; return avisos
+    print(f'{saida}  {_s(dv)} s, {len(T["falas"])} falas, {i:.1f} LUFS, pico {p:.1f} dBTP, imagem copiada sem recompressão'.replace(' -',' −')); [print('- '+a) for a in avisos]; return avisos
+def _mistura(tmp,dv,N,T,mudas,audios,E,pasta,ganho,trilha,volume_trilha,cama):
+    """Grava tmp/bruto.wav, a soma de vozes, trilha e efeitos em N amostras, e devolve os avisos. Nada do tamanho do vídeo fica na memória: tudo anda em pedaços (_cortes)."""
+    avisos=[]; niveis={}; fala=np.zeros(N//(TAXA//100)+1,bool); F=sorted(T['falas'],key=lambda f:f['ini']); mistura=os.path.join(tmp,'mistura.f32')
+    with _Disco(mistura,N) as som:
+        for i,f in enumerate(F):
+            x=le_som(_voz(audios,f['id'])); u=util(x)
+            if u is None: raise Erro(f'{f["id"]}: o áudio está em silêncio')
+            x=x[u[0]:u[1]].copy(); k=min(240,len(x)//2); r=np.linspace(0,1,k)[:,None]; x[:k]*=r; x[len(x)-k:]*=r[::-1]; d=len(x)/TAXA; x*=_db(ganho.get(f['id'],0)); niveis[f['id']]=_rms(x)      # 5 ms nas pontas: sem estalo
+            if abs(d-f['dur'])>.08: avisos.append(f'{f["id"]} dura {_s(d)} s e o vídeo foi feito com {_s(f["dur"])} s: rode medir e final de novo, ou a boca e a legenda ficam fora do tempo')
+            if f['ini']+d>dv+.02: avisos.append(f'{f["id"]} passa do fim do vídeo e foi cortada')
+            if i+1<len(F) and f['ini']+d>F[i+1]['ini']+.05: avisos.append(f'{f["id"]} entra por cima de {F[i+1]["id"]}')
+            a=int(round(f['ini']*TAXA)); x=x[:max(0,N-a)]
+            if len(x): som.poe(som.le(a,a+len(x))+x,a)
+            fala[int(f['ini']*100):int((f['ini']+d)*100)+1]=True
+        meio=float(np.median(list(niveis.values()))) if len(niveis)>2 else 0.
+        for i,q in niveis.items() if meio else ():
+            d=20*math.log10(q/meio)
+            if abs(d)>6: avisos.append(f'{i} está {abs(d):.0f} dB mais {"alta" if d>0 else "baixa"} que o meio das falas; se não é {"grito" if d>0 else "sussurro"}, ponha na lista {{"fala": "{i}", "volume_db": {round(ganho.get(i,0)-d)}}}')
+        voz=_rms(som.pedacos()); cala=np.zeros(len(fala),bool); P=_pista() if E or cama else None; C=[]; cede=[]
+        if P:
+            try:
+                q=P.Tempos({**T,'falas':mudas,'planos':[p for p in T.get('planos',[]) if isinstance(p,dict) and 'plano' in p]}); q.dur=dv; E=P.acerta(E,q,P.pulsos_de(trilha) if trilha else None)
+                C=P.camadas(E,q,N,pasta,lambda a:le_som(a,2).T)
+                if trilha: cede=P.presencas(C)
+            except P.Erro as e: raise Erro(str(e)) from None
+            for e in E:
+                if 'trilha_some' in e: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True
+        fx=lambda a,b:P.soma(C,N,a,b).T.astype(np.float32) if C else np.float32(0)
+        if not trilha: _fecha(som,fx)
+        else:
+            cru=os.path.join(tmp,'trilha.f32'); _roda('ffmpeg','-v','error','-y','-i',trilha,'-vn','-f','f32le','-ac','2','-ar',str(TAXA),cru)
+            with _Disco(cru) as m:
+                if not m.n or not all(np.isfinite(x).all() for x in m.pedacos()): raise Erro(f'{trilha}: sem áudio que se possa ler')
+                g=_rampa(np.where(fala,0.,1.),.18,.45); some=_rampa(np.where(cala,0.,1.),.25,.4); estica=lambda g,a,b:np.interp(np.arange(a,b)/(TAXA/100),np.arange(len(g)),g).astype(np.float32)[:,None]
+                repete=m.n<N and not cama; musica=lambda a,b:_musica(m,repete,a,b)
+                if repete: avisos.append(f'a trilha tem {_s(m.n/TAXA)} s e foi repetida para cobrir o vídeo')
+                elif m.n<N-TAXA//10: avisos.append(f'a música tem {_s(m.n/TAXA)} s e o vídeo, {_s(dv)} s: componha de novo com os tempos deste vídeo')
+                r=_rms(musica(a,b) for a,b in _cortes(N))
+                if not r: raise Erro('a trilha está em silêncio')
+                baixa=lambda x,a:P.abaixa(x.T,E,C,q,a,cede).T.astype(np.float32) if P else x      # o que a lista pede: cede_db e silencio
+                if cama:      # os volumes da lista valem para a música em CAMA LUFS; juntas, música e lista ficam na força da voz
+                    with _Disco(os.path.join(tmp,'cama.f32'),N) as c:
+                        for a,b in _cortes(N): c.poe(musica(a,b),a)
+                        k=_db(CAMA-_lufs(P.B,c))
+                        for a,b in _cortes(N): c.poe(baixa(c.le(a,b)*k,a)*estica(some,a,b)+fx(a,b),a)
+                        k=voz/_db(_lufs(P.B,c)) if voz else 1.; g=_db(-10*(1-g)); _fecha(som,lambda a,b:c.le(a,b)*k*estica(g,a,b)*_db(volume_trilha))
+                else:
+                    k=voz/r*_db(-9) if voz else 1.      # sozinha, a trilha fica 9 dB abaixo da voz
+                    g=_db(-12*(1-g))*some      # debaixo da voz, mais 12 dB
+                    g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); _fecha(som,lambda a,b:baixa(musica(a,b)*k,a)*estica(g,a,b)*_db(volume_trilha),fx)
+    _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i',mistura,'-c:a','pcm_f32le',os.path.join(tmp,'bruto.wav')); [os.remove(os.path.join(tmp,a)) for a in os.listdir(tmp) if a.endswith('.f32')]; return avisos
+def _fecha(som,*mais):
+    """Soma às vozes, pedaço a pedaço, o que cada função dá para o trecho (a, b), nessa ordem."""
+    pico=0.
+    for a,b in _cortes(som.n):
+        x=som.le(a,b)
+        for f in mais: x=x+f(a,b)
+        som.poe(x,a); pico=max(pico,float(np.abs(x).max()))
+    if not pico>1e-5: raise Erro('não há som para misturar')
 def main(argv=None):
     for f in (sys.stdout,sys.stderr):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento

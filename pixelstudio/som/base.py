@@ -152,13 +152,32 @@ def lufs(x):
     p = np.pad((_k(x) ** 2).sum(0), (0, SR))
     c = np.concatenate([[0], np.cumsum(p)])
     i = np.arange(0, x.shape[1] - int(.4 * SR), int(.1 * SR))
-    b = (c[i + int(.4 * SR)] - c[i]) / (.4 * SR)
+    return _portoes((c[i + int(.4 * SR)] - c[i]) / (.4 * SR))
+
+
+def _portoes(b):
+    """O volume a partir da potência de cada janela, sem as que são silêncio nem as 10 dB abaixo do meio (BS.1770)."""
     L = lambda v: -.691 + 10 * np.log10(v + 1e-20)
     g = b[L(b) > -70]
     if not len(g):
         return -99.0
     g = g[L(g) > L(g.mean()) - 10]
     return float(L(g.mean()))
+
+
+def lufs_aos_poucos(le, n, passo=30):
+    """O mesmo volume de `lufs` sem ter o som inteiro na memória: le(i, j) devolve as amostras i a j, (2, j - i). O filtro esquece o
+    passado em bem menos de um segundo, então cada pedaço leva um segundo de folga de cada lado. A diferença para `lufs` fica
+    abaixo de um milésimo de dB, mas não é zero: som já aprovado continua medido por `lufs`."""
+    h = SR // 10      # a janela de 0,4 s anda de 0,1 em 0,1 s
+    E = []
+    for a in range(0, n, passo * SR):
+        b, i, j = min(n, a + passo * SR), max(0, a - SR), min(n, a + (passo + 1) * SR)
+        e = (_k(le(i, j))[:, a - i:b - i] ** 2).sum(0)
+        E.append(np.add.reduceat(e, np.arange(0, b - a, h)))
+    E = np.concatenate(E)
+    k = len(range(0, n - 4 * h, h))
+    return _portoes(sum(E[q:q + k] for q in range(4)) / (4 * h)) if k else -99.0
 
 
 def forca(x):
