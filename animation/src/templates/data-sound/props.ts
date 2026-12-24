@@ -101,6 +101,13 @@ export const SHARED_FIELDS_V3 = {
   surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], brandSurface: true, label: 'Superfície', description: 'Fundo do kit da marca; número, eixo, pílula e fonte usam a tinta dele. `dark` é o preto de sempre.' },
 } satisfies Record<string, PropSchema>;
 
+/** What the horizontal of both templates changes: there the two sets of zones are about the caption, not about the buttons of a network. */
+export const HORIZONTAL_SHARED = {
+  layout: { description: 'safe (padrão) = o gráfico termina acima da faixa da legenda; reference = sem legenda, o gráfico desce até a fonte.' },
+};
+/** The title takes the column beside the chart. */
+export const HORIZONTAL_TITLE = { maxLines: 3 };
+
 export interface MetricProps {
   dataRef: string;
   title?: string;
