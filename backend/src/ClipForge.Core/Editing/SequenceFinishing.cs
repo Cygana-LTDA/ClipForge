@@ -106,11 +106,10 @@ public static partial class SequenceFinishing
         // Keep that extent editable without extending the original key grid.
         var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
         var extent = Math.Max(length + offset, inheritedEnd);
-        // The fade is multiplied in every pixel, so it does not take a table of values.
-        Validate(finish.Keys, Video, extent, name => name == "opacity" ? "a transparência ainda usa só as curvas simples" : null);
-        // The seven of the geometry become the corners of one filter; each colour is an expression of its own.
+        Validate(finish.Keys, Video, extent, _ => null);
+        // The seven of the geometry become the corners of one filter; the others are an expression each.
         SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
-        foreach (var name in Colors) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
+        foreach (var name in Colors.Append("opacity")) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
         if (finish.Crop is { } edges && edges != new FinishCrop())

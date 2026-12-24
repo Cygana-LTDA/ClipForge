@@ -47,6 +47,12 @@ internal sealed partial record SequenceRenderPlan
                 $",crop={Width}:{Height}:2:2"
             : "";
         graph.Add($"[fg{i}]{placed},format=yuva420p{transform},setsar=1[f{i}]");
+        if (SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault("opacity")))
+        {
+            FadeByMask(graph, i, $"({opacity})*({Table(Values(settings.Keys!["opacity"], 1, finish.Offset + from, to - from), "N", 0)})",
+                to - from, settings.Background == "transparent");
+            return;
+        }
         var alpha = Set("opacity") ? $"({opacity})*({Value("opacity", $"N+{finish.Offset + from}")})" : opacity;
         graph.Add($"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p{Alpha(alpha)}[layer{i}]");
 

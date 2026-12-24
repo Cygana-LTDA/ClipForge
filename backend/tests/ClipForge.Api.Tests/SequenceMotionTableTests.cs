@@ -91,6 +91,25 @@ public sealed partial class SequenceMotionTableTests
             $"[a]{Chain("linear")}[old];[b]{tables}[new];[old][new]", 120, 50);
     }
 
+    [Theory]
+    [Trait("Category", "Render")]
+    [InlineData("transparent")]
+    [InlineData("black")]
+    public async Task TheMaskFadesLikeTheExpressionToWithinOneLevel(string background)
+    {
+        string Layer(string curve, string name) => Regex.Replace(string.Join(';', Graph(new(Background: background,
+                Keys: new Dictionary<string, FinishKey[]> { ["opacity"] = [new(0, 1, curve), new(5, .3), new(8, .3, curve), new(11, 1)] }), 12).Split(";\n")
+            .SkipWhile(part => !part.StartsWith("[b0][f0]", StringComparison.Ordinal) && !part.EndsWith("[m0]", StringComparison.Ordinal))
+            .TakeWhile(part => !part.Contains("[layer0]overlay", StringComparison.Ordinal) && !part.StartsWith("[layer0]", StringComparison.Ordinal))), @"\[([bfcmsat]|layer)0\]", $"[$1{name}]");
+        var (old, mask) = (Layer("linear", "old"), Layer(Straight, "new"));
+        Assert.Contains("geq=lum='p(X,Y)'", old);
+        Assert.DoesNotContain("p(X,Y)", mask);
+        // The picture is smaller than the canvas and half see-through already.
+        await SameAsync($"color=c=black@{(background == "black" ? 1 : 0)}:s=1080x1920:r=30,format=yuva420p,trim=end_frame=12,split=2[bold][bnew];" +
+            $"color=c=red@0.5:s=1080x608:r=30,format=yuva420p,trim=end_frame=12,split=2[fold][fnew];{old};{mask};" +
+            "[layerold]extractplanes=a[x];[layernew]extractplanes=a[y];[x][y]", 12, 48.1);
+    }
+
     /// <summary>Compares two pictures frame by frame. <paramref name="graph"/> ends in their two labels.</summary>
     private static async Task SameAsync(string graph, int frames, double decibels)
     {

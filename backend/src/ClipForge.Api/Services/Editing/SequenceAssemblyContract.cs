@@ -99,7 +99,7 @@ public static class SequenceAssemblyContract
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
             motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames,
-                video = SequenceFinishing.Geometry.Concat(SequenceFinishing.Colors), framing = true, zoom = true, title = true },
+                video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };

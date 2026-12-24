@@ -59,6 +59,26 @@ internal sealed partial record SequenceRenderPlan
         return string.Join(',', chain);
     }
 
+    /// <summary>One value of transparency for each frame, computed on a picture of 2x2 and enlarged. The expression of the simple
+    /// curves (<see cref="Alpha"/>) runs on every pixel of the canvas instead, which a table of values would make much slower. The
+    /// value has 256 levels, like the transparency of the video itself, so the two ways differ by one level at most.</summary>
+    private static void FadeByMask(List<string> graph, int i, string value, long count, bool translucent)
+    {
+        graph.Add($"color=c=black:s=2x2:r={Fps},format=gray,trim=end_frame={count},geq=lum='255*({value})',scale={Width}:{Height}:flags=neighbor[m{i}]");
+        var composed = $"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p";
+        if (!translucent)
+        {
+            graph.Add($"{composed}[c{i}]");
+            graph.Add($"[c{i}][m{i}]alphamerge[layer{i}]");
+            return;
+        }
+        // What was already see-through around the picture stays so.
+        graph.Add($"{composed},split=2[c{i}][s{i}]");
+        graph.Add($"[s{i}]alphaextract,format=gray[a{i}]");
+        graph.Add($"[a{i}][m{i}]blend=all_mode=multiply[t{i}]");
+        graph.Add($"[c{i}][t{i}]alphamerge[layer{i}]");
+    }
+
     /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in
     /// <see cref="FinishVideo"/>, which stay for the simple curves.</summary>
     private static double[] Corners(IReadOnlyDictionary<string, FinishKey[]> keys, long clock)

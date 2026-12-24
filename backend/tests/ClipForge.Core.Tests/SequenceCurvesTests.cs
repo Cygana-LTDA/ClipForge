@@ -31,7 +31,7 @@ public sealed class SequenceCurvesTests
     [Fact]
     public void EveryMovementOfThePictureTakesAShapedCurve()
     {
-        foreach (var name in SequenceFinishing.Geometry.Concat(SequenceFinishing.Colors))
+        foreach (var name in SequenceFinishing.Video.Keys)
         {
             var range = SequenceFinishing.Video[name];
             SequenceFinishing.Validate(Moving(name, [new(0, range.Min, "speed(0.2,0.6)"), new(30, range.Max)]), Length);
