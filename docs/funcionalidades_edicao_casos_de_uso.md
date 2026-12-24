@@ -1,16 +1,14 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
-funcionalidade, tire o item daqui. São 44 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 690 sem cobertura.
+funcionalidade, tire o item daqui. São 185 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 410 sem cobertura.
 
-O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia)
+O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
 # **1. Timeline e manipulação de clipes**
 
-- **Timeline multitrilhas:** organização de vídeos, áudios, imagens, textos e efeitos em camadas independentes.  
-  **Cobertura parcial no ClipForge.** Sequência com faixas de vídeo, áudio, títulos e legendas.  
-  **Caso de uso:** Montar uma entrevista com fala, música, imagens de apoio e legendas editáveis separadamente.
 - **Magnetic Timeline:** reorganização automática dos clipes para evitar espaços vazios e sobreposições indesejadas.  
+  **Cobertura parcial no ClipForge.** Aparar e apagar fecham o vazio, e inserir empurra os seguintes, quando a pessoa pede. Mover um trecho ainda deixa lacuna.  
   **Caso de uso:** Reorganizar uma sequência rapidamente sem criar lacunas acidentais entre cenas.
 - **Selection Tool:** seleção e movimentação de elementos.  
   **Cobertura parcial no ClipForge.** Seleção de item e movimentação de trechos por quadro em Montagem.  
@@ -21,36 +19,35 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Trocar a parte de uma tomada exibida mantendo o espaço já reservado na montagem.
 - **Slide Edit:** movimentação de um clipe ajustando a duração dos clipes adjacentes.  
   **Caso de uso:** Deslocar uma tomada entre suas vizinhas sem alterar a duração total do conjunto.
-- **Rate Stretch:** ajuste da velocidade de reprodução pela alteração da duração do clipe.  
-  **Caso de uso:** Fazer uma demonstração caber em um intervalo de tempo predeterminado.
-- **Overwrite Edit:** inserção de um clipe substituindo os elementos existentes naquele intervalo.  
-  **Caso de uso:** Substituir um intervalo por uma imagem de apoio sem deslocar os demais cortes.
 - **Replace Clip:** substituição de um clipe preservando sua posição e, quando possível, seus atributos.  
+  **Cobertura parcial no ClipForge.** B-roll e música podem ser trocados no mesmo lugar. O trecho de vídeo principal ainda não.  
   **Caso de uso:** Trocar uma gravação provisória pela definitiva mantendo o posicionamento e os efeitos compatíveis.
 - **Snapping:** encaixe automático entre clipes, marcadores e pontos de corte.  
   **Caso de uso:** Alinhar cortes, legendas e efeitos sonoros com precisão sem ajustes manuais minuciosos.
 - **Track Lock:** bloqueio de trilhas contra alterações.  
   **Caso de uso:** Proteger a música ou as legendas enquanto outras trilhas são editadas.
 - **Track Visibility:** controle da visibilidade de uma trilha de vídeo.  
+  **Cobertura parcial no ClipForge.** A prévia pode mostrar uma faixa só. Não há botão para esconder uma faixa na montagem.  
   **Caso de uso:** Inspecionar o vídeo sem a interferência de sobreposições gráficas.
-- **Track Solo:** reprodução isolada de uma trilha.  
-  **Cobertura parcial no ClipForge.** A escuta em Prévia e QC pode isolar uma faixa ou um item.  
-  **Caso de uso:** Escutar apenas a narração para localizar problemas de gravação.
 - **Clip Grouping:** agrupamento de múltiplos elementos.  
+  **Cobertura parcial no ClipForge.** Mover um trecho leva junto vídeo, som e legendas dele. Não dá para agrupar elementos escolhidos.  
   **Caso de uso:** Mover juntos os elementos de uma abertura composta por texto, imagem e áudio.
 - **Link / Unlink:** associação ou separação entre áudio e vídeo.  
   **Cobertura parcial no ClipForge.** Roteamento independente de vídeo e áudio do trecho, inclusive para retirar um componente da composição.  
   **Caso de uso:** Editar o áudio de uma entrevista independentemente da imagem.
 - **Nesting:** transformação de uma sequência inteira em um único elemento editável.  
+  **Cobertura parcial no ClipForge.** Uma peça do motor de animação entra na sequência como um item só. Uma sequência dentro de outra ainda não.  
   **Caso de uso:** Tratar uma montagem complexa como um clipe dentro de outra sequência.
 - **Compound Clips:** combinação de múltiplos clipes em um contêiner.  
+  **Cobertura parcial no ClipForge.** Uma peça animada inteira entra na sequência como um item só, que se move e se repete. Não dá para juntar itens já postos nela.  
   **Caso de uso:** Reunir elementos de um título animado para mover ou reutilizar o conjunto.
 - **Adjustment Layers:** camadas que aplicam efeitos simultaneamente aos elementos inferiores.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, um ajuste de cor vale para o vídeo inteiro. Não há camada de ajuste na Edição.  
   **Caso de uso:** Aplicar uma correção de cor comum a várias tomadas de uma vez.
 - **Markers:** marcações temporais para referência.  
   **Caso de uso:** Marcar ganchos, erros ou pontos de revisão para retornar a eles posteriormente.
 - **Frame-by-frame Navigation:** navegação quadro a quadro.  
-  **Cobertura parcial no ClipForge.** Seleção de um quadro exato em Prévia e QC.  
+  **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Em Prévia e QC, a pessoa digita o quadro exato.  
   **Caso de uso:** Encontrar o quadro ideal para cortar uma ação ou sincronizar um efeito.
 - **Copy/Paste Attributes:** transferência de propriedades entre clipes.  
   **Caso de uso:** Replicar enquadramento, cor ou efeitos de um clipe em outros semelhantes.
@@ -61,6 +58,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O QC aponta lacunas. Trim e exclusão oferecem fechamento explícito em Montagem.  
   **Caso de uso:** Identificar e fechar lacunas que causariam telas pretas involuntárias.
 - **Multicam Editing:** alternância entre diferentes câmeras sincronizadas.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, as câmeras são alinhadas pelo som e a imagem de cada trecho sai da câmera escolhida. Falta a troca ao vivo, vendo todas.  
   **Caso de uso:** Editar podcasts com várias câmeras sem precisar alinhar cada troca manualmente.
 - **Filmstrip:** visualização de miniaturas dos quadros de um clipe.&#x20;  
   **Cobertura parcial no ClipForge.** A prévia gera uma prancha amostrada de quadros, em uma execução da versão.  
@@ -81,72 +79,70 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Skew:** inclinação geométrica da imagem.  
   **Caso de uso:** Inclinar um gráfico para acompanhar a geometria de uma superfície.
 - **Perspective Transform:** alteração da perspectiva visual.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, um vídeo aparece em perspectiva na tela de um aparelho da sala. Não vale para imagem solta na Edição.  
   **Caso de uso:** Fazer uma imagem frontal parecer posicionada em uma parede inclinada.
 - **Corner Pin:** manipulação independente dos quatro cantos de uma imagem.  
   **Caso de uso:** Encaixar uma interface nos quatro cantos de uma tela filmada.
 - **Stretch:** preenchimento do quadro por deformação das proporções.  
+  **Cobertura parcial no ClipForge.** A Edição estica largura e altura em separado, até 2 vezes. Não há opção de preencher o quadro de uma vez.  
   **Caso de uso:** Ocupar toda uma área com um elemento abstrato que admite deformação.
 - **Aspect Ratio Conversion:** conversão entre formatos como 16:9, 9:16, 4:5 e 1:1.  
   **Cobertura parcial no ClipForge.** Edição compõe fontes de diferentes proporções para saída vertical 9:16.  
   **Caso de uso:** Adaptar uma gravação horizontal para Reels, Shorts ou outras proporções.
 - **Auto Reframe:** reenquadramento automático do conteúdo.  
-  **Cobertura parcial no ClipForge.** O reenquadramento assistido em 9:16 propõe posição e escala estáticas por tomada a partir de um rosto ou de uma região indicada. Mostra quadros de evidência e conserva o ajuste manual quando a análise é inconclusiva.  
+  **Cobertura parcial no ClipForge.** Na Edição, o recorte vertical acha um rosto ou acompanha uma pessoa. Só vale para 9:16 e não segue objetos.  
   **Caso de uso:** Manter o assunto importante visível ao converter um vídeo para outro formato.
-- **Subject Centering:** centralização de uma pessoa ou objeto.  
-  **Caso de uso:** Posicionar o personagem principal no centro de um corte vertical.
 - **Smart Crop:** recorte orientado pelo conteúdo visual.  
+  **Cobertura parcial no ClipForge.** O recorte assistido preserva um rosto ou a região marcada pela pessoa. Não reconhece textos nem objetos sozinho.  
   **Caso de uso:** Recortar a imagem preservando rostos, objetos ou textos relevantes.
-- **Safe Zones:** delimitação de áreas seguras para textos e elementos.  
-  **Cobertura parcial no ClipForge.** Preset de título na área segura da sequência. A prévia de Anúncios verticais verifica áreas por destino.  
-  **Caso de uso:** Evitar que legendas sejam cobertas por botões e interfaces das plataformas.
 - **Alignment:** alinhamento de elementos.  
   **Caso de uso:** Organizar títulos e imagens em uma composição visual consistente.
 - **Distribution:** distribuição uniforme de elementos.  
   **Caso de uso:** Manter espaçamentos regulares entre vários cartões ou ícones.
 - **Grid Guides:** utilização de grades como referência visual.  
   **Caso de uso:** Aplicar regras de composição e posicionar elementos com precisão.
-- **Split Screen:** divisão da tela entre múltiplos vídeos.  
-  **Caso de uso:** Exibir duas perspectivas, como entrevistador e convidado, simultaneamente.
 
 # **3. Animações e Keyframes**
 
 - **Effect Keyframes:** animação dos parâmetros de efeitos.  
+  **Cobertura parcial no ClipForge.** Brilho, contraste e saturação mudam ao longo do trecho. O desfoque é parado.  
   **Caso de uso:** Aumentar um desfoque ou brilho somente durante um momento específico.
 - **Mask Keyframes:** animação de máscaras.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a caixa de desfoque ou tarja anda e muda de tamanho por pontos marcados à mão. Só há caixa retangular.  
   **Caso de uso:** Mover ou alterar o formato de uma máscara conforme o assunto se desloca.
 - **Graph Editor:** edição gráfica das curvas de animação.  
+  **Cobertura parcial no ClipForge.** As curvas da Edição são ajustadas por números. Não há desenho da curva para arrastar.  
   **Caso de uso:** Refinar manualmente o ritmo de entradas, saídas e movimentos complexos.
-- **Value Graph:** controle da evolução dos valores das propriedades.  
-  **Caso de uso:** Controlar a evolução exata de uma propriedade, como escala ou transparência.
 - **Motion Path:** definição da trajetória de movimentação.  
   **Caso de uso:** Visualizar e ajustar a trajetória percorrida por um elemento.
 - **Path Animation:** movimentação ao longo de um caminho personalizado.  
+  **Cobertura parcial no ClipForge.** Na animação, só o lápis segue um caminho desenhado. Outros elementos andam em linha reta.  
   **Caso de uso:** Animar um ícone seguindo uma linha curva ou percurso desenhado.
 - **Motion Blur:** desfoque associado ao movimento.  
   **Caso de uso:** Evitar que movimentos rápidos de texto pareçam excessivamente rígidos.
-- **Overshoot:** ultrapassagem temporária da posição final.  
-  **Caso de uso:** Fazer um título ultrapassar ligeiramente seu destino antes de se acomodar.
 - **Bounce Animation:** simulação de movimento elástico ou de quique.  
   **Caso de uso:** Dar uma resposta lúdica de quique a ícones ou chamadas.
 - **Spring Animation:** movimentação baseada em parâmetros de mola.  
+  **Cobertura parcial no ClipForge.** Na animação, títulos e cartões entram com a mola definida pela marca. A pessoa ainda não ajusta a mola em qualquer elemento.  
   **Caso de uso:** Criar movimentos elásticos naturais para interfaces e elementos gráficos.
 - **Wiggle:** geração de movimentos aleatórios ou semialeatórios.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art treme a tela, e o card do anúncio dá uma tremida curta. A Edição e o motor ainda não têm.  
   **Caso de uso:** Simular tremores, flutuação ou pequenos movimentos orgânicos.
 - **Loop Animation:** repetição contínua de uma animação.  
+  **Cobertura parcial no ClipForge.** Uma animação Lottie pode repetir sem parar. Os outros elementos não.  
   **Caso de uso:** Manter um fundo animado ou indicador funcionando continuamente.
 - **Ping-Pong Animation:** repetição alternada entre início e fim.  
   **Caso de uso:** Fazer uma seta oscilar repetidamente entre duas posições.
 - **Parenting:** vinculação das transformações de um elemento a outro.  
+  **Cobertura parcial no ClipForge.** Na animação, uma camada pode levar outra dentro dela, e no Cenário 3D um objeto fica preso a outro. A Edição não tem vínculo.  
   **Caso de uso:** Mover um conjunto de gráficos junto com seu elemento principal.
 - **Null Objects:** objetos invisíveis utilizados como controladores.  
   **Caso de uso:** Controlar vários elementos usando um único ponto de transformação invisível.
 - **Expressions:** utilização de expressões matemáticas ou código para controlar propriedades.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a interface é movida por código em função do tempo. A Edição recusa fórmulas.  
   **Caso de uso:** Vincular uma barra de progresso ao tempo ou automatizar movimentos repetitivos.
-- **Animation Presets:** reutilização de configurações de animação.  
-  **Caso de uso:** Reutilizar uma entrada animada em todos os títulos de uma série.
-- **Procedural Animation:** geração de animações a partir de regras e parâmetros.  
-  **Caso de uso:** Gerar padrões de movimento variados sem criar keyframes individualmente.
 - **Puppet Animation:** deformação e movimentação de partes específicas de uma imagem.&#x20;  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art move braços e pernas dos personagens dele. Não deforma uma ilustração qualquer.  
   **Caso de uso:** Animar braços, pernas ou outras partes de um personagem ilustrado.
 
   [image](https://www.google.com/s2/favicons?domain=https://helpx.adobe.com\&sz=32)
@@ -158,33 +154,25 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **4. Manipulação de tempo e velocidade**
 
 - **Speed Control:** alteração da velocidade de reprodução.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem do trecho pode ficar mais lenta ou mais rápida. O som não muda de velocidade, e a Edição não tem o controle.  
   **Caso de uso:** Ajustar o ritmo de uma cena para caber na duração pretendida.
-- **Slow Motion:** reprodução em câmera lenta.  
-  **Caso de uso:** Destacar uma ação rápida ou reação que merece observação detalhada.
-- **Fast Motion:** reprodução acelerada.  
-  **Caso de uso:** Condensar uma tarefa demorada sem precisar eliminar etapas.
 - **Reverse Playback:** reprodução invertida.  
   **Caso de uso:** Criar um efeito de retorno ou desfazer visualmente uma ação.
-- **Freeze Frame:** congelamento de um quadro.  
-  **Caso de uso:** Pausar uma reação para adicionar uma explicação ou efeito cômico.
-- **Frame Hold:** manutenção de um quadro por determinado intervalo.  
-  **Caso de uso:** Prolongar uma imagem estática enquanto a narração continua.
 - **Speed Ramping:** transição gradual entre velocidades diferentes.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem acelera ou desacelera numa rampa por trecho. Não há várias mudanças no mesmo trecho nem na Edição.  
   **Caso de uso:** Alternar entre velocidade normal, lenta e rápida para enfatizar uma ação.
 - **Time Remapping:** controle independente da relação entre tempo original e tempo de reprodução.  
   **Caso de uso:** Criar uma sequência com mudanças precisas de velocidade e direção.
 - **Time Stretch:** expansão ou compressão da duração do conteúdo.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a imagem de um trecho é ajustada à duração. O som não estica nem encolhe.  
   **Caso de uso:** Ajustar a duração de uma gravação ao espaço disponível na montagem.
-- **Optical Flow:** geração de quadros intermediários baseada na estimativa de movimento.  
-  **Caso de uso:** Suavizar câmera lenta produzida a partir de gravações com poucos quadros.
 - **Frame Blending:** combinação de quadros adjacentes para suavizar movimentos.  
   **Caso de uso:** Reduzir a sensação de saltos ao adaptar a velocidade de uma tomada.
 - **Frame Sampling:** seleção ou repetição de quadros existentes.  
-  **Cobertura parcial no ClipForge.** Pranchas amostram quadros em uma janela da sequência.  
+  **Cobertura parcial no ClipForge.** A Edição repete ou descarta quadros para chegar a 30 por segundo. Mudar velocidade assim só existe no anúncio vertical.  
   **Caso de uso:** Adaptar taxas de quadros ou velocidade com baixo custo de processamento.
-- **Frame Interpolation:** geração de quadros intermediários.  
-  **Caso de uso:** Criar movimento mais fluido ao aumentar a taxa de quadros ou desacelerar uma cena.
 - **Time Lapse:** compressão temporal de acontecimentos longos.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, um trecho pode correr até 30 vezes mais rápido. Horas em poucos segundos pedem mais que isso.  
   **Caso de uso:** Mostrar uma construção, pôr do sol ou processo de horas em poucos segundos.
 - **Hyperlapse:** compressão temporal combinada com deslocamento de câmera.  
   **Caso de uso:** Condensar um percurso de câmera longo em um movimento rápido.
@@ -193,41 +181,27 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Pitch Preservation:** preservação da tonalidade da voz ao alterar a velocidade do áudio.  
   **Caso de uso:** Acelerar uma explicação sem deixar a voz artificialmente aguda.
 - **Loop Playback:** repetição de determinado intervalo.  
+  **Cobertura parcial no ClipForge.** A prévia da animação repete a peça inteira. Não dá para repetir só um intervalo.  
   **Caso de uso:** Repetir uma passagem para revisar a sincronização ou criar um efeito cíclico.
 - **Temporal Offset:** deslocamento temporal entre camadas.  
+  **Cobertura parcial no ClipForge.** Na animação, cada camada começa no quadro que a pessoa quiser. Não há efeito que crie as cópias atrasadas.  
   **Caso de uso:** Atrasar uma sobreposição ou duplicata para gerar rastros e relações temporais.
-- **Frame Rate Conversion:** conversão entre diferentes taxas de quadros.  
-  **Cobertura parcial no ClipForge.** A sequência compõe fontes CFR ou VFR na grade fixa de 30 fps.  
-  **Caso de uso:** Uniformizar materiais capturados em taxas diferentes para uma entrega consistente.
 
 # **5. Cortes e mecanismos de montagem**
 
 - **Match Cut:** conexão entre cenas por semelhança visual, sonora ou de movimento.  
   **Caso de uso:** Conectar duas cenas por um elemento semelhante para criar continuidade narrativa.
 - **J-Cut:** início do áudio da próxima cena antes da troca de imagem.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a fala de um trecho pode tocar sobre a imagem de outra fonte. Na Edição não há esse corte pronto.  
   **Caso de uso:** Introduzir a fala da próxima cena antes de mostrar quem está falando.
-- **L-Cut:** continuação do áudio da cena anterior após a troca de imagem.  
-  **Caso de uso:** Mostrar imagens de apoio enquanto a fala anterior continua.
-- **Cutaway:** inserção temporária de uma imagem complementar.  
-  **Caso de uso:** Mostrar o ambiente ou um detalhe para contextualizar a fala e ocultar cortes.
-- **Cut-in:** inserção de um enquadramento mais próximo da mesma cena.  
-  **Caso de uso:** Destacar um detalhe da ação sem abandonar a cena principal.
-- **Reaction Cut:** alternância para a reação de uma pessoa.  
-  **Caso de uso:** Mostrar a resposta emocional de outra pessoa a um acontecimento.
 - **Cut on Action:** corte realizado durante um movimento.  
   **Caso de uso:** Trocar de câmera durante um gesto para disfarçar a mudança de tomada.
-- **Cross-cutting:** alternância entre acontecimentos diferentes.  
-  **Caso de uso:** Criar tensão ao alternar acontecimentos que se desenvolvem em paralelo.
-- **Montage Editing:** combinação de múltiplos acontecimentos em uma sequência condensada.  
-  **Caso de uso:** Resumir uma evolução, viagem ou processo por meio de momentos representativos.
 - **Beat Cutting:** sincronização dos cortes com batidas musicais.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida. Os cortes não se alinham às batidas.  
   **Caso de uso:** Aumentar a sensação de ritmo em trailers e montagens musicais.
 - **Silence Cutting:** remoção de intervalos sem fala.  
   **Cobertura parcial no ClipForge.** A partir de um alerta de silêncio, o editor pode revisar uma proposta de encurtamento entre duas palavras indexadas, ajustar a margem nas bordas e ouvir o A/B antes de aplicar o corte.  
   **Caso de uso:** Encurtar gravações longas removendo silêncios que não contribuem para a narrativa.
-- **Pause Shortening:** redução da duração de pausas sem eliminá-las completamente.  
-  **Cobertura parcial no ClipForge.** Inspecione os alertas de silêncio e ajuste as bordas com trim.  
-  **Caso de uso:** Manter naturalidade na fala enquanto se reduz o tempo ocioso.
 - **Filler Word Removal:** remoção de vícios de linguagem e hesitações.  
   **Caso de uso:** Remover hesitações verbais para deixar uma apresentação mais clara.
 - **Scene Detection:** identificação automática de mudanças de cena.  
@@ -239,57 +213,51 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Text-Based Editing:** manipulação dos cortes por meio da transcrição.  
   **Cobertura parcial no ClipForge.** Trim e inserção ancorados aos índices inclusivos de palavras.  
   **Caso de uso:** Excluir ou reorganizar falas editando texto em vez de procurar manualmente na timeline.
-- **Automatic Highlights:** identificação automática de momentos relevantes.  
-  **Caso de uso:** Encontrar rapidamente momentos interessantes em gravações extensas.
 - **Multi-camera Switching:** alternância entre diferentes fontes de vídeo.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, cada trecho escolhe de qual câmera sai a imagem. A Edição usa um original só.  
   **Caso de uso:** Escolher a melhor perspectiva em uma entrevista ou evento com várias câmeras.
 - **Audio-based Cutting:** determinação de cortes com base em eventos sonoros.  
+  **Cobertura parcial no ClipForge.** Os cortes podem partir de palavras e de alertas de silêncio. Risadas, batidas e outros sons não são reconhecidos.  
   **Caso de uso:** Cortar a partir de risadas, batidas, início de falas ou outros eventos sonoros.
 
 # **6. Transições**
 
-- **Push Transition:** deslocamento de uma imagem empurrando a anterior.  
-  **Caso de uso:** Reforçar a ideia de progressão entre cartões, telas ou capítulos.
-- **Wipe:** revelação progressiva de uma imagem por determinada direção ou forma.  
-  **Caso de uso:** Revelar uma nova cena seguindo uma direção coerente com o movimento.
-- **Zoom Transition:** transição por ampliação ou redução.  
-  **Caso de uso:** Conectar cenas dinâmicas simulando aproximação ou afastamento.
 - **Spin Transition:** transição por rotação.  
   **Caso de uso:** Criar mudanças estilizadas em aberturas ou montagens de alta energia.
 - **Whip Pan:** transição simulando movimentação rápida de câmera.  
+  **Cobertura parcial no ClipForge.** Existe no estúdio de pixel art. Não junta tomadas filmadas.  
   **Caso de uso:** Unir tomadas com movimento lateral semelhante para esconder o corte.
 - **Motion Blur Transition:** transição com desfoque de movimento.  
   **Caso de uso:** Suavizar mudanças rápidas entre elementos animados.
-- **Glitch Transition:** transição simulando falhas digitais.  
-  **Caso de uso:** Marcar uma mudança de assunto com estética tecnológica ou experimental.
-- **Flash Transition:** transição por clarão luminoso.  
-  **Caso de uso:** Simular um disparo de câmera ou acentuar uma batida musical.
 - **Blur Transition:** transição por desfoque.  
   **Caso de uso:** Mudar de cena sem um corte abrupto, especialmente em sequências contemplativas.
 - **RGB Split Transition:** separação temporária dos canais de cor.  
+  **Cobertura parcial no ClipForge.** O glitch do anúncio vertical separa os canais de cor por um instante. Não é uma transição escolhida à parte.  
   **Caso de uso:** Criar uma passagem estilizada em conteúdo digital ou de jogos.
 - **Light Leak Transition:** transição simulando vazamento de luz.  
   **Caso de uso:** Evocar uma estética analógica e conectar imagens com luz.
 - **Film Burn:** transição simulando queima de película.  
   **Caso de uso:** Simular uma troca de tomada em montagem com aparência de filme.
 - **Mask Transition:** transição utilizando máscaras.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, uma pilastra esconde a troca de sala. Não há máscara feita com um objeto filmado.  
   **Caso de uso:** Usar um objeto em movimento para revelar a próxima cena.
-- **Shape Transition:** transição utilizando formas geométricas.  
-  **Caso de uso:** Criar passagens alinhadas à identidade visual de uma marca.
 - **Luma Transition:** transição baseada na luminosidade dos pixels.  
   **Caso de uso:** Revelar uma cena por meio de regiões claras ou escuras de uma textura.
 - **Morph Transition:** transformação gradual entre duas imagens.  
   **Caso de uso:** Conectar tomadas visualmente parecidas ou suavizar pequenas descontinuidades quando apropriado.
 - **Seamless Transition:** transição que busca continuidade visual entre cenas.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, a câmera desliza de uma sala a outra com o corte escondido. Não vale para tomadas filmadas.  
   **Caso de uso:** Fazer a montagem parecer um movimento contínuo apesar da mudança de tomada.
 - **3D Transition:** transição utilizando transformações tridimensionais.  
   **Caso de uso:** Criar passagens com profundidade em títulos e apresentações.
 - **Custom Transition:** criação de transições personalizadas com efeitos, máscaras e keyframes.  
+  **Cobertura parcial no ClipForge.** A Edição deixa escolher tipo, duração e curva da transição. Não dá para criar uma nova com máscaras e pontos-chave.  
   **Caso de uso:** Construir uma transição própria que combine com o movimento e a linguagem do vídeo.
 
 # **7. Máscaras, recortes e isolamento**
 
 - **Rectangle Mask:** máscara retangular.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, uma região retangular recebe desfoque ou tarja. Outros efeitos não ficam presos à região.  
   **Caso de uso:** Isolar uma tela, janela ou região retangular para aplicar um efeito localizado.
 - **Ellipse Mask:** máscara elíptica.  
   **Caso de uso:** Desfocar um rosto ou destacar um objeto circular.
@@ -300,18 +268,20 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Bezier Mask:** máscara com curvas ajustáveis.  
   **Caso de uso:** Recortar contornos complexos com bordas curvas e ajustáveis.
 - **Linear Gradient Mask:** máscara com transparência gradual linear.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a borda de uma camada pode sumir aos poucos de um lado. Não há máscara em degradê livre.  
   **Caso de uso:** Misturar duas imagens suavemente ou escurecer parte de um quadro.
 - **Radial Gradient Mask:** máscara com transparência gradual radial.  
+  **Cobertura parcial no ClipForge.** A vinheta do anúncio vertical escurece as bordas com suavidade. O centro e o tamanho não são ajustáveis.  
   **Caso de uso:** Criar um foco suave em uma região central sem afetar bruscamente as bordas.
-- **Mask Feather:** suavização das bordas da máscara.  
-  **Caso de uso:** Evitar que o recorte apresente bordas duras e artificiais.
 - **Mask Expansion:** expansão ou contração da área mascarada.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, dá para apertar a borda do recorte da pessoa. Não há margem para outras áreas.  
   **Caso de uso:** Incluir uma margem ao redor de um rosto censurado ou corrigir bordas do recorte.
 - **Mask Opacity:** controle da intensidade da máscara.  
   **Caso de uso:** Controlar quanto do efeito localizado deve aparecer.
 - **Mask Inversion:** inversão da região selecionada.  
   **Caso de uso:** Aplicar uma correção a todo o fundo, preservando o objeto selecionado.
 - **Mask Tracking:** movimentação automática da máscara acompanhando um objeto.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, o desfoque anda por pontos postos à mão. Ele não segue o objeto sozinho.  
   **Caso de uso:** Manter um desfoque sobre um objeto que se move durante a gravação.
 - **Chroma Key:** remoção de uma cor específica do vídeo.  
   **Caso de uso:** Substituir um fundo de cor uniforme por outro cenário.
@@ -326,20 +296,14 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Difference Key:** isolamento por diferença entre imagens.  
   **Caso de uso:** Separar um objeto móvel de um cenário fixo com uma imagem de referência.
 - **Rotoscoping:** isolamento de elementos ao longo dos quadros.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical recorta pessoas automaticamente e as põe sobre outra imagem. Não há recorte manual nem de objetos.  
   **Caso de uso:** Isolar um personagem que passa na frente de gráficos ou efeitos.
-- **AI Rotoscoping:** isolamento automatizado de pessoas e objetos.  
-  **Caso de uso:** Separar pessoas do fundo com menos trabalho manual quadro a quadro.
-- **Background Removal:** remoção automática do fundo.  
-  **Caso de uso:** Produzir vídeos de apresentadores sobre fundos transparentes sem chroma key.
-- **Background Replacement:** substituição do cenário original.  
-  **Caso de uso:** Inserir o apresentador em um ambiente visual diferente do original.
 - **Garbage Matte:** remoção de regiões indesejadas ao redor do elemento principal.  
   **Caso de uso:** Excluir suportes, equipamentos ou áreas externas ao recorte principal.
 - **Spill Suppression:** remoção de reflexos da cor utilizada no chroma key.  
   **Caso de uso:** Remover reflexos verdes ou azuis na pele e nas roupas após o recorte.
-- **Edge Refinement:** refinamento das extremidades do recorte.  
-  **Caso de uso:** Melhorar contornos serrilhados ou halos artificiais na composição.
 - **Hair Masking:** isolamento detalhado de cabelos e fios.  
+  **Cobertura parcial no ClipForge.** O recorte de pessoa do anúncio vertical tem borda semitransparente. Não há ajuste próprio para fios de cabelo.  
   **Caso de uso:** Preservar fios finos de cabelo ao trocar o cenário.
 - **Alpha Matte:** utilização da transparência de uma camada como máscara.  
   **Caso de uso:** Usar a silhueta de um texto para revelar um vídeo dentro dele.
@@ -348,6 +312,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Depth Mask:** isolamento baseado na profundidade estimada da cena.  
   **Caso de uso:** Aplicar desfoque ou correção apenas ao primeiro plano ou fundo.
 - **Semantic Segmentation:** separação de elementos por categorias semânticas, como pessoa, céu e vegetação.&#x20;  
+  **Cobertura parcial no ClipForge.** O programa separa pessoa e fundo. Céu, vegetação e outras categorias não.  
   **Caso de uso:** Selecionar categorias como céu ou pessoa para aplicar efeitos independentemente.
 
   [image](https://www.google.com/s2/favicons?domain=https://www.blackmagicdesign.com\&sz=32)
@@ -369,14 +334,12 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Object Tracking:** acompanhamento de objetos.  
   **Caso de uso:** Manter um rótulo associado a um produto que se move.
 - **Face Detection:** identificação de rostos presentes no quadro.  
-  **Cobertura parcial no ClipForge.** Localização aproximada de rosto na Skill de Anúncios verticais, com verificação visual.  
+  **Cobertura parcial no ClipForge.** O rosto achado orienta o recorte vertical na Edição e no anúncio, com conferência da pessoa. A censura precisa ser marcada à mão.  
   **Caso de uso:** Localizar rostos para orientar cortes, enquadramento ou censura.
-- **Face Tracking:** acompanhamento da posição de rostos.  
-  **Cobertura parcial no ClipForge.** A Skill de Anúncios verticais relocaliza o rosto periodicamente em bruto longo.  
-  **Caso de uso:** Manter um rosto centralizado durante uma conversão para vídeo vertical.
 - **Facial Landmark Tracking:** rastreamento de olhos, boca, nariz e outros pontos faciais.  
   **Caso de uso:** Posicionar efeitos próximos aos olhos ou boca de forma consistente.
 - **Eye Tracking:** acompanhamento da posição dos olhos.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a direção do olhar é medida para escolher tomadas. Nenhum efeito acompanha os olhos.  
   **Caso de uso:** Acompanhar a região ocular para efeitos ou análise de enquadramento.
 - **Body Tracking:** acompanhamento da movimentação corporal.  
   **Caso de uso:** Acompanhar uma pessoa inteira para manter gráficos próximos ao corpo.
@@ -384,11 +347,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Animar um personagem digital com base nos movimentos de uma pessoa.
 - **Hand Tracking:** rastreamento das mãos.  
   **Caso de uso:** Destacar gestos ou inserir um gráfico próximo às mãos em um tutorial.
-- **Person Tracking:** acompanhamento de uma pessoa ao longo do vídeo.  
-  **Caso de uso:** Manter o mesmo personagem como assunto principal ao longo de uma cena.
 - **Multi-object Tracking:** rastreamento simultâneo de múltiplos objetos.  
   **Caso de uso:** Acompanhar vários participantes de um evento sem confundir suas trajetórias.
 - **Object Re-identification:** recuperação da identidade de um objeto após desaparecer temporariamente.  
+  **Cobertura parcial no ClipForge.** O recorte que segue a pessoa volta a achá-la quando ela reaparece parecida. Só vale para pessoas.  
   **Caso de uso:** Retomar o acompanhamento do mesmo objeto após uma obstrução ou saída temporária.
 - **Camera Tracking:** reconstrução da movimentação da câmera.  
   **Caso de uso:** Fazer elementos inseridos acompanharem os movimentos da filmagem.
@@ -398,21 +360,24 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Aplicar gráficos a roupas ou outras superfícies que mudam de forma.
 - **Motion Tracking:** acompanhamento da movimentação visual.  
   **Caso de uso:** Sincronizar textos e efeitos com o deslocamento de elementos filmados.
-- **Track Smoothing:** suavização da trajetória rastreada.  
-  **Caso de uso:** Evitar que o reenquadramento automático trema por pequenas variações da detecção.
 - **Motion Prediction:** estimativa da posição futura de um objeto.  
   **Caso de uso:** Antecipar deslocamentos curtos para manter o assunto no quadro com fluidez.
 - **Occlusion Handling:** tratamento de situações em que o objeto fica encoberto.  
+  **Cobertura parcial no ClipForge.** O recorte que segue a pessoa aguenta falhas curtas e avisa quando a perde. Só vale para pessoas.  
   **Caso de uso:** Evitar perder o rastreamento quando um objeto passa atrás de outro.
 - **Tracking Data Export:** exportação dos dados de rastreamento.  
+  **Cobertura parcial no ClipForge.** O caminho calculado para seguir a pessoa sai num relatório que a Edição reutiliza. Não há arquivo para outros programas.  
   **Caso de uso:** Reutilizar trajetórias calculadas em outro software ou etapa de processamento.
 - **Tracking Attachment:** vinculação de textos, imagens ou efeitos ao objeto rastreado.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, marcas acompanham um site gravado que rola. Não seguem objetos filmados.  
   **Caso de uso:** Fazer nomes, setas ou desfoques acompanharem um objeto automaticamente.
 - **Active Speaker Detection:** identificação da pessoa que está falando.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, o mapa de vozes separa quem fala por volume ou altura da voz. Não diz sozinho qual rosto está falando.  
   **Caso de uso:** Identificar quem deve receber destaque visual em uma conversa.
 - **Speaker-following Camera:** reenquadramento orientado pelo falante ativo.  
   **Caso de uso:** Alternar ou mover o enquadramento para a pessoa que está falando.
 - **Automatic Censor Tracking:** acompanhamento automático de elementos que precisam ser censurados.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, desfoque e tarja acompanham por pontos postos à mão. O acompanhamento não é automático.  
   **Caso de uso:** Manter rostos, placas ou informações privadas ocultos durante todo o movimento.
 
 # **9. Estabilização e correção de câmera**
@@ -440,12 +405,12 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Auto Crop Stabilization:** recorte automático das bordas resultantes da estabilização.  
   **Caso de uso:** Ocultar bordas vazias geradas pela movimentação da imagem estabilizada.
 - **Camera Shake:** simulação de tremores de câmera.  
+  **Cobertura parcial no ClipForge.** Só o estúdio de pixel art treme a tela inteira. Não vale para vídeo filmado.  
   **Caso de uso:** Adicionar impacto a uma ação ou simular uma gravação instável intencionalmente.
-- **Virtual Camera Movement:** simulação de movimentos de câmera sobre conteúdo estático.  
-  **Caso de uso:** Dar movimento a uma fotografia, ilustração ou gravação estática.
 - **Dolly Zoom:** simulação ou criação de alterações combinadas de perspectiva e distância focal.  
   **Caso de uso:** Criar uma sensação de estranhamento ou tensão pela mudança de perspectiva aparente.
 - **Parallax Effect:** simulação de profundidade pela movimentação independente de camadas.  
+  **Cobertura parcial no ClipForge.** As cenas em perspectiva do motor têm profundidade quando a câmera anda. Não separa planos de uma foto.  
   **Caso de uso:** Dar profundidade a uma imagem estática separando fundo e primeiro plano.
 
 # **10. Correção de cor — Color Correction**
@@ -458,8 +423,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Ajustar o ponto branco para dar brilho sem perder informação desnecessariamente.
 - **Blacks:** controle dos tons próximos ao preto.  
   **Caso de uso:** Ajustar o ponto preto para obter profundidade sem esmagar sombras.
-- **White Balance:** neutralização das dominantes de cor.  
-  **Caso de uso:** Fazer objetos neutros parecerem neutros e manter cores consistentes.
 - **Vibrance:** ajuste seletivo da saturação.  
   **Caso de uso:** Valorizar cores pouco saturadas preservando melhor as já intensas.
 - **Gamma:** ajuste dos tons médios.  
@@ -487,6 +450,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Color Wheels:** manipulação das cores por regiões tonais.  
   **Caso de uso:** Criar equilíbrio cromático independente nas sombras, meios-tons e luzes.
 - **Color Match:** correspondência de cores entre imagens.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical avisa quando a cor de um trecho destoa. A correção é manual.  
   **Caso de uso:** Fazer câmeras diferentes parecerem parte da mesma gravação.
 - **Auto Color Correction:** correção automática de cor.  
   **Caso de uso:** Obter uma base visual equilibrada rapidamente antes de ajustes manuais.
@@ -500,9 +464,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Refinar várias relações de cor simultaneamente com controle visual.
 - **Gamut Mapping:** adaptação das cores entre espaços cromáticos.  
   **Caso de uso:** Evitar cores fora das capacidades do dispositivo ou padrão de destino.
-- **Tone Mapping:** adaptação da faixa dinâmica.  
-  **Caso de uso:** Preservar a aparência de altas luzes ao converter HDR para SDR.
 - **Color Space Transform:** conversão entre espaços de cor.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical converte HDR de celular para a cor comum. Gravação em Log não é convertida.  
   **Caso de uso:** Converter material Log ou de outra câmera para um espaço de trabalho comum.
 
 # **11. Estilização de cor — Color Grading**
@@ -514,6 +477,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Creative LUTs:** aplicação de estilos cromáticos.  
   **Caso de uso:** Aplicar rapidamente uma estética de marca ou referência visual.
 - **Cinematic Grading:** construção de estilos visuais cinematográficos.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical tem um visual escuro pronto e ajustes por cima. Não há outros estilos.  
   **Caso de uso:** Construir uma atmosfera visual coerente com o gênero e a narrativa.
 - **Teal and Orange:** estilização baseada em contraste entre tons azulados e alaranjados.  
   **Caso de uso:** Separar visualmente tons de pele quentes de cenários frios.
@@ -521,8 +485,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Reproduzir a aparência de filmes analógicos em gravações digitais.
 - **Bleach Bypass:** simulação de contraste elevado e baixa saturação.  
   **Caso de uso:** Criar uma aparência áspera, dramática ou industrial.
-- **Black and White:** conversão para preto e branco.  
-  **Caso de uso:** Remover a distração das cores e enfatizar formas, contraste ou nostalgia.
 - **Sepia:** aplicação de tonalidades amarronzadas.  
   **Caso de uso:** Evocar fotografias antigas ou lembranças históricas.
 - **Duotone:** estilização utilizando duas cores predominantes.  
@@ -534,6 +496,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Halation:** simulação de dispersão luminosa nas áreas de alto brilho.  
   **Caso de uso:** Reproduzir halos luminosos característicos de certas películas.
 - **Film Grain:** simulação de granulação de película.  
+  **Cobertura parcial no ClipForge.** O motor de animação põe grão ajustável. A Edição não.  
   **Caso de uso:** Adicionar textura orgânica e reduzir a aparência excessivamente digital.
 - **Film Fade:** simulação de contraste reduzido e pretos elevados.  
   **Caso de uso:** Criar uma estética suave, nostálgica ou desbotada.
@@ -562,15 +525,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Localizar rapidamente regiões subexpostas ou superexpostas.
 - **Zebra Pattern:** identificação de regiões que atingem determinados níveis de exposição.  
   **Caso de uso:** Identificar áreas próximas de um limite de exposição definido.
-- **Clipping Detection:** identificação de perda de informação nos extremos tonais.  
-  **Caso de uso:** Detectar detalhes potencialmente perdidos por pretos esmagados ou brancos estourados.
 - **Focus Peaking:** destaque das regiões com maior nitidez aparente.  
   **Caso de uso:** Identificar regiões aparentemente nítidas ao conferir o foco.
 - **Pixel Inspector:** inspeção dos valores individuais dos pixels.  
   **Caso de uso:** Verificar valores precisos de cor ou luminosidade de uma região.
-- **Split View:** comparação simultânea entre versões.  
-  **Cobertura parcial no ClipForge.** Prévia põe a composição e a referência lado a lado no mesmo quadro de saída.  
-  **Caso de uso:** Comparar duas correções ou tomadas lado a lado.
 - **Gamut Warning:** identificação de cores fora do espaço cromático de destino.&#x20;  
   **Caso de uso:** Detectar cores que podem ser alteradas ou cortadas na conversão para o formato de entrega.
 
@@ -595,6 +553,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Bokeh:** simulação de pontos luminosos desfocados.  
   **Caso de uso:** Criar um fundo luminoso e suave com pontos de luz desfocados.
 - **Mosaic:** pixelização de regiões.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, rostos e placas podem ser escondidos com desfoque ou tarja. Não há efeito de mosaico.  
   **Caso de uso:** Censurar rostos, placas ou informações sensíveis.
 - **Sharpen:** aumento de nitidez.  
   **Caso de uso:** Realçar detalhes em uma imagem ligeiramente suave.
@@ -607,9 +566,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Lens Flare:** simulação de reflexos internos de lentes.  
   **Caso de uso:** Simular a incidência de uma fonte luminosa forte na câmera.
 - **Light Rays:** simulação de raios luminosos.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art desenha fachos de luz e raios de sol. Não vale para vídeo filmado.  
   **Caso de uso:** Reforçar visualmente a presença de luz atravessando um ambiente.
-- **Drop Shadow:** geração de sombras projetadas.  
-  **Caso de uso:** Separar texto ou elementos gráficos do fundo e melhorar a leitura.
 - **Inner Shadow:** geração de sombras internas.  
   **Caso de uso:** Dar profundidade interna a botões, formas ou títulos.
 - **Outer Glow:** brilho externo.  
@@ -619,6 +577,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Chromatic Aberration:** separação cromática simulando imperfeições ópticas.  
   **Caso de uso:** Criar uma aparência óptica imperfeita ou estilizada.
 - **RGB Split:** deslocamento independente dos canais de cor.  
+  **Cobertura parcial no ClipForge.** O glitch do anúncio vertical já desloca as cores. A força não é ajustável.  
   **Caso de uso:** Simular interferências digitais ou enfatizar um impacto visual.
 - **VHS Effect:** simulação de gravações analógicas.  
   **Caso de uso:** Evocar vídeos caseiros ou gravações de décadas passadas.
@@ -633,6 +592,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Pixelation:** redução aparente da resolução.  
   **Caso de uso:** Criar aparência de baixa resolução ou ocultar detalhes de forma estilizada.
 - **Noise:** adição de ruído visual.  
+  **Cobertura parcial no ClipForge.** O motor de animação põe grão ajustável. A Edição não.  
   **Caso de uso:** Adicionar textura ou integrar elementos com níveis de granulação diferentes.
 - **Distortion:** deformação da imagem.  
   **Caso de uso:** Criar deformações expressivas ou efeitos de lente estilizados.
@@ -653,10 +613,12 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Ghosting:** sobreposição de rastros temporais.  
   **Caso de uso:** Criar uma sensação de fantasma ou rastro em movimentos rápidos.
 - **Double Exposure:** combinação de duas imagens sobrepostas.  
+  **Cobertura parcial no ClipForge.** Na animação, uma imagem semitransparente pode ficar sobre outra. Não há mistura própria para esse efeito.  
   **Caso de uso:** Combinar um retrato e uma paisagem em uma composição artística.
 - **Strobe:** alternância rápida de estados visuais.  
   **Caso de uso:** Criar um efeito rítmico de flashes, com moderação para evitar desconforto e riscos de fotossensibilidade.
 - **Flicker:** variação intermitente de luminosidade.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, uma lâmpada pode piscar. Não vale para vídeo já gravado.  
   **Caso de uso:** Simular uma lâmpada instável ou uma gravação antiga, evitando oscilações intensas.
 - **Edge Detection:** identificação e destaque de contornos.  
   **Caso de uso:** Gerar contornos para efeitos gráficos ou inspeção de formas.
@@ -679,8 +641,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Heat Distortion:** simulação de distorções provocadas por calor.  
   **Caso de uso:** Representar ar quente acima de uma estrada ou fonte de calor.
 - **Screen Reflection:** simulação de reflexos em superfícies.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, a tela de um aparelho faz parte da sala renderizada. Não há reflexo para uma tela posta sobre filmagem.  
   **Caso de uso:** Integrar uma tela virtual ao ambiente adicionando reflexos coerentes.
 - **Artificial Relighting:** alteração simulada da iluminação da cena.  
+  **Cobertura parcial no ClipForge.** A pessoa filmada pode acompanhar a luz da sala do Cenário 3D. Não há troca de luz numa filmagem comum.  
   **Caso de uso:** Ajustar a direção ou aparência da luz para integrar objetos ou melhorar a cena.
 
 # **14. Composição visual — Compositing**
@@ -725,16 +689,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
     **Caso de uso:** Colorir uma imagem preservando sua estrutura de luminosidade.
   - Luminosity.  
     **Caso de uso:** Transferir luminosidade mantendo as características cromáticas da imagem inferior.
-- **Alpha Channel:** armazenamento e manipulação de transparência.  
-  **Caso de uso:** Exportar ou combinar elementos com fundos transparentes.
 - **Premultiplied Alpha:** interpretação de imagens com transparência pré-multiplicada.  
   **Caso de uso:** Compor imagens cujo RGB já incorpora o alfa, evitando franjas nas bordas com interpretação correta.
 - **Straight Alpha:** interpretação de transparência independente dos canais RGB.  
   **Caso de uso:** Compor imagens com cor independente do alfa, evitando halos por interpretação incorreta.
-- **Pre-composition:** agrupamento de elementos em uma composição intermediária.  
-  **Caso de uso:** Reutilizar uma composição animada ou simplificar a organização de um efeito complexo.
-- **Merge:** combinação de múltiplas fontes visuais.  
-  **Caso de uso:** Combinar um elemento de primeiro plano com seu cenário de fundo.
 - **Clean Plate:** utilização de uma imagem limpa do cenário.  
   **Caso de uso:** Obter uma referência do cenário sem objetos para reconstruir partes ocultas.
 - **Object Removal:** remoção de objetos indesejados.  
@@ -750,14 +708,17 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Set Extension:** expansão virtual do cenário.  
   **Caso de uso:** Ampliar um cenário real além dos limites da locação ou da filmagem.
 - **Matte Painting:** integração de cenários digitais.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D cria salas que não precisam ser filmadas. Não estende nem pinta um cenário real.  
   **Caso de uso:** Criar ambientes que seriam caros ou inviáveis de filmar fisicamente.
 - **Reflection Compositing:** composição de reflexos.  
   **Caso de uso:** Fazer objetos digitais parecerem refletidos em superfícies reais.
 - **Shadow Compositing:** integração de sombras.  
+  **Cobertura parcial no ClipForge.** A pessoa filmada ganha sombra no chão da sala 3D. Um objeto virtual sobre filmagem real não.  
   **Caso de uso:** Integrar objetos virtuais ao chão ou ao ambiente com sombras coerentes.
 - **Light Wrap:** simulação da interação da iluminação do fundo com as bordas do objeto.  
   **Caso de uso:** Suavizar as bordas de um personagem recortado para que a luz pareça vir do novo fundo.
 - **Depth Compositing:** composição baseada em informações de profundidade.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, um móvel pode ficar na frente da pessoa. Não calcula distância numa filmagem.  
   **Caso de uso:** Determinar quais elementos ficam à frente ou atrás com base em distância.
 - **Multi-pass Compositing:** combinação de diferentes passes de renderização.  
   **Caso de uso:** Ajustar sombras, reflexos e iluminação separadamente após renderizar uma cena 3D.
@@ -766,28 +727,15 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 
 - **Kerning:** ajuste do espaçamento entre pares de caracteres.  
   **Caso de uso:** Corrigir espaços visualmente irregulares entre letras específicas de um título.
-- **Tracking:** ajuste geral do espaçamento entre caracteres.  
-  **Caso de uso:** Ajustar a densidade de letras de uma palavra ou frase inteira.
 - **Leading:** ajuste do espaçamento entre linhas.  
   **Caso de uso:** Evitar que linhas de um texto fiquem apertadas ou excessivamente afastadas.
 - **Baseline Shift:** deslocamento vertical dos caracteres.  
+  **Cobertura parcial no ClipForge.** As fórmulas da animação aceitam números elevados e rebaixados. Os outros textos não.  
   **Caso de uso:** Posicionar sobrescritos, subscritos ou caracteres em alturas específicas.
 - **Text Justification:** justificação do texto.  
   **Caso de uso:** Criar blocos de texto com margens alinhadas quando apropriado.
-- **Text Wrapping:** quebra automática de linhas.  
-  **Caso de uso:** Fazer uma frase se adaptar automaticamente à largura disponível.
-- **Text Fill:** preenchimento dos caracteres.  
-  **Caso de uso:** Definir a cor principal das letras de acordo com a identidade visual.
 - **Text Gradient:** aplicação de degradês.  
   **Caso de uso:** Criar uma aparência metálica, luminosa ou colorida em títulos.
-- **Text Background:** adição de fundo ao texto.  
-  **Caso de uso:** Manter textos legíveis mesmo sobre fundos com muito movimento.
-- **Text Box:** delimitação de áreas de texto.  
-  **Caso de uso:** Limitar um texto a uma região reservada do layout.
-- **Auto-resizing Text Box:** dimensionamento automático da caixa de texto.  
-  **Caso de uso:** Adaptar automaticamente a área de um título ao comprimento de cada frase.
-- **Rich Text:** aplicação de estilos diferentes em uma mesma camada.  
-  **Caso de uso:** Destacar palavras usando cor, peso ou tamanho diferente na mesma camada.
 - **Text on Path:** posicionamento de texto ao longo de uma trajetória.  
   **Caso de uso:** Posicionar textos ao redor de um círculo ou seguindo um objeto curvo.
 - **Text Warp:** deformação do texto.  
@@ -796,72 +744,49 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Produzir títulos com volume para aberturas ou apresentações.
 - **Text Extrusion:** adição de profundidade ao texto.  
   **Caso de uso:** Dar espessura visual a letras para integrar iluminação e perspectiva.
-- **Kinetic Typography:** animação tipográfica.  
-  **Caso de uso:** Transformar falas ou frases em elementos animados que reforçam o ritmo.
-- **Typewriter Effect:** revelação progressiva de caracteres.  
-  **Caso de uso:** Simular a digitação de mensagens, códigos ou textos narrativos.
-- **Character Animation:** animação individual de caracteres.  
-  **Caso de uso:** Revelar ou movimentar letras individualmente em títulos animados.
-- **Word Animation:** animação individual de palavras.  
-  **Caso de uso:** Enfatizar palavras conforme a narração ou o ritmo da edição.
 - **Line Animation:** animação individual de linhas.  
+  **Cobertura parcial no ClipForge.** Na animação, uma sigla se abre linha por linha. Na Edição, cada linha precisa ser um título separado.  
   **Caso de uso:** Apresentar frases em etapas para facilitar a leitura.
-- **Text Reveal:** revelação animada do texto.  
-  **Caso de uso:** Introduzir um título por máscara, deslocamento ou outra revelação progressiva.
-- **Text Counter:** animação de valores numéricos.  
-  **Caso de uso:** Animar estatísticas, valores, placares ou indicadores.
 - **Rolling Credits:** animação de créditos.  
   **Caso de uso:** Apresentar nomes e créditos de uma produção de maneira organizada.
 - **Lower Thirds:** identificação visual de pessoas ou informações na parte inferior da tela.  
+  **Cobertura parcial no ClipForge.** Um título com tempo próprio pode mostrar nome e cargo. Não há modelo pronto para isso.  
   **Caso de uso:** Identificar entrevistados, cargos, locais ou outras informações sem interromper a imagem.
 
 # **16. Legendas e transcrição**
 
-- **Sentence-level Timing:** sincronização por sentenças.  
-  **Caso de uso:** Exibir frases completas no momento em que são pronunciadas.
 - **Character-level Timing:** sincronização individual de caracteres.  
   **Caso de uso:** Sincronizar animações de letras ou sistemas de escrita que exigem granularidade por caractere.
 - **Speaker Diarization:** separação da transcrição por falante.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical separa duas vozes por volume ou altura. Não separa vários participantes na transcrição do projeto.  
   **Caso de uso:** Separar falas de participantes de uma entrevista sem exigir seus nomes.
 - **Speaker Identification:** associação de falas a identidades conhecidas.  
   **Caso de uso:** Associar falas a participantes previamente conhecidos, quando houver base confiável para isso.
 - **Language Detection:** identificação automática do idioma.  
+  **Cobertura parcial no ClipForge.** O programa de transcrição sabe achar o idioma. O aplicativo usa o idioma que está na configuração.  
   **Caso de uso:** Selecionar o modelo de transcrição e a configuração de legendas adequados ao idioma.
 - **Subtitle Translation:** tradução de legendas.  
   **Caso de uso:** Tornar um vídeo compreensível para espectadores de outros idiomas.
 - **Bilingual Captions:** exibição simultânea de legendas em dois idiomas.  
   **Caso de uso:** Atender simultaneamente públicos de duas línguas ou criar conteúdo educacional.
 - **Forced Alignment:** alinhamento temporal entre uma transcrição existente e o áudio.  
+  **Cobertura parcial no ClipForge.** Um texto corrigido herda os tempos das palavras ouvidas. Não alinha um roteiro inteiro à gravação.  
   **Caso de uso:** Corrigir os timestamps de um roteiro já existente usando a gravação real.
-- **Dynamic Captions:** legendas com animações sincronizadas.  
-  **Caso de uso:** Reforçar ritmo e ênfase em vídeos curtos usando legendas animadas.
-- **Word Pop:** ampliação momentânea de palavras.  
-  **Caso de uso:** Dar destaque momentâneo a uma palavra impactante ou importante.
-- **Keyword Highlighting:** destaque seletivo de palavras importantes.  
-  **Caso de uso:** Facilitar a identificação de informações-chave durante uma explicação.
-- **Keyword Coloring:** aplicação de cores específicas a palavras-chave.  
-  **Caso de uso:** Diferenciar termos importantes ou categorias por cores específicas.
 - **Emoji Insertion:** inserção de emojis associados ao conteúdo.  
   **Caso de uso:** Reforçar um significado ou tom de forma visual quando isso beneficia a comunicação.
-- **Caption Segmentation:** divisão do texto em blocos legíveis.  
-  **Caso de uso:** Evitar blocos de texto longos demais para o tempo disponível de leitura.
-- **Automatic Line Breaking:** quebra automática de linhas.  
-  **Cobertura parcial no ClipForge.** A revisão de legibilidade propõe quebras editáveis no cue selecionado e mostra uma comparação visual, preservando texto e sincronização.  
-  **Caso de uso:** Distribuir frases em linhas legíveis sem separar unidades de sentido desnecessariamente.
 - **Punctuation Restoration:** restauração automática da pontuação.  
   **Caso de uso:** Transformar uma transcrição bruta em texto mais compreensível.
 - **Profanity Filtering:** filtragem ou censura de palavras.  
   **Caso de uso:** Adequar a versão publicada a regras editoriais ou de audiência, mantendo a coerência com o áudio.
 - **Collision Avoidance:** reposicionamento para evitar sobreposição com elementos visuais.  
-  **Cobertura parcial no ClipForge.** A análise sugere reposicionamento de legendas em caso de conflito com títulos ou com a área reservada aos controles do Reels. O editor revisa a sugestão antes de aplicar.  
+  **Cobertura parcial no ClipForge.** A Edição sugere outra posição quando a legenda bate num título ou nos botões do Reels. Rostos são conferidos só no anúncio vertical, e gráficos, só na animação.  
   **Caso de uso:** Evitar que legendas escondam rostos, gráficos ou outros textos relevantes.
 - **Closed Captions:** legendas que podem ser ativadas ou desativadas pelo espectador.  
   **Caso de uso:** Permitir que o público escolha se deseja visualizar as legendas.
-- **Open Captions:** legendas incorporadas à imagem.  
-  **Caso de uso:** Garantir que o texto permaneça visível mesmo em plataformas sem suporte a legendas selecionáveis.
 - **Subtitle Import:** importação de arquivos de legenda.  
   **Caso de uso:** Reaproveitar transcrições ou traduções produzidas em outros sistemas.
 - **Subtitle Export:** exportação em formatos como SRT, VTT, ASS e TTML.  
+  **Cobertura parcial no ClipForge.** A transcrição grava um arquivo SRT na pasta do projeto. Não há exportação pela tela nem outros formatos.  
   **Caso de uso:** Entregar legendas editáveis e compatíveis com diferentes plataformas.
 - **Transcript Search:** pesquisa por palavras na transcrição.  
   **Caso de uso:** Encontrar uma frase ou assunto sem assistir a todo o material.
@@ -879,33 +804,28 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Equilibrar todas as fontes sonoras e conferir seus níveis em um único local.
 - **Mono Conversion:** conversão para áudio mono.  
   **Caso de uso:** Centralizar uma fala ou preparar uma faixa compatível com saída mono.
-- **Stereo Conversion:** configuração ou conversão para estéreo.  
-  **Caso de uso:** Preparar uma faixa de dois canais para o formato de entrega, sem presumir ganho de espacialidade.
 - **Channel Mapping:** associação de canais de entrada e saída.  
   **Caso de uso:** Direcionar microfones ou canais específicos para as saídas corretas.
 - **Audio Crossfade:** transição gradual entre dois áudios.  
+  **Cobertura parcial no ClipForge.** Cada trecho tem entrada e saída suaves, sem estalo. Os dois sons ainda não se cruzam sozinhos.  
   **Caso de uso:** Unir trechos sonoros evitando estalos e mudanças perceptíveis.
 - **Audio Automation:** registro e reprodução de alterações de parâmetros ao longo do tempo.  
   **Cobertura parcial no ClipForge.** A automação da sequência cobre ganho e balanço.  
   **Caso de uso:** Registrar ajustes de mixagem que devem variar ao longo da cena.
-- **Normalize Audio:** ajuste de níveis para determinado valor de referência.  
-  **Caso de uso:** Colocar gravações em níveis de referência mais consistentes.
 - **Peak Normalization:** normalização baseada nos picos.  
   **Caso de uso:** Ajustar o pico máximo de um clipe sem necessariamente uniformizar o volume percebido.
 - **Automatic Gain Control:** controle automático de ganho.  
   **Caso de uso:** Compensar mudanças de intensidade na voz durante uma gravação.
 - **Audio Synchronization:** sincronização entre arquivos de áudio e vídeo.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical calcula quanto deslocar cada gravação pelo som. A troca pelo microfone externo é feita à mão.  
   **Caso de uso:** Alinhar o áudio capturado por um microfone externo com a câmera.
-- **Waveform Synchronization:** sincronização por comparação das ondas sonoras.  
-  **Caso de uso:** Sincronizar gravações simultâneas que compartilham sons identificáveis.
 - **Timecode Synchronization:** sincronização por códigos temporais.  
   **Caso de uso:** Alinhar múltiplos equipamentos usando códigos temporais compatíveis.
 - **Voice-over Recording:** gravação de narração diretamente na timeline.  
   **Caso de uso:** Gravar uma narração enquanto se observa a montagem.
 - **Audio Replacement:** substituição do áudio original.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a voz pode vir de uma gravação e a imagem de outra. A Edição não troca o som do original.  
   **Caso de uso:** Trocar um áudio de baixa qualidade por uma gravação melhor.
-- **Audio Looping:** repetição contínua de áudio.  
-  **Caso de uso:** Prolongar uma trilha ambiente ou musical de modo contínuo.
 - **Audio Time Stretch:** alteração da duração do áudio.  
   **Caso de uso:** Ajustar uma narração ou efeito à duração disponível.
 - **Pitch Shift:** alteração da tonalidade sonora.  
@@ -922,8 +842,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Equilibrar um grupo de microfones antes de combiná-lo à mixagem final.
 - **Send/Return:** encaminhamento de sinais para processamento compartilhado.  
   **Caso de uso:** Compartilhar um efeito de reverberação entre vários canais sem duplicar o processamento.
-- **Sidechain:** utilização de um sinal para controlar o processamento de outro.  
-  **Caso de uso:** Fazer a música baixar automaticamente quando a voz ativa um compressor.
 
 # **18. Processamento e tratamento de áudio**
 
@@ -938,6 +856,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Corte de graves do tratamento de voz: 24 dB por oitava, de 60 a 150 Hz, só na voz da sequência.  
   **Caso de uso:** Remover ruídos graves de manuseio de microfone ou vibrações.
 - **Low-pass Filter:** remoção de frequências acima de determinado limite.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art abafa a voz conforme a distância. A Edição não tem o controle.  
   **Caso de uso:** Atenuar chiados agudos ou simular uma fonte abafada.
 - **Band-pass Filter:** preservação de uma faixa específica.  
   **Caso de uso:** Simular som de telefone ou isolar uma região sonora útil.
@@ -948,14 +867,13 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Tornar a fala mais uniforme entre momentos baixos e fortes.
 - **Multiband Compressor:** compressão independente por faixa de frequência.  
   **Caso de uso:** Controlar graves excessivos ou agudos agressivos sem comprimir todo o espectro igualmente.
-- **Limiter:** limitação dos picos do sinal.  
-  **Caso de uso:** Evitar picos acima do limite definido para a saída.
 - **Expander:** ampliação da faixa dinâmica.  
   **Caso de uso:** Aumentar a separação entre fala e ruído de baixo nível.
 - **Noise Gate:** atenuação de sinais abaixo de determinado limite.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical aplica um gate leve sozinho. Não há controle na Edição.  
   **Caso de uso:** Atenuar o ruído ambiente entre falas sem eliminar palavras importantes.
 - **De-noise:** redução de ruído de fundo.  
-  **Cobertura parcial no ClipForge.** O tratamento de voz reduz até 18 dB do ruído contínuo, medido na gravação, e sai na prévia e no MP4. Ruído que varia e outras vozes saem pouco. Prévia e QC → Redução de ruído (A/B) continua uma experiência à parte, só em WAV.  
+  **Cobertura parcial no ClipForge.** O tratamento de voz reduz até 18 dB do ruído contínuo, e o limpador de voz, opcional, tira mais. Só vale para a voz da sequência.  
   **Caso de uso:** Diminuir ventiladores, ar-condicionado ou ruído constante de gravação.
 - **De-hum:** remoção de zumbidos.  
   **Caso de uso:** Remover zumbidos elétricos e seus harmônicos.
@@ -968,25 +886,27 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **De-reverb:** redução da reverberação.  
   **Caso de uso:** Reduzir o eco de salas para deixar a voz mais direta.
 - **Wind Noise Removal:** redução de ruídos provocados pelo vento.  
-  **Cobertura parcial no ClipForge.** Corte de graves e redução de ruído do tratamento de voz. Rajadas que caem dentro da faixa da voz continuam.  
+  **Cobertura parcial no ClipForge.** Corte de graves, redução de ruído e limpador de voz, que separa a fala do resto. Não há tratamento próprio para rajadas.  
   **Caso de uso:** Melhorar gravações externas afetadas por rajadas de vento.
 - **Breath Reduction:** redução dos sons de respiração.  
   **Caso de uso:** Suavizar respirações excessivamente altas em uma narração.
 - **Plosive Removal:** redução de impactos sonoros provocados por consoantes.  
   **Caso de uso:** Reduzir impactos de ar em sons como P e B capturados pelo microfone.
 - **Voice Isolation:** isolamento da voz.  
+  **Cobertura parcial no ClipForge.** O limpador de voz da Edição separa a fala do barulho. Com muita gente falando em volta, pode comer palavras.  
   **Caso de uso:** Destacar a fala em gravações com música ou outros sons concorrentes.
 - **Dialogue Enhancement:** melhoria da inteligibilidade das falas.  
-  **Cobertura parcial no ClipForge.** Tratamento de voz da Edição, com escuta de antes e depois no mesmo volume. Não separa a voz de outros sons.  
+  **Cobertura parcial no ClipForge.** Tratamento de voz da Edição, com limpador opcional e escuta de antes e depois. Não recupera fala coberta por outras vozes.  
   **Caso de uso:** Tornar diálogos mais compreensíveis em gravações difíceis.
 - **Spectral Repair:** correção de regiões específicas do espectro sonoro.  
   **Caso de uso:** Remover um ruído localizado no tempo e na frequência sem afetar toda a faixa.
 - **Audio Restoration:** recuperação de gravações degradadas.  
-  **Cobertura parcial no ClipForge.** Tratamento de voz (graves, ruído contínuo, tom, «s» e compressão) e escuta A/B de redução de ruído estacionário. Não há de-clip, de-click, de-hum nem redução de eco.  
+  **Cobertura parcial no ClipForge.** Tratamento de voz: graves, ruído, limpador, tom, «s» e compressão. Não há conserto de som estourado, estalos, zumbido nem eco.  
   **Caso de uso:** Recuperar entrevistas, registros históricos ou áudios com vários defeitos.
 - **Dereverberation:** redução da ambiência acústica capturada.  
   **Caso de uso:** Reduzir o som refletido de salas grandes ou ambientes pouco tratados.
 - **Dialogue Leveling:** uniformização do volume das falas.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical iguala o volume da fala de cada trecho. A Edição não iguala os participantes sozinha.  
   **Caso de uso:** Compensar diferenças de volume entre participantes de um podcast.
 - **Source Separation:** separação de fontes sonoras presentes em uma mesma gravação.  
   **Caso de uso:** Obter componentes separados, como voz, música e bateria, para tratamento independente.
@@ -995,6 +915,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Instrument Isolation:** isolamento de instrumentos.  
   **Caso de uso:** Isolar um instrumento para análise, edição ou remix autorizado.
 - **Reverb:** simulação de reverberação.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art põe a voz e os efeitos dentro de um lugar com eco. A Edição não tem.  
   **Caso de uso:** Simular um espaço acústico e integrar sons gravados separadamente.
 - **Delay:** repetição temporal do áudio.  
   **Caso de uso:** Criar repetições rítmicas ou sensação de profundidade.
@@ -1028,9 +949,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **19. Análise e sincronização sonora**
 
 - **Beat Detection:** identificação automática de batidas musicais.  
+  **Cobertura parcial no ClipForge.** O programa mede o andamento e a virada da música. Não mostra cada batida.  
   **Caso de uso:** Localizar batidas para posicionar cortes ou mudanças visuais no ritmo da música.
-- **BPM Detection:** identificação do andamento musical.  
-  **Caso de uso:** Selecionar faixas com andamento adequado ou ajustar a montagem ao tempo musical.
 - **Beat Markers:** geração de marcadores nas batidas.  
   **Caso de uso:** Marcar posições precisas na timeline para sincronizar movimentos e cortes.
 - **Downbeat Detection:** identificação do início dos compassos.  
@@ -1056,12 +976,14 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Audio Fingerprinting:** identificação de gravações por características acústicas.  
   **Caso de uso:** Reconhecer uma gravação já conhecida ou localizar duplicatas acústicas.
 - **Automatic Beat Sync:** sincronização de elementos visuais com batidas.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida. Cortes e transições não acompanham as batidas.  
   **Caso de uso:** Sincronizar cortes e transições com uma música sem alinhar cada evento manualmente.
 - **Audio-reactive Animation:** animações controladas por propriedades do áudio.  
   **Caso de uso:** Fazer um gráfico pulsar de acordo com graves ou batidas.
 - **Audio-driven Keyframes:** geração de keyframes a partir de sinais sonoros.  
   **Caso de uso:** Converter a amplitude do áudio em controle de escala, opacidade ou outros parâmetros.
 - **Music Remix:** adaptação da duração de uma música preservando sua estrutura.  
+  **Cobertura parcial no ClipForge.** Uma música gerada pelo próprio programa pode ser refeita em outra duração. Músicas prontas não.  
   **Caso de uso:** Encurtar ou prolongar uma trilha musical mantendo uma estrutura musical coerente.
 - **Music Loop Detection:** identificação de regiões adequadas para repetição.  
   **Caso de uso:** Encontrar pontos adequados para repetir uma música sem transição evidente.
@@ -1069,9 +991,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Identificar excesso de graves, agudos ou frequências problemáticas na mixagem.
 - **Spectrogram:** representação temporal das frequências.  
   **Caso de uso:** Localizar ruídos específicos observando quando e em quais frequências aparecem.
-- **Peak Meter:** monitoramento dos picos de áudio.  
-  **Cobertura parcial no ClipForge.** QC informa o pico de amostra da mixagem em dBFS.  
-  **Caso de uso:** Conferir se os sinais estão próximos do limite de amplitude.
 - **Phase Meter:** análise das relações de fase entre canais.  
   **Caso de uso:** Detectar possíveis cancelamentos ou incompatibilidade entre os canais estéreo.
 - **Dynamic Range Analysis:** análise da faixa dinâmica.  
@@ -1083,77 +1002,46 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **20. Design gráfico e elementos visuais**
 
 - **Shape Layers:** criação de formas vetoriais.  
-  **Cobertura parcial no ClipForge.** O Carrossel em vídeo oferece camadas de formas retangulares.  
+  **Cobertura parcial no ClipForge.** Há retângulos no carrossel e retângulos, linhas e setas na animação. Faltam formas livres.  
   **Caso de uso:** Criar gráficos escaláveis para títulos, interfaces e elementos de marca.
 - **Ellipse Tool:** criação de círculos e elipses.  
+  **Cobertura parcial no ClipForge.** A animação tem anel de progresso e círculo desenhado à mão. Não há círculo ou elipse livre.  
   **Caso de uso:** Criar indicadores circulares, marcadores ou elementos decorativos.
 - **Polygon Tool:** criação de polígonos.  
   **Caso de uso:** Produzir formas geométricas para identidades visuais e animações.
 - **Pen Tool:** criação de formas e trajetórias personalizadas.  
+  **Cobertura parcial no ClipForge.** A animação desenha uma linha por pontos informados. Não há caneta na tela nem forma fechada.  
   **Caso de uso:** Desenhar contornos personalizados, ícones ou linhas de movimento.
 - **Path Editing:** manipulação de trajetórias vetoriais.  
   **Caso de uso:** Refinar curvas e pontos de uma forma depois de criá-la.
-- **Fill:** preenchimento de formas.  
-  **Caso de uso:** Definir a aparência interna de um elemento gráfico.
-- **Stroke:** contorno de formas.  
-  **Caso de uso:** Destacar o limite de uma forma ou construir elementos vazados.
 - **Gradient Fill:** preenchimento por degradê.  
   **Caso de uso:** Criar transições suaves de cor em cartões ou fundos.
-- **Corner Radius:** arredondamento de cantos.  
-  **Caso de uso:** Suavizar a aparência de cartões e caixas de informação.
 - **Boolean Operations:** união, interseção e subtração entre formas.  
   **Caso de uso:** Combinar formas simples para construir símbolos mais complexos.
-- **Trim Paths:** revelação progressiva de trajetórias.  
-  **Caso de uso:** Animar o desenho de linhas, círculos ou logotipos.
 - **Path Repeater:** repetição automática de formas.  
+  **Cobertura parcial no ClipForge.** A animação repete um ícone muitas vezes para encher uma área. Não repete uma forma qualquer.  
   **Caso de uso:** Gerar padrões ou sequências de elementos sem duplicação manual.
-- **Icons:** inserção de ícones.  
-  **Caso de uso:** Comunicar conceitos rapidamente por símbolos reconhecíveis.
 - **Stickers:** inserção de adesivos gráficos.  
+  **Cobertura parcial no ClipForge.** A animação tem um mascote que reage no canto. Não há coleção de adesivos.  
   **Caso de uso:** Adicionar reações ou elementos informais que reforcem a mensagem.
-- **Overlays:** sobreposição de elementos gráficos.  
-  **Caso de uso:** Acrescentar interfaces, texturas ou elementos informativos sobre o vídeo.
-- **Callouts:** inserção de destaques informativos.  
-  **Caso de uso:** Apontar informações importantes em tutoriais e demonstrações.
-- **Arrows:** inserção de setas.  
-  **Caso de uso:** Direcionar a atenção do espectador para um botão ou objeto específico.
-- **Progress Bars:** criação de barras de progresso.  
-  **Caso de uso:** Indicar a evolução de um processo ou a duração restante.
 - **Timers:** criação de temporizadores.  
+  **Cobertura parcial no ClipForge.** Um número animado pode contar de um valor a outro. Não há relógio com minutos e segundos.  
   **Caso de uso:** Exibir tempo transcorrido ou restante em desafios e tutoriais.
 - **Countdowns:** criação de contagens regressivas.  
+  **Cobertura parcial no ClipForge.** A animação tem um modelo de lista do 5 ao 1 e um número que desce até zero. Não há relógio de contagem regressiva.  
   **Caso de uso:** Criar expectativa para o início de um evento ou revelação.
-- **Charts:** inserção de gráficos.  
-  **Caso de uso:** Apresentar dados comparativos e indicadores de modo visual.
-- **Infographics:** criação de elementos infográficos.  
-  **Caso de uso:** Explicar processos e relações complexas por meio de elementos gráficos.
 - **Audio Visualizer:** representação visual do áudio.  
   **Caso de uso:** Transformar áudio em movimento visual para podcasts ou músicas.
 - **Waveform Visualization:** renderização gráfica da onda sonora.  
   **Caso de uso:** Mostrar visualmente a fala ou intensidade sonora de uma gravação.
 - **Spectrum Visualization:** representação animada das frequências.  
   **Caso de uso:** Criar barras animadas que respondem às frequências de uma música.
-- **Watermarks:** inserção de marcas-d'água.  
-  **Caso de uso:** Identificar autoria ou marca em vídeos distribuídos publicamente.
 - **Logo Animation:** animação de logotipos.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical mostra o logotipo num lampejo, e a animação termina com ele parado. Não há animação própria do logotipo.  
   **Caso de uso:** Criar uma assinatura visual animada para uma marca.
-- **Social Media Overlays:** inserção de identificadores e elementos de redes sociais.  
-  **Caso de uso:** Mostrar perfis, identificadores e chamadas para ações nas redes sociais.
-- **End Screens:** composição de telas finais.  
-  **Caso de uso:** Direcionar espectadores para outros vídeos ou ações após o conteúdo.
-- **Intro Templates:** criação e reutilização de aberturas.  
-  **Caso de uso:** Reutilizar uma abertura de marca em uma série de vídeos.
-- **Outro Templates:** criação e reutilização de encerramentos.  
-  **Caso de uso:** Padronizar encerramentos e chamadas finais em diferentes publicações.
 
 # **21. Motion Graphics e simulações**
 
-- **Particle Systems:** geração e movimentação de partículas.  
-  **Caso de uso:** Criar efeitos com muitos elementos independentes, como neve ou faíscas.
-- **Particle Emitters:** definição de pontos emissores.  
-  **Caso de uso:** Definir de onde surgem partículas em um efeito de fogo ou fumaça.
-- **Particle Lifetime:** controle do tempo de existência das partículas.  
-  **Caso de uso:** Controlar quando partículas desaparecem para evitar acúmulo visual.
 - **Particle Physics:** aplicação de comportamentos físicos às partículas.  
   **Caso de uso:** Criar partículas com movimentos coerentes com forças e interações físicas.
 - **Gravity Simulation:** simulação de gravidade.  
@@ -1161,89 +1049,75 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Collision Simulation:** simulação de colisões.  
   **Caso de uso:** Fazer partículas ou objetos reagirem ao contato com superfícies.
 - **Wind Simulation:** simulação de vento.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art tem rajada de vento e chuva inclinada. Não move folhas ou fumaça em vídeo filmado.  
   **Caso de uso:** Simular folhas, fumaça ou partículas transportadas pelo ar.
 - **Turbulence:** movimentação procedural irregular.  
   **Caso de uso:** Adicionar irregularidade natural a movimentos de partículas e fluidos.
 - **Fire Simulation:** simulação de fogo.  
   **Caso de uso:** Produzir chamas virtuais quando não há gravação prática disponível.
 - **Smoke Simulation:** simulação de fumaça.  
+  **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. Não vale para vídeo filmado.  
   **Caso de uso:** Adicionar fumaça atmosférica ou efeitos de combustão a uma composição.
 - **Rain Simulation:** simulação de chuva.  
+  **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. Não vale para vídeo filmado.  
   **Caso de uso:** Simular condições climáticas em tomadas originalmente sem chuva.
 - **Snow Simulation:** simulação de neve.  
   **Caso de uso:** Adicionar precipitação de neve a uma cena de inverno.
 - **Dust Particles:** geração de partículas de poeira.  
+  **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. Não vale para vídeo filmado.  
   **Caso de uso:** Criar atmosfera em cenas com luz volumétrica ou ambientes empoeirados.
 - **Sparks:** geração de faíscas.  
+  **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. Não vale para vídeo filmado.  
   **Caso de uso:** Simular partículas luminosas provenientes de impactos ou soldagem.
 - **Confetti:** geração de confetes.  
+  **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. O motor de animação e a Edição não têm.  
   **Caso de uso:** Criar efeitos comemorativos em conquistas, anúncios ou eventos.
 - **Fluid Simulation:** simulação do comportamento de fluidos.  
   **Caso de uso:** Simular água, líquidos e interações com superfícies.
 - **Shape Morphing:** transformação gradual entre formas.  
+  **Cobertura parcial no ClipForge.** Na animação, só territórios de mapa mudam de forma. Ícones e formas não.  
   **Caso de uso:** Transformar um ícone em outro sem troca abrupta de formas.
 - **Procedural Noise:** geração matemática de padrões.  
   **Caso de uso:** Gerar variações naturais para fundos, texturas e animações.
 - **Fractal Noise:** geração de padrões complexos e orgânicos.  
   **Caso de uso:** Criar padrões semelhantes a nuvens, fumaça ou superfícies naturais.
 - **Procedural Textures:** geração paramétrica de texturas.  
+  **Cobertura parcial no ClipForge.** Os fundos de marca da animação são desenhados por código. Não há gerador livre de texturas.  
   **Caso de uso:** Produzir superfícies variadas sem depender de imagens de textura externas.
 - **Motion Trails:** geração de rastros de movimento.  
   **Caso de uso:** Evidenciar a trajetória de um objeto ou criar efeitos luminosos de movimento.
 - **Repeater:** duplicação procedural de elementos.  
+  **Cobertura parcial no ClipForge.** A animação repete um ícone com posições sorteadas. Não repete outro elemento com deslocamento escolhido.  
   **Caso de uso:** Criar múltiplos elementos com deslocamentos e propriedades controlados.
-- **Randomization:** variação automática de propriedades.  
-  **Caso de uso:** Evitar padrões excessivamente repetitivos em partículas e gráficos.
-- **Data-driven Animation:** animação controlada por dados externos.  
-  **Caso de uso:** Atualizar gráficos ou indicadores animados a partir de estatísticas reais.
-- **Rigging:** criação de estruturas de controle para animações.  
-  **Caso de uso:** Controlar personagens articulados com uma estrutura reutilizável.
-- **Inverse Kinematics:** cálculo da movimentação articulada a partir de posições finais.  
-  **Caso de uso:** Posicionar a mão ou o pé de um personagem calculando as articulações necessárias.
-- **Forward Kinematics:** movimentação de estruturas a partir de suas articulações.  
-  **Caso de uso:** Animar movimentos articulados controlando diretamente cada parte da estrutura.
 
 # **22. Ferramentas tridimensionais**
 
 - **3D Layers:** posicionamento de camadas em espaço tridimensional.  
+  **Cobertura parcial no ClipForge.** As cenas em perspectiva da animação põem objetos e personagem em profundidades diferentes. Textos e imagens soltos não.  
   **Caso de uso:** Distribuir textos e imagens em diferentes profundidades para criar perspectiva.
-- **3D Camera:** criação de câmeras virtuais.  
-  **Caso de uso:** Criar movimentos de câmera em uma composição virtual.
-- **Camera Position:** controle da posição da câmera.  
-  **Caso de uso:** Definir de onde uma cena tridimensional será observada.
 - **Camera Rotation:** controle da orientação da câmera.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, a câmera inclina para cima e para baixo e gira em órbita. Não vira livremente para os lados.  
   **Caso de uso:** Escolher a direção do olhar da câmera virtual.
-- **Focal Length:** controle da distância focal virtual.  
-  **Caso de uso:** Simular lentes com perspectivas e aproximações diferentes.
-- **Field of View:** controle do campo de visão.  
-  **Caso de uso:** Determinar quanto do ambiente virtual fica visível no quadro.
 - **Camera Depth of Field:** simulação de profundidade de campo.  
   **Caso de uso:** Simular foco seletivo em objetos situados a diferentes distâncias.
 - **3D Object Import:** importação de modelos tridimensionais.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D usa modelos do catálogo dele, conferidos antes. Não importa um arquivo qualquer pela tela.  
   **Caso de uso:** Inserir produtos, personagens ou cenários modelados em 3D.
 - **3D Text Extrusion:** criação de profundidade em textos.  
   **Caso de uso:** Criar títulos tridimensionais com espessura e iluminação reais na composição.
 - **3D Shape Extrusion:** criação de profundidade em formas.  
   **Caso de uso:** Transformar um logotipo vetorial em um objeto com volume.
 - **Material Editing:** manipulação das propriedades dos materiais.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, pisos, paredes e alguns móveis usam materiais do catálogo. Brilho e aspereza não são ajustáveis.  
   **Caso de uso:** Definir a aparência de superfícies, como metal, plástico ou vidro.
-- **Texture Mapping:** aplicação de texturas.  
-  **Caso de uso:** Aplicar imagens, padrões ou detalhes às superfícies dos modelos.
-- **Ambient Lighting:** iluminação ambiental.  
-  **Caso de uso:** Iluminar a cena de forma geral para evitar regiões totalmente escuras.
-- **Point Lights:** fontes luminosas pontuais.  
-  **Caso de uso:** Simular lâmpadas que emitem luz a partir de um ponto.
 - **Spotlights:** fontes luminosas direcionadas.  
   **Caso de uso:** Direcionar um feixe de luz para destacar um objeto.
 - **Directional Lights:** iluminação com direção uniforme.  
   **Caso de uso:** Simular luz distante, como a incidência uniforme de raios solares.
-- **Environment Lighting:** iluminação baseada em ambientes.  
-  **Caso de uso:** Reproduzir iluminação e reflexos coerentes com um ambiente de referência.
-- **Shadow Rendering:** renderização de sombras.  
-  **Caso de uso:** Ancorar objetos virtuais visualmente no espaço usando sombras.
 - **Reflection Rendering:** renderização de reflexos.  
   **Caso de uso:** Fazer superfícies brilhantes refletirem objetos e luzes do cenário.
 - **Ambient Occlusion:** simulação do sombreamento em regiões próximas.  
+  **Cobertura parcial no ClipForge.** No estúdio de pixel art, os cantos e contatos entre objetos escurecem. Não há controle disso no Cenário 3D.  
   **Caso de uso:** Reforçar a percepção de contato e profundidade entre superfícies próximas.
 - **Z-Depth:** utilização de informações de distância.  
   **Caso de uso:** Aplicar névoa, desfoque ou composição conforme a distância dos objetos.
@@ -1264,12 +1138,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Limpar ruído em imagens individuais quando a comparação temporal não é adequada.
 - **AI Denoising:** redução de ruído utilizando modelos de inteligência artificial.  
   **Caso de uso:** Tratar ruído complexo usando modelos treinados para preservar detalhes aparentes.
-- **Upscaling:** aumento da resolução.  
-  **Caso de uso:** Adaptar vídeos de resolução inferior a uma entrega maior.
 - **AI Super Resolution:** reconstrução estimada de detalhes durante o aumento de resolução.  
   **Caso de uso:** Gerar detalhes plausíveis durante a ampliação, sem garantir recuperação fiel do original.
-- **Downscaling:** redução da resolução.  
-  **Caso de uso:** Reduzir a resolução para publicação, proxies ou arquivos menores.
 - **Deblocking:** redução de artefatos de compressão em blocos.  
   **Caso de uso:** Melhorar vídeos comprimidos que exibem blocos visíveis.
 - **Debanding:** redução de faixas tonais visíveis em degradês.  
@@ -1297,18 +1167,16 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Colorization:** colorização de conteúdo em preto e branco.  
   **Caso de uso:** Criar uma versão colorizada de material histórico com cores estimadas.
 - **Low-light Enhancement:** melhoria de imagens capturadas com pouca iluminação.  
+  **Cobertura parcial no ClipForge.** Dá para clarear a imagem no anúncio vertical e na Edição. Não há tratamento próprio para gravação noturna.  
   **Caso de uso:** Melhorar a visibilidade de gravações noturnas ou subexpostas.
 - **HDR Conversion:** adaptação de conteúdo para diferentes faixas dinâmicas.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical converte HDR para a cor comum. O caminho contrário não existe.  
   **Caso de uso:** Adaptar imagens para uma entrega com faixa dinâmica diferente, sem presumir detalhes novos reais.
 - **Frame Reconstruction:** reconstrução estimada de quadros danificados ou ausentes.  
   **Caso de uso:** Preencher lacunas ou substituir quadros danificados com estimativas de movimento e imagem.
 
 # **24. Inteligência artificial e automação de edição**
 
-- **Automatic Editing:** geração automatizada de sequências editadas.  
-  **Caso de uso:** Gerar uma montagem inicial a partir de instruções, material e critérios editoriais.
-- **Automatic Rough Cut:** geração de uma montagem preliminar.  
-  **Caso de uso:** Organizar os melhores trechos em uma primeira versão para posterior revisão.
 - **Semantic Video Analysis:** interpretação do conteúdo e contexto visual.  
   **Caso de uso:** Determinar o que está acontecendo no vídeo para orientar decisões contextuais.
 - **Semantic Search:** pesquisa de conteúdo por significado.  
@@ -1335,32 +1203,27 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Estimar o tom expresso no discurso para auxiliar a seleção de momentos, sujeito a erros.
 - **Audio Energy Analysis:** análise da intensidade e das variações sonoras.  
   **Caso de uso:** Encontrar picos de intensidade sonora que possam indicar reações ou mudanças de ritmo.
-- **Highlight Detection:** identificação de momentos de destaque.  
-  **Caso de uso:** Identificar trechos com acontecimentos ou informações potencialmente interessantes.
-- **Highlight Ranking:** classificação dos momentos identificados por relevância.  
-  **Cobertura parcial no ClipForge.** Ranking editorial de candidatos de corte com revisão humana.  
-  **Caso de uso:** Priorizar os melhores momentos candidatos para revisão e edição.
 - **Hook Detection:** identificação de possíveis ganchos narrativos.  
+  **Cobertura parcial no ClipForge.** Cada trecho candidato recebe nota pela força da abertura. Não há busca só por ganchos.  
   **Caso de uso:** Encontrar aberturas capazes de introduzir uma história ou despertar curiosidade.
-- **Clip Scoring:** atribuição de pontuações a trechos candidatos.  
-  **Cobertura parcial no ClipForge.** Os candidatos têm pontuação editorial vinculada à análise.  
-  **Caso de uso:** Comparar candidatos considerando clareza, contexto, ritmo e outros critérios editoriais.
 - **Narrative Segmentation:** divisão de conteúdo em unidades narrativas.  
   **Caso de uso:** Separar histórias, argumentos ou sequências com começo e desenvolvimento identificáveis.
 - **Topic Segmentation:** divisão de conteúdo por assuntos.  
   **Caso de uso:** Dividir podcasts ou aulas por mudanças de assunto para facilitar recortes.
 - **Automatic Chapter Generation:** geração automática de capítulos.  
+  **Cobertura parcial no ClipForge.** Na produção narrativa, os capítulos escolhidos recebem os tempos do vídeo sozinhos. O programa não acha os assuntos de um vídeo gravado.  
   **Caso de uso:** Organizar vídeos longos em capítulos navegáveis para o espectador.
-- **Long-to-Short Conversion:** transformação de vídeos longos em conteúdos curtos.  
-  **Cobertura parcial no ClipForge.** O fluxo transcreve mídia longa, revisa candidatos e renderiza cortes verticais aprovados.  
-  **Caso de uso:** Transformar entrevistas, lives e podcasts em clipes curtos que façam sentido isoladamente.
 - **Automatic B-Roll Selection:** seleção automatizada de imagens complementares.  
+  **Cobertura parcial no ClipForge.** Na produção narrativa, o agente propõe imagens para cada cena, e a pessoa escolhe. Na Edição, a busca é manual.  
   **Caso de uso:** Encontrar imagens de apoio pertinentes a uma fala ou explicação.
 - **Automatic B-Roll Placement:** posicionamento de imagens complementares.  
+  **Cobertura parcial no ClipForge.** Na produção narrativa, a imagem aprovada entra no tempo do parágrafo dela. Na Edição, a pessoa ou o agente escolhe o lugar.  
   **Caso de uso:** Inserir imagens complementares nos momentos em que ajudam a explicar ou variar a montagem.
 - **Automatic Punch In:** aplicação de aproximações com base em eventos identificados.  
+  **Cobertura parcial no ClipForge.** O punch-in pode começar numa palavra escolhida. O programa não escolhe o momento sozinho.  
   **Caso de uso:** Destacar reações ou frases importantes com aproximações automáticas.
 - **Intelligent Reframing:** adaptação do enquadramento ao conteúdo.  
+  **Cobertura parcial no ClipForge.** O recorte vertical segue uma pessoa na Edição. Não acompanha outros elementos nem outros formatos.  
   **Caso de uso:** Manter elementos relevantes enquadrados ao mudar o formato ou acompanhar movimentos.
 - **Automatic Layout Selection:** seleção de layouts conforme os elementos identificados.  
   **Caso de uso:** Escolher entre tela dividida, apresentador em destaque ou outros layouts conforme a cena.
@@ -1369,12 +1232,15 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Automatic Transition Selection:** seleção contextual de transições.  
   **Caso de uso:** Escolher passagens coerentes com o ritmo e a linguagem das cenas.
 - **Automatic Sound Effects Placement:** posicionamento automatizado de efeitos sonoros.  
+  **Cobertura parcial no ClipForge.** No anúncio e no pixel art, o efeito cai no tempo da palavra ou da ação escolhida. O programa não escolhe os momentos sozinho.  
   **Caso de uso:** Inserir impactos, notificações ou efeitos nos momentos narrativos adequados.
 - **Automatic Music Selection:** seleção de músicas com base no contexto.  
+  **Cobertura parcial no ClipForge.** O catálogo guarda andamento, virada e licença de cada música. A escolha ainda é da pessoa ou do agente.  
   **Caso de uso:** Encontrar trilhas compatíveis com ritmo, atmosfera e restrições de uso do projeto.
 - **Automatic Color Matching:** uniformização automática das cores.  
   **Caso de uso:** Reduzir diferenças cromáticas entre tomadas antes da revisão manual.
 - **Automatic Subtitle Styling:** aplicação automatizada de estilos de legendas.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical mostra vários estilos de legenda no quadro do vídeo. Quem escolhe é a pessoa.  
   **Caso de uso:** Selecionar estilos legíveis e coerentes com o formato, marca e conteúdo.
 - **Automatic Censorship:** identificação e ocultação de conteúdo definido como indesejado.  
   **Caso de uso:** Ocultar rostos, placas, palavras ou outras informações segundo regras editoriais definidas.
@@ -1390,22 +1256,19 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Animar fotografias e ilustrações para criar imagens de apoio.
 - **Video-to-Video:** transformação generativa de um vídeo existente.  
   **Caso de uso:** Estilizar ou transformar gravações mantendo características relevantes do material de entrada.
-- **Voice Cloning:** reprodução sintética das características de uma voz autorizada.  
-  **Caso de uso:** Produzir narração com características de uma voz cujo uso foi autorizado.
 - **Automatic Dubbing:** geração automatizada de dublagens.  
   **Caso de uso:** Criar versões em outros idiomas preservando a organização temporal do vídeo.
 - **Lip Sync:** sincronização dos movimentos labiais com o áudio.  
+  **Cobertura parcial no ClipForge.** A boca dos personagens desenhados acompanha a fala. Não vale para gente filmada.  
   **Caso de uso:** Ajustar movimentos labiais a uma dublagem ou narração autorizada.
 - **Eye Contact Correction:** ajuste estimado da direção do olhar.  
   **Caso de uso:** Aproximar a direção aparente do olhar da câmera em uma apresentação.
 - **AI Background Generation:** geração de cenários.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D cria salas por código para apresentadores filmados. Não gera cenário por IA.  
   **Caso de uso:** Criar cenários personalizados para apresentadores ou composições.
 - **AI Avatar Generation:** criação de apresentadores virtuais.  
+  **Cobertura parcial no ClipForge.** Personagens em pixel art contam a história com voz. Não há apresentador realista.  
   **Caso de uso:** Produzir apresentações com personagens virtuais sem uma filmagem convencional.
-- **Generative Sound Effects:** geração de efeitos sonoros.  
-  **Caso de uso:** Criar efeitos sonoros adequados a ações específicas sem precisar gravá-los.
-- **Generative Music:** geração de música.  
-  **Caso de uso:** Gerar trilhas adequadas à duração e atmosfera de uma montagem, verificando os direitos de uso.
 - **OCR:** extração de textos presentes nos quadros.  
   **Caso de uso:** Encontrar informações, legendas embutidas ou elementos textuais presentes no vídeo.
 - **Duplicate Scene Detection:** identificação de cenas repetidas.&#x20;  
@@ -1436,23 +1299,25 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Favorites:** marcação de arquivos favoritos.  
   **Caso de uso:** Guardar rapidamente materiais aprovados para uso posterior.
 - **Search and Filtering:** pesquisa e filtragem de mídias.  
+  **Cobertura parcial no ClipForge.** Há busca de projetos e, no Acervo, de itens prontos. Não há busca entre as gravações de um projeto.  
   **Caso de uso:** Encontrar mídias específicas em projetos com centenas de arquivos.
 - **Thumbnail Generation:** geração de miniaturas.  
+  **Cobertura parcial no ClipForge.** O Acervo tem uma imagem para cada item. As gravações importadas não têm miniatura.  
   **Caso de uso:** Reconhecer visualmente o conteúdo de cada arquivo sem reproduzi-lo.
 - **Scene Indexing:** indexação das cenas.  
   **Caso de uso:** Localizar rapidamente cenas específicas dentro de gravações longas.
 - **Media Relinking:** recuperação de vínculos com arquivos movidos.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical reencontra gravações movidas pelo conteúdo. Os projetos da Edição não.  
   **Caso de uso:** Restabelecer arquivos de um projeto após mover ou renomear pastas.
 - **Offline Media Management:** gerenciamento de referências a arquivos indisponíveis.  
   **Caso de uso:** Manter a edição organizada enquanto arquivos originais estão temporariamente ausentes.
 - **Duplicate Media Detection:** identificação de mídias duplicadas.  
+  **Cobertura parcial no ClipForge.** O mesmo B-roll importado duas vezes não é duplicado. Gravações repetidas não são avisadas.  
   **Caso de uso:** Evitar importações redundantes e desperdício de armazenamento.
 - **Media Consolidation:** centralização dos arquivos utilizados.  
   **Caso de uso:** Reunir as mídias necessárias para transferir ou arquivar um projeto.
 - **Unused Media Detection:** identificação de mídias não utilizadas.  
   **Caso de uso:** Identificar arquivos que podem ser excluídos do pacote do projeto com segurança.
-- **Media Trimming:** armazenamento apenas das regiões necessárias dos arquivos.  
-  **Caso de uso:** Reduzir o espaço de armazenamento de arquivos longos mantendo margens necessárias à edição.
 - **Media Transcoding:** conversão dos arquivos para outros formatos.  
   **Caso de uso:** Converter gravações incompatíveis ou difíceis de editar em formatos adequados.
 - **Proxy Generation:** geração de versões leves dos arquivos.  
@@ -1468,56 +1333,58 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Autosave:** salvamento automático.  
   **Caso de uso:** Reduzir a perda de alterações em caso de fechamento inesperado.
 - **Undo/Redo:** reversão e reaplicação de operações.  
-  **Cobertura parcial no ClipForge.** Desfazer última montagem grava uma nova revisão. O histórico permite restaurar versões já salvas.  
+  **Cobertura parcial no ClipForge.** O editor de corte tem Desfazer e Refazer. Na sequência, dá para desfazer a última montagem e escolher versões antigas.  
   **Caso de uso:** Corrigir uma operação indesejada ou reaplicar uma alteração desfeita.
 - **Project Templates:** criação de estruturas reutilizáveis.  
+  **Cobertura parcial no ClipForge.** O estúdio de pixel art cria a pasta de uma história nova já montada. A Edição não tem modelo de projeto.  
   **Caso de uso:** Iniciar novos episódios ou campanhas a partir de uma estrutura padronizada.
 - **Asset Library:** biblioteca de elementos reutilizáveis.  
-  **Cobertura parcial no ClipForge.** O catálogo local de B-roll permite reutilizar imagens e vídeos autorizados, com créditos e identificação do arquivo.  
+  **Cobertura parcial no ClipForge.** O Acervo reúne músicas, efeitos, elementos, personagens e marcas, com busca. Os itens ainda são levados para cada módulo à mão.  
   **Caso de uso:** Reutilizar músicas, gráficos, fontes e elementos de identidade visual.
-- **Stock Media Integration:** acesso a bancos de mídias.  
-  **Caso de uso:** Encontrar material de apoio licenciado sem sair do ambiente de edição.
 
 # **26. Reprodução, preview e desempenho**
 
 - **Real-time Playback:** reprodução em tempo real.  
+  **Cobertura parcial no ClipForge.** A animação e o carrossel tocam na hora. Na Edição, a prévia de um trecho precisa ser gerada antes.  
   **Caso de uso:** Avaliar o ritmo real da edição sem interrupções causadas por processamento.
 - **Preview Resolution:** controle da resolução de pré-visualização.  
+  **Cobertura parcial no ClipForge.** Animação, anúncio e Cenário 3D têm prévia menor e mais rápida. A Edição não deixa escolher.  
   **Caso de uso:** Reduzir o custo do preview durante edições que não exigem máxima nitidez.
 - **Dynamic Preview Resolution:** adaptação da resolução conforme o desempenho.  
   **Caso de uso:** Manter a reprodução fluida adaptando a qualidade à carga de trabalho.
 - **Smart Cache:** identificação automática de regiões que precisam de cache.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical guarda cada parte pronta e refaz só o que mudou. A Edição reaproveita prévias iguais, sem escolher trechos pesados.  
   **Caso de uso:** Armazenar automaticamente trechos pesados que prejudicam a reprodução.
 - **GPU Acceleration:** aceleração de operações por GPU.  
+  **Cobertura parcial no ClipForge.** A animação e o Cenário 3D usam a placa de vídeo para desenhar. Os filtros e a composição da Edição não.  
   **Caso de uso:** Acelerar filtros, composição e outras operações gráficas compatíveis.
 - **Hardware Decoding:** decodificação acelerada por hardware.  
   **Caso de uso:** Reproduzir codecs pesados utilizando decodificadores especializados.
 - **Hardware Encoding:** codificação acelerada por hardware.  
+  **Cobertura parcial no ClipForge.** A animação pode codificar o vídeo pela placa de vídeo. A Edição usa só o processador.  
   **Caso de uso:** Reduzir o tempo de exportação em codecs compatíveis com o hardware.
-- **Multi-threaded Processing:** processamento utilizando múltiplas threads.  
-  **Caso de uso:** Distribuir tarefas de processamento entre núcleos ou threads disponíveis.
-- **Parallel Processing:** execução simultânea de operações.  
-  **Caso de uso:** Processar clipes, quadros ou tarefas independentes simultaneamente.
 - **Lazy Rendering:** processamento de conteúdo somente quando necessário.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical refaz só as etapas que mudaram. Na Edição, um pedido novo refaz a janela inteira.  
   **Caso de uso:** Evitar gastar recursos calculando elementos que ainda não precisam ser exibidos.
 - **Region of Interest Rendering:** processamento limitado a determinada região.  
   **Caso de uso:** Processar somente a área visível ou relevante para uma operação.
 - **Pre-rendering:** processamento antecipado de composições complexas.  
+  **Cobertura parcial no ClipForge.** Animações e salas 3D são renderizadas antes e entram prontas no vídeo. Efeitos da Edição não têm isso.  
   **Caso de uso:** Preparar efeitos pesados para que possam ser reproduzidos sem interrupções.
 - **Memory Caching:** utilização da memória RAM para conteúdo intermediário.  
   **Caso de uso:** Acessar rapidamente dados intermediários durante a edição, dentro do limite de RAM.
 - **Dropped Frame Detection:** identificação de quadros perdidos durante a reprodução.  
   **Caso de uso:** Identificar quando o preview não está exibindo todos os quadros no tempo correto.
 - **Performance Monitoring:** monitoramento do desempenho.  
+  **Cobertura parcial no ClipForge.** A fila mede processador, memória e placa de vídeo e diz por que um trabalho espera. Não mostra o gargalo da edição.  
   **Caso de uso:** Localizar gargalos de CPU, GPU, memória ou armazenamento.
 - **Effect Bypass:** desativação temporária de efeitos.  
   **Caso de uso:** Desativar efeitos pesados para agilizar a montagem e conferir a imagem original.
 - **Low-resolution Proxies:** utilização de arquivos de baixa resolução para edição.  
   **Caso de uso:** Permitir navegação fluida em gravações 4K ou de codecs exigentes.
 - **Loop Preview:** reprodução repetida de um intervalo.  
+  **Cobertura parcial no ClipForge.** A prévia da animação repete a peça inteira. Não dá para repetir só um corte ou intervalo.  
   **Caso de uso:** Revisar repetidamente um corte, transição ou sincronização específica.
-- **Full-screen Preview:** pré-visualização em tela cheia.  
-  **Caso de uso:** Avaliar o resultado sem distrações da interface do editor.
 - **Multi-view Preview:** visualização simultânea de múltiplas fontes.  
   **Caso de uso:** Comparar câmeras simultaneamente durante a edição multicâmera.
 - **External Monitor Output:** envio do preview para monitores externos.  
@@ -1526,62 +1393,52 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **27. Presets, templates e extensibilidade**
 
 - **Animation Presets:** armazenamento de configurações de animações.  
+  **Cobertura parcial no ClipForge.** Cada marca tem o próprio jeito de mover títulos e gráficos na animação. A pessoa não salva os seus pela tela.  
   **Caso de uso:** Padronizar movimentos de títulos e gráficos sem criar novos keyframes.
 - **Transition Presets:** armazenamento de configurações de transições.  
+  **Cobertura parcial no ClipForge.** As transições têm tipo, duração e curva escolhidos. Não dá para salvar uma combinação com nome.  
   **Caso de uso:** Aplicar transições recorrentes com duração e comportamento consistentes.
 - **Color Presets:** armazenamento de configurações cromáticas.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical tem dois pontos de partida de cor. Não dá para salvar outros.  
   **Caso de uso:** Reproduzir a aparência cromática de uma série ou campanha.
-- **Layout Templates:** modelos de distribuição visual.  
-  **Caso de uso:** Aplicar rapidamente composições recorrentes, como webcam sobre gameplay.
 - **Sequence Templates:** modelos de sequências.  
   **Caso de uso:** Começar a edição com trilhas, resolução e estrutura preconfiguradas.
 - **Export Presets:** configurações reutilizáveis de exportação.  
+  **Cobertura parcial no ClipForge.** Só o volume final tem perfis prontos. Tamanho e formato da saída são fixos.  
   **Caso de uso:** Repetir configurações de saída para plataformas ou clientes específicos.
-- **Effect Stacking:** combinação de múltiplos efeitos em sequência.  
-  **Caso de uso:** Combinar correção de cor, desfoque e outros processamentos no mesmo elemento.
 - **Effect Reordering:** alteração da ordem de processamento dos efeitos.  
   **Caso de uso:** Ajustar o resultado quando a ordem entre efeitos altera a imagem ou o áudio.
 - **Effect Enable/Disable:** ativação e desativação individual de efeitos.  
   **Caso de uso:** Comparar resultados e desativar tratamentos sem apagar suas configurações.
-- **Global Parameters:** parâmetros compartilhados entre elementos.  
-  **Caso de uso:** Alterar a cor ou outro parâmetro de vários elementos a partir de um único controle.
 - **Master Properties:** exposição de propriedades de composições internas.  
   **Caso de uso:** Editar propriedades de uma composição interna sem precisar abri-la.
-- **Parameterized Templates:** modelos controlados por variáveis.  
-  **Caso de uso:** Gerar variações de vídeos a partir de dados como nome, cor, preço e duração.
-- **Batch Processing:** processamento automatizado de múltiplos arquivos.  
-  **Caso de uso:** Transcrever, converter ou exportar vários arquivos sem intervenção individual.
 - **Macros:** agrupamento de operações repetitivas.  
+  **Cobertura parcial no ClipForge.** Um pedido só monta um clipe inteiro, e um lote junta até 50 operações. A pessoa não grava a própria macro.  
   **Caso de uso:** Executar uma sequência frequente de ações com um único comando.
-- **Scripting:** automação utilizando scripts.  
-  **Caso de uso:** Automatizar tarefas como organização, cortes e exportação usando código.
 - **Plugin Support:** suporte a extensões externas.  
   **Caso de uso:** Adicionar recursos especializados que não fazem parte do editor original.
 - **Custom Effects:** desenvolvimento de efeitos personalizados.  
   **Caso de uso:** Implementar efeitos específicos para necessidades não atendidas pelos efeitos existentes.
 - **Custom Expressions:** criação de regras matemáticas para propriedades.  
+  **Cobertura parcial no ClipForge.** No anúncio vertical, código liga posição e tamanho ao tempo e às palavras. A Edição recusa fórmulas.  
   **Caso de uso:** Relacionar propriedades a tempo, dados ou outros controles por regras próprias.
 - **Custom Shaders:** criação de operações gráficas executadas pela GPU.  
   **Caso de uso:** Implementar filtros, transições e transformações gráficas eficientes na GPU.
 - **Keyboard Shortcuts:** execução de operações por atalhos.  
+  **Cobertura parcial no ClipForge.** As setas do teclado andam na linha do tempo narrativa e movem o enquadramento. Não há atalhos para as operações.  
   **Caso de uso:** Reduzir o número de ações com mouse durante operações frequentes.
 - **Custom Workspaces:** personalização das áreas de trabalho.  
   **Caso de uso:** Organizar painéis conforme a atividade, como montagem, cor ou áudio.
-- **Command-line Rendering:** renderização por linha de comando.  
-  **Caso de uso:** Renderizar projetos por scripts, pipelines ou comandos automatizados.
-- **External Tool Integration:** integração com ferramentas externas de processamento.  
-  **Caso de uso:** Delegar tarefas específicas a ferramentas especializadas de áudio, vídeo ou IA.
 
 # **28. Renderização e exportação**
 
-- **Batch Export:** exportação de múltiplos vídeos.  
-  **Caso de uso:** Exportar diversos clipes ou versões sem repetir cada configuração manualmente.
 - **Partial Export:** exportação de intervalos específicos.  
   **Cobertura parcial no ClipForge.** Trechos MP4 e WAV são baixáveis pela prévia. A exportação da sequência usa a revisão inteira.  
   **Caso de uso:** Gerar apenas um trecho para aprovação, teste ou publicação.
 - **Multi-format Export:** geração de diferentes formatos do mesmo projeto.  
   **Caso de uso:** Entregar o mesmo vídeo em formatos compatíveis com destinos diferentes.
 - **Multi-resolution Export:** geração de diferentes resoluções.  
+  **Cobertura parcial no ClipForge.** A animação sai em 720 ou 1080, e o 720 é só rascunho. Não há 4K nem escolha na Edição.  
   **Caso de uso:** Criar versões em 720p, 1080p ou 4K conforme a necessidade.
 - **Multi-aspect-ratio Export:** geração de diferentes proporções.  
   **Caso de uso:** Gerar versões horizontais, verticais e quadradas a partir de enquadramentos adequados.
@@ -1612,6 +1469,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   - MXF.  
     **Caso de uso:** Entregar material para fluxos profissionais de televisão e produção audiovisual.
 - **Resolution Control:** definição da resolução final.  
+  **Cobertura parcial no ClipForge.** O carrossel tem três tamanhos, e a animação, em pé ou deitada. A Edição sai sempre em 1080 × 1920.  
   **Caso de uso:** Atender à resolução exigida pela plataforma ou pelo cliente.
 - **Frame Rate Control:** definição da taxa de quadros.  
   **Caso de uso:** Definir a fluidez da reprodução e adequar o vídeo ao padrão de entrega.
@@ -1632,6 +1490,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Bit Depth Selection:** configuração da profundidade de bits.  
   **Caso de uso:** Preservar gradações tonais e reduzir banding em fluxos compatíveis com maior profundidade.
 - **Color Space Selection:** definição do espaço de cor.  
+  **Cobertura parcial no ClipForge.** Animação, anúncio, carrossel e pixel art marcam a cor como BT.709. Não há outra opção.  
   **Caso de uso:** Garantir que a reprodução interprete as cores conforme o padrão de entrega.
 - **HDR Metadata:** configuração de metadados HDR.  
   **Caso de uso:** Informar aos dispositivos compatíveis as características da apresentação HDR.
@@ -1643,19 +1502,20 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Adequar o áudio à frequência de amostragem exigida pelo destino.
 - **Audio Channel Configuration:** configuração dos canais de áudio.  
   **Caso de uso:** Entregar áudio mono, estéreo ou multicanal conforme o sistema de reprodução.
-- **Alpha Channel Export:** exportação com transparência.  
-  **Caso de uso:** Exportar títulos, sobreposições e efeitos que devem ser compostos sobre outras imagens.
 - **Image Sequence Export:** exportação como sequência de imagens.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical grava os quadros da interface em PNG na pasta de trabalho. Não há exportação do vídeo pronto em imagens.  
   **Caso de uso:** Renderizar quadros individuais para VFX, animação ou recuperação de renderizações interrompidas.
 - **GIF Export:** exportação como GIF animado.  
   **Caso de uso:** Criar animações curtas para ambientes que aceitam GIF, respeitando suas limitações.
 - **Subtitle-only Export:** exportação somente das legendas.  
+  **Cobertura parcial no ClipForge.** A transcrição grava um SRT na pasta do projeto. As legendas editadas não saem em arquivo.  
   **Caso de uso:** Fornecer legendas externas para publicação, tradução ou revisão.
 - **Estimated File Size:** estimativa do tamanho do arquivo final.  
   **Caso de uso:** Verificar antecipadamente se a saída atende a limites de armazenamento ou upload.
 - **Maximum Render Quality:** utilização de algoritmos de processamento de maior qualidade.  
   **Caso de uso:** Priorizar a qualidade de reamostragem e processamento quando o tempo de renderização permite.
 - **Smart Rendering:** reaproveitamento de segmentos compatíveis sem recodificação desnecessária.  
+  **Cobertura parcial no ClipForge.** Guardar trechos da fonte copia sem recomprimir, e trocar a música do anúncio conserva a imagem. A exportação da Edição recodifica tudo.  
   **Caso de uso:** Evitar recomprimir trechos compatíveis que não precisam de alterações.
 - **Project Interchange:** transferência de informações de edição entre softwares.  
   **Caso de uso:** Transferir a estrutura da edição para outro software sem reconstruir manualmente cada corte, dentro dos limites de compatibilidade.
@@ -1670,6 +1530,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   - OpenTimelineIO.  
     **Caso de uso:** Representar e transportar estruturas de timelines entre ferramentas e pipelines compatíveis.
 - **Platform-specific Export:** exportação com configurações específicas para plataformas.  
+  **Cobertura parcial no ClipForge.** O anúncio vertical ajusta as áreas livres a Reels, Meta, TikTok e Shorts. Codec e tamanho não mudam por plataforma.  
   **Caso de uso:** Gerar arquivos com proporção, codec e demais parâmetros adequados ao destino de publicação.
 - **Direct Publishing:** publicação direta em serviços integrados.  
   **Caso de uso:** Enviar o vídeo final ao serviço de distribuição integrado sem upload manual separado.
@@ -1677,12 +1538,14 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **29. Controle de qualidade — Quality Control**
 
 - **Frozen Frame Detection:** identificação de quadros congelados involuntariamente.  
+  **Cobertura parcial no ClipForge.** A animação avisa quando a imagem fica parada por mais de 3 segundos. A Edição não confere.  
   **Caso de uso:** Identificar pausas involuntárias da imagem causadas por falhas na edição ou renderização.
 - **Duplicate Frame Detection:** identificação de quadros repetidos.  
   **Caso de uso:** Detectar repetições anormais que podem indicar problemas de conversão ou captura.
 - **Missing Frame Detection:** identificação de quadros ausentes.  
   **Caso de uso:** Verificar descontinuidades inesperadas na sequência temporal dos quadros.
 - **Corrupted Frame Detection:** identificação de quadros corrompidos.  
+  **Cobertura parcial no ClipForge.** O corte pronto só é aceito se puder ser lido até o fim. Não aponta qual quadro está ruim.  
   **Caso de uso:** Localizar quadros com defeitos de decodificação ou corrupção de dados.
 - **Audio Sync Validation:** verificação da sincronização audiovisual.  
   **Cobertura parcial no ClipForge.** QC verifica mapeamento da fonte, inícios e durações dos streams com tolerância de um quadro.  
@@ -1691,21 +1554,21 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Os cues têm tempos inspecionáveis e a mesma revisão alimenta a prévia e o render.  
   **Caso de uso:** Conferir se as legendas aparecem no momento correto das falas.
 - **Visual Collision Detection:** identificação de sobreposições indesejadas.  
-  **Cobertura parcial no ClipForge.** O QC marca sobreposição temporal de cues, e a revisão de legibilidade identifica interseções entre caixas renderizadas de legendas e títulos.  
+  **Cobertura parcial no ClipForge.** A Edição acha choque entre legendas e títulos. A animação confere também objetos, e o anúncio vertical, rostos.  
   **Caso de uso:** Encontrar conflitos entre legendas, gráficos, rostos e outros elementos.
 - **Bitrate Validation:** verificação da taxa de bits.  
   **Caso de uso:** Confirmar que a taxa de bits atende aos limites técnicos da entrega.
 - **Color Gamut Validation:** identificação de cores fora do espaço cromático permitido.  
   **Caso de uso:** Detectar cores que ultrapassam os limites da especificação de entrega.
 - **Flicker Detection:** identificação de oscilações visuais.  
+  **Cobertura parcial no ClipForge.** A animação bloqueia flashes repetidos demais. Vídeo filmado não é conferido.  
   **Caso de uso:** Localizar variações indesejadas de brilho entre quadros.
 - **Compression Artifact Detection:** identificação de defeitos de compressão.  
   **Caso de uso:** Identificar blocos, borrões ou outros defeitos introduzidos pela compressão.
 - **Blur Detection:** identificação de quadros excessivamente desfocados.  
   **Caso de uso:** Sinalizar tomadas cuja nitidez insuficiente pode prejudicar a compreensão.
-- **Subject Visibility Validation:** verificação da presença do elemento principal no enquadramento.  
-  **Caso de uso:** Conferir se a pessoa ou objeto importante permanece visível após o reenquadramento.
 - **Face Crop Detection:** identificação de rostos cortados inadequadamente.  
+  **Cobertura parcial no ClipForge.** A Edição avisa quando boa parte da pessoa fica fora do recorte. Não confere só o rosto.  
   **Caso de uso:** Identificar momentos em que o recorte elimina partes relevantes do rosto involuntariamente.
 - **VMAF:** avaliação computacional da qualidade perceptual de vídeo.  
   **Caso de uso:** Comparar a qualidade perceptual estimada de versões comprimidas com uma referência adequada.
