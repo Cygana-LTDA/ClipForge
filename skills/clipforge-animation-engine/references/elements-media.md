@@ -86,5 +86,7 @@ teste e o texto PLACEHOLDER, geradas com o FFmpeg por `make-placeholders.mjs`),
 dois Lotties escritos à mão e
 `assets.json` com os IDs `f5a00000-…-0001` a `…-0006` usados pelos exemplos. Não
 é imagem licenciada. O vídeo placeholder não é versionado (`*.mp4` é ignorado):
-`node examples/assets/make-placeholders.mjs --video <pasta>` o gera.
+`node examples/assets/make-placeholders.mjs --video <pasta>` o gera. Para criar ou
+refazer uma imagem, dê o nome do arquivo: sem nome, o programa regrava todas, e outra
+versão do FFmpeg muda os bytes e os quadros dourados.
 O B-roll real vem do acervo do projeto (assets importados com licença).

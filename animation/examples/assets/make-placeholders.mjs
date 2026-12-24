@@ -4,6 +4,8 @@
 // examples and the golden frames have a B-roll that cannot be mistaken for the real thing.
 //
 //   node examples/assets/make-placeholders.mjs                 writes placeholder-*.jpg next to this file
+//   node examples/assets/make-placeholders.mjs placeholder-lab.jpg ...   writes only these, and touches no other: another
+//                                                              FFmpeg gives other bytes, and the golden frames depend on them
 //   node examples/assets/make-placeholders.mjs --video <dir>   writes ONLY placeholder-video.mp4 into <dir> (leaves the committed images alone)
 //
 // The video is never committed (*.mp4 is git-ignored); the golden harness builds it in a temp folder.
@@ -49,17 +51,23 @@ function run(args) {
   execFileSync('ffmpeg', ['-hide_banner', '-nostdin', '-v', 'error', '-y', ...args], { cwd: fontDir, stdio: 'inherit' });
 }
 
+const names = process.argv.slice(2);
 const videoAt = process.argv.indexOf('--video');
-if (videoAt === -1) {
-  for (const { file, size: [w, h], c0, c1, label, at, shapes } of DRAWN) {
-    run([
-      '-f', 'lavfi', '-i', `gradients=s=${w}x${h}:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=0:y1=${h}:d=1:r=1`,
-      '-vf', `${shapes.join(',')},${text('PLACEHOLDER', String(at[0]), 64)},${text(label, String(at[1]), 48)}`,
-      '-frames:v', '1', '-q:v', '5', join(here, file),
-    ]);
-  }
+const known = [...DRAWN, ...IMAGES].map(({ file }) => file);
+const unknown = videoAt === -1 ? names.filter((name) => !known.includes(name)) : [];
+if (unknown.length > 0 || (videoAt !== -1 && names.length !== 2)) {
+  console.error(`${unknown.length > 0 ? `não conheço ${unknown.join(', ')}` : '--video pede só a pasta'}. Imagens: ${known.join(', ')}`);
+  process.exit(1);
 }
-for (const image of videoAt === -1 ? IMAGES : []) {
+const wanted = ({ file }) => videoAt === -1 && (names.length === 0 || names.includes(file));
+for (const { file, size: [w, h], c0, c1, label, at, shapes } of DRAWN.filter(wanted)) {
+  run([
+    '-f', 'lavfi', '-i', `gradients=s=${w}x${h}:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=0:y1=${h}:d=1:r=1`,
+    '-vf', `${shapes.join(',')},${text('PLACEHOLDER', String(at[0]), 64)},${text(label, String(at[1]), 48)}`,
+    '-frames:v', '1', '-q:v', '5', join(here, file),
+  ]);
+}
+for (const image of IMAGES.filter(wanted)) {
   run([
     '-f', 'lavfi', '-i', `gradients=s=1080x1920:c0=${image.c0}:c1=${image.c1}:x0=0:y0=0:x1=1080:y1=1920:d=1:r=1`,
     '-vf', `${STRIPES},${text('PLACEHOLDER', '1640', 90)},${text(image.label, '1760', 64)}`,
