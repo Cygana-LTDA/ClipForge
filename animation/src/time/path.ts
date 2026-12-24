@@ -250,10 +250,15 @@ export function pathHeading(path: MotionPath, length: number, reach: number): Pa
 }
 
 /** The line from the start to `length`, ends included: its last point is the one `pathAt` gives. Empty at 0. */
-export function pathUpTo(path: MotionPath, length: number): PathPoint[] {
+export const pathUpTo = (path: MotionPath, length: number): PathPoint[] => (length > 0 ? pathBetween(path, 0, length) : []);
+
+/** The line between two distances from the start, ends included. What is beyond the ends of the path is not line. */
+export function pathBetween(path: MotionPath, from: number, to: number): PathPoint[] {
   const { points, lengths, total } = path;
-  if (!(length > 0)) return [];
-  if (length >= total) return [...points];
-  const whole = lengths.findIndex((at) => at >= length);
-  return [...points.slice(0, whole), pathAt(path, length)];
+  const first = lengths.findIndex((at) => at > from);
+  const start = from <= 0 ? points[0] : pathAt(path, from);
+  if (first < 0) return [start];
+  if (to >= total) return [start, ...points.slice(first)];
+  const after = lengths.findIndex((at) => at >= to);
+  return [start, ...points.slice(first, after), pathAt(path, to)];
 }

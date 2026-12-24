@@ -887,6 +887,75 @@
       }
     },
     {
+      "id": "motion.path",
+      "version": 1,
+      "name": "Andar por um caminho",
+      "description": "Só as props que as regras de camada hospedada e de caminho leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "path": {
+          "type": "path",
+          "required": true
+        },
+        "progress": {
+          "type": "track",
+          "required": true,
+          "along": "path",
+          "min": -100,
+          "max": 100
+        },
+        "layers": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "content": {
+                "type": "layerRef",
+                "required": true
+              },
+              "anchorX": {
+                "type": "integer",
+                "required": true,
+                "min": 0,
+                "max": 1920
+              },
+              "anchorY": {
+                "type": "integer",
+                "required": true,
+                "min": 0,
+                "max": 1920
+              },
+              "facing": {
+                "type": "number",
+                "required": false,
+                "default": 0,
+                "min": -180,
+                "max": 180
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "id": "data.ghost-icon",
       "version": 1,
       "name": "Ícone de fundo",

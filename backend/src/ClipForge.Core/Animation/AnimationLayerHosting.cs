@@ -19,7 +19,7 @@ internal static class AnimationLayerHosting
     internal static readonly string[] GroundElements = ["texture.brand-ground"];
 
     /// <summary>Hosts that refuse a ground. The older ones accept it, and a saved document may do it.</summary>
-    private static readonly string[] GroundRefusingHosts = ["motion.move"];
+    private static readonly string[] GroundRefusingHosts = ["motion.move", "motion.path"];
 
     /// <summary>The refs of those hosts that name a ground. Twin of <c>hostedGrounds</c>.</summary>
     public static IEnumerable<AnimationLayerRefUse> Grounds(IReadOnlyList<AnimationHostingLayer> layers)

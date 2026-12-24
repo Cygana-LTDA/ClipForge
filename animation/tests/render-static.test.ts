@@ -48,9 +48,15 @@ describe('component registry', () => {
   // type would skip the validation and only fail in the render.
   test('an element hosts exactly the layers its layerRef props name', () => {
     for (const entry of elementEntries) {
-      const refs = Object.entries(entry.props).filter(([, prop]) => prop.type === 'layerRef').map(([name]) => name);
+      const props: Record<string, unknown> = {};
+      const refs: string[] = [];
+      for (const [name, prop] of Object.entries(entry.props)) {
+        const inside = prop.type === 'list' && prop.of.type === 'object' ? Object.entries(prop.of.fields).filter(([, field]) => field.type === 'layerRef').map(([field]) => field) : [];
+        if (prop.type === 'layerRef') refs.push((props[name] = name));
+        if (inside.length > 0) props[name] = [Object.fromEntries(inside.map((field) => [field, `${name}/${field}`]))];
+        refs.push(...inside.map((field) => `${name}/${field}`));
+      }
       const component = mod.components.elements[`${entry.id}@${entry.version}`] as { hosts?: (props: never) => readonly unknown[] };
-      const props = Object.fromEntries(refs.map((name) => [name, name]));
       assert.deepEqual([...(component.hosts?.(props as never) ?? [])].sort(), refs.sort(), entry.id);
     }
   });

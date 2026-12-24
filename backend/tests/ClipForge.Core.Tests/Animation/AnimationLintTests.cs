@@ -99,9 +99,10 @@ public sealed class AnimationLintTests
         var composition = Composition("template-and-layers.json");
         var scene = composition.Scenes.First(item => item.Layers is { Count: > 0 });
         var layer = scene.Layers![0];
-        Assert.All(fixture.RootElement.GetProperty("cases").EnumerateArray(), item =>
+        Assert.All(fixture.RootElement.GetProperty("cases").EnumerateArray().Concat(fixture.RootElement.GetProperty("walks").EnumerateArray()), item =>
         {
-            var move = layer with { StartFrame = 0, EndFrame = duration, Props = JsonNode.Parse(item.GetProperty("move").GetRawText())!.AsObject() };
+            var props = item.TryGetProperty("walk", out var walk) ? walk : item.GetProperty("move");
+            var move = layer with { StartFrame = 0, EndFrame = duration, Props = JsonNode.Parse(props.GetRawText())!.AsObject() };
             var one = composition with
             {
                 DurationFrames = duration,

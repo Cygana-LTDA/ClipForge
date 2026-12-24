@@ -104,7 +104,7 @@ assentada conta. Texto que fica grande mais tempo, cresce ou só se move é
 medido em toda amostra, menos na passagem abaixo. Não é mais preciso mexer em `stampAt` para escapar do
 lint.
 
-**Texto que vem de fora da tela.** Com [`motion.move`](elements-frames.md), o texto pode cruzar as margens
+**Texto que vem de fora da tela.** Com [`motion.move`](elements-frames.md) ou `motion.path`, o texto pode cruzar as margens
 enquanto se move, na entrada e na saída (decisão do usuário, 24/12/2026). A passagem é aceita quando:
 
 - o texto se move em todo quadro em que aparece fora da área (menos de 0,5 px de um quadro para o outro é parado);

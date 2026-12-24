@@ -18,7 +18,8 @@ import { ExampleError, runTool } from './lib/example-error.ts';
 import { frameCapture, packageRoot, prepareExample } from './lib/example-input.ts';
 import { acquireHeavyLock } from './lib/heavy-lock.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
-import { resolveTrack, trackFrames, wordFrameFrom } from '../src/time/track.ts';
+import { nodeShare, resolvePath } from '../src/time/path.ts';
+import { resolveTrack, trackFrames, wordFrameFrom, type TrackTiming } from '../src/time/track.ts';
 
 /**
  * Sample frames of the layout pass. MIRRORS `AnimationLint.SampleFrames` (backend Core): frame 0 and every 10th, the
@@ -31,14 +32,17 @@ export function sampleFrames(composition: ResolvedComposition): number[] {
   const frames = new Set<number>();
   for (let frame = 0; frame <= last; frame += 10) frames.add(frame);
   frames.add(last);
-  const addTracks = (props: unknown, start: number, durationFrames: number, prop = ''): void => {
+  const addTracks = (props: unknown, start: number, durationFrames: number, prop = '', nodeAt?: TrackTiming['nodeAt']): void => {
     if (typeof props !== 'object' || props === null) return;
     // The composition does not say which props are tracks: what counts is an object that reads as one that moves.
     if ('points' in props || 'wobble' in props) {
-      const { track } = resolveTrack(props, { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined, prop });
+      const { track } = resolveTrack(props, { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined, nodeAt, prop });
       if (track) return trackFrames(track, durationFrames).forEach((frame) => frames.add(start + frame));
     }
-    Object.entries(props).forEach(([name, value]) => addTracks(value, start, durationFrames, name));
+    // A point by node is of the path beside it.
+    const path = Object.values(props).find((value) => Array.isArray(value?.nodes));
+    const nodes = path && resolvePath(path).path;
+    Object.entries(props).forEach(([name, value]) => addTracks(value, start, durationFrames, name, nodes ? (id) => nodeShare(nodes, id) : undefined));
   };
   for (const scene of composition.scenes) {
     frames.add(scene.startFrame);

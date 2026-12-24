@@ -3,6 +3,7 @@
 // stretch does. Pure: the browser only takes the screenshot (scripts/curves.ts).
 import type { ResolvedComposition } from '../../src/composition/types.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
+import { nodeShare, resolvePath } from '../../src/time/path.ts';
 import { resolveTrack, trackAt, trackExtent, trackTurns, wordFrameFrom, type Track, type TrackPoint } from '../../src/time/track.ts';
 import { repeatAt } from '../../src/time/repeat.ts';
 import { ExampleError } from './example-error.ts';
@@ -61,7 +62,9 @@ export function layerGraph(composition: ResolvedComposition, manifest: Animation
   const tracks: LayerGraph['tracks'] = [];
   for (const [prop, schema] of Object.entries(entryOf(layer.element).props)) {
     if (schema.type !== 'track' || layer.props[prop] === undefined) continue;
-    const { track } = resolveTrack(layer.props[prop], { ...timing, prop });
+    // A point by node is of the path the value walks.
+    const { path } = schema.along ? resolvePath(layer.props[schema.along]) : { path: null };
+    const { track } = resolveTrack(layer.props[prop], { ...timing, nodeAt: path ? (id) => nodeShare(path, id) : undefined, prop });
     if (!track || trackExtent(track).min === trackExtent(track).max) continue;
     tracks.push({ prop, track });
     (layer.props[prop] as { points?: { word?: number }[] }).points?.forEach(({ word }, i) => {

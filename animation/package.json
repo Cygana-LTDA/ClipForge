@@ -30,6 +30,7 @@
     "compare:hashes": "node scripts/compare-hashes.ts",
     "moments": "node scripts/moments.ts",
     "curves": "node scripts/curves.ts",
+    "path": "node scripts/path.ts",
     "poses": "node scripts/poses.ts",
     "sheet": "node scripts/sheet.ts",
     "preview": "node scripts/preview.ts"

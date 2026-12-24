@@ -4,13 +4,14 @@ Revelar, mover, dividir, emoldurar ou pulsar: o elemento não tem conteúdo pró
 cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
-Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor); `ui.window-frame`; `layout.split-screen`.
+Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor); `motion.path` (velocidade, fila, direção, linha); `ui.window-frame`; `layout.split-screen`.
 
 | Elemento | Para quê | Exemplo |
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
 | `motion.move` v2 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json`, `live-demo.json` |
+| `motion.path` v1 | uma ou mais camadas andam por uma linha curva, à vista ou não | `animation/examples/path-demo.json`, `path-wide-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
@@ -23,7 +24,7 @@ Regras que valem para todos:
   hospedeiro está na tela ela só aparece dentro dele, na altura (`z`) dele; fora desse trecho, volta a ser uma camada comum.
 - Uma camada por área. Para revelar um texto **com** fundo, aponte o fundo e ponha o texto numa camada comum que
   começa quando a revelação termina.
-- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição; em `motion.move`, um ponto com `word`.
+- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição; em `motion.move` e `motion.path`, um ponto com `word`.
 - Texto apontado continua no lint: ele é medido dentro do recorte.
 
 ## `motion.clip-wipe` v1
@@ -103,6 +104,45 @@ limites: `docs/index.html#animacao-repeticao` e `#animacao-tremor`. Exemplo com 
 - Uma camada por `motion.move`: peças de uma mesma placa levam cada uma o seu, com os mesmos números e o mesmo ponto de giro.
 - `squash` (v2) achata o ícone em cada batida, menos na última: 0,1 é discreto e 0,15, o comum. Só `diagram.icon-draw` e
   `data.ghost-icon`, com `bounce` em `y` sem repetição e `pivotY` na base do ícone.
+
+## `motion.path` v1
+
+Leva de 1 a 8 camadas da cena por uma linha desenhada por nós. O que elas já fazem sozinhas continua por dentro. Forma do
+caminho e regras: `docs/index.html#animacao-caminho`. Para ir reto de um ponto a outro, `motion.move` basta.
+
+```json
+{ "path": { "nodes": [{ "x": 150, "y": 980 }, { "id": "curva", "x": 480, "y": 620 }, { "x": 820, "y": 980 }] },
+  "progress": { "points": [{ "frame": 6, "value": 0, "curve": "ease-in-out" }, { "word": 4, "node": "curva", "curve": "ease-in-out" }, { "frame": 90, "value": 1 }] },
+  "layers": [{ "content": "<id da camada>", "anchorX": 540, "anchorY": 960 }] }
+```
+
+- `anchorX` e `anchorY` são o ponto da camada que anda sobre a linha, na tela, **onde ela se desenha sozinha**: o meio do
+  ícone, ou a ponta de um alfinete. A camada gira e espelha em torno dele.
+- `progress` conta pelo comprimento: 0 é o começo e 1 o fim. `node` leva até um nó sem calcular a parte. As curvas,
+  `repeat` e `wobble` são os de qualquer valor animado.
+- Sem `in` e `out`, a curva sai dos nós vizinhos. Comece com 3 ou 4 nós e olhe antes de pôr puxadores.
+- A camada de fundo é recusada (`props.layer_ref.ground`). Dê ao `motion.path` o mesmo começo e fim das camadas.
+
+Tudo abaixo é **opção**. Escolha pelo pedido, pelo roteiro ou pelo canal; sem pedido, não acrescente.
+
+| Opção | Quando serve |
+|---|---|
+| `speed`, `ease-in-out` no andamento | sair e chegar com calma. `linear` serve a quem dá voltas ou passa direto |
+| um ponto com `node` e `ease-in-out` dos dois lados | parar num lugar do caminho enquanto a fala o cita |
+| `closed` com `repeat` em `add` | volta sem fim, sem salto no fecho |
+| `direction: "rotate"` | o que tem frente e se vê de cima: seta, avião, carro. `facing` diz para onde o desenho já aponta |
+| `direction: "flip"` | o que se vê de lado e não pode ficar de cabeça para baixo |
+| `direction: "none"` | o que tem letra ou não tem frente: selo, arquivo, moeda |
+| `turnReach` maior | a virada fica mais lenta e larga; bom para o que é comprido |
+| `spacing` em `px` | fila de tamanho fixo, como um trem |
+| `spacing` em `frames` | cada um segue o da frente: a fila junta onde é lento e abre onde é rápido |
+| `line: "follow"` | a linha é desenhada por quem anda, e some na volta |
+| `line: "stay"` | fica o rastro do que já foi percorrido |
+| `line: "whole"` | o caminho já existe, como trilho ou órbita |
+
+- **Não cruze o título nem a legenda.** Antes do vídeo, `npm run path -- <doc>.json --layer <id|cena/camada> --out <trajeto>.png`
+  mostra a linha sobre a peça, com o tempo em cada nó, e avisa da legenda e do fim fora da tela.
+- Texto que anda segue as regras do lint do `motion.move`: só cruza a margem de passagem e para dentro da área.
 
 ## `ui.window-frame` v1
 

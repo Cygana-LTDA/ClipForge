@@ -23,7 +23,7 @@ export interface HostingLayer {
  */
 export const GROUND_ELEMENTS: readonly string[] = ['texture.brand-ground'];
 /** Hosts that refuse a ground. The older ones accept it, and a saved document may do it. */
-export const GROUND_REFUSING_HOSTS: readonly string[] = ['motion.move'];
+export const GROUND_REFUSING_HOSTS: readonly string[] = ['motion.move', 'motion.path'];
 
 /** The refs of those hosts that name a ground. Twin of AnimationLayerHosting.Grounds. */
 export function hostedGrounds(layers: readonly HostingLayer[]): LayerRefUse[] {

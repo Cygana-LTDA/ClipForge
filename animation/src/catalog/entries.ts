@@ -79,6 +79,7 @@ import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest
 import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title/manifest.ts';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { moveEntry, moveEntryV2 } from '../elements/motion/move/manifest.ts';
+import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
 import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
@@ -249,5 +250,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   receptionCounterEntry,
   moveEntry,
   moveEntryV2,
+  pathEntry,
   // scaffold:elements
 ];

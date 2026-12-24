@@ -32,6 +32,7 @@ const PROP_KEY_ORDER = [
   'maxKeywords',
   'min',
   'max',
+  'along',
   'values',
   'brandSurface',
   'kinds',

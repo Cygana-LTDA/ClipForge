@@ -14,9 +14,10 @@ import { fixturesRoot } from './helpers/fixtures.ts';
 interface Fixture {
   durationFrames: number;
   box: Rect;
+  walks: { name: string; accepted: boolean; walk: Record<string, unknown>; frames: number[] }[];
   cases: { name: string; accepted: boolean; carried?: false; move: Record<string, unknown>; frames: number[] }[];
 }
-const { durationFrames, box, cases }: Fixture = JSON.parse(readFileSync(join(fixturesRoot, 'lint', 'passages.json'), 'utf8'));
+const { durationFrames, box, cases, walks }: Fixture = JSON.parse(readFileSync(join(fixturesRoot, 'lint', 'passages.json'), 'utf8'));
 
 const layer = (id: string, element: string, props: Record<string, unknown>) =>
   ({ id, element: { id: element, version: 1 }, startFrame: 0, endFrame: durationFrames, z: 0, props });
@@ -28,8 +29,8 @@ const composed = (move: Record<string, unknown>, host = 'motion.move') => ({
 }) as unknown as ResolvedComposition;
 
 /** What the page would measure: the box carried by the same values. */
-function lint(composition: ResolvedComposition, move: Record<string, unknown>, overrides: Partial<MeasuredText> = {}): string[] {
-  const motion = layerMotion(composed(move), VISIBLE_ALPHA)({ scene: 0, layer: 0 })!;
+function lint(composition: ResolvedComposition, move: Record<string, unknown>, overrides: Partial<MeasuredText> = {}, host?: string): string[] {
+  const motion = layerMotion(composed(move, host), VISIBLE_ALPHA)({ scene: 0, layer: 0 })!;
   const layout = new LayoutLint(undefined, undefined, layerMotion(composition, VISIBLE_ALPHA));
   for (const frame of sampleFrames(composition)) {
     const { x, y, seen } = motion.at(frame);
@@ -71,7 +72,23 @@ describe('text that crosses the edge of the safe area', () => {
     });
   }
 
-  test('only for motion.move, and the other rules go on', () => {
+  for (const { name, accepted, walk, frames } of walks) {
+    test(`${name}: ${accepted ? 'accepted' : 'refused'}`, () => {
+      const composition = composed(walk, 'motion.path');
+      assert.deepEqual(sampleFrames(composition), frames);
+      const codes = lint(composition, walk, {}, 'motion.path');
+      assert.equal(codes.includes('lint.safe_area.minimum'), !accepted, codes.join());
+      if (accepted) assert.deepEqual(codes, []);
+    });
+  }
+
+  test('a layer drawn twice by a queue is not followed', () => {
+    const [{ walk }] = walks;
+    const [walker] = walk.layers as object[];
+    assert.equal(layerMotion(composed({ ...walk, layers: [walker, walker] }, 'motion.path'), VISIBLE_ALPHA)({ scene: 0, layer: 0 }), null);
+  });
+
+  test('only for what carries it, and the other rules go on', () => {
     const [{ move }] = cases;
     assert.deepEqual(lint(composed(move, 'motion.other'), move), ['lint.safe_area.minimum']);
     assert.deepEqual(lint(composed(move), move, { fontSize: 20 }), ['lint.text.too_small']);

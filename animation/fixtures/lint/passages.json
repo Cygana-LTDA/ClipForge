@@ -60,5 +60,24 @@
     { "name": "repeats inside the area", "accepted": true,
       "move": { "y": { "points": [{ "frame": 10, "value": 0, "curve": "ease-in-out" }, { "frame": 25, "value": -40 }], "repeat": { "mode": "ping-pong", "passes": 4, "pauseFrames": 3 } } },
       "frames": [0, 10, 20, 25, 30, 40, 44, 50, 60, 70, 80, 89] }
+  ],
+  "aboutWalks": "The same text carried by a motion.path: `walk` are its props, and the text is the layer A.",
+  "walks": [
+    { "name": "comes along the line and stops inside", "accepted": true,
+      "walk": { "path": { "nodes": [{ "x": -450, "y": 600 }, { "id": "meio", "x": 450, "y": 865 }] }, "spacing": 0,
+        "progress": { "points": [{ "frame": 4, "value": 0, "curve": "ease-out" }, { "frame": 34, "node": "meio" }] }, "layers": [{ "content": "A", "anchorX": 450, "anchorY": 865 }] },
+      "frames": [0, 4, 10, 20, 30, 34, 40, 44, 50, 60, 70, 80, 89] },
+    { "name": "comes along the line and stops outside", "accepted": false,
+      "walk": { "path": { "nodes": [{ "x": -450, "y": 600 }, { "x": 250, "y": 865 }] }, "spacing": 0,
+        "progress": { "points": [{ "frame": 4, "value": 0, "curve": "ease-out" }, { "frame": 34, "value": 1 }] }, "layers": [{ "content": "A", "anchorX": 450, "anchorY": 865 }] },
+      "frames": [0, 4, 10, 20, 30, 34, 40, 44, 50, 60, 70, 80, 89] },
+    { "name": "stops outside behind the first of the queue", "accepted": false,
+      "walk": { "path": { "nodes": [{ "x": -450, "y": 865 }, { "x": 450, "y": 865 }] }, "spacing": 200,
+        "progress": { "points": [{ "frame": 4, "value": 0, "curve": "ease-out" }, { "frame": 34, "value": 1 }] }, "layers": [{ "content": "B", "anchorX": 450, "anchorY": 865 }, { "content": "A", "anchorX": 450, "anchorY": 865 }] },
+      "frames": [0, 4, 10, 20, 30, 34, 40, 44, 50, 60, 70, 80, 89] },
+    { "name": "goes round inside", "accepted": true,
+      "walk": { "path": { "closed": true, "nodes": [{ "x": 450, "y": 700 }, { "x": 520, "y": 865 }, { "x": 450, "y": 1000 }] }, "spacing": 0,
+        "progress": { "points": [{ "frame": 0, "value": 0, "curve": "linear" }, { "frame": 25, "value": 1 }], "repeat": { "mode": "add", "finish": "cut" } }, "layers": [{ "content": "A", "anchorX": 450, "anchorY": 865 }] },
+      "frames": [0, 10, 20, 30, 40, 44, 50, 60, 70, 80, 89] }
   ]
 }

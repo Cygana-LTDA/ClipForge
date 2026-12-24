@@ -82,16 +82,20 @@ public static partial class AnimationLint
     /// Document frames of every animated value in the props, at any depth. The composition does not say which props are
     /// tracks, so what counts is an object that reads as one that moves; no other prop has that shape.
     /// </summary>
-    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, IReadOnlyList<AnimationCompositionWord>? words, string prop = "")
+    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, IReadOnlyList<AnimationCompositionWord>? words, string prop = "", MotionPath? path = null)
     {
         if (node is JsonArray list) return list.SelectMany(item => TrackFrames(item, start, duration, words));
         if (node is not JsonObject props) return [];
         if (props["points"] is JsonArray || props["wobble"] is JsonObject)
         {
-            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null, Prop: prop);
+            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null, Prop: prop,
+                NodeAt: path is null ? null : path.NodeShare);
             if (MotionTrack.Resolve(JsonSerializer.SerializeToElement(props), timing).Track is { } track) return track.Frames(duration).Select(frame => start + frame);
         }
-        return props.SelectMany(property => TrackFrames(property.Value, start, duration, words, property.Key));
+        // A point by node is of the path beside it.
+        var walked = props.Select(property => property.Value).FirstOrDefault(value => value is JsonObject && value["nodes"] is JsonArray);
+        var nodes = walked is null ? null : MotionPath.Resolve(JsonSerializer.SerializeToElement(walked)).Path;
+        return props.SelectMany(property => TrackFrames(property.Value, start, duration, words, property.Key, nodes));
     }
 
     /// <summary>
