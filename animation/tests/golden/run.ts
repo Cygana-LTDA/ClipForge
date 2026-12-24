@@ -195,11 +195,11 @@ const SUITES: Record<string, Suite> = {
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
   'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
-  'horizontal-map': { frames: [60, 89, 179, 220, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
+  'horizontal-map': { frames: [60, 89, 179, 220, 226, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
   'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },
   'horizontal-data': { frames: [8, 49, 58, 109, 135, 159, 215, 269, 300, 309, 340, 351, 353, 360, 391, 450, 466, 529, 543, 565, 597, 599, 635, 700, 758, 818], hashes: 'horizontal-data.hashes.json', doc: 'horizontal-data-demo.json' },
   'horizontal-text': { frames: [14, 40, 75, 98, 165, 190, 245, 303, 344, 372, 420, 445, 479, 520, 540, 614, 659, 668, 719, 749, 779, 809, 854], hashes: 'horizontal-text.hashes.json', doc: 'horizontal-text-demo.json' },
-  'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
+  'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 408, 410, 411, 412, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

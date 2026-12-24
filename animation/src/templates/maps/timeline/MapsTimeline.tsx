@@ -3,6 +3,7 @@ import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useProje
 import { TerritoryLayer } from '../../../elements/map/territory-morph/TerritoryMorph.tsx';
 import { morphState } from '../../../elements/map/timing.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { repaintKey } from '../../../elements/text/shared/repaint.ts';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
@@ -95,6 +96,7 @@ export function MapsTimeline({ props }: { props: MapsTimelineProps }) {
         </g>
       </FullFrameSvg>
       <div
+        key={repaintKey(horizontal, pop)}
         {...textMark({ prop: `/keyframes/${state.index}/year`, maxLines: 1 })}
         style={{
           position: 'absolute',
