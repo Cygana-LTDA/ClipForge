@@ -250,8 +250,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
 128. **Tela da animação:** não mostra quantos quadros um render reaproveitou, embora a API devolva `resumedFrames`. E o estilo geral
     de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».
-129. **`media.lottie` na vertical muda com a ordem dos quadros,** em 23 dos 210 do exemplo. Na horizontal está certo. O conserto
-    muda pixels: só numa versão nova do elemento.
 130. **Avisos que faltam na tela deitada:** foto em pé com `cover`, que mostra só uma faixa; e nome de uma palavra só, muito longo,
     que pode encostar no vizinho em `data.scale-compare` com cinco países.
 131. O `new-template.ts` só cria template vertical.
