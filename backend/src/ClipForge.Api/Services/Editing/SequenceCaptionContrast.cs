@@ -52,10 +52,10 @@ internal static class SequenceCaptionContrast
 
         CaptionSample Sample(SequenceItem cue, FinishType? type, CaptionVisualStyle delivered)
         {
-            var (size, x, y) = type is null ? (delivered.FontSize, SequenceRenderPlan.Width / 2d, (double)delivered.PositionY) : (type.Size, type.X, type.Y);
+            var (size, x, y) = type is null ? (delivered.FontSize, SequenceRenderPlan.VerticalWidth / 2d, (double)delivered.PositionY) : (type.Size, type.X, type.Y);
             if (cue.Position is { } position) (x, y) = (position.X, position.Y);
             // An estimate is enough: the measure is the median of the picture around the words.
-            const double safe = SequenceRenderPlan.Width - 140;
+            const double safe = SequenceRenderPlan.VerticalWidth - 140;
             var width = Math.Clamp(cue.Text!.Length * size * .58, size * 2, safe);
             var lines = Math.Clamp(Math.Ceiling(cue.Text.Length * size * .58 / safe), cue.Text.Split('\n').Length, 4);
             var left = type?.Align switch { "left" => x, "right" => x - width, _ => x - width / 2 };
@@ -70,7 +70,7 @@ internal static class SequenceCaptionContrast
     /// <summary>The median of each channel behind the block, from a raw RGB frame of the composition without captions.</summary>
     internal static string Behind(ReadOnlySpan<byte> rgb, int width, int height, CaptionSample sample)
     {
-        var scale = (double)width / SequenceRenderPlan.Width;
+        var scale = (double)width / SequenceRenderPlan.VerticalWidth;
         var left = Math.Clamp((int)(sample.Left * scale), 0, width - 1);
         var right = Math.Clamp((int)Math.Ceiling(sample.Right * scale), left + 1, width);
         var top = Math.Clamp((int)(sample.Top * scale), 0, height - 1);
@@ -131,7 +131,7 @@ public sealed partial class SequenceReviewRenderer
     internal async Task<byte[]> CaptionBackgroundAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, CancellationToken ct)
     {
         await StillsAsync(WithoutCaptions(plan), frames, source, work, "fundo.jpg",
-            $"scale=540:960,tile={frames.Count}x1:nb_frames={frames.Count}", ["-update", "1", "-q:v", "4"], ct);
+            $"scale={plan.Width / 2}:{plan.Height / 2},tile={frames.Count}x1:nb_frames={frames.Count}", ["-update", "1", "-q:v", "4"], ct);
         return await File.ReadAllBytesAsync(Path.Combine(work, "fundo.jpg"), ct);
     }
 

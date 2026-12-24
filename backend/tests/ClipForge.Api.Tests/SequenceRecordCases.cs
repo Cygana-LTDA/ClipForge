@@ -7,7 +7,7 @@ using ClipForge.Core.Editing;
 namespace ClipForge.Api.Tests;
 
 /// <summary>The sequences of the record. Every ID and every time is fixed: the same code always writes the same bytes.</summary>
-internal static class SequenceRecordCases
+internal static partial class SequenceRecordCases
 {
     internal const string RenderName = "render";
     private static readonly RecordWindow Export = new("exportacao", "export");
@@ -27,7 +27,7 @@ internal static class SequenceRecordCases
     private static readonly SequenceGraphicsOverlay Overlay = new(Id(7, 1), new string('f', 64), 5);
 
     internal static IReadOnlyList<string> Names => Builders.Keys.ToArray();
-    internal static RecordCase Build(string name) => Builders[name]();
+    internal static RecordCase Build(string name) => (Builders.GetValueOrDefault(name) ?? HorizontalBuilders[name])();
 
     private static readonly Dictionary<string, Func<RecordCase>> Builders = new()
     {

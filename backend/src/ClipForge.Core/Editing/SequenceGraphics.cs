@@ -69,6 +69,7 @@ public static class SequenceGraphics
     /// <summary>The document without its graphics track, at the version it had before the first item.</summary>
     public static SequenceDocument Strip(SequenceDocument document) => document.Graphics is not { } graphics
         ? document
+        : document.Format is { } format ? SequenceFormat.Wrap(Strip(SequenceFormat.Strip(document)), format)
         : document with
         {
             Version = graphics.BaseVersion,
@@ -78,6 +79,8 @@ public static class SequenceGraphics
 
     public static SequenceDocument Project(SequenceDocument basis, string name, IReadOnlyList<SequenceGraphicsItem>? items)
     {
+        if (basis.Format is { } format)
+            return SequenceFormat.Wrap(Project(SequenceFormat.Strip(basis), name, items), format);
         var under = Strip(basis) with { Name = name };
         if (items is not { Count: > 0 }) return under;
         var ordered = items.OrderBy(item => item.StartFrame).ToArray();

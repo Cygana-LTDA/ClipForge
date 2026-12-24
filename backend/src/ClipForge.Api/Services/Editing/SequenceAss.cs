@@ -389,7 +389,7 @@ internal sealed record SequenceWordLayer(IReadOnlyList<WordHighlight> Words, str
     private const double Clearance = 6;
     internal const string StyleSuffix = "Word";
     // The margins of every caption style: 70 pixels on each side.
-    private const double MaxWidth = SequenceRenderPlan.Width - 140;
+    private const double MaxWidth = SequenceRenderPlan.VerticalWidth - 140;
 
     /// <summary>Without exact widths (a font that cannot be read, or letters it does not have) the word only changes
     /// colour, inside the block: scaling it there would push the rest of the line on every word.</summary>

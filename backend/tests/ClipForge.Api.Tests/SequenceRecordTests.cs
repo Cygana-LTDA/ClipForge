@@ -21,7 +21,7 @@ public sealed class SequenceRecordTests : IDisposable
     private const string RenderFile = "render-quadros-e-som.txt";
     private readonly string folder = Directory.CreateTempSubdirectory("clipforge-record-").FullName;
 
-    public static TheoryData<string> Names => [.. SequenceRecordCases.Names];
+    public static TheoryData<string> Names => [.. SequenceRecordCases.Names, .. SequenceRecordCases.HorizontalNames];
 
     [Theory]
     [MemberData(nameof(Names))]

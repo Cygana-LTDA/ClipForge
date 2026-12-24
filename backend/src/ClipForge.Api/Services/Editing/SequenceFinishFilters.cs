@@ -4,7 +4,7 @@ namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan
 {
-    private static void FinishVideo(List<string> graph, int i, TimedFinish<VideoFinish> finish,
+    private void FinishVideo(List<string> graph, int i, TimedFinish<VideoFinish> finish,
         long from, long to, string opacity)
     {
         var settings = finish.Settings;
@@ -75,7 +75,7 @@ internal sealed partial record SequenceRenderPlan
     }
 
     /// <summary>FFmpeg form of <see cref="SequenceFraming.Window"/>: only the position of the crop changes along the segment.</summary>
-    private static string Framed(SourceFraming framing, bool fill, string clock, long start, long count)
+    private string Framed(SourceFraming framing, bool fill, string clock, long start, long count)
     {
         string Size(string largest) => $"'max(2,round({largest}*{Num(framing.Size)}))'";
         // A flat sum, not nested ifs: every point adds one term and none adds depth to FFmpeg's expression stack.
@@ -102,7 +102,7 @@ internal sealed partial record SequenceRenderPlan
 
         // The enlarged size is fixed here instead of derived from the rounded crop, which could fall one or two pixels
         // short of the canvas and let the background show as a thin column.
-        var byWidth = fill ? framing.Aspect <= SequenceFraming.CanvasAspect : framing.Aspect >= SequenceFraming.CanvasAspect;
+        var byWidth = fill ? framing.Aspect <= Geometry.Aspect : framing.Aspect >= Geometry.Aspect;
         double Even(double value) => (fill ? Math.Ceiling(value / 2) : Math.Round(value / 2)) * 2;
         double width = byWidth ? Width : Even(Height * framing.Aspect);
         double height = byWidth ? Even(Width / framing.Aspect) : Height;

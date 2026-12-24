@@ -21,13 +21,15 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 
 /// <summary>The editable decisions behind the v2 and v3 projections. Media and saved cut revisions are pinned by reference.</summary>
 /// <remarks><see cref="Broll"/> and <see cref="Graphics"/> travel with the assembly while operations run but are stored in
-/// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>.</remarks>
+/// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>. So does <see cref="Format"/>, which says
+/// on which screen the operations are checked.</remarks>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null,
+    [property: JsonIgnore] string? Format = null);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -117,6 +119,7 @@ public static class SequenceAssembler
         IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null,
         IReadOnlyDictionary<int, SequenceMusicAsset>? musicAssets = null)
     {
+        var geometry = SequenceGeometry.For(original.Format);
         var tracks = original.Tracks.ToList();
         var segments = original.Segments.ToList();
         var broll = (original.Broll ?? []).ToList();
@@ -130,6 +133,7 @@ public static class SequenceAssembler
             ct.ThrowIfCancellationRequested();
             try
             {
+                SequenceHorizontal.RequireOperation(original.Format, commands[index]);
                 transcripts.TryGetValue(index, out var transcript);
                 switch (commands[index])
                 {
@@ -186,7 +190,7 @@ public static class SequenceAssembler
                         SetCue(segments, cue);
                         break;
                     case LayoutCaption layout:
-                        SetCaptionLayout(segments, layout);
+                        SetCaptionLayout(segments, layout, geometry);
                         break;
                     case DeleteCaption cue:
                         var captioned = Find(segments, cue.SegmentId);
@@ -198,7 +202,7 @@ public static class SequenceAssembler
                         var spoken = Find(segments, request.SegmentId);
                         if (request.StartWordIndex.HasValue != request.EndWordIndex.HasValue)
                             throw Invalid("Informe as duas palavras do intervalo ou nenhuma, para legendar o trecho inteiro.");
-                        RequirePosition(request.Position);
+                        RequirePosition(request.Position, geometry);
                         var spokenRange = new WordRange(request.TranscriptRevisionId, request.ContentHash,
                             request.StartWordIndex ?? 0, request.EndWordIndex ?? 0);
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
@@ -211,7 +215,7 @@ public static class SequenceAssembler
                         if (finish.PreserveClock && (clock is null || finish.Settings is null))
                             throw Invalid("Preservar o relógio exige um acabamento de imagem existente e novos ajustes.");
                         Replace(segments, FinishVideo(visual, finish.Settings, clock?.Offset ?? 0,
-                            clock?.Settings));
+                            clock?.Settings, geometry));
                         break;
                     case ZoomSegment zoom:
                         var zoomed = Find(segments, zoom.SegmentId);
@@ -220,9 +224,9 @@ public static class SequenceAssembler
                             cutFraming is not null && !cutFraming.TryGetValue(cutId, out inherited))
                             throw Invalid("O enquadramento do corte salvo não está disponível.");
                         var zoomFrame = ResolveZoomAnchor(zoomed, zoom, transcript);
-                        var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame);
+                        var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame, geometry);
                         Replace(segments, FinishVideo(zoomed, zoomFinish, zoomed.VideoFinish?.Offset ?? 0,
-                            zoomed.VideoFinish?.Settings));
+                            zoomed.VideoFinish?.Settings, geometry));
                         reportZoom?.Invoke(index, zoomed, frames);
                         break;
                     case SetAudioFinish finish:
@@ -241,7 +245,7 @@ public static class SequenceAssembler
                         break;
                     case SetTextFinish finish:
                         var text = Find(segments, finish.SegmentId);
-                        if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length);
+                        if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length, geometry);
                         Replace(segments, text with { TextFinish = finish.Settings is null ? null : new(finish.Settings) });
                         break;
                     case SetTrackMix mix:
@@ -269,17 +273,19 @@ public static class SequenceAssembler
                 ValidatePlacement(segments, duration);
                 SequenceBroll.Validate(broll, duration);
                 SequenceGraphics.Validate(graphics, duration);
-                SequenceTitles.Validate(timedTitles, duration);
+                SequenceTitles.Validate(timedTitles, duration, geometry);
             }
             catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
-            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1));
+            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
     {
+        if (basis.Format is { } format)
+            return SequenceFormat.Wrap(Project(SequenceFormat.Strip(basis), name, assembly), format);
         var items = assembly.Tracks.ToDictionary(t => t.Id, _ => new List<SequenceItem>(), StringComparer.Ordinal);
         var captions = new List<SequenceItem>();
         var titles = new List<SequenceItem>();
@@ -433,11 +439,11 @@ public static class SequenceAssembler
     }
 
     private static AssemblySegment FinishVideo(AssemblySegment entry, VideoFinish? settings, long offset,
-        VideoFinish? inherited)
+        VideoFinish? inherited, SequenceGeometry geometry)
     {
         if (settings is null) return entry with { VideoFinish = null };
         if (entry.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
-        SequenceFinishing.Validate(settings, entry.Length, offset, inherited);
+        SequenceFinishing.Validate(settings, entry.Length, offset, inherited, geometry);
         return entry with { VideoFinish = new(settings, offset) };
     }
 
@@ -513,14 +519,14 @@ public static class SequenceAssembler
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
     }
 
-    private static void SetCaptionLayout(List<AssemblySegment> segments, LayoutCaption layout)
+    private static void SetCaptionLayout(List<AssemblySegment> segments, LayoutCaption layout, SequenceGeometry geometry)
     {
         var entry = Find(segments, layout.SegmentId);
         var cues = entry.Input.Captions.ToArray();
         var index = Array.FindIndex(cues, cue => cue.Id == layout.CueId);
         if (index < 0) throw Invalid("Cue não encontrado.");
-        if (layout is { Position: not null, ClearPosition: true }) throw Invalid(OutsideFrame);
-        RequirePosition(layout.Position);
+        if (layout is { Position: not null, ClearPosition: true }) throw Invalid(OutsideFrame(geometry));
+        RequirePosition(layout.Position, geometry);
         if (layout.Text is null && layout.Position is null && !layout.ClearPosition)
             throw Invalid("Informe uma quebra de texto ou posição para o cue.");
 
@@ -538,12 +544,12 @@ public static class SequenceAssembler
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
     }
 
-    private const string OutsideFrame = "A posição deve estar no quadro de 1080 × 1920.";
+    private static string OutsideFrame(SequenceGeometry geometry) => $"A posição deve estar no quadro de {geometry.Size}.";
 
-    private static void RequirePosition(CaptionPosition? position)
+    private static void RequirePosition(CaptionPosition? position, SequenceGeometry geometry)
     {
         if (position is not null && (!double.IsFinite(position.X) || !double.IsFinite(position.Y) ||
-            position.X is < 0 or > 1080 || position.Y is < 0 or > 1920)) throw Invalid(OutsideFrame);
+            position.X < 0 || position.X > geometry.Width || position.Y < 0 || position.Y > geometry.Height)) throw Invalid(OutsideFrame(geometry));
     }
 
     private static void SetFades(List<AssemblySegment> segments, SetFade fade)

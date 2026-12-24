@@ -27,7 +27,7 @@ public static class SequenceZoom
         });
 
     internal static (VideoFinish Settings, ZoomFrames Frames) Compile(AssemblySegment segment, VideoFinish? inherited,
-        ZoomSegment command, long localStart)
+        ZoomSegment command, long localStart, SequenceGeometry geometry)
     {
         var region = command.Region;
         var factor = command.Factor;
@@ -58,8 +58,8 @@ public static class SequenceZoom
         var end = offset + (localReturn ?? (segment.Length - 1));
         var before = localStart > 0 ? start - 1 : start;
         var keys = new Dictionary<string, FinishKey[]>(settings.Keys ?? new Dictionary<string, FinishKey[]>());
-        CompileAxis("x", "scaleX", region.X, region.Width, 1080);
-        CompileAxis("y", "scaleY", region.Y, region.Height, 1920);
+        CompileAxis("x", "scaleX", region.X, region.Width, geometry.Width);
+        CompileAxis("y", "scaleY", region.Y, region.Height, geometry.Height);
         var after = localReturn ?? (localPeak + 1 < segment.Length ? localPeak + 1 : (long?)null);
         return (settings with { Keys = keys }, new(localStart > 0 ? localStart - 1 : null, localPeak, after));
 
@@ -74,7 +74,7 @@ public static class SequenceZoom
 
         void Update(string parameter, Func<double, double> targetFor)
         {
-            var spec = SequenceFinishing.Video[parameter];
+            var spec = geometry.Video[parameter];
             var original = keys.GetValueOrDefault(parameter) ?? [];
             var baseline = SequenceFinishing.Sample(original, before, spec.Default);
             // An event replaces only a stable part of position or scale. Fitting new keys

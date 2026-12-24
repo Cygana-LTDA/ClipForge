@@ -107,7 +107,7 @@ public sealed partial class SequenceService
         if (request.Operations.All(operation => operation is PutBroll or DeleteBroll or PutGraphics or DeleteGraphics))
         {
             // A visual-only batch leaves even v1 historical stream ranges and clocks untouched.
-            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items, basis.Graphics?.Items);
+            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items, basis.Graphics?.Items, Format: basis.Format);
             var updated = SequenceAssembler.Apply(visual, request.Operations, false,
                 new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets,
                 graphicsSources: graphicsSources);
@@ -146,6 +146,7 @@ public sealed partial class SequenceService
                         EditRevisionService.Validate(edit, (double)duration);
                         if ((decimal)edit.StartSeconds >= duration || (decimal)edit.EndSeconds > duration)
                             throw new ArgumentException("O corte precisa estar dentro da duração medida do original.");
+                        RequireCutFits(edit, basis.Format);
                         var candidate = await db.ClipCandidates.AsNoTracking().Include(c => c.TranscriptRevision)
                             .SingleOrDefaultAsync(c => c.PromotedClipId == row.ClipId, ct);
                         insertions[i] = CutEntry(new(insert.NewSegmentId, editId, row.ClipId, row.Clip.Title,
@@ -176,7 +177,7 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message);
             }
         }
-        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance) : null!) : null;
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance, basis.Geometry) : null!) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
             zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
@@ -226,8 +227,10 @@ public sealed partial class SequenceService
         return sources;
     }
 
-    internal static VideoFinish CutFraming(EditLayout layout, ClipAppearance? appearance = null)
+    /// <param name="geometry">The screen of the sequence; null is the vertical.</param>
+    internal static VideoFinish CutFraming(EditLayout layout, ClipAppearance? appearance = null, SequenceGeometry? geometry = null)
     {
+        geometry ??= SequenceGeometry.Vertical;
         // A saved cut keeps its static crop, fit, scale and normalized position when its
         // layout first becomes editable as sequence finishing. The saved cut stays pinned.
         var crop = new FinishCrop(layout.CropX, layout.CropY, Math.Max(0, 1 - layout.CropX - layout.CropWidth),
@@ -235,10 +238,22 @@ public sealed partial class SequenceService
         var fills = appearance is { FillsScreen: true };
         return new(Fit: fills ? "fill" : "fit", Background: fills ? "black" : "blur", Crop: crop, Keys: new Dictionary<string, FinishKey[]>
         {
-            ["x"] = [new(0, layout.PositionX * SequenceRenderPlan.Width / 2)],
-            ["y"] = [new(0, layout.PositionY * SequenceRenderPlan.Height / 2)],
+            ["x"] = [new(0, layout.PositionX * geometry.Width / 2)],
+            ["y"] = [new(0, layout.PositionY * geometry.Height / 2)],
             ["scaleX"] = [new(0, layout.Scale)], ["scaleY"] = [new(0, layout.Scale)]
         });
+    }
+
+    /// <summary>A saved cut was framed and captioned on the vertical screen. In the horizontal it only enters while it has neither.</summary>
+    private static void RequireCutFits(EditDocument edit, string? format)
+    {
+        if (!SequenceHorizontal.Is(format)) return;
+        if (edit.Layout != new EditLayout())
+            throw new ArgumentException(SequenceHorizontal.Refusal("O recorte, a escala ou a posição de um corte salvo ainda não funciona") +
+                " Volte o enquadramento do corte ao padrão, salve e use a nova versão dele.");
+        if (edit.Captions is { Enabled: true, Cues.Count: > 0 })
+            throw new ArgumentException(SequenceHorizontal.Refusal("A legenda de um corte salvo ainda não funciona") +
+                " Desligue a legenda do corte, salve e use a nova versão dele.");
     }
 
     private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)
@@ -275,7 +290,7 @@ public sealed partial class SequenceService
     internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
         bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
             basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with
-        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items };
+        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items, Format = basis.Format };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)

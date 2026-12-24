@@ -55,15 +55,15 @@ public static partial class SequenceMontage
         {
             if (captions is null) return;
             Check(captions.MaxWords, captions.Style, captions.Highlight, field);
-            if (captions.Position is { } position && (position.X is not (>= 0 and <= CanvasWidth) || position.Y is not (>= 0 and <= CanvasHeight)))
-                Problem($"{field}.position", $"A posição fica no quadro de {CanvasWidth} × {CanvasHeight}.");
+            if (captions.Position is { } position && (!(position.X >= 0 && position.X <= geometry.Width) || !(position.Y >= 0 && position.Y <= geometry.Height)))
+                Problem($"{field}.position", $"A posição fica no quadro de {geometry.Size}.");
         }
 
         private void Check(int? maxWords, FinishType? style, CaptionHighlight? highlight, string field)
         {
             if (maxWords is < 1 or > SequenceWordCaptions.MaxWordsPerBlock)
                 Problem($"{field}.maxWords", $"Use de 1 a {SequenceWordCaptions.MaxWordsPerBlock} palavras por vez.");
-            if (style is not null) Holds($"{field}.style", () => SequenceFinishing.Validate(style));
+            if (style is not null) Holds($"{field}.style", () => SequenceFinishing.Validate(style, geometry));
             if (highlight is not null) Holds($"{field}.highlight", () => SequenceWordCaptions.Validate(highlight));
         }
 

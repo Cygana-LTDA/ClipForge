@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Core;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -39,7 +40,13 @@ public static class SequenceAssemblyContract
     public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
-            SequenceGraphics.DocumentVersion },
+            SequenceGraphics.DocumentVersion, SequenceFormat.DocumentVersion },
+        // What the horizontal still refuses is read from the lists that refuse it, so the two never disagree.
+        formats = new { names = FrameFormat.All.Select(format => format.Name), chosenBy = "first-revision", horizontalMaxFrames = FrameFormat.Horizontal.MaxFrames, refusedInHorizontal = new
+        {
+            operations = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Keys), reviews = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys),
+            montage = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage)
+        } },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],

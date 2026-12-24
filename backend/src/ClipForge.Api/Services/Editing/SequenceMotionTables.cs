@@ -35,7 +35,7 @@ internal sealed partial record SequenceRenderPlan
 
     /// <summary>The movement as a chain of filters, each one switched on for its own frames. A stretch that stands still has one
     /// filter whatever its length.</summary>
-    private static string MovingCorners(IReadOnlyDictionary<string, FinishKey[]> keys, long start, long count)
+    private string MovingCorners(IReadOnlyDictionary<string, FinishKey[]> keys, long start, long count)
     {
         var names = new[] { "x0", "y0", "x1", "y1", "x2", "y2", "x3", "y3" };
         var corners = names.Select(_ => new double[count]).ToArray();
@@ -62,7 +62,7 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>One value of transparency for each frame, computed on a picture of 2x2 and enlarged. The expression of the simple
     /// curves (<see cref="Alpha"/>) runs on every pixel of the canvas instead, which a table of values would make much slower. The
     /// value has 256 levels, like the transparency of the video itself, so the two ways differ by one level at most.</summary>
-    private static void FadeByMask(List<string> graph, int i, string value, long count, bool translucent)
+    private void FadeByMask(List<string> graph, int i, string value, long count, bool translucent)
     {
         graph.Add($"color=c=black:s=2x2:r={Fps},format=gray,trim=end_frame={count},geq=lum='255*({value})',scale={Width}:{Height}:flags=neighbor[m{i}]");
         var composed = $"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p";
@@ -81,9 +81,9 @@ internal sealed partial record SequenceRenderPlan
 
     /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in
     /// <see cref="FinishVideo"/>, which stay for the simple curves.</summary>
-    private static double[] Corners(IReadOnlyDictionary<string, FinishKey[]> keys, long clock)
+    private double[] Corners(IReadOnlyDictionary<string, FinishKey[]> keys, long clock)
     {
-        const double width = Width + 4, height = Height + 4;
+        double width = Width + 4, height = Height + 4;
         double Now(string name) => SequenceFinishing.Sample(keys.GetValueOrDefault(name), clock, SequenceFinishing.Video[name].Default);
         var (sin, cos) = Math.SinCos(Now("rotation") * Math.PI / 180);
         var (pivotX, pivotY) = (2 + Width * Now("anchorX"), 2 + Height * Now("anchorY"));

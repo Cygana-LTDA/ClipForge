@@ -9,8 +9,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
     /// <summary>What is left of the original after it was released. Null reads the original.</summary>
     internal IReadOnlyList<SourceRange>? Kept { get; init; }
 
-    internal const int Width = 1080;
-    internal const int Height = 1920;
+    /// <summary>The screen of the document. What is still drawn only on the vertical one says so with the two constants below.</summary>
+    internal SequenceGeometry Geometry => Document.Geometry;
+    internal int Width => Geometry.Width;
+    internal int Height => Geometry.Height;
+    internal const int VerticalWidth = 1080;
+    internal const int VerticalHeight = 1920;
     internal const int Fps = 30;
     internal const int SampleRate = 48_000;
     internal const int SamplesPerFrame = SampleRate / Fps;
@@ -229,9 +233,14 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             var layout = edit?.Layout ?? new EditLayout();
             // A cut saved in full screen has the same composition as the fill/black finishing.
             var finish = entry?.VideoFinish ?? (edit?.Appearance is { FillsScreen: true }
-                ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
+                ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance, Geometry)) : null);
             if (finish is not null)
                 FinishVideo(graph, i, finish, from, to, opacity);
+            else if (SequenceHorizontal.Is(Document.Format))
+                // The original has the shape of the screen (SequenceHorizontalPicture.SourceProblem), give or take a few lines of
+                // coding: it fills the screen, with no blurred copy behind and no bars.
+                graph.Add($"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
+                    $"setsar=1,format=yuva420p{Alpha(opacity)}[layer{i}]");
             else
             {
                 graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");

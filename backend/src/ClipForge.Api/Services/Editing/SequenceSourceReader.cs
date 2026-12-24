@@ -56,6 +56,38 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
         }
     }
 
+    /// <summary>Refuses an original that would be cropped, stretched or left with bars on the horizontal screen. The size is that of
+    /// the picture as it is shown: a phone writes a standing video as a lying one with a rotation.</summary>
+    /// <exception cref="ArgumentException">The message says what the original is.</exception>
+    internal async Task RequireHorizontalAsync(Project project, CancellationToken ct)
+    {
+        string? problem;
+        try
+        {
+            var result = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "V:0",
+                "-show_entries", "stream=width,height,sample_aspect_ratio:stream_side_data=rotation", "-of", "json", project.SourcePath],
+                ct, timeout: TimeSpan.FromMinutes(2));
+            using var json = JsonDocument.Parse(result.StandardOutput);
+            var stream = json.RootElement.GetProperty("streams").EnumerateArray().First();
+            var (width, height) = (stream.GetProperty("width").GetInt32(), stream.GetProperty("height").GetInt32());
+            var turned = stream.TryGetProperty("side_data_list", out var data) && data.EnumerateArray().Any(item =>
+                double.TryParse(GetText(item, "rotation"), CultureInfo.InvariantCulture, out var angle) && Math.Abs(angle) % 180 is > 45 and < 135);
+            // Absent or 0:1 means that the file does not say, which players take as square.
+            var square = GetText(stream, "sample_aspect_ratio") is null or "1:1" or "0:1" or "N/A";
+            problem = SequenceHorizontalPicture.SourceProblem(turned ? height : width, turned ? width : height, square);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new SequenceMediaException("A inspeção do original excedeu o tempo limite.");
+        }
+        catch (Exception error) when (error is ProcessFailedException or JsonException or InvalidOperationException or KeyNotFoundException
+            or FormatException or Win32Exception)
+        {
+            throw new SequenceMediaException("Não foi possível ler o tamanho da imagem do original. Confira o arquivo e o ffprobe.");
+        }
+        if (problem is not null) throw new ArgumentException(problem);
+    }
+
     // The original was released. Its identity is what the sequences were cut from, and the kept file stands for it only while
     // its own bytes are the ones that were checked.
     private static async Task<SequenceSource> ReadKeptAsync(Project project, Sources.KeptSource kept, CancellationToken ct)

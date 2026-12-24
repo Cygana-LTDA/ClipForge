@@ -13,15 +13,16 @@ public static class SequenceTitlePassage
     private const double RestPixels = .5;
     private const double VisibleOpacity = .1;
     private const double Tolerance = 1;
-    // MINIMUM_MARGINS of animation/src/lint/math.ts: what the buttons and the text of the networks cover.
-    private const double Left = 48, Top = 120, Right = 1080 - 130, Bottom = 1920 - 340;
 
     private enum Place { Gone, Inside, Outside }
 
     /// <summary>What the title does wrong, or null. Only a title whose keys move its place is judged.</summary>
     /// <param name="width">Of the text on the screen, with its outline.</param>
-    public static string? Problem(TimedTitle title, double width, double height)
+    /// <param name="geometry">The screen of the sequence; null is the vertical.</param>
+    public static string? Problem(TimedTitle title, double width, double height, SequenceGeometry? geometry = null)
     {
+        geometry ??= SequenceGeometry.Vertical;
+        var safe = geometry.TitleArea;
         if (new[] { "x", "y" }.All(name => title.Keys?.GetValueOrDefault(name) is not { } keys || keys.All(key => key.Value == keys[0].Value))) return null;
         var length = (int)(title.EndFrame - title.StartFrame);
         var places = Enumerable.Range(0, length).Select(frame => title.PlaceAt(title.StartFrame + frame)).ToArray();
@@ -52,8 +53,8 @@ public static class SequenceTitlePassage
         {
             if (title.OpacityAt(title.StartFrame + frame) < VisibleOpacity) return Place.Gone;
             var (left, top) = Corner(frame);
-            if (left >= 1080 || top >= 1920 || left + width <= 0 || top + height <= 0) return Place.Gone;
-            return Math.Max(Math.Max(Left - left, left + width - Right), Math.Max(Top - top, top + height - Bottom)) > Tolerance ? Place.Outside : Place.Inside;
+            if (left >= geometry.Width || top >= geometry.Height || left + width <= 0 || top + height <= 0) return Place.Gone;
+            return Math.Max(Math.Max(safe.Left - left, left + width - safe.Right), Math.Max(safe.Top - top, top + height - safe.Bottom)) > Tolerance ? Place.Outside : Place.Inside;
         }
 
         (double Left, double Top) Corner(int frame) => (places[frame].X - width * (title.Style.Align switch { "left" => 0, "right" => 1, _ => .5 }),
@@ -62,7 +63,7 @@ public static class SequenceTitlePassage
         string Excess(int frame)
         {
             var (left, top) = Corner(frame);
-            var (over, side) = new[] { (Left - left, "da esquerda"), (left + width - Right, "da direita"), (Top - top, "de cima"), (top + height - Bottom, "de baixo") }.Max();
+            var (over, side) = new[] { (safe.Left - left, "da esquerda"), (left + width - safe.Right, "da direita"), (safe.Top - top, "de cima"), (top + height - safe.Bottom, "de baixo") }.Max();
             return FormattableString.Invariant($"passa {over:0} px da margem {side}");
         }
 

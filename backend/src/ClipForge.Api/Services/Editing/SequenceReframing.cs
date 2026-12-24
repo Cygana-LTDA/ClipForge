@@ -30,8 +30,8 @@ internal static class SequenceReframing
     internal const string Schema = "clipforge.sequence-reframing";
     internal const int MaxItems = 8;
     internal const double MinConfidence = .70;
-    private const double W = SequenceRenderPlan.Width;
-    private const double H = SequenceRenderPlan.Height;
+    private const double W = SequenceRenderPlan.VerticalWidth;
+    private const double H = SequenceRenderPlan.VerticalHeight;
     private static readonly string[] Geometry = ["x", "y", "scaleX", "scaleY", "anchorX", "anchorY", "rotation"];
 
     // A person who turns or walks needs closer observations than a still frame does.

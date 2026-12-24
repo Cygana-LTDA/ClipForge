@@ -18,9 +18,9 @@ public sealed record SequenceReelsProfile(
 
     internal void Validate()
     {
-        if (Left < 0 || Top < 0 || Right > SequenceRenderPlan.Width || Bottom > SequenceRenderPlan.Height ||
+        if (Left < 0 || Top < 0 || Right > SequenceRenderPlan.VerticalWidth || Bottom > SequenceRenderPlan.VerticalHeight ||
             Right - (long)Left < 120 || Bottom - (long)Top < 120 ||
-            MaxWidth is < 24 or > SequenceRenderPlan.Width || MaxHeight is < 24 or > SequenceRenderPlan.Height ||
+            MaxWidth is < 24 or > SequenceRenderPlan.VerticalWidth || MaxHeight is < 24 or > SequenceRenderPlan.VerticalHeight ||
             !double.IsFinite(MaxCharactersPerSecond) || MaxCharactersPerSecond is < 1 or > 100 ||
             MinFrames is < 1 or > SequenceReviewRequest.MaxPreviewFrames)
             throw new ArgumentException("O perfil local de legibilidade tem limites inválidos para 1080 × 1920.");
@@ -120,7 +120,7 @@ internal static partial class SequenceTextLegibility
                 Merge(group.Select(sample => titleProbe[sample.ProbeId])));
         }).ToArray();
         return new("clipforge.sequence-text-legibility", 1, revisionId, signature, spec.StartFrame, spec.EndFrame,
-            SequenceRenderPlan.Width, SequenceRenderPlan.Height, profile, captions.Length - captionResults.Length,
+            SequenceRenderPlan.VerticalWidth, SequenceRenderPlan.VerticalHeight, profile, captions.Length - captionResults.Length,
             titles.Length - titleSamples.Length, captionResults, titleResults);
     }
 
@@ -210,8 +210,8 @@ internal static partial class SequenceTextLegibility
             var score = 0;
             Add("width", box.Width - profile.MaxWidth, context.Start);
             Add("height", box.Height - profile.MaxHeight, context.Start);
-            Add("edge", box.X == 0 || box.Y == 0 || box.Right == SequenceRenderPlan.Width ||
-                box.Bottom == SequenceRenderPlan.Height ? 1000 : 0, context.Start);
+            Add("edge", box.X == 0 || box.Y == 0 || box.Right == SequenceRenderPlan.VerticalWidth ||
+                box.Bottom == SequenceRenderPlan.VerticalHeight ? 1000 : 0, context.Start);
             Add("controls", Math.Max(0, profile.Left - box.X) + Math.Max(0, profile.Top - box.Y) +
                 Math.Max(0, box.Right - profile.Right) + Math.Max(0, box.Bottom - profile.Bottom), context.Start);
             foreach (var title in titles)
@@ -359,7 +359,7 @@ internal static partial class SequenceTextLegibility
                 await File.WriteAllTextAsync(Path.Combine(work, "text-mask.ass"), script.ToString(), ct);
                 var process = await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-nostats", "-xerror",
                     "-loglevel", "info", "-filter_threads", "1", "-f", "lavfi", "-i",
-                    $"color=black@0:s={SequenceRenderPlan.Width}x{SequenceRenderPlan.Height}:r={SequenceRenderPlan.Fps},format=yuva420p",
+                    $"color=black@0:s={SequenceRenderPlan.VerticalWidth}x{SequenceRenderPlan.VerticalHeight}:r={SequenceRenderPlan.Fps},format=yuva420p",
                     "-vf", "subtitles=text-mask.ass:alpha=1,alphaextract,bbox=min_val=1",
                     "-frames:v", batch.Length.ToString(CultureInfo.InvariantCulture), "-f", "null", "-"],
                     ct, work, TimeSpan.FromMinutes(1));
@@ -379,8 +379,8 @@ internal static partial class SequenceTextLegibility
                 if (match.Groups["width"].Success)
                 {
                     box = new(Value("x"), Value("y"), Value("width"), Value("height"));
-                    if (box.Width <= 0 || box.Height <= 0 || box.Right > SequenceRenderPlan.Width ||
-                        box.Bottom > SequenceRenderPlan.Height)
+                    if (box.Width <= 0 || box.Height <= 0 || box.Right > SequenceRenderPlan.VerticalWidth ||
+                        box.Bottom > SequenceRenderPlan.VerticalHeight)
                         throw new InvalidDataException("O FFmpeg devolveu uma caixa de texto fora do quadro.");
                 }
                 if (!found.TryAdd(frame, box))

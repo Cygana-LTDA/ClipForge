@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Publication;
+using ClipForge.Core.Editing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -81,6 +82,8 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         var duration = document.DurationFrames;
         if (request.Editorial.CoverFrame >= duration)
             throw new ArgumentException("O quadro de capa está fora da duração desta revisão.");
+        if (request.Editorial.CoverFrame is not null && SequenceHorizontal.Is(document.Format))
+            throw new ArgumentException(SequenceHorizontal.Refusal(SequenceHorizontalDelivery.VariantCover) + " Prepare a variante sem o quadro de capa.");
         var job = await reviews.ReadAsync(projectId, revisionId, request.Source.JobId, ct);
         if (job.Result is not { } receipt || receipt.ProjectId != projectId || receipt.RevisionId != revisionId ||
             receipt.Inputs.RevisionSha256 != revisionSha)

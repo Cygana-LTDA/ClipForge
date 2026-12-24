@@ -6,18 +6,20 @@ using System.Text.Json.Serialization;
 namespace ClipForge.Core.Editing;
 
 /// <summary>
-/// A whole vertical clip in one document (docs/index.html#montagem-clipe). Every time is in seconds: cuts and framing points on
+/// A whole clip in one document (docs/index.html#montagem-clipe). Every time is in seconds: cuts and framing points on
 /// the clock of the original, titles and music on the clock of the finished clip. Members are nullable on purpose: a missing value has to
 /// reach <see cref="SequenceMontage.Compile"/>, which names the field and says what to write in it. A member added later is left
 /// out when absent: the saved hash of a request covers its JSON, and the same old request has to be recognised again.
 /// </summary>
 /// <param name="Voice">Treatment of the whole clip, kept in the audio track. A segment with its own does not follow it.</param>
 /// <param name="Music">One authorized track under the speech. Without it the clip has only the sound of the recording.</param>
+/// <param name="Format">A name of <see cref="FrameFormat"/>. It counts for a new sequence; an existing one keeps its own.</param>
 public sealed record ClipMontage(string? Contract, int? Version, Guid? RequestId, Guid? ExpectedCurrentRevisionId, string? Name,
     MontageSource? Source, MontageTranscript? Transcript, MontageSegment?[]? Segments, MontageCaptions? Captions,
     MontageTitle?[]? Titles, MontageVolume? Volume,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageMusic? Music = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageMusic? Music = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Format = null);
 
 /// <summary>The fields of <see cref="PutMusic"/> in seconds of the finished clip. Without a start or an end, the whole clip.</summary>
 public sealed record MontageMusic(string? AssetId, double? GainDb, decimal? StartSeconds = null, decimal? EndSeconds = null,
@@ -76,8 +78,9 @@ public sealed class MontageException(IReadOnlyList<MontageProblem> problems)
 }
 
 /// <summary>What the compiler needs to know about the project. Width and height are those of the picture, in pixels.</summary>
+/// <param name="Format">What <see cref="SequenceFormat.Next"/> decided for this revision; null is the vertical.</param>
 public sealed record MontageContext(Guid SequenceId, SequenceSource Source, int Width, int Height, AssemblyTranscript? Transcript,
-    SequenceMusicAsset? Music = null);
+    SequenceMusicAsset? Music = null, string? Format = null);
 
 public sealed record MontageResult(SequenceDocument Document, IReadOnlyList<MontagePiece> Segments, IReadOnlyList<MontageNote> Notes);
 
@@ -94,6 +97,7 @@ public static partial class SequenceMontage
     public const string SecondTrackId = "video-2";
     public const int MaxGap = 40;
     public const decimal MaxBreath = 5;
+    // The layouts are written for the vertical screen; the horizontal one refuses them (SequenceHorizontalPicture).
     private const int CanvasWidth = 1080;
     private const int CanvasHeight = 1920;
     // The widest window a source framing accepts, on the full width of the canvas.
@@ -130,10 +134,12 @@ public static partial class SequenceMontage
         private readonly decimal duration = context.Source.DurationMicroseconds / 1_000_000m;
         private readonly bool hasAudio = context.Source.Streams.Any(stream => stream.Kind == "audio");
         private readonly Guid requestId = montage.RequestId ?? Guid.Empty;
+        private readonly SequenceGeometry geometry = SequenceGeometry.For(context.Format);
 
         public MontageResult Run(CancellationToken ct)
         {
             Envelope();
+            problems.AddRange(SequenceHorizontal.Problems(context.Format, montage));
             Captions(montage.Captions, "captions");
             ReadReplacements();
             Loudness();
@@ -148,6 +154,7 @@ public static partial class SequenceMontage
                 pieces.Add(piece);
                 cursor = piece.EndFrame;
             }
+            if (problems.Count == 0 && SequenceHorizontal.TooLong(context.Format, cursor) is { } tooLong) Problem("segments", tooLong);
             Sound();
             // With a broken segment the length of the clip is unknown, and a title error would only repeat that.
             if (problems.Count == 0) Titles(cursor);
@@ -156,9 +163,9 @@ public static partial class SequenceMontage
                 notes.Add(new("replacement-unused", "captions.replace", $"A palavra {word} não aparece em nenhum trecho legendado."));
             if (problems.Count != 0) throw new MontageException(problems);
 
-            var empty = new SequenceAssembly(0, SequenceAssembler.DefaultTracks, [], Loudness: montage.Volume?.Loudness);
+            var empty = new SequenceAssembly(0, SequenceAssembler.DefaultTracks, [], Loudness: montage.Volume?.Loudness, Format: context.Format);
             var basis = SequenceProjection.Build(context.SequenceId, montage.Name!, context.Source,
-                [new(context.SequenceId, null, null, context.Source.FileName, 0, duration, null, [])]);
+                [new(context.SequenceId, null, null, context.Source.FileName, 0, duration, null, [])], context.Format);
             try
             {
                 var assembly = SequenceAssembler.Apply(empty, operations, hasAudio, insertions, transcripts, ct,

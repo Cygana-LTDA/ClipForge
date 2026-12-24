@@ -8,7 +8,7 @@ namespace ClipForge.Api.Services.Editing;
 internal static class SequenceTitleMotion
 {
     // The width libass wraps at: the margins of the style, 70 pixels on each side.
-    private const double WrapWidth = SequenceRenderPlan.Width - 140;
+    private const double WrapWidth = SequenceRenderPlan.VerticalWidth - 140;
 
     /// <summary>The place of the animation engine for each of them, with the name a person would look for.</summary>
     private static readonly Dictionary<string, string> Missing = new(StringComparer.Ordinal)

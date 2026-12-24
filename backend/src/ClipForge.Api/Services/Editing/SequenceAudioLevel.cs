@@ -72,13 +72,14 @@ public sealed partial class SequenceReviewRenderer
     private const decimal LimiterMargin = .6m;
     private const string LevelMethod = "ffmpeg-loudnorm-input-ebu-r128";
 
-    internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, long duration,
+    internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, SequenceDocument document,
         Guid revisionId, string signature, SequenceReviewReceipt export, string source, string work, string publish,
         Func<int, Task> progress, CancellationToken ct, bool music = false)
     {
         var level = spec.AudioLevel!;
+        var duration = document.DurationFrames;
         var movieSpec = spec with { StartFrame = 0, EndFrame = duration };
-        ValidateMovie(movieSpec, await ProbeAsync(work, source, ct));
+        ValidateMovie(document.Geometry, movieSpec, await ProbeAsync(work, source, ct));
         var before = await MeasureLevelAsync(work, source, ct);
         var start = spec.StartFrame * SequenceRenderPlan.SamplesPerFrame;
         var end = spec.EndFrame * SequenceRenderPlan.SamplesPerFrame;
@@ -114,7 +115,7 @@ public sealed partial class SequenceReviewRenderer
             await RunAudioLevelAsync(["-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", filter,
                 .. SequenceRenderPlan.SoundCodec(music), "-movflags", "+faststart", adjusted], work, ct);
         }
-        ValidateMovie(movieSpec, await ProbeAsync(work, adjusted, ct));
+        ValidateMovie(document.Geometry, movieSpec, await ProbeAsync(work, adjusted, ct));
         // The estimate is measured input plus linear gain. Delivery checks only use the
         // re-decoded AAC, whose intersample peaks can differ from the estimate.
         var measured = gain == 0 ? before : await MeasureLevelAsync(work, adjusted, ct);

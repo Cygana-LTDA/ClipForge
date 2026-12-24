@@ -72,7 +72,7 @@ internal static partial class SequenceRecord
         var mode = window.Mode is RecordWindow.Source or RecordWindow.Measuring ? "segment" : window.Mode;
         var spec = new SequenceReviewRequest(SequenceReviewRequest.Contract, 1, new Guid(1, 0, 0, new byte[8]), mode, window.Start, window.End,
             window.Board, window.Track, window.Item, null).Resolve(plan.Document, null);
-        var runner = new Recorder(spec);
+        var runner = new Recorder(spec, plan.Document.Geometry);
         var renderer = new SequenceReviewRenderer(runner);
         switch (window.Mode)
         {
@@ -98,7 +98,7 @@ internal static partial class SequenceRecord
     private static string Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>Keeps each FFmpeg command with the files it names, and answers what the production checks expect.</summary>
-    private sealed class Recorder(SequenceReviewSpec spec) : IExternalProcessRunner
+    private sealed class Recorder(SequenceReviewSpec spec, SequenceGeometry screen) : IExternalProcessRunner
     {
         internal List<(string Name, string Text)> Calls { get; } = [];
         private int commands;
@@ -132,7 +132,7 @@ internal static partial class SequenceRecord
         {
             var frames = spec.EndFrame - spec.StartFrame;
             var seconds = ((double)frames / SequenceRenderPlan.Fps).ToString("R", CultureInfo.InvariantCulture);
-            var video = $"\"width\":{SequenceRenderPlan.Width},\"height\":{SequenceRenderPlan.Height},\"nb_frames\":\"{frames}\"";
+            var video = $"\"width\":{screen.Width},\"height\":{screen.Height},\"nb_frames\":\"{frames}\"";
             var sound = $"\"sample_rate\":\"{SequenceRenderPlan.SampleRate}\",\"start_time\":\"0\",\"duration\":\"{seconds}\"";
             return "{\"streams\":[" + Path.GetExtension(name) switch
             {

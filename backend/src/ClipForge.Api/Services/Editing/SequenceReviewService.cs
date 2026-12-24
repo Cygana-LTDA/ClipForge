@@ -131,12 +131,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             // The confirmed export already binds all render dependencies. Measurement must
             // follow those bytes even when the original media is no longer online.
             var scored = document.Assembly?.Music is not null;
-            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.AudioLevelRecipe + (scored ? SequenceReviewRenderer.MusicRecipe : ""),
+            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.RecipeFor(document, SequenceReviewRenderer.AudioLevelRecipe) + (scored ? SequenceReviewRenderer.MusicRecipe : ""),
                 ReferenceSha256 = export.Signature, ReferenceArtifactSha256 = export.Artifact.Sha256,
                 ToolsSha256 = Hash(await renderer.ToolIdentityAsync(ct)) };
             await PublishAsync(audioInputs, async (signature, publish) =>
             {
-                var report = await renderer.ReviewAudioLevelAsync(spec, document.DurationFrames, work.RevisionId,
+                var report = await renderer.ReviewAudioLevelAsync(spec, document, work.RevisionId,
                     signature, export, exportPath, scratch, publish, Progress, ct, scored);
                 movie.Position = 0;
                 if (await HashAsync(movie, ct) != export.Artifact.Sha256)
@@ -183,7 +183,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         }
         foreach (var title in (document.Assembly?.Titles ?? []).Concat(reference?.Document.Assembly?.Titles ?? []))
             fonts.Resolve(title.Style);
-        var recipe = spec.Mode switch
+        var recipe = SequenceReviewRenderer.RecipeFor(document, spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,
             SequenceReviewRequest.ReframingMode => SequenceReviewRenderer.ReframingRecipe,
@@ -192,7 +192,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
             SequenceReviewRequest.VoiceComparisonMode => SequenceReviewRenderer.VoiceComparisonRecipe,
             _ => SequenceReviewRenderer.Recipe
-        };
+        });
         // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
         // already made with it, stay as they were.
         var voiced = SequenceReviewRequest.HasSound(spec.Mode) && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Count > 0;
@@ -375,7 +375,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             return new(other, Hash(reference.DocumentJson));
         }
         var original = SequenceProjection.Build(document.SequenceId, "Original", document.Source,
-            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])]);
+            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])], document.Format);
         return new(original, Hash(SequenceReviewJson.Write(original)));
     }
 

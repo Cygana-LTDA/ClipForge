@@ -82,8 +82,9 @@ public static partial class SequenceFinishing
             ["dialogue"] = new(), ["background"] = new(-18)
         });
 
+    /// <param name="geometry">The screen of the sequence; null is the vertical, here and in the validators below.</param>
     public static void Validate(VideoFinish finish, long length, long offset = 0,
-        VideoFinish? inherited = null)
+        VideoFinish? inherited = null, SequenceGeometry? geometry = null)
     {
         if (finish.Fit is not ("fit" or "fill") || finish.Background is not ("blur" or "black" or "transparent"))
             throw new ArgumentException("Escolha fit/fill e um fundo blur/black/transparent.");
@@ -106,7 +107,7 @@ public static partial class SequenceFinishing
         // Keep that extent editable without extending the original key grid.
         var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
         var extent = Math.Max(length + offset, inheritedEnd);
-        Validate(finish.Keys, Video, extent, _ => null);
+        Validate(finish.Keys, (geometry ?? SequenceGeometry.Vertical).Video, extent, _ => null);
         // The seven of the geometry become the corners of one filter; the others are an expression each.
         SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
         foreach (var name in Colors.Append("opacity")) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
@@ -122,19 +123,19 @@ public static partial class SequenceFinishing
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
         keys?.Values.Select(points => points[^1].Frame + 1).DefaultIfEmpty().Max() ?? 0;
 
-    public static void Validate(TextFinish finish, long length)
+    public static void Validate(TextFinish finish, long length, SequenceGeometry? geometry = null)
     {
         if (finish.Title is { } title) ValidateTitle(title);
         if (finish.Title is null && (finish.TitleStyle is not null || finish.Keys is { Count: > 0 }))
             throw new ArgumentException("Informe um título para usar estilo ou animação de título.");
         if (finish.Keys?.Values.Any(keys => keys is { Length: > 1 }) == true && length > MaxAnimatedTitle)
             throw new ArgumentException($"Um título animado pode ocupar até {MaxAnimatedTitle} quadros. Divida o trecho.");
-        if (finish.TitleStyle is { } titleStyle) Validate(titleStyle);
-        if (finish.CaptionStyle is { } captionStyle) Validate(captionStyle);
+        if (finish.TitleStyle is { } titleStyle) Validate(titleStyle, geometry);
+        if (finish.CaptionStyle is { } captionStyle) Validate(captionStyle, geometry);
         if (finish.Highlight is { } highlight) SequenceWordCaptions.Validate(highlight);
         if (finish.Highlight?.Box is not null && finish.CaptionStyle is not { Box: false })
             throw new ArgumentException("A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.");
-        Validate(finish.Keys, Title, length, _ => null);
+        Validate(finish.Keys, (geometry ?? SequenceGeometry.Vertical).Title, length, _ => null);
     }
 
     public static void Validate(AudioFinish finish, long length, long offset = 0, AudioFinish? inherited = null)
@@ -166,8 +167,9 @@ public static partial class SequenceFinishing
 
     internal static bool IsColor(string? value) => value is not null && Color().IsMatch(value);
 
-    internal static void Validate(FinishType style)
+    internal static void Validate(FinishType style, SequenceGeometry? geometry = null)
     {
+        geometry ??= SequenceGeometry.Vertical;
         if (style.Font is not { Length: >= 1 and <= 60 } || !FontName().IsMatch(style.Font) ||
             !IsColor(style.Color) || style.Align is not ("left" or "center" or "right") ||
             style.Weight is not (null or HeavyWeight))
@@ -176,8 +178,8 @@ public static partial class SequenceFinishing
         Range(style.Outline, 0, 12, "Contorno em pixels");
         Range(style.Shadow, 0, 12, "Sombra em pixels");
         Range(style.Tracking, -4, 16, "Espaçamento em pixels");
-        Range(style.X, 0, 1080, "Posição X em pixels");
-        Range(style.Y, 0, 1920, "Posição Y em pixels");
+        Range(style.X, 0, geometry.Width, "Posição X em pixels");
+        Range(style.Y, 0, geometry.Height, "Posição Y em pixels");
     }
 
     /// <param name="simpleOnly">Why a parameter takes only the five simple curves; null when it takes every curve.</param>

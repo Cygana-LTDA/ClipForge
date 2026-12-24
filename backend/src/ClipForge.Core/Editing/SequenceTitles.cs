@@ -73,13 +73,13 @@ public static class SequenceTitles
         else titles.Add(title);
     }
 
-    internal static void Validate(IReadOnlyList<TimedTitle> titles, long duration)
+    internal static void Validate(IReadOnlyList<TimedTitle> titles, long duration, SequenceGeometry geometry)
     {
         if (titles.Count > MaxItems) throw new ArgumentException($"A sequência aceita até {MaxItems} títulos com tempo próprio.");
         foreach (var title in titles)
         {
             SequenceFinishing.ValidateTitle(title.Text);
-            SequenceFinishing.Validate(title.Style);
+            SequenceFinishing.Validate(title.Style, geometry);
             if (title.StartFrame < 0 || title.EndFrame <= title.StartFrame || title.EndFrame > duration)
                 throw new ArgumentException("O título precisa caber na sequência, com início e fim exclusivo em quadros.");
             if (title.FadeInFrames is < 0 or > MaxFade || title.FadeOutFrames is < 0 or > MaxFade ||
@@ -87,7 +87,7 @@ public static class SequenceTitles
                 throw new ArgumentException($"A entrada e a saída do título aceitam até {MaxFade} quadros cada e precisam caber no tempo dele.");
             if (title.LineColors is { } colors && (colors.Length != Lines(title.Text).Length || !colors.All(SequenceFinishing.IsColor)))
                 throw new ArgumentException("Informe uma cor #RRGGBB para cada linha do título.");
-            SequenceFinishing.Validate(title.Keys, Motion, title.EndFrame - title.StartFrame, _ => null);
+            SequenceFinishing.Validate(title.Keys, geometry.TimedTitle, title.EndFrame - title.StartFrame, _ => null);
             // Each frame that moves is one more line of text for FFmpeg to draw.
             if (SequenceCurves.MovingFrames(0, long.MaxValue / 2, title.Keys?.Values.ToArray() ?? []) is var moving && moving > SequenceFinishing.MaxAnimatedTitle)
                 throw new ArgumentException($"O título pode se mover por até {SequenceFinishing.MaxAnimatedTitle} quadros ({SequenceFinishing.MaxAnimatedTitle / 30} s), e aqui se move por {moving}. Aproxime os quadros-chave: parado ele fica o tempo que quiser.");
