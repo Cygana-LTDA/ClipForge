@@ -927,6 +927,14 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     assert run_tests.machine_need(focused, False) == {}
     assert peaks("core", "scripts") == (1, False, 400, 5, 20)
     assert peaks("core", "api") == (1, False, 900, 90, 50)
+    # --changed leaves the render tests out: it declares what it used the last time, and only then
+    quick = lambda *suites: run_tests.machine_need({suite: [] for suite in suites}, False, quick=True)
+    assert quick("scripts") == {}
+    run_tests.keep_seconds("scripts", [], True, 9, 0, 500, 100)
+    run_tests.keep_seconds("core", [], True, 9, 0, 500, 100)
+    assert quick("scripts") == {"declare": {"ramMiB": 125}} and run_tests.machine_need({"scripts": []}, False) == {}
+    assert quick("core") == {}                                                        # what it compiles changes it
+    assert quick("core", "scripts")["need"].ram_mib == 400 and quick("scripts", "animation")["need"].ram_mib == 900
 
 
 def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():

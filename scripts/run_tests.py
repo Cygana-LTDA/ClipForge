@@ -1141,6 +1141,18 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
     return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
+def quick_ram_mib(suite: str) -> float | None:
+    """The memory `--changed` of a suite took here the last time, with a margin; None when it is not known, and for .NET,
+    where it depends on what there is to compile. The row has the peak of the whole suite, render tests included: the
+    pixel art declared 3.1 GB, used 1.1 and waited with both slots free (24/12/2026)."""
+    if suite in DOTNET_BUILD_MIB:
+        return None
+    try:
+        return float(json.loads(times_path(suite, [], True).read_text(encoding="utf-8"))["ramMiB"]) * 1.25 or None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
                  ram_mib: float = 0.0, compiled: bool = False) -> None:
     """How long this same request took. A failure only counts when it took longer than what is known: one that
@@ -1978,11 +1990,12 @@ def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     return False
 
 
-def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None) -> dict:
+def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
     """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
     focused run that renders nothing the most that such runs of it have used, when that is less. Several
     run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
-    together. End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
+    together. A `--changed` (`quick`) declares less than the row when quick_ram_mib knows it.
+    End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
     parts = parts or {}
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
@@ -1992,10 +2005,14 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
         if suite in parts:
             return {"need": at_once_need(suite, parts[suite], profile)}
         used = focused_ram_mib(suite, args, QUICK) if args and not renders_for_real(plan) else None
+        if quick and not args:
+            used = (quick_ram_mib(suite) or 0) / 1.1
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
         return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
     needs = [at_once_need(suite, parts[suite], profile) if suite in parts
              else scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
+    known = [quick_ram_mib(suite) if quick and not args and suite not in parts else None for suite, args in plan.items()]
+    needs = [replace(need, ram_mib=min(need.ram_mib, used)) if used else need for need, used in zip(needs, known)]
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
     return {"need": replace(needs[0], **peaks)}
 
@@ -2313,7 +2330,7 @@ def main(argv: list[str] | None = None) -> int:
                     parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
                     with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
                                **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
-                                  else machine_need(todo, e2e, parts))) as granted, \
+                                  else machine_need(todo, e2e, parts, options.changed))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                         if delivery is not None:
                             if not delivery.start():
