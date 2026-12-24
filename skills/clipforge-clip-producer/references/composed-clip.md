@@ -60,13 +60,15 @@ Fields, limits and two very different examples: [`#api-montagem-clipe`](../../..
 }
 ```
 
-`captions`, `titles` and `volume` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). Text stays inside the safe area of the destination. Without one in the channel file, the program measures from (64, 220) to (900, 1520) of the 1080 × 1920 picture, so centred text sits at `x` 482, not 540, and `y` is the bottom of the caption.
+`captions`, `titles`, `volume` and `music` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). Text stays inside the safe area of the destination. Without one in the channel file, the program measures from (64, 220) to (900, 1520) of the 1080 × 1920 picture, so centred text sits at `x` 482, not 540, and `y` is the bottom of the caption.
 
 **Movement is a choice.** Framing points and titles take a `curve`, simple or with a rhythm ([`#ritmo-edicao`](../../../docs/index.html#ritmo-edicao)). A title stands still without `keys`; with them it may come from outside the screen, if it crosses the margin in up to 24 frames and stops inside ([`#titulo-movimento`](../../../docs/index.html#titulo-movimento)). Offer it, never add it unasked.
 
 **Colours are chosen for each video, looking at the frame.** No colour is the house default, and neither is the one of the last clip. Take the frames where the captions will sit and propose two or three sets that differ in more than hue. Each one must stand out from that frame and belong with the channel's brand; say why it does. Show them on the frames themselves, one folder each, with `--frames` and without `--apply`: no version is saved. The user picks. The API warns when a word fades into its box or the caption into the picture ([`#legenda-contraste`](../../../docs/index.html#legenda-contraste)); it never changes a colour.
 
-**Sound.** Ask which loudness the destination wants, and whether to touch it at all: without `volume` the recording keeps its own level, and the number in an example is not advice. The document has no music, and neither does the sequence. When the user wants it, say so before the look is approved: it goes over the exported MP4, outside ClipForge. The ending is only the last segment and its fade.
+**Sound.** Ask which loudness the destination wants, and whether to touch it at all: without `volume` the recording keeps its own level, and the number in an example is not advice. The ending is only the last segment and its fade.
+
+**Music is a choice, never a default.** Without `music` the clip only has the sound of the recording. With it, one local file goes under the speech and can go down while someone talks. Use only a file the user named and authorized: nothing is searched or downloaded. Import it first and write its `assetId` in the document. How to import, choose and check it: [`clipforge-editorial-editing`](../../clipforge-editorial-editing/references/musica-sob-a-fala.md) (in Portuguese).
 
 Save the document outside Git, in the channel's work folder or in `artifacts/`.
 

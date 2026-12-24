@@ -20,6 +20,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 | Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Limpar a voz gravada: vento, barulho, «s», fala desigual | [Tratamento de voz](references/tratamento-de-voz.md) |
+| Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 
 Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.
@@ -43,7 +44,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 - **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
-- **Música e som externo não entram.** A sequência só tem o som da própria gravação. Se o pedido incluir trilha, diga isso antes de montar.
+- **Música só entra se o usuário quiser**, uma por sequência, de um arquivo local que ele autorizou. [Música sob a fala](references/musica-sob-a-fala.md). Outro som externo, como efeito, não entra: se o pedido incluir, diga isso antes de montar.
 
 ## Retome ou monte uma versão da sequência
 

@@ -57,6 +57,7 @@ public sealed partial class SequenceService
         var current = await CurrentAsync();
         RequireCurrent(current, montage.ExpectedCurrentRevisionId);
         var created = current is null ? await sources.ReadAsync(project, ct) : null;
+        var music = await MontageMusicAsync(projectId, montage.Music, ct);
 
         await using var transaction = dryRun ? null : await db.Database.BeginTransactionAsync(ct);
         if (transaction is not null)
@@ -70,7 +71,7 @@ public sealed partial class SequenceService
         var source = created ?? ToRevision(await FindRevisionAsync(db, projectId, current!.Value, ct)).Document.Source;
         var sequenceId = sequence?.Id ?? SequenceMontage.IdFor(montage.RequestId ?? Guid.Empty, "sequence");
         var result = SequenceMontage.Compile(montage, new(sequenceId, source, project.Width, project.Height,
-            await MontageTranscriptAsync(db, source, montage.Transcript, ct)), ct);
+            await MontageTranscriptAsync(db, source, montage.Transcript, ct), music), ct);
         var problems = Enumerable.Range(0, montage.Titles?.Length ?? 0)
             .Select(index => (Index: index, Message: SequenceTitleMotion.Problem(result.Document, SequenceMontage.TitleId(montage.RequestId ?? Guid.Empty, index))))
             .Where(item => item.Message is not null).Select(item => new MontageProblem($"titles[{item.Index}].keys", item.Message!)).ToArray();
@@ -101,7 +102,8 @@ public sealed partial class SequenceService
         try
         {
             var result = SequenceMontage.Compile(montage, new(row.SequenceId, saved.Document.Source, project.Width, project.Height,
-                await MontageTranscriptAsync(db, saved.Document.Source, montage.Transcript, ct)), ct);
+                await MontageTranscriptAsync(db, saved.Document.Source, montage.Transcript, ct),
+                await MontageMusicAsync(projectId, montage.Music, ct)), ct);
             return new(saved.Revision, saved.Document, result.Segments, result.Notes.Count == 0 ? null : result.Notes, warnings);
         }
         // The revision is the answer. A report that can no longer be rebuilt must not turn a saved clip into an error.

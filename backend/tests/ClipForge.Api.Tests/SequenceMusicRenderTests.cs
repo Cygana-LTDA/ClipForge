@@ -146,6 +146,13 @@ public sealed class SequenceMusicRenderTests : IDisposable
         await using (opened.Stream)
             Assert.InRange(Db(Rms(await DecodeAsync(opened.Stream.Name), 0, 6) / (.25 / Math.Sqrt(2))), -18.4, -17.6);
 
+        // The clip in one request takes the same music from the same catalog, and says in which field an unknown one is.
+        var clip = new ClipMontage(SequenceMontage.Contract, 1, Guid.NewGuid(), scored, "Clipe", null, null,
+            [new(null, 0, 2, null, null, null, null)], null, null, null, Music: new(asset.Id, -6, Loop: true));
+        Assert.Equal(new MusicBed(asset.Id, 0, 60, 0, -6, 0, 0, Loop: true), (await sequences.MontageAsync(project, clip, true, default)).Document.Assembly!.Music);
+        var unknown = clip with { Music = new(new string('0', 64), -6) };
+        Assert.Equal("music.assetId", (await Assert.ThrowsAsync<MontageException>(() => sequences.MontageAsync(project, unknown, true, default))).Problems.Single().Field);
+
         var blob = Directory.EnumerateFiles(Path.Combine(paths.Root, "production", "sequence-music", "media"), "*.wav", SearchOption.AllDirectories).Single();
         await File.AppendAllTextAsync(blob, "x");
         Assert.Contains("mudou desde a autorização", (await Assert.ThrowsAsync<SequenceMediaException>(() => RunAsync(scored, "audio"))).Message);

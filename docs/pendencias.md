@@ -132,8 +132,8 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
 intervalo e arrastar a janela no celular. (PRO S37)
 
-96. **Duas ideias dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
-    inteira (PRO S38), e pôr música no clipe dentro do ClipForge (PRO S39). Fazer alguma?
+96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
+    inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
 
 ## Motor de animação

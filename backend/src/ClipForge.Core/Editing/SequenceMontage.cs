@@ -7,15 +7,21 @@ namespace ClipForge.Core.Editing;
 
 /// <summary>
 /// A whole vertical clip in one document (docs/index.html#montagem-clipe). Every time is in seconds: cuts and framing points on
-/// the clock of the original, titles on the clock of the finished clip. Members are nullable on purpose: a missing value has to
+/// the clock of the original, titles and music on the clock of the finished clip. Members are nullable on purpose: a missing value has to
 /// reach <see cref="SequenceMontage.Compile"/>, which names the field and says what to write in it. A member added later is left
 /// out when absent: the saved hash of a request covers its JSON, and the same old request has to be recognised again.
 /// </summary>
 /// <param name="Voice">Treatment of the whole clip, kept in the audio track. A segment with its own does not follow it.</param>
+/// <param name="Music">One authorized track under the speech. Without it the clip has only the sound of the recording.</param>
 public sealed record ClipMontage(string? Contract, int? Version, Guid? RequestId, Guid? ExpectedCurrentRevisionId, string? Name,
     MontageSource? Source, MontageTranscript? Transcript, MontageSegment?[]? Segments, MontageCaptions? Captions,
     MontageTitle?[]? Titles, MontageVolume? Volume,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageMusic? Music = null);
+
+/// <summary>The fields of <see cref="PutMusic"/> in seconds of the finished clip. Without a start or an end, the whole clip.</summary>
+public sealed record MontageMusic(string? AssetId, double? GainDb, decimal? StartSeconds = null, decimal? EndSeconds = null,
+    decimal? FromSeconds = null, int? FadeInFrames = null, int? FadeOutFrames = null, double? DuckDb = null, bool? Loop = null);
 
 /// <summary>Optional guard: the montage is refused when the project's original has other bytes.</summary>
 public sealed record MontageSource(string? Sha256);
@@ -70,7 +76,8 @@ public sealed class MontageException(IReadOnlyList<MontageProblem> problems)
 }
 
 /// <summary>What the compiler needs to know about the project. Width and height are those of the picture, in pixels.</summary>
-public sealed record MontageContext(Guid SequenceId, SequenceSource Source, int Width, int Height, AssemblyTranscript? Transcript);
+public sealed record MontageContext(Guid SequenceId, SequenceSource Source, int Width, int Height, AssemblyTranscript? Transcript,
+    SequenceMusicAsset? Music = null);
 
 public sealed record MontageResult(SequenceDocument Document, IReadOnlyList<MontagePiece> Segments, IReadOnlyList<MontageNote> Notes);
 
@@ -143,6 +150,7 @@ public static class SequenceMontage
             Sound();
             // With a broken segment the length of the clip is unknown, and a title error would only repeat that.
             if (problems.Count == 0) Titles(cursor);
+            var music = problems.Count == 0 ? Music(cursor) : null;
             foreach (var word in replacements.Keys.Except(usedReplacements).Order())
                 notes.Add(new("replacement-unused", "captions.replace", $"A palavra {word} não aparece em nenhum trecho legendado."));
             if (problems.Count != 0) throw new MontageException(problems);
@@ -152,7 +160,8 @@ public static class SequenceMontage
                 [new(context.SequenceId, null, null, context.Source.FileName, 0, duration, null, [])]);
             try
             {
-                var assembly = SequenceAssembler.Apply(empty, operations, hasAudio, insertions, transcripts, ct);
+                var assembly = SequenceAssembler.Apply(empty, operations, hasAudio, insertions, transcripts, ct,
+                    musicAssets: music);
                 return new(SequenceAssembler.Project(basis, montage.Name!, assembly), pieces, notes);
             }
             catch (AssemblyOperationException error) { throw new MontageException(fields[error.Index], error.Message); }
@@ -204,7 +213,7 @@ public static class SequenceMontage
             {
                 var layer = layers[i];
                 insertions[operations.Count] = new(new(ids[i], null, null, Label(segment, index, layer.Part), start, end,
-                        selection is null ? null : new(selection.TranscriptRevisionId, selection.ContentHash, null, null, null), []),
+                        Pin(selection), []),
                     atFrame, new(i == 0 ? "video" : SecondTrackId), i == 0 && sound ? new("audio") : null, true, selection);
                 Add(field, new InsertSegment(ids[i], null, atFrame, "gap"));
                 if (layer.Finish is not null) Add(layer.Field, new SetVideoFinish(ids[i], layer.Finish));
@@ -538,9 +547,42 @@ public static class SequenceMontage
                 return problems.Count == sound ? result : null;
             }
 
-            static long Frame(decimal seconds) => seconds is < -1 or > 1_000_000 ? -1 :
-                (long)decimal.Round(seconds * SequenceProjection.FrameRate.Numerator, MidpointRounding.AwayFromZero);
         }
+
+        /// <summary>The music of the clip, with the asset under the index of its operation, or null when there is none.</summary>
+        private Dictionary<int, SequenceMusicAsset>? Music(long length)
+        {
+            if (montage.Music is not { } music) return null;
+            if (music is not { AssetId: { } asset, GainDb: { } gain })
+            {
+                Problem("music", "Informe assetId, de uma música do acervo do projeto, e gainDb, a mudança no volume dela.");
+                return null;
+            }
+            var (from, to) = (Frame(music.StartSeconds ?? 0), music.EndSeconds is { } end ? Frame(end) : length);
+            if (from < 0 || to <= from || to > length)
+            {
+                Problem("music", FormattableString.Invariant($"A música precisa caber no clipe pronto, que dura {length / 30d:0.###} s, com o fim depois do início."));
+                return null;
+            }
+            if (music.DuckDb is not null && hasAudio && context.Transcript is null)
+            {
+                Problem("music.duckDb", "A redução sob a fala segue as palavras: informe transcript, ou tire duckDb e fique com o volume de gainDb.");
+                return null;
+            }
+            var place = operations.Count;
+            Add("music", new PutMusic(asset, from, to, gain, music.FromSeconds ?? 0, music.FadeInFrames ?? 0, music.FadeOutFrames ?? 0,
+                music.DuckDb, music.Loop ?? false));
+            return context.Music is { } found ? new() { [place] = found } : [];
+        }
+
+        /// <summary>The transcript of a segment. A piece cut by seconds and without captions has none, except when the music follows its
+        /// words: the whole document already says which transcript that is.</summary>
+        private SequenceTranscript? Pin(WordRange? selection) => selection is not null
+            ? new(selection.TranscriptRevisionId, selection.ContentHash, null, null, null)
+            : montage.Music?.DuckDb is not null && context.Transcript is { } transcript ? new(transcript.RevisionId, transcript.ContentHash, null, null, null) : null;
+
+        private static long Frame(decimal seconds) => seconds is < -1 or > 1_000_000 ? -1 :
+            (long)decimal.Round(seconds * SequenceProjection.FrameRate.Numerator, MidpointRounding.AwayFromZero);
 
         /// <summary>Volume and voice of the clip, in one operation: mix-track replaces the whole mix of the track.</summary>
         private void Sound()

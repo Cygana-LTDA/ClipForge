@@ -12,18 +12,30 @@ public sealed partial class SequenceService
         for (var index = 0; index < operations.Count; index++)
         {
             if (operations[index] is not PutMusic operation) continue;
-            if (musicAssets is not { } catalog) throw new AssemblyOperationException(index, "O acervo de música não está disponível nesta API.");
-            try
-            {
-                var asset = await catalog.GetAsync(projectId, operation.AssetId, ct);
-                await using var file = await catalog.OpenVerifiedAsync(asset.Media, ct);
-                found.Add(index, asset);
-            }
-            catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
-            {
-                throw new AssemblyOperationException(index, error.Message);
-            }
+            try { found.Add(index, await ReadMusicAssetAsync(projectId, operation.AssetId, ct)); }
+            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
         }
         return found;
+    }
+
+    /// <summary>The music of a clip in one request, or null when it has none.</summary>
+    private async Task<SequenceMusicAsset?> MontageMusicAsync(Guid projectId, MontageMusic? music, CancellationToken ct)
+    {
+        if (music?.AssetId is not { } id) return null;
+        try { return await ReadMusicAssetAsync(projectId, id, ct); }
+        catch (ArgumentException error) { throw new MontageException("music.assetId", error.Message); }
+    }
+
+    /// <exception cref="ArgumentException">The music is not in the catalog, changed, or lost its license.</exception>
+    private async Task<SequenceMusicAsset> ReadMusicAssetAsync(Guid projectId, string id, CancellationToken ct)
+    {
+        if (musicAssets is null) throw new ArgumentException("O acervo de música não está disponível nesta API.");
+        try
+        {
+            var asset = await musicAssets.GetAsync(projectId, id, ct);
+            await using var file = await musicAssets.OpenVerifiedAsync(asset.Media, ct);
+            return asset;
+        }
+        catch (Exception error) when (error is KeyNotFoundException or SequenceMediaException) { throw new ArgumentException(error.Message, error); }
     }
 }

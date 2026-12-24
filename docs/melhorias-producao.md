@@ -46,7 +46,6 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 |---|---|---|---|---|
 | S37 | Partes da live longa e das telas novas que só um uso de verdade confirma: baixar um intervalo com o yt-dlp, arrastar a janela com o dedo num celular e o motivo da espera nas telas da sequência. | Conferir na primeira live autorizada: pedir de 60 a 90 s e ver o começo do arquivo. | O arquivo começa no segundo pedido e a janela segue o dedo. | `YoutubeDownloadService.cs`, `frontend/src/` |
 | S38 | Importar só um intervalo existe para link, não para arquivo local: legendar meio minuto de uma live de três horas transcreve a live inteira. | Intervalo no projeto de arquivo local, sem copiar a fonte, com a transcrição só dele. | O texto e os tempos do intervalo batem com os da transcrição inteira. | `LocalSourceImporter.cs`, `TranscriptionAudioCache.cs` |
-| S39 | O clipe e a sequência não aceitam música: a trilha entra depois, fora do ClipForge. | Trilha local por baixo da fala, com volume e entrada escolhidos pela pessoa, na prévia e no render. | A prévia e o vídeo final têm a mesma trilha. | `SequenceAssembler.cs`, `frontend/src/` |
 
 ### A conferir com trabalho real
 
