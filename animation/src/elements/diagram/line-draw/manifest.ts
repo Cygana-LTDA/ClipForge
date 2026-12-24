@@ -1,7 +1,7 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { LineStyle } from '../draw.ts';
-import { arrowField, drawFramesField, handField, lineStyleField, POINT_ITEM, seedField, strokeWidthField } from '../fields.ts';
+import { arrowField, drawFramesField, handField, lineStyleField, POINT_ITEM, seedField, strokeWidthField, WIDE_POINTS } from '../fields.ts';
 import type { ArrowMode } from '../line.ts';
 
 /** Fields of a drawn line, shared with the "Lousa dev" template (step kind `line`). */
@@ -34,8 +34,9 @@ export const lineDrawEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: LINE_DRAW_FIELDS,
+  formats: { horizontal: { props: { points: WIDE_POINTS } } },
 });
 
 /**

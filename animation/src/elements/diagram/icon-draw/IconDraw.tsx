@@ -53,14 +53,17 @@ export function IconDrawView({
   );
 }
 
-/** diagram.icon-draw v1. */
+/**
+ * diagram.icon-draw v1. The drawing starts from nothing on frame 0, so with `drawFrames` 1 that frame would be empty and
+ * the icon would blink at the cut: 1 is drawn at once, like 0.
+ */
 export function IconDraw({ props }: { props: IconDrawProps }) {
   return (
     <IconDrawView
       props={props}
       color={useColor(props.color)}
       fontFamily={useFontFamily(props.font)}
-      progress={drawProgress(useFrame(), props.drawFrames)}
+      progress={drawProgress(useFrame(), props.drawFrames === 1 ? 0 : props.drawFrames)}
       mark={{ prop: '/label', maxLines: 1 }}
     />
   );

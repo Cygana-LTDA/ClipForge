@@ -1,4 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { WIDE_ENDS } from '../fields.ts';
 
 /**
  * `diagram.arrow` v1: a chunky straight arrow (red by default) that draws
@@ -17,7 +18,7 @@ export const arrowEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x1: { type: 'integer', required: true, min: 0, max: 1080, label: 'Cauda x' },
     y1: { type: 'integer', required: true, min: 0, max: 1920, label: 'Cauda y' },
@@ -27,6 +28,7 @@ export const arrowEntry = defineEntry({
     thickness: { type: 'integer', required: false, default: 16, min: 3, max: 48, label: 'Espessura (px)' },
     drawFrames: { type: 'integer', required: false, default: 10, min: 0, max: 60, label: 'Quadros para desenhar' },
   },
+  formats: { horizontal: { props: WIDE_ENDS } },
 });
 
 export interface ArrowProps {

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import { drawFramesField, seedField, strokeWidthField } from '../fields.ts';
 import { ANNOTATION_KINDS, type AnnotationKind } from './geometry.ts';
@@ -27,7 +27,7 @@ export const handAnnotationEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     kind: { type: 'enum', required: true, values: [...ANNOTATION_KINDS], label: 'Tipo', description: 'circle contorna, underline sublinha duas vezes, scribble rabisca por cima.' },
     x: { type: 'integer', required: true, min: 0, max: 1080, label: 'Alvo: esquerda (x)' },
@@ -36,6 +36,7 @@ export const handAnnotationEntry = defineEntry({
     height: { type: 'integer', required: true, min: 20, max: 1920, label: 'Alvo: altura' },
     ...HAND_ANNOTATION_STYLE_FIELDS,
   },
+  formats: { horizontal: { props: { x: { max: 1920 }, y: { max: 1080 }, width: { max: 1920 }, height: { max: 1080 } } } },
 });
 
 export interface AnnotationStyleProps {
