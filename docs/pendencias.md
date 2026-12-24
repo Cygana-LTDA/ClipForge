@@ -213,8 +213,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
     memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
 121. **Erro de compilação em C# só aparece depois da fila.** O `run_tests.py` compila dentro da vez. Compilar antes de pedir a vez.
-122. **`run_tests.py --alone` leva o arquivo compartilhado inteiro,** com os trechos de outro agente junto; falta aceitar só os
-    trechos de quem pede. E sem `docs/index.html` na lista ele acusa âncora inexistente: falta um aviso.
 123. **A segunda medição do teste lento engana no Node.** Ela roda o arquivo inteiro e não olha se o teste falhou: uma falha
     rápida sai como «dentro do limite» (`time_alone`). Quem mais precisa dela é o teste de retomada do render, com 14 s de 15 s.
 124. **Tempo e medição na fila.** O `whisper_lock.py` não declara quantos áudios vai ouvir, e um lote longo entra na fila como

@@ -14,6 +14,8 @@ usage (from anywhere; the standard library is enough, any Python can start it):
                                                        at the end: does it work without what is not committed?
   python scripts/run_tests.py --changed --alone PATH ... the same on a copy of HEAD plus only these paths: another
                                                        agent's unfinished file cannot fail it
+  ... --alone PATH --take docs/index.html REGEX        of a file others edit too, only your hunks: --take,
+                                                       --take-lines and --patch, as in commit_paths.py
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
@@ -92,7 +94,8 @@ for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
 
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
-import deliveries  # noqa: E402  (beside this file)
+import commit_paths  # noqa: E402  (beside this file)
+import deliveries  # noqa: E402
 import suite_parts  # noqa: E402
 import time_limit  # noqa: E402
 
@@ -2295,7 +2298,9 @@ def parser() -> argparse.ArgumentParser:
                          "--changed sem caminhos, vale o que o commit mudou")
     ap.add_argument("--alone", action="store_true",
                     help="com --changed e caminhos: testa numa cópia do último commit com só esses arquivos por cima, sem "
-                         "o que outros agentes têm pela metade")
+                         "o que outros agentes têm pela metade. De um arquivo que outros também mexem, --take, "
+                         "--take-lines e --patch levam só os seus trechos, como no commit_paths.py")
+    commit_paths.add_part_options(ap)
     ap.add_argument("--no-reuse", action="store_true",
                     help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
     ap.add_argument("--list", action="store_true", help="mostra as suítes e o que cada uma roda")
@@ -2315,26 +2320,37 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     import commit_checkout as cc
     if options.list or options.status:
         raise UsageError("--commit não vale com --list nem com --status")
-    if options.alone and (options.commit or options.base or not options.changed or not options.suites):
+    parts = bool(options.take or options.take_lines or options.patch)
+    if options.alone and (options.commit or options.base or not options.changed or not (options.suites or parts)):
         raise UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
     mine = named_files(options.suites) if options.alone else []
     python = find_python()
     main_root = main_checkout()
     started = time.monotonic()
     try:
+        chosen = commit_paths.asked_parts(mine, options, lambda name: commit_paths.relative(ROOT, str(ROOT / name)))
         with cc.kept_checkout(ROOT, options.commit or "HEAD", lock_dir() / "copias", jq._try_lock, jq._unlock,
                             [ROOT] + ([main_root] if main_root else [])) as (copy, commit, missing):
             if missing:
                 say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
             for name in mine:
                 cc.put(ROOT / name, copy / name)
+            if parts:
+                names, notes = cc.put_parts(ROOT, copy, commit, mine, *chosen)
+                mine = list(dict.fromkeys([*mine, *names]))
+                if not mine:
+                    raise UsageError("nada muda com esses trechos")
+                for note in notes:
+                    say(note)
+            if warning := cc.anchors_left_out(ROOT, copy, mine):
+                say(warning)
             about = copy.parent / "entrega.json"
             about.write_text(json.dumps({"commit": commit, "worktree": str(ROOT), "taken": time.time(),
                                          "files": {name: deliveries.sha(copy / name) for name in mine}}), encoding="utf-8")
             ask = mine or list(options.suites)
             if options.changed:
                 ask.insert(0, "--changed")
-                if options.base or not options.suites:
+                if options.base or not (options.suites or mine):
                     # read here: the copy has no branch besides main
                     base = options.base or f"{commit}~1"
                     ask += ["--base", cc.git(ROOT, "rev-parse", "--verify", f"{base}^{{commit}}")]
@@ -2361,7 +2377,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             say(f"cópia do commit {commit[:8]} pronta em {time.monotonic() - started:.0f} s: {copy}")
             return run_process([python, str(copy / "scripts" / "run_tests.py"), *ask, *(["--", *args] if args else [])],
                                copy, env, 0, Peaks())
-    except cc.CheckoutError as error:
+    except (cc.CheckoutError, commit_paths.Refused, re.error) as error:
         raise UsageError(str(error)) from error
 
 
@@ -2377,6 +2393,9 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
+    if (options.take or options.take_lines or options.patch) and not options.alone:
+        say("--take, --take-lines e --patch só valem com --changed --alone")
+        return 2
     if options.commit or options.alone:
         if hasattr(signal, "SIGBREAK"):
             signal.signal(signal.SIGBREAK, signal.default_int_handler)

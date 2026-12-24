@@ -101,7 +101,8 @@ Vale para qualquer agente, em qualquer Skill.
   que o padrão não cita: se ela for de outro agente, troque por `--take-lines`, que leva só as linhas
   que casam, ou por `--patch`. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
   commit funciona sozinho, sem o que ficou na worktree; antes do commit, `--changed --alone <caminhos
-  seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada.
+  seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada. De um arquivo
+  compartilhado, passe ao `--alone` os mesmos `--take`, `--take-lines` ou `--patch` do commit.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
   («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu. Uma conferência feita
   à mão também: quem confere um item de «A conferir» escreve a data e o resultado na linha dele, ou, se

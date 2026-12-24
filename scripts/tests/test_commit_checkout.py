@@ -1,4 +1,5 @@
 """scripts/commit_checkout.py and `run_tests.py --commit`: the tests of a commit, without what is only in the worktree."""
+import json
 import os
 import shutil
 import subprocess
@@ -10,6 +11,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import commit_checkout as cc  # noqa: E402
+import commit_paths  # noqa: E402
+import deliveries  # noqa: E402
 import run_tests  # noqa: E402
 
 jq = run_tests.jq
@@ -204,3 +207,97 @@ def test_the_request_goes_to_the_runner_of_the_commit(monkeypatch, tmp_path):
     # --changed without paths: what the commit itself changed
     assert run_tests.main(["--commit", "HEAD", "--changed"]) == 7
     assert ran[-1][0][2:] == ["--changed", "--base", git(run_tests.ROOT, "rev-parse", "HEAD~1")]
+
+# --- only my hunks of a file that others edit ----------------------------------------------------
+
+@pytest.fixture
+def shared(tmp_path, monkeypatch):
+    """A page two agents edit, and alone(*options) -> (exit code, what the copy got, its paths, what was announced)."""
+    repo = tmp_path / "repo"                    # few Git processes: they are most of the time of these tests
+    (repo / "docs").mkdir(parents=True)
+    git(repo, "init", "-b", "main")
+    with open(repo / ".git" / "config", "a", encoding="utf-8") as config:
+        config.write("[user]\nname = t\nemail = t@t\n")
+    (repo / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+    (repo / "a.py").write_text("a = 1\n", encoding="utf-8")
+    for name in ("docs/index.html", "b.py"):
+        (repo / name).write_text("".join(f"linha {n}\n" for n in range(1, 8)), encoding="utf-8", newline="\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "página")
+    for name in ("docs/index.html", "b.py"):
+        (repo / name).write_text('linha 1\nminha 2\nalheia 3\nlinha 4\nlinha 5\nlinha 6\n<h2 id="nova">alheia</h2>\nlinha 7\n',
+                                 encoding="utf-8", newline="\n")
+    (repo / "a.py").write_text("a = 2\n", encoding="utf-8")
+    seen = []
+
+    def child(cmd, cwd, *_):
+        paths = cmd[cmd.index("--changed") + 1:]
+        seen.append(({name: (cwd / name).read_bytes() for name in paths if (cwd / name).is_file()}, paths,
+                     json.loads((cwd.parent / "entrega.json").read_text(encoding="utf-8"))["files"]))
+        return 0
+
+    monkeypatch.setattr(run_tests, "ROOT", repo)
+    monkeypatch.setattr(run_tests.named_files, "__defaults__", (repo,))
+    monkeypatch.setattr(run_tests, "find_python", lambda: sys.executable)
+    monkeypatch.setattr(run_tests, "lock_dir", lambda: tmp_path / "home")
+    monkeypatch.setattr(run_tests, "run_process", child)
+    monkeypatch.setattr(run_tests, "main_checkout", lambda: None)
+    monkeypatch.chdir(repo)
+
+    def alone(*options: str):
+        code = run_tests.main(["--changed", "--alone", *options])
+        return (code, *(seen.pop() if seen else ({}, [], {})))
+    return repo, alone
+
+
+def test_the_copy_gets_what_the_commit_with_the_same_options_takes(shared, capfd):
+    repo, alone = shared
+    asked = ["a.py", "--take-lines", "docs/index.html", "minha"]
+    code, copied, paths, announced = alone(*asked)
+    assert code == 0 and paths == ["a.py", "docs/index.html"] == list(announced), capfd.readouterr()
+    assert b"minha 2" in copied["docs/index.html"] and b"alheia" not in copied["docs/index.html"]
+    assert commit_paths.main(["-m", "x", *asked]) == 0
+    tested = b"".join(copied[name] for name in paths).decode("utf-8").splitlines()
+    assert tested == git(repo, "show", *(f"HEAD:{name}" for name in paths)).splitlines()
+
+
+def test_a_patch_goes_over_the_whole_files_and_may_delete_one(shared, tmp_path):
+    _, alone = shared
+    patch = tmp_path / "meu.patch"
+    patch.write_bytes(b"--- a/a.py\n+++ b/a.py\n@@ -1 +1,2 @@\n a = 2\n+b = 3\n"
+                      b"--- a/.gitignore\n+++ /dev/null\n@@ -1 +0,0 @@\n-node_modules/\n")
+    code, copied, paths, announced = alone("a.py", "--patch", str(patch))
+    assert code == 0 and copied["a.py"].split() == b"a = 2 b = 3".split()
+    assert set(paths) == {"a.py", ".gitignore"} and announced[".gitignore"] is None
+
+
+def test_without_the_options_a_shared_file_goes_whole_and_what_matches_nothing_is_refused(shared, capfd):
+    repo, alone = shared
+    code, copied, paths, _ = alone("docs/index.html")
+    assert code == 0 and paths == ["docs/index.html"] and copied == {paths[0]: (repo / paths[0]).read_bytes()}
+    for options, message in ((("a.py", "--take", "docs/index.html", "não existe"), "nenhum trecho"),
+                             (("a.py", "--take", "a.py", "a"), "de dois jeitos"), ((), "--alone vale com")):
+        assert alone(*options) == (2, {}, [], {}) and message in capfd.readouterr().out
+    assert run_tests.main(["--changed", "--take", "docs/index.html", "minha"]) == 2
+    assert "só valem com" in capfd.readouterr().out
+
+
+def test_other_hunks_of_the_same_file_are_another_change(shared):
+    """The announced hash keeps two choices apart in deliveries.join; the bytes on disk do it for the reuse (tree_state)."""
+    _, alone = shared
+    mine, theirs = ({"commit": "c", "files": alone("--take-lines", "b.py", word)[3]} for word in ("minha", "alheia 3"))
+    assert mine["files"].keys() == theirs["files"].keys() == {"b.py"}
+    assert deliveries.join(mine, [theirs], lambda _: False, lambda *_: set()) == ([], "c")
+    assert deliveries.join(mine, [mine], lambda _: False, lambda *_: set())[0] == [mine]
+
+
+def test_an_anchor_that_stayed_in_the_worktree_is_named_with_the_way_to_take_it(shared, capfd):
+    repo, alone = shared
+    page = "docs/" + "index.html"               # apart, or check_skills.py reads these as citations of ours
+    (repo / "a.py").write_text(f"# {page}#nova e {page}#inventada\n", encoding="utf-8")
+    assert alone("a.py", "--take", "docs/index.html", "minha")[0] == 0
+    warned = [line for line in capfd.readouterr().out.splitlines() if "âncora" in line]
+    assert len(warned) == 1 and "#nova (em a.py)" in warned[0] and "inventada" not in warned[0]
+    assert warned[0].endswith('--take docs/index.html "id=.(nova)."')
+    assert alone("a.py", "--take", "docs/index.html", "id=.(nova).")[0] == 0        # what it tells to do
+    assert "âncora" not in capfd.readouterr().out

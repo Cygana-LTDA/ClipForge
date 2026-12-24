@@ -17,9 +17,14 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import commit_paths  # noqa: E402  (beside this file)
+from check_skills import INDEX_ANCHOR_RE, TEXT_SUFFIXES, html_ids  # noqa: E402
 
 NODE_FOLDERS = ("animation", "animation/render", "frontend", "verticalad/renderer")
 OWNER = "dono.lock"                 # held open while the copy is in use
@@ -159,11 +164,48 @@ def put(source: Path, target: Path) -> None:
     """Bring a file over a copy, with the date of now and only when the bytes differ; one that is gone is deleted.
     `copy2` brought the date of the edit: older than what the build had copied before (`PreserveNewest`), so .NET kept
     the old fixture and good tests failed (24/12/2026)."""
-    if not source.is_file():
+    put_bytes(source.read_bytes() if source.is_file() else None, target)
+
+
+def put_bytes(content: bytes | None, target: Path) -> None:
+    if content is None:
         target.unlink(missing_ok=True)
-    elif not target.is_file() or target.read_bytes() != source.read_bytes():
+    elif not target.is_file() or target.read_bytes() != content:
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        target.write_bytes(content)
+
+
+def put_parts(root: Path, copy: Path, commit: str, files: list[str], takes: list[list[str]], lines: list[list[str]],
+              patches: list[Path]) -> tuple[list[str], list[str]]:
+    """Over a copy of `commit`, what `commit_paths.py` with these options would commit: (the paths, what to say of them)."""
+    with tempfile.TemporaryDirectory(prefix="run-tests-trechos-") as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        # a patch goes over the whole files too; without one they are not read again
+        names, notes = commit_paths.fill_index(root, env, commit, files if patches else [], takes, lines, patches)
+        tree = commit_paths.text(root, "write-tree", env=env)
+        there = commit_paths.git(root, "ls-files", "-z", env=env).stdout.decode("utf-8", "replace").split("\0")
+    for name in names:
+        # the copy shares the objects; its own filters give the line endings that a checkout of the commit would have
+        put_bytes(commit_paths.git(copy, "cat-file", "--filters", f"{tree}:{name}").stdout if name in there else None,
+                  copy / name)
+    return names, notes
+
+
+def anchors_left_out(root: Path, copy: Path, names: list[str]) -> str | None:
+    """One line about the sections of docs/index.html that these files cite and only the worktree has: the check of the
+    citations fails in the copy, as it would in the commit, and its message does not say why."""
+    page = "docs/index.html"
+    if not ((root / page).is_file() and (copy / page).is_file()):
+        return None
+    only_there = html_ids(root / page) - html_ids(copy / page)
+    cited = {anchor: name for name in names if only_there and name.endswith(TEXT_SUFFIXES) and (copy / name).is_file()
+             for anchor in INDEX_ANCHOR_RE.findall((copy / name).read_text(encoding="utf-8", errors="replace"))
+             if anchor in only_there}
+    if not cited:
+        return None
+    where = ", ".join(f"#{anchor} (em {name})" for anchor, name in sorted(cited.items()))
+    return (f"ATENÇÃO: âncora de {page} que só existe na cópia de trabalho e não entrou aqui: {where}. Inclua o trecho dela: "
+            f"--take {page} \"id=.({'|'.join(sorted(cited))}).\"")
 
 
 def clean(copy: Path) -> None:
