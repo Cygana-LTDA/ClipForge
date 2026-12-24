@@ -19,6 +19,9 @@ import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor'
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
+import SequenceMusicEditor from './SequenceMusicEditor'
+import { musicNote } from './sequenceMusic'
+import type { MusicCapabilities } from './sequenceMusic'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import type { StageReframe } from './SequenceReframeReport'
@@ -35,6 +38,7 @@ const labels: Record<Operation['op'], string> = {
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
   'put-title': 'Inserir ou editar título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
+  'put-music': 'Pôr música sob a fala', 'delete-music': 'Tirar a música',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
   op !== 'put-title' && op !== 'delete-title'
@@ -96,7 +100,7 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'put-title': return readTitle(data)
     case 'delete-title': return { op, id: value(data, 'titleId') }
     case 'undo': return { op }
-    default: throw new Error('Use o painel de B-roll para esta operação.')
+    default: throw new Error('Use o painel próprio para esta operação.')
   }
 }
 
@@ -112,7 +116,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const [operationName, setOperationName] = useState(basis.revision.name)
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
-  const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities } | null>(null)
+  const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities; music?: MusicCapabilities } | null>(null)
   const [capabilitiesError, setCapabilitiesError] = useState('')
   const [previewFrames, setPreviewFrames] = useState(() => new Map<CaptionLayout, number>())
   const latest = useRef<{ content: string; requestId: string } | null>(null)
@@ -125,7 +129,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
 
   useEffect(() => {
     const controller = new AbortController()
-    void request<{ finishing: FinishCapabilities; zoom: ZoomCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
+    void request<{ finishing: FinishCapabilities; zoom: ZoomCapabilities; music?: MusicCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
       .then(result => setCapabilities(result))
       .catch((reason: Error) => { if (!controller.signal.aborted) setCapabilitiesError(reason.message) })
     return () => controller.abort()
@@ -200,6 +204,8 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
+      <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}
+        canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
@@ -208,6 +214,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
           {operations.map((operation, index) => <li key={index}>
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
             {voiceNote(operation)}
+            {musicNote(operation)}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
@@ -300,7 +307,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
         {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
-          type !== 'put-graphics' && type !== 'delete-graphics').map(type =>
+          type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music').map(type =>
           (type !== 'undo' || canUndo) && <option value={type} key={type}
             disabled={(withSegment(type) && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
             {labels[type]}</option>)}

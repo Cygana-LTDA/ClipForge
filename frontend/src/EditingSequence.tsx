@@ -13,7 +13,9 @@ import SequenceCutVersions from './SequenceCutVersions'
 import SequenceReview from './SequenceReview'
 import SequenceReviewContext from './SequenceReviewContext'
 import SourcePiecesPanel from './SourcePiecesPanel'
-import { BrollCredits } from './SequenceBrollEditor'
+import { AssetCredits } from './SequenceAssetImport'
+import { describeMusic, musicSeconds, musicTrackId, secondsOf } from './sequenceMusic'
+import type { MusicAsset } from './sequenceMusic'
 import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
@@ -166,7 +168,7 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
     <button type="button" className="secondary" onClick={() => void load()}>Recarregar versão</button></div>
   if (!data) return <p role="status">Carregando versão…</p>
   return <>
-    <SequenceTimeline document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
+    <SequenceTimeline path={path} document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
     <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
     {id !== current && <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />}
     {id === current ? <>
@@ -175,7 +177,7 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
         stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
-      }} renderPlan={document => <SequenceTimeline document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
+      }} renderPlan={document => <SequenceTimeline path={path} document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
       <details className="sequence-new">
         <summary>Montar nova versão a partir das fontes</summary>
         <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onActivity={onActivity} onSaved={onSaved} />
@@ -184,8 +186,8 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
   </>
 }
 
-function SequenceTimeline({ document, title, onInspectSource }: {
-  document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
+function SequenceTimeline({ path, document, title, onInspectSource }: {
+  path: string; document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
 }) {
   const titleId = useId()
   const [trackId, setTrackId] = useState(document.tracks[0].id)
@@ -204,7 +206,10 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
   const brollLabels = new Map(document.broll?.items.map(item => [item.id, item.asset.credit.title]))
   const graphicsLabels = new Map(document.graphics?.items.map(item => [item.id, `Animação ${item.fromFrame}–${item.toFrame}`]))
-  const label = (item: TrackItem) => item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
+  const music = document.assembly?.music
+  const musicAsset = useMusicAsset(path, music?.assetId)
+  const label = (item: TrackItem) => music && item.id === musicTrackId
+    ? `${musicAsset?.credit.title ?? 'Música'} · ${describeMusic(music)}` : item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
     graphicsLabels.get(item.segmentId) ?? ''
 
   return <section className="sequence-timeline" aria-labelledby={titleId}>
@@ -248,8 +253,14 @@ function SequenceTimeline({ document, title, onInspectSource }: {
         {selectedItem.text && <div><dt>{selectedTrack.kind === 'titles' ? 'Título' : 'Legenda'}</dt><dd>{selectedItem.text}</dd></div>}
         {selectedTrack.kind === 'video' && transition && <div><dt>Transição de entrada</dt><dd>{transition.frames} quadros · {transition.kind}</dd></div>}
         {mix && <div><dt>Mixagem da faixa</dt><dd>{mix.muted ? 'Silenciada' : `${mix.gain} dB · balanço ${mix.pan}`}</dd></div>}
+        {music && selectedTrack.id === musicTrackId && <>
+          <div><dt>Música</dt><dd>{describeMusic(music)}</dd></div>
+          <div><dt>Ponto de entrada na música</dt><dd>{musicSeconds(music.fromSeconds)}</dd></div>
+          <div><dt>Entrada e saída suaves</dt><dd>{musicSeconds(secondsOf(music.fadeInFrames))} e {musicSeconds(secondsOf(music.fadeOutFrames))}</dd></div>
+        </>}
       </dl>}
-      {selectedBroll && <BrollCredits asset={selectedBroll.asset} />}
+      {musicAsset && selectedTrack.id === musicTrackId && <AssetCredits credit={musicAsset.credit} />}
+      {selectedBroll && <AssetCredits credit={selectedBroll.asset.credit} />}
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
         onClick={() => onInspectSource(relatedSegment.sourceStartSeconds, relatedSegment.sourceEndSeconds)}>Ver trecho no original</button>}
     </div>
@@ -258,6 +269,20 @@ function SequenceTimeline({ document, title, onInspectSource }: {
       <p>{document.source.fileName}</p><code>{document.source.sha256}</code>
     </details>
   </section>
+}
+
+/** The document keeps only the ID of the music; its name and credit come from the catalog of the project. */
+function useMusicAsset(path: string, id?: string) {
+  const [asset, setAsset] = useState<MusicAsset | null>(null)
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    void request<MusicAsset[]>(`${path}/music-assets`, { signal: controller.signal })
+      .then(assets => setAsset(assets.find(candidate => candidate.id === id) ?? null))
+      .catch(() => { /* The timeline still shows the volume, and the listening says what is wrong with the file. */ })
+    return () => controller.abort()
+  }, [path, id])
+  return asset?.id === id ? asset : null
 }
 
 function VersionForm({ path, projectId, current, clips, document, onActivity, onSaved }: {

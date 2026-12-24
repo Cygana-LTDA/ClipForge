@@ -666,6 +666,8 @@
         <li><strong>Onde ela não toca.</strong> A percepção, a redução de ruído e a comparação da voz procuram silêncio e ruído, que a música esconderia.</li>
         <li><strong>Volume final.</strong> A música não muda o volume final sozinha. Quem leva o vídeo ao alvo é a <a href="#api-nivel-audio-sequencia">revisão de nível</a>, como nos vídeos sem música. O MP4 com música sai sem a substituição de ruído do AAC (<code>-aac_pns 0</code>): ela pode criar um estalo de 1 ms acima do teto de pico.</li>
       </ul>
+      <p>Sem música, o campo não é gravado e o documento é o mesmo de antes.</p>
+      <p>Na tela, o painel <strong>Música sob a fala</strong> fica na montagem. Ele importa o arquivo com licença e autorização, toca a música e mostra tempos em segundos. O que não cabe aparece antes de entrar no lote: música curta, saída maior que o trecho, trecho sem transcrição. A redução vem desligada. Ao ligar, a tela oferece os 12 dB da prova que o usuário ouviu, com a música em −6 dB. Pergunta: «A música abaixando sob a fala está aprovada?». Resposta, em 24/12/2026: «Aprovada». A pessoa muda os dois números como quiser.</p>
       <h4 id="titulo-tempo-proprio">Título com tempo próprio</h4>
       <p><code>assembly.titles</code> guarda até 20 títulos presos a quadros da sequência, na faixa <code>titles:timed</code>, em vez de presos a um trecho. Cada um ocupa <code>[startFrame, endFrame)</code> e atravessa os cortes sem dividir o vídeo nem repetir o texto. Texto, faixa de quadros e estilo são obrigatórios: nenhum título ganha duração ou visual que ninguém escolheu.</p>
       <ul>

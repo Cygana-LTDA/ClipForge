@@ -1,22 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request, requestResponse } from './projectMedia'
+import SequenceAssetImport, { AssetCredits } from './SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from './sequenceAssembly'
-
-export function BrollCredits({ asset }: { asset: BrollAsset }) {
-  const { credit } = asset
-  return <dl className="sequence-times">
-    <div><dt>Autoria</dt><dd>{credit.creator}</dd></div>
-    <div><dt>Licença</dt><dd>{credit.license}</dd></div>
-    <div><dt>Autorização</dt><dd>{credit.authorization}</dd></div>
-    <div><dt>Data da consulta</dt><dd>{credit.accessedAt}</dd></div>
-    {credit.sourceUrl && <div><dt>Origem</dt><dd><a href={credit.sourceUrl} target="_blank" rel="noreferrer">Consultar origem</a></dd></div>}
-    {credit.licenseUrl && <div><dt>Licença na origem</dt><dd><a href={credit.licenseUrl} target="_blank" rel="noreferrer">Consultar licença</a></dd></div>}
-    {credit.restrictions && <div><dt>Restrições</dt><dd>{credit.restrictions}</dd></div>}
-    {credit.reviewFlags.length > 0 && <div><dt>Alertas de uso</dt><dd>{credit.reviewFlags.map(flag =>
-      ({ brand: 'Marca', identifiable_person: 'Pessoa identificável', sensitive: 'Conteúdo sensível' })[flag] ?? flag).join(', ')}</dd></div>}
-  </dl>
-}
 
 export default function SequenceBrollEditor({ path, items, duration, canStage, onStage }: {
   path: string; items: BrollPlacement[]; duration: number; canStage: boolean; onStage: (operation: BrollOperation) => void
@@ -28,10 +14,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
   const [assetId, setAssetId] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState('')
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
-  const pending = useRef<AbortController | null>(null)
   const placement = items.find(item => item.id === id)
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
@@ -53,45 +36,6 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     }, 0)
     return () => { window.clearTimeout(timer); controller.abort() }
   }, [catalog, open])
-  useEffect(() => () => pending.current?.abort(), [])
-
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (uploading) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const body = new FormData()
-    const file = fields.get('file')
-    if (!(file instanceof File) || file.size === 0) return
-    const optional = (name: string) => String(fields.get(name) ?? '').trim() || undefined
-    body.set('file', file)
-    body.set('metadata', JSON.stringify({
-      title: fields.get('title'), creator: fields.get('creator'), license: fields.get('license'),
-      authorization: fields.get('authorization'), accessedAt: fields.get('accessedAt'),
-      authorized: fields.has('authorized'), sourceUrl: optional('sourceUrl'), licenseUrl: optional('licenseUrl'),
-      restrictions: optional('restrictions'),
-    }))
-    const controller = new AbortController()
-    pending.current = controller
-    setUploading(true)
-    setError('')
-    setNotice('')
-    try {
-      const result = await request<BrollAsset>(catalog, { method: 'POST', body, signal: controller.signal })
-      if (controller.signal.aborted) return
-      setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result])
-      setAssetId(result.id)
-      setNotice(`${result.credit.title} adicionado ao catálogo.`)
-      form.reset()
-    } catch (reason) {
-      if (!controller.signal.aborted) setError((reason as Error).message)
-    } finally {
-      if (pending.current === controller) {
-        pending.current = null
-        if (!controller.signal.aborted) setUploading(false)
-      }
-    }
-  }
 
   function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -146,7 +90,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
           {asset.media.extension === 'mp4' ?
             <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata" /> :
             <img className="sequence-broll-media" src={source} alt={asset.credit.title} loading="lazy" />}
-          <BrollCredits asset={asset} />
+          <AssetCredits credit={asset.credit} />
           {asset.media.extension === 'mp4' && <p>Até {maxDuration} quadros na sequência. O áudio do asset fica fora da mixagem.</p>}
           <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
             Confirmei a autorização e os créditos desta inserção
@@ -161,34 +105,8 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
         </div>
       </fieldset>
     </form>
-    <details className="finish-details">
-      <summary>Importar arquivo autorizado</summary>
-      <form className="sequence-form" onSubmit={upload}>
-        <fieldset disabled={uploading}>
-          <label>Arquivo visual<input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4" required /></label>
-          <div className="assembly-pair">
-            <label>Título do asset<input name="title" maxLength={200} required /></label>
-            <label>Autor ou responsável<input name="creator" maxLength={200} required /></label>
-            <label>Licença ou permissão<input name="license" maxLength={300} required /></label>
-            <label>Data da consulta<input name="accessedAt" type="date" defaultValue={today} required /></label>
-          </div>
-          <label>Registro da autorização<textarea name="authorization" maxLength={1000} rows={2} required /></label>
-          <label>Restrições de uso<textarea name="restrictions" maxLength={1000} rows={2} /></label>
-          <div className="assembly-pair">
-            <label>URL da origem<input name="sourceUrl" type="url" maxLength={2048} /></label>
-            <label>URL da licença<input name="licenseUrl" type="url" maxLength={2048} /></label>
-          </div>
-          <label className="assembly-check"><input name="authorized" type="checkbox" required />Confirmo a autorização para usar este arquivo</label>
-          <button type="submit" className="secondary">Importar para o catálogo local</button>
-        </fieldset>
-      </form>
-      {uploading && <button type="button" className="secondary" onClick={() => {
-        pending.current?.abort()
-        setUploading(false)
-        setNotice('Importação cancelada.')
-      }}>Cancelar importação</button>}
-    </details>
-    {uploading && <p role="status">Importando e conferindo o arquivo…</p>}
+    <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Arquivo visual" titleLabel="Título do asset" accept=".jpg,.jpeg,.png,.webp,.mp4"
+      onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); setAssetId(result.id) }} />
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </details>

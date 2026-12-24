@@ -1,6 +1,7 @@
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { SourceFraming } from './sequenceFraming'
+import type { MusicBed, MusicOperation } from './sequenceMusic'
 import type { AudioFinish, VoiceCapabilities, VoiceFinish } from './sequenceVoice'
 
 export type TranscriptPin = { revisionId: string; contentHash: string }
@@ -17,7 +18,7 @@ type TimeBase = { numerator: number; denominator: number }
 type SourceStream = { index: number; kind: AvKind; timeBase: TimeBase; sampleRate: number | null }
 type SourceRange = { streamIndex: number; startPts: number; endPts: number }
 export type AvKind = 'video' | 'audio'
-export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics'
+export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics' | 'music'
 export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null; assetId?: string }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
@@ -93,7 +94,7 @@ export type GraphicsOperation = {
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[] }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
@@ -140,6 +141,7 @@ export type Operation =
   | GraphicsOperation
   | ({ op: 'put-title' } & TimedTitle)
   | { op: 'delete-title'; id: string }
+  | MusicOperation
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
@@ -153,7 +155,7 @@ export type AssemblyResult = {
 }
 
 export const trackLabels: Record<TrackKind, string> = {
-  video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos', graphics: 'Gráficos',
+  video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos', graphics: 'Gráficos', music: 'Música',
 }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
   id === brollTrackId ? 'B-roll' : id === graphicsTrackId ? 'Gráficos' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]

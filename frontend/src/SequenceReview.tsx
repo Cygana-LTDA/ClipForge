@@ -55,7 +55,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview && !audioLevelReview
   const audioOnly = mode === 'audio' || mode === 'audio-recovery' || mode === 'voice-comparison'
   const tracks = audioOnly || reframing ? document.tracks.filter(lane =>
-    reframing ? lane.kind === 'video' && lane.id !== brollTrackId : lane.kind === 'audio') : document.tracks
+    reframing ? lane.kind === 'video' && lane.id !== brollTrackId : lane.kind === 'audio' || (mode === 'audio' && lane.kind === 'music')) : document.tracks
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
   const useWindow = mode !== 'export' && (!audioLevelReview || adjustment !== 'measure')
   const interval = useWindow && mode !== 'frame' && mode !== 'comparison'
