@@ -68,11 +68,13 @@ export function readTitle(data: FormData): { op: 'put-title' } & TimedTitle {
   const text = titleLines(string(data, 'titleText').trim()).join('\n')
   const fadeInFrames = number(data, 'titleFadeIn')
   const fadeOutFrames = number(data, 'titleFadeOut')
+  const keys = JSON.parse(string(data, 'finishKeys') || '{}') as FinishKeys
   return {
     op: 'put-title', id: string(data, 'titleId') || crypto.randomUUID(), text,
     startFrame: number(data, 'titleStart'), endFrame: number(data, 'titleEnd'), style: readType(data, 'title'),
     ...(checked(data, 'titleLineColors') && { lineColors: data.getAll('titleLineColor').map(String) }),
     ...(fadeInFrames > 0 && { fadeInFrames }), ...(fadeOutFrames > 0 && { fadeOutFrames }),
+    ...(Object.keys(keys).length > 0 && { keys }),
   }
 }
 

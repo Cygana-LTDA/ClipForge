@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
+import SequenceCurveField from './SequenceCurveField'
+import { curveNames } from './sequenceCurves'
 import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
 import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
@@ -11,8 +13,7 @@ import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, Fi
 const names: Record<string, string> = {
   x: 'Posição X', y: 'Posição Y', scaleX: 'Escala X', scaleY: 'Escala Y', anchorX: 'Âncora X', anchorY: 'Âncora Y',
   rotation: 'Rotação', opacity: 'Opacidade', brightness: 'Brilho', contrast: 'Contraste', saturation: 'Saturação',
-  gain: 'Ganho', pan: 'Balanço', hold: 'Manter valor', linear: 'Linear', 'ease-in': 'Acelerar',
-  'ease-out': 'Desacelerar', 'ease-in-out': 'Acelerar e desacelerar',
+  gain: 'Ganho', pan: 'Balanço', ...curveNames,
   dissolve: 'Dissolução', 'slide-left': 'Deslizar à esquerda', 'slide-right': 'Deslizar à direita',
   'dip-black': 'Passar pelo preto', 'dip-white': 'Passar pelo branco',
   sans: 'Sem serifa', serif: 'Serifada', mono: 'Monoespaçada', 'blurred-fit': 'Encaixar com fundo desfocado',
@@ -104,7 +105,7 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
         <option value="edges">Fixo, por bordas</option><option value="framing">Enquadramento que se move na fonte</option>
       </select></label>
       {moving ? <SequenceFramingFields initial={settings?.framing} capabilities={capabilities.framing} segment={segment} projectId={projectId}
-        offset={offset} length={length} extent={keyExtent} curves={options(capabilities.curves)} />
+        offset={offset} length={length} extent={keyExtent} curves={capabilities.curves} shapes={capabilities.motion.curves} />
         : <div className="assembly-pair">{([['left', 'Esquerda'], ['top', 'Topo'], ['right', 'Direita'], ['bottom', 'Base']] as const)
         .map(([name, label]) => <NumberField key={name} label={`${label} (fração)`} name={name}
           initial={settings?.crop?.[name] ?? 0} min={0} max={.9} />)}</div>}
@@ -120,7 +121,7 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
         {options(capabilities.curves)}
       </select></label>
     </div>}
-    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent}
+    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent} shapes={capabilities.motion.curves}
       frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
   </>
 }
@@ -182,7 +183,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
     {title.trim() && <>
       <Typography prefix="title" label="Tipografia do título" capabilities={capabilities}
         initial={text?.titleStyle ?? capabilities.textPresets['safe-title']} />
-      <Keyframes parameters={capabilities.title} initial={initialKeys} capabilities={capabilities} length={length}
+      <Keyframes parameters={capabilities.title} initial={initialKeys} capabilities={capabilities} length={length} shapes={capabilities.motion.curves}
         single={length > capabilities.maxAnimatedTitle} />
     </>}
     <label className="assembly-check"><input type="checkbox" name="customCaptions" checked={captions}
@@ -226,9 +227,10 @@ export function Typography({ prefix, label, capabilities, initial }: { prefix: s
   </details>
 }
 
-function Keyframes({ parameters, initial, capabilities, length, single = false, frameLabel = 'Quadro no trecho' }: {
+export function Keyframes({ parameters, initial, capabilities, length, shapes, single = false, frameLabel = 'Quadro no trecho' }: {
   parameters: Record<string, FinishParameter>; initial: FinishKeys; capabilities: FinishCapabilities; length: number; single?: boolean
-  frameLabel?: string
+  /** Curves with numbers, where the parameters take them. */
+  shapes?: string[]; frameLabel?: string
 }) {
   const [keys, setKeys] = useState<FinishKeys>(initial)
   const [parameter, setParameter] = useState(Object.keys(parameters)[0])
@@ -268,8 +270,8 @@ function Keyframes({ parameters, initial, capabilities, length, single = false, 
         <label>Valor ({unitNames[parameters[name].unit] ?? parameters[name].unit})<input type="number" step="any" required
           min={parameters[name].min} max={parameters[name].max} value={point.value}
           onChange={event => edit(name, index, 'value', Number(event.target.value))} /></label>
-        <label>Curva até a próxima chave<select value={point.curve}
-          onChange={event => edit(name, index, 'curve', event.target.value)}>{options(capabilities.curves)}</select></label>
+        <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={shapes}
+          onChange={curve => edit(name, index, 'curve', curve)} />
         <button type="button" className="mini-button" aria-label={`Remover quadro-chave ${index + 1} de ${names[name]}`}
           onClick={() => remove(name, index)}>Remover</button>
       </div>)}

@@ -48,10 +48,13 @@ export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle
 export type TimedTitle = {
   id: string; text: string; startFrame: number; endFrame: number; style: FinishType
   lineColors?: string[]; fadeInFrames?: number; fadeOutFrames?: number
+  /** Movement of x, y and opacity, in frames from the start of the title. */
+  keys?: FinishKeys
 }
 export type FinishParameter = { default: number; min: number; max: number; unit: string }
 export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
+  timedTitle: Record<string, FinishParameter>; motion: { curves: string[]; maxFrames: number }
   curves: string[]; transitions: string[]; fonts: string[]; heavyFonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
   maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number
     box: { maxRadius: number; maxPadding: number; maxBorder: number; maxMoveFrames: number; maxOvershoot: number; minEnterScale: number } }
@@ -103,7 +106,7 @@ export type ZoomCapabilities = { presets: Record<ZoomPreset, { factor: number; r
 type ZoomWord = { transcriptRevisionId: string; contentHash: string; index: number }
 export type ZoomOperation = {
   op: 'zoom'; segmentId: string; preset: ZoomPreset; region: { x: number; y: number; width: number; height: number }
-  factor: number; rampFrames: number; returnFrame?: number
+  factor: number; rampFrames: number; returnFrame?: number; curve?: string
 } & ({ atFrame: number } | { word: ZoomWord })
 export type ZoomPreview = { operationIndex: number; frames: { before: number | null; during: number; after: number | null } }
 

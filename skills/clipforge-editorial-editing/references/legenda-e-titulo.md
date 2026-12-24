@@ -39,7 +39,17 @@ Use `put-caption` só com `segmentId`, `cueId` e `text`. O texto novo se encaixa
 | `finish-text` com `title` | O título pertence a um trecho: começa, termina, move e apaga junto com ele. |
 | `put-title` | O título tem tempo próprio, em quadros da sequência, e atravessa os cortes. |
 
-`put-title` pede `id`, `text`, `startFrame`, `endFrame` e `style`; `lineColors`, `fadeInFrames` e `fadeOutFrames` são opcionais. `delete-title` remove. Encurtar a sequência para antes do fim de um título é recusado: ajuste o título no mesmo lote. [Regras](../../../docs/index.html#titulo-tempo-proprio)
+`put-title` pede `id`, `text`, `startFrame`, `endFrame` e `style`; `lineColors`, `fadeInFrames`, `fadeOutFrames` e `keys` são opcionais. `delete-title` remove. Encurtar a sequência para antes do fim de um título é recusado: ajuste o título no mesmo lote. [Regras](../../../docs/index.html#titulo-tempo-proprio)
+
+### Título que se move
+
+`keys` leva `x`, `y` e `opacity`, com quadros contados do início do título. Sem pedido, o título fica parado. Para entrar de fora da tela, comece com o texto todo fora e termine dentro da área segura:
+
+```json
+"keys": { "x": [ { "frame": 0, "value": -500, "curve": "speed(0.1,0.35)" }, { "frame": 18, "value": 482 } ] }
+```
+
+O texto cruza a margem em até 24 quadros e para lá dentro por pelo menos 9. A recusa diz o quadro e os pixels: ajuste o ponto de parada ou encurte a passagem. [Regra](../../../docs/index.html#titulo-movimento)
 
 ## Avisos
 

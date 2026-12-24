@@ -240,6 +240,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 ### Fila e testes
 
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
+115. A estimativa de `sequence_review` na fila engana. A API não declara a duração e usa a mediana das últimas 20 execuções do
+    tipo: depois de várias prévias de um quadro (1 s), uma exportação de 2 minutos entra na fila como se durasse 1 s. O
+    conserto é estimar pela duração pedida, em quem cria o trabalho (`MachineScheduler.HistoryEstimate` é a regra de hoje).
 
 ### Estúdio em pixel art
 
@@ -278,6 +281,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
+116. A transparência com curva simples deixa a exportação da Edição lenta: 109 s para 10 s de vídeo, contra 22 s da máscara
+    usada nas curvas de ritmo. Trocar muda o texto de filtro registrado e, em alguns quadros, um nível de cor: decidir antes.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

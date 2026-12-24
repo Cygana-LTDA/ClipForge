@@ -78,6 +78,8 @@
 .voice-strength output { text-align: end; font-variant-numeric: tabular-nums; }
 .finish-key { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: end; gap: 8px; }
 .finish-key + .finish-key { margin-block-start: 8px; }
+/* The numbers of a curve take a row of their own, below the button of the key. */
+.curve-numbers { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: end; gap: 8px; }
 .framing-fields { display: grid; min-width: 0; gap: 10px; margin-block-start: 8px; }
 .framing-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 18%); align-items: center; gap: 8px; }
 /* The padding of the text fields left a one-pixel line where the chosen colour should be. */
@@ -101,7 +103,8 @@
 .sequence-reframe-pick .sequence-reframe-outline { pointer-events: none; }
 .framing-window { position: absolute; border: 2px solid #ffe800; box-shadow: 0 0 0 999px #000a; pointer-events: none; }
 .framing-result { width: 100%; height: auto; border: 1px solid var(--line); background: #000; }
-.finish-key.framing-point { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) auto auto; }
+.finish-key.framing-point { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(190px, 1.4fr) auto auto; }
+.finish-key.zoom-ramp { grid-template-columns: minmax(0, 1fr); }
 .finish-details .finish-keys { margin-block-start: 8px; border: 1px solid var(--line); padding: 8px; }
 .sequence-lane[data-kind="titles"] .sequence-bar { background: #664466; }
 .sequence-zoom-preview figure { width: 100%; margin: 0; }

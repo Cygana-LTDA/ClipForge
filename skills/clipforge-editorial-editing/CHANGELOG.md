@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Ritmo do movimento (2026-12-24).** As curvas `speed` e `bezier` na imagem, no zoom, no enquadramento e nos títulos; título que entra de fora da tela e para dentro da área segura. Opção, nunca padrão.
 - **Limpador de voz (2026-12-24).** Segundo jeito de baixar o barulho de fundo: quando usar, força, risco de comer palavras e o que fazer sem o programa na máquina.
 - **Tratamento de voz (2026-12-24).** Nova reference: onde fica, as seis partes, trecho vence faixa, desligar num trecho, escuta A/B e o clipe num pedido só. Nomes atuais das operações de som.
 

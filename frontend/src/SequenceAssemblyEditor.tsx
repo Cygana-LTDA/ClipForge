@@ -58,6 +58,7 @@ function readZoom(segmentId: string, data: FormData, usesWords: boolean): ZoomOp
     factor: number(data, 'zoomFactor'), rampFrames: number(data, 'rampFrames'),
     region: { x: number(data, 'zoomX'), y: number(data, 'zoomY'), width: number(data, 'zoomWidth'), height: number(data, 'zoomHeight') },
     ...(value(data, 'returnFrame') && { returnFrame: number(data, 'returnFrame') }),
+    ...(value(data, 'zoomCurve') && { curve: value(data, 'zoomCurve') }),
   }
   if (!usesWords) return { ...command, atFrame: number(data, 'atFrame') }
   const { transcriptRevisionId, contentHash, startWordIndex } = readWords(data)
@@ -361,7 +362,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}
         </select></label>}
         {op === 'zoom' && selected && zoom && (entry && !entry.video ? <p>Associe o trecho a uma faixa de vídeo para aplicar o zoom.</p> :
-          <SequenceZoomFields segment={selected} capabilities={zoom} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
+          <SequenceZoomFields segment={selected} capabilities={zoom} curves={finishing?.curves ?? []} shapes={finishing?.motion.curves ?? []} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
       </div>
       <button type="submit" className="secondary" disabled={!canQueue}>Adicionar ao lote</button>
     </fieldset>

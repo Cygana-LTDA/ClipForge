@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import SequenceCurveField from './SequenceCurveField'
 import SourceStage from './SourceStage'
 import type { Picture, StageMedia } from './SourceStage'
 import type { Segment } from './sequenceAssembly'
@@ -12,10 +12,10 @@ const aspectValues: Record<string, number> = { full: 9 / 16, half: 9 / 8, wide: 
 const round = (value: number) => Math.round(value * 10_000) / 10_000
 
 /** Framing on the source: the window is drawn over the original and, beside it, what the render cuts out at that frame. */
-export default function SequenceFramingFields({ initial, capabilities, segment, projectId, offset, length, extent, curves }: {
+export default function SequenceFramingFields({ initial, capabilities, segment, projectId, offset, length, extent, curves, shapes }: {
   initial?: SourceFraming; capabilities: FramingCapabilities; segment: Segment; projectId: string
   /** Frame of the animation clock on which the segment starts, its length and the last editable frame + 1. */
-  offset: number; length: number; extent: number; curves: ReactNode
+  offset: number; length: number; extent: number; curves: string[]; shapes: string[]
 }) {
   const [points, setPoints] = useState<FramingPoint[]>(initial?.points ?? [{ frame: 0, x: .5, y: .5, curve: 'linear' }])
   const [size, setSize] = useState(initial?.size ?? 1)
@@ -143,7 +143,7 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
           onChange={event => edit(index, { x: Number(event.target.value) })} /></label>
         <label>Centro vertical (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.y}
           onChange={event => edit(index, { y: Number(event.target.value) })} /></label>
-        <label>Curva até o próximo ponto<select value={point.curve} onChange={event => edit(index, { curve: event.target.value })}>{curves}</select></label>
+        <SequenceCurveField label="Curva até o próximo ponto" value={point.curve} simple={curves} shapes={shapes} onChange={curve => edit(index, { curve })} />
         <button type="button" className="mini-button" disabled={point.frame < offset || point.frame >= offset + length}
           aria-label={`Ir ao ponto ${index + 1}`} onClick={() => seek(point.frame - offset)}>Ir</button>
         <button type="button" className="mini-button" disabled={points.length === 1} aria-label={`Remover ponto ${index + 1}`}

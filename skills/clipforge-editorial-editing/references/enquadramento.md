@@ -43,6 +43,15 @@ Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.fr
 3. Adicione ao lote, simule e use **Gerar quadros do zoom**. Compare os números de quadros e avalie a região de interesse antes, durante e depois. Quando já existir animação de posição ou escala na janela, revise as chaves diretamente em **Compor e tratar imagem** ou escolha uma janela estável. Após aplicar, use o mesmo editor para ajustar as chaves geradas. Valide no MP4 o movimento contínuo, as emendas e a coincidência com fala e legendas.
 4. Pela API, consulte `capabilities.zoom`. Envie a operação `zoom` no mesmo envelope a `/operations/preview`, confira `zoomPreviews` e peça o PNG em `/operations/preview/zoom/{operationIndex}`. Aplique o envelope revisado em `/operations/apply`. Registre a revisão, o índice da palavra ou o quadro, a região de interesse e os quadros conferidos. [Formato da operação e da prévia](../../../docs/index.html#api-zoom-sequencia)
 
+## Dê ritmo a um movimento
+
+Sem pedido, o movimento usa as curvas simples. Quando a pessoa quiser escolher como ele acelera e freia, mostre um trecho curto com duas opções e deixe que ela decida: ritmo não é padrão nem regra de estilo.
+
+- **Acelerar, seguir e frear**, `speed(a,b)`: `a` é até quando acelera e `b`, a partir de quando freia, em frações do tempo do movimento. `speed(0.2,0.6)` freia devagar; `speed(0.5,1)` sai acelerando e não freia.
+- **Curva livre**, `bezier(x1,y1,x2,y2)`: os quatro números das curvas do navegador.
+
+Escreva a curva no campo `curve` da chave de **onde o movimento parte**. Vale na imagem, no enquadramento, na rampa do zoom e nos títulos; no som e na transição, só as simples. Um trecho aceita até 2 minutos de movimento com ritmo. [Regras e limites](../../../docs/index.html#ritmo-edicao)
+
 ## Insira B-roll com fala contínua
 
 1. Em **Montagem → B-roll com fala contínua**, selecione um asset local autorizado ou abra **Importar arquivo autorizado**. Registre título, autoria, licença ou permissão, data e autorização. Confira as restrições antes de confirmar os créditos da inserção.
