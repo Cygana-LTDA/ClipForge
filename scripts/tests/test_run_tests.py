@@ -904,6 +904,14 @@ def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(mon
     parts, why = fit(ramUsedMiB=10500)
     assert parts == 2 and "RAM" in why[0]
     assert fit(ramUsedMiB=15000)[0] == 1                    # never none: one at a time
+    # declared for one part while the machine was full; it starts with room for all, and the others get to know
+    machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+    with run_tests.machine_place("minha", need=run_tests.at_once_need("scripts", 1, run_tests.scheduler.load_profile())) as ticket:
+        declared = lambda: [job.info["need"]["ramMiB"] for job in run_tests.scheduler.live_jobs(run_tests.scheduler.scheduler_dir() / "queue")]
+        machine(monkeypatch, tmp_path, ramUsedMiB=15000)
+        assert run_tests.parts_to_open("scripts", ticket)[0] == 1 and declared() == [1000]
+        machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+        assert run_tests.parts_to_open("scripts", ticket)[0] == 4 and declared() == [4000]
     assert fit(ramUsedMiB=5000, cpuPercent=60)[0] == 2
     # what a run of the scheduler declared counts too, and not this run's own ticket
     machine(monkeypatch, tmp_path, ramUsedMiB=5000)

@@ -595,6 +595,18 @@ def read_info(queue: Path, name: str) -> dict | None:
         return None
 
 
+def redeclare(ticket: str, need: Need, directory: Path | None = None) -> None:
+    """A running job, seeing that more fits now than when it entered the queue, says so before it takes it: from here
+    on the others count the larger of the two in each resource. Only for the job's own ticket."""
+    queue = scheduler_dir(directory) / "queue"
+    info = read_info(queue, ticket) if ticket else None
+    if info is None or info.get("state") != "running":
+        return
+    declared = {**info["need"], **{key: max(info["need"].get(key) or 0, value) for key, value in need.to_json().items()
+                                   if key in ("ramMiB", "vramMiB", "cpuPercent")}}
+    _write_json_atomic(_sidecar(queue, ticket), {**info, "need": declared, "updatedNs": time.time_ns()})
+
+
 def _write_json_atomic(path: Path, data: dict) -> None:
     """Atomic replace; Windows refuses to replace a file a reader holds open for a moment."""
     tmp = None

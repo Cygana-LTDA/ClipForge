@@ -519,6 +519,14 @@ def parts_that_fit(suite: str, mine: str = "") -> tuple[int, list[str]]:
     return 1, reasons
 
 
+def parts_to_open(suite: str, ticket: str) -> tuple[int, list[str]]:
+    """parts_that_fit, looked at again when the suite starts: the run may have waited since it declared, and in --full
+    the suite may be the tenth. The machine hears of the parts that fit now before they open."""
+    now, why = parts_that_fit(suite, ticket)
+    scheduler.redeclare(ticket, at_once_need(suite, now, scheduler.load_profile()))
+    return now, why
+
+
 # --------------------------------------------------------------------------- commands
 
 # Options whose value is the next argument: that value is never read as the focused test path.
@@ -2150,9 +2158,7 @@ def main(argv: list[str] | None = None) -> int:
                             peaks = Peaks()
                             at_once = 1
                             if name in parts:
-                                # looked at again: the run may have waited, and in --full the suite may be the tenth
-                                now, why = parts_that_fit(name, ticket_env[scheduler.HELD_ENV])
-                                at_once = min(parts[name], now)
+                                at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV])
                                 say(f"{name}: {at_once} de {SPLITS[name].parts} partes por vez"
                                     + (f" ({'; '.join(why)})" if why else ""))
                             with output_folder(name, lane) as folder:
