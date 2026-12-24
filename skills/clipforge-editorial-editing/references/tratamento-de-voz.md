@@ -18,13 +18,24 @@ Cada uma tem força inteira de 1 a 100. Parte ausente fica desligada. Fora do li
 | Parte na tela | Campo | O que faz | Forte demais |
 |---|---|---|---|
 | Tirar ronco e batida do vento | `lowCut` | corta o grave abaixo da voz: vento, motor, mão no celular | voz fina |
-| Baixar o barulho de fundo | `noise` | reduz o ruído contínuo, medido na própria gravação | voz metálica |
+| Baixar o barulho de fundo | `noise` ou `clean` | dois jeitos, abaixo | voz metálica, ou fim de palavra que some |
 | Encorpar a voz | `body` | devolve calor a uma voz fina ou distante | voz abafada |
 | Deixar as palavras mais claras | `clarity` | menos som de caixa, mais presença | voz áspera |
 | Suavizar o «s» | `deEss` | segura o «s» e o «x» que apitam | parece língua presa |
 | Igualar fala baixa e fala alta | `compress` | aproxima as palavras baixas das altas | o fundo sobe nas pausas |
 
-O barulho feito de outras vozes sai pouco, porque o filtro não separa uma voz da outra. Rajada de vento por cima da fala continua. Diga isso em vez de subir a força.
+## Dois jeitos de baixar o barulho
+
+Escolha em **Como baixar**. Os dois juntos são recusados.
+
+| Na tela | Campo | Quando pensar nele |
+|---|---|---|
+| Redução simples | `noise` | ruído contínuo e fraco: chiado, ventilador, trânsito distante. Quase não mexe na voz. O barulho feito de outras vozes sai pouco, e a rajada de vento por cima da fala continua |
+| Limpador de voz | `clean` | barulho forte, vento ou gente em volta. Separa a voz do resto: 50 deixa um pouco do ambiente, 100 tira quase tudo |
+
+O limpador pode comer palavras quando há muita gente falando em volta: ouça o trecho inteiro, com atenção ao fim das palavras, e baixe a força se sumir alguma. A legenda continua saindo do som original. Ele leva cerca de 5 a 8 s por minuto de som na primeira vez e depois fica guardado, então mudar um corte não o refaz.
+
+É um programa à parte. Se `capabilities.finishing.voice.cleaner.installed` for `false`, use a redução simples ou peça ao usuário para instalar: a revisão com `clean` seria recusada. Nunca baixe o programa. [Como funciona](../../../docs/index.html#tratamento-voz-limpador)
 
 ## Pontos de partida
 
@@ -47,6 +58,8 @@ O `voice` do trecho substitui o da faixa inteiro; as partes não se somam. No ca
 ```json
 { "op": "mix-track", "trackId": "audio", "settings": { "gain": 0, "pan": 0, "muted": false, "voice": { "lowCut": 40, "noise": 50 } } }
 ```
+
+Com o limpador, troque `"noise": 50` por `"clean": 50`.
 
 ## Clipe num pedido só
 

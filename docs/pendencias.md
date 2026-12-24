@@ -278,3 +278,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
     artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele
     não pode fazer agora. Até lá, os valores são provisórios.
+108. **Limpador de voz, à espera do ouvido do usuário.** O programa foi escolhido e liberado, mas falta ouvir o som que sai da
+    Edição: `artifacts/audio-2026-12/provas/limpador-na-edicao/`. Perguntas: a força média (50) e a forte (100) estão certas? Com
+    tom e compressão juntos a voz continua natural? No arquivo com a emenda de dois blocos, dá para perceber a passagem?
+    E os pontos de partida «Rua», «Vento» e «Multidão» devem passar a usar o limpador? Hoje continuam na redução simples, porque
+    nem toda máquina tem o programa.
