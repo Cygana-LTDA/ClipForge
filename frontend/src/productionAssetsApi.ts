@@ -1,7 +1,8 @@
 import { mediaPost, mediaRequest, productionMediaApi, productionMediaPath } from './productionMediaApi'
 
 export type AssetKind = 'image' | 'video'
-export type AssetProvider = 'pexels' | 'pixabay'
+/** New assets are always 'local'; the other two are read from assets saved before those searches were removed. */
+export type AssetProvider = 'local' | 'pexels' | 'pixabay'
 export type AssetOrientation = 'landscape' | 'portrait' | 'square'
 export type AssetReviewFlag = 'brand' | 'identifiable_person' | 'sensitive'
 export type SceneSelection = { id: string; assetId: string | null; selectedAt: string; reason: string | null }
@@ -16,15 +17,13 @@ type AssetProvenance = {
 }
 
 export type LocalVisualAsset = AssetProvenance & {
-  provider: 'local' | AssetProvider; accessedAt: string; sha256: string; authorization: string; restrictions: string | null;
+  provider: AssetProvider; accessedAt: string; sha256: string; authorization: string; restrictions: string | null;
   reviewFlags: AssetReviewFlag[]; createdAt: string;
 }
 
-export type AssetSearchItem = AssetProvenance & { provider: AssetProvider; previewUrl: string | null }
-export type AssetSearchResult = { provider: AssetProvider; query: string; cachedAt: string; expiresAt: string; items: AssetSearchItem[] }
 export type VisualAssetsState = {
   productionProjectId: string; scriptRevisionId: string | null; scenes: AssetScene[]; library: LocalVisualAsset[]; blockers: string[];
-  providers: { id: AssetProvider; configured: boolean; sourceUrl: string }[]; capabilities: { canCurate: boolean; canImport: boolean };
+  capabilities: { canCurate: boolean; canImport: boolean };
   audit: { action: string; assetId: string | null; selectionId: string | null; requestId: string }[];
 }
 
@@ -35,7 +34,6 @@ export type VisualAssetCredits = { productionProjectId: string; scriptRevisionId
 
 type Authorization = { authorization: string; authorized: true; restrictions?: string; reviewFlags: AssetReviewFlag[] }
 export type AssetLocalImport = Authorization & { title: string; creator: string; sourceUrl?: string; license: string; licenseUrl?: string; accessedAt: string }
-export type AssetDownload = Authorization & { provider: AssetProvider; resultId: string }
 export type AssetSelection = { sceneId: string; expectedScriptRevisionId: string; expectedSelectionId: string | null; assetId: string | null; confirmed: true; reason?: string }
 
 function route(projectId: string) { return productionMediaPath(projectId, 'assets') }
@@ -46,10 +44,6 @@ export function visualAssetContent(projectId: string, assetId: string) {
 
 export function readVisualAssets(projectId: string, signal?: AbortSignal) {
   return mediaRequest<VisualAssetsState>(route(projectId), { signal })
-}
-
-export function searchVisualAssets(projectId: string, query: URLSearchParams, signal?: AbortSignal) {
-  return mediaRequest<AssetSearchResult>(`${route(projectId)}/search?${query}`, { signal }, 45_000)
 }
 
 export async function readVisualCredits(projectId: string, signal?: AbortSignal) {
@@ -63,11 +57,6 @@ export async function importVisualFile(projectId: string, file: File, metadata: 
   const { asset } = await mediaRequest<{ asset: LocalVisualAsset }>(`${route(projectId)}/imports/local`, {
     method: 'POST', body: input, headers: { 'Idempotency-Key': key }, signal,
   }, 310_000)
-  return verifyLibrary(projectId, asset.id, key)
-}
-
-export async function downloadVisualAsset(projectId: string, input: AssetDownload, key: string, signal?: AbortSignal) {
-  const { asset } = await mediaPost<{ asset: LocalVisualAsset }>(`${route(projectId)}/downloads`, { ...input, actor: { requestId: key } }, key, signal, 310_000)
   return verifyLibrary(projectId, asset.id, key)
 }
 

@@ -7,13 +7,8 @@ namespace ClipForge.Api.Services.VisualAssets;
 
 internal static class VisualAssetEndpoints
 {
-    internal static IServiceCollection AddVisualAssets(this IServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection AddVisualAssets(this IServiceCollection services)
     {
-        services.AddOptions<VisualAssetProviderOptions>().Bind(configuration.GetSection("VisualAssetProviders"));
-        // Pixabay receives its credential in a query string. Default HTTP client logging must not record that URI.
-        services.AddHttpClient(VisualAssetProviderService.ClientName).RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddSingleton<VisualAssetProviderService>();
         services.AddSingleton<VisualAssetStorage>();
         services.AddSingleton<VisualAssetService>();
         return services;
@@ -29,16 +24,8 @@ internal static class VisualAssetEndpoints
         group.MapGet("/{assetId:guid}/content", (Guid id, Guid assetId, VisualAssetService assets, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => assets.GetContentAsync(id, assetId, ct),
                 content => Results.File(content.AbsolutePath, content.ContentType, enableRangeProcessing: true)));
-        group.MapGet("/search", (Guid id, string? provider, string? kind, string? q, string? orientation, int? minWidth,
-            int? minHeight, double? minDurationSeconds, double? maxDurationSeconds, VisualAssetService assets, CancellationToken ct) =>
-            ProductionEditorialHttp.ReadAsync(() => assets.SearchAsync(id,
-                new(provider, kind, q, orientation, minWidth, minHeight, minDurationSeconds, maxDurationSeconds), ct)));
         group.MapPost("/imports/local", (Guid id, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => ImportAsync(id, request, assets, ct)));
-        group.MapPost("/downloads", (Guid id, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
-            ProductionEditorialHttp.WriteAsync<DownloadVisualAssetInput, VisualAssetMutation>(request,
-                (input, key) => assets.DownloadAsync(id, input, key, ct), ct))
-            .Accepts<DownloadVisualAssetInput>("application/json");
         group.MapPost("/scenes/{sceneId:guid}/selection",
             (Guid id, Guid sceneId, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<SelectVisualAssetInput, VisualSelectionMutation>(request,

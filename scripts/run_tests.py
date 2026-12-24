@@ -197,7 +197,7 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 }
 # The api tests that read the fixtures of a production Skill.
 SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
-                      "publication-packager": "PublicationArchiveTests", "visual-asset-curator": "VisualAssetServiceTests"}
+                      "publication-packager": "PublicationArchiveTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]

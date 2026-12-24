@@ -90,7 +90,7 @@ builder.Services.AddSingleton<EnglishScriptService>();
 builder.Services.AddSingleton<INarrationWorker, NarrationWorker>();
 builder.Services.AddSingleton<INarrationTranscriber, WhisperNarrationTranscriber>();
 builder.Services.AddSingleton<NarrationService>();
-builder.Services.AddVisualAssets(builder.Configuration);
+builder.Services.AddVisualAssets();
 builder.Services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();
 builder.Services.AddSingleton<TimelineService>();
 builder.Services.AddSingleton<IApprovedTimelineOutput>(services => services.GetRequiredService<TimelineService>());

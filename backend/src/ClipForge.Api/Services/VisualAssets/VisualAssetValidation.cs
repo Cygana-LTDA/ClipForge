@@ -14,11 +14,7 @@ internal static partial class VisualAssetValidation
         "with", "would", "your",
     };
 
-    public const string Pexels = "pexels";
-    public const string Pixabay = "pixabay";
     public const string Local = "local";
-    public const string PexelsSite = "https://www.pexels.com/";
-    public const string PixabaySite = "https://pixabay.com/";
 
     public static void ConfirmAcquisition(bool authorized, string? authorization, ProductionActor? actor, string? restrictions,
         IReadOnlyList<string>? flags)
