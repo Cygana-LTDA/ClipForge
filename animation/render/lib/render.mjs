@@ -19,6 +19,7 @@ import { opaqueToRgba } from './png.mjs';
 import { chromiumArgs } from './flags.mjs';
 import { formatOf } from './format.mjs';
 import { checkGpu } from './gpu.mjs';
+import { clearGpuNotes } from './gpu-notes.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
 import { chunkFileName, chunksForWorker, longLimitMs } from './plan.mjs';
 import { ProgressCounter } from './protocol.mjs';
@@ -47,6 +48,10 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
     // Video assets become pre-extracted frames before any browser starts (lib/video-frames.mjs); no video, no change.
     input = await withLottieData(input);
     input = await withVideoFrames(input, { dir: path.join(job.privateDir, 'video-frames'), cleanup });
+    if (input.browser.gpu.mode === 'gpu' || input.encoder?.preference.includes('h264_amf')) {
+      await clearGpuNotes({ browser: input.browser.executablePath, dir: job.privateDir, signal });
+      if (ctx.aborted) throw ctx.aborted;
+    }
     if (input.profile === 'lint') {
       // Loaded on demand: the lint analyzers are TypeScript modules (lib/lint.mjs).
       const { renderLint } = await import('./lint.mjs');
