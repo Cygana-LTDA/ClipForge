@@ -1,11 +1,12 @@
 """Sinais desenhados sobre a cena: exclamação, coração, nota, gota, confete."""
 import numpy as np
-import fonte
+import fonte, formato
 from motor import W
 from motor import H
 from motor import acaso
 from efeitos import C,CREME,PRETO,XX,YY,cola,pontos,reta,texto
 from efeitos import EFEITOS
+from acervo.efeitos.clima import _na_mesma_densidade
 FICHAS=[
  {'id': 'linhas', 'resumo': 'linhas de velocidade ou de espanto', 'canal': 'livre'},
  {'id': 'exclama', 'resumo': 'ponto de exclamação sobre a cabeça', 'canal': 'livre'},
@@ -19,12 +20,15 @@ FICHAS=[
  {'id': 'sinal', 'resumo': 'barrinhas de sinal, com ou sem conexão', 'canal': 'livre', 'exemplo': {'kw': {'v': 3}}},
 ]
 
-def e_linhas(img,t,d,pt,info,n=30,livre=62,cor='#F3ECD6',lado=False):
+def e_linhas(img,t,d,pt,info,n=None,livre=62,cor='#F3ECD6',lado=False):
     """Linhas de velocidade: para o centro (susto, zoom) ou, com lado=True, correndo na horizontal."""
-    k=int(t*12); c=C(cor); x0,y0=(pt[0],pt[1]) if pt else (90,140)
+    k=int(t*12); c=C(cor); x0,y0=(pt[0],pt[1]) if pt else formato.escolhe((90,140),(240,118))
+    # o vão livre é em pé na tela em pé e deitado na deitada; as linhas vão até o canto mais longe
+    ax,ay=formato.escolhe((1,1.5),(1.25,1)); q=formato.escolhe(190,np.hypot(max(x0,W-x0)/ax,max(y0,H-y0)/ay))
+    if n is None: n=_na_mesma_densidade(30,W*H,180*320) if lado else formato.escolhe(30,45)      # em volta, conta a borda da tela; correndo, a área
     for i in range(n):
         if lado: y=acaso('l',k,i)*H; x=acaso('x',k,i)*W; reta(img,x,y,x+18+30*acaso('c',k,i),y,c)
-        else: a=(i+acaso('a',k,i))/n*2*np.pi; r=livre*(1+.5*acaso('r',k,i)); q=190; reta(img,x0+np.cos(a)*r,y0+np.sin(a)*r*1.5,x0+np.cos(a)*q,y0+np.sin(a)*q*1.5,c)
+        else: a=(i+acaso('a',k,i))/n*2*np.pi; r=livre*(1+.5*acaso('r',k,i)); reta(img,x0+np.cos(a)*r*ax,y0+np.sin(a)*r*ay,x0+np.cos(a)*q*ax,y0+np.sin(a)*q*ay,c)
     return img
 def _sinal(texto,cor_,borda='#F3ECD6'):
     m=fonte.escreve(texto,'g'); l=np.where(m.any(1))[0]; m=m[l[0]:l[-1]+1]; k=fonte.contorna(m); return m,k
@@ -58,8 +62,9 @@ def e_gota(img,t,d,pt,info,lado=1):
     u=(t*1.6)%1; x=pt[0]+lado*11; y=pt[1]+6+u*12
     for b,l in enumerate('.a.\n.a.\naba\naba\n.a.'.split('\n')): [pontos(img,x+c,y+b,C({'a':'#94B2BE','b':'#DCE8E0'}[ch])) for c,ch in enumerate(l) if ch!='.']
     return img
-def e_confete(img,t,d,pt,info,n=90,cores=('#DA4A61','#F3ECD6','#E6A53A','#6189A6','#5E744A')):
-    for i in range(n):
+def e_confete(img,t,d,pt,info,n=None,cores=('#DA4A61','#F3ECD6','#E6A53A','#6189A6','#5E744A')):
+    # cai de cima, na mesma faixa de alturas nos dois formatos: os papéis por área dependem só da largura
+    for i in range(_na_mesma_densidade(90,W,180) if n is None else n):
         v=60+90*acaso('v',i); x=int(acaso('x',i)*W+np.sin(t*4+i)*4); y=int(-10-acaso('y',i)*90+v*t); w,h=((3,1),(2,2),(1,3),(2,2))[int(t*8+i)%4]; cola(img,C(cores[i%len(cores)]),np.ones((h,w),bool),x,y)
     return img
 def e_onda(img,t,d,pt,info,cor='#5ED07E',n=3):

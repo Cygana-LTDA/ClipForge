@@ -76,11 +76,12 @@ FALTA={
  # câmera (motor/salas_.py e acervo/lugares)
  'mira sem na_tela':'diga na_tela=(coluna, linha) na câmera',
 }
-# efeitos de tela, transições, molduras e desenhos prontos (acervo/efeitos e acervo/objetos/na_tela.py): os números deles são os da tela em pé
-FALTA_EFEITO={'chuva':'','respingo':'','particulas':'','confete':'','linhas':'','vidro_molhado':'','vento':'','sol':'','escuro':'em','sombra_de_cima':'em','facho':'para'}
-FALTA_TRANSICAO={'iris':'em','porta':'','pisca':''}
-FALTA_MOLDURA={'faixa','faixa_fecha'}
-FALTA_DESENHO={('acervo.objetos.na_tela','aviao_alto'),('acervo.objetos.na_tela','aviao'),('acervo.objetos.na_tela','chamada'),('acervo.efeitos.pisca','palpebras')}
+# efeitos de tela, transições, molduras e desenhos prontos (acervo/efeitos e acervo/objetos/na_tela.py): todos têm arranjo nas duas telas. O que ainda não
+# tiver entra aqui: {efeito ou transição: parâmetro que falta dizer, ou ''}, {moldura} e {(módulo, função) do desenho}.
+FALTA_EFEITO={}
+FALTA_TRANSICAO={}
+FALTA_MOLDURA=set()
+FALTA_DESENHO=set()
 def so_vertical(o_que,faca=''):
     """Recusa, na horizontal, o que só existe na vertical."""
     if HORIZONTAL: raise SemArranjo(f'{o_que}: ainda não há arranjo para a tela horizontal ({W}x{H})'+(f'; {faca}' if faca else ''))

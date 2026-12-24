@@ -107,6 +107,9 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
 
 - **O que ainda não tem arranjo na horizontal é recusado** quando o plano é montado, com tudo o que falta e o que fazer. A lista está em `FALTA`, `FALTA_EFEITO`, `FALTA_TRANSICAO`, `FALTA_MOLDURA` e
   `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
+- **Efeitos, transições, molduras e desenhos de tela** (`acervo/efeitos` e `acervo/objetos/na_tela.py`) valem nos dois formatos. Na horizontal, chuva, respingo, partículas, confete, vento, gotas no vidro e linhas de velocidade
+  têm mais elementos quando ninguém diz `n=`, para ficarem tão juntos quanto na vertical (um `n=` dito vale como está); o que tinha lugar fixo (`escuro`, `sombra_de_cima`, íris, `facho`, linhas, faixa dos olhos) ganha o da tela deitada;
+  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py` e `imagens.py` desenham a imagem de efeito só na vertical.
 - **Câmera de um lugar na horizontal:** `S.deitada=dict(cx=240, hz=..., f=...)` na função do lugar, com as chaves de `camera=` (o que faltar é o da vertical). `S.abertura` é a câmera com que o lugar aparece no formato em uso;
   `S.cam0` continua a da vertical, porque as texturas se ancoram no que ela via. Lugar sem `deitada` aparece com o enquadramento da vertical, puxado para a esquerda, e `planos` e `confere` avisam.
 - **As salas de marca têm a mesma lente:** `f=335` (`LENTE_DEITADA`, em `motor/salas_.py`) e `z=0`; `cx` e `hz` (82 a 92) variam por sala. Uma pessoa a 3,6 m ocupa cerca de 60% da altura, com os pés na tela, e não muda de

@@ -1,5 +1,5 @@
 """Chuva, fumaça, poeira e faísca."""
-import numpy as np
+import numpy as np, formato
 from motor import W
 from motor import H
 from motor import acaso
@@ -15,6 +15,9 @@ FICHAS=[
  {'id': 'faisca', 'nome': 'faísca', 'resumo': 'faíscas que saltam', 'canal': 'livre'},
 ]
 
+def _na_mesma_densidade(n,area,da_vertical):
+    """Na horizontal, quantos elementos cobrem `area` tão juntos quanto n cobrem `da_vertical`. Na vertical é o próprio n: os sorteios não mudam."""
+    return int(round(n*area/da_vertical)) if formato.HORIZONTAL else n
 def e_chuva(img,t,d,pt,info,forca=1.,vento=.18,so_fora=False,cor='#A9B4B8',longe=None):
     """Três camadas de riscos. so_fora=True chove só no céu visto pela janela; longe=z chove só além de z metros."""
     m=np.ones((H,W),bool)
@@ -22,11 +25,13 @@ def e_chuva(img,t,d,pt,info,forca=1.,vento=.18,so_fora=False,cor='#A9B4B8',longe
     if longe and info.get('prof') is not None: m=info['prof']>longe
     c=C(cor); o=img
     for cam,(n,comp,vel,al) in enumerate(((70,4,330,.35),(46,7,470,.55),(20,12,640,.8))):
-        i=np.arange(int(n*forca)); x=acaso_v(i,cam,3)*(W+60); y=(acaso_v(i,cam,5)*(H+40)+vel*t)%(H+40)-20
+        # a gota dá a volta nos lados: na horizontal ela nasce só dentro da largura, senão as primeiras colunas levariam o dobro
+        i=np.arange(int(_na_mesma_densidade(n,W*(H+40),180*360)*forca)); x=acaso_v(i,cam,3)*formato.escolhe(W+60,W); y=(acaso_v(i,cam,5)*(H+40)+vel*t)%(H+40)-20
         for k in range(comp): a=np.floor(x-(y+k)*vento).astype(int)%W; b=np.floor(y+k).astype(int); q=(b>=0)&(b<H); q[q]=m[b[q],a[q]]; o[b[q],a[q]]=o[b[q],a[q]]*(1-al)+c*al
     return o
-def e_respingo(img,t,d,pt,info,y0=210,y1=318,n=26,cor='#D3DAD8'):
-    """Gotas batendo no chão entre as linhas y0 e y1 da tela."""
+def e_respingo(img,t,d,pt,info,y0=None,y1=None,n=None,cor='#D3DAD8'):
+    """Gotas batendo no chão entre as linhas y0 e y1 da tela: sem dizer, 210 a 318 na vertical e 178 a 268 na horizontal, com as gotas tão juntas numa quanto na outra."""
+    y0=formato.escolhe(210,178) if y0 is None else y0; y1=formato.escolhe(318,268) if y1 is None else y1; n=_na_mesma_densidade(26,W*(y1-y0),180*108) if n is None else n
     k=int(t*12); i=np.arange(n); f=(k+(acaso_v(i,1)*4).astype(int))//4; q=(k+(acaso_v(i,1)*4).astype(int))%4; x=acaso_v(i,f,2)*W; y=y0+acaso_v(i,f,4)*(y1-y0); c=C(cor)
     for a,b in (((-1,0),1),((1,0),1),((0,-1),0),((-2,-1),2),((2,-1),2)): m=q==b; pontos(img,x[m]+a[0],y[m]+a[1],c)
     return img
@@ -47,8 +52,9 @@ def e_poeira(img,t,d,pt,info,n=8,cores=('#6E6470','#9A9189','#CEC3B2'),forca=1.,
     if u<1:
         for i in range(n): a=(i/(n-1)*2-1); _bola(img,pt[0]+a*(4+16*u**.6)*forca,pt[1]-2-abs(np.cos(a*1.5))*7*u*forca,(3.6*(1-u)+.4)*(1.1-abs(a)*.4)*forca,c,pt[2]-.3,info)
     return img
-def e_particulas(img,t,d,pt,info,n=26,cor='#F0CC88',x0=0,y0=40,x1=180,y1=260):
-    """Poeirinha boiando na luz."""
+def e_particulas(img,t,d,pt,info,n=None,cor='#F0CC88',x0=0,y0=None,x1=None,y1=None):
+    """Poeirinha boiando na luz, na caixa (x0, y0, x1, y1) da tela: sem dizer, a largura toda, das linhas 40 a 260 na vertical e 34 a 220 na horizontal."""
+    x1=W if x1 is None else x1; y0=formato.escolhe(40,34) if y0 is None else y0; y1=formato.escolhe(260,220) if y1 is None else y1; n=_na_mesma_densidade(26,(x1-x0)*(y1-y0),180*220) if n is None else n
     i=np.arange(n); x=x0+(acaso_v(i,1)*(x1-x0)+t*(2+4*acaso_v(i,2))+np.sin(t*.8+i)*3)%(x1-x0); y=y0+(acaso_v(i,3)*(y1-y0)-t*(1+3*acaso_v(i,4)))%(y1-y0); m=np.sin(t*2+i*1.7)>-.3; return pontos(img,x[m],y[m],C(cor))
 def e_faisca(img,t,d,pt,info,n=14,forca=1.,cores=('#FFF8E2','#F8CF72','#C9493A'),repete=.45):
     k=int(t/repete); u=(t/repete)%1
