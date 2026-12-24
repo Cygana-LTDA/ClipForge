@@ -21,8 +21,9 @@ internal sealed partial record SequenceRenderPlan
     /// <param name="fades">Result of <see cref="AudioFades"/>, on the clock of the segment.</param>
     /// <param name="mix">Result of <see cref="Mix"/>, on the clock of the segment.</param>
     /// <param name="voice">The treatment of the voice, or null for the sound as it was recorded.</param>
+    /// <param name="clean">The stretch of the cleaned voice that <paramref name="input"/> has in place of the original, or null.</param>
     private string SoundBranch(int input, SequenceSourceStream stream, SequenceItem item, SoundPlacement place, double volume,
-        string fades, string mix, string label, VoiceKey? voice = null)
+        string fades, string mix, string label, VoiceKey? voice = null, CleanStretch? clean = null)
     {
         var (nativeRate, from, to) = NativeSamples(stream, item.Source!);
         // The treatment goes on the sound as it was recorded, before the volume, the fades, the automation and the cut of the window,
@@ -41,14 +42,27 @@ internal sealed partial record SequenceRenderPlan
         {
             var level = VoiceLevels?.GetValueOrDefault(key) ?? throw new InvalidOperationException("O tratamento da voz não foi medido antes do render.");
             var treatment = SequenceVoice.Resolve(key.Voice);
-            var start = SequenceVoiceFilters.WarmStart(first, stream.StartPts is long pts ? NativeSample(stream, pts) : first, nativeRate);
+            var (start, lead) = TreatedStart(stream, item.Source!);
             var length = item.End - item.Start;
-            // Rounded to the nearest sample: at 44.1 kHz the grid and the item rarely meet, and both halves of a split round alike.
-            var skip = ((first - start) * SampleRate + nativeRate / 2) / nativeRate + SequenceVoiceFilters.Delay(treatment, level);
-            return $"{Decoded(start, last + nativeRate / 10)},apad,atrim=end_sample={skip + length + SequenceVoiceFilters.Flush}," +
+            var skip = lead + SequenceVoiceFilters.Delay(treatment, level);
+            // The cleaned voice starts at the same place and has the same length.
+            var sound = clean is null ? Decoded(start, last + nativeRate / 10) : CleanedInput(input);
+            return $"{sound},apad,atrim=end_sample={skip + length + SequenceVoiceFilters.Flush}," +
                 $"{SequenceVoiceFilters.Chain(treatment, level)},atrim=start_sample={skip}:end_sample={skip + length},asetpts=N/SR/TB";
         }
     }
+
+    /// <summary>Where a treated item starts reading, in samples of the original, and how far that is from its first one, at 48 kHz.</summary>
+    private static (long Start, long Lead) TreatedStart(SequenceSourceStream stream, SequenceSourceRange range)
+    {
+        var (rate, first, _) = NativeSamples(stream, range);
+        var start = SequenceVoiceFilters.WarmStart(first, stream.StartPts is long pts ? NativeSample(stream, pts) : first, rate);
+        // Rounded to the nearest sample: at 44.1 kHz the grid and the item rarely meet, and both halves of a split round alike.
+        return (start, ((first - start) * SampleRate + rate / 2) / rate);
+    }
+
+    private static string CleanedInput(int input) =>
+        $"[{input}:0]asettb=1/{SampleRate},asetpts=N/SR/TB,aformat=sample_fmts=fltp:sample_rates={SampleRate}:channel_layouts=stereo";
 
     /// <summary>The sum of the bed and the branches, never normalized: the volumes of the document are the real proportions.</summary>
     private static string SoundSum(IReadOnlyList<string> labels, long windowSamples, bool measure) =>

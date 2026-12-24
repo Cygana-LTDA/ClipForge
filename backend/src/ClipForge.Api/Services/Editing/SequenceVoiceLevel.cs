@@ -46,11 +46,39 @@ internal sealed partial record SequenceRenderPlan
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-nostats", "-xerror", "-n", "-copyts",
             "-filter_complex_threads", "2" };
+        var parts = MeasuredParts(items);
+        var graph = new List<string>();
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (segment, stream, from, to) = parts[i];
+            if (voice.CleanDb is { } limit)
+            {
+                args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-i", CleanFile(CleanPart(parts[i], limit))]);
+                graph.Add($"{CleanedInput(i)}[part{i}]");
+                continue;
+            }
+            args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",
+                "-ss", Num(Math.Max(0, segment.SourceStartSeconds - SequenceVoiceFilters.WarmSeconds)), "-i", sourcePath]);
+            graph.Add($"[{i}:{stream.Index}]asettb=1/{stream.SampleRate},atrim=start_pts={from}:end_pts={to}," +
+                $"asetpts=PTS-STARTPTS,aresample={SampleRate}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[part{i}]");
+        }
+        graph.Add(string.Concat(parts.Select((_, i) => $"[part{i}]")) + $"concat=n={parts.Count}:v=0:a=1," +
+            SequenceVoiceFilters.Join(SequenceVoiceFilters.LowCut(voice), "ebur128@voice=framelog=quiet",
+                $"aformat=sample_fmts=flt:sample_rates={SampleRate}:channel_layouts=stereo") + "[voice]");
+        args.AddRange(["-/filter_complex", "voice.ffgraph", "-map", "[voice]", "-c:a", "pcm_f32le", "-f", "f32le", output]);
+        return (args, string.Join(";\n", graph));
+    }
+
+    /// <summary>A stretch that is measured, in samples of the original, and the first segment in it.</summary>
+    private readonly record struct MeasuredPart(SequenceSegment Segment, SequenceSourceStream Stream, long From, long To);
+
+    private List<MeasuredPart> MeasuredParts(IReadOnlyList<SequenceItem> items)
+    {
         var segments = Document.Segments.ToDictionary(s => s.Id);
         var streams = Document.Source.Streams.ToDictionary(s => s.Index);
         var around = items.Sum(item => item.End - item.Start) < EnoughSeconds * SampleRate;
         // Pieces that follow each other in the original are read once: cutting a sentence in two must not change what is measured.
-        var parts = new List<(SequenceSourceStream Stream, decimal Seconds, long From, long To)>();
+        var parts = new List<MeasuredPart>();
         foreach (var item in items)
         {
             var segment = segments[item.SegmentId];
@@ -62,22 +90,9 @@ internal sealed partial record SequenceRenderPlan
             if (parts.Count > 0 && parts[^1] is var last && last.Stream.Index == stream.Index && from >= last.From && from <= last.To)
                 parts[^1] = last with { To = Math.Max(last.To, to) };
             else
-                parts.Add((stream, segment.SourceStartSeconds, from, to));
+                parts.Add(new(segment, stream, from, to));
         }
-        var graph = new List<string>();
-        for (var i = 0; i < parts.Count; i++)
-        {
-            var (stream, seconds, from, to) = parts[i];
-            args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",
-                "-ss", Num(Math.Max(0, seconds - SequenceVoiceFilters.WarmSeconds)), "-i", sourcePath]);
-            graph.Add($"[{i}:{stream.Index}]asettb=1/{stream.SampleRate},atrim=start_pts={from}:end_pts={to}," +
-                $"asetpts=PTS-STARTPTS,aresample={SampleRate}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[part{i}]");
-        }
-        graph.Add(string.Concat(parts.Select((_, i) => $"[part{i}]")) + $"concat=n={parts.Count}:v=0:a=1," +
-            SequenceVoiceFilters.Join(SequenceVoiceFilters.LowCut(voice), "ebur128@voice=framelog=quiet",
-                $"aformat=sample_fmts=flt:sample_rates={SampleRate}:channel_layouts=stereo") + "[voice]");
-        args.AddRange(["-/filter_complex", "voice.ffgraph", "-map", "[voice]", "-c:a", "pcm_f32le", "-f", "f32le", output]);
-        return (args, string.Join(";\n", graph));
+        return parts;
     }
 
     // Decoder audio PTS can be expressed in samples even when container PTS are in milliseconds.
@@ -223,8 +238,8 @@ public sealed partial class SequenceReviewRenderer
     private async Task<VoiceLevel> MeasureVoiceAsync(SequenceRenderPlan plan, VoiceTreatment voice, IReadOnlyList<SequenceItem> items,
         string source, string work, CancellationToken ct)
     {
-        // Cutting the lows depends on no level.
-        if (voice with { LowCutHz = null } == new VoiceTreatment(null, null, null, null, null, null)) return VoiceLevel.None;
+        // Cutting the lows and cleaning depend on no level.
+        if (voice with { LowCutHz = null, CleanDb = null } == new VoiceTreatment(null, null, null, null, null, null)) return VoiceLevel.None;
         const string raw = "voice.f32";
         var path = Path.Combine(work, raw);
         try

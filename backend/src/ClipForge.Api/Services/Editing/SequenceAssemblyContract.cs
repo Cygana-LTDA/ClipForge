@@ -36,7 +36,7 @@ public static class SequenceAssemblyContract
     private static readonly string[] VoiceParts = typeof(VoiceFinish).GetProperties().Where(part => part.PropertyType == typeof(int?))
         .Select(part => JsonNamingPolicy.CamelCase.ConvertName(part.Name)).ToArray();
 
-    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null) => new
+    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
             SequenceGraphics.DocumentVersion },
@@ -89,7 +89,9 @@ public static class SequenceAssemblyContract
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts, heavyFonts = new SequenceFonts().HeavyFonts(),
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
             SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
-            voice = new { parts = VoiceParts, SequenceVoice.MinStrength, SequenceVoice.MaxStrength, SequenceVoice.Presets },
+            voice = new { parts = VoiceParts, SequenceVoice.MinStrength, SequenceVoice.MaxStrength, SequenceVoice.Presets,
+                // The cleaner takes the place of the reduction, and is a program that a machine may not have.
+                cleaner = new { part = "clean", replaces = "noise", installed = cleanerInstalled } },
             wordCaptions = new { SequenceWordCaptions.MaxWordsPerBlock, maxHighlightScale = SequenceWordCaptions.MaxScale,
                 box = new { maxRadius = SequenceWordCaptions.MaxBoxRadius, maxPadding = SequenceWordCaptions.MaxBoxPadding,
                     maxBorder = SequenceWordCaptions.MaxBoxBorder, SequenceWordCaptions.MaxMoveFrames, SequenceWordCaptions.MaxOvershoot,

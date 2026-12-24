@@ -71,6 +71,28 @@ public sealed class SequenceVoiceTests
     }
 
     [Fact]
+    public void TheCleanerTakesThePlaceOfTheReductionAndGoesFromLeavingSomeOfThePlaceToAlmostNothing()
+    {
+        Assert.Equal("""{"clean":50}""", JsonSerializer.Serialize(new VoiceFinish(Clean: 50), Json));
+        Assert.True(new VoiceFinish(Clean: 1).IsOn);
+        Assert.Null(SequenceVoice.Resolve(new(Noise: 50)).CleanDb);
+        // The two versions that were heard: at most 12 dB, and no limit.
+        Assert.Equal(12, SequenceVoice.Resolve(new(Clean: 50)).CleanDb!.Value, 1e-9);
+        Assert.Equal(100, SequenceVoice.Resolve(new(Clean: 100)).CleanDb);
+        for (var strength = 2; strength <= 100; strength++)
+            Assert.True(SequenceVoice.Resolve(new(Clean: strength)).CleanDb > SequenceVoice.Resolve(new(Clean: strength - 1)).CleanDb);
+
+        var entry = Entry();
+        foreach (var (voice, words) in new[] { (new VoiceFinish(Clean: 0), "(clean)"), (new(Clean: 101), "de 1 a 100"), (new(Noise: 40, Clean: 40), "Escolha um jeito só") })
+        {
+            Assert.Contains(words, Assert.Throws<AssemblyOperationException>(() => Apply(entry, new SetAudioFinish(entry.Input.Id, new(Voice: voice)))).Message);
+            Assert.Contains(words, Assert.Throws<AssemblyOperationException>(() => Apply(entry, new SetTrackMix("audio", new(Voice: voice)))).Message);
+        }
+        // One on the track and the other on a segment is a choice, not a sum: the segment wins whole.
+        Apply(entry, new SetTrackMix("audio", new(Voice: new(Noise: 40))), new SetAudioFinish(entry.Input.Id, new(Voice: new(Clean: 40))));
+    }
+
+    [Fact]
     public void EachPartIsOffByItselfAndGrowsWithItsStrength()
     {
         Assert.Equal(new VoiceTreatment(null, null, null, null, null, null), SequenceVoice.Resolve(new()));

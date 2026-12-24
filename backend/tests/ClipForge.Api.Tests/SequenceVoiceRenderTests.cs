@@ -198,10 +198,10 @@ public sealed partial class SequenceVoiceRenderTests : IDisposable
     }
 
     // The left channel. The three sources are the same on both sides.
-    private async Task<double[]> DecodeAsync(string path)
+    private async Task<double[]> DecodeAsync(string path, string filter = "")
     {
         var output = Path.Combine(folder, "decoded.f32");
-        await runner.RunAsync("ffmpeg", ["-v", "error", "-y", "-i", path, "-vn", "-af", "pan=mono|c0=c0", "-f", "f32le", output], default);
+        await runner.RunAsync("ffmpeg", ["-v", "error", "-y", "-i", path, "-vn", "-af", filter + "pan=mono|c0=c0", "-f", "f32le", output], default);
         return Floats(await File.ReadAllBytesAsync(output));
     }
 

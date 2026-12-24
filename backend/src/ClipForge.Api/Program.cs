@@ -66,6 +66,7 @@ builder.Services.AddSingleton<SequenceService>();
 builder.Services.AddSingleton<EditorActivityService>();
 builder.Services.AddSingleton<SequenceBrollAssets>();
 builder.Services.AddSingleton<SequenceGraphicsAssets>();
+builder.Services.AddSingleton<VoiceCleaner>();
 builder.Services.AddSingleton<SequenceReviewRenderer>();
 builder.Services.AddSingleton<SequenceReviewService>();
 builder.Services.AddSingleton<SequenceAccountVariantMedia>();

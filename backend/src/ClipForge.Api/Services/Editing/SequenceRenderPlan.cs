@@ -133,8 +133,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 else
                 {
                     var label = $"sound{nodeIndex++}";
-                    graph.Add(SoundBranch(InputFor(segment), stream, item, new(lead, localFrom, localTo, offset), edit?.Audio.Volume ?? 1,
-                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label, VoiceOf(track, segment)));
+                    var voice = VoiceOf(track, segment);
+                    CleanStretch? clean = voice is { } key && SequenceVoice.Resolve(key.Voice).CleanDb is { } limit
+                        ? CleanItem(item, segment, stream, limit) : null;
+                    graph.Add(SoundBranch(clean is { } stretch ? CleanInputFor(stretch) : InputFor(segment), stream, item, new(lead, localFrom, localTo, offset), edit?.Audio.Volume ?? 1,
+                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label, voice, clean));
                     sound.Add($"[{label}]");
                 }
             }
@@ -179,6 +182,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",
                 "-ss", Num(Math.Max(0, segment.SourceStartSeconds - 2)), "-i", sourcePath]);
             return input;
+        }
+
+        int CleanInputFor(CleanStretch stretch)
+        {
+            args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-i", CleanFile(stretch)]);
+            return nextInput++;
         }
 
         string DecodeVideo(SequenceItem item, long from, long to, int i)

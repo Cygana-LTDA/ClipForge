@@ -33,8 +33,8 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.MapGet("/capabilities", (IConfiguration configuration) =>
-            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration))));
+        group.MapGet("/capabilities", (IConfiguration configuration, VoiceCleaner cleaner) =>
+            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration), cleaner.Installed)));
         group.MapGet("/revisions/{revisionId:guid}/transcripts",
             (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));

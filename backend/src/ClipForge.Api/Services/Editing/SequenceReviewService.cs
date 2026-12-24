@@ -194,12 +194,15 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
         // already made with it, stay as they were.
         var voiced = SequenceReviewRequest.HasSound(spec.Mode) && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Count > 0;
+        var cleaned = voiced && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Keys.Any(key => key.Voice.Clean is not null);
         if (voiced) recipe += SequenceReviewRenderer.VoiceRecipe;
+        if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
         // The report gained a measure and the recipe is shared with the export, whose bytes did not change.
         if (spec.Mode == "qc") tools += "\n" + SequenceCaptionContrast.Recipe;
+        if (cleaned) tools += "\n" + VoiceCleaner.Sha256;
         SequenceReviewReceipt? perception = null;
         SequencePausePlan? pausePlan = null;
         SequenceRenderPlan? pauseProposed = null;
@@ -231,12 +234,14 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             if (voiced)
             {
                 // The pause has its own window. The others hear a little of what is around theirs.
-                plan = spec.Mode == SequenceReviewRequest.PauseMode
-                    ? await renderer.MeasureVoicesAsync(plan, 0, document.DurationFrames, null, null, project.SourcePath, scratch, ct)
-                    : await renderer.MeasureVoicesAsync(plan, spec.StartFrame - SequenceReviewRenderer.ContextFrames,
-                        spec.EndFrame + SequenceReviewRenderer.ContextFrames, spec.TrackId, spec.ItemId, project.SourcePath, scratch, ct);
+                var (from, to, track, item) = spec.Mode == SequenceReviewRequest.PauseMode ? (0, document.DurationFrames, null, null)
+                    : (spec.StartFrame - SequenceReviewRenderer.ContextFrames, spec.EndFrame + SequenceReviewRenderer.ContextFrames,
+                        spec.TrackId, spec.ItemId);
+                plan = await CleanAsync(plan, from, to, track, item);
+                plan = await renderer.MeasureVoicesAsync(plan, from, to, track, item, project.SourcePath, scratch, ct);
                 // The same numbers on both sides: a cut in a pause is not a change of treatment.
-                if (pauseProposed is not null) pauseProposed = pauseProposed with { VoiceLevels = plan.VoiceLevels };
+                if (pauseProposed is not null)
+                    pauseProposed = await CleanAsync(pauseProposed with { VoiceLevels = plan.VoiceLevels }, 0, pauseProposed.Document.DurationFrames, null, null);
             }
             if (spec.Mode == "perception")
             {
@@ -293,6 +298,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             await graphicsInputs.RecheckAsync(ct);
             return (name, type);
         });
+
+        // Shared by the revisions and the modes of the project, so what is heard in one is what goes to the others.
+        Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
+            renderer.CleanVoicesAsync(side, from, to, track, item, project.SourcePath,
+                paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "voices")), scratch,
+                share => Progress(20 + (int)(20 * share)), ct);
 
         async Task PublishAsync(SequenceReviewInputs executionInputs, Func<string, string, Task<(string Name, string Type)>> generate)
         {

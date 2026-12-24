@@ -240,6 +240,7 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         services.AddSingleton(sequences);
         services.AddSingleton(OpenBroll(factory, paths));
         services.AddSingleton(Service(factory, paths));
+        services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceAccountVariantMedia>();
         services.AddSingleton<SequenceAccountVariantService>();
         services.AddSingleton<MediaService>();
