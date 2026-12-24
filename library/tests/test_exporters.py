@@ -188,7 +188,22 @@ def test_every_real_card_is_valid_and_has_its_own_id(real):
 def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(real):
     text = json.dumps([e.items for e in real.values()], ensure_ascii=False)
     assert "clone-reference" not in text and "C:/" not in text and "Users" not in text
-    assert all(c["approval"] is None for e in real.values() for c in e.items)       # no catalogue records the user's words
+    # only two catalogue entries record the user's words, each as they were said
+    said = {c["id"]: (c["approval"]["words"], c["approval"]["date"]) for e in real.values() for c in e.items if c["approval"]}
+    assert said == {"pixelstudio/track/irisac_orquestra": ("Gostei da terceira", "2026-12-23"), "pixelstudio/track/cygana_assalto": ("B", "2026-12-24")}
+
+
+def test_the_sounds_of_the_studio_are_found_in_portuguese(real):
+    from library.search import search
+    cards = [c for e in real.values() for c in e.items]
+    ids = lambda text: [c["id"] for c in search(cards, text)[0]]
+    assert "pixelstudio/sound/patinho" in ids("patinho") and "pixelstudio/sound/telefone_de_mesa" in ids("telefone") and "pixelstudio/sound/fundo_mar" in ids("mar")
+    assert all("/sound/" in i for i in ids("barulho")[:20]) and "pixelstudio/track/cygana_assalto" in ids("musica cygana")
+    # a track is chosen by someone who cannot listen: by genre, mood, instrument and use
+    tracks = lambda text: [i for i in ids(text) if i.startswith("pixelstudio/track/")]
+    assert ids("música engraçada de suspense") == ["pixelstudio/track/cygana_assalto"] == tracks("praia") == tracks("vibrafone") == tracks("detetive")
+    assert tracks("romântica") == ["pixelstudio/track/irisac_orquestra"] == tracks("música com violino") == tracks("música para um pedido")
+    assert all(c["license"] == "ClipForge" and "sem amostra" in c["summary"] for c in cards if c["module"] == "pixelstudio" and c["kind"] in ("sound", "track"))
 
 
 def test_the_real_catalogues_are_whole(real):

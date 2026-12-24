@@ -234,6 +234,17 @@ def test_mixar_ajusta_uma_fala_e_nao_mexe_no_sussurro(pronto):
     for ruim in (dict(fala='c-f09',volume_db=1),dict(fala='c-f01'),dict(fala='c-f01',volume_db='alto'),dict(fala='c-f01',volume_db=1,em=2)):
         with pytest.raises(voz.Erro,match='fala'): mede('c.mp4',ruim)
     with pytest.raises(voz.Erro,match='dois ajustes'): mede('c.mp4',dict(fala='c-f01',volume_db=1),dict(fala='c-f01',volume_db=2))
+def test_mixar_cama(pronto,capsys):
+    """Música e efeitos feitos um para o outro mantêm a relação entre eles; som do acervo entra pelo nome; `-` é vídeo sem voz."""
+    d=pronto; grava(d/'m8.wav',tom(8.,150)); grava(d/'e1.wav',tom(.8,2000)); (d/'l.json').write_text(json.dumps([dict(arquivo='e1.wav',plano=1,em=.05,volume_db=-6,cede_db=6),dict(arquivo='e1.wav',plano=2,em=3.,volume_db=-6),dict(som='grilo:1',plano=2,em=2.4),dict(silencio=dict(plano=1),menos=['e1.wav'])]))
+    base=lambda voz_,s:['mixar',str(d/'v.mp4'),str(d/'t.json'),voz_,str(d/s),'--trilha',str(d/'m8.wav'),'--efeitos',str(d/'l.json'),'--cama']
+    assert voz.main(base(str(d/'a'),'c.mp4'))==0 and voz.main(base('-','n.mp4'))==0; assert '0 falas' in capsys.readouterr().out
+    for s in ('c.mp4','n.mp4'):
+        x=voz.le_som(str(d/s),2); r=forca(x,2000,7.1,7.7)/forca(x,150,7.1,7.7); assert forca(x,150,.2,.8)<.01*forca(x,150,7.1,7.7)      # o plano 1 calou a música
+        if s=='c.mp4': razao=r; baixa=20*np.log10(forca(x,150,7.1,7.7)/forca(x,150,5.3,5.8)); assert abs(baixa-10)<.6
+    assert abs(razao/r-1)<.03
+    (d/'l.json').write_text('[{"som":"grylo","plano":1,"em":0}]'); assert voz.main(base('-','z.mp4'))==2 and 'grilo' in capsys.readouterr().err and not (d/'z.mp4').exists()
+    assert voz.main(['mixar',str(d/'v.mp4'),str(d/'t.json'),'-',str(d/'z.mp4'),'--cama'])==2
 def test_mixar_recusa(pronto,capsys):
     d=pronto; base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]; s=d/'s.mp4'; s.write_bytes(b'meu'); assert voz.main(base+[str(s)])==2 and s.read_bytes()==b'meu'
     (d/'l.json').write_text('[{"arquivo":"../sumiu.wav","em":1}]'); assert voz.main(base+[str(d/'n.mp4'),'--efeitos',str(d/'l.json')])==2
@@ -241,7 +252,7 @@ def test_mixar_recusa(pronto,capsys):
 
 # privacidade ---------------------------------------------------------------------------------------------------------------------
 def test_sem_caminho_de_usuario():
-    A=[os.path.join(P,x) for x in ('pecas.py','salas.py')]+[os.path.join(d,a) for s in ('comandos','modelos','acervo') for d,_,L in os.walk(os.path.join(P,s)) for a in L if a.endswith(('.py','.md','.json'))]
+    A=[os.path.join(P,x) for x in ('pecas.py','salas.py')]+[os.path.join(d,a) for s in ('comandos','modelos','acervo','som') for d,_,L in os.walk(os.path.join(P,s)) for a in L if a.endswith(('.py','.md','.json'))]
     for a in A: t=open(a,encoding='utf-8').read(); assert not re.search(r'\b[A-Za-z]:[\\/](?![\\/])|[\\/]Users[\\/]|/home/|OneDrive|artifacts/melhorias',t),a
 if __name__=='__main__' and sys.argv[1:]==['grava']:
     a=json.load(open(FICHAS,encoding='utf-8')) if os.path.exists(FICHAS) else {}; b=_hashes(); mudou=[k for k in a if b.get(k)!=a[k]]

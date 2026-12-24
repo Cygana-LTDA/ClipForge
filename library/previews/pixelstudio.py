@@ -21,7 +21,7 @@ def _card(name: str) -> str:
 
 
 def wants(root: Path) -> dict[str, Want]:
-    return {_card(line["item"]): Want(line["stamp"]) for line in lines(_command("--lista"), root, 60, cwd=root / "pixelstudio")}
+    return {_card(line["item"]): Want(why=line["why"]) if line.get("why") else Want(line["stamp"]) for line in lines(_command("--lista"), root, 60, cwd=root / "pixelstudio")}
 
 
 def draw(root: Path, cards: list[str], out: Path):

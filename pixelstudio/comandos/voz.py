@@ -1,17 +1,21 @@
 """As vozes no vídeo: mede cada fala gravada e mistura vozes, trilha e efeitos. Um áudio por fala, com o id no nome: <id>.wav.
   python comandos/voz.py medir <pasta do vídeo> <pasta dos áudios> [--nome N]
-  python comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json]
+  python comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json] [--cama]
 medir grava uma versão nova das falas (<nome>.falas-v2.json, -v3...), com dur_s e, se houver <id>.palavras.json ([[ini, fim], ...] em segundos do áudio), as
 palavras. O vídeo passa a usá-la: rode `video.py final` de novo antes de mixar. mixar usa o arquivo de tempos que o final grava ao lado do mp4.
-lista.json: [{"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"arquivo": "passo.wav", "plano": 4, "em": 0.3}, {"trilha_some": [20.1, 21.4]},
+lista.json: [{"som": "gaivota:duas", "plano": 4, "em": 0.3}, {"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"trilha_some": [20.1, 21.4]},
   {"fala": "x-f03", "volume_db": 4}]
-  arquivo é relativo à própria lista; com plano, em conta do começo do plano; trilha_some cala a música naquele trecho;
+  som é do acervo (comandos/acervo.py listar --tipo som), gerado na hora; arquivo é um WAV, relativo à própria lista. Com plano, em conta do começo do plano.
+  Tudo o que uma linha aceita (presa a uma fala, repetida, fundo, cede_db, silencio) está em som/pista.py. trilha_some cala a música naquele trecho;
   fala sobe ou desce só aquela gravação. Nada é igualado sozinho: uma fala bem mais alta ou mais baixa que as outras vira aviso, com a linha pronta, e quem decide é quem ouve,
   porque sussurro e grito são assim de propósito.
+--cama: a música foi composta para este vídeo e os volumes da lista foram acertados com ela (comandos/sons.py compor): as duas andam juntas, na força da voz, e
+  descem 10 dB embaixo de cada fala. Sem --cama, a trilha é uma faixa qualquer: repete se for curta, e só ela desce. Vídeo sem voz: escreva - no lugar da pasta dos áudios.
 Nada é sobrescrito."""
 import os,sys,re,json,argparse,subprocess,tempfile,math
 import numpy as np
 TAXA=48000; ALVO=-14.; PICO=-1.5      # LUFS e dBTP que as redes esperam
+CAMA=-16.      # LUFS da música quando os volumes de uma lista foram acertados com ela (comandos/sons.py compor)
 BAIXA=dict(creationflags=0x4000) if os.name=='nt' else {}
 class Erro(Exception): pass
 def _roda(*c,entrada=None):
@@ -122,8 +126,13 @@ def _rampa(alvo,desce,sobe):
 def volume(a):
     """(LUFS, dBTP) de um arquivo."""
     t=_roda('ffmpeg','-hide_banner','-nostats','-i',a,'-map','0:a:0','-af','loudnorm=print_format=json','-f','null','-').stderr.decode('utf-8','replace'); d=json.loads(t[t.rindex('{'):t.rindex('}')+1]); return float(d['input_i']),float(d['input_tp'])
-def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None):
-    """Grava `saida` com a imagem de `video` intocada e o som misturado perto de -14 LUFS."""
+def _pista():
+    """som/pista.py, também quando só comandos/ está no caminho do Python."""
+    A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if A not in sys.path[:1]: sys.path.insert(0,A)      # na frente: rodado direto, `import acervo` acharia o comando
+    from som import pista; return pista
+def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None,cama=False,alvo=ALVO):
+    """Grava `saida` com a imagem de `video` intocada e o som misturado perto de `alvo` LUFS. audios='-' é um vídeo sem voz."""
     saida=os.path.abspath(saida)
     if os.path.exists(saida): raise Erro(f'{saida} já existe; escolha outro nome')
     if not saida.lower().endswith('.mp4'): raise Erro('a saída precisa terminar em .mp4')
@@ -133,6 +142,9 @@ def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None):
     if not isinstance(T,dict) or not _num(T.get('dur')) or not isinstance(T.get('falas'),list) or not all(isinstance(f,dict) and isinstance(f.get('id'),str) and _num(f.get('ini')) and _num(f.get('dur')) and f['ini']>=0 for f in T['falas']): raise Erro(f'{tempos} não é um arquivo de tempos do estúdio')
     dv=float(_roda('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=duration','-of','csv=p=0',video).stdout.decode().strip().strip(',')); N=int(round(dv*TAXA)); avisos=[]
     if abs(dv-T['dur'])>.15: raise Erro(f'o vídeo tem {_s(dv)} s e os tempos são de um de {_s(T["dur"])} s; use o arquivo gravado junto com este mp4')
+    if cama and not trilha: raise Erro('--cama é a música com os efeitos: diga qual com --trilha')
+    if audios=='-': T={**T,'falas':[]}; mudas=_json(tempos)['falas']      # os efeitos ainda se prendem às falas do roteiro
+    else: mudas=T['falas']
     falta=[f['id'] for f in T['falas'] if not _voz(audios,f['id'])]
     if falta: raise Erro('falta o áudio de: '+', '.join(falta))
     E=_json(efeitos) if efeitos else []; ganho={}; niveis={}
@@ -157,50 +169,59 @@ def mixar(video,tempos,audios,saida,trilha=None,volume_trilha=0.,efeitos=None):
     for i,q in niveis.items() if meio else ():
         d=20*math.log10(q/meio)
         if abs(d)>6: avisos.append(f'{i} está {abs(d):.0f} dB mais {"alta" if d>0 else "baixa"} que o meio das falas; se não é {"grito" if d>0 else "sussurro"}, ponha na lista {{"fala": "{i}", "volume_db": {round(ganho.get(i,0)-d)}}}')
-    voz=_rms(som); cala=np.zeros(len(fala),bool); P={p.get('plano'):p for p in T.get('planos',[]) if isinstance(p,dict)}
-    for e in E:
-        if isinstance(e,dict) and 'fala' in e: continue
-        if isinstance(e,dict) and set(e)=={'trilha_some'} and isinstance(e['trilha_some'],list) and len(e['trilha_some'])==2 and all(map(_num,e['trilha_some'])) and 0<=e['trilha_some'][0]<e['trilha_some'][1]: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True; continue
-        if not isinstance(e,dict) or set(e)-{'arquivo','em','volume_db','plano'} or not isinstance(e.get('arquivo'),str) or not _num(e.get('em')) or not _num(e.get('volume_db',0)) or ('plano' in e and e['plano'] not in P): raise Erro(f'efeito que não entendi: {json.dumps(e,ensure_ascii=False)}')
-        em=e['em']+(P[e['plano']]['ini'] if 'plano' in e else 0.); a=os.path.join(os.path.dirname(os.path.abspath(efeitos)),e['arquivo'])
-        if not 0<=em<dv: raise Erro(f'o efeito {e["arquivo"]} cai em {_s(em)} s, fora do vídeo')
-        if not os.path.isfile(a): raise Erro(f'não achei o efeito {a}')
-        poe(le_som(a,2)*_db(e.get('volume_db',0)),em)
+    voz=_rms(som); cala=np.zeros(len(fala),bool); fx=np.zeros_like(som); P=_pista() if E or cama else None; C=[]
+    if P:
+        try:
+            q=P.Tempos({**T,'falas':mudas,'planos':[p for p in T.get('planos',[]) if isinstance(p,dict) and 'plano' in p]}); q.dur=dv; E=P.acerta(E,q,P.pulsos_de(trilha) if trilha else None)
+            C=P.camadas(E,q,N,os.path.dirname(os.path.abspath(efeitos or tempos)),lambda a:le_som(a,2).T)
+        except P.Erro as e: raise Erro(str(e)) from None
+        if C: fx=P.soma(C,N).T.astype(np.float32)
+        for e in E:
+            if 'trilha_some' in e: a,b=e['trilha_some']; cala[int(a*100):int(b*100)]=True
     if trilha:
-        m=le_som(trilha,2)
-        if len(m)<N: avisos.append(f'a trilha tem {_s(len(m)/TAXA)} s e foi repetida para cobrir o vídeo'); m=np.tile(m,(-(-N//len(m)),1))
-        m=m[:N].copy(); r=_rms(m)
+        m=le_som(trilha,2); g=_rampa(np.where(fala,0.,1.),.18,.45); some=_rampa(np.where(cala,0.,1.),.25,.4); estica=lambda g:np.interp(np.arange(N)/(TAXA/100),np.arange(len(g)),g).astype(np.float32)[:,None]
+        if len(m)<N and not cama: avisos.append(f'a trilha tem {_s(len(m)/TAXA)} s e foi repetida para cobrir o vídeo'); m=np.tile(m,(-(-N//len(m)),1))
+        if len(m)<N-TAXA//10: avisos.append(f'a música tem {_s(len(m)/TAXA)} s e o vídeo, {_s(dv)} s: componha de novo com os tempos deste vídeo')
+        m=np.pad(m[:N],((0,max(0,N-len(m))),(0,0))); r=_rms(m)
         if not r: raise Erro('a trilha está em silêncio')
-        if voz: m*=voz/r*_db(-9)      # sozinha, a trilha fica 9 dB abaixo da voz
-        g=_rampa(np.where(fala,0.,1.),.18,.45); g=_db(-12*(1-g))*_rampa(np.where(cala,0.,1.),.25,.4)      # debaixo da voz, mais 12 dB
-        g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); m*=np.interp(np.arange(N)/(TAXA/100),np.arange(len(g)),g).astype(np.float32)[:,None]; som+=m*_db(volume_trilha)
+        baixa=lambda m:P.abaixa(m.T,E,C,q).T.astype(np.float32) if P else m      # o que a lista pede: cede_db e silencio
+        if cama:      # os volumes da lista valem para a música em CAMA LUFS; juntas, música e lista ficam na força da voz
+            m=baixa(m*_db(CAMA-P.B.lufs(m.T)))*estica(some)+fx; fx=np.zeros_like(som)
+            if voz: m*=voz/_db(P.B.lufs(m.T))
+            m*=estica(_db(-10*(1-g)))
+        else:
+            if voz: m*=voz/r*_db(-9)      # sozinha, a trilha fica 9 dB abaixo da voz
+            g=_db(-12*(1-g))*some      # debaixo da voz, mais 12 dB
+            g*=np.clip(np.minimum(np.arange(len(g))/20,(N/TAXA*100-np.arange(len(g)))/80),0,1); m=baixa(m)*estica(g)
+        som+=m*_db(volume_trilha)
+    som+=fx
     if not np.abs(som).max()>1e-5: raise Erro('não há som para misturar')
     os.makedirs(os.path.dirname(os.path.abspath(saida)),exist_ok=True); parcial=saida[:-4]+'.parcial.mp4'
     with tempfile.TemporaryDirectory() as tmp:
-        bruto,pronto=os.path.join(tmp,'bruto.wav'),os.path.join(tmp,'pronto.wav'); _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i','-','-c:a','pcm_f32le',bruto,entrada=som.tobytes()); g=ALVO-volume(bruto)[0]
+        bruto,pronto=os.path.join(tmp,'bruto.wav'),os.path.join(tmp,'pronto.wav'); _roda('ffmpeg','-v','error','-y','-f','f32le','-ar',str(TAXA),'-ac','2','-i','-','-c:a','pcm_f32le',bruto,entrada=som.tobytes()); g=alvo-volume(bruto)[0]
         if not math.isfinite(g): raise Erro('o som é baixo ou curto demais para medir o volume')
         for _ in range(4):      # o limitador tira um pouco do volume: mede e corrige
             _roda('ffmpeg','-v','error','-y','-i',bruto,'-af',f'volume={g:.3f}dB,aresample={TAXA*4},alimiter=limit={_db(PICO-.3):.4f}:level=false:attack=2:release=60,aresample={TAXA}','-c:a','pcm_f32le',pronto); i,_p=volume(pronto)
-            if abs(ALVO-i)<.3: break
-            g+=ALVO-i
+            if abs(alvo-i)<.3: break
+            g+=alvo-i
         try:
             _roda('ffmpeg','-v','error','-y','-i',video,'-i',pronto,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',parcial); i,p=volume(parcial)
             if os.path.exists(saida): raise Erro(f'{saida} apareceu enquanto eu misturava; escolha outro nome')
             os.rename(parcial,saida)
         finally:
             if os.path.exists(parcial): os.remove(parcial)
-    if abs(i-ALVO)>1: avisos.append('o volume não chegou ao alvo: há pico muito acima do resto em alguma fala ou efeito')
+    if abs(i-alvo)>1: avisos.append('o volume não chegou ao alvo: há pico muito acima do resto em alguma fala ou efeito')
     print(f'{saida}  {_s(dv)} s, {len(F)} falas, {i:.1f} LUFS, pico {p:.1f} dBTP, imagem copiada sem recompressão'.replace(' -',' −')); [print('- '+a) for a in avisos]; return avisos
 def main(argv=None):
     for f in (sys.stdout,sys.stderr):
         if hasattr(f,'reconfigure'): f.reconfigure(encoding='utf-8',errors='replace')      # o console do Windows não conhece «−» nem todo acento
     p=argparse.ArgumentParser(prog='voz.py',description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); s=p.add_subparsers(dest='comando',required=True)
     q=s.add_parser('medir',help='mede cada fala e grava uma versão nova do .falas.json'); q.add_argument('pasta',help='pasta do vídeo'); q.add_argument('audios',help='pasta com <id>.wav e, se houver, <id>.palavras.json'); q.add_argument('--nome',help='qual história, se a pasta tiver falas de mais de uma')
-    q=s.add_parser('mixar',help='põe vozes, trilha e efeitos no vídeo, sem mexer na imagem'); q.add_argument('video'); q.add_argument('tempos',help='o -tempos.json gravado junto com o mp4'); q.add_argument('audios'); q.add_argument('saida',help='mp4 novo; não sobrescreve'); q.add_argument('--trilha',help='música; repete se for curta e abaixa embaixo da voz'); q.add_argument('--volume-trilha',type=float,default=0.,metavar='dB',help='mais (6) ou menos (-6) música que o padrão'); q.add_argument('--efeitos',metavar='lista.json',help='efeitos sonoros e pausas da trilha')
+    q=s.add_parser('mixar',help='põe vozes, trilha e efeitos no vídeo, sem mexer na imagem'); q.add_argument('video'); q.add_argument('tempos',help='o -tempos.json gravado junto com o mp4'); q.add_argument('audios',help='pasta com <id>.wav; - num vídeo sem voz'); q.add_argument('saida',help='mp4 novo; não sobrescreve'); q.add_argument('--trilha',help='música; abaixa embaixo da voz'); q.add_argument('--volume-trilha',type=float,default=0.,metavar='dB',help='mais (6) ou menos (-6) música que o padrão'); q.add_argument('--efeitos',metavar='lista.json',help='efeitos sonoros e pausas da trilha'); q.add_argument('--cama',action='store_true',help='a trilha e a lista foram feitas uma para a outra (comandos/sons.py compor)'); q.add_argument('--alvo',type=float,default=ALVO,metavar='LUFS',help='volume final (padrão -14)')
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     try:
         if a.comando=='medir': medir(a.pasta,a.audios,a.nome)
-        else: mixar(a.video,a.tempos,a.audios,a.saida,a.trilha,a.volume_trilha,a.efeitos)
+        else: mixar(a.video,a.tempos,a.audios,a.saida,a.trilha,a.volume_trilha,a.efeitos,a.cama,a.alvo)
     except Erro as e: print(f'erro: {e}',file=sys.stderr); return 2
     return 0
 if __name__=='__main__': sys.exit(main())

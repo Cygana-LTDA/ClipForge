@@ -246,6 +246,15 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 60. Os vídeos foram conferidos só por folhas de quadros. Em 23/12 ele abriu o da AtomX no celular («Deu boa»). Falta ver os
     outros quatro tocando.
 64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
+98. **«Não pisca» (Cygana): robô leve ou médio na voz do olho?** Ele vai decidir com o pessoal. As duas versões estão em
+    `artifacts/historias/cygana-sexta/entrega-v2/`, com a receita no `LEIA.md`.
+99. **«Casa comigo?» (IRISAC): a versão 3 com vozes está boa?** `artifacts/melhorias-ondas/irisac-final/irisac-casa-comigo-teste-v3.mp4`.
+100. **Vozes para publicar.** O áudio dos dois vídeos é do plano grátis do ElevenLabs, só para teste. Falta o usuário assinar o
+    Starter, na conta que escolher; depois, gerar as falas de novo e montar as versões finais.
+101. **Ouvir os temas sozinhos.** Ninguém ouviu `sons.py tema` das duas músicas. Há 20 s de cada em `artifacts/melhorias-ondas/sons-acervo/`.
+102. O efeito de robô e o corte das falas são scripts da história da Cygana (`vozes/robo.py`, `vozes/cortar.py`). Levar ao estúdio
+    se a voz com robô for aprovada ou outra história precisar deles.
+103. **Acabamento do olho da Cygana: linha lisa ou com luz?** Os vídeos usam «com luz», escolha provisória do agente.
 
 ### Material de teste e ferramentas
 

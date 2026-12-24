@@ -4,7 +4,7 @@ Each drawer file says what an item's picture depends on (`stamp`) and asks the m
 stored under its stamp, so it is made again only when the item, or the code that draws it, changed; two checkouts share
 the ones that are equal. The state is written after every batch: an interrupted run goes on from where it stopped.
 
-Voices and tracks have no picture and no drawer: nothing here invents one."""
+Voices, tracks and sounds have no picture: nothing here invents one."""
 from __future__ import annotations
 
 import json

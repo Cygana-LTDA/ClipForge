@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+## 0.6.0 — 24/12/2026
+
+- **Vozes de verdade.** A seção 1 de `voz-e-som.md` traz o que as duas primeiras histórias com voz ensinaram: licença, sotaque, marcas de direção, bloco por personagem e corte.
+- **Efeitos e música por código.** A seção 3 de `voz-e-som.md` ensina a usar os sons e os temas do acervo, a lista presa a planos e falas, e o que as duas primeiras histórias mostraram. Tudo como opção.
+
 ## 0.5.3 — 23/12/2026
 
 - Tudo o que o usuário aprova entra no acervo antes de a história terminar, e não só o que parece reutilizável.

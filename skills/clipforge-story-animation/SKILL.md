@@ -2,7 +2,7 @@
 name: clipforge-story-animation
 description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.5.3"
+  version: "0.6.0"
 ---
 
 # Animação com história

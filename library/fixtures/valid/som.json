@@ -1,0 +1,19 @@
+{
+  "contract": "clipforge.library-item",
+  "contractVersion": 1,
+  "id": "exemplo/sound/campainha",
+  "module": "exemplo",
+  "kind": "sound",
+  "title": "campainha",
+  "summary": "campainha de balcão, uma vez; código próprio, sem amostra",
+  "tags": [
+    "curta"
+  ],
+  "style": "som por código",
+  "owner": "livre",
+  "license": "ClipForge",
+  "version": "",
+  "source": "exemplo/sons.py",
+  "preview": "",
+  "approval": null
+}

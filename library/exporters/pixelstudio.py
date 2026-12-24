@@ -12,7 +12,9 @@ from ..contract import OWN_WORK, item
 from . import Export, channel, tags
 
 MODULE = "pixelstudio"
-KIND = {"personagem": "character", "lugar": "place", "objeto": "object", "acao": "action", "efeito": "effect"}
+KIND = {"personagem": "character", "lugar": "place", "objeto": "object", "acao": "action", "efeito": "effect",
+        "som": "sound", "musica": "track"}
+HEARD = ("som", "musica")
 SECONDS = 60
 
 
@@ -35,14 +37,32 @@ def _cards(root: Path) -> list[dict]:
     return data["itens"]
 
 
+def _music(d: dict) -> tuple[list[str], list[str]]:
+    """(tags, sentences) that let someone who cannot listen choose a piece: what the studio's card describes and measures."""
+    if "descricao" not in d:
+        return [], []
+    said, measured = d["descricao"], d["medido"]
+    slow, fast = measured["bpm"]
+    return [*said["genero"], *said["clima"], *measured["instrumentos"]], [
+        f"energia {said['energia']['nivel']}: {said['energia']['muda']}", f"{measured['tom']}, {slow} a {fast} batidas por minuto",
+        f"serve para: {', '.join(said['serve_para'])}",       # not `evita`: a search for «romântica» would find what is not
+        f"descrita pela partitura, sem ouvir; ficha inteira: pixelstudio/comandos/acervo.py ficha {d['id']}"]
+
+
 def card(d: dict) -> dict:
     owners = d["canal"] if isinstance(d["canal"], list) else [d["canal"]]
     channels = list(dict.fromkeys(map(channel, owners)))
     actions = d.get("acoes") if isinstance(d.get("acoes"), list) else []
     # `owner` is one channel: something shared by two of them is known, but has no single answer
-    return item(MODULE, KIND[d["tipo"]], d["id"], d.get("nome") or d["id"].replace("_", " "), summary=d["resumo"],
-                tags=tags(*(o for o in owners if o != "livre"), *actions), style="pixel art",
-                owner=channels[0] if len(channels) == 1 else "", license=OWN_WORK, source=f"pixelstudio/{d['arquivo']}")
+    heard = d["tipo"] in HEARD
+    told, music = _music(d)
+    summary = "; ".join(filter(None, (d["resumo"], d.get("cena") and f"cena: {d['cena']}", *music, d.get("direitos"))))
+    said = d.get("aprovacao")
+    return item(MODULE, KIND[d["tipo"]], d["id"], d.get("nome") or d["id"].replace("_", " "), summary=summary,
+                tags=tags(*(o for o in owners if o != "livre"), *actions, *told, *(v.replace("_", " ") for v in d.get("variantes", ()) if not v.isdigit())),
+                style="som por código" if heard else "pixel art",
+                owner=channels[0] if len(channels) == 1 else "", license=OWN_WORK, source=f"pixelstudio/{d['arquivo']}",
+                approval={"words": said["palavras"], "date": said["data"], "where": said["onde"]} if said else None)
 
 
 def export(root: Path) -> Export:

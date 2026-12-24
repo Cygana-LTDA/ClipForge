@@ -1,9 +1,9 @@
-"""O que já existe para reusar: personagens, lugares, objetos, ações e efeitos. Um arquivo por assunto, com o desenho e a ficha dele (FICHAS) juntos.
+"""O que já existe para reusar: personagens, lugares, objetos, ações, efeitos, sons e músicas. Um arquivo por assunto, com o desenho (ou o som) e a ficha dele (FICHAS) juntos.
 Importar um arquivo registra o que ele traz:   from acervo.lugares import padaria      -> sala('padaria_pronta'), padaria.forno(S, ...)
 Arquivo novo entra sozinho na lista de `comandos/acervo.py` e nos testes: não há índice para editar."""
 import os,ast,importlib
 import estudio      # abre motor/ e gente/, de onde quer que o acervo seja chamado
-TIPOS={'personagem':'personagens','lugar':'lugares','objeto':'objetos','acao':'acoes','efeito':'efeitos'}      # tipo do item -> pasta
+TIPOS={'personagem':'personagens','lugar':'lugares','objeto':'objetos','acao':'acoes','efeito':'efeitos','som':'sons','musica':'musicas'}      # tipo do item -> pasta
 _A=os.path.dirname(os.path.abspath(__file__))
 def arquivos(pasta): return sorted(f[:-3] for f in os.listdir(os.path.join(_A,pasta)) if f.endswith('.py') and f!='__init__.py')
 def _escrito(a,nome):

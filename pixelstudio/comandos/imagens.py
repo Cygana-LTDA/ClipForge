@@ -2,7 +2,7 @@
   python comandos/imagens.py --lista                      {item, stamp} de cada item, um JSON por linha
   python comandos/imagens.py --pasta PASTA [--item T/ID]  desenha e diz cada arquivo, um JSON por linha; sem --item, tudo
 O `stamp` muda quando muda a ficha, o arquivo do item ou o código que o desenha: é ele que diz qual imagem ficou velha.
-Item que declara não ter figura própria ({'sem_imagem': True} no exemplo) sai com o motivo, em `why`."""
+Item que declara não ter figura própria ({'sem_imagem': True} no exemplo) sai com o motivo, em `why`; som e música também, já na lista."""
 import os,sys,json,re,argparse,hashlib
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)
@@ -10,7 +10,7 @@ import numpy as np
 from comandos import acervo as C
 VERSAO=1      # some um quando este comando passar a desenhar de outro jeito: todas as imagens são refeitas
 CELAS=dict(personagem=(100,150),lugar=(180,320),objeto=(170,170),acao=(110,150),efeito=(180,280)); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
-SEM='a ficha diz que este item não tem figura própria'
+SEM='a ficha diz que este item não tem figura própria'; SEM_SOM='som e música não têm imagem'
 COMPARA=dict(raio_ceu=1,tremor=1)      # efeitos que um quadro só não mostra, e a versão de como são mostrados: some um ao mudar
 SO_TEXTO=('resumo','nome','canal','arquivo','exemplo')      # o que se lê na ficha e não muda o desenho
 _L={}
@@ -31,6 +31,7 @@ def _usados(a,V):
             if os.path.exists(os.path.join(A,'acervo',p,x+'.py')): _usados(f'acervo/{p}/{x}.py',V)
     return V
 def carimbo(d):
+    if d['tipo'] in C.SEM_FIGURA: return hashlib.sha256(repr((VERSAO,d['tipo'],SEM_SOM)).encode()).hexdigest()[:24]      # nada a desenhar, em nenhuma versão do som
     h=hashlib.sha256(repr((VERSAO,CELAS[d['tipo']],sorted((k,v) for k,v in d.items() if k not in SO_TEXTO),C.exemplo(d))).encode())
     if d['tipo']=='efeito' and d['id'] in COMPARA: h.update(f"compara {COMPARA[d['id']]}".encode())
     for p in [*_usados(d['arquivo'],[]),*_comum(d)]: h.update(p.encode()+hashlib.sha256(_le(p).encode()).digest())
@@ -59,6 +60,7 @@ def _compara(d):
     I=com(); m=I.shape[1]//2; I[:,:m]=com(v=0.)[:,:m]; I[:,m-1:m+1]=1.; return I
 def _uma(d,pasta):
     from io_ import write
+    if d['tipo'] in C.SEM_FIGURA: return dict(why=SEM_SOM)
     I=None if C.exemplo(d).get('sem_imagem') else C.desenho(d,*CELAS[d['tipo']])
     if I is not None and d['tipo']=='efeito': I=_compara(d) if d['id'] in COMPARA else _de_perto(d,I)
     if I is None: return dict(why=SEM)
@@ -72,7 +74,7 @@ def main(argv=None):
     if fora: p.error('não existe no acervo: '+', '.join(fora))
     R=[T[i] for i in a.item or T]
     if a.lista:
-        for d in R: _diz(item=nome(d),stamp=carimbo(d))
+        for d in R: _diz(item=nome(d),stamp=carimbo(d),**(dict(why=SEM_SOM) if d['tipo'] in C.SEM_FIGURA else {}))
         return 0
     pasta=os.path.abspath(a.pasta)
     if pasta.lower().startswith(A.lower()+os.sep): p.error('a pasta fica fora do estúdio')

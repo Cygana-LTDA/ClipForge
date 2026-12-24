@@ -8,8 +8,9 @@ numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcio
 | `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
 | `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
-| `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes` e `efeitos`, um arquivo por assunto |
-| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
+| `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons` e `musicas`, um arquivo por assunto |
+| `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
 | `modelos/` | os arquivos com que uma história nova começa |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
@@ -20,6 +21,7 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 | O que é | Onde entra |
 |---|---|
 | Personagem, lugar, objeto, objeto na mão, ação, efeito, transição, moldura ou cartela | **arquivo novo** na pasta certa de `acervo/`, ou no arquivo do mesmo assunto |
+| Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `som/` |
 | Só de uma história | na pasta da história, não aqui |
 | Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
 | Aviso de `confere` | `motor/render_.py` |
@@ -157,6 +159,28 @@ Cada peça com nome pode mudar: `{'notebook':dict(tela='erro'), 'porta':[(0,0),(
 - Por peça: `x y z giro incl tomba visivel tom luz cores tela v`. `luz` e `sol` soltos valem para a sala inteira.
 - Telas (`motor/telas.py`): off, ligada, codigo, erro, azul, certo, barra, alerta, chamada, grafico, mensagens; as que crescem usam `v`.
 - Luz com forma de lanterna: `focos=[dict(p=(x,y,z),alvo=(x,y,z),ang=16,forca=.7)]`, com a sala escura (`luz=.3`).
+
+## Som
+
+Efeitos e música são código, sem amostra e sem download; WAV não entra no Git.
+
+```
+python comandos/acervo.py listar --tipo som --busca telefone
+python comandos/sons.py ouvir patinho:triste                 # ou gerar <pasta> <ids>
+python comandos/sons.py compor <música> <tempos.json> musica.wav      # grava também musica-quebras.json
+python comandos/sons.py pista <lista.json> <tempos.json> efeitos.wav --musica musica.wav      # só para ouvir os efeitos sozinhos
+python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --trilha musica.wav --efeitos <lista.json> --cama
+```
+
+- A lista de efeitos (formato no começo de `som/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
+  aprovadas, em `acervo/sons/listas/`, servem de exemplo.
+- `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
+- **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
+  Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
+- **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.
+- **Música nova:** um arquivo com `partitura()`, em notas (`som/notas.py`), presa aos planos e às falas da história, e `tema(segundos)`, para outro vídeo da mesma marca. `sons.py provar` simula falas mais curtas e mais longas antes de gerar som. Música sem ficha completa
+  não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
+- `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
 
 ## As cinco salas
 

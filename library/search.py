@@ -14,7 +14,7 @@ from .contract import KINDS, name_of
 IGNORED = set("a o as os um uma uns umas de da do das dos em no na nos nas com sem para por e ou que se ao the of".split())
 PLURALS = (("oes", "ao"), ("aes", "ao"), ("ais", "al"), ("eis", "el"), ("ns", "m"), ("res", "r"), ("zes", "z"), ("s", ""))
 ENDINGS = ("ando", "endo", "indo", "ar", "er", "ir", "a", "e", "o")
-KIND_WORDS = {"musica": "track", "pessoa": "character", "movel": "object", "textura": "material", "cenario": "place",
+KIND_WORDS = {"musica": "track", "sonoro": "sound", "barulho": "sound", "ruido": "sound", "pessoa": "character", "movel": "object", "textura": "material", "cenario": "place",
               "ambiente": "place", "narrador": "voice", "logotipo": "brand", "logo": "brand"}
 
 

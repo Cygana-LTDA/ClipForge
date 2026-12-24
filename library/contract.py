@@ -14,7 +14,7 @@ CONTRACT, VERSION = "clipforge.library-item", 1
 KINDS = {
     "character": "personagem", "place": "lugar", "object": "objeto", "action": "ação", "effect": "efeito",
     "material": "material", "light": "luz", "template": "modelo de cena", "element": "elemento de tela",
-    "caption": "legenda", "track": "trilha", "voice": "voz", "brand": "marca",
+    "caption": "legenda", "track": "trilha", "sound": "som", "voice": "voz", "brand": "marca",
 }
 TEXTS = ("id", "module", "kind", "title", "summary", "style", "owner", "license", "version", "source", "preview")
 FIELDS = ("contract", "contractVersion", "id", "module", "kind", "title", "summary", "tags", "style", "owner", "license",
