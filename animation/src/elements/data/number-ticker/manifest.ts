@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import { DECIMALS_VALUES, LOCALE_VALUES, NOTATION_VALUES, type DecimalsProp, type NumberLocale, type Notation } from '../shared-props.ts';
 
 export const TICKER_EASINGS = ['linear', 'easeOut', 'easeInOut'] as const;
@@ -19,7 +19,7 @@ export const numberTickerEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     from: { type: 'number', required: false, default: 0, min: -1e15, max: 1e15, label: 'De' },
     to: { type: 'number', required: true, min: -1e15, max: 1e15, label: 'Até' },
@@ -34,6 +34,12 @@ export const numberTickerEntry = defineEntry({
     y: { type: 'integer', required: false, default: 960, min: 0, max: 1920 },
     size: { type: 'integer', required: false, default: 96, min: 24, max: 400 },
     color: { type: 'color', required: false, default: 'fg' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: { x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 }, size: { default: 160 } },
+    },
   },
 });
 

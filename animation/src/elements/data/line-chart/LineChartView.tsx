@@ -1,6 +1,6 @@
 /**
  * Presentational DataLineChart: draws a ChartFrameState inside a plot box of
- * the 1080 × 1920 frame. No hooks that read time: the caller passes the state
+ * the frame of the document. No hooks that read time: the caller passes the state
  * computed from its own frame, so the element and the DataSound templates
  * draw the same pixels for the same state.
  *
@@ -10,6 +10,7 @@
  */
 
 import { useId, type CSSProperties } from 'react';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { formatNumber, formatX, type NumberFormat, type XFormat } from '../format.ts';
 import { CHART_INK, type ChartInk } from './ink.ts';
@@ -17,8 +18,11 @@ import { niceTicks, pathData, project, type PlotBox } from './math.ts';
 import type { ChartFrameState } from './state.ts';
 
 /** Minimum safe margins for text (docs/index.html#animacao-lint). */
-const TEXT_LEFT = 48;
-const TEXT_RIGHT = 1080 - 130;
+const VERTICAL = { textLeft: 48, textRight: 1080 - 130, tickSize: 26, scaleSize: 28, tickLength: 14, glowWidth: 22, lineWidth: 7, halo: 46, head: 11 };
+/** Bigger labels and a stronger line: the horizontal is seen smaller. */
+const HORIZONTAL = { tickSize: 40, scaleSize: 40, tickLength: 16, glowWidth: 28, lineWidth: 9, halo: 58, head: 14 };
+/** Room of one label of the axis in the horizontal, px. */
+const TICK_ROOM = 210;
 
 export interface LineChartViewProps {
   state: ChartFrameState;
@@ -42,6 +46,8 @@ const ABS: CSSProperties = { position: 'absolute', left: 0, top: 0 };
 export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK }: LineChartViewProps) {
   // Gradient ids must be valid in url(#…); useId output can contain ':'.
   const uid = `cfdl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const { width, height, horizontal, textArea } = useScreen();
+  const { textLeft, textRight, tickSize, scaleSize, tickLength, glowWidth, lineWidth, halo, head } = horizontal ? { ...HORIZONTAL, textLeft: textArea.left, textRight: textArea.right } : VERTICAL;
   const map = project(box, state.xRange, state.domain);
   const pixels = state.vertices.map(([x, y]) => [map.x(x), map.y(y)] as [number, number]);
   const line = pathData(pixels);
@@ -51,12 +57,11 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
     fill && pixels.length > 1
       ? `${line}L${headPx[0].toFixed(2)} ${zeroY.toFixed(2)}L${pixels[0][0].toFixed(2)} ${zeroY.toFixed(2)}Z`
       : null;
-  const ticks = xAxis ? niceTicks(state.xRange.min, state.xRange.max, 5) : [];
-  const tickSize = 26;
+  const ticks = xAxis ? niceTicks(state.xRange.min, state.xRange.max, horizontal ? Math.max(2, Math.round((box.right - box.left) / TICK_ROOM)) : 5) : [];
 
   return (
     <>
-      <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={ABS} aria-hidden="true">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={ABS} aria-hidden="true">
         <defs>
           <linearGradient id={`${uid}a`} x1="0" y1={box.top} x2="0" y2={zeroY} gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor={color} stopOpacity={0.42} />
@@ -77,24 +82,24 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
         )}
         {ticks.map((t) => {
           const x = map.x(t);
-          return <line key={t} x1={x} y1={box.bottom} x2={x} y2={box.bottom + 14} stroke={t <= state.head ? ink.tickPassed : ink.tickFuture} strokeWidth={3} />;
+          return <line key={t} x1={x} y1={box.bottom} x2={x} y2={box.bottom + tickLength} stroke={t <= state.head ? ink.tickPassed : ink.tickFuture} strokeWidth={3} />;
         })}
         {area && <path d={area} fill={`url(#${uid}a)`} />}
-        <path d={line} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={22} strokeLinejoin="round" strokeLinecap="round" />
-        <path d={line} fill="none" stroke={color} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={headPx[0]} cy={headPx[1]} r={46} fill={`url(#${uid}h)`} />
-        <circle cx={headPx[0]} cy={headPx[1]} r={11} fill={ink.head} />
+        <path d={line} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={glowWidth} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line} fill="none" stroke={color} strokeWidth={lineWidth} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={headPx[0]} cy={headPx[1]} r={halo} fill={`url(#${uid}h)`} />
+        <circle cx={headPx[0]} cy={headPx[1]} r={head} fill={ink.head} />
       </svg>
       {scaleLabel && (
         <div
           {...textMark(marks?.scale)}
           style={{
             ...ABS,
-            left: Math.max(TEXT_LEFT, box.left),
+            left: Math.max(textLeft, box.left),
             top: scaleLabel.y,
             transform: 'translateY(-50%)',
             fontFamily,
-            fontSize: 28,
+            fontSize: scaleSize,
             fontWeight: 600,
             lineHeight: 1,
             color: ink.scaleLabel,
@@ -111,7 +116,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
           // Width estimate from the character count (no text measurement in
           // the frame): keeps the first/last label inside the safe margins.
           const half = (text.length * tickSize * 0.6) / 2;
-          const center = Math.min(TEXT_RIGHT - half, Math.max(TEXT_LEFT + half, map.x(t)));
+          const center = Math.min(textRight - half, Math.max(textLeft + half, map.x(t)));
           return (
             <div
               key={t}

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 import { METRIC_FORMAT_FIELDS, POINT_FIELD, type MetricFormatProps } from '../metric-props.ts';
 
@@ -16,7 +16,7 @@ export const statCardEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     items: {
       type: 'list',
@@ -40,6 +40,11 @@ export const statCardEntry = defineEntry({
     countFrames: { type: 'integer', required: false, default: 12, min: 0, max: 60, label: 'Quadros contando', description: '0 mostra o número pronto.' },
     y: { type: 'integer', required: false, default: 800, min: 300, max: 1300, label: 'Centro (px)' },
     exit: { type: 'boolean', required: false, default: false, label: 'Sai com o gesto no fim da camada' },
+  },
+  formats: {
+    horizontal: {
+      props: { y: { default: 390, min: 260, max: 820 } },
+    },
   },
 });
 

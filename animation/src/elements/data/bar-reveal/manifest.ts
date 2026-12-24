@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 import { METRIC_FORMAT_FIELDS, type MetricFormatProps } from '../metric-props.ts';
 
@@ -16,7 +16,7 @@ export const barRevealEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     dataRef: { type: 'dataRef', required: true, label: 'Série', description: 'Um ponto por barra, na ordem em que aparecem.' },
     labels: { type: 'list', required: true, min: 2, max: 6, of: { type: 'text', maxChars: 28, maxLines: 1 }, label: 'Rótulos', description: 'Um por ponto da série.' },
@@ -27,6 +27,11 @@ export const barRevealEntry = defineEntry({
     cueWords: cueWordsField(6, 'barra'),
     frames: { type: 'integer', required: false, default: 24, min: 6, max: 90, label: 'Quadros de cada barra' },
     y: { type: 'integer', required: false, default: 800, min: 300, max: 1300, label: 'Centro (px)' },
+  },
+  formats: {
+    horizontal: {
+      props: { y: { default: 390, min: 300, max: 800 } },
+    },
   },
 });
 

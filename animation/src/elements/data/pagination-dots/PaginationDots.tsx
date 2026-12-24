@@ -1,12 +1,14 @@
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
-import { DEFAULT_DOTS, paginationLayout } from './layout.ts';
+import { useScreen } from '../../../runtime/screen.tsx';
+import { DEFAULT_DOTS, paginationLayout, WIDE_DOTS } from './layout.ts';
 import type { PaginationDotsProps } from './manifest.ts';
 
 /** Presentational dots row; `active` is 0-based here. */
 export function DotsView({ count, active, frame, x, y, color, inactiveColor }: { count: number; active: number; frame: number; x: number; y: number; color: string; inactiveColor: string }) {
-  const boxes = paginationLayout(count, active, frame, x);
-  const d = DEFAULT_DOTS.dot;
+  const geometry = useScreen().horizontal ? WIDE_DOTS : DEFAULT_DOTS;
+  const boxes = paginationLayout(count, active, frame, x, geometry);
+  const d = geometry.dot;
   return (
     <>
       {boxes.map((box, i) => (

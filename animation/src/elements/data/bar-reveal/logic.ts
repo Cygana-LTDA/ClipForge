@@ -14,3 +14,9 @@ export function barShares(series: ResolvedDataSeries, labels: readonly string[])
   const top = Math.max(...values);
   return { values, shares: values.map((value) => (top === 0 ? 0 : value / top)) };
 }
+
+/** Rows of the horizontal: fewer bars are thicker, and six still fit above the caption area. */
+export function wideRows(count: number): { row: number; bar: number; number: number } {
+  const row = Math.min(140, Math.floor(560 / count));
+  return { row, bar: Math.round(row * 0.54), number: count <= 4 ? 64 : 56 };
+}

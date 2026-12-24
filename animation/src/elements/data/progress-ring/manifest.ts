@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 
 export const RING_SHAPES = ['ring', 'arcs'] as const;
@@ -18,7 +18,7 @@ export const progressRingEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     items: { type: 'list', required: true, min: 2, max: 8, of: { type: 'text', maxChars: 32, maxLines: 2 }, label: 'Itens' },
     startAt: { type: 'integer', required: false, default: 12, min: 0, max: 900, label: 'Quadro do primeiro item' },
@@ -31,6 +31,16 @@ export const progressRingEntry = defineEntry({
     strokeWidth: { type: 'integer', required: false, default: 12, min: 6, max: 40, label: 'Espessura (px)' },
     color: { type: 'color', required: false, label: 'Cor do avanço', description: 'Sem valor, a cor de linha da marca.' },
     trackColor: { type: 'color', required: false, label: 'Cor do trilho', description: 'Sem valor, a cor inativa da superfície.' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        x: { default: 620, min: 340, max: 1580, description: 'A lista dos itens fica do lado com mais espaço.' },
+        y: { default: 390, min: 340, max: 760 },
+        radius: { default: 230 },
+        strokeWidth: { default: 20 },
+      },
+    },
   },
 });
 

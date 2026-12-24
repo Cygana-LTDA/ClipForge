@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import { ICON_NAMES, type IconName } from './icons.ts';
 
 /**
@@ -16,7 +16,7 @@ export const ghostIconEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     icon: { type: 'enum', required: true, values: [...ICON_NAMES], label: 'Ícone' },
     color: { type: 'color', required: false, default: 'muted' },
@@ -25,6 +25,13 @@ export const ghostIconEntry = defineEntry({
     strokeWidth: { type: 'integer', required: false, default: 6, min: 3, max: 24, label: 'Traço (px)' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080 },
     y: { type: 'integer', required: false, default: 998, min: 0, max: 1920 },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      // Behind the plot of data.line-chart where it is by default.
+      props: { size: { default: 380 }, x: { default: 960, max: 1920 }, y: { default: 385, max: 1080 } },
+    },
   },
 });
 
