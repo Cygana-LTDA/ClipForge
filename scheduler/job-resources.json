@@ -149,7 +149,7 @@
       "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam); a etapa é a suíte",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": 3165,
+      "ramMiB": 3700,
       "vramMiB": 418,
       "cpuPercent": 50,
       "threads": null,
@@ -158,7 +158,7 @@
       "stages": {
         "scripts": {"cpuPercent": 9, "ramMiB": 153, "vramMiB": 0},
         "scheduler": {"cpuPercent": 18, "ramMiB": 224, "vramMiB": 0},
-        "vertical-ad": {"cpuPercent": 22, "ramMiB": 2258, "vramMiB": 418},
+        "vertical-ad": {"cpuPercent": 28, "ramMiB": 3700, "vramMiB": 418},
         "scene3d": {"cpuPercent": 19, "ramMiB": 1358, "vramMiB": 0},
         "pixelstudio": {"cpuPercent": 9, "ramMiB": 3165, "vramMiB": 0},
         "library": {"cpuPercent": 8, "ramMiB": 126, "vramMiB": 0},
@@ -174,7 +174,7 @@
         "animation-render": {"cpuPercent": 23, "ramMiB": 393, "vramMiB": 0},
         "frontend": {"cpuPercent": 18, "ramMiB": 599, "vramMiB": 0}
       },
-      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas clip-producer e animation-golden são de 23/12/2026 e as pixelstudio e library de 24/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros: a pixelstudio foi de 561 a 3.165 MiB quando os testes passaram a sintetizar músicas inteiras. Uma execução focada declara a suíte inteira, ou a maior memória que as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
+      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas clip-producer e animation-golden são de 23/12/2026 e as pixelstudio e library de 24/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros: a pixelstudio foi de 561 a 3.165 MiB quando os testes passaram a sintetizar músicas inteiras. As linhas vertical-ad e animation-golden valem todas as partes da suíte juntas (run_tests.py, SPLITS; 24/12/2026: duas partes do anúncio usaram 2.959 MiB, e quatro conjuntos dourados, 1.141 MiB sem o que os processos dividem); a rodada declara só as partes que vai abrir. Uma execução focada declara a suíte inteira, ou a memória que ela mesma ou as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
     }
   }
 }

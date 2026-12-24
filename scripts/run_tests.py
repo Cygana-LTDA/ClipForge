@@ -78,11 +78,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEDULER_SCRIPTS = ROOT / "scheduler"
-if str(SCHEDULER_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCHEDULER_SCRIPTS))
+for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
 
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
+import suite_parts  # noqa: E402  (beside this file)
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
 
@@ -467,11 +469,18 @@ class Split:
     parts: int
     ram_mib: int
     cpu_percent: int
+    ceiling_mib: int = 0                        # committed memory of one part; 0: one tree, with the ceiling of the run
+    together: tuple[tuple[str, ...], ...] = ()  # files that share a preparation: always in the same part
+    by_method: tuple[str, ...] = ()             # xUnit classes too long to be one unit (a class never leaves its thread)
 
 
 SPLITS = {
     "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
+    "vertical-ad": Split(3, 1250, 8, ceiling_mib=4096, together=(
+        ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
 }
+PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
+PARTS_DIFFER = 6                    # exit code: every part passed, but together they are not the suite
 
 
 def splits(suite: str, args: list[str]) -> bool:
@@ -683,14 +692,16 @@ class ProcessTree:
             info = _CompletionPort(None, self.port)
             _k32.SetInformationJobObject(self.job, _COMPLETION_PORT, ctypes.byref(info), ctypes.sizeof(info))
 
-    def start(self, cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen:
+    def start(self, cmd: list[str], cwd: Path, env: dict[str, str], log=None) -> subprocess.Popen:
+        """`log`: an open file for everything the tree prints; None is this terminal."""
+        output = {} if log is None else {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": subprocess.STDOUT}
         if os.name != "nt":
             self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True,
-                                         preexec_fn=lambda: os.nice(10))
+                                         preexec_fn=lambda: os.nice(10), **output)
             return self.proc
         # suspended until it is inside the job: a child started before that would escape it
         flags = subprocess.BELOW_NORMAL_PRIORITY_CLASS | _CREATE_SUSPENDED
-        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=flags)
+        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=flags, **output)
         handle = int(self.proc._handle)  # type: ignore[attr-defined]
         if not _k32.AssignProcessToJobObject(self.job, handle):
             error = ctypes.get_last_error()
@@ -839,27 +850,102 @@ def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, pe
                 pass
             tree.kill(130)
             raise
-        deadline = time.monotonic() + LEFTOVER_GRACE_S
-        while tree.accounting()[1] and time.monotonic() < deadline:
-            time.sleep(0.1)
-        leftovers = [info[0] for info in map(process_info, tree.pids()) if info]
-        if leftovers:
-            say(f"encerrando {len(leftovers)} processo(s) que o passo deixou para trás: "
-                f"{', '.join(sorted(set(leftovers)))}")
-        tree.kill(0 if proc.returncode == 0 else 1)
-        peak = tree.peak_commit_mib() or 0.0
-        if tree.ceiling_hit():
-            say(f"o teto de RAM de {ram_mib} MiB recusou uma alocação: falhas de memória neste passo vêm dele. "
-                f"Se o uso for legítimo, suba com --ram-mib (ou {RAM_ENV}) e anote o pico")
-            peak = min(peak, ram_mib)       # Windows counts the refused request in the job's peak
-        peaks.commit_mib = max(peaks.commit_mib, peak)
-        peaks.total_processes += tree.accounting()[0]
-        peaks.cpu_seconds += tree.cpu_seconds()
+        end_tree(tree, peaks)
         return proc.returncode
     finally:
         if tree.proc is not None and tree.proc.poll() is None:
             tree.kill()
         tree.close()
+
+
+def end_tree(tree: ProcessTree, peaks: Peaks, who: str = "o passo") -> None:
+    """The first process of the tree ended: end what it left behind and add what the tree used to `peaks`."""
+    deadline = time.monotonic() + LEFTOVER_GRACE_S
+    while tree.accounting()[1] and time.monotonic() < deadline:
+        time.sleep(0.1)
+    leftovers = [info[0] for info in map(process_info, tree.pids()) if info]
+    if leftovers:
+        say(f"encerrando {len(leftovers)} processo(s) que {who} deixou para trás: "
+            f"{', '.join(sorted(set(leftovers)))}")
+    tree.kill(0 if tree.proc.returncode == 0 else 1)
+    peak = tree.peak_commit_mib() or 0.0
+    if tree.ceiling_hit():
+        say(f"o teto de RAM de {tree.ram_mib} MiB recusou uma alocação: falhas de memória neste passo vêm dele. "
+            f"Se o uso for legítimo, suba com --ram-mib (ou {RAM_ENV}) e anote o pico")
+        peak = min(peak, tree.ram_mib)      # Windows counts the refused request in the job's peak
+    peaks.commit_mib = max(peaks.commit_mib, peak)
+    peaks.total_processes += tree.accounting()[0]
+    peaks.cpu_seconds += tree.cpu_seconds()
+
+
+@dataclass
+class Part:
+    """One process of a suite that runs in parts."""
+    name: str
+    cmd: list[str]
+    log: Path
+    env: dict[str, str]
+    quiet: bool = False                 # its log only matters when it fails
+
+
+def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: int, peaks: Peaks) -> dict[str, int]:
+    """{part: exit code}. Each part has a tree, a ceiling and a log of its own, printed whole when it ends; a part that
+    fails does not stop the others, so one run shows every failure. A quiet one (the listing: small and short) runs
+    beside them and never opens the room for one more. Whatever ends this function ends them all."""
+    waiting, live, codes = list(parts), [], {}
+
+    def ended(part: Part, code: int, seconds: float, used: Peaks) -> None:
+        codes[part.name] = code
+        if part.quiet and not code:
+            return
+        say(f"{suite}, {part.name}: {'ok' if not code else f'FALHOU (código {code})'} em {seconds:.0f} s, "
+            f"pico de {used.commit_mib:.0f} MiB. O registro dela:")
+        try:
+            print(part.log.read_text(encoding="utf-8", errors="replace"), flush=True)
+        except OSError as error:
+            say(f"sem registro: {error}")
+
+    try:
+        while waiting or live:
+            while waiting and (waiting[0].quiet or sum(not part.quiet for part, *_ in live) < at_once):
+                part = waiting.pop(0)
+                tree, log = ProcessTree(ram_mib), None
+                try:
+                    log = open(part.log, "wb")
+                    tree.start(part.cmd, cwd, part.env, log)
+                except OSError as error:
+                    if log is not None:
+                        log.close()
+                    tree.close()
+                    say(f"{suite}, {part.name}: NÃO COMEÇOU: {error}")
+                    codes[part.name] = 1
+                    continue
+                live.append((part, tree, log, time.monotonic()))
+            peaks.sample(*(tree for _, tree, _, _ in live))
+            peaks.commit_mib = max(peaks.commit_mib, sum(tree.peak_commit_mib() or 0.0 for _, tree, _, _ in live))
+            for item in [item for item in live if item[1].proc.poll() is not None]:
+                part, tree, log, started = item
+                seconds, used = time.monotonic() - started, Peaks()
+                end_tree(tree, used, part.name)
+                live.remove(item)
+                tree.close()
+                log.close()
+                peaks.total_processes += used.total_processes
+                peaks.cpu_seconds += used.cpu_seconds
+                ended(part, tree.proc.returncode, seconds, used)
+            if live:
+                time.sleep(0.25)
+    except KeyboardInterrupt:
+        deadline = time.monotonic() + CTRL_C_GRACE_S            # they got it too: a moment to stop by themselves
+        while time.monotonic() < deadline and any(tree.proc.poll() is None for _, tree, _, _ in live):
+            time.sleep(0.1)
+        raise
+    finally:
+        for _, tree, log, _ in live:
+            tree.kill(130)
+            tree.close()
+            log.close()
+    return codes
 
 
 # --------------------------------------------------------------------------- measurement report
@@ -1047,6 +1133,30 @@ def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code:
         pass
 
 
+def part_seconds_path(suite: str, quick: bool) -> Path:
+    return lock_dir() / "times" / f"partes-{suite}-{'rapida' if quick else 'inteira'}.json"
+
+
+def part_seconds(suite: str, quick: bool) -> dict[str, float]:
+    """What each file or class of a suite in parts took the last time it passed here."""
+    try:
+        return {str(unit): float(s) for unit, s in json.loads(part_seconds_path(suite, quick).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def keep_part_seconds(suite: str, quick: bool, seconds: dict[str, float]) -> None:
+    """Only the balance uses it, so a write that fails is no error."""
+    path = part_seconds_path(suite, quick)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(f".{os.getpid()}.tmp")
+        temporary.write_text(json.dumps({unit: round(s, 2) for unit, s in seconds.items()}), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
 def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
     """How long the run should take: the last time of the same request, else what is known of the suite."""
     total = 0.0
@@ -1203,7 +1313,8 @@ def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, *
 # list would turn into a false «ok».
 
 REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
-RUNNER_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()    # the code running, not the file of later
+# the code running, not the files of later
+RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
 NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
@@ -1418,6 +1529,11 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     started = time.monotonic()
     code = 0
     for index, step in enumerate(SUITES[name]):
+        if step.kind == "pytest" and splits(name, args):
+            with shared_output(name, step):
+                step_code = run_pytest_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
+            code = code or step_code
+            continue
         if args and not step.tests:
             say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
@@ -1455,6 +1571,68 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         write_measure(report_dir, name, seconds, code, peaks, reports)
     say(f"{name}: {'ok' if code == 0 else f'FALHOU (código {code})'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
+    return code
+
+
+def parts_folder(suite: str, lane: str, root: Path) -> Path:
+    folder = root / PARTS_FOLDER / f"{suite}-{lane}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def part_ceiling(suite: str, ram_mib: int) -> int:
+    """A ceiling of its own for each part, unless the user asked for another one."""
+    return SPLITS[suite].ceiling_mib if ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
+
+
+def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path) -> int:
+    """The exit code of a suite that ran in parts: the first failure, else whether the parts were the suite."""
+    failed = [part for part, code in codes.items() if code]
+    problems = suite_parts.differences(listed, records)
+    for problem in problems:
+        say(f"{suite}: as partes não são a suíte: {problem}")
+    if failed:
+        say(f"{suite}: FALHARAM {', '.join(failed)}. O registro de cada uma está acima e em {folder}")
+        return codes[failed[0]]
+    if problems:
+        return PARTS_DIFFER
+    say(f"{suite}: os {len(set(listed))} testes da lista rodaram uma vez cada, em {len(records)} partes")
+    return 0
+
+
+def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: int, env: dict[str, str], report_dir: Path | None,
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+    split, folder = SPLITS[name], parts_folder(name, lane, root)
+    units = suite_parts.test_files(root / step.cwd / step.target, root / step.cwd)
+    spread = suite_parts.balance(units, part_seconds(name, quick), split.parts, split.together)
+    env = {**env, **dict(step.env), "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH", "")) if p)}
+    base = [python, "-m", "pytest", "-p", "no:cacheprovider", "-p", "pytest_suite_part"]
+    # pytest itself says what the suite is; it reads the files once more, beside the parts
+    parts = [Part("lista", [*base, "--collect-only", "-q", step.target], folder / "lista.log", {**env, suite_parts.RECORD_ENV: str(folder / "lista.jsonl")}, quiet=True)]
+    for number, files in enumerate(spread, 1):
+        part = f"parte {number} de {len(spread)}"
+        cmd = [*base, *files, *(["-m", "not render", "-p", "pytest_render_count"] if quick else [])]
+        if report_dir is not None:
+            reports.append(report_dir / f"{name}-{index}-p{number}.xml")
+            cmd.append(f"--junitxml={reports[-1]}")
+        parts.append(Part(part, cmd, folder / f"parte-{number}.log",
+                          {**env, suite_parts.RECORD_ENV: str(folder / f"parte-{number}.jsonl"),
+                           **({DESELECTED_ENV: str(folder / f"parte-{number}.fora")} if quick else {})}))
+        say(f"{name}, {part}: {len(files)} arquivo(s), registro em {parts[-1].log}")
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    records = {part.name: suite_parts.read_pytest(part.log.with_suffix(".jsonl"))[1] for part in parts[1:]}
+    if quick:
+        codes = {part: 0 if code == 5 else code for part, code in codes.items()}        # a part of render tests only
+        if DESELECTED_ENV in env:                                   # one file each: two processes never write the same one
+            with open(env[DESELECTED_ENV], "a", encoding="utf-8") as total:
+                total.writelines(file.read_text(encoding="utf-8") for file in sorted(folder.glob("*.fora")))
+    code = judge_parts(name, codes, suite_parts.read_pytest(folder / "lista.jsonl")[0], records, folder)
+    if not code:
+        seconds: dict[str, float] = {}
+        for record in records.values():
+            seconds |= suite_parts.file_seconds(record)
+        keep_part_seconds(name, quick, seconds)
     return code
 
 
