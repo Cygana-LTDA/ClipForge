@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Operation, SequenceDocument } from '../src/sequenceAssembly.ts'
 import { readFinishing } from '../src/sequenceFinishForm.ts'
-import { currentMix, currentSound, describeVoice, soundTrackOf, voiceChoice, voiceNote } from '../src/sequenceVoice.ts'
+import { currentMix, currentSound, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/sequenceVoice.ts'
 
 const keys = { gain: [{ frame: 0, value: -3, curve: 'linear' }] }
 const wind = { lowCut: 90, noise: 45 }
@@ -55,6 +55,15 @@ test('a second operation starts from the one already in the batch, not from the 
   assert.deepEqual(currentSound(document, 'a', [off]), { settings: { keys, voice: {} }, offset: 12 })
   assert.equal(currentSound(document, 'a', [{ ...off, preserveClock: undefined }])?.offset, 0)
   assert.equal(currentSound(document, 'b', [off]), undefined)
+})
+
+test('the cleaner and the simple reduction take the place of each other', () => {
+  const cleaner = { part: 'clean', replaces: 'noise', installed: true }
+  assert.deepEqual(withPart(wind, 'clean', 70, cleaner), { lowCut: 90, clean: 70 })
+  assert.deepEqual(withPart({ lowCut: 90, clean: 70 }, 'noise', 45, cleaner), wind)
+  assert.deepEqual(withPart({ lowCut: 90, clean: 70 }, 'clean', undefined, cleaner), { lowCut: 90 })
+  assert.deepEqual(withPart({ clean: 70 }, 'lowCut', 90, cleaner), { clean: 70, lowCut: 90 })
+  assert.equal(describeVoice({ clean: 70 }, ['noise', 'clean']), 'Baixar o barulho de fundo com o limpador de voz (70)')
 })
 
 test('the screen says which track is followed and what it does', () => {

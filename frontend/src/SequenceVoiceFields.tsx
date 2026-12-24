@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { describeVoice, voiceChoice, voiceIsOn, voiceParts, voicePresets } from './sequenceVoice'
+import { describeVoice, voiceChoice, voiceIsOn, voiceParts, voicePresets, withPart } from './sequenceVoice'
 import type { VoiceCapabilities, VoiceChoice, VoiceFinish } from './sequenceVoice'
 
 /** The field `voice` of the form carries the whole treatment; without it, nothing is written about the voice. */
@@ -49,14 +49,12 @@ function VoiceParts({ voice, onChange, capabilities }: {
   voice: VoiceFinish; onChange: (voice: VoiceFinish) => void; capabilities: VoiceCapabilities
 }) {
   const id = useId()
-  const { parts, minStrength, maxStrength, presets } = capabilities
+  const { parts, minStrength, maxStrength, presets, cleaner } = capabilities
   // Turning a part off and on again brings its strength back.
   const [last, setLast] = useState<VoiceFinish>(voice)
   function set(part: string, strength: number | undefined) {
-    const next = { ...voice, [part]: strength }
-    if (strength === undefined) delete next[part]
-    else setLast({ ...last, [part]: strength })
-    onChange(next)
+    if (strength !== undefined) setLast({ ...last, [part]: strength })
+    onChange(withPart(voice, part, strength, cleaner))
   }
   return <div className="voice-parts">
     <VoiceValue voice={voice} />
@@ -67,13 +65,27 @@ function VoiceParts({ voice, onChange, capabilities }: {
           {voicePresets[name] ?? name}</button>)}</div>
       <small>O botão só preenche os ajustes abaixo. Mude o que quiser antes de adicionar ao lote. Depois de aplicar, compare antes e depois em «Prévia e QC», modo «Tratamento de voz (A/B)».</small>
     </div>
-    {parts.map(part => {
+    {parts.filter(slot => slot !== cleaner?.part).map(slot => {
+      // The cleaner has no line of its own: it is another way of doing what this one does.
+      const choice = cleaner?.replaces === slot ? cleaner : undefined
+      const cleaning = choice !== undefined && voice[choice.part] !== undefined
+      const part = cleaning ? choice.part : slot
       const strength = voice[part]
-      const { name, hears, tooMuch } = voiceParts[part] ?? { name: part, hears: '', tooMuch: '' }
-      return <div className="voice-part" key={part} data-on={strength !== undefined}>
-        <label className="assembly-check"><input type="checkbox" checked={strength !== undefined} aria-describedby={`${id}-${part}`}
-          onChange={event => set(part, event.target.checked ? last[part] ?? Math.floor((minStrength + maxStrength) / 2) : undefined)} /> {name}</label>
-        <small id={`${id}-${part}`}>{hears}{strength !== undefined && tooMuch && ` Forte demais, ${tooMuch}.`}</small>
+      const name = voiceParts[slot]?.name ?? slot
+      const { hears, tooMuch } = voiceParts[part] ?? { hears: '', tooMuch: '' }
+      const strengthOf = (wanted: string) => last[wanted] ?? Math.floor((minStrength + maxStrength) / 2)
+      return <div className="voice-part" key={slot} data-on={strength !== undefined}>
+        <label className="assembly-check"><input type="checkbox" checked={strength !== undefined} aria-describedby={`${id}-${slot}`}
+          onChange={event => set(part, event.target.checked ? strengthOf(part) : undefined)} /> {name}</label>
+        <small id={`${id}-${slot}`}>{hears}{strength !== undefined && tooMuch && ` Forte demais, ${tooMuch}.`}</small>
+        {choice && strength !== undefined && <div className="voice-way">
+          <label>Como baixar<select value={part} onChange={event => set(event.target.value, strengthOf(event.target.value))}>
+            <option value={slot}>Redução simples</option>
+            <option value={choice.part} disabled={!choice.installed && !cleaning}>Limpador de voz{choice.installed ? '' : ' (não está nesta máquina)'}</option>
+          </select></label>
+          {cleaning && choice.installed && <small>Com muita gente falando em volta, ele pode comer palavras: ouça o trecho inteiro. A primeira vez demora uns segundos por minuto de som; depois fica guardado.</small>}
+          {cleaning && !choice.installed && <small role="alert">O limpador de voz não está nesta máquina: a prévia e o vídeo com este ajuste serão recusados. Instale-o ou escolha «Redução simples».</small>}
+        </div>}
         {strength !== undefined && <div className="voice-strength">
           <input type="range" min={minStrength} max={maxStrength} step={1} value={strength} aria-label={`Força de «${name}»`}
             onChange={event => set(part, Number(event.target.value))} />

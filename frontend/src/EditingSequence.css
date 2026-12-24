@@ -70,7 +70,9 @@
 .voice-presets { display: grid; gap: 6px; }
 .voice-presets small, .voice-part small { color: var(--muted); font-size: 13px; }
 .voice-part { display: grid; gap: 4px; min-width: 0; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
-.voice-part small, .voice-strength { margin-inline-start: 22px; }
+.voice-part small, .voice-strength, .voice-way { margin-inline-start: 22px; }
+.voice-way { display: grid; gap: 4px; min-width: 0; }
+.voice-way small { margin-inline-start: 0; }
 .voice-strength { display: grid; grid-template-columns: minmax(0, 1fr) 3ch; align-items: center; gap: 10px; }
 .voice-strength input { width: 100%; padding: 0; }
 .voice-strength output { text-align: end; font-variant-numeric: tabular-nums; }

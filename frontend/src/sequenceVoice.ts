@@ -3,7 +3,9 @@ import type { FinishKeys, Operation, SequenceDocument, TrackMix } from './sequen
 /** Treatment of a recorded voice: each part with its own strength, and a missing part is off (docs/index.html#producao). */
 export type VoiceFinish = Partial<Record<string, number>>
 export type AudioFinish = { keys?: FinishKeys; voice?: VoiceFinish }
-export type VoiceCapabilities = { parts: string[]; minStrength: number; maxStrength: number; presets: Record<string, VoiceFinish> }
+/** `cleaner` is another way of doing what the part it replaces does, so the two are never on together. */
+export type VoiceCapabilities = { parts: string[]; minStrength: number; maxStrength: number; presets: Record<string, VoiceFinish>
+  cleaner?: { part: string; replaces: string; installed: boolean } }
 /** The segment follows its track, has a treatment of its own, or goes without any even if the track has one. */
 export type VoiceChoice = 'track' | 'own' | 'off'
 
@@ -13,6 +15,7 @@ export const voiceParts: Record<string, { name: string; hears: string; tooMuch: 
   body: { name: 'Encorpar a voz', hears: 'Devolve calor a uma voz fina ou gravada de longe.', tooMuch: 'a voz fica abafada' },
   clarity: { name: 'Deixar as palavras mais claras', hears: 'Menos som de caixa e mais presença: as palavras vêm para a frente.', tooMuch: 'a voz fica áspera' },
   deEss: { name: 'Suavizar o «s»', hears: 'Segura o «s» e o «x» que apitam no fone.', tooMuch: 'parece língua presa' },
+  clean: { name: 'Baixar o barulho de fundo com o limpador de voz', hears: 'Separa a voz do resto. Em 50 deixa um pouco do ambiente; em 100 tira quase tudo.', tooMuch: 'o fim das palavras some' },
   compress: { name: 'Igualar fala baixa e fala alta', hears: 'As palavras ditas baixinho chegam mais perto das ditas alto.', tooMuch: 'o fundo sobe junto nas pausas' },
 }
 export const voicePresets: Record<string, string> = { street: 'Rua', wind: 'Vento', crowd: 'Multidão' }
@@ -21,6 +24,14 @@ export const voiceIsOn = (voice?: VoiceFinish | null): voice is VoiceFinish => B
 export const voiceChoice = (voice?: VoiceFinish): VoiceChoice => !voice ? 'track' : voiceIsOn(voice) ? 'own' : 'off'
 export const describeVoice = (voice: VoiceFinish | undefined, parts: string[]) => voiceIsOn(voice)
   ? parts.filter(part => voice[part] !== undefined).map(part => `${voiceParts[part]?.name ?? part} (${voice[part]})`).join(' · ') : 'sem tratamento'
+
+/** Changes the strength of a part, or turns it off. Turning the cleaner on takes the reduction out, and the other way round. */
+export function withPart(voice: VoiceFinish, part: string, strength: number | undefined, cleaner?: VoiceCapabilities['cleaner']): VoiceFinish {
+  const next = { ...voice }
+  const pair = cleaner ? [cleaner.part, cleaner.replaces] : []
+  for (const name of pair.includes(part) ? pair : [part]) delete next[name]
+  return strength === undefined ? next : { ...next, [part]: strength }
+}
 
 /** The sound settings the next operation starts from: `offset` is where the segment begins on the clock of the keys. */
 export type TimedSound = { settings: AudioFinish; offset: number }
