@@ -2046,11 +2046,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             if missing:
                 say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
             for name in mine:
-                if (ROOT / name).is_file():
-                    (copy / name).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(ROOT / name, copy / name)
-                else:
-                    (copy / name).unlink(missing_ok=True)
+                cc.put(ROOT / name, copy / name)
             ask = mine or list(options.suites)
             if options.changed:
                 ask.insert(0, "--changed")

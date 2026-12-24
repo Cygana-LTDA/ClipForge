@@ -1,5 +1,6 @@
 """scripts/commit_checkout.py and `run_tests.py --commit`: the tests of a commit, without what is only in the worktree."""
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -118,6 +119,30 @@ def test_a_kept_copy_is_brought_to_the_next_commit_with_nothing_of_the_last_run(
         with kept(repo, home) as (other, *_):
             assert other != again and (again / "a.py").is_file()                # in use: the next run has its own
     assert module.read_text(encoding="utf-8") == "1" and (outside / "guardar.txt").is_file()
+
+
+def test_new_content_is_newer_than_what_the_build_copied_before(repo, tmp_path):
+    """MSBuild's PreserveNewest keeps the file of the last date: good tests failed with the fixture of another run."""
+    home, fixture = tmp_path / "copias", tmp_path / "a.py"
+    fixture.write_text("a = 2\n", encoding="utf-8")
+    os.utime(fixture, (1000, 1000))                                             # edited long before the last build
+    with kept(repo, home) as (copy, *_):
+        built = copy / "artifacts" / "dotnet" / "a.py"
+        built.parent.mkdir(parents=True)
+        shutil.copy2(copy / "a.py", built)
+        cc.put(fixture, copy / "a.py")
+        written = (copy / "a.py").stat().st_mtime_ns
+        assert (copy / "a.py").read_text(encoding="utf-8") == "a = 2\n" and written >= built.stat().st_mtime_ns
+        os.utime(copy / "a.py", ns=(1, 1))
+        cc.put(fixture, copy / "a.py")
+        assert (copy / "a.py").stat().st_mtime_ns < written                     # the same bytes: nothing to compile again
+        cc.put(tmp_path / "apagado.py", copy / "a.py")
+        assert not (copy / "a.py").exists()
+    with kept(repo, home) as (copy, *_):
+        assert built.is_file()
+    (copy.parent / cc.DATED).unlink()                                           # a copy from before this care
+    with kept(repo, home) as (copy, *_):
+        assert not built.exists()
 
 
 def test_a_kept_copy_links_the_modules_again_when_the_lock_changes_and_starts_over_when_it_is_broken(repo, tmp_path):

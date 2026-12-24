@@ -152,6 +152,18 @@ def checkout_of(root: Path, ref: str, home: Path, lock, unlock, places: list[Pat
 KEPT = 3                            # copies that stay between runs; with all of them busy the next one is temporary
 KEPT_DAYS = 14
 STAYS = ("artifacts/dotnet", "animation/dist")      # what the builds of a kept copy may start from, besides node_modules
+DATED = "datas.txt"                 # beside a kept copy: every file in it got the date of when it was written (put)
+
+
+def put(source: Path, target: Path) -> None:
+    """Bring a file over a copy, with the date of now and only when the bytes differ; one that is gone is deleted.
+    `copy2` brought the date of the edit: older than what the build had copied before (`PreserveNewest`), so .NET kept
+    the old fixture and good tests failed (24/12/2026)."""
+    if not source.is_file():
+        target.unlink(missing_ok=True)
+    elif not target.is_file() or target.read_bytes() != source.read_bytes():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
 
 
 def clean(copy: Path) -> None:
@@ -241,6 +253,9 @@ def kept_checkout(root: Path, ref: str, home: Path, lock, unlock, places: list[P
                 os.utime(place / OWNER)
                 forget_old(home, lock, unlock)
                 copy = place / f"copia-{number}"        # the name the queue shows
+                if not (place / DATED).exists():        # a build of before `put` may hold an old file with a newer date
+                    remove(copy / "artifacts" / "dotnet")
+                    (place / DATED).touch()
                 try:
                     bring_to(root, copy, commit)
                 except (CheckoutError, OSError):        # half made, or its objects are gone from the repository
