@@ -1,7 +1,7 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; ao terminar uma
-funcionalidade, tire o item daqui. São 269 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 470 sem cobertura.
+funcionalidade, tire o item daqui. São 290 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 531 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
 
 O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
@@ -126,11 +126,13 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** As curvas da Edição são ajustadas por números. Não há desenho da curva para arrastar.  
   **Caso de uso:** Refinar manualmente o ritmo de entradas, saídas e movimentos complexos.
 - **Motion Path:** definição da trajetória de movimentação.  
+  **Vale incluir:** a linha desenhada por onde o objeto passa, para conferir antes do render (Blender, Maya, Cascadeur).  
   **Caso de uso:** Visualizar e ajustar a trajetória percorrida por um elemento.
 - **Path Animation:** movimentação ao longo de um caminho personalizado.  
   **Cobertura parcial no ClipForge.** Na animação, só o lápis segue um caminho desenhado. Outros elementos andam em linha reta.  
   **Caso de uso:** Animar um ícone seguindo uma linha curva ou percurso desenhado.
 - **Motion Blur:** desfoque associado ao movimento.  
+  **Vale incluir:** o borrão real calculado pelo Blender no 3D, que custa tempo de render.  
   **Caso de uso:** Evitar que movimentos rápidos de texto pareçam excessivamente rígidos.
 - **Bounce Animation:** simulação de movimento elástico ou de quique.  
   **Caso de uso:** Dar uma resposta lúdica de quique a ícones ou chamadas.
@@ -139,19 +141,23 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Criar movimentos elásticos naturais para interfaces e elementos gráficos.
 - **Wiggle:** geração de movimentos aleatórios ou semialeatórios.  
   **Cobertura parcial no ClipForge.** O estúdio de pixel art treme a tela, e o card do anúncio dá uma tremida curta. A Edição e o motor ainda não têm.  
+  **Vale incluir:** o tremor no 3D como regra sobre o movimento, sem marcar quadros (Blender).  
   **Caso de uso:** Simular tremores, flutuação ou pequenos movimentos orgânicos.
 - **Loop Animation:** repetição contínua de uma animação.  
   **Cobertura parcial no ClipForge.** Uma animação Lottie pode repetir sem parar. Os outros elementos não.  
+  **Vale incluir:** o laço de um clipe gerado por IA, com o primeiro e o último quadro iguais; e, no 3D, o fundo que renderiza um ciclo só e repete.  
   **Caso de uso:** Manter um fundo animado ou indicador funcionando continuamente.
 - **Ping-Pong Animation:** repetição alternada entre início e fim.  
   **Caso de uso:** Fazer uma seta oscilar repetidamente entre duas posições.
 - **Parenting:** vinculação das transformações de um elemento a outro.  
   **Cobertura parcial no ClipForge.** Na animação, uma camada pode levar outra dentro dela, e no Cenário 3D um objeto fica preso a outro. A Edição não tem vínculo.  
+  **Vale incluir:** o objeto 3D que leva outros junto, como a base que carrega as peças (Blender).  
   **Caso de uso:** Mover um conjunto de gráficos junto com seu elemento principal.
 - **Null Objects:** objetos invisíveis utilizados como controladores.  
   **Caso de uso:** Controlar vários elementos usando um único ponto de transformação invisível.
 - **Expressions:** utilização de expressões matemáticas ou código para controlar propriedades.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, a interface é movida por código em função do tempo. A Edição recusa fórmulas.  
+  **Vale incluir:** o mecanismo ligado, em que girar uma engrenagem move as outras na proporção certa (Blender).  
   **Caso de uso:** Vincular uma barra de progresso ao tempo ou automatizar movimentos repetitivos.
 - **Puppet Animation:** deformação e movimentação de partes específicas de uma imagem.&#x20;  
   **Cobertura parcial no ClipForge.** O estúdio de pixel art move braços e pernas dos personagens dele. Não deforma uma ilustração qualquer.  
@@ -207,14 +213,17 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Hyperlapse:** compressão temporal combinada com deslocamento de câmera.  
   **Caso de uso:** Condensar um percurso de câmera longo em um movimento rápido.
 - **Boomerang:** reprodução normal seguida de reprodução invertida.  
+  **Vale incluir:** o vai e volta só no tempo de um elemento (Cavalry, Apple Motion).  
   **Caso de uso:** Criar pequenos clipes cíclicos de ações que vão e voltam.
 - **Pitch Preservation:** preservação da tonalidade da voz ao alterar a velocidade do áudio.  
   **Caso de uso:** Acelerar uma explicação sem deixar a voz artificialmente aguda.
 - **Loop Playback:** repetição de determinado intervalo.  
   **Cobertura parcial no ClipForge.** A prévia da animação repete a peça inteira. Não dá para repetir só um intervalo.  
+  **Vale incluir:** a repetição só no tempo de um elemento, enquanto o resto da cena segue (Cavalry, Apple Motion).  
   **Caso de uso:** Repetir uma passagem para revisar a sincronização ou criar um efeito cíclico.
 - **Temporal Offset:** deslocamento temporal entre camadas.  
   **Cobertura parcial no ClipForge.** Na animação, cada camada começa no quadro que a pessoa quiser. Não há efeito que crie as cópias atrasadas.  
+  **Vale incluir:** a entrada em onda, com um só ajuste para o atraso entre dezenas de elementos (Cavalry, After Effects, Figma).  
   **Caso de uso:** Atrasar uma sobreposição ou duplicata para gerar rastros e relações temporais.
 - **Frame Rate Conversion:** conversão entre diferentes taxas de quadros.  
   **Cobertura parcial no ClipForge.** A sequência compõe fontes CFR ou VFR na grade fixa de 30 fps.  
@@ -418,6 +427,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Camera Tracking:** reconstrução da movimentação da câmera.  
   **Caso de uso:** Fazer elementos inseridos acompanharem os movimentos da filmagem.
 - **3D Camera Tracking:** estimativa da movimentação da câmera em espaço tridimensional.  
+  **Vale incluir:** a câmera de um vídeo filmado recuperada no Blender, de graça, com conferência manual em cada tomada; por comando, sem abrir a tela, não confirmado.  
   **Caso de uso:** Posicionar objetos virtuais no espaço de uma cena real com perspectiva coerente.
 - **Surface Tracking:** acompanhamento de superfícies deformáveis.  
   **Caso de uso:** Aplicar gráficos a roupas ou outras superfícies que mudam de forma.
@@ -469,6 +479,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Ocultar bordas vazias geradas pela movimentação da imagem estabilizada.
 - **Camera Shake:** simulação de tremores de câmera.  
   **Cobertura parcial no ClipForge.** Só o estúdio de pixel art treme a tela inteira. Não vale para vídeo filmado.  
+  **Vale incluir:** a câmera na mão, com o balanço de quem anda, e o tranco no instante de uma batida (Cinema 4D, Unity Cinemachine).  
   **Caso de uso:** Adicionar impacto a uma ação ou simular uma gravação instável intencionalmente.
 - **Dolly Zoom:** simulação ou criação de alterações combinadas de perspectiva e distância focal.  
   **Caso de uso:** Criar uma sensação de estranhamento ou tensão pela mudança de perspectiva aparente.
@@ -691,6 +702,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Na animação, uma imagem semitransparente pode ficar sobre outra. Não há mistura própria para esse efeito.  
   **Caso de uso:** Combinar um retrato e uma paisagem em uma composição artística.
 - **Strobe:** alternância rápida de estados visuais.  
+  **Vale incluir:** o piscar só de um elemento, e não da imagem toda (Cavalry, Apple Motion).  
   **Caso de uso:** Criar um efeito rítmico de flashes, com moderação para evitar desconforto e riscos de fotossensibilidade.
 - **Flicker:** variação intermitente de luminosidade.  
   **Cobertura parcial no ClipForge.** No Cenário 3D, uma lâmpada pode piscar. Não vale para vídeo já gravado.  
@@ -792,6 +804,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Fazer objetos digitais parecerem refletidos em superfícies reais.
 - **Shadow Compositing:** integração de sombras.  
   **Cobertura parcial no ClipForge.** A pessoa filmada ganha sombra no chão da sala 3D. Um objeto virtual sobre filmagem real não.  
+  **Vale incluir:** o chão invisível que só recebe a sombra do objeto 3D sobre a filmagem (Shadow Catcher, no Blender).  
   **Caso de uso:** Integrar objetos virtuais ao chão ou ao ambiente com sombras coerentes.
 - **Light Wrap:** simulação da interação da iluminação do fundo com as bordas do objeto.  
   **Caso de uso:** Suavizar as bordas de um personagem recortado para que a luz pareça vir do novo fundo.
@@ -799,6 +812,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No Cenário 3D, um móvel pode ficar na frente da pessoa. Não calcula distância numa filmagem.  
   **Caso de uso:** Determinar quais elementos ficam à frente ou atrás com base em distância.
 - **Multi-pass Compositing:** combinação de diferentes passes de renderização.  
+  **Vale incluir:** o render 3D separado em luz, sombra e cor, para acertar sem renderizar de novo (Blender).  
   **Caso de uso:** Ajustar sombras, reflexos e iluminação separadamente após renderizar uma cena 3D.
 
 # **15. Textos e tipografia**
@@ -819,11 +833,13 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Text Warp:** deformação do texto.  
   **Caso de uso:** Criar títulos estilizados que acompanham uma superfície deformada.
 - **3D Text:** criação de texto tridimensional.  
+  **Vale incluir:** o texto com volume e quina arredondada feito no Blender, por código.  
   **Caso de uso:** Produzir títulos com volume para aberturas ou apresentações.
 - **Text Extrusion:** adição de profundidade ao texto.  
   **Caso de uso:** Dar espessura visual a letras para integrar iluminação e perspectiva.
 - **Line Animation:** animação individual de linhas.  
   **Cobertura parcial no ClipForge.** Na animação, uma sigla se abre linha por linha. Na Edição, cada linha precisa ser um título separado.  
+  **Vale incluir:** o traço que aparece sozinho dentro da cena 3D (Build, no Blender).  
   **Caso de uso:** Apresentar frases em etapas para facilitar a leitura.
 - **Rolling Credits:** animação de créditos.  
   **Caso de uso:** Apresentar nomes e créditos de uma produção de maneira organizada.
@@ -1072,6 +1088,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No anúncio vertical, a virada da música cai na palavra escolhida. Cortes e transições não acompanham as batidas.  
   **Caso de uso:** Sincronizar cortes e transições com uma música sem alinhar cada evento manualmente.
 - **Audio-reactive Animation:** animações controladas por propriedades do áudio.  
+  **Vale incluir:** o volume ou uma faixa do som movendo qualquer coisa da cena 3D (Blender 5.2, a versão instalada).  
   **Caso de uso:** Fazer um gráfico pulsar de acordo com graves ou batidas.
 - **Audio-driven Keyframes:** geração de keyframes a partir de sinais sonoros.  
   **Caso de uso:** Converter a amplitude do áudio em controle de escala, opacidade ou outros parâmetros.
@@ -1134,6 +1151,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Criar barras animadas que respondem às frequências de uma música.
 - **Logo Animation:** animação de logotipos.  
   **Cobertura parcial no ClipForge.** O anúncio vertical mostra o logotipo num lampejo, e a animação termina com ele parado. Não há animação própria do logotipo.  
+  **Vale incluir:** o logotipo em desenho vetorial com volume, girando em 3D (Blender).  
   **Caso de uso:** Criar uma assinatura visual animada para uma marca.
 - **Outro Templates:** criação e reutilização de encerramentos.  
   **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Encerramento da marca repetido em cada vídeo.  
@@ -1144,8 +1162,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Particle Physics:** aplicação de comportamentos físicos às partículas.  
   **Caso de uso:** Criar partículas com movimentos coerentes com forças e interações físicas.
 - **Gravity Simulation:** simulação de gravidade.  
+  **Vale incluir:** a queda de qualquer objeto, e não só de partículas: título, moeda ou caixa que cai e empilha, em 2D ou em 3D (Cavalry, Apple Motion, Blender).  
   **Caso de uso:** Simular elementos caindo naturalmente em uma cena.
 - **Collision Simulation:** simulação de colisões.  
+  **Vale incluir:** a batida entre objetos inteiros, em 2D ou em 3D, com o resultado fixado para sair sempre igual (Cavalry, Apple Motion, Blender).  
   **Caso de uso:** Fazer partículas ou objetos reagirem ao contato com superfícies.
 - **Wind Simulation:** simulação de vento.  
   **Cobertura parcial no ClipForge.** O estúdio de pixel art tem rajada de vento e chuva inclinada. Não move folhas ou fumaça em vídeo filmado.  
@@ -1172,6 +1192,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Existe como desenho no estúdio de pixel art. O motor de animação e a Edição não têm.  
   **Caso de uso:** Criar efeitos comemorativos em conquistas, anúncios ou eventos.
 - **Fluid Simulation:** simulação do comportamento de fluidos.  
+  **Vale incluir:** o líquido em 3D. É o que mais pesa: um relato de terceiro (não confirmado) fala em 40 GB de memória, e esta máquina tem 15 GB.  
   **Caso de uso:** Simular água, líquidos e interações com superfícies.
 - **Shape Morphing:** transformação gradual entre formas.  
   **Cobertura parcial no ClipForge.** Na animação, só territórios de mapa mudam de forma. Ícones e formas não.  
@@ -1187,6 +1208,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Evidenciar a trajetória de um objeto ou criar efeitos luminosos de movimento.
 - **Repeater:** duplicação procedural de elementos.  
   **Cobertura parcial no ClipForge.** A animação repete um ícone com posições sorteadas. Não repete outro elemento com deslocamento escolhido.  
+  **Vale incluir:** cópias em grade, círculo ou sobre uma forma, com uma onda que muda só as que toca (Cinema 4D, Unreal, Blender).  
   **Caso de uso:** Criar múltiplos elementos com deslocamentos e propriedades controlados.
 
 # **22. Ferramentas tridimensionais**
@@ -1198,33 +1220,40 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** No Cenário 3D, a câmera inclina para cima e para baixo e gira em órbita. Não vira livremente para os lados.  
   **Caso de uso:** Escolher a direção do olhar da câmera virtual.
 - **Camera Depth of Field:** simulação de profundidade de campo.  
+  **Vale incluir:** o foco de miniatura, em que só uma faixa fica nítida e a cena parece brinquedo.  
   **Caso de uso:** Simular foco seletivo em objetos situados a diferentes distâncias.
 - **3D Object Import:** importação de modelos tridimensionais.  
   **Cobertura parcial no ClipForge.** O Cenário 3D usa modelos do catálogo dele, conferidos antes. Não importa um arquivo qualquer pela tela.  
+  **Vale incluir:** o desenho técnico do fabricante (STEP). O Blender não lê sozinho; pede extensão, que a regra do projeto não aceita.  
   **Caso de uso:** Inserir produtos, personagens ou cenários modelados em 3D.
 - **3D Text Extrusion:** criação de profundidade em textos.  
   **Caso de uso:** Criar títulos tridimensionais com espessura e iluminação reais na composição.
 - **3D Shape Extrusion:** criação de profundidade em formas.  
+  **Vale incluir:** o desenho vetorial que ganha volume e quina arredondada no Blender, por código.  
   **Caso de uso:** Transformar um logotipo vetorial em um objeto com volume.
 - **Material Editing:** manipulação das propriedades dos materiais.  
   **Cobertura parcial no ClipForge.** No Cenário 3D, pisos, paredes e alguns móveis usam materiais do catálogo. Brilho e aspereza não são ajustáveis.  
+  **Vale incluir:** metal, plástico e vidro realistas. Vidro nunca foi medido aqui e pede o motor lento.  
   **Caso de uso:** Definir a aparência de superfícies, como metal, plástico ou vidro.
 - **Spotlights:** fontes luminosas direcionadas.  
   **Caso de uso:** Direcionar um feixe de luz para destacar um objeto.
 - **Directional Lights:** iluminação com direção uniforme.  
   **Caso de uso:** Simular luz distante, como a incidência uniforme de raios solares.
 - **Reflection Rendering:** renderização de reflexos.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D já desenha reflexos nas salas, no rascunho e na entrega. Não há ajuste por objeto nem reflexo fora do Cenário 3D.  
   **Caso de uso:** Fazer superfícies brilhantes refletirem objetos e luzes do cenário.
 - **Ambient Occlusion:** simulação do sombreamento em regiões próximas.  
   **Cobertura parcial no ClipForge.** No estúdio de pixel art, os cantos e contatos entre objetos escurecem. Não há controle disso no Cenário 3D.  
   **Caso de uso:** Reforçar a percepção de contato e profundidade entre superfícies próximas.
 - **Z-Depth:** utilização de informações de distância.  
+  **Vale incluir:** a distância de cada ponto gravada junto com o render 3D, para acertar foco e névoa depois (Blender).  
   **Caso de uso:** Aplicar névoa, desfoque ou composição conforme a distância dos objetos.
 - **2.5D Compositing:** distribuição de camadas bidimensionais em espaço tridimensional.  
   **Caso de uso:** Criar profundidade e parallax com fotografias ou ilustrações em camadas.
 - **Camera Projection:** projeção de imagens sobre superfícies 3D.  
   **Caso de uso:** Transformar fotografias de cenários em superfícies navegáveis dentro de limites.
 - **3D Motion Tracking:** integração de objetos tridimensionais ao movimento de cenas reais.  
+  **Vale incluir:** o rastreio a partir de um modelo 3D do objeto (GeoTracker, US$ 19,99 por mês em 24/12/2026).  
   **Caso de uso:** Inserir um objeto virtual em uma filmagem fazendo-o acompanhar a perspectiva e a câmera.
 
 # **23. Restauração e aprimoramento de vídeo**
@@ -1368,6 +1397,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Criar versões em outros idiomas preservando a organização temporal do vídeo.
 - **Lip Sync:** sincronização dos movimentos labiais com o áudio.  
   **Cobertura parcial no ClipForge.** A boca dos personagens desenhados acompanha a fala. Não vale para gente filmada.  
+  **Vale incluir:** a boca feita a partir do texto e a mesma cena em dois idiomas (Moho, Cartoon Animator, Character Animator, Vyond). Em 3D, a ferramenta aberta pesquisada só reconhece bem o inglês.  
   **Caso de uso:** Ajustar movimentos labiais a uma dublagem ou narração autorizada.
 - **Eye Contact Correction:** ajuste estimado da direção do olhar.  
   **Caso de uso:** Aproximar a direção aparente do olhar da câmera em uma apresentação.
@@ -1465,6 +1495,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Manter a reprodução fluida adaptando a qualidade à carga de trabalho.
 - **Smart Cache:** identificação automática de regiões que precisam de cache.  
   **Cobertura parcial no ClipForge.** O anúncio vertical guarda cada parte pronta e refaz só o que mudou. A Edição reaproveita prévias iguais, sem escolher trechos pesados.  
+  **Vale incluir:** o reaproveitamento por cena: mudou uma, só ela é refeita (Manim).  
   **Caso de uso:** Armazenar automaticamente trechos pesados que prejudicam a reprodução.
 - **GPU Acceleration:** aceleração de operações por GPU.  
   **Cobertura parcial no ClipForge.** A animação e o Cenário 3D usam a placa de vídeo para desenhar. Os filtros e a composição da Edição não.  
@@ -1505,6 +1536,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 
 - **Animation Presets:** armazenamento de configurações de animações.  
   **Cobertura parcial no ClipForge.** Cada marca tem o próprio jeito de mover títulos e gráficos na animação. A pessoa não salva os seus pela tela.  
+  **Vale incluir:** o movimento 3D guardado com nome e usado em outro arquivo e em vários objetos (Blender).  
   **Caso de uso:** Padronizar movimentos de títulos e gráficos sem criar novos keyframes.
 - **Transition Presets:** armazenamento de configurações de transições.  
   **Cobertura parcial no ClipForge.** As transições têm tipo, duração e curva escolhidos. Não dá para salvar uma combinação com nome.  
@@ -1525,6 +1557,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, fora da Edição. Uma cor trocada num lugar muda tudo que a usa.  
   **Caso de uso:** Alterar a cor ou outro parâmetro de vários elementos a partir de um único controle.
 - **Master Properties:** exposição de propriedades de composições internas.  
+  **Vale incluir:** cópias com valores próprios, peça matriz que atualiza todas as cópias e painel criado a partir dos ajustes do modelo (After Effects, Rive, Remotion).  
   **Caso de uso:** Editar propriedades de uma composição interna sem precisar abri-la.
 - **Macros:** agrupamento de operações repetitivas.  
   **Cobertura parcial no ClipForge.** Um pedido só monta um clipe inteiro, e um lote junta até 50 operações. A pessoa não grava a própria macro.  
@@ -1548,6 +1581,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 
 - **Partial Export:** exportação de intervalos específicos.  
   **Cobertura parcial no ClipForge.** Trechos MP4 e WAV são baixáveis pela prévia. A exportação da sequência usa a revisão inteira.  
+  **Vale incluir:** capítulos com nome que saem em arquivos separados, com um índice (Manim).  
   **Caso de uso:** Gerar apenas um trecho para aprovação, teste ou publicação.
 - **Multi-format Export:** geração de diferentes formatos do mesmo projeto.  
   **Caso de uso:** Entregar o mesmo vídeo em formatos compatíveis com destinos diferentes.
@@ -1555,6 +1589,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A animação sai em 720 ou 1080, e o 720 é só rascunho. Não há 4K nem escolha na Edição.  
   **Caso de uso:** Criar versões em 720p, 1080p ou 4K conforme a necessidade.
 - **Multi-aspect-ratio Export:** geração de diferentes proporções.  
+  **Vale incluir:** em 3D, deitado e em pé como duas câmeras da mesma cena, e não um recorte.  
   **Caso de uso:** Gerar versões horizontais, verticais e quadradas a partir de enquadramentos adequados.
 - **Codec Selection:** seleção do codec de compressão.  
   **Caso de uso:** Equilibrar qualidade, tamanho, velocidade de processamento e compatibilidade de reprodução.
@@ -1669,6 +1704,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Conferir se as legendas aparecem no momento correto das falas.
 - **Visual Collision Detection:** identificação de sobreposições indesejadas.  
   **Cobertura parcial no ClipForge.** A Edição acha choque entre legendas e títulos. A animação confere também objetos, e o anúncio vertical, rostos.  
+  **Vale incluir:** o exame automático de posição, movimento e contraste antes de gerar o vídeo (HyperFrames).  
   **Caso de uso:** Encontrar conflitos entre legendas, gráficos, rostos e outros elementos.
 - **Bitrate Validation:** verificação da taxa de bits.  
   **Caso de uso:** Confirmar que a taxa de bits atende aos limites técnicos da entrega.
@@ -2110,3 +2146,398 @@ nenhum foi testado. «(não confirmado)» marca o que veio só de busca ou de te
   **Cobertura parcial no ClipForge.** A animação retoma os trechos já prontos, mas tudo é feito numa máquina só.  
   **Onde existe:** Remotion, HyperFrames.  
   **Caso de uso:** Cem vídeos personalizados ficam prontos na mesma tarde.
+
+# **31. Animação 3D**
+
+O ClipForge usa o Blender para montar salas paradas, vistas por uma câmera simples, no anúncio vertical. Esta seção lista o que existe além disso em animação 3D.
+
+A linha «Dá para fazer por código no Blender» é uma **avaliação sem teste**, feita pela leitura dos manuais e dos arquivos do programa. O peso na máquina também é estimativa, a não ser quando o texto diz que foi medido. «Não confirmado» marca o que a pesquisa não conseguiu ver na fonte. A consulta foi feita em 24/12/2026.
+
+## Objetos que se movem
+
+- **Objeto 3D que se move (Object Keyframes):** um objeto da cena anda, gira, cresce ou some ao longo do tempo, com partida e freada suaves.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D só mudam a câmera, a luz, os LEDs, o vídeo de uma tela e a sombra da pessoa. Nenhum objeto sai do lugar.  
+  **Onde existe:** Blender, Cinema 4D, Maya, Unreal, KeyShot.  
+  **Dá para fazer por código no Blender:** sim. A posição por quadro pode ser calculada por nós, como a câmera já é; leve.  
+  **Caso de uso:** Num anúncio, a caixa do produto desliza sobre a bancada e para de frente para a câmera.
+- **Objeto que troca de dono (Child Of / Copy World Space):** o objeto sai da mesa, vai junto com outro e fica onde foi deixado, sem dar um pulo na imagem.  
+  **Cobertura parcial no ClipForge.** Um objeto pode ficar apoiado em outro ou preso a ele a cena inteira. Não troca de dono no meio.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Lê-se onde o objeto está de verdade e grava-se essa posição no novo dono.  
+  **Caso de uso:** Uma esteira leva a caixa até o fim, e um braço mecânico a pega e coloca no caminhão.
+- **Objeto que se apoia no terreno (Shrinkwrap / Floor):** o objeto fica grudado no chão ou numa superfície irregular enquanto anda.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. É uma regra pronta, mas só o Blender a calcula; para conferir por fora é preciso gravar as posições.  
+  **Caso de uso:** Um carrinho sobe e desce as ladeiras de um mapa em relevo sem afundar nem flutuar.
+- **Exagerar ou suavizar entre duas poses (Push / Relax / Breakdowner):** a pessoa pega um momento do meio do movimento e o deixa mais forte ou mais calmo.  
+  **Onde existe:** Blender, Cascadeur (pose do meio por IA).  
+  **Dá para fazer por código no Blender:** em parte. É ferramenta de mão; por código calcula-se a pose e grava-se o quadro.  
+  **Caso de uso:** O salto de um dado parece mole, e a subida ganha mais força sem refazer o resto.
+- **Movimentos como blocos na linha do tempo (NLA / Motion Mixer):** cada movimento vira um bloco que se corta, estica, repete e emenda com outro.  
+  **Onde existe:** Blender, Houdini, iClone, Maya (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. As faixas e os blocos são criados por comando.  
+  **Caso de uso:** «Abrir, esperar, fechar» de uma porta vira três blocos usados em vários vídeos.
+- **Deformações guardadas (Shape Keys):** o objeto tem formas salvas, como inteiro, amassado e inflado, e passa de uma para outra aos poucos.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. As formas e a mistura entre elas são criadas por comando; leve.  
+  **Caso de uso:** Uma lata amassa quando a narração fala em prejuízo e volta ao normal na solução.
+- **Física calculada e depois fixada (Bake to Keyframes):** o programa calcula a física uma vez, e o resultado vira movimento comum, que sai igual em todo render.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Permite testar várias tentativas baratas e renderizar só a melhor; sem tela, precisa de teste.  
+  **Caso de uso:** Vinte tentativas de uma fila de dominós são calculadas, e só a que cai direito vai para o vídeo.
+
+## Câmera que segue regras
+
+- **Câmera que acompanha quem se move (Follow / Look-at):** a pessoa diz qual é o assunto, e a câmera gira ou anda atrás dele com um pequeno atraso.  
+  **Onde existe:** Unreal, Unity Cinemachine, Lumion, Blender.  
+  **Dá para fazer por código no Blender:** sim. A conta pode ficar no nosso código, fora do Blender; leve.  
+  **Caso de uso:** Um caminhão atravessa a maquete da cidade, e a câmera vai junto.
+- **Lugar fixo do assunto na tela (Screen Position / Dead Zone):** a pessoa escolhe em que ponto da tela o assunto fica e quanto ele pode andar antes de a câmera reagir.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, a pessoa filmada é alinhada a uma marca no chão e a legenda é conferida contra a cabeça. A câmera não se corrige sozinha.  
+  **Onde existe:** Unity Cinemachine.  
+  **Dá para fazer por código no Blender:** em parte. Não há peça pronta; um cálculo por quadro acha o assunto na tela e corrige a câmera.  
+  **Caso de uso:** Num vídeo em pé, o produto fica sempre no terço de cima e a legenda nunca o cobre.
+- **Enquadrar um grupo em qualquer formato (Group Framing):** a câmera se afasta ou se aproxima até todos os escolhidos caberem na tela, deitada ou em pé.  
+  **Onde existe:** Unity Cinemachine, Blender.  
+  **Dá para fazer por código no Blender:** sim. O Blender tem uma função que faz a câmera caber num conjunto de pontos.  
+  **Caso de uso:** A mesma cena com três produtos sai deitada e em pé, com os três inteiros nas duas.
+- **Câmera que não atravessa parede (Deoccluder):** a câmera percebe o que está no caminho e se desvia para não perder o assunto.  
+  **Cobertura parcial no ClipForge.** A conferência avisa quando um móvel fica entre a câmera e a cabeça da pessoa. A câmera não desvia sozinha.  
+  **Onde existe:** Unity Cinemachine, Unreal.  
+  **Dá para fazer por código no Blender:** em parte. Achar o obstáculo é conta simples; escolher o desvio é regra nossa.  
+  **Caso de uso:** Um passeio pela casa não entra dentro do armário nem mostra o avesso da parede.
+- **Passeio com altura e velocidade de gente (Walkthrough):** a câmera percorre um caminho na planta na altura dos olhos, sem correr, com paradas marcadas.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D tem deslize reto entre salas e confere a velocidade da câmera. Não faz curva nem pausa.  
+  **Onde existe:** Blender, Revit (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. Falta aceitar um caminho livre; cada cômodo precisa ser desenhado, e isso pesa mais que a câmera.  
+  **Caso de uso:** Uma visita de 30 segundos entra pela porta, passa pela cozinha e para na sala.
+
+## Câmera: trilhos, lentes e cortes
+
+- **Trilho e grua (Rail / Crane):** a câmera anda num trilho curvo ou sobe num braço, como nos equipamentos de cinema.  
+  **Onde existe:** Unreal, Unity Cinemachine, Blender.  
+  **Dá para fazer por código no Blender:** sim. Pode virar conta no nosso código, sem depender do Blender.  
+  **Caso de uso:** A câmera sobe da mesa do mercador até mostrar a cidade inteira.
+- **Catálogo de movimentos com nome (Preset Camera Paths):** a pessoa pede «volta completa», «panorâmica» ou «seguir objeto» e ajusta raio, altura e sentido.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D tem quatro câmeras: parada, deslize, aproximação e órbita curta. Faltam panorâmica, grua, volta completa e seguir objeto.  
+  **Onde existe:** Lumion, KeyShot, D5 Render.  
+  **Dá para fazer por código no Blender:** sim. Cada movimento é uma função nova, com a conferência dela.  
+  **Caso de uso:** O roteiro pede «órbita de 6 segundos no produto», e o agente escolhe pelo nome.
+- **Várias câmeras na mesma cena (Camera Cuts):** a cena tem várias câmeras montadas, e marcas no tempo dizem qual está no ar.  
+  **Cobertura parcial no ClipForge.** Há corte seco entre salas diferentes. Dentro de uma sala existe um só enquadramento.  
+  **Onde existe:** Blender, Unreal, Maya, KeyShot.  
+  **Dá para fazer por código no Blender:** sim. O Blender troca de câmera por marcador; o nosso documento precisaria aceitar mais de uma.  
+  **Caso de uso:** Plano geral da oficina, close na peça e volta ao geral, cortando nas palavras da narração.
+- **Viagem entre duas câmeras (Camera Morph):** em vez de cortar, a imagem viaja de um enquadramento ao outro.  
+  **Onde existe:** Cinema 4D, Unity Cinemachine.  
+  **Dá para fazer por código no Blender:** sim. Uma terceira câmera mistura posição, direção e lente das outras duas.  
+  **Caso de uso:** A vista do bairro inteiro desliza até a porta da loja.
+- **Foco que acompanha ou troca de assunto (Focus Tracking):** o ponto nítido segue um objeto ou passa de um para outro no meio da fala.  
+  **Onde existe:** Unreal, KeyShot, Blender.  
+  **Dá para fazer por código no Blender:** sim. A câmera do Blender aceita focar num objeto; o desfoque aumenta o tempo de render.  
+  **Caso de uso:** O foco sai da ferramenta velha e vai para a nova quando a narração diz o nome dela.
+- **Lente de cinema larga (Anamorphic):** a câmera imita lentes de filme, com desfoque ovalado e tamanho de sensor escolhido.  
+  **Cobertura parcial no ClipForge.** Já dá para escolher a distância focal, de 12 a 200 mm. Não há desfoque nem formato de lente.  
+  **Onde existe:** Unreal, Twinmotion (não confirmado), Blender.  
+  **Dá para fazer por código no Blender:** sim. Há ajustes de sensor e de formato do desfoque; a distorção se faz depois.  
+  **Caso de uso:** A abertura de um canal de mistério ganha luzes ovais ao fundo de um corredor.
+- **Copiar a câmera de uma foto (Camera Calibrator):** a pessoa marca linhas retas da foto, e o programa descobre a lente e a posição para o objeto 3D assentar nela.  
+  **Cobertura parcial no ClipForge.** A ficha de gravação faz o celular copiar a câmera da sala 3D. O caminho contrário, da foto para o 3D, não existe.  
+  **Onde existe:** Cinema 4D, Twinmotion (não confirmado).  
+  **Dá para fazer por código no Blender:** em parte. A conta é possível com as linhas marcadas por fora; foto sem linhas retas não serve.  
+  **Caso de uso:** Um armário 3D aparece encostado na parede da foto real do cliente.
+- **Câmera movida com o celular na mão (Virtual Camera):** a pessoa anda segurando o telefone, e a câmera da cena repete o movimento (não confirmado).  
+  **Onde existe:** Unreal (não confirmado).  
+  **Dá para fazer por código no Blender:** não. Precisa de programa aberto na tela; o Unreal recomenda 32 GB de memória, o dobro desta máquina.  
+  **Caso de uso:** A revelação de um galpão tem o andar natural de quem entra filmando.
+- **Vista de maquete sem perspectiva (Isometric Camera):** a cena é vista de cima e de canto, e tudo mantém o mesmo tamanho, perto ou longe.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. É um tipo de câmera e dois ângulos; leve.  
+  **Caso de uso:** Cada etapa de uma entrega é um bloquinho de uma cidade em miniatura.
+
+## Produto e objeto por dentro
+
+- **Produto que dá a volta completa (Turntable):** o objeto gira num prato, ou a câmera dá a volta inteira nele.  
+  **Cobertura parcial no ClipForge.** A câmera do Cenário 3D dá uma volta curta, de até 20 graus. O objeto não gira.  
+  **Onde existe:** Blender, KeyShot.  
+  **Dá para fazer por código no Blender:** sim. É uma rotação por quadro; vidro e metal pedem o render mais lento.  
+  **Caso de uso:** Um tênis mostra sola, lateral e costura em 6 segundos.
+- **Vista explodida e remontagem (Exploded View):** as peças se afastam em ordem, param para serem vistas e voltam ao lugar.  
+  **Onde existe:** KeyShot, Blender, Twinmotion (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. É só deslocar cada peça, desde que o modelo venha separado em peças; leve.  
+  **Caso de uso:** Um fone de ouvido se abre e mostra bateria, placa e alto-falante.
+- **Corte que mostra o interior (Cutaway):** um plano atravessa o objeto e revela o que há dentro, com a face cortada pintada.  
+  **Onde existe:** Blender; extensões RadCut e CutAway (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. Há dois jeitos: um fecha a face cortada e pode falhar em peça complexa; o outro é leve e deixa o corte oco.  
+  **Caso de uso:** «Como funciona uma fechadura», com a chave empurrando os pinos.
+- **Casca transparente com a peça acesa (X-ray):** o objeto fica quase invisível, e só a parte citada aparece forte.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Troca-se o material por peça; muitas camadas transparentes pesam no render realista.  
+  **Caso de uso:** O motor fica translúcido, e a bomba de óleo acende quando é citada.
+- **Rótulo preso à peça (Callout):** o nome e a linha acompanham um ponto do objeto enquanto tudo gira.  
+  **Onde existe:** Comum em programas de animação gráfica (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. O Blender informa onde o ponto cai na tela, e o texto é desenhado fora, nítido e fácil de traduzir.  
+  **Caso de uso:** Numa aula, cada peça do motor é nomeada durante a volta.
+- **Estúdio de luz com fundo infinito (Softbox / Cyclorama):** painéis de luz desenham o brilho do produto, e o fundo não tem quina.  
+  **Onde existe:** Blender, KeyShot.  
+  **Dá para fazer por código no Blender:** sim. Vira um visual pronto: painéis de luz e um fundo curvo.  
+  **Caso de uso:** Uma garrafa aparece com duas faixas de brilho sobre a cor da marca.
+
+## Casa, obra e cenário por peças
+
+- **Planta que vira paredes (Floor Plan to 3D):** o programa lê o desenho da planta e levanta paredes, portas e janelas.  
+  **Cobertura parcial no ClipForge.** As salas são retangulares e montadas por medida. O sistema não lê planta e não faz porta nem janela visível.  
+  **Onde existe:** Extensões pagas do Blender, como HouseDraft (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. Serve para desenho em linhas; ler a planta a partir de uma foto é outro problema.  
+  **Caso de uso:** Uma imobiliária mostra a planta do apartamento subindo em 3D.
+- **Casa de boneca (Dollhouse View):** o teto e as paredes da frente somem para mostrar todos os cômodos de uma vez.  
+  **Onde existe:** Programas de arquitetura (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. É ligar e desligar paredes ao longo do tempo.  
+  **Caso de uso:** Os três quartos aparecem juntos antes de a câmera entrar em um deles.
+- **Obra que se monta sozinha (Phasing):** as peças caem do alto, brotam do chão ou surgem uma a uma, na ordem escolhida.  
+  **Onde existe:** Lumion, D5 Render.  
+  **Dá para fazer por código no Blender:** sim. É o mesmo movimento com atraso entre as peças; leve.  
+  **Caso de uso:** Um castelo cresce andar por andar enquanto a narração conta os séculos.
+- **Cenário com peças que encaixam (Modular Kit):** paredes, telhados, ruas e árvores do mesmo estilo se combinam em grade para formar muitos lugares.  
+  **Cobertura parcial no ClipForge.** As salas do Cenário 3D já saem de peças do catálogo. Não há peças de rua, vila, floresta ou área externa.  
+  **Onde existe:** Pacotes Quaternius, KayKit e Kenney, usados no Blender.  
+  **Dá para fazer por código no Blender:** sim. Formas simples são leves; cada pacote precisa entrar no catálogo com a licença aceita.  
+  **Caso de uso:** Uma série de história remonta a mesma vila a cada episódio.
+
+## Mapa e cidade em relevo
+
+- **Montanhas a partir de dados de altitude (DEM):** o terreno verdadeiro de uma região vira relevo em 3D.  
+  **Onde existe:** Blosm, BlenderGIS (não confirmado), Blender.  
+  **Dá para fazer por código no Blender:** sim. Lê-se um arquivo de altitude e levanta-se a malha; área grande pesa na placa.  
+  **Caso de uso:** Um vídeo de história mostra a passagem entre montanhas usada por um exército.
+- **Bairro com prédios e ruas reais (OpenStreetMap):** os prédios sobem do mapa com a altura registrada, junto com ruas e rios.  
+  **Onde existe:** Blosm, BlenderGIS (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. Um bairro cabe; uma cidade inteira pesa na placa e na memória. O crédito é obrigatório.  
+  **Caso de uso:** O anúncio de uma loja mostra o quarteirão dela subindo do mapa.
+- **Foto de satélite sobre o relevo (Imagery Draping):** a imagem vista de cima cobre as montanhas e o chão.  
+  **Onde existe:** Blosm.  
+  **Dá para fazer por código no Blender:** sim. O trabalho é achar imagem que possa ser usada em vídeo que dá dinheiro.  
+  **Caso de uso:** Um voo sobre a região de uma notícia, com rios e plantações visíveis.
+
+## Muita coisa ao mesmo tempo
+
+- **Espalhar cópias sobre uma superfície (Scatter):** milhares de objetos se distribuem por um terreno com tamanho, giro e espaço variados.  
+  **Cobertura parcial no ClipForge.** A sala espalha caixas, cabos e papéis por sorteio. Não cobre um terreno nem uma plateia.  
+  **Onde existe:** Blender, Cinema 4D, Unreal.  
+  **Dá para fazer por código no Blender:** sim. Cópias do mesmo modelo gastam pouca memória; modelos diferentes gastam muita.  
+  **Caso de uso:** Uma floresta inteira nasce de três árvores.
+- **Uma formação que vira outra (Morph Motion Object):** as mesmas cópias viajam de um arranjo para outro.  
+  **Onde existe:** Cinema 4D.  
+  **Dá para fazer por código no Blender:** sim. É misturar duas listas de posições.  
+  **Caso de uso:** Mil moedas formam uma pilha e depois se arrumam no contorno do país.
+- **Rua com trânsito que anda sozinho (Animated Paths):** a pessoa desenha um caminho, e ele se enche de carros com quantidade, velocidade e mão escolhidas.  
+  **Onde existe:** Twinmotion, Lumion (não confirmado), iClone (multidão de pessoas).  
+  **Dá para fazer por código no Blender:** em parte. Carros seguindo a rua, sim; pedestres pedem personagem 3D, que a regra do projeto não permite.  
+  **Caso de uso:** A avenida da maquete fica movimentada sem animar carro por carro.
+- **Gráfico em 3D a partir de planilha (3D Data):** cada linha da tabela vira uma torre, uma pilha ou um ponto no globo.  
+  **Cobertura parcial no ClipForge.** O motor de animação faz gráficos em duas dimensões a partir de dados. Em 3D, não.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Um script lê os números e cria os objetos; leve. A perspectiva atrapalha comparar alturas, então o número deve aparecer escrito.  
+  **Caso de uso:** A população de cinco cidades cresce como cinco prédios.
+- **Texto com volume que entra por letra ou palavra (String to Curves / Text Object):** cada letra, palavra ou linha 3D tem o próprio movimento.  
+  **Onde existe:** Cinema 4D, Blender.  
+  **Dá para fazer por código no Blender:** sim. Os tempos das palavras da transcrição podem comandar a entrada; leve.  
+  **Caso de uso:** As letras do preço caem uma a uma sobre a bancada e quicam.
+- **Crescer e acumular com o tempo (Simulation Zone):** cada momento parte do anterior, então a coisa se espalha, empilha ou escorre.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. O resultado precisa ser gravado em disco antes do render, para sair sempre igual.  
+  **Caso de uso:** A neve se acumula sobre o telhado enquanto a narração conta o inverno.
+
+## Simulação
+
+- **Tecido (Cloth):** bandeira, cortina, toalha ou balão se dobram, reagem ao vento e batem nas coisas.  
+  **Onde existe:** Blender, Marvelous Designer.  
+  **Dá para fazer por código no Blender:** sim. O cálculo é pesado para o processador; o sistema novo do Blender 5.2 ainda é experimental.  
+  **Caso de uso:** Um pano escorrega e revela o produto.
+- **Vento e pressão que mudam na hora certa (Wind Controller / Pressure):** a força do vento e o quanto o tecido infla mudam ao longo da cena.  
+  **Onde existe:** Marvelous Designer, Blender.  
+  **Dá para fazer por código no Blender:** sim. São valores que aceitam mudança no tempo; depois é preciso recalcular.  
+  **Caso de uso:** A bandeira está parada e ganha vento quando a narração fala em guerra.
+- **Roupa feita por moldes (Pattern-based Garment):** as peças são desenhadas em 2D, costuradas e vestidas num corpo.  
+  **Onde existe:** Marvelous Designer.  
+  **Dá para fazer por código no Blender:** em parte. O Blender simula a costura, mas não tem o desenho do molde.  
+  **Caso de uso:** Uma camiseta aparece vestida num manequim invisível, no anúncio de uma confecção.
+- **Pelo e cabelo (Hair Curves):** fios são criados sobre um objeto e balançam com o movimento.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** em parte. Gerar e simular, sim; pentear é trabalho de pincel. Pesado para a placa.  
+  **Caso de uso:** Um tapete felpudo aparece em close, e os fios se mexem com o vento.
+- **Objeto que quebra em cacos (Voronoi Fracture):** o objeto se parte em pedaços que podem ser movidos por regras ou pela física.  
+  **Onde existe:** Cinema 4D.  
+  **Dá para fazer por código no Blender:** em parte. A peça pronta vinha numa extensão antiga, Cell Fracture, que não está na nossa instalação; dá para calcular os cacos.  
+  **Caso de uso:** O preço antigo se estilhaça, e o novo aparece atrás.
+- **Marca deixada por onde passa (Dynamic Paint):** um objeto deixa pegada, rastro, tinta ou umidade em outro.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Precisa ser calculado antes do render; terreno grande pesa.  
+  **Caso de uso:** A rota de uma expedição vira um rastro fundo na neve.
+- **Som no instante da batida (Impact Sound):** o momento de cada choque é lido da simulação e recebe um som.  
+  **Onde existe:** Trabalho quase sempre manual (não confirmado).  
+  **Dá para fazer por código no Blender:** em parte. Os choques são calculados pelas posições gravadas, e o áudio é montado fora do Blender.  
+  **Caso de uso:** Bolinhas caem numa escada de metal e tocam uma melodia.
+
+## Luz e clima
+
+- **Luz que muda aos poucos (Light Keyframes / Ambience Keyframes):** a força e a cor de cada luz sobem e descem com o tempo.  
+  **Cobertura parcial no ClipForge.** No Cenário 3D, a luz acende, apaga e pisca presa à palavra falada. Não sobe aos poucos e não muda de cor.  
+  **Onde existe:** Blender, Twinmotion.  
+  **Dá para fazer por código no Blender:** sim. São valores por quadro; leve.  
+  **Caso de uso:** A sala vai do azul frio ao laranja quente quando o problema é resolvido.
+- **Sol e céu pela hora do dia (Sun Position / Sky):** a pessoa escolhe a hora, e o sol, o céu e as sombras acompanham.  
+  **Cobertura parcial no ClipForge.** Há visual de escritório de dia e de noite, sem movimento. O sol não anda.  
+  **Onde existe:** Blender, Twinmotion.  
+  **Dá para fazer por código no Blender:** sim. O céu e o ângulo do sol são ajustáveis; a posição por endereço pede conta própria.  
+  **Caso de uso:** A mesma rua passa do amanhecer à noite numa cena só.
+- **Luz que só ilumina o escolhido (Light Linking):** uma luz afeta certos objetos e ignora os outros, e pode atravessar o que faria sombra.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. A sombra escolhida pode deixar o render mais lento.  
+  **Caso de uso:** O produto ganha um contorno de luz sem clarear a parede atrás.
+- **Névoa e facho de luz no ar (Volumetrics):** o ar da cena tem poeira ou neblina, e a luz desenha um feixe.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. É pesado para a placa e nunca foi medido aqui; o render rápido faz uma versão mais simples.  
+  **Caso de uso:** O sol entra pela janela de um templo e mostra a poeira no ar.
+
+## Cara de desenho, massinha e pixel
+
+- **Sombra chapada de desenho (Toon / Cel Shading):** o 3D é pintado em poucos tons, sem a passagem suave de luz.  
+  **Onde existe:** Cinema 4D, iClone, Blender.  
+  **Dá para fazer por código no Blender:** sim. No Blender 5.2 funciona só no render rápido (não confirmado); controles melhores chegaram no 5.3.  
+  **Caso de uso:** Um cenário 3D combina com um canal desenhado, e a câmera pode girar.
+- **Contorno automático (Line Art / Freestyle):** o programa acha as bordas do objeto e desenha a linha por cima.  
+  **Onde existe:** Blender, Cinema 4D.  
+  **Dá para fazer por código no Blender:** sim. Um método pesa no processador e o outro na memória; é preciso conferir se a linha pisca.  
+  **Caso de uso:** Uma máquina aparece com traço de manual de instruções.
+- **Desenho à mão dentro da cena 3D (Grease Pencil):** traços ficam soltos no espaço, e a câmera pode passar por eles.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** em parte. Traço calculado, sim; desenhar à mão pede tela e caneta.  
+  **Caso de uso:** Setas e rabiscos aparecem em volta do motor, e a câmera dá a volta neles.
+- **Movimento em passos (On Twos):** o objeto muda de posição a cada dois ou três quadros, como numa animação feita à mão.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Repetir quadros pode cortar o tempo de render pela metade, se a câmera também parar.  
+  **Caso de uso:** Uma vinheta tem jeito de massinha sem fotografar nada.
+- **Massinha com marca de dedo (Clay Look):** a superfície tem marcas de dedo que mudam a cada pose.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. É um material com relevo trocado a cada passo; leve.  
+  **Caso de uso:** Uma fábula narrada em que a casa e as árvores parecem modeladas à mão.
+- **Papel recortado em camadas (Paper Cutout):** folhas finas ficam separadas, e a luz cria sombra entre elas.  
+  **Onde existe:** Blender (não confirmado), After Effects (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. São planos finos com textura e luz de lado; leve.  
+  **Caso de uso:** Uma lenda é contada como um livro que se abre.
+- **Cena 3D que sai em pixel art (Pixel Render):** a cena é renderizada bem pequena e ampliada sem borrar.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. É o render mais barato de todos; manter a paleta e evitar pontos piscando dá trabalho.  
+  **Caso de uso:** Um fundo com a câmera girando aparece atrás dos personagens em pixel art.
+
+## Versões, acabamento e entrega
+
+- **Uma cena, várias versões (Takes / Studios):** o mesmo arquivo guarda versões com outra cor, objeto, câmera ou luz, e todas saem em sequência.  
+  **Cobertura parcial no ClipForge.** Uma das salas prontas tem duas arrumações, de frente e de lado. Não há lista de versões para qualquer cena.  
+  **Onde existe:** Cinema 4D, KeyShot (não confirmado), Houdini (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. Falta um formato para a lista; cada versão custa um render inteiro.  
+  **Caso de uso:** O mesmo anúncio sai com o produto em três cores e dois cenários.
+- **Tentativas guardadas com nome (Take Recorder):** cada gravação de movimento fica salva com número e descrição, sem apagar a anterior.  
+  **Onde existe:** Unreal.  
+  **Dá para fazer por código no Blender:** em parte. Cada tentativa pode ser guardada e renderizada; não há gravador.  
+  **Caso de uso:** Três quedas diferentes da caixa ficam lado a lado para a escolha.
+- **Render rápido para a entrega (Real-time Render):** o vídeo final sai num motor muito mais rápido, menos fiel na luz.  
+  **Cobertura parcial no ClipForge.** O motor rápido (EEVEE) só faz rascunho. A entrega sai sempre no realista (Cycles).  
+  **Onde existe:** Blender, Unreal, Twinmotion, D5 Render.  
+  **Dá para fazer por código no Blender:** sim. Na sala de teste, 0,69 segundo por quadro contra 6,1. Usar na entrega muda uma decisão registrada do projeto.  
+  **Caso de uso:** Dez minutos de fundo estilizado saem em algumas horas, e não em mais de um dia.
+- **Máscara automática de cada objeto (Cryptomatte):** o render entrega um recorte exato de cada objeto ou material.  
+  **Cobertura parcial no ClipForge.** Só existe a máscara do móvel que fica na frente da pessoa. Não há uma para cada objeto.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Os arquivos ficam grandes, mas evitam um novo render.  
+  **Caso de uso:** O cliente pede a embalagem em outra cor, e só ela é corrigida.
+- **Objeto 3D com fundo transparente (Alpha Render):** só o objeto e a sombra saem, prontos para entrar por cima de qualquer vídeo.  
+  **Onde existe:** Blender.  
+  **Dá para fazer por código no Blender:** sim. Hoje a nossa saída não guarda transparência; é uma opção do render.  
+  **Caso de uso:** Um selo 3D gira no canto de um vídeo filmado.
+- **Câmera 3D entregue a outro programa (3D Camera Export):** a posição da câmera em cada quadro vai num arquivo, e títulos e desenhos ficam presos à cena.  
+  **Onde existe:** Google Earth Studio, Autodesk Flow Studio (não confirmado).  
+  **Dá para fazer por código no Blender:** sim. A nossa câmera já é uma conta por quadro; falta combinar o formato do arquivo.  
+  **Caso de uso:** O nome da rua fica colado no chão enquanto a câmera voa.
+- **Cena interativa que também vira vídeo (Interactive 3D):** a pessoa clica e gira o objeto no site, e a mesma cena é exportada em vídeo.  
+  **Onde existe:** Spline.  
+  **Dá para fazer por código no Blender:** não. O Blender entrega o vídeo e o modelo; a parte de clicar é feita em outro programa.  
+  **Caso de uso:** Um produto gira no site da loja e no vídeo curto da campanha.
+
+## Cenas escaneadas e inteligência artificial
+
+- **Lugar real escaneado (Gaussian Splats):** muitas fotos de um lugar viram uma cena por onde a câmera passeia.  
+  **Onde existe:** Blender 5.3, Houdini 22, D5 Render (não confirmado).  
+  **Dá para fazer por código no Blender:** em parte. Só a partir do Blender 5.3, e o nosso é o 5.2.6; as próprias notas dizem que ainda é lento. Peso em 8 GB não confirmado.  
+  **Caso de uso:** A fachada de uma loja é gravada com o celular e ganha um voo impossível.
+- **Modelo 3D a partir de foto ou texto (Image-to-3D):** a pessoa envia uma imagem ou descreve o objeto e recebe um modelo.  
+  **Onde existe:** Meshy, Viggle.  
+  **Dá para fazer por código no Blender:** não. É serviço de IA na internet; a regra do Cenário 3D não aceita IA generativa, e o plano grátis do Meshy exige crédito (não confirmado).  
+  **Caso de uso:** O desenho de um troféu vira um objeto que gira na abertura.
+- **Maquete 3D como guia da IA (Clay Render Reference):** uma cena cinza define espaço e câmera, e a IA cria a imagem final por cima.  
+  **Cobertura parcial no ClipForge.** O Cenário 3D já gera o esboço cinza com a câmera certa. Não o envia a nenhuma IA, e a regra atual não permite.  
+  **Onde existe:** Seedance 2.5, Kling 4.0.  
+  **Dá para fazer por código no Blender:** em parte. A maquete, sim; a imagem final vem de um serviço pago.  
+  **Caso de uso:** O mesmo passeio pela sala sai em quatro estilos visuais.
+
+## Personagem 3D (só informação)
+
+> **Isto está proibido hoje.** A regra do Cenário 3D diz que gente na tela é sempre gente filmada e que não há pessoas nem personagens 3D (`index.html#cenario-3d-regras`). Os itens abaixo existem em outros programas e estão aqui para consulta. Usar qualquer um pede uma decisão nova.
+
+- **Pessoa pronta e ajustável (MetaHuman / Digital Human) — só informação:** a pessoa escolhe corpo, rosto, cabelo e roupa e recebe um humano 3D com esqueleto.  
+  **Onde existe:** Character Creator 5, Unreal MetaHuman; extensão MPFB do Blender (não confirmado).  
+  **Dá para fazer por código no Blender:** não. O Blender não traz um gerador de pessoas; MetaHuman deve pesar demais para esta máquina.  
+  **Caso de uso:** Um curso tem um apresentador virtual que não precisa gravar.
+- **Cabeça 3D a partir de uma foto (Headshot) — só informação:** uma foto vira uma cabeça 3D parecida, pronta para animar.  
+  **Onde existe:** Character Creator 5 com Headshot 3.  
+  **Dá para fazer por código no Blender:** não. É um complemento pago, e a foto precisa do consentimento da pessoa.  
+  **Caso de uso:** O dono do canal aparece como personagem, com a própria foto.
+- **Esqueleto e controles automáticos (Auto-rig / Rigify) — só informação:** o programa coloca ossos, pesos e controles num modelo parado.  
+  **Onde existe:** Blender (Rigify), AccuRIG, Meshy, Houdini, Mixamo (não confirmado).  
+  **Dá para fazer por código no Blender:** em parte. O Rigify vem instalado; ajustar os ossos ao corpo pede olho humano.  
+  **Caso de uso:** Um mascote cachorro passa a sentar e abanar o rabo.
+- **Mão que alcança e olhar que acompanha (Reach / Look-at) — só informação:** a pessoa marca o alvo, e a mão vai até ele enquanto a cabeça olha.  
+  **Onde existe:** IClone, Unreal, Blender.  
+  **Dá para fazer por código no Blender:** sim. São regras prontas sobre o esqueleto.  
+  **Caso de uso:** O personagem pega a xícara e olha para quem está falando.
+- **Pose que se ajeita sozinha (AutoPosing) — só informação:** a pessoa move uma mão, e o resto do corpo se arruma de forma natural (não confirmado).  
+  **Onde existe:** Cascadeur.  
+  **Dá para fazer por código no Blender:** não. O Blender não tem algo parecido que a pesquisa tenha achado.  
+  **Caso de uso:** Um herói é posto em posição de salto mexendo em três pontos.
+- **Pulo e queda com peso certo (AutoPhysics / Ballistic Trajectory) — só informação:** o programa calcula o arco do corpo no ar, mostra uma versão corrigida ao lado e marca os quadros sem solução.  
+  **Onde existe:** Cascadeur.  
+  **Dá para fazer por código no Blender:** em parte. O arco é conta simples; corrigir pose e giro, não.  
+  **Caso de uso:** O personagem pula um muro e não parece flutuar.
+- **Movimentos prontos de catálogo (Motion Library) — só informação:** a pessoa escolhe andar, sentar ou apontar numa lista e aplica no personagem.  
+  **Onde existe:** ActorCore, Meshy, Mixamo (não confirmado).  
+  **Dá para fazer por código no Blender:** em parte. Importar o arquivo, sim; a licença de cada movimento precisa ser aceita.  
+  **Caso de uso:** Um figurante caminha ao fundo de uma praça.
+- **O mesmo movimento em outro corpo (Retargeting) — só informação:** o andar de um personagem é adaptado a outro, mais baixo ou mais largo.  
+  **Onde existe:** DeepMotion, Rokoko, AccuRIG, Houdini.  
+  **Dá para fazer por código no Blender:** em parte. Pede extensão ou um script que ligue os ossos de um corpo aos do outro.  
+  **Caso de uso:** Adulto e criança de uma história usam a mesma caminhada.
+- **Personagem que anda pelo caminho desenhado (Motion Director / MotionMaker) — só informação:** a pessoa traça a linha, e o programa cria os passos.  
+  **Onde existe:** IClone, Maya 2027 (pessoas, cachorro e cavalo).  
+  **Dá para fazer por código no Blender:** em parte. Seguir a linha, sim; criar o passo, não.  
+  **Caso de uso:** Um cavalo segue a estrada de um mapa antigo.
+- **Movimento copiado de um vídeo comum (Markerless Mocap) — só informação:** um vídeo de celular vira movimento 3D, sem roupa especial.  
+  **Onde existe:** Move, DeepMotion, Rokoko Vision, Cascadeur.  
+  **Dá para fazer por código no Blender:** não. É feito em outro programa ou na internet; o Blender só recebe o resultado.  
+  **Caso de uso:** A pessoa grava uma dança, e o mascote dança igual.
+- **Limpeza do movimento capturado (Mocap Cleaning) — só informação:** o programa tira tremor, pé escorregando e braço fora do lugar.  
+  **Onde existe:** Cascadeur, DeepMotion.  
+  **Dá para fazer por código no Blender:** em parte. Suavizar, sim; firmar o pé no chão pede regra própria.  
+  **Caso de uso:** Numa aula de ginástica, os pés do personagem ficam firmes.
+- **Texto que vira movimento (Text-to-Motion) — só informação:** a pessoa descreve a ação, e a IA cria a animação do corpo.  
+  **Onde existe:** SayMotion, Meshy.  
+  **Dá para fazer por código no Blender:** não. É serviço de IA pago por uso.  
+  **Caso de uso:** O pedido «senta, pensa e levanta animado» move um boneco explicativo.
+- **Rosto movido pela voz (Audio-driven Animation) — só informação:** o áudio mexe boca, piscadas e cabeça, com humor escolhido.  
+  **Onde existe:** Unreal MetaHuman, iClone (boca, com 16 estilos de fala).  
+  **Dá para fazer por código no Blender:** em parte. A boca pode seguir a transcrição; a expressão automática, não. Qualidade em português não confirmada.  
+  **Caso de uso:** O narrador sussurra num trecho e se exalta em outro, e o rosto acompanha.
+- **Corpo que desaba (Ragdoll) — só informação:** o personagem cai como boneco e é empurrado por vento ou batida.  
+  **Onde existe:** Houdini 22.  
+  **Dá para fazer por código no Blender:** em parte. Há corpos rígidos e juntas, mas o boneco precisa ser montado por script.  
+  **Caso de uso:** Num vídeo de humor, uma rajada arremessa o boneco.
