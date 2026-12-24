@@ -124,6 +124,9 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
     peça usa o preto do kit. Nos vídeos novos, trocar pelo preto? Indicação: sim.
 19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
 
+104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
+    sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
+
 ### Clipes verticais de live
 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
@@ -259,3 +262,13 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
+
+### Edição
+
+105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
+    simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
+106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
+    decidir na etapa de J-cut e L-cut.
+107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
+    artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele
+    não pode fazer agora. Até lá, os valores são provisórios.

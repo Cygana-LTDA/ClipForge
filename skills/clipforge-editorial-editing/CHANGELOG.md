@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tratamento de voz (2026-12-24).** Nova reference: onde fica, as seis partes, trecho vence faixa, desligar num trecho, escuta A/B e o clipe num pedido só. Nomes atuais das operações de som.
+
 - **1.18.0 (2026-12-23, fundo desfocado não é padrão de estilo).** Diz o que sai quando ninguém escolhe o enquadramento, como arrastar a janela e marcar a pessoa na tela, e manda o clipe novo inteiro para o documento único da `clipforge-clip-producer`. Explica o aviso de contraste da legenda.
 
 - **1.17.1 (2026-12-23, espaço da palavra acesa).** O destaque com escala reserva o espaço: diz o que muda no afastamento e na quebra da linha.

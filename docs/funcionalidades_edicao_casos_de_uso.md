@@ -1,10 +1,10 @@
 ## Cobertura no ClipForge
 
-**181 funcionalidades com cobertura no ClipForge.** O total soma os itens marcados como **Implementado no ClipForge** ou **Cobertura parcial no ClipForge**.
+**187 funcionalidades com cobertura no ClipForge.** O total soma os itens marcados como **Implementado no ClipForge** ou **Cobertura parcial no ClipForge**.
 
 As entregas de edição para Reels estão na branch `codex/clipforge-briefing-reels`, ainda pendente de integração à `main`. As observações de cobertura parcial descrevem os limites atuais de cada item.
 
-[Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia)
+[Sequência e acabamento](index.html#sequencia-edicao) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia)
 
 # **1. Timeline e manipulação de clipes**
 
@@ -1215,12 +1215,14 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 # **18. Processamento e tratamento de áudio**
 
 - **Equalizer (EQ):** ajuste de faixas de frequência.  
+  **Cobertura parcial no ClipForge.** No tratamento de voz da Edição, corpo e clareza mexem em faixas fixas, com um controle de força cada. Não há escolha de frequência, ganho ou largura.  
   **Caso de uso:** Melhorar a clareza da voz ou reduzir frequências desagradáveis.
 - **Parametric EQ:** equalização com frequência, ganho e largura de banda ajustáveis.  
   **Caso de uso:** Remover uma ressonância específica do microfone com precisão.
 - **Graphic EQ:** equalização por bandas predefinidas.  
   **Caso de uso:** Ajustar rapidamente graves, médios e agudos por bandas fixas.
 - **High-pass Filter:** remoção de frequências abaixo de determinado limite.  
+  **Cobertura parcial no ClipForge.** Corte de graves do tratamento de voz: 24 dB por oitava, de 60 a 150 Hz, só na voz da sequência.  
   **Caso de uso:** Remover ruídos graves de manuseio de microfone ou vibrações.
 - **Low-pass Filter:** remoção de frequências acima de determinado limite.  
   **Caso de uso:** Atenuar chiados agudos ou simular uma fonte abafada.
@@ -1229,6 +1231,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Notch Filter:** remoção de uma faixa estreita de frequência.  
   **Caso de uso:** Eliminar um zumbido localizado em frequência específica.
 - **Compressor:** redução da diferença entre sons fortes e fracos.  
+  **Cobertura parcial no ClipForge.** No tratamento de voz, razão de até 5:1 com um controle de força. Limiar, ataque e soltura são fixos.  
   **Caso de uso:** Tornar a fala mais uniforme entre momentos baixos e fortes.
 - **Multiband Compressor:** compressão independente por faixa de frequência.  
   **Caso de uso:** Controlar graves excessivos ou agudos agressivos sem comprimir todo o espectro igualmente.
@@ -1239,9 +1242,10 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Noise Gate:** atenuação de sinais abaixo de determinado limite.  
   **Caso de uso:** Atenuar o ruído ambiente entre falas sem eliminar palavras importantes.
 - **De-esser:** redução de sibilância.  
+  **Implementado no ClipForge.** Controle do «s» do tratamento de voz, por trecho ou por faixa, com um controle de força.  
   **Caso de uso:** Reduzir sons de S e outras sibilâncias que incomodam o ouvinte.
 - **De-noise:** redução de ruído de fundo.  
-  **Cobertura parcial no ClipForge.** Redução de ruído estacionário em Prévia e QC → Redução de ruído (A/B). Escuta em dois WAV de até 30 s. O tratamento fica no WAV de comparação.  
+  **Cobertura parcial no ClipForge.** O tratamento de voz reduz até 18 dB do ruído contínuo, medido na gravação, e sai na prévia e no MP4. Ruído que varia e outras vozes saem pouco. Prévia e QC → Redução de ruído (A/B) continua uma experiência à parte, só em WAV.  
   **Caso de uso:** Diminuir ventiladores, ar-condicionado ou ruído constante de gravação.
 - **De-hum:** remoção de zumbidos.  
   **Caso de uso:** Remover zumbidos elétricos e seus harmônicos.
@@ -1254,6 +1258,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **De-reverb:** redução da reverberação.  
   **Caso de uso:** Reduzir o eco de salas para deixar a voz mais direta.
 - **Wind Noise Removal:** redução de ruídos provocados pelo vento.  
+  **Cobertura parcial no ClipForge.** Corte de graves e redução de ruído do tratamento de voz. Rajadas que caem dentro da faixa da voz continuam.  
   **Caso de uso:** Melhorar gravações externas afetadas por rajadas de vento.
 - **Breath Reduction:** redução dos sons de respiração.  
   **Caso de uso:** Suavizar respirações excessivamente altas em uma narração.
@@ -1262,11 +1267,12 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Voice Isolation:** isolamento da voz.  
   **Caso de uso:** Destacar a fala em gravações com música ou outros sons concorrentes.
 - **Dialogue Enhancement:** melhoria da inteligibilidade das falas.  
+  **Cobertura parcial no ClipForge.** Tratamento de voz da Edição, com escuta de antes e depois no mesmo volume. Não separa a voz de outros sons.  
   **Caso de uso:** Tornar diálogos mais compreensíveis em gravações difíceis.
 - **Spectral Repair:** correção de regiões específicas do espectro sonoro.  
   **Caso de uso:** Remover um ruído localizado no tempo e na frequência sem afetar toda a faixa.
 - **Audio Restoration:** recuperação de gravações degradadas.  
-  **Cobertura parcial no ClipForge.** O recorte de recuperação cobre escuta A/B de redução de ruído estacionário.  
+  **Cobertura parcial no ClipForge.** Tratamento de voz (graves, ruído contínuo, tom, «s» e compressão) e escuta A/B de redução de ruído estacionário. Não há de-clip, de-click, de-hum nem redução de eco.  
   **Caso de uso:** Recuperar entrevistas, registros históricos ou áudios com vários defeitos.
 - **Dereverberation:** redução da ambiência acústica capturada.  
   **Caso de uso:** Reduzir o som refletido de salas grandes ou ambientes pouco tratados.
@@ -1882,7 +1888,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Color Presets:** armazenamento de configurações cromáticas.  
   **Caso de uso:** Reproduzir a aparência cromática de uma série ou campanha.
 - **Audio Presets:** armazenamento de configurações sonoras.  
-  **Implementado no ClipForge.** Presets de mixagem na sequência.  
+  **Implementado no ClipForge.** Presets de mixagem na sequência e pontos de partida do tratamento de voz (Rua, Vento, Multidão). Não há como salvar os próprios.  
   **Caso de uso:** Reutilizar tratamentos de voz ou configurações de mixagem.
 - **Caption Templates:** modelos de legendas.  
   **Implementado no ClipForge.** Presets de legenda no editor de corte e no acabamento da sequência.  
