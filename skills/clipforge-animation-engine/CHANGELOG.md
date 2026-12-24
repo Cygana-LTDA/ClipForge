@@ -25,6 +25,7 @@
 - **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
   - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
   - `make-placeholders.mjs <arquivo>` gera só aquela imagem.
+  - Suíte `media`, com `media-demo.json`: foto, zoom e vídeo na vertical, que ainda não tinham quadro de referência.
 
 - **0.51.0 (2026-12-24, a tela chega aos elementos).** Nenhum desenho vertical muda.
   - `basic.text`, `basic.solid` e `motion.move` aceitam 1920 × 1080, com arranjo próprio.

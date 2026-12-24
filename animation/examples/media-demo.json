@@ -1,0 +1,90 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f5d00000-0000-4000-8000-000000000002",
+      "name": "Foto deitada com zoom e deslocamento, tela cheia",
+      "kind": "layers",
+      "timing": { "durationFrames": 30 },
+      "layers": [
+        {
+          "id": "f5d00000-0000-4000-8000-000000000001",
+          "element": { "id": "media.ken-burns", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000007", "zoomFrom": 1.1, "zoomTo": 1.4, "fromX": 20, "toX": 75, "fromY": 40, "toY": 60, "dim": 20 }
+        }
+      ]
+    },
+    {
+      "id": "f5d00000-0000-4000-8000-000000000007",
+      "name": "Foto que enche a caixa e foto inteira na caixa",
+      "kind": "layers",
+      "timing": { "durationFrames": 30 },
+      "layers": [
+        {
+          "id": "f5d00000-0000-4000-8000-000000000003",
+          "element": { "id": "basic.solid", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": { "color": "bg" }
+        },
+        {
+          "id": "f5d00000-0000-4000-8000-000000000004",
+          "element": { "id": "media.image", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000008", "x": 0, "y": 0, "width": 1080, "height": 640, "focusY": 5, "dim": 30 }
+        },
+        {
+          "id": "f5d00000-0000-4000-8000-000000000005",
+          "element": { "id": "media.image", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000007", "x": 60, "y": 700, "width": 960, "height": 560, "fit": "contain", "background": "graphite", "fadeFrames": 10 }
+        },
+        {
+          "id": "f5d00000-0000-4000-8000-000000000006",
+          "element": { "id": "media.ken-burns", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 3,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000008", "x": 60, "y": 1320, "width": 960, "height": 540, "fit": "contain", "background": "graphite", "zoomTo": 1.6, "easing": "linear" }
+        }
+      ]
+    },
+    {
+      "id": "f5d00000-0000-4000-8000-000000000010",
+      "name": "Vídeo que para no último quadro e vídeo que recomeça",
+      "kind": "layers",
+      "timing": { "durationFrames": 30 },
+      "layers": [
+        {
+          "id": "f5d00000-0000-4000-8000-000000000008",
+          "element": { "id": "media.video", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000004", "x": 0, "y": 0, "width": 1080, "height": 960, "startSeconds": 3.5, "loop": false, "focusY": 90 }
+        },
+        {
+          "id": "f5d00000-0000-4000-8000-000000000009",
+          "element": { "id": "media.video", "version": 1 },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": { "asset": "f5a00000-0000-4000-8000-000000000004", "x": 0, "y": 960, "width": 1080, "height": 960, "startSeconds": 3.5, "fit": "contain", "background": "graphite" }
+        }
+      ]
+    }
+  ]
+}
