@@ -83,6 +83,71 @@ def test_the_next_copy_deletes_what_a_killed_run_left_and_spares_the_one_in_use(
         assert (first / "a.py").is_file()
 
 
+def kept(repo: Path, home: Path, ref: str = "HEAD"):
+    return cc.kept_checkout(repo, ref, home, jq._try_lock, jq._unlock, [repo])
+
+
+def test_a_kept_copy_is_brought_to_the_next_commit_with_nothing_of_the_last_run(repo, tmp_path):
+    home, module = tmp_path / "home", repo / "animation" / "node_modules" / "pkg" / "index.js"
+    outside = tmp_path / "fora"
+    outside.mkdir()
+    (outside / "guardar.txt").write_text("x", encoding="utf-8")
+    with kept(repo, home) as (copy, commit, missing):
+        assert not missing and (copy / "animation" / "node_modules" / "pkg" / "index.js").samefile(module)
+        untouched = (copy / "animation" / "package-lock.json").stat().st_mtime_ns
+        (copy / "a.py").write_text("o de outro\n", encoding="utf-8")            # what --alone and the tests leave
+        (copy / "novo.py").write_text("n\n", encoding="utf-8")
+        (copy / "sobra" / "funda").mkdir(parents=True)
+        (copy / "sobra" / "funda" / "x.txt").write_text("x", encoding="utf-8")
+        built = copy / "artifacts" / "dotnet" / "geral" / "a.dll"
+        built.parent.mkdir(parents=True)
+        built.write_bytes(b"dll")
+        (copy / "artifacts" / "partes.log").write_text("x", encoding="utf-8")
+        (copy / ".git" / "index.lock").write_bytes(b"")                         # a run killed inside git
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(copy / "junta"), str(outside)], check=True, capture_output=True)
+    (repo / "b.py").write_text("b\n", encoding="utf-8")
+    git(repo, "add", "b.py")
+    git(repo, "commit", "-m", "outro")
+    with kept(repo, home) as (again, commit, missing):
+        assert again == copy and commit == git(repo, "rev-parse", "HEAD") == git(again, "rev-parse", "main") and not missing
+        assert (again / "a.py").read_text(encoding="utf-8") == "a = 1\n" and (again / "b.py").is_file()
+        assert sorted(p.name for p in again.iterdir()) == [".git", ".gitignore", "a.py", "animation", "artifacts", "b.py"]
+        assert built.is_file() and not (again / "artifacts" / "partes.log").exists()
+        assert (again / "animation" / "package-lock.json").stat().st_mtime_ns == untouched      # nothing to compile again
+        with kept(repo, home) as (other, *_):
+            assert other != again and (again / "a.py").is_file()                # in use: the next run has its own
+    assert module.read_text(encoding="utf-8") == "1" and (outside / "guardar.txt").is_file()
+
+
+def test_a_kept_copy_links_the_modules_again_when_the_lock_changes_and_starts_over_when_it_is_broken(repo, tmp_path):
+    home = tmp_path / "home"
+    with kept(repo, home) as (copy, _, missing):
+        assert not missing
+    (repo / "animation" / "package-lock.json").write_text('{"b": 1}\n', encoding="utf-8")
+    git(repo, "commit", "-am", "pacotes")
+    (repo / "animation" / "package-lock.json").write_text("{}\n", encoding="utf-8")
+    with kept(repo, home) as (copy, _, missing):
+        assert missing == ["animation"] and not (copy / "animation" / "node_modules").exists()
+    (copy / ".git" / "HEAD").write_text("lixo", encoding="utf-8")
+    with kept(repo, home) as (copy, commit, _):
+        assert git(copy, "rev-parse", "HEAD") == commit and git(copy, "status", "--porcelain") == ""
+
+
+def test_with_every_kept_copy_busy_the_next_is_temporary_and_an_old_one_is_forgotten(repo, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setattr(cc, "KEPT", 1)
+    with kept(repo, home) as (first, *_), kept(repo, home) as (second, *_):
+        assert second.is_dir() and second.is_relative_to(home / "temporarias")
+    assert first.is_dir() and not second.exists()
+    old = home / "outra-1"
+    old.mkdir()
+    (old / cc.OWNER).write_bytes(b"")
+    os.utime(old / cc.OWNER, (1000, 1000))
+    with kept(repo, home) as (copy, *_):
+        assert copy == first and not old.exists()
+
+
 def test_an_unknown_commit_is_refused(repo, tmp_path, capfd):
     for ref in ("nada", "--upload-pack=x"):
         with pytest.raises(cc.CheckoutError):
@@ -99,7 +164,7 @@ def test_the_request_goes_to_the_runner_of_the_commit(monkeypatch, tmp_path):
     def fake(root, ref, *_):
         yield tmp_path, git(run_tests.ROOT, "rev-parse", ref), []
 
-    monkeypatch.setattr(cc, "checkout_of", fake)
+    monkeypatch.setattr(cc, "kept_checkout", fake)
     monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *a: ran.append((cmd, cwd, env)) or 7)
     assert run_tests.main(["--commit", "HEAD", "core", "--no-reuse", "--", "--filter", "X"]) == 7
     cmd, cwd, env = ran[-1]

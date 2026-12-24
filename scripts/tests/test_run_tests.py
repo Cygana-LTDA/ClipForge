@@ -457,7 +457,8 @@ def test_changed_files_choose_their_suites(files, expected):
 
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
-    files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z")
+    # the new ones too: whoever creates a file finds out before the commit
+    files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     _, unmapped = run_tests.plan_changed(files)
     lost = [f for f in unmapped if not run_tests.NO_SUITE.match(f)]
     assert not lost, f"dê uma regra em CHANGE_RULES (ou NO_SUITE, se for só texto) a: {lost[:10]}"

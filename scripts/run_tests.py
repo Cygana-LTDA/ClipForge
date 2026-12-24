@@ -1527,8 +1527,8 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
-    """The same request, by the runner of the commit, inside a temporary copy of it (commit_checkout.py). The child
-    waits for its turns like any other run; here only the copy is made and deleted."""
+    """The same request, by the runner of the commit, inside a copy of it (commit_checkout.py). The child waits for
+    its turns like any other run; here only the copy is made."""
     import commit_checkout as cc
     if options.list or options.status:
         raise UsageError("--commit não vale com --list nem com --status")
@@ -1539,7 +1539,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     main_root = main_checkout()
     started = time.monotonic()
     try:
-        with cc.checkout_of(ROOT, options.commit or "HEAD", lock_dir() / "commits", jq._try_lock, jq._unlock,
+        with cc.kept_checkout(ROOT, options.commit or "HEAD", lock_dir() / "copias", jq._try_lock, jq._unlock,
                             [ROOT] + ([main_root] if main_root else [])) as (copy, commit, missing):
             if missing:
                 say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
