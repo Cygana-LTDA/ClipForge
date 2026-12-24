@@ -103,8 +103,10 @@ Só quando o pedido diz horizontal: `version` 2, `width` 1920, `height` 1080.
   de 90 s do Reels não existe.
 - Texto em x 96–1824 e y 56–1024; legenda em x 336–1584 e y 728–928
   (`docs/index.html#formato-video`).
-- Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`. Os
-  outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
+- Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`; o
+  padrão e a faixa de cada prop são os de `formats.horizontal`, quando a entrada
+  o tem (em `basic.text`, `x` 0–1920 e `y` 0–1080, com o meio da tela como
+  padrão). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
   tela, e nenhum é esticado, cortado ou posto no meio com barras.
 - Sem `destination: "ad"` e sem overlay: os dois são da vertical.
 

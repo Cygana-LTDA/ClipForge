@@ -1,0 +1,17 @@
+{
+  "manifest": "formats-nested.json",
+  "note": "of e fields descem um nível: campo que não existe, limite fora da faixa e chave fixa.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/rows/of/fields/other"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/rows/of/type"
+    }
+  ]
+}

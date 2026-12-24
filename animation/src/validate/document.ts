@@ -14,6 +14,7 @@
 
 import { retiredEntry } from '../catalog/retired.ts';
 import type { AnimationManifest, CatalogEntry, DurationRule } from '../manifest/types.ts';
+import { entryForFormat } from '../manifest/entry-formats.ts';
 import { entryKey } from '../manifest/types.ts';
 import {
   DESTINATIONS,
@@ -234,8 +235,9 @@ class DocumentValidator {
   private readonly issues = new IssueList();
   private readonly read = new Reader(this.issues);
   private readonly context: ValidationContext;
-  private readonly templates: Map<string, CatalogEntry[]>;
-  private readonly elements: Map<string, CatalogEntry[]>;
+  /** The catalogue as the format of the document sees it (manifest/entry-formats.ts). */
+  private templates: Map<string, CatalogEntry[]>;
+  private elements: Map<string, CatalogEntry[]>;
   private brandColors: Set<string> | null = null;
   private brandSurfaces: readonly string[] | null = null;
   /** Version as written; decides the audio members and the composition shape. */
@@ -344,6 +346,11 @@ class DocumentValidator {
   private checkSize(width: number | undefined, height: number | undefined): void {
     const matches = (format: FrameFormat) => Number(width === format.width) + Number(height === format.height);
     this.format = documentFormats(this.version).reduce((best, format) => (matches(format) > matches(best) ? format : best), frameFormat());
+    if (this.format.name !== 'vertical') {
+      const seen = (entries: CatalogEntry[]) => groupEntries(entries.map((entry) => entryForFormat(entry, this.format.name)));
+      this.templates = seen(this.context.manifest.templates);
+      this.elements = seen(this.context.manifest.elements);
+    }
     if (width !== undefined && width !== this.format.width) this.formatError('width', width, this.format.width);
     if (height !== undefined && height !== this.format.height) this.formatError('height', height, this.format.height);
   }

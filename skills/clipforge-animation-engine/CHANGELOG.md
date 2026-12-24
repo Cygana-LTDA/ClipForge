@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **0.51.0 (2026-12-24, a tela chega aos elementos).** Nenhum desenho vertical muda.
+  - `basic.text`, `basic.solid` e `motion.move` aceitam 1920 × 1080, com arranjo próprio.
+  - Manifesto v2: `formats.horizontal` diz o que muda na duração e nas medidas das props. A v1 continua lida.
+  - `useScreen()` dá o tamanho e as áreas da tela ao componente. Como fazer a horizontal de uma entrada: `references/new-template.md`, seção 9.
+  - A guarda do quadro e `StrokeLayer` cobrem as duas telas, com a prova da camada em movimento também na horizontal.
+
 - **0.50.0 (2026-12-24, documento horizontal).** Nenhum desenho vertical muda.
   - O documento v2 aceita 1920 × 1080, até 20 minutos e 800 cenas (`references/document-contract.md`, «Horizontal»). A vertical continua o padrão e com os limites de sempre.
   - Validador, renderer e lint usam a tela do documento; as áreas da horizontal vêm de `formats/`.

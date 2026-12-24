@@ -1,11 +1,12 @@
 /**
- * Validator of `clipforge.animation-manifest` v1 (docs/index.html#animacao-manifesto).
+ * Validator of `clipforge.animation-manifest` v1 and v2 (docs/index.html#animacao-manifesto).
  *
  * Runs on the generated manifest at build time (a bad declaration in code
  * fails `npm run build:manifest`) and on the fixtures. The C# validator applies
  * the same rules when the API loads the file.
  */
 
+import { FRAME_FORMATS, type FrameFormat } from '../frame-formats.ts';
 import { childPointer, fromPlain, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from '../validate/json.ts';
 import {
   ENTRY_ID_PATTERN,
@@ -20,11 +21,12 @@ import {
 } from '../validate/issues.ts';
 import { validateValue } from '../validate/props.ts';
 import { INT32_MAX, Reader } from '../validate/reader.ts';
+import { FIXED_PROP_KEYS, mergeProp } from './entry-formats.ts';
 import {
   BASE_COLOR_TOKENS,
   BASE_FONT_TOKENS,
   MANIFEST_CONTRACT,
-  MANIFEST_VERSION,
+  MANIFEST_VERSIONS,
   PROP_TYPES,
   type AnimationManifest,
   type ItemSchema,
@@ -81,8 +83,8 @@ function validateManifestNode(root: JsonNode): ManifestValidationResult {
     return single('manifest.contract_unsupported', '/contract', `O manifesto precisa ter contract "${MANIFEST_CONTRACT}".`);
   }
   const version = root.map.get('version');
-  if (version?.kind !== 'number' || version.value !== MANIFEST_VERSION) {
-    return single('manifest.version_unsupported', '/version', `Versão de manifesto não suportada; esperada ${MANIFEST_VERSION}.`);
+  if (version?.kind !== 'number' || !MANIFEST_VERSIONS.includes(version.value)) {
+    return single('manifest.version_unsupported', '/version', `Versão de manifesto não suportada; existem as versões ${MANIFEST_VERSIONS.join(' e ')}.`);
   }
 
   const read = new Reader(issues);
@@ -102,7 +104,7 @@ function validateManifestNode(root: JsonNode): ManifestValidationResult {
   }
 
   validateBrands(root, read, issues);
-  for (const list of ['templates', 'elements'] as const) validateEntries(root, list, read, issues);
+  for (const list of ['templates', 'elements'] as const) validateEntries(root, list, version.value, read, issues);
 
   const valid = issues.errorCount === 0;
   return valid ? { valid, issues: issues.items, manifest: toPlain(root) as AnimationManifest } : { valid, issues: issues.items };
@@ -197,7 +199,7 @@ function validateBrands(root: JsonObjectNode, read: Reader, issues: IssueList): 
   });
 }
 
-function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', read: Reader, issues: IssueList): void {
+function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', manifestVersion: number, read: Reader, issues: IssueList): void {
   const entries = read.array(read.required(root, list, ''), `/${list}`);
   if (!entries) return;
   const seen = new Set<string>();
@@ -205,7 +207,8 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
     const path = `/${list}/${i}`;
     const entry = read.object(item, path);
     if (!entry) return;
-    read.closed(entry, path, ['id', 'version', 'name', 'description', 'category', 'owner', 'durationRule', 'constraints', 'props']);
+    const errors = issues.errorCount;
+    read.closed(entry, path, [...ENTRY_KEYS, ...(manifestVersion >= 2 ? ['formats'] : [])]);
     const id = read.string(entry, 'id', path, { required: true, minLength: 1, maxLength: 64, format: (v) => ENTRY_ID_PATTERN.test(v), formatName: 'id de catálogo' });
     const version = read.integer(entry, 'version', path, { required: true, min: 1, max: INT32_MAX });
     if (id !== undefined && version !== undefined) {
@@ -241,9 +244,76 @@ function validateEntries(root: JsonObjectNode, list: 'templates' | 'elements', r
 
     const propsNode = read.object(read.required(entry, 'props', path), `${path}/props`);
     if (propsNode) validatePropSchemas(propsNode, `${path}/props`, read, issues);
-    validateDurationRule(entry, path, propsNode, read, issues);
+    const rule = read.required(entry, 'durationRule', path);
+    if (rule) validateDurationRule(rule, `${path}/durationRule`, propsNode, MAX_RULE_FRAMES, issues);
+    // The changes are read over the base: with an error in the base, only that error is worth saying.
+    if (manifestVersion >= 2 && issues.errorCount === errors) validateFormats(entry, path, propsNode!, read, issues);
   });
 }
+
+/** The vertical is the base of the entry, so it is never here. */
+const CHANGED_FORMATS = FRAME_FORMATS.filter((format) => format.name !== 'vertical');
+
+function validateFormats(entry: JsonObjectNode, path: string, props: JsonObjectNode, read: Reader, issues: IssueList): void {
+  const formatsPath = `${path}/formats`;
+  if (!entry.map.has('formats')) return;
+  const formats = read.object(entry.map.get('formats'), formatsPath);
+  if (!formats) return;
+  read.closed(formats, formatsPath, CHANGED_FORMATS.map((format) => format.name));
+  for (const format of CHANGED_FORMATS) {
+    const at = `${formatsPath}/${format.name}`;
+    if (!formats.map.has(format.name)) continue;
+    const node = read.object(formats.map.get(format.name), at);
+    if (!node) continue;
+    read.closed(node, at, ['durationRule', 'props']);
+    if (!acceptsSize(entry, format)) {
+      issues.error('manifest.format_invalid', at, `A entrada não tem ${format.width} × ${format.height} em constraints.sizes, então as medidas de "${format.name}" nunca seriam usadas.`);
+    }
+    const rule = node.map.get('durationRule');
+    if (rule) validateDurationRule(rule, `${at}/durationRule`, props, format.maxFrames, issues);
+    const changes = node.map.has('props') ? read.object(node.map.get('props'), `${at}/props`) : undefined;
+    if (changes) validatePropChanges(props, changes, `${at}/props`, read, issues);
+  }
+}
+
+function acceptsSize(entry: JsonObjectNode, { width, height }: FrameFormat): boolean {
+  const { sizes } = (toPlain(entry) as unknown as { constraints: { sizes: { width: number; height: number }[] } }).constraints;
+  return sizes.some((size) => size.width === width && size.height === height);
+}
+
+/** Each change must name a prop that exists, and the prop with the change must be a schema as good as any other. */
+function validatePropChanges(props: JsonObjectNode, changes: JsonObjectNode, path: string, read: Reader, issues: IssueList): void {
+  for (const [name, change] of changes.entries) {
+    const at = childPointer(path, name);
+    const base = props.map.get(name);
+    if (checkChange(base, change, at, issues)) {
+      validatePropSchema(fromPlain(mergeProp(toPlain(base!) as Record<string, unknown>, toPlain(change) as Record<string, unknown>)), at, read, issues, false);
+    }
+  }
+}
+
+/** What the merged schema would not show: a prop that is not in the base and a key that is the same in every format. */
+function checkChange(base: JsonNode | undefined, change: JsonNode, path: string, issues: IssueList): boolean {
+  const errors = issues.errorCount;
+  const invalid = (at: string, message: string) => issues.error('manifest.prop_schema_invalid', at, message);
+  if (base?.kind !== 'object') invalid(path, 'A mudança do formato precisa apontar uma prop que a entrada já tem.');
+  else if (change.kind !== 'object') invalid(path, 'A mudança do formato precisa ser um objeto.');
+  else {
+    for (const key of FIXED_PROP_KEYS) if (change.map.has(key)) invalid(`${path}/${key}`, `${key} é igual em todos os formatos.`);
+    const [of, fields] = [change.map.get('of'), change.map.get('fields')];
+    const [ownOf, ownFields] = [base.map.get('of'), base.map.get('fields')];
+    if (of && ownOf) checkChange(ownOf, of, `${path}/of`, issues);
+    if (fields?.kind === 'object' && ownFields?.kind === 'object') {
+      for (const [name, field] of fields.entries) checkChange(ownFields.map.get(name), field, childPointer(`${path}/fields`, name), issues);
+    }
+  }
+  return issues.errorCount === errors;
+}
+
+const ENTRY_KEYS = ['id', 'version', 'name', 'description', 'category', 'owner', 'durationRule', 'constraints', 'props'];
+
+/** Limit of the base rule: the length of the vertical document. */
+const MAX_RULE_FRAMES = 5400;
 
 const RULE_FIELDS: Record<string, string[]> = {
   fixed: ['frames'],
@@ -257,11 +327,8 @@ const RULE_FIELDS: Record<string, string[]> = {
  * manifest.duration_rule_invalid, like prop schemas use prop_schema_invalid for
  * everything inside a prop: the rule is one declaration, read as a whole.
  */
-function validateDurationRule(entry: JsonObjectNode, path: string, props: JsonObjectNode | undefined, read: Reader, issues: IssueList): void {
-  const rulePath = `${path}/durationRule`;
+function validateDurationRule(node: JsonNode, rulePath: string, props: JsonObjectNode | undefined, limit: number, issues: IssueList): void {
   const invalid = (at: string, message: string) => issues.error('manifest.duration_rule_invalid', at, message);
-  const node = read.required(entry, 'durationRule', path);
-  if (node === undefined) return;
   if (node.kind !== 'object') {
     invalid(rulePath, 'durationRule precisa ser um objeto.');
     return;
@@ -278,8 +345,8 @@ function validateDurationRule(entry: JsonObjectNode, path: string, props: JsonOb
   }
   const frames = (key: string) => {
     const value = rule.map.get(key);
-    if (value === undefined || value.kind !== 'number' || !Number.isInteger(value.value) || value.value < 1 || value.value > 5400) {
-      invalid(`${rulePath}/${key}`, `durationRule.${key} precisa ser inteiro de 1 a 5400.`);
+    if (value === undefined || value.kind !== 'number' || !Number.isInteger(value.value) || value.value < 1 || value.value > limit) {
+      invalid(`${rulePath}/${key}`, `durationRule.${key} precisa ser inteiro de 1 a ${limit}.`);
       return undefined;
     }
     return value.value;

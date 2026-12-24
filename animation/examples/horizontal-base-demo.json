@@ -1,0 +1,268 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f2a00000-0000-4000-8000-000000000100",
+      "name": "Texto de um lado, destaque do outro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2a00000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "text": "O ritmo\nguia o olhar",
+            "x": 600,
+            "y": 400,
+            "size": 150,
+            "align": "left"
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "text": "Uma ideia de cada vez.",
+            "x": 502,
+            "y": 650,
+            "size": 60,
+            "color": "accentLight"
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "text": "1080p",
+            "x": 1480,
+            "y": 540,
+            "size": 190,
+            "color": "accentHi"
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "content": "f2a00000-0000-4000-8000-000000000002",
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -260,
+                  "curve": "speed(0.15,0.55)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0.2,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 10,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "content": "f2a00000-0000-4000-8000-000000000004",
+            "pivotX": 1480,
+            "pivotY": 540,
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 900,
+                  "curve": "speed(0.1,0.5)"
+                },
+                {
+                  "frame": 24,
+                  "value": 0
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "frame": 24,
+                  "value": 0,
+                  "curve": "ease-in-out"
+                },
+                {
+                  "frame": 60,
+                  "value": -8
+                }
+              ]
+            },
+            "scale": {
+              "points": [
+                {
+                  "frame": 24,
+                  "value": 1,
+                  "curve": "ease-in-out"
+                },
+                {
+                  "frame": 60,
+                  "value": 1.12
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2a00000-0000-4000-8000-000000000200",
+      "name": "Medidas de cada formato",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2a00000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "color": "accent"
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "Sem posição, o texto fica no meio da tela deitada.",
+            "size": 110
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000013",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "1920 × 1080",
+            "y": 960,
+            "size": 48
+          }
+        },
+        {
+          "id": "f2a00000-0000-4000-8000-000000000014",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "content": "f2a00000-0000-4000-8000-000000000012",
+            "scale": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0.9,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 14,
+                  "value": 1
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 10,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -278,8 +278,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 113. A lista de camadas de fundo que o `motion.move` recusa está escrita em TypeScript (`GROUND_ELEMENTS`, em
     `layer-hosting.ts`) e em C#. Só o lado TypeScript tem teste que compara a lista com o catálogo: um fundo novo pode ficar
     fora da lista do C# sem ninguém ver.
-114. `FullFrameGuard` e `StrokeLayer` (`animation/src/elements/diagram/StrokeLayer.tsx`) têm 1080 × 1920 fixos. Na tela deitada
-    não cobrem o quadro inteiro. Trocar na etapa da animação horizontal.
 
 ### Material de teste e ferramentas
 

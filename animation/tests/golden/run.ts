@@ -191,6 +191,7 @@ const SUITES: Record<string, Suite> = {
   'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
   'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
+  'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
@@ -366,7 +367,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   writeFileSync(join(work, 'page.js'), pageScript);
   writeFileSync(
     join(work, 'index.html'),
-    `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}#root{width:1080px;height:1920px}</style></head>` +
+    `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}#root{width:${composition.width}px;height:${composition.height}px}</style></head>` +
       `<body><div id="root"></div><script>window.__reviewBoot=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script><script src="page.js"></script></body></html>`,
   );
 
@@ -381,7 +382,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       headless: 'shell',
       pipe: true,
       args: chromiumArgs({ gpuMode: 'software', beginFrame: false }),
-      defaultViewport: { width: 1080, height: 1920, deviceScaleFactor: 1 },
+      defaultViewport: { width: composition.width, height: composition.height, deviceScaleFactor: 1 },
     });
     // A scene that throws leaves the page blank, and a blank frame has a hash like any other.
     const failures: string[] = [];
@@ -439,7 +440,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       mkdirSync(folder, { recursive: true });
       sheet = join(folder, `${name}.png`);
       const cells = frames.map((frame) => ({ label: `quadro ${frame}`, image: join(work, `sheet-${frame}.png`) }));
-      await writeSheet(browser.executablePath, cells, sheet, { title: `golden ${name}` });
+      await writeSheet(browser.executablePath, cells, sheet, { title: `golden ${name}`, frame: composition });
     }
   } finally {
     await instance?.close().catch(() => {});

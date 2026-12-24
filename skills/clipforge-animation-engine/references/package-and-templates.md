@@ -159,7 +159,7 @@ window.__clipforge = { contractVersion: 1, durationFrames, ready, seek(frame) };
    serve: o Chromium recusa módulos em `file://`.
 3. Antes de navegar, injete o boot com `Page.addScriptToEvaluateOnNewDocument`
    (`window.__clipforgeBoot = {…}`), com URLs `file://` das fontes e assets.
-4. Viewport 1080 × 1920 (o rascunho só muda o `deviceScaleFactor`).
+4. Viewport do tamanho do documento, 1080 × 1920 ou 1920 × 1080 (o rascunho só muda o `deviceScaleFactor`).
 5. `await window.__clipforge.ready`; para cada quadro,
    `await window.__clipforge.seek(n)` e capture.
 6. `bundleSha256` = SHA-256 de `runtime.js` (também em `build-info.json`).
@@ -179,6 +179,7 @@ séries.
 const frame = useFrame();                       // quadro relativo à cena/camada/Sequence
 const { frame, fps, durationInFrames, absoluteFrame } = useFrameInfo();
 const scene = useScene();                       // cena resolvida ativa
+const { width, height, horizontal, textArea } = useScreen(); // tela do documento; nunca escreva 1080 ou 1920
 const color = useColor(props.background);       // token da marca ou #RRGGBB → hex
 const family = useFontFamily('display');        // família carregada, sem fallback
 const url = useAssetUrl(props.image);           // URL do asset do boot

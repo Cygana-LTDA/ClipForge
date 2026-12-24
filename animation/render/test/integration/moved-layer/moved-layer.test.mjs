@@ -1,18 +1,21 @@
 // The same frame of a hosted layer that moves, grows, turns and is at 50%, all at once, has the same pixels whatever was
-// drawn before it (docs/index.html#animacao-determinismo). The real renderer, on the GPU and by software: without the
+// drawn before it (docs/index.html#animacao-determinismo), in the two formats. The real renderer, on the GPU and by software: without the
 // guard of the host the second shows the difference in far more pixels.
 //
 //   python scripts/run_tests.py animation-integration -- test/integration/moved-layer/moved-layer.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { prepareExample } from '../../../../scripts/lib/example-input.ts';
+import { iconDrawEntry } from '../../../../src/elements/diagram/icon-draw/manifest.ts';
+import { lineDrawEntry } from '../../../../src/elements/diagram/line-draw/manifest.ts';
 import { assertPageHealthy, captureFrame, seekFrame } from '../../../lib/browser.mjs';
+import { captureSize, HORIZONTAL, VERTICAL } from '../../../lib/format.mjs';
 import { Cleanup } from '../../../lib/lifecycle.mjs';
 import { decodePng } from '../../../lib/png.mjs';
 import { captureSettings, openRuntimePage, startBrowsers } from '../../../lib/render.mjs';
@@ -39,8 +42,8 @@ const move = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
 const text = (n, value, y, size) => layer(n, 'basic.text', { text: value, x: 540, y, size });
 const scene = (n, layers) => ({ id: id(n), name: 'Cena ' + n, kind: 'layers', timing: { durationFrames: SCENE }, layers });
 
-const DOCUMENT = {
-  contract: 'clipforge.animation-document', version: 2, width: 1080, height: 1920, fps: 30, brand: 'pixel',
+const VERTICAL_SCREEN = {
+  format: VERTICAL,
   scenes: [
     scene(1, [
       layer(101, 'diagram.line-draw', { points: [{ x: 90, y: 260 }, { x: 930, y: 1540 }], strokeWidth: 5, drawFrames: 1 }),
@@ -51,23 +54,45 @@ const DOCUMENT = {
     ]),
     scene(2, [text(202, 'Movimento é ritmo', 420, 92), move(210, 202, 540, 420)]),
   ],
+  // `test.bare` is not in the catalogue, so it and its host enter the second scene after the document is validated. A
+  // composition has every default written.
+  added: [[], [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 540, 960)]],
 };
-// `test.bare` is not in the catalogue, so it and its host enter the second scene after the document is validated. A
-// composition has every default written.
-const TEST_LAYERS = [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 540, 960)];
 
-function prepare(software) {
+// The same proof lying down, with its own arrangement: the text on the left, the strokes on the right. The stroke and
+// the icon enter with the defaults of their entry, like `test.bare`, so this does not wait for their horizontal.
+const wideText = (n, value, y) => layer(n, 'basic.text', { text: value, x: 560, y, size: 104 });
+const drawn = (n, { id: name, props }, own) =>
+  layer(n, name, { ...Object.fromEntries(Object.entries(props).flatMap(([prop, schema]) => ('default' in schema ? [[prop, schema.default]] : []))), ...own });
+const HORIZONTAL_SCREEN = {
+  format: HORIZONTAL,
+  scenes: [
+    scene(1, [wideText(102, 'Movimento é ritmo', 300), move(110, 102, 560, 300)]),
+    scene(2, [wideText(202, 'Movimento é ritmo', 300), move(210, 202, 560, 300)]),
+  ],
+  added: [
+    [
+      drawn(101, lineDrawEntry, { points: [{ x: 1000, y: 120 }, { x: 1810, y: 960 }], strokeWidth: 5, drawFrames: 1 }),
+      drawn(103, lineDrawEntry, { points: [{ x: 1120, y: 640 }, { x: 1300, y: 430 }, { x: 1490, y: 650 }, { x: 1740, y: 470 }], strokeWidth: 9, arrow: 'end', drawFrames: 48 }),
+      drawn(104, iconDrawEntry, { name: 'gear', x: 420, y: 560, size: 280, strokeWidth: 7, drawFrames: 6 }),
+      move(111, 103, 1430, 540), move(112, 104, 560, 700),
+    ],
+    [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 960, 540)],
+  ],
+};
+
+function prepare({ format, scenes, added }, software) {
   const folder = mkdtempSync(path.join(tmpdir(), 'clipforge-moved-'));
   let prepared;
   try {
     const file = path.join(folder, 'document.json');
-    writeFileSync(file, JSON.stringify(DOCUMENT));
+    writeFileSync(file, JSON.stringify({ contract: 'clipforge.animation-document', version: 2, width: format.width, height: format.height, fps: 30, brand: 'pixel', scenes }));
     prepared = prepareExample(file, { software });
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
   const { base, composition, scratch, workDir } = prepared;
-  composition.scenes[1].layers.push(...TEST_LAYERS);
+  composition.scenes.forEach((scene, i) => scene.layers.push(...added[i]));
   const script = buildSync({
     absWorkingDir: HERE, entryPoints: ['page.tsx'], bundle: true, write: false, format: 'iife', platform: 'browser', target: ['chrome120'],
     jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent',
@@ -77,7 +102,7 @@ function prepare(software) {
     ...base,
     profile: 'frame',
     runtime: { ...base.runtime, bundleSha256: createHash('sha256').update(script).digest('hex') },
-    capture: { method: 'beginFrame', fallback: null, format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+    capture: { method: 'beginFrame', fallback: null, format: 'png', quality: null, deviceScaleFactor: 1, ...captureSize(format, 1) },
   };
   return { input, privateDir: path.join(workDir, 'browser'), close: () => rmSync(scratch, { recursive: true, force: true }) };
 }
@@ -96,12 +121,18 @@ function difference(a, b) {
   return `${pixels} px diferentes, até ${levels} níveis de 255`;
 }
 
+/** To look at them: the frames in order, in the folder named by CLIPFORGE_MOVED_FRAMES. */
+function keepFrames({ format }, software, images) {
+  mkdirSync(process.env.CLIPFORGE_MOVED_FRAMES, { recursive: true });
+  for (const [frame, image] of images) writeFileSync(path.join(process.env.CLIPFORGE_MOVED_FRAMES, `${format.name}-${software ? 'software' : 'gpu'}-${frame}.png`), image);
+}
+
 before(() => acquire(LOCK_OWNER, { log: message => process.stderr.write(message + '\n') }));
 after(() => release(LOCK_OWNER));
 
-for (const software of [false, true]) {
-  test(`camada que anda, cresce, gira e fica a 50%: quadro igual em ordem, aos saltos e sozinho (${software ? 'software' : 'GPU'})`, async () => {
-    const { input, privateDir, close } = prepare(software);
+for (const [screen, software] of [[VERTICAL_SCREEN, false], [VERTICAL_SCREEN, true], [HORIZONTAL_SCREEN, false], [HORIZONTAL_SCREEN, true]]) {
+  test(`camada que anda, cresce, gira e fica a 50%: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async () => {
+    const { input, privateDir, close } = prepare(screen, software);
     const cleanup = new Cleanup();
     try {
       const { browsers, method } = await startBrowsers(input, { privateDir }, 1, { cleanup, protocol: { warning() {} }, ctx: { aborted: null } });
@@ -119,6 +150,9 @@ for (const software of [false, true]) {
       };
       const inOrder = await draw(FRAMES);
       const jumping = await draw(JUMPS);
+      const { width, height } = decodePng(inOrder.get(FRAMES[0]));
+      assert.deepEqual({ width, height }, { width: screen.format.width, height: screen.format.height });
+      if (process.env.CLIPFORGE_MOVED_FRAMES) keepFrames(screen, software, inOrder);
       const problems = [];
       for (const frame of FRAMES) {
         const expected = inOrder.get(frame);

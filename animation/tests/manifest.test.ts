@@ -95,14 +95,17 @@ describe('manifest generation', () => {
 
   test('entries shared with the fixture manifest are identical to it', () => {
     // The C# validator is tested against fixtures/manifest; the real manifest
-    // must describe basic.* exactly the same way.
+    // must describe basic.* exactly the same way. The fixture is a v1, which only knows the vertical: the
+    // horizontal of an entry is not there, and the shared fixtures of formats.manifest.json cover it.
     const fixture = JSON.parse(readFileSync(join(fixturesRoot, 'manifest', 'animation.manifest.json'), 'utf8')) as AnimationManifest;
     const real = JSON.parse(generateManifestText()) as AnimationManifest;
     for (const list of ['templates', 'elements'] as const) {
       for (const entry of real[list]) {
         const twin = fixture[list].find((e) => e.id === entry.id && e.version === entry.version);
-        const { owner: _owner, ...rules } = entry; // whose it is, which no rule of the validators reads
-        if (twin) assert.deepEqual(rules, twin, `${list} ${entry.id}`);
+        if (!twin) continue;
+        const { owner: _owner, formats: _formats, ...rules } = entry; // owner: whose it is, which no rule of the validators reads
+        const sizes = rules.constraints.sizes.filter(({ width }) => width === 1080);
+        assert.deepEqual({ ...rules, constraints: { ...rules.constraints, sizes } }, twin, `${list} ${entry.id}`);
       }
     }
   });

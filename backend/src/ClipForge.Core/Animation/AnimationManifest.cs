@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ClipForge.Core.Animation;
 
 /// <summary>
-/// <c>clipforge.animation-manifest</c> v1: the catalog of brands, templates and elements built
+/// <c>clipforge.animation-manifest</c> v2 (v1, without <c>formats</c>, stays readable): the catalog of brands, templates and elements built
 /// from the <c>animation/</c> package. The API reads the file and passes the parsed manifest to the
 /// Core, which never touches the disk. Templates and elements are repository code; the manifest
 /// only describes what was already reviewed in Git. See <c>docs/index.html#animacao-manifesto</c>.
@@ -19,7 +19,8 @@ public sealed record AnimationManifest(
     string Sha256)
 {
     public const string ContractName = "clipforge.animation-manifest";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
+    public static readonly IReadOnlyList<int> Versions = [1, CurrentVersion];
 
     public AnimationBrand? FindBrand(string id) => Brands.FirstOrDefault(brand => brand.Id == id);
 }
@@ -51,6 +52,7 @@ public sealed record AnimationFontWeight(int Min, int Max);
 /// <summary>
 /// A template (whole scene) or an element (one layer) at one version. <see cref="Owner"/> is who it was made for (a brand,
 /// a channel, or <c>livre</c>); null when the manifest does not say. Only the library shows it: no rule reads it.
+/// <see cref="Formats"/> has, by format name, what changes in a format other than the vertical, which is the base.
 /// </summary>
 public sealed record AnimationCatalogEntry(
     string Id,
@@ -61,11 +63,26 @@ public sealed record AnimationCatalogEntry(
     AnimationDurationRule DurationRule,
     AnimationEntryConstraints Constraints,
     IReadOnlyDictionary<string, AnimationPropSchema> Props,
-    string? Owner = null)
+    string? Owner = null,
+    IReadOnlyDictionary<string, AnimationEntryFormat>? Formats = null)
 {
+    /// <summary>The entry as a document of this format sees it.</summary>
+    public AnimationCatalogEntry ForFormat(FrameFormat format) =>
+        Formats?.GetValueOrDefault(format.Name) is { } own
+            ? this with { DurationRule = own.DurationRule ?? DurationRule, Props = own.Props ?? Props }
+            : this;
+
     public bool SupportsSize(int width, int height) =>
         Constraints.Sizes.Any(size => size.Width == width && size.Height == height);
 }
+
+/// <summary>
+/// What an entry changes in one format; null is «as in the base». <see cref="Props"/> already has every prop of the
+/// entry, with the changes over the base.
+/// </summary>
+public sealed record AnimationEntryFormat(
+    AnimationDurationRule? DurationRule,
+    IReadOnlyDictionary<string, AnimationPropSchema>? Props);
 
 /// <summary>
 /// Duration requirement on the scene or layer: <c>fixed</c> (<see cref="Frames"/>), <c>range</c>

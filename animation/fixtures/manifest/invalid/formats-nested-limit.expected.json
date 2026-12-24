@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-nested-limit.json",
+  "note": "Um limite de dentro da lista passa pela mesma regra.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/rows/of/fields/label/maxLines"
+    }
+  ]
+}

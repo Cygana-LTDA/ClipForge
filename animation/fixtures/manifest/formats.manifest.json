@@ -1,6 +1,6 @@
 {
   "contract": "clipforge.animation-manifest",
-  "version": 1,
+  "version": 2,
   "package": {
     "name": "clipforge-animation",
     "version": "0.1.0"
@@ -135,6 +135,15 @@
           "type": "color",
           "required": true
         }
+      },
+      "formats": {
+        "horizontal": {
+          "durationRule": {
+            "kind": "range",
+            "minFrames": 1,
+            "maxFrames": 36000
+          }
+        }
       }
     },
     {
@@ -228,6 +237,93 @@
         "color": {
           "type": "color",
           "required": true
+        }
+      }
+    },
+    {
+      "id": "test.two-arrangements",
+      "version": 1,
+      "name": "Teste: dois arranjos",
+      "description": "Entrada só de fixture: na horizontal muda o padrão, a faixa, os itens e a duração.",
+      "category": "text",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "x": {
+          "type": "integer",
+          "required": false,
+          "default": 540,
+          "min": 0,
+          "max": 1080
+        },
+        "items": {
+          "type": "list",
+          "required": true,
+          "of": {
+            "type": "object",
+            "fields": {
+              "label": {
+                "type": "text",
+                "required": true,
+                "maxChars": 10,
+                "maxLines": 1
+              },
+              "size": {
+                "type": "integer",
+                "required": false,
+                "default": 48,
+                "min": 24,
+                "max": 96
+              }
+            }
+          },
+          "min": 1,
+          "max": 2
+        }
+      },
+      "formats": {
+        "horizontal": {
+          "durationRule": {
+            "kind": "range",
+            "minFrames": 1,
+            "maxFrames": 36000
+          },
+          "props": {
+            "x": {
+              "default": 960,
+              "max": 1920
+            },
+            "items": {
+              "max": 3,
+              "of": {
+                "fields": {
+                  "label": {
+                    "maxChars": 20
+                  },
+                  "size": {
+                    "default": 40
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

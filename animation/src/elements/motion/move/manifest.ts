@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import { layerRefField } from '../../shared/layer-ref.ts';
 import type { TrackValue } from '../../shared/tracks.ts';
 
@@ -19,7 +19,7 @@ export const moveEntry = defineEntry({
   category: 'motion',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     content: layerRefField('Camada que se move'),
     x: { type: 'track', required: false, default: { value: 0 }, min: -TRAVEL, max: TRAVEL, label: 'Deslocamento x (px)', description: 'Contado do lugar da camada: 0 é onde ela está, positivo vai para a direita.' },
@@ -30,6 +30,7 @@ export const moveEntry = defineEntry({
     pivotX: { type: 'integer', required: false, min: 0, max: 1920, label: 'Ponto de giro x (px)', description: 'De onde a camada cresce e gira. Sem valor, o meio da tela.' },
     pivotY: { type: 'integer', required: false, min: 0, max: 1920, label: 'Ponto de giro y (px)', description: 'De onde a camada cresce e gira. Sem valor, o meio da tela.' },
   },
+  formats: { horizontal: { durationRule: WHOLE_HORIZONTAL, props: { pivotY: { max: 1080 } } } },
 });
 
 export interface MoveProps {

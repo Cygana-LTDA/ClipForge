@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-after-base-error.json",
+  "note": "Com erro na base, só ele aparece: as mudanças são lidas por cima dela.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/props/background/default"
+    }
+  ]
+}

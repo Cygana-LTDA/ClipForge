@@ -164,6 +164,7 @@ public static class AnimationIssueCodes
     public const string ManifestDefaultInvalid = "manifest.default_invalid";
     public const string ManifestDurationRuleInvalid = "manifest.duration_rule_invalid";
     public const string ManifestBrandInvalid = "manifest.brand_invalid";
+    public const string ManifestFormatInvalid = "manifest.format_invalid";
 }
 
 /// <summary>Collects issues in discovery order. Only the set of issues is contractual, not the order.</summary>

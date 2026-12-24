@@ -494,7 +494,7 @@ internal sealed partial class AnimationDocumentValidation
                 hint: $"Use {alternative}, ou faça a peça em {string.Join(" ou ", match.Constraints.Sizes.Select(size => $"{size.Width} × {size.Height}"))}.");
         }
 
-        return (new(id, version.Value), match);
+        return (new(id, version.Value), match.ForFormat(format));
     }
 
     /// <summary>

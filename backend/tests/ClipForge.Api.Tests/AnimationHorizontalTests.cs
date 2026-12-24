@@ -30,16 +30,6 @@ public sealed class AnimationHorizontalTests
     }
 
     [Fact]
-    public async Task An_overlay_is_refused_while_the_sequence_does_not_compare_sizes()
-    {
-        using var sandbox = Sandbox();
-        var (project, revision) = await SavedAsync(sandbox);
-        var refused = await Assert.ThrowsAsync<AnimationOverlayRefusedException>(() =>
-            sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 0, 30, default));
-        Assert.Contains(refused.Issues, issue => issue.Code == AnimationOverlay.SizeUnsupported && issue.Message.Contains("1920 × 1080"));
-    }
-
-    [Fact]
     public void The_overlay_probe_and_the_player_frames_follow_the_size()
     {
         var probe = AnimationProbe.Parse("""

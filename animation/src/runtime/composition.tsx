@@ -14,8 +14,8 @@
  * - templates and elements come from the `components` registry, which is code
  *   compiled into the bundle; the composition only names them.
  *
- * The layout unit is always 1080 × 1920 CSS px; the draft profile scales the
- * whole page with deviceScaleFactor, never the composition.
+ * The layout unit is a CSS px of the document's format, 1080 × 1920 or 1920 × 1080 (screen.tsx); the draft profile
+ * scales the whole page with deviceScaleFactor, never the composition.
  */
 
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
@@ -25,6 +25,7 @@ import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './
 import { FrameProvider, HeldProvider, SceneProvider } from './frame-context.tsx';
 import type { SurfaceName } from '../brand/types.ts';
 import { HostingProvider, type HostsLayers } from './hosted-layers.tsx';
+import { ScreenProvider } from './screen.tsx';
 import { isAnimated, supportsTransition, transitionSides } from './transitions.ts';
 import { NarrationWordsProvider } from './words.tsx';
 
@@ -229,7 +230,11 @@ export function Composition({ composition, frame, environment, components }: Com
         {/* data[] for dataRef props and the transcript words for captions: the renderer and the
             Player get both from here, never from the host. */}
         <DataSeriesProvider series={composition.data}>
-          <NarrationWordsProvider words={composition.words}>{content}</NarrationWordsProvider>
+          <NarrationWordsProvider words={composition.words}>
+            <ScreenProvider width={composition.width} height={composition.height}>
+              {content}
+            </ScreenProvider>
+          </NarrationWordsProvider>
         </DataSeriesProvider>
       </div>
     </EnvironmentProvider>

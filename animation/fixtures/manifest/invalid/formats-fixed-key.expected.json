@@ -1,0 +1,22 @@
+{
+  "manifest": "formats-fixed-key.json",
+  "note": "type, required e label são iguais em todos os formatos.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/title/type"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/title/required"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/title/label"
+    }
+  ]
+}

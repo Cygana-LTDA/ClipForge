@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-in-v1.json",
+  "note": "formats veio com a v2: numa v1 é campo desconhecido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/templates/0/formats"
+    }
+  ]
+}

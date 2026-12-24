@@ -10,9 +10,10 @@ Conteúdo:
 - [6. Exemplo e lint de layout](#6-exemplo-e-lint-de-layout)
 - [7. Overlay (alpha)](#7-overlay-alpha)
 - [8. Versões](#8-versões)
-- [9. Quadros dourados (golden)](#9-quadros-dourados-golden)
-- [10. Revisão no Git](#10-revisão-no-git)
-- [11. Checklist de qualidade (sem "cara de IA")](#11-checklist-de-qualidade-sem-cara-de-ia)
+- [9. Horizontal (1920 × 1080)](#9-horizontal-1920--1080)
+- [10. Quadros dourados (golden)](#10-quadros-dourados-golden)
+- [11. Revisão no Git](#11-revisão-no-git)
+- [12. Checklist de qualidade (sem "cara de IA")](#12-checklist-de-qualidade-sem-cara-de-ia)
 
 Guia para o Claude Code adicionar uma entrada ao catálogo do motor
 (`animation/`): manifesto, componente, testes, exemplo, lint, quadros dourados
@@ -93,7 +94,7 @@ Depois do scaffold:
 2. `npm run build` (typecheck, runtime, manifesto) → `npm test` →
    `npm run lint:determinism`.
 3. `npm run lint:example -- examples/<slug>-demo.json` (seção 6): 0 erros.
-4. `npm run test:golden -- --suite <slug> --update` (seção 9).
+4. `npm run test:golden -- --suite <slug> --update` (seção 10).
 5. Confira os quadros (seção 10), escreva `references/template-<slug>.md` (ou
    `elements-<slug>.md`), ligue-o no `SKILL.md` e registre em `CHANGELOG.md`.
 
@@ -263,7 +264,42 @@ mudaram (a suíte golden da v1 continua passando com os hashes antigos).
 
 Na dúvida entre corrigir no lugar e criar versão nova, crie a versão nova.
 
-## 9. Quadros dourados (golden)
+## 9. Horizontal (1920 × 1080)
+
+Entrada nova nasce vertical. A horizontal é um **arranjo próprio** para a mesma
+entrada e a mesma versão: nenhum documento vertical muda, então não é versão
+nova. Depois de publicada, mudar a horizontal segue a seção 8.
+
+1. **Manifesto.** `constraints.sizes: BOTH_SIZES` (`catalog/define.ts`) e, em
+   `formats.horizontal`, só o que muda:
+
+   ```ts
+   formats: {
+     horizontal: {
+       durationRule: WHOLE_HORIZONTAL,                                // o que pode ficar a peça toda, como um fundo
+       props: { x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 } },
+     },
+   },
+   ```
+
+   Lista e objeto descem um nível: `{ points: { of: { fields: { x: { max: 1920 } } } } }`.
+   Toda prop em pixels precisa de revisão: o meio da vertical (540, 960) é um
+   canto da horizontal. Campo compartilhado com template (`fields.ts`) não muda;
+   a mudança fica na entrada.
+2. **Componente.** `useScreen()` no lugar de 1080 e 1920. `horizontal ? … : …`
+   escolhe o arranjo: na tela deitada, o que ficava empilhado vai lado a lado.
+   Não estique, não corte e não ponha a peça vertical no meio com barras. A
+   vertical precisa sair com o mesmo HTML e os mesmos pixels: não regrave os
+   quadros dela.
+3. **Leitura.** Apoio com 40 px ou mais e legenda com 56 px ou mais: a tela
+   deitada é vista menor. Texto dentro de `textArea`; a faixa da legenda fica livre.
+4. **Quadros.** Um exemplo por família, `examples/horizontal-<família>-demo.json`,
+   e uma suíte nova com o mesmo nome em `SUITES` (`tests/golden/run.ts`). A página
+   segue o tamanho do documento. Modelo: `horizontal-base`.
+5. **Teste.** `tests/horizontal.test.ts` já confere os padrões de `x` e `y` de
+   toda entrada que aceita a horizontal.
+
+## 10. Quadros dourados (golden)
 
 A suíte guarda o SHA-256 de quadros-chave do exemplo (`tests/golden/<slug>.hashes.json`)
 e, sempre, confere o **determinismo**: cada quadro é desenhado duas vezes em
@@ -306,7 +342,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
 - Superfície nova num kit já entra na suíte `surfaces-<marca>`: grave-a de novo. Para cobrir a versão nova de um
   template ou elemento com o exemplo da antiga, use `templateVersion` ou `elementVersion` em `SUITES`.
 
-## 10. Revisão no Git
+## 11. Revisão no Git
 
 1. `git status` antes de editar: arquivos já modificados são do usuário. Só
    toque no que é da tarefa.
@@ -325,7 +361,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
    (o template e seus testes, exemplo, golden, referência e changelog juntos),
    sem arquivos de outras tarefas.
 
-## 11. Checklist de qualidade (sem "cara de IA")
+## 12. Checklist de qualidade (sem "cara de IA")
 
 - [ ] A história pediu este template, e há uma referência visual ou um uso real
       em vez de um enfeite genérico.

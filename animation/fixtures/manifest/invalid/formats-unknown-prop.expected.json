@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-unknown-prop.json",
+  "note": "A mudança aponta uma prop que a entrada já tem.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/width"
+    }
+  ]
+}
