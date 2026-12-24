@@ -1,0 +1,14 @@
+// The seconds of each test, one JSON line each, for the time limit of new tests (scripts/time_limit.py). node gives the
+// name of a test and its depth; the names above it come from the starts, which arrive in order.
+export default async function* seconds(source) {
+  const names = new Map();                      // the files run together: one stack for each
+  for await (const { type, data } of source) {
+    if (type !== 'test:start' && type !== 'test:pass' && type !== 'test:fail') continue;
+    const stack = names.get(data.file) ?? [];
+    names.set(data.file, stack);
+    stack.length = Math.min(stack.length, data.nesting);
+    stack[data.nesting] = data.name;
+    if (type === 'test:start' || data.details?.type === 'suite') continue;
+    yield JSON.stringify({ file: data.file, path: [...stack], seconds: data.details.duration_ms / 1000 }) + '\n';
+  }
+}

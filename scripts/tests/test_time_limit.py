@@ -1,0 +1,189 @@
+"""Tests for the time limit of new tests (scripts/time_limit.py and the runner's limit_new_tests)."""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import run_tests  # noqa: E402
+import time_limit  # noqa: E402
+from test_run_tests import _private_lock, own_root, script  # noqa: E402,F401
+from time_limit import Timed, case_mark  # noqa: E402
+
+OLD = {"t/test_a.py": {"test_velho": [], "test_casos": [case_mark("[1]"), case_mark("[2]")], "test_mudou": []},
+       "N.Classe": {"Velho": [], "Na_hora": None}, "a/x.test.ts": {"grupo > velho": []}}
+
+
+@pytest.fixture
+def rules(monkeypatch, tmp_path):
+    """slow(group, name, seconds or {case: seconds}, exceptions, renamed) -> the tests over the limit."""
+    monkeypatch.setattr(time_limit, "existing", lambda: OLD)
+
+    def slow(group, name, cases, written=(), renamed=None, kind=time_limit.LOGIC, slower=1.0):
+        monkeypatch.setattr(time_limit, "exceptions", lambda: ({item["test"]: item for item in written}, renamed or {}))
+        cases = cases if isinstance(cases, dict) else {"": cases}
+        return time_limit.too_slow([Timed(group, name, cases, kind)], tmp_path, None, slower)
+    return slow
+
+
+def test_a_slow_machine_has_more_time_up_to_a_ceiling():
+    unit = time_limit.YARDSTICK_S
+    assert [time_limit.slowness(before * unit, after * unit) for before, after in ((0.5, 1), (1, 2), (9, 1))] == [1, 2, 4]
+
+
+def test_only_a_new_test_has_a_limit_and_each_kind_its_own(rules):
+    assert not rules("t/test_a.py", "test_velho", 99) and not rules("N.Classe", "Velho", 99) and not rules("a/x.test.ts", "grupo > velho", 99)
+    assert rules("t/test_a.py", "test_novo", 1.1) and not rules("t/test_a.py", "test_novo", 0.9)
+    assert rules("N.Classe", "Novo", 1.1) and rules("a/x.test.ts", "grupo > novo", 1.1)
+    assert not rules("t/test_a.py", "test_novo", 2.9, kind=time_limit.PROCESS) and rules("t/test_a.py", "test_novo", 3.1, kind=time_limit.PROCESS)
+    assert not rules("t/test_a.py", "test_novo", 14, kind=time_limit.RENDER) and rules("t/test_a.py", "test_novo", 16, kind=time_limit.RENDER)
+    assert not rules("t/test_a.py", "test_novo", 1.5, slower=2)            # a full machine, or a slow one
+
+
+def test_more_cases_are_not_free_and_other_texts_of_the_old_ones_are_not_new(rules):
+    assert not rules("t/test_a.py", "test_casos", {"[1]": 5, "[2]": 5})
+    assert not rules("t/test_a.py", "test_casos", {"[um]": 5, "[dois]": 5})                     # the same two, renamed
+    assert rules("t/test_a.py", "test_casos", {"[1]": 5, "[2]": 5, "[3]": 5})[0].seconds == 5   # only the one it gained
+    assert not rules("t/test_a.py", "test_casos", {"[1]": 5, "[2]": 5, "[3]": 0.1})
+    assert not rules("t/test_a.py", "test_casos", {"[a]": 5, "[b]": 5, "[c]": 0.1})             # which is new? the doubt is theirs
+    assert rules("t/test_a.py", "test_velho", {"[1]": 5, "[2]": 5})                             # it had one case
+    assert rules("t/test_a.py", "test_novo", {f"[{n}]": 0.2 for n in range(6)})                 # a new one answers for all
+    assert not rules("N.Classe", "Na_hora", {"(x: 1)": 5, "(x: 2)": 5})
+
+
+def test_a_test_that_moved_is_the_same_and_one_with_another_name_needs_the_line(rules, tmp_path):
+    (tmp_path / "t").mkdir()
+    old = script(tmp_path / "t", "test_a.py", "def test_mudou(): pass")
+    assert rules("t/test_b.py", "test_mudou", 9)                            # a copy: the old one is still there
+    renamed = {"t/test_a.py::test_outro_nome": "t/test_a.py::test_mudou"}
+    assert rules("t/test_a.py", "test_outro_nome", 9, renamed=renamed)      # the same
+    old.write_text("def test_outro_nome(): pass", encoding="utf-8")
+    assert not rules("t/test_b.py", "test_mudou", 9)
+    assert not rules("t/test_a.py", "test_outro_nome", 9, renamed=renamed)
+    assert rules("t/test_a.py", "test_outro_nome", 9)
+    assert rules("t/test_a.py", "test_outro_nome", 9, renamed={"t/test_a.py::test_outro_nome": "t/test_a.py::test_nunca_houve"})
+
+
+def test_an_exception_needs_its_limit_and_its_reason(rules):
+    item = {"test": "t/test_a.py::test_novo", "limitS": 5, "reason": "só o arquivo inteiro mostra o corte"}
+    ask = lambda seconds, **change: rules("t/test_a.py", "test_novo", seconds, written=[{**item, **change}])
+    assert not ask(4.9) and ask(5.1)[0].limit == 5
+    assert "sem motivo" in ask(4, reason=" ")[0].problem and "limitS" in ask(4, limitS="5")[0].problem
+    text = "\n".join(time_limit.advice(ask(4, reason="")[0], 3.5))
+    assert "t/test_a.py::test_novo" in text and "4,0 s na rodada e 3,5 s sozinho; o limite é 1,0 s" in text and "exceptions.json" in text
+
+
+def test_the_versioned_files_hold():
+    assert time_limit.sha_of(time_limit.EXISTING) == time_limit.EXISTING_SHA, \
+        "existing.json é a lista de 24/12/2026 e não cresce: para dar mais tempo a um teste, escreva a exceção em exceptions.json"
+    written, renamed = time_limit.exceptions()
+    assert {name: problem for name, item in written.items() if (problem := time_limit.problem_of(item))} == {}
+    for new, was in renamed.items():
+        group, name = time_limit.split_name(was)
+        assert name in time_limit.existing().get(group, {}) and not time_limit.still_there(group, name, run_tests.ROOT), f"{new}: {was}"
+
+
+def test_the_kind_of_a_dotnet_test_comes_from_its_source(tmp_path):
+    folder = tmp_path / "backend/tests/P"
+    folder.mkdir(parents=True)
+    trait = run_tests.RENDER_TRAIT
+    script(folder, "A.cs", f"public class Mista\n{{\n    [Fact]\n    {trait}\n    public async Task Desenha()\n    {{ }}\n    [Fact]\n    public void Soma() {{ }}\n}}\n")
+    script(folder, "B.cs", f"{trait}\npublic sealed class Toda\n{{\n    [Fact]\n    public void Uma() {{ }}\n}}\npublic class Chama {{ void X() => Process.Start(\"a\"); }}\n")
+    kind = lambda owner, name: time_limit.dotnet_kind(Timed(f"N.{owner}", name), tmp_path)
+    assert (kind("Mista", "Desenha"), kind("Mista", "Soma"), kind("Toda", "Uma")) == (time_limit.RENDER, time_limit.LOGIC, time_limit.RENDER)
+    assert (kind("Chama", "X"), kind("NaoExiste", "X")) == (time_limit.PROCESS, time_limit.LOGIC)
+
+
+def test_a_trx_gives_the_cases_of_each_method(tmp_path):
+    trx = tmp_path / "r.trx"
+    trx.write_text('<TestRun xmlns="x"><Results><UnitTestResult testId="1" testName="N.C.M(x: 1)" duration="00:00:02.5"/>'
+                   '<UnitTestResult testId="2" testName="N.C.M(x: 2)" duration="00:00:01"/></Results><TestDefinitions>'
+                   + "".join(f'<UnitTest id="{i}"><TestMethod className="N.C" name="M"/></UnitTest>' for i in (1, 2))
+                   + "</TestDefinitions></TestRun>", encoding="utf-8")
+    (test,) = time_limit.read_trx(trx)
+    assert (test.test, test.cases) == ("N.C.M", {"(x: 1)": 2.5, "(x: 2)": 1.0})
+
+
+# --- the runner ---------------------------------------------------------------------------------
+
+@pytest.fixture
+def sample(tmp_path, monkeypatch):
+    """run(kind, file, code, exceptions) -> exit code of a suite of that one file, with a limit of 0.2 s."""
+    own_root(tmp_path)
+    (tmp_path / "t").mkdir()
+    monkeypatch.setattr(time_limit, "existing", lambda: OLD)
+    monkeypatch.setattr(time_limit, "LIMITS", dict.fromkeys(time_limit.LIMITS, 0.2))
+    monkeypatch.setattr(time_limit, "slowness", lambda *_: 1.0)             # a sleep is not slower on a full machine
+
+    def run(kind, file, code, written=(), parts=0, touched=(), again=False):
+        if not again:                       # each process costs half a second: only one test measures twice for real
+            monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+        monkeypatch.setattr(time_limit, "exceptions", lambda: ({item["test"]: item for item in written}, {}))
+        script(tmp_path / "t", file, code)
+        monkeypatch.setitem(run_tests.SUITES, "amostra", (run_tests.Step(kind, "t" if kind == "pytest" else f"t/{file}"),))
+        if parts:
+            monkeypatch.setitem(run_tests.SPLITS, "amostra", run_tests.Split(parts, 100, 5, ceiling_mib=1024))
+        run.peaks = run_tests.Peaks()
+        return run_tests.run_suite("amostra", [], sys.executable, 0, run_tests.child_env(sys.executable), None, root=tmp_path,
+                                   peaks=run.peaks, touched=list(touched))
+    return run
+
+
+SLOW = "import time\ndef test_velho(): time.sleep(.3)\ndef test_rapido(): pass\ndef test_lento(): time.sleep(.3)\n"
+
+
+def test_a_slow_new_test_fails_the_run(sample, capfd):
+    code = SLOW
+    assert sample("pytest", "test_a.py", code, touched=["t/test_a.py"]) == run_tests.TOO_SLOW
+    out = capfd.readouterr().out
+    assert "teste novo lento: t/test_a.py::test_lento" in out and out.count("teste novo lento") == 1
+    assert 0.3 <= sample.peaks.new_tests_s < 0.6                            # the budget counts the new ones
+
+
+def test_an_exception_lets_it_pass(sample):
+    assert sample("pytest", "test_a.py", SLOW, [{"test": "t/test_a.py::test_lento", "limitS": 9, "reason": "motivo"}]) == 0
+
+
+def test_in_parts_too(sample, capfd):
+    assert sample("pytest", "test_a.py", SLOW, parts=2) == run_tests.TOO_SLOW
+    assert "teste novo lento: t/test_a.py::test_lento" in capfd.readouterr().out
+
+
+def test_a_full_machine_does_not_fail_a_test(sample, tmp_path, capfd):
+    once = f"import time, pathlib\ndef test_a():\n  p = pathlib.Path({str(tmp_path / 'ja')!r})\n  if not p.exists(): p.touch(); time.sleep(.3)\n"
+    assert sample("pytest", "test_b.py", once, again=True) == 0
+    assert "dentro do limite" in capfd.readouterr().out
+
+
+def test_a_failure_is_not_tried_again(sample, capfd):
+    assert sample("pytest", "test_b.py", "import time\ndef test_a(): time.sleep(.3); assert False\n") == 1
+    assert "meço de novo" not in capfd.readouterr().out
+
+
+def test_what_several_tests_share_is_not_the_time_of_the_first(sample, tmp_path):
+    script(tmp_path / "t", "conftest.py", "import pytest, time\n@pytest.fixture(scope='session')\ndef caro(): time.sleep(.3)\n")
+    assert sample("pytest", "test_b.py", "def test_a(caro): pass") == 0
+
+
+def test_what_a_new_file_prepares_is_its_time(sample):
+    here = "import pytest, time\n@pytest.fixture(scope='module')\ndef daqui(): time.sleep(.3)\ndef test_novo(daqui): pass\n"
+    assert sample("pytest", "test_b.py", here) == run_tests.TOO_SLOW
+
+
+def test_what_an_old_file_already_prepared_is_not_of_a_new_test(sample):
+    here = "import pytest, time\n@pytest.fixture(scope='module')\ndef daqui(): time.sleep(.3)\ndef test_novo(daqui): pass\n"
+    assert sample("pytest", "test_a.py", here) == 0
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="sem node")
+def test_node_too_with_the_names_above_the_test(sample, capfd):
+    code = ("import {{ describe, test }} from 'node:test'; const wait = ms => new Promise(r => setTimeout(r, ms));\n"
+            "describe('grupo', () => {{ test('{0}', async () => {{ await wait(300); }}); test('rápido', () => {{}}); }});\n")
+    assert sample("node", "x.test.mjs", code.format("lento")) == run_tests.TOO_SLOW
+    out = capfd.readouterr().out
+    assert "teste novo lento: t/x.test.mjs::grupo > lento" in out and out.count("teste novo lento") == 1

@@ -50,6 +50,9 @@ browser: only --full or their own name runs them, never --changed, which says so
 GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
 are drawn by software and take one CPU slot, like any other suite.
 
+A new test over its time limit fails the run with code TOO_SLOW, once it was measured again by itself (time_limit.py,
+docs/index.html#tempo-dos-testes-novos). The tests there were on 24/12/2026 have no limit.
+
 A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
 changed meanwhile and RENDER_SUITES are never reused.
@@ -88,6 +91,7 @@ for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
 import suite_parts  # noqa: E402  (beside this file)
+import time_limit  # noqa: E402
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
 
@@ -577,9 +581,9 @@ def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
 
 
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
-                root: Path = ROOT, lane: str | None = None) -> list[str]:
+                root: Path = ROOT, lane: str | None = None, times: Path | None = None) -> list[str]:
     """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
-    output folder of a .NET build."""
+    output folder of a .NET build; `times` is where node writes what the time limit of new tests reads."""
     if step.kind == "npm":
         npm = shutil.which("npm") or "npm"
         return [npm, "run", step.target]
@@ -605,9 +609,12 @@ def command_for(step: Step, args: list[str], python: str | None, report: Path | 
     options = [a for a in args if a.startswith("-")]
     files = [a for a in args if not a.startswith("-")]
     cmd = [shutil.which("node") or "node", "--test", *options]
+    if report is not None or times is not None:
+        cmd += ["--test-reporter=spec", "--test-reporter-destination=stdout"]
     if report is not None:
-        cmd += ["--test-reporter=spec", "--test-reporter-destination=stdout",
-                "--test-reporter=junit", f"--test-reporter-destination={report}"]
+        cmd += ["--test-reporter=junit", f"--test-reporter-destination={report}"]
+    if times is not None:
+        cmd += [f"--test-reporter={time_limit.NODE_REPORTER}", f"--test-reporter-destination={times}"]
     return cmd + (files if targeted else [step.target, *files])
 
 
@@ -829,6 +836,7 @@ class Peaks:
     processes: int = 0                  # processes alive together, sampled
     total_processes: int = 0
     tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
+    new_tests_s: float = 0.0            # what the new tests of the changed files took (the budget of a phase)
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
 
@@ -1414,9 +1422,9 @@ def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, *
 
 REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
 # the code running, not the files of later
-RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__))).hexdigest()
+RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
@@ -1622,8 +1630,8 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None, at_once: int = 1) -> int:
-    """`at_once`: how many parts of a suite of SPLITS run together."""
+              peaks: Peaks | None = None, at_once: int = 1, touched: list[str] = ()) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run together. `touched`: the files this run was asked about."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -1633,6 +1641,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
             with shared_output(name, step):
                 step_code = in_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
+            if not step_code:
+                folder = root / PARTS_FOLDER / f"{name}-{lane}"
+                files = folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx")
+                step_code = limit_new_tests(name, step, [], read_times(step, files, root), python, ram_mib, env, root, lane, peaks, touched)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -1644,28 +1656,37 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             step_args = quick_args(step, step_args)
         if step.kind == "script" and step.tests and splits(name, args):
             step_args = ["--jobs", str(at_once)]
-        counted = None
-        if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
-            counted = report or Path(tempfile.mkdtemp(prefix="run-tests-trx-")) / report_name(name, index, step)
-        cmd = command_for(step, step_args, python, report or counted, root, lane)
+        # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
+        timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
+        scratch = Path(tempfile.mkdtemp(prefix="run-tests-times-")) if timed else None
+        times = scratch / "times.jsonl" if timed else None
+        trx = (report or scratch / report_name(name, index, step)) if step.kind == "dotnet" else None
+        cmd = command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
+        step_env = {**env, **dict(step.env)}
+        if step.kind == "pytest":
+            cmd += ["-p", "pytest_suite_part"]
+            step_env |= pytest_times(times, step_env)
         if quick and step.kind == "pytest":
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
         with shared_output(name, step):
-            step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks)
+            step_code = run_process(cmd, root / step.cwd, step_env, ram_mib, peaks)
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
-        if counted is not None:
-            peaks.tests = (peaks.tests or 0) + ran_tests(counted)
-            if report is None:
-                shutil.rmtree(counted.parent, ignore_errors=True)
+        if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
+            peaks.tests = (peaks.tests or 0) + ran_tests(trx)
             if not peaks.tests and not step_code:
                 say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)")
         if report is not None and report.exists():
             reports.append(report)
+        if timed:
+            if not step_code:
+                step_code = limit_new_tests(name, step, step_args, read_times(step, [trx or times], root), python, ram_mib, env, root,
+                                            lane, peaks, touched)
+            shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
-        if step_code and step.kind != "script":
+        if step_code not in (0, TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent
     seconds = time.monotonic() - started
     if report_dir is not None:
@@ -1673,6 +1694,73 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     say(f"{name}: {'ok' if code == 0 else f'FALHOU (código {code})'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
     return code
+
+
+# --- the time limit of new tests (docs/index.html#tempo-dos-testes-novos; the rules are in time_limit.py) ---
+#
+# The programs of kind `script` (golden frames, transitions) say no time per test: nothing here sees them.
+
+TOO_SLOW = 7                        # exit code: every test passed, and a new one is over its limit
+READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet": lambda path, root: time_limit.read_trx(path),
+              "node": time_limit.read_node}
+
+
+def read_times(step: Step, files, root: Path) -> list[time_limit.Timed]:
+    return [test for file in files for test in READ_TIMES[step.kind](file, root)]
+
+
+def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
+    """The environment that makes pytest_suite_part.py write there."""
+    return {suite_parts.RECORD_ENV: str(times),
+            "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")) if p)}
+
+
+def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
+                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
+    """TOO_SLOW when a new test is over its limit here and again by itself. The result of a test is the one of the
+    first run, whatever this one does: only its time is measured twice, because the machine may be full."""
+    peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
+    kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
+    if name in RENDER_SUITES:
+        kind_of = lambda test: time_limit.RENDER
+    slow = time_limit.too_slow(timed, root, kind_of)
+    if not slow:
+        return 0
+    say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
+    before = time_limit.yardstick()
+    alone = {test.test: test for test in time_alone(step, args, [s.test for s in slow], python, ram_mib, env, root, lane)}
+    slower = time_limit.slowness(before, time_limit.yardstick())
+    again = {s.test.test: s for s in time_limit.too_slow(list(alone.values()), root, kind_of, slower)}
+    guilty = [s for s in slow if s.test.test in again or s.test.test not in alone]
+    for one in guilty:
+        for line in time_limit.advice(one, again.get(one.test.test, one).seconds):
+            say(line)
+    if not guilty:
+        say(f"{name}: sozinho(s), dentro do limite" + (f" (a máquina está {slower:.1f} vezes mais lenta que o normal)" if slower > 1.2 else ""))
+    return TOO_SLOW if guilty else 0
+
+
+def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python: str | None, ram_mib: int, env: dict[str, str],
+               root: Path, lane: str) -> list[time_limit.Timed]:
+    """The same tests with nothing else of ours running. node has no way to choose a test inside another: the whole file."""
+    folder = Path(tempfile.mkdtemp(prefix="run-tests-times-"))
+    env, times, trx = {**env, **dict(step.env)}, folder / "times.jsonl", None
+    if step.kind == "pytest":
+        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "pytest_suite_part", *(test.test for test in slow)]
+        env |= pytest_times(times, env)
+    elif step.kind == "node":
+        cmd = command_for(replace(step, target=""), [], None, None, root, None, times)[:-1] + sorted({str(root / test.group) for test in slow})
+    else:
+        trx, chosen = folder / "times.trx", "|".join(f"FullyQualifiedName={test.test}" for test in slow)
+        if "--filter" in args:
+            at = args.index("--filter")
+            args = [*args[:at], *args[at + 2:]]
+        cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+    try:
+        run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
+        return read_times(step, [trx or times], root)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def parts_folder(suite: str, lane: str, root: Path) -> Path:
@@ -2009,6 +2097,8 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         return 0
     touched: list[str] = []
+    files: list[str] = []
+    new_tests_s = 0.0
     no_rule: list[str] = []
     others: list[str] = []
     left_out = ""
@@ -2166,7 +2256,9 @@ def main(argv: list[str] | None = None) -> int:
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)
                                 results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                          quick=options.changed, lane=folder, peaks=peaks, at_once=at_once)
+                                                          quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
+                                                          touched=files)
+                            new_tests_s += peaks.new_tests_s
                             seconds = time.monotonic() - started
                             counts.append(peaks.tests)
                             if peaks.tests != 0:                # a filter that found nothing took no time
@@ -2185,6 +2277,9 @@ def main(argv: list[str] | None = None) -> int:
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
         summarize(results, plan, deselected, options.changed, reused, left_out, touched)
+    if new_tests_s > time_limit.PHASE_BUDGET_S:
+        say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
+            f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")
     code = next((code for code in results.values() if code), 0)
     if code and others:
         say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {some(others)}")

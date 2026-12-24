@@ -161,8 +161,7 @@ Skill gets a row here.
 
 ## Validation
 
-Run tests only through `python scripts/run_tests.py` (a quick lane and a general one, low
-priority, RAM ceiling; it finds the `.venv`, also from a worktree). Two levels:
+Run tests only through `python scripts/run_tests.py` (three lanes, low priority, RAM ceiling; finds the `.venv`, also from a worktree). Two levels:
 
 ```powershell
 python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused
@@ -184,6 +183,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
 - Add or update tests for behavior changes; never weaken an assertion to make a change pass.
+- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation
 
