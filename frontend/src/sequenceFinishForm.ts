@@ -1,4 +1,4 @@
-import type { FinishKeys, FinishType, Operation, TimedTitle } from './sequenceAssembly'
+import type { FinishKeys, FinishType, Operation, TimedTitle, VideoFinish } from './sequenceAssembly'
 import type { SourceFraming } from './sequenceFraming'
 import type { WordHighlight } from './sequenceWordBox'
 import type { VoiceFinish } from './sequenceVoice'
@@ -22,6 +22,7 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
         fit: string(data, 'fit'), background: string(data, 'background'), blur: number(data, 'blur'), keys,
         ...(checked(data, 'framing') ? { framing: JSON.parse(string(data, 'framing')) as SourceFraming } :
           { crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') } }),
+        ...(checked(data, 'live') && { live: JSON.parse(string(data, 'live')) as VideoFinish['live'] }),
         ...(kind && { transition: { kind, frames: number(data, 'transitionFrames'), curve: string(data, 'transitionCurve') } }),
       } }
     }

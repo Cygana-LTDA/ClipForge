@@ -13,7 +13,8 @@ public sealed record FinishTransition(
 public sealed record VideoFinish(string Fit = "fit", string Background = "blur",
     FinishCrop? Crop = null, double Blur = 0, FinishTransition? Transition = null,
     IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SourceFraming? Framing = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SourceFraming? Framing = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, LiveMotion>? Live = null);
 /// <summary>The voice of a segment wins over the one of its track, whole: the two are never mixed part by part.</summary>
 public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
@@ -111,6 +112,7 @@ public static partial class SequenceFinishing
         // The seven of the geometry become the corners of one filter; the others are an expression each.
         SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
         foreach (var name in Colors.Append("opacity")) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
+        SequenceLive.Validate(finish, geometry ?? SequenceGeometry.Vertical);
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
         if (finish.Crop is { } edges && edges != new FinishCrop())

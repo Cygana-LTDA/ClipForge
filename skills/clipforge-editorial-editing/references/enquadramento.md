@@ -49,8 +49,21 @@ Sem pedido, o movimento usa as curvas simples. Quando a pessoa quiser escolher c
 
 - **Acelerar, seguir e frear**, `speed(a,b)`: `a` é até quando acelera e `b`, a partir de quando freia, em frações do tempo do movimento. `speed(0.2,0.6)` freia devagar; `speed(0.5,1)` sai acelerando e não freia.
 - **Curva livre**, `bezier(x1,y1,x2,y2)`: os quatro números das curvas do navegador.
+- **Passar do ponto e voltar**, `elastic(n,força)`, e **cair e quicar**, `bounce(n,altura)`: de 1 a 4 vezes, com o segundo número de 0 a 0,5. Dão humor à imagem: use só quando a pessoa pedir.
 
 Escreva a curva no campo `curve` da chave de **onde o movimento parte**. Vale na imagem, no enquadramento, na rampa do zoom e nos títulos; no som e na transição, só as simples. Um trecho aceita até 2 minutos de movimento com ritmo. [Regras e limites](../../../docs/index.html#ritmo-edicao)
+
+### Repetir e tremer
+
+Só a pedido, na posição, no giro e na escala da imagem, em `settings.live` do `finish-video`:
+
+```json
+"settings": { "fit": "fill", "keys": { "scaleX": [ { "frame": 0, "value": 1.05 } ], "scaleY": [ { "frame": 0, "value": 1.05 } ] },
+  "live": { "x": { "wobble": { "amount": 8, "hz": 0.5, "smooth": 0.9, "seed": 11 } }, "y": { "wobble": { "amount": 6, "hz": 0.4, "smooth": 0.9, "seed": 11 } } } }
+```
+
+- `wobble` treme de leve, e a mesma `seed` dá sempre o mesmo movimento. Em tela cheia precisa de folga na escala; a recusa diz quanto. `repeat` repete as chaves daquele parâmetro.
+- Confira a legenda por cima e mostre um trecho em vídeo antes de aplicar. Título não repete nem treme. [Campos e limites](../../../docs/index.html#ritmo-edicao-vivo)
 
 ## Insira B-roll com fala contínua
 

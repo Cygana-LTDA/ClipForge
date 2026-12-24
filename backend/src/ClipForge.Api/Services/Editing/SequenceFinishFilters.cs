@@ -36,14 +36,14 @@ internal sealed partial record SequenceRenderPlan
         var fill = settings.Fit == "fill" ? $",crop={Width}:{Height}" : "";
         var placed = settings.Framing is { } framing ? Framed(framing, settings.Fit == "fill", time, finish.Offset + from, to - from) + fill :
             $"{cropped},scale={Width}:{Height}:force_original_aspect_ratio={fit}:force_divisible_by=2{fill}";
-        var geometry = SequenceFinishing.Geometry.Any(Set);
-        var shaped = SequenceFinishing.Geometry.Any(name => SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault(name)));
+        var geometry = settings.Live is not null || SequenceFinishing.Geometry.Any(Set);
+        var shaped = settings.Live is not null || SequenceFinishing.Geometry.Any(name => SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault(name)));
         // Changing the dimensions midstream makes FFmpeg's overlay framesync reuse geometry
         // from an earlier frame. An affine map keeps the surface size constant. Transparent
         // padding prevents perspective's edge extension from repeating opaque image pixels.
         var transform = geometry
             ? $",pad={Width + 4}:{Height + 4}:(ow-iw)/2:(oh-ih)/2:color=black@0," +
-                (shaped ? MovingCorners(settings.Keys!, finish.Offset + from, to - from) : $"perspective=sense=destination:eval=frame:{Corners()}") +
+                (shaped ? MovingCorners(settings, finish.Offset + from, to - from) : $"perspective=sense=destination:eval=frame:{Corners()}") +
                 $",crop={Width}:{Height}:2:2"
             : "";
         graph.Add($"[fg{i}]{placed},format=yuva420p{transform},setsar=1[f{i}]");

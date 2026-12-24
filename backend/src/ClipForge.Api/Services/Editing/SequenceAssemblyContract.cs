@@ -109,7 +109,7 @@ public static class SequenceAssemblyContract
                     SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
-            motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames,
+            motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames, live = SequenceLive.Parameters,
                 video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }

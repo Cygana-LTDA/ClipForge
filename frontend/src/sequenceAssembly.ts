@@ -37,6 +37,8 @@ export type VideoFinish = {
   crop?: { left: number; top: number; right: number; bottom: number }
   transition?: { kind: string; frames: number; curve: string }
   keys?: FinishKeys; framing?: SourceFraming
+  /** Repetition and tremble, written by an agent. The form shows them and sends them back untouched. */
+  live?: Record<string, { repeat?: object; wobble?: object; frames?: number }>
 }
 export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number

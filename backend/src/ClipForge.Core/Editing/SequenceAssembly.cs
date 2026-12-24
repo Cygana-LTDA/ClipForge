@@ -443,6 +443,7 @@ public static class SequenceAssembler
     {
         if (settings is null) return entry with { VideoFinish = null };
         if (entry.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
+        settings = SequenceLive.Timed(settings, entry.Length + offset);
         SequenceFinishing.Validate(settings, entry.Length, offset, inherited, geometry);
         return entry with { VideoFinish = new(settings, offset) };
     }

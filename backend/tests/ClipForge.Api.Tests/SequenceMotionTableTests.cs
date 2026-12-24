@@ -58,6 +58,19 @@ public sealed partial class SequenceMotionTableTests
     }
 
     [Fact]
+    public void ATrembleIsWrittenFrameByFrameAlsoInThePieceThatIsRenderedApart()
+    {
+        var finish = new VideoFinish(Background: "black", Live: new Dictionary<string, LiveMotion> { ["x"] = new(Wobble: new(8, .7, .8, 11)) });
+        var values = SequenceLive.Sampler(finish with { Live = new Dictionary<string, LiveMotion> { ["x"] = new(Wobble: new(8, .7, .8, 11), Frames: 150) } }, "x", 0);
+        var whole = Filters(Graph(finish, 150));
+        var part = Assert.Single(Filters(Graph(finish, 150, 60, 90)));
+        for (var frame = 0; frame < 150; frame++)
+            Assert.Equal(values(frame), Value(whole.Single(item => frame >= item.From && frame <= item.To).Places[0], frame + 1), .0001);
+        for (var frame = 0; frame < 30; frame++) Assert.Equal(values(frame + 60), Value(part.Places[0], frame + 1), .0001);
+        Assert.DoesNotContain("perspective", Graph(new(Background: "black"), 150));
+    }
+
+    [Fact]
     public void ColourAndFramingReceiveTheirValuesAndTheSimpleCurvesKeepTheirText()
     {
         var keys = new Dictionary<string, FinishKey[]> { ["contrast"] = [new(0, 1, Steady), new(40, 1.5)], ["brightness"] = [new(0, 0, "ease-out"), new(40, .1)] };

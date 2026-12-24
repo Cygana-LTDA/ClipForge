@@ -13,17 +13,18 @@ internal static class SequenceTitleMotion
     /// <summary>The place of the animation engine for each of them, with the name a person would look for.</summary>
     private static readonly Dictionary<string, string> Missing = new(StringComparer.Ordinal)
     {
-        ["repeat"] = "repetição (repeat)", ["wobble"] = "tremor (wobble)", ["path"] = "caminho (path)",
+        ["repeat"] = "repetição (repeat) aqui", ["wobble"] = "tremor (wobble) aqui", ["path"] = "caminho (path)",
         ["formula"] = "fórmula (formula)", ["link"] = "valor ligado a outro (link)"
     };
 
     /// <summary>A sentence for a payload that did not parse because it asks for a movement of the animation engine.</summary>
     internal static string? Refusal(JsonElement payload) => Find(payload) is { } name
-        ? $"A Edição ainda não tem {Missing[name]}. Use quadros-chave com uma destas curvas: {string.Join(", ", SequenceFinishing.Curves.Concat(SequenceCurves.Shapes))}." : null;
+        ? $"A Edição ainda não tem {Missing[name]}. Use quadros-chave com uma destas curvas: {string.Join(", ", SequenceFinishing.Curves.Concat(SequenceCurves.Shapes))}."
+            + (name is "repeat" or "wobble" ? $" Repetição e tremor valem na imagem do trecho, em settings.live: {string.Join(", ", SequenceLive.Parameters)}." : "") : null;
 
     private static string? Find(JsonElement value) => value.ValueKind switch
     {
-        JsonValueKind.Object => value.EnumerateObject().Select(item => Missing.ContainsKey(item.Name) ? item.Name : Find(item.Value)).FirstOrDefault(name => name is not null),
+        JsonValueKind.Object => value.EnumerateObject().Where(item => item.Name != "live").Select(item => Missing.ContainsKey(item.Name) ? item.Name : Find(item.Value)).FirstOrDefault(name => name is not null),
         JsonValueKind.Array => value.EnumerateArray().Select(Find).FirstOrDefault(name => name is not null),
         _ => null
     };

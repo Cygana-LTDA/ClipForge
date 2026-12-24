@@ -73,7 +73,7 @@ internal static class SequenceReframing
     private static double Value(VideoFinish finish, string key) =>
         finish.Keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
 
-    private static bool HasManualGeometry(VideoFinish finish) => finish.Framing is not null ||
+    private static bool HasManualGeometry(VideoFinish finish) => finish.Framing is not null || finish.Live is not null ||
         finish.Keys is { } keys && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
         Math.Abs(Value(finish, "rotation")) > .00001 || Math.Abs(Value(finish, "anchorX") - .5) > .00001 ||
         Math.Abs(Value(finish, "anchorY") - .5) > .00001 ||

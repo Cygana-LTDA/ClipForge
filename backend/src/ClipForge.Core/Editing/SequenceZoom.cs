@@ -75,6 +75,9 @@ public static class SequenceZoom
         void Update(string parameter, Func<double, double> targetFor)
         {
             var spec = geometry.Video[parameter];
+            // The new keys would become part of what repeats.
+            if (settings.Live?.GetValueOrDefault(parameter)?.Repeat is not null)
+                throw new ArgumentException($"{parameter} já se repete neste trecho. Tire a repetição ou ajuste os quadros-chave manualmente.");
             var original = keys.GetValueOrDefault(parameter) ?? [];
             var baseline = SequenceFinishing.Sample(original, before, spec.Default);
             // An event replaces only a stable part of position or scale. Fitting new keys

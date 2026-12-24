@@ -4,7 +4,7 @@ namespace ClipForge.Api.Services.Editing;
 
 /// <summary>
 /// Values that C# already computed, written as FFmpeg expressions (docs/index.html#ritmo-edicao). Used only where a segment has a
-/// shaped curve (<see cref="SequenceCurves.HasShape"/>): every other segment keeps the filter text it always had.
+/// shaped curve (<see cref="SequenceCurves.HasShape"/>), a repetition or a tremble (<see cref="SequenceLive"/>): every other segment keeps the filter text it always had.
 /// </summary>
 internal sealed partial record SequenceRenderPlan
 {
@@ -35,14 +35,15 @@ internal sealed partial record SequenceRenderPlan
 
     /// <summary>The movement as a chain of filters, each one switched on for its own frames. A stretch that stands still has one
     /// filter whatever its length.</summary>
-    private string MovingCorners(IReadOnlyDictionary<string, FinishKey[]> keys, long start, long count)
+    private string MovingCorners(VideoFinish finish, long start, long count)
     {
+        var now = SequenceFinishing.Geometry.ToDictionary(name => name, name => SequenceLive.Sampler(finish, name, SequenceFinishing.Video[name].Default));
         var names = new[] { "x0", "y0", "x1", "y1", "x2", "y2", "x3", "y3" };
         var corners = names.Select(_ => new double[count]).ToArray();
         for (var frame = 0L; frame < count; frame++)
         {
-            var now = Corners(keys, start + frame);
-            for (var i = 0; i < names.Length; i++) corners[i][frame] = now[i];
+            var places = Corners(now, start + frame);
+            for (var i = 0; i < names.Length; i++) corners[i][frame] = places[i];
         }
 
         var chain = new List<string>();
@@ -52,9 +53,9 @@ internal sealed partial record SequenceRenderPlan
             var still = to - from >= MotionWindow || from == 0 && to == count;
             if (!still) to = (int)Math.Min(count, from + MotionWindow);
             // `on` counts the frames from 1, and `n` of enable counts them from 0.
-            var places = string.Join(':', names.Select((name, i) => $"{name}='{Table(corners[i].AsSpan(from, to - from), "on", from + 1)}'"));
+            var told = string.Join(':', names.Select((name, i) => $"{name}='{Table(corners[i].AsSpan(from, to - from), "on", from + 1)}'"));
             var enable = from == 0 && to == count ? "" : $":enable='between(n,{from},{to - 1})'";
-            chain.Add($"perspective=sense=destination:{(still ? "" : "eval=frame:")}{places}{enable}");
+            chain.Add($"perspective=sense=destination:{(still ? "" : "eval=frame:")}{told}{enable}");
         }
         return string.Join(',', chain);
     }
@@ -81,10 +82,10 @@ internal sealed partial record SequenceRenderPlan
 
     /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in
     /// <see cref="FinishVideo"/>, which stay for the simple curves.</summary>
-    private double[] Corners(IReadOnlyDictionary<string, FinishKey[]> keys, long clock)
+    private double[] Corners(IReadOnlyDictionary<string, Func<long, double>> values, long clock)
     {
         double width = Width + 4, height = Height + 4;
-        double Now(string name) => SequenceFinishing.Sample(keys.GetValueOrDefault(name), clock, SequenceFinishing.Video[name].Default);
+        double Now(string name) => values[name](clock);
         var (sin, cos) = Math.SinCos(Now("rotation") * Math.PI / 180);
         var (pivotX, pivotY) = (2 + Width * Now("anchorX"), 2 + Height * Now("anchorY"));
         var (scaleX, scaleY) = (Now("scaleX"), Now("scaleY"));

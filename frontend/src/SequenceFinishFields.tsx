@@ -84,6 +84,10 @@ function VideoFields({ segment, projectId, capabilities, initial, length, offset
   </>
 }
 
+const liveNames = (live: NonNullable<VideoFinish['live']>) => [
+  Object.values(live).some(item => item.repeat) && 'a repetição', Object.values(live).some(item => item.wobble) && 'o tremor',
+].filter(Boolean).join(' e ')
+
 function VideoParameters({ segment, projectId, offset, settings, keys, capabilities, length, keyExtent, preserveClock }: {
   segment: Segment; projectId: string; offset: number
   settings?: VideoFinish; keys: FinishKeys; capabilities: FinishCapabilities; length: number; keyExtent: number; preserveClock: boolean
@@ -121,6 +125,8 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
         {options(capabilities.curves)}
       </select></label>
     </div>}
+    {settings?.live && <label className="assembly-check"><input name="live" type="checkbox" value={JSON.stringify(settings.live)} defaultChecked />
+      {' '}Manter {liveNames(settings.live)}</label>}
     <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent} shapes={capabilities.motion.curves}
       frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
   </>

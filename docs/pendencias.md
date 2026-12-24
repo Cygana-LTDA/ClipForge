@@ -277,6 +277,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); legenda e
     título (3C); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
     pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
+    os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
+    também não olham os vídeos da Edição.
 136. **Volume padrão da Edição é −16 LUFS, não −14.** O −14 só vale quando o projeto escolhe o perfil «clips» ou a montagem traz
     `loudness`. Decidir se a tela deitada já nasce em −14.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
