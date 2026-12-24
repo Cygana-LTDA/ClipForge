@@ -61,7 +61,7 @@ public static class SequenceAssemblyContract
             ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
             ["delete-graphics"] = ["id"],
-            ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?"],
+            ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?", "keys?"],
             ["delete-title"] = ["id"]
         },
         montage = SequenceMontageContract.Capabilities,
@@ -85,7 +85,7 @@ public static class SequenceAssemblyContract
         textLegibility = new { profile = SequenceReelsProfile.Default, SequenceTextLegibility.MaxCaptions },
         zoom = new { SequenceZoom.Presets, word = new[] { "transcriptRevisionId", "contentHash", "index" },
             region = new[] { "x", "y", "width", "height" }, previewFrames = 3 },
-        finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
+        finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title, timedTitle = SequenceTitles.Motion,
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts, heavyFonts = new SequenceFonts().HeavyFonts(),
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
             SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
@@ -99,7 +99,7 @@ public static class SequenceAssemblyContract
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
             motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames,
-                video = SequenceFinishing.Geometry.Concat(SequenceFinishing.Colors), framing = true, zoom = true },
+                video = SequenceFinishing.Geometry.Concat(SequenceFinishing.Colors), framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };
@@ -129,7 +129,7 @@ public static class SequenceAssemblyContract
             }
             catch (JsonException)
             {
-                throw new AssemblyOperationException(i, "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
+                throw new AssemblyOperationException(i, SequenceTitleMotion.Refusal(envelope.Operations[i]) ?? "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
             }
             if (operations.Length != 1 && operations[i] is UndoAssembly)
                 throw new AssemblyOperationException(i, "Desfazer precisa ser a única operação do pedido.");

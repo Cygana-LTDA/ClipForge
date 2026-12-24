@@ -230,22 +230,24 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Implementado no ClipForge.** Curva linear no acabamento da sequência.  
   **Caso de uso:** Criar um deslocamento uniforme, como créditos com velocidade constante.
 - **Bezier Interpolation:** movimentação controlada por curvas.  
+  **Implementado no ClipForge.** Curva `bezier(x1,y1,x2,y2)` na imagem, no enquadramento e nos títulos da sequência.  
   **Caso de uso:** Controlar a aceleração de uma animação para torná-la mais natural.
 - **Hold Interpolation:** manutenção de um valor até o próximo keyframe.  
   **Implementado no ClipForge.** Curva de retenção no acabamento da sequência.  
   **Caso de uso:** Trocar instantaneamente a posição ou a visibilidade de um elemento.
-- **Ease In:** desaceleração progressiva ao chegar a um keyframe.  
+- **Ease In:** começa devagar e acelera até o próximo keyframe, onde chega na velocidade máxima.  
   **Implementado no ClipForge.** Curva ease-in no acabamento da sequência.  
-  **Caso de uso:** Fazer um elemento parar suavemente ao atingir sua posição final.
-- **Ease Out:** aceleração progressiva ao sair de um keyframe.  
+  **Caso de uso:** Fazer um elemento partir suavemente de uma posição de repouso e sair da tela acelerando.
+- **Ease Out:** começa na velocidade máxima e freia até parar no próximo keyframe.  
   **Implementado no ClipForge.** Curva ease-out no acabamento da sequência.  
-  **Caso de uso:** Fazer um elemento partir suavemente de uma posição de repouso.
+  **Caso de uso:** Fazer um elemento parar suavemente ao atingir sua posição final.
 - **Ease In-Out:** suavização da aceleração e desaceleração.  
   **Implementado no ClipForge.** Curva ease-in-out no acabamento da sequência.  
   **Caso de uso:** Criar movimentos que começam e terminam suavemente.
 - **Graph Editor:** edição gráfica das curvas de animação.  
   **Caso de uso:** Refinar manualmente o ritmo de entradas, saídas e movimentos complexos.
 - **Speed Graph:** controle da velocidade das animações.  
+  **Implementado no ClipForge.** Curva `speed(a,b)`: até quando acelera e a partir de quando freia, em números e sem o gráfico.  
   **Caso de uso:** Ajustar quando um título acelera, desacelera ou atinge sua velocidade máxima.
 - **Value Graph:** controle da evolução dos valores das propriedades.  
   **Caso de uso:** Controlar a evolução exata de uma propriedade, como escala ou transparência.

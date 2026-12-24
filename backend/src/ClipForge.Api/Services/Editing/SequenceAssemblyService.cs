@@ -55,6 +55,9 @@ public sealed partial class SequenceService
         }
         else proposed = await CompileAsync(db, basis.Document, request, zooms, ct);
 
+        for (var index = 0; index < request.Operations.Count; index++)
+            if (request.Operations[index] is PutTitle put && SequenceTitleMotion.Problem(proposed, put.Id) is { } problem)
+                throw new AssemblyOperationException(index, problem);
         var diff = Compare(basis.Document, proposed);
         var warnings = await TextWarningsAsync(db, proposed, ct);
         if (transaction is null)

@@ -44,7 +44,10 @@ public sealed record MontageSegmentCaptions(bool? Enabled, int? MaxWords, Finish
     CaptionPosition? Position);
 public sealed record MontageWordText(int? Word, string? Text);
 public sealed record MontageTitle(string? Text, decimal? StartSeconds, decimal? EndSeconds, FinishType? Style, string[]? LineColors,
-    int? FadeInFrames, int? FadeOutFrames);
+    int? FadeInFrames, int? FadeOutFrames,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, MontageKey?[]?>? Keys = null);
+/// <summary>A point of the movement of a title, on the clock of the finished clip like the title itself.</summary>
+public sealed record MontageKey(decimal? Seconds, double? Value, string? Curve);
 public sealed record MontageVolume(double? GainDb, SequenceLoudness? Loudness);
 public sealed record MontageSegmentVolume(double? GainDb, bool? Muted, int? FadeInFrames, int? FadeOutFrames);
 
@@ -92,6 +95,9 @@ public static class SequenceMontage
 
     public static MontageResult Compile(ClipMontage montage, MontageContext context, CancellationToken ct = default) =>
         new Compiler(montage, context).Run(ct);
+
+    /// <summary>The title the montage makes from <c>titles[index]</c>.</summary>
+    public static Guid TitleId(Guid requestId, int index) => IdFor(requestId, $"title:{index}");
 
     /// <summary>The same request always gives the same IDs, so the preview shows exactly what the application writes.</summary>
     public static Guid IdFor(Guid requestId, string part)
@@ -506,8 +512,30 @@ public static class SequenceMontage
                     Problem(field, FormattableString.Invariant($"O título precisa caber no clipe pronto, que dura {length / 30d:0.###} s, com o fim depois do início."));
                     continue;
                 }
-                Add(field, new PutTitle(IdFor(requestId, $"title:{i}"), text, from, to, style, title.LineColors,
-                    title.FadeInFrames ?? 0, title.FadeOutFrames ?? 0));
+                if (Keys(title.Keys, $"{field}.keys", from, to) is not { } keys) continue;
+                Add(field, new PutTitle(TitleId(requestId, i), text, from, to, style, title.LineColors,
+                    title.FadeInFrames ?? 0, title.FadeOutFrames ?? 0, keys.Count == 0 ? null : keys));
+            }
+
+            // Null when a point has a problem, already noted.
+            Dictionary<string, FinishKey[]>? Keys(IReadOnlyDictionary<string, MontageKey?[]?>? keys, string field, long from, long to)
+            {
+                var result = new Dictionary<string, FinishKey[]>();
+                var sound = problems.Count;
+                foreach (var (name, points) in keys ?? new Dictionary<string, MontageKey?[]?>())
+                {
+                    var read = new List<FinishKey>();
+                    for (var i = 0; i < (points?.Length ?? 0); i++)
+                    {
+                        if (points![i] is not { Seconds: { } seconds, Value: { } value } point) { Problem($"{field}.{name}[{i}]", "Informe seconds e value."); continue; }
+                        // The exact end of the title counts as its last frame, as it does for a window.
+                        var frame = Frame(seconds) is var at && at == to ? to - 1 : at;
+                        if (frame < from || frame >= to) { Problem($"{field}.{name}[{i}].seconds", FormattableString.Invariant($"O ponto precisa ficar no tempo do título: de {from / 30d:0.###} a {to / 30d:0.###} s do clipe pronto.")); continue; }
+                        read.Add(new(frame - from, value, point.Curve ?? "linear"));
+                    }
+                    result[name] = read.ToArray();
+                }
+                return problems.Count == sound ? result : null;
             }
 
             static long Frame(decimal seconds) => seconds is < -1 or > 1_000_000 ? -1 :

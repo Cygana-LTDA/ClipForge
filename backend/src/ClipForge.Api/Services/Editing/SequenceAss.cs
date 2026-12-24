@@ -308,18 +308,18 @@ internal sealed partial record SequenceRenderPlan
         }
         return new(ass.ToString(), events);
 
-        // One event while the opacity is constant and one per frame along each ramp, on the same clock as every other layer.
+        // One event while the title is still and one per frame while it moves or fades, on the same clock as every other layer.
         IEnumerable<SequenceAssEvent> TimedTitle(SequenceItem item, TimedTitle title)
         {
             var start = Math.Max(title.StartFrame, spec.StartFrame);
             var end = Math.Min(title.EndFrame, spec.EndFrame);
             for (var frame = start; frame < end;)
             {
-                var opacity = title.OpacityAt(frame);
+                var (opacity, place) = (title.OpacityAt(frame), title.PlaceAt(frame));
                 var next = frame + 1;
-                while (next < end && title.OpacityAt(next) == opacity) next++;
+                while (next < end && title.OpacityAt(next) == opacity && title.PlaceAt(next) == place) next++;
                 if (opacity > 0)
-                    yield return new(item, 1, frame, next, TitleStyle(item), new(title.Style.X, title.Style.Y), false,
+                    yield return new(item, 1, frame, next, TitleStyle(item), place, false,
                         title.Style.Align, opacity, title.LineColors);
                 frame = next;
             }

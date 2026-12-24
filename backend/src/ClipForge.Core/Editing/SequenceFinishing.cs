@@ -135,7 +135,7 @@ public static partial class SequenceFinishing
         if (finish.Highlight is { } highlight) SequenceWordCaptions.Validate(highlight);
         if (finish.Highlight?.Box is not null && finish.CaptionStyle is not { Box: false })
             throw new ArgumentException("A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.");
-        Validate(finish.Keys, Title, length, _ => "o título do trecho ainda usa só as curvas simples");
+        Validate(finish.Keys, Title, length, _ => null);
     }
 
     public static void Validate(AudioFinish finish, long length, long offset = 0, AudioFinish? inherited = null)
