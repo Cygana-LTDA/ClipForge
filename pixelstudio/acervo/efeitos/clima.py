@@ -1,4 +1,5 @@
 """Chuva, fumaça, poeira e faísca."""
+import hashlib
 import numpy as np, formato
 from motor import W
 from motor import H
@@ -18,6 +19,11 @@ FICHAS=[
 def _na_mesma_densidade(n,area,da_vertical):
     """Na horizontal, quantos elementos cobrem `area` tão juntos quanto n cobrem `da_vertical`. Na vertical é o próprio n: os sorteios não mudam."""
     return int(round(n*area/da_vertical)) if formato.HORIZONTAL else n
+def _solto(*k):
+    """O acaso() da tela deitada. O crc32 de chaves seguidas sai correlacionado: com dezenas de índices, os elementos caem em cachos, anéis e
+    fileiras. O blake2b espalha e é igual em qualquer processo. Na vertical é o acaso de sempre, para os quadros dela não mudarem."""
+    if not formato.HORIZONTAL: return acaso(*k)
+    return int.from_bytes(hashlib.blake2b(repr(k).encode(),digest_size=4).digest(),'big')/2**32
 def e_chuva(img,t,d,pt,info,forca=1.,vento=.18,so_fora=False,cor='#A9B4B8',longe=None):
     """Três camadas de riscos. so_fora=True chove só no céu visto pela janela; longe=z chove só além de z metros."""
     m=np.ones((H,W),bool)

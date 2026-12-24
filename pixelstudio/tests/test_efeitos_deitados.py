@@ -28,13 +28,18 @@ def mede():
     faixa=efeitos.MOLDURAS['faixa'](tela(A),1.)
     def mascara(o,t): m=(o.fazer(t) if callable(o.fazer) else o.fazer)[1]; l,c=np.where(m); return [m.shape,int(l.min()),int(l.max()),int(c.min()),int(c.max()),float(m.mean())]
     D={n:mascara(o,3.) for n,o in (('aviao',na_tela.aviao()),('aviao_alto',na_tela.aviao_alto()),('chamada',na_tela.chamada('ANA')),('fechado',pisca.palpebras(lambda t:0.)))}
-    return dict(d=densidade(),T=T,D=D,bordas=[float(faixa[0].max()),float(faixa[-1].max())])
+    info=dict(atores=[],cam=None,prof=None,fora=None)
+    papel=lambda t:efeitos.EFEITOS['confete'](tela(),t,2.,None,info).any(-1)
+    oitavos=[[int(q.sum()) for q in np.split(papel(t),8,1)] for t in (.6,1.6)]
+    return dict(d=densidade(),oitavos=oitavos,T=T,D=D,bordas=[float(faixa[0].max()),float(faixa[-1].max())])
 
 def test_horizontal():
     r=subprocess.run([sys.executable,'-X','utf8',os.path.abspath(__file__)],capture_output=True,text=True,encoding='utf-8',stdin=subprocess.DEVNULL,env={**os.environ,formato.VARIAVEL:'horizontal'},timeout=90)
     assert r.returncode==0,r.stderr[-2000:]; h=json.loads(r.stdout.splitlines()[-1])
     v=densidade()      # este processo é o vertical
     for n in v: assert .75<h['d'][n]/v[n]<1.3,(n,h['d'][n],v[n])      # sem a conta por área, cairia a menos da metade
+    # confete solto pela largura, já no começo da queda: com o crc32 em cachos, sobravam oitavos vazios ao lado de um com o triplo
+    for q in h['oitavos']: assert .5*np.mean(q)<min(q) and max(q)<1.6*np.mean(q),h['oitavos']
     for n,q in h['T'].items():
         assert q['fim']==1 or n=='pisca',(n,q)
         assert q['ini']==1 or n=='pisca',(n,q)      # a pálpebra já começa nos cantos, nas duas telas

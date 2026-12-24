@@ -6,7 +6,7 @@ import numpy as np, efeitos, formato
 from math import sin,cos,pi
 from efeitos import EFEITOS,XX,YY,C,W,H,cola,pontos,reta
 from motor import acaso,acaso_v
-from acervo.efeitos.clima import _na_mesma_densidade
+from acervo.efeitos.clima import _na_mesma_densidade,_solto
 from gente_tela import RAMPA
 FICHAS=[
  {'id': 'luz_em', 'resumo': 'luz de um lado: divide o personagem em claro e escuro', 'canal': 'livre', 'exemplo': {'kw': {'quem': 'florista', 'borda': '#F8CF72'}}},
@@ -82,9 +82,9 @@ def vidro_molhado(img,t,d,pt,info,v=1.,n=None,corre=None,**_):
     n=_na_mesma_densidade(70,(W+20)*(H+20),200*340) if n is None else n; corre=_na_mesma_densidade(9,(W+20)*(H+20),200*340) if corre is None else corre
     o=img.copy(); esp=1+(1-v)*1.6
     for i in range(int(n)):
-        x=W//2+(acaso('gx',i)*(W+20)-(W//2+10))*esp; y=H//2+(acaso('gy',i)*(H+20)-(H//2+10))*esp; r=(1.2+2.6*acaso('gr',i)**2)*esp
-        if i<corre: y=(acaso('gy',i)*H+t*(50+70*acaso('gv',i)))%(H+20)-10; r=2.6*esp
-        if acaso('gs',i)>v+.15: continue
+        x=W//2+(_solto('gx',i)*(W+20)-(W//2+10))*esp; y=H//2+(_solto('gy',i)*(H+20)-(H//2+10))*esp; r=(1.2+2.6*_solto('gr',i)**2)*esp
+        if i<corre: y=(_solto('gy',i)*H+t*(50+70*_solto('gv',i)))%(H+20)-10; r=2.6*esp
+        if _solto('gs',i)>v+.15: continue
         a,b,c,e=max(0,int(y-r-1)),min(H,int(y+r+2)),max(0,int(x-r-1)),min(W,int(x+r+2))
         if i<corre and v>.4: k=int(16*esp); ya=np.arange(max(0,int(y)-k),max(0,min(H,int(y)))); xa=int(x)+((ya//7)%2); q=(xa>=0)&(xa<W); o[ya[q],xa[q]]=o[ya[q],xa[q]]*.72+C('#D3DAD8')*.28
         if a>=b or c>=e: continue
@@ -178,8 +178,8 @@ def vento(img,t,d,pt,info,n=None,dir=1,cor='#F6F0E0',y0=None,y1=None,forca=1.):
     """Rajada: riscos compridos que ondulam, e folhinhas, entre as linhas y0 e y1: sem dizer, 60 a 250 na vertical e 51 a 211 na horizontal."""
     H,W=img.shape[:2]; y0=formato.escolhe(60,51) if y0 is None else y0; y1=formato.escolhe(250,211) if y1 is None else y1; n=_na_mesma_densidade(11,(W+86)*(y1-y0),266*190) if n is None else n      # 86 = o que o risco anda fora da tela
     for i in range(n):
-        L=26+34*acaso('d',i); passo=formato.escolhe(1.,(180+2*L)/(W+2*L))      # o risco anda os mesmos pixels por segundo nas duas telas
-        u=(t*(1.5+.8*acaso('a',i))*forca*passo+acaso('b',i))%1; y=y0+acaso('c',i)*(y1-y0); x=(-L+(W+2*L)*u); q=np.arange(int(L)); xx=x+q if dir>0 else W-x-q; pontos(img,xx,y+3*np.sin((x+q)*.09+i),C(cor))
+        L=26+34*_solto('d',i); passo=formato.escolhe(1.,(180+2*L)/(W+2*L))      # o risco anda os mesmos pixels por segundo nas duas telas
+        u=(t*(1.5+.8*_solto('a',i))*forca*passo+_solto('b',i))%1; y=y0+_solto('c',i)*(y1-y0); x=(-L+(W+2*L)*u); q=np.arange(int(L)); xx=x+q if dir>0 else W-x-q; pontos(img,xx,y+3*np.sin((x+q)*.09+i),C(cor))
     return img
 def plim(img,t,d,pt,info,cor='#FFF8E2',r=9):
     """O brilho curto do «plim» na bandeja: anel e quatro raios."""

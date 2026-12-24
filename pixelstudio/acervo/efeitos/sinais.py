@@ -6,7 +6,7 @@ from motor import H
 from motor import acaso
 from efeitos import C,CREME,PRETO,XX,YY,cola,pontos,reta,texto
 from efeitos import EFEITOS
-from acervo.efeitos.clima import _na_mesma_densidade
+from acervo.efeitos.clima import _na_mesma_densidade,_solto
 FICHAS=[
  {'id': 'linhas', 'resumo': 'linhas de velocidade ou de espanto', 'canal': 'livre'},
  {'id': 'exclama', 'resumo': 'ponto de exclamação sobre a cabeça', 'canal': 'livre'},
@@ -27,7 +27,7 @@ def e_linhas(img,t,d,pt,info,n=None,livre=62,cor='#F3ECD6',lado=False):
     ax,ay=formato.escolhe((1,1.5),(1.25,1)); q=formato.escolhe(190,np.hypot(max(x0,W-x0)/ax,max(y0,H-y0)/ay))
     if n is None: n=_na_mesma_densidade(30,W*H,180*320) if lado else formato.escolhe(30,45)      # em volta, conta a borda da tela; correndo, a área
     for i in range(n):
-        if lado: y=acaso('l',k,i)*H; x=acaso('x',k,i)*W; reta(img,x,y,x+18+30*acaso('c',k,i),y,c)
+        if lado: y=_solto('l',k,i)*H; x=_solto('x',k,i)*W; reta(img,x,y,x+18+30*_solto('c',k,i),y,c)
         else: a=(i+acaso('a',k,i))/n*2*np.pi; r=livre*(1+.5*acaso('r',k,i)); reta(img,x0+np.cos(a)*r*ax,y0+np.sin(a)*r*ay,x0+np.cos(a)*q*ax,y0+np.sin(a)*q*ay,c)
     return img
 def _sinal(texto,cor_,borda='#F3ECD6'):
@@ -65,7 +65,7 @@ def e_gota(img,t,d,pt,info,lado=1):
 def e_confete(img,t,d,pt,info,n=None,cores=('#DA4A61','#F3ECD6','#E6A53A','#6189A6','#5E744A')):
     # cai de cima, na mesma faixa de alturas nos dois formatos: os papéis por área dependem só da largura
     for i in range(_na_mesma_densidade(90,W,180) if n is None else n):
-        v=60+90*acaso('v',i); x=int(acaso('x',i)*W+np.sin(t*4+i)*4); y=int(-10-acaso('y',i)*90+v*t); w,h=((3,1),(2,2),(1,3),(2,2))[int(t*8+i)%4]; cola(img,C(cores[i%len(cores)]),np.ones((h,w),bool),x,y)
+        v=60+90*_solto('v',i); x=int(_solto('x',i)*W+np.sin(t*4+i)*4); y=int(-10-_solto('y',i)*90+v*t); w,h=((3,1),(2,2),(1,3),(2,2))[int(t*8+i)%4]; cola(img,C(cores[i%len(cores)]),np.ones((h,w),bool),x,y)
     return img
 def e_onda(img,t,d,pt,info,cor='#5ED07E',n=3):
     """Arcos de sinal saindo do ponto."""
