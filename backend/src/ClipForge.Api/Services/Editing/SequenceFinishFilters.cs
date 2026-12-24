@@ -92,21 +92,6 @@ internal sealed partial record SequenceRenderPlan
             $"scale={Num(width)}:{Num(height)}:flags=lanczos";
     }
 
-    private static string Mix(TimedFinish<AudioFinish>? finish, TrackMix? mixer)
-    {
-        if (mixer?.Muted == true) return ",volume=0";
-        var keys = finish?.Settings.Keys;
-        if (keys is not { Count: > 0 } && mixer is null) return "";
-        var clock = $"n/{SamplesPerFrame}+{finish?.Offset ?? 0}";
-        var gain = Expression(keys?.GetValueOrDefault("gain"), clock, 0);
-        var pan = Expression(keys?.GetValueOrDefault("pan"), clock, 0);
-        var trim = mixer ?? new TrackMix();
-        // Evaluate before clipping the review window. n counts samples from the segment start
-        // after resampling and delay, so the same PCM sample gets the same gain in every view.
-        return $",aeval=exprs='val(0)*pow(10,(({gain})+({Num(trim.Gain)}))/20)*min(1,1-({pan}))*{Num(Math.Min(1, 1 - trim.Pan))}" +
-            $"|val(1)*pow(10,(({gain})+({Num(trim.Gain)}))/20)*min(1,1+({pan}))*{Num(Math.Min(1, 1 + trim.Pan))}':c=stereo";
-    }
-
     private static string Expression(FinishKey[]? keys, string clock, double fallback)
     {
         if (keys is not { Length: > 0 }) return Num(fallback);

@@ -50,7 +50,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         if (video && !sourceVideo)
             graph.Add($"color=c=black:s={Width}x{Height}:r={Fps},trim=end_frame={windowFrames},setsar=1[base]");
         if (audio)
-            graph.Add($"anullsrc=r={SampleRate}:cl=stereo,atrim=end_sample={windowSamples},aformat=sample_fmts=fltp[silence]");
+            graph.Add(SoundBed(windowSamples));
 
         foreach (var track in tracks)
         {
@@ -132,21 +132,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 }
                 else
                 {
-                    var i = nodeIndex++;
-                    var input = InputFor(segment);
-                    // Decoder audio PTS can be expressed in samples even when container PTS are in milliseconds.
-                    var nativeRate = stream.SampleRate!.Value;
-                    var toNativeSample = new SequenceRate(nativeRate, 1);
-                    var ticks = new SequenceRate(stream.TimeBase.Denominator, stream.TimeBase.Numerator);
-                    var from = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(range.StartPts));
-                    var to = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(range.EndPts));
-                    graph.Add($"[{input}:{stream.Index}]asettb=1/{nativeRate},atrim=start_pts={from}:end_pts={to}," +
-                        $"asetpts=PTS-({from}),aresample={SampleRate}:async=1:first_pts=0," +
-                        $"aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample={item.End - item.Start}," +
-                        $"adelay={lead}S:all=1,volume={Num(edit?.Audio.Volume ?? 1)}{AudioFades(fadeIn, fadeOut, length)}" +
-                        $"{Mix(entry?.AudioFinish, mix)}," +
-                        $"atrim=start_sample={localFrom}:end_sample={localTo},asetpts=N/SR/TB,adelay={offset}S:all=1[sound{i}]");
-                    sound.Add($"[sound{i}]");
+                    var label = $"sound{nodeIndex++}";
+                    graph.Add(SoundBranch(InputFor(segment), stream, item, new(lead, localFrom, localTo, offset), edit?.Audio.Volume ?? 1,
+                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label));
+                    sound.Add($"[{label}]");
                 }
             }
         }
@@ -162,8 +151,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             graph.Add($"[{picture}]settb=1/{Fps},setpts=N,format=yuv420p{captions}{black}[video]");
         }
         if (audio)
-            graph.Add($"{string.Concat(sound)}amix=inputs={sound.Count}:duration=first:normalize=0:dropout_transition=0," +
-                $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? ",astats=metadata=0:reset=0" : "")}[audio]");
+            graph.Add(SoundSum(sound, windowSamples, measure));
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
         if (nextInput == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
         args.AddRange(["-/filter_complex", "sequence.ffgraph"]);
@@ -328,10 +316,6 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         var outgoing = fadeOut == 0 ? "1" : $"min(1,max(0,({length}-N-{localFrom})/{fadeOut}))";
         return $"{incoming}*{outgoing}";
     }
-
-    private static string AudioFades(long fadeIn, long fadeOut, long length) =>
-        (fadeIn > 0 ? $",afade=t=in:ss=0:ns={fadeIn}" : "") +
-        (fadeOut > 0 ? $",afade=t=out:ss={Math.Max(0, length - fadeOut)}:ns={fadeOut}" : "");
 
     private static string Num(double value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
     private static string Num(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);
