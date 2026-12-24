@@ -2013,8 +2013,9 @@ def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
 
 def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
                     env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
-    """TOO_SLOW when a new test is over its limit here and again by itself. The result of a test is the one of the
-    first run, whatever this one does: only its time is measured twice, because the machine may be full."""
+    """TOO_SLOW when a new test is over its limit here and again by itself: its time is measured twice, because the machine
+    may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
+    fails the run (1), as an error and not as slowness."""
     peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
     if name in RENDER_SUITES:
@@ -2025,36 +2026,61 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
     before = time_limit.yardstick()
     alone = {test.test: test for test in time_alone(step, args, [s.test for s in slow], python, ram_mib, env, root, lane)}
+    broken = time_limit.broken([s.test for s in slow], list(alone.values()))
+    for test, what in broken.items():
+        for line in time_limit.broken_advice(test, what):
+            say(line)
     slower = time_limit.slowness(before, time_limit.yardstick())
     again = {s.test.test: s for s in time_limit.too_slow(list(alone.values()), root, kind_of, slower)}
-    guilty = [s for s in slow if s.test.test in again or s.test.test not in alone]
+    guilty = [s for s in slow if s.test.test in again and s.test.test not in broken]
     for one in guilty:
-        for line in time_limit.advice(one, again.get(one.test.test, one).seconds):
+        for line in time_limit.advice(one, again[one.test.test].seconds):
             say(line)
-    if not guilty:
+    if not guilty and not broken:
         say(f"{name}: sozinho(s), dentro do limite" + (f" (a máquina está {slower:.1f} vezes mais lenta que o normal)" if slower > 1.2 else ""))
-    return TOO_SLOW if guilty else 0
+    return 1 if broken else TOO_SLOW if guilty else 0
 
 
 def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python: str | None, ram_mib: int, env: dict[str, str],
                root: Path, lane: str) -> list[time_limit.Timed]:
-    """The same tests with nothing else of ours running. node has no way to choose a test inside another: the whole file."""
+    """The same tests with nothing else of ours running. When the program fails and no test says so, those it ran for did."""
     folder = Path(tempfile.mkdtemp(prefix="run-tests-times-"))
     env, times, trx = {**env, **dict(step.env)}, folder / "times.jsonl", None
+
+    def measure(cmd: list[str], chosen: list[time_limit.Timed]) -> list[time_limit.Timed]:
+        times.unlink(missing_ok=True)
+        code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
+        found = read_times(step, [trx or times], root)
+        if code and not any(test.failed for test in found):
+            say(f"a segunda medição terminou com o código {code}")
+            for test in found:
+                test.failed = test.test in {one.test for one in chosen}
+        return found
+
+    def measure_node(file: str) -> list[time_limit.Timed]:
+        """One file at a time, so a name that is in two of them is not mixed. Only the chosen tests, or the whole file when
+        node does not find one of them."""
+        chosen = [test for test in slow if test.group == file]
+        for options in ([time_limit.node_pattern(test.name) for test in chosen], []):
+            cmd = command_for(replace(step, target=""), options, None, None, root, None, times)[:-1]
+            found = measure([*cmd, str(root / file)], chosen)
+            if {test.test for test in chosen} <= {test.test for test in found}:
+                break
+        return found
+
     if step.kind == "pytest":
         cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "pytest_suite_part", *(test.test for test in slow)]
         env |= pytest_times(times, env)
-    elif step.kind == "node":
-        cmd = command_for(replace(step, target=""), [], None, None, root, None, times)[:-1] + sorted({str(root / test.group) for test in slow})
-    else:
+    elif step.kind == "dotnet":
         trx, chosen = folder / "times.trx", "|".join(f"FullyQualifiedName={test.test}" for test in slow)
         if "--filter" in args:
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
         cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
     try:
-        run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
-        return read_times(step, [trx or times], root)
+        if step.kind == "node":
+            return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]
+        return measure(cmd, slow)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 

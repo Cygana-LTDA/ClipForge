@@ -48,6 +48,8 @@ class Timed:
     name: str
     cases: dict[str, float] = field(default_factory=dict)
     kind: str = LOGIC
+    skipped: set[str] = field(default_factory=set)      # cases
+    failed: bool = False
 
     @property
     def test(self) -> str:
@@ -170,6 +172,25 @@ def new_seconds(timed: list[Timed], touched: list[str]) -> float:
     return sum(charged_seconds(test, known.get(test.group, {}).get(test.name, False)) for test in timed if mine(test.group))
 
 
+def broken(slow: list[Timed], alone: list[Timed]) -> dict[str, str]:
+    """{test: what happened} of the second measurement, for what passed in the run and not there. The seconds of such a
+    test say nothing: one that breaks at once would look quick. A case that was skipped in the run too is no news."""
+    found = {test.test: "falhou" for test in alone if test.failed}
+    second = {test.test: test for test in alone}
+    for test in slow:
+        if test.test not in second:
+            found[test.test] = "não apareceu no resultado"
+        elif test.test not in found and second[test.test].skipped - test.skipped:
+            found[test.test] = "foi pulado"
+    return found
+
+
+def broken_advice(test: str, what: str) -> list[str]:
+    return [f"teste com ERRO na segunda medição: {test}",
+            f"  passou na rodada e {what} quando rodou de novo sozinho. Isto é erro, não lentidão, e o tempo dele não vale",
+            "  o que olhar: se ele depende de outro teste, da ordem ou do que a rodada anterior deixou. A saída está acima"]
+
+
 def advice(slow: Slow, alone: float) -> list[str]:
     n = lambda s: f"{s:.1f}".replace(".", ",")
     return [f"teste novo lento: {slow.test.test}",
@@ -215,6 +236,9 @@ def read_pytest(path: Path) -> list[Timed]:
         test = found.setdefault((group, name), Timed(group, name))
         shared = event.get("shared", 0.0) + (event.get("sharedHere", 0.0) if group in existing() else 0.0)
         test.cases[bracket + case] = test.cases.get(bracket + case, 0.0) + max(0.0, event["seconds"] - shared)
+        test.failed |= bool(event.get("failed"))
+        if event.get("skipped"):
+            test.skipped.add(bracket + case)
         test.kind = RENDER if event.get("render") else PROCESS if event.get("process") or test.kind == PROCESS else test.kind
     return list(found.values())
 
@@ -239,6 +263,9 @@ def read_trx(path: Path) -> list[Timed]:
             hours, minutes, rest = (item.get("duration") or "0:0:0").split(":")
             case = item.get("testName", "").removeprefix(one.test)
             test.cases[case] = test.cases.get(case, 0.0) + int(hours) * 3600 + int(minutes) * 60 + float(rest)
+            if item.get("outcome") == "NotExecuted":
+                test.skipped.add(case)
+            test.failed |= item.get("outcome", "Passed") not in ("Passed", "NotExecuted")
     return list(tests.values())
 
 
@@ -272,6 +299,13 @@ def node_kind(test: Timed, root: Path) -> str:
     return PROCESS if STARTS_PROCESS.search(source) else LOGIC
 
 
+def node_pattern(name: str) -> str:
+    """The option that makes node run only this test: the names above it and its own, with spaces between. It finds nothing
+    for a test that another one creates (`t.test`): the outer one is filtered out."""
+    escaped = re.sub(r"[\\^$.*+?()\[\]{}|/]", r"\\\g<0>", name)
+    return f"--test-name-pattern=^{escaped.replace(' > ', '(?: >)? ')}$"      # « > » is ours, or part of a name
+
+
 def read_node(path: Path, root: Path) -> list[Timed]:
     """What node-reporter.mjs wrote. A test with tests inside answers for them: they are left out."""
     found: dict[tuple[str, str], Timed] = {}
@@ -288,6 +322,9 @@ def read_node(path: Path, root: Path) -> list[Timed]:
         # the same name twice in a file: the list has it once, both count
         test = found.setdefault((group, " > ".join(event["path"])), Timed(group, " > ".join(event["path"])))
         test.cases[""] = test.cases.get("", 0.0) + event["seconds"]
+        test.failed |= bool(event.get("failed"))
+        if event.get("skipped"):
+            test.skipped.add("")
     inside = {key for key in found if any((key[0], " > ".join(key[1].split(" > ")[:n])) in found for n in range(1, key[1].count(" > ") + 1))}
     return [test for key, test in found.items() if key not in inside]
 
