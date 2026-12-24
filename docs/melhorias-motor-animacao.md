@@ -41,7 +41,6 @@ feito ou descartado.
 | S65 | A mesa da Lotus tem quatro abas, sem o IRISAC. | Se ele quiser o IRISAC, quinta aba em versão nova da cena. | `animation/src/elements/scene/meeting-table/` |
 | S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/identidade-animacao-lotus.md` |
 | S67 | Personagens principais em pixel art sem nome, mania, frase e voz; roupas à espera (polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs). | Com as respostas, uma ficha por personagem no canal e a roupa escolhida como padrão. | `skills/clipforge-story-animation/channels/lotus.md`, `pixelstudio/acervo/personagens/` |
-| S68 | A Cygana não tem sala nem personagem principal em pixel art. | Se ele quiser: desenho aprovado em quadro parado, depois a sala, no padrão das outras cinco. | `pixelstudio/` |
 | S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
 | S70 | Peças do Palco preto tech com a voz pt-BR v3: a pasta `artifacts/animation-f4-v3` não foi encontrada. | Se ele ainda quiser, gerar de novo, já com a voz escolhida. | documentos do Palco preto tech |
 
@@ -75,8 +74,8 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
 
 ## O que fica de fora
 
-- 60 fps e outros formatos de quadro. `#animacao-principios` fixa 30 fps e 1080 × 1920; a extração de
-  vídeo, as palavras em quadros, o lint e os hashes dependem disso.
+- 60 fps e formato fora dos dois de `#formato-video` (vertical e horizontal). `#animacao-principios` fixa 30 fps; a
+  extração de vídeo, as palavras em quadros, o lint e os hashes dependem disso.
 - Shaders WebGL próprios e `GLTransition`: a suíte dourada roda por software e o render na RX, e o
   hash não é comparável. Só como extra, com critério de aceite próprio.
 - `lottie-web` com expressões e Lottie de origem sem licença conferida.

@@ -7,21 +7,19 @@ Pedido do usuário (22/12/2026), literal: «Eu só quero saber se o jeito que es
 né? E se facilita a tua vida também.» e «como eu quero fazer uma biblioteca, eu quero saber se a gente está realmente com uma
 estrutura que comporta uma biblioteca».
 
-## Medido em 22/12/2026
+## Situação
 
-- Os catálogos não conversam: `scene3d/library/library.json` (87, com licença, tamanho e SHA-256), o manifesto da animação
-  (93 ids, versões imutáveis), `pixelstudio/acervo/` (328, montado por `comandos/acervo.py json`, com busca e folha, sem versão, estilo ou aprovação), as salas
-  3D (3), as marcas (6) e as trilhas.
+- A biblioteca já junta os catálogos de todos os módulos numa busca só (`docs/index.html#biblioteca`): 771 itens em
+  24/12/2026. Faltam as trilhas de `Clips/_trilhas`, que não estão nesta máquina, e o que segue na Fase C.
 - As cores das marcas estão escritas em quatro lugares: `skills/clipforge-vertical-ad/brands/`, `animation/src/brand/`,
   `motion_base.py` e `pixelstudio/estudio.py`. A mesma `Exo2-VF.ttf` está cinco vezes no Git.
-- `Clips/_trilhas/catalogo.json`, que a API lê, não existe na máquina onde isto foi medido.
 
 ## Regras para todas as fases
 
 - Mover não muda resultado: os desenhos, os documentos salvos e os vídeos aprovados saem iguais. Mudança de comportamento vai
   em outro commit.
 - Use `git mv`, para o histórico acompanhar o arquivo.
-- Uma pasta por assunto, não por item: 328 pastas de um arquivo pequeno seriam piores do que o que existe.
+- Uma pasta por assunto, não por item: centenas de pastas de um arquivo pequeno seriam piores do que o que existe.
 - O catálogo de cada módulo continua sendo a autoridade. A biblioteca lê todos; ninguém escreve nela à mão.
 
 ## Fase C: biblioteca (trabalho novo)
