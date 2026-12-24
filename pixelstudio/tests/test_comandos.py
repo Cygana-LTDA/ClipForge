@@ -206,8 +206,9 @@ def test_medir_nova_versao(tmp_path,capsys):
 def test_medir_recusa_palavras_tortas(tmp_path,p):
     (tmp_path/'c.falas.json').write_text(json.dumps([dict(id='c-f01',texto='um dois')])); grava(tmp_path/'c-f01.wav',tom(2.,220)); (tmp_path/'c-f01.palavras.json').write_text(p)
     assert voz.main(['medir',str(tmp_path),str(tmp_path)])==2 and not (tmp_path/'c.falas-v2.json').exists()
-def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch):
-    monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
+@pytest.mark.parametrize('formato',['vertical','horizontal'])
+def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch,formato):
+    (historia/'projeto.json').write_text(json.dumps(dict(formato=formato))); monkeypatch.delenv('PIXELSTUDIO_FORMATO',raising=False); monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
 @pytest.fixture
 def pronto(tmp_path):
     """Um mp4 mudo de 8 s, os tempos de duas falas e os áudios delas."""

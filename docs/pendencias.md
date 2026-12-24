@@ -262,8 +262,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 110. Na vertical, dois `Close` no mesmo plano escurecem o primeiro. Na horizontal está certo.
 111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
 112. `voz.py mixar` usa o FFmpeg por cerca de 1 min num vídeo de 10 min sem pedir a vez da máquina, como o `final` pede.
-113. `voz.py medir` não mede o vídeo inteiro de uma história horizontal: abre o estúdio na vertical antes de ler o `projeto.json`. As
-    falas são medidas e gravadas; falta só a duração nova. Definir `PIXELSTUDIO_FORMATO` no processo de `_duracao` resolve.
 
 ### Material de teste e ferramentas
 

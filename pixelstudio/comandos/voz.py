@@ -108,7 +108,8 @@ def _duracao(pasta,nome):
     """(duração do vídeo, arquivo de falas que ele leu), num processo à parte para sempre ler do zero; None sem video.py."""
     a=os.path.join(pasta,'video.py')
     if not os.path.exists(a): return None
-    c='''import sys,json; sys.path.insert(0,sys.argv[1]); import estudio,voz,render_; L=[]; f=voz.falas_atual
+    # argv vira o video.py: é por ele que o estúdio acha o projeto.json e abre no formato da história
+    c='''import sys,json; E,V=sys.argv[1:]; sys.path.insert(0,E); sys.argv=[V]; import estudio,voz,render_; L=[]; f=voz.falas_atual
 def anota(p,n): L.append(f(p,n)); return L[-1]
 voz.falas_atual=anota; v=render_.carrega(sys.argv[2]).monta(); print("\\n"+json.dumps([v.dur,L[-1] if L else None]))'''
     try: d,l=json.loads(_roda(sys.executable,'-X','utf8','-c',c,os.path.dirname(os.path.dirname(os.path.abspath(__file__))),os.path.abspath(a)).stdout.decode('utf-8').strip().split('\n')[-1])
