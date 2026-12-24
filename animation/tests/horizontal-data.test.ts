@@ -54,6 +54,14 @@ describe('exemplo horizontal-data', () => {
     assert.deepEqual(shares({ width: 1080, height: 1920 }), shares({ width: 1920, height: 1080 }));
   });
 
+  test('o texto do marco anda com o card, e a unidade das barras tem 40 px', () => {
+    const { composition } = validateExample(manifest, 'horizontal-data-demo.json');
+    const cards = (frame: number) => [...render.renderFrame(composition!, frame).matchAll(/data-cf-text="\/items\/\d\/title"[^>]*data-cf-moves="\/scroll"/g)].length;
+    // Stopped, in the middle of the scroll, stopped again.
+    assert.deepEqual([349, 353, 360].map(cards), [3, 4, 3]);
+    assert.match(render.renderFrame(composition!, 109), /font-size:40px">[^<]/);
+  });
+
   test('versão antiga do DataSound e do gráfico recusa a tela deitada', () => {
     const old = [...manifest.templates, ...manifest.elements].filter(({ id, version }) => (id.startsWith('data-sound.') && version < 3) || (id === 'data.line-chart' && version === 1));
     assert.equal(old.length, 5);

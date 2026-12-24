@@ -67,20 +67,16 @@ export function TimelineLane({ props, position, current }: { props: TimelineScro
         const full = active && props.current === 'block';
         const node = active ? CURRENT_NODE : NODE;
         const color = index <= current ? surface.outline : surface.track;
-        // Text is only drawn while it is inside the text area: past its padding, the card goes on alone.
-        const written = outside * pitch <= PAD;
         return (
           <div key={index}>
             <div style={{ position: 'absolute', left: px(x - node / 2), top: lineY - node / 2, width: node, height: node, borderRadius: node, background: color }} />
             <div style={{ position: 'absolute', left: px(x - LINE / 2), top: lineY, width: LINE, height: STEM, background: color }} />
             <div style={{ position: 'absolute', left: px(x - width / 2), top: cardTop, width, height, boxSizing: 'border-box', padding: PAD, display: 'flex', flexDirection: 'column', gap: TEXT.gap, ...card, ...(full ? { background: surface.block.fill } : {}), ...(outside > 0 ? { opacity: px(1 - outside) } : {}) }}>
-              {written && (
-                <div {...textMark({ prop: `/items/${index}/title`, place: '/y', maxLines: 1 })} style={{ fontFamily: display, fontWeight: face.weight, fontSize: titleSize, lineHeight: TITLE.line, color: full ? surface.block.ink : active ? surface.card.accent : surface.card.ink, whiteSpace: 'nowrap' }}>
-                  {item.title}
-                </div>
-              )}
-              {written && item.text !== undefined && (
-                <div {...textMark({ prop: `/items/${index}/text`, place: '/y', maxLines: TEXT.maxLines })} style={{ fontFamily: body, fontWeight: 500, fontSize: textSize, lineHeight: TEXT.line, color: full ? surface.block.ink : surface.card.inkSoft }}>
+              <div {...textMark({ prop: `/items/${index}/title`, place: '/y', maxLines: 1, moves: '/scroll' })} style={{ fontFamily: display, fontWeight: face.weight, fontSize: titleSize, lineHeight: TITLE.line, color: full ? surface.block.ink : active ? surface.card.accent : surface.card.ink, whiteSpace: 'nowrap' }}>
+                {item.title}
+              </div>
+              {item.text !== undefined && (
+                <div {...textMark({ prop: `/items/${index}/text`, place: '/y', maxLines: TEXT.maxLines, moves: '/scroll' })} style={{ fontFamily: body, fontWeight: 500, fontSize: textSize, lineHeight: TEXT.line, color: full ? surface.block.ink : surface.card.inkSoft }}>
                   {item.text}
                 </div>
               )}

@@ -83,6 +83,7 @@ export function WideMetric({ metric, shared, page, frame, absoluteFrame, propBas
       )}
       <LineChartView
         state={state}
+        frame={absoluteFrame}
         box={plot}
         color={color}
         fill={metric.fill}

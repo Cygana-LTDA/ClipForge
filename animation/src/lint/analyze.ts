@@ -15,8 +15,8 @@
  * TWO exceptions: the transient scale-in (isEntranceOvershoot below), where a
  * text that slams in larger than it settles (the story.myth-truth stamp enters
  * at 2.4×) is judged by its settled samples, not by the oversized first one;
- * and the passage of a text that a motion.move brings from outside the screen or
- * takes there (passage.ts).
+ * and the passage of a text that a motion.move, or its own element, brings from
+ * outside the screen or takes there (passage.ts).
  */
 
 import {
@@ -43,7 +43,7 @@ import {
   type LintRuler,
   type Margins,
 } from './math.ts';
-import { isPassage, type LayerMotion, type MotionOf } from './passage.ts';
+import { PASSAGE_MAX_FRAMES, REST_MIN_FRAMES, isAtRest, isPassage, type LayerMotion } from './passage.ts';
 import type { Destination } from '../composition/types.ts';
 import type { TextRole } from '../runtime/text-marks.ts';
 import { LintCodes, type FrameMeasurement, type LintIssue, type MeasuredStroke, type MeasuredText, type PixelImage, type Rect } from './types.ts';
@@ -94,6 +94,8 @@ interface Worst {
   detail: string;
   /** Safe areas: it goes past a side margin more than past the top or the bottom one. */
   sideways?: boolean;
+  /** Safe areas: its element carries it, and it is over the margin only while it moves. */
+  passing?: boolean;
 }
 
 /** Safe-area result of one sample, kept until issues() because the entrance rule needs the later samples. */
@@ -115,6 +117,8 @@ interface TextRecord {
   placePath: string;
   /** Prop to change when the text goes over a side margin. */
   sidePath: string;
+  /** Prop with the duration of the movement, when the element carries the text (`moves` of its mark). */
+  movesPath: string | null;
   label: string;
   role: MeasuredText['role'];
   motion: LayerMotion | null;
@@ -155,8 +159,8 @@ function describeMargins(margins: Margins): string {
   return `topo ${Math.round(margins.top)}, base ${Math.round(margins.bottom)}, esquerda ${Math.round(margins.left)}, direita ${Math.round(margins.right)} px`;
 }
 
-function keep(current: Worst | null, value: number, frame: number, detail: string, sideways?: boolean): Worst {
-  return !current || value > current.value ? { value, frame, detail, ...(sideways ? { sideways } : {}) } : current;
+function keep(current: Worst | null, value: number, frame: number, detail: string, marks: Pick<Worst, 'sideways' | 'passing'> = {}): Worst {
+  return !current || value > current.value ? { value, frame, detail, ...marks } : current;
 }
 
 /** Background pixels behind the line boxes, every CONTRAST_STEP pixels, as per-pixel contrast with the text color. */
@@ -186,6 +190,15 @@ export function textContrast(text: MeasuredText, alpha: number, background: Pixe
   return values.length === 0 ? null : quantile(values, CONTRAST_QUANTILE);
 }
 
+/** The prop to change for a text over a margin: the duration of the movement, when its element was carrying it there. */
+function overrunPath(record: TextRecord, worst: Worst): string {
+  return worst.passing && record.movesPath ? record.movesPath : worst.sideways ? record.sidePath : record.placePath;
+}
+
+function passageHint(path: string): string {
+  return `O elemento traz este texto de fora da tela, ou o leva para fora: ele pode cruzar a margem por até ${PASSAGE_MAX_FRAMES} quadros e tem de parar dentro da área por ${REST_MIN_FRAMES} ou mais. Diminua ${path}, ou deixe o texto mais tempo parado.`;
+}
+
 type SidePlace = (text: Pick<MeasuredText, 'scene' | 'layer' | 'prop' | 'place'>) => string | null;
 
 export class LayoutLint {
@@ -195,16 +208,16 @@ export class LayoutLint {
   private firstFrameMeasured = false;
   private readonly sidePlace: SidePlace;
   private readonly destination: Destination;
-  private readonly motionOf: MotionOf;
+  private readonly motionOf: (text: MeasuredText) => LayerMotion | null;
   private readonly ruler: LintRuler;
 
   /**
    * `sidePlace`: the prop that moves a text sideways (horizontal-place.ts); without it, the place its mark names.
    * `destination`: the one of the document, which picks the ruler of the warning.
-   * `motionOf`: how a motion.move carries the layer of a text (passage.ts); without it, no passage is known.
+   * `motionOf`: how a motion.move, or its own element, carries a text (passage.ts); without it, no passage is known.
    * `ruler`: the one of the format (math.ts).
    */
-  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic', motionOf: MotionOf = () => null, ruler: LintRuler = LINT_RULERS.vertical) {
+  constructor(sidePlace: SidePlace = () => null, destination: Destination = 'organic', motionOf: (text: MeasuredText) => LayerMotion | null = () => null, ruler: LintRuler = LINT_RULERS.vertical) {
     this.sidePlace = sidePlace;
     this.destination = destination;
     this.motionOf = motionOf;
@@ -250,6 +263,7 @@ export class LayoutLint {
         path,
         placePath: placePath(text),
         sidePath: placePath({ ...text, place: this.sidePlace(text) ?? text.place }),
+        movesPath: text.moves === undefined ? null : propsPath(text.scene, text.layer) + text.moves,
         label: quote(text.text),
         role: text.role,
         motion: this.motionOf(text),
@@ -334,7 +348,7 @@ export class LayoutLint {
 
     for (const record of byWorst((r) => r.minimum)) {
       const worst = record.minimum!;
-      const path = worst.sideways ? record.sidePath : record.placePath;
+      const path = overrunPath(record, worst);
       push({
         severity: 'error',
         code: LintCodes.safeAreaMinimum,
@@ -343,7 +357,7 @@ export class LayoutLint {
         message: `Texto ${record.label} fora da área segura mínima: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(minimum) + ' ou mais',
         actual: worst.detail,
-        hint: `Altere ${path} para trazer o texto para dentro da área mínima; ${vertical
+        hint: worst.passing ? passageHint(path) : `Altere ${path} para trazer o texto para dentro da área mínima; ${vertical
           ? `abaixo de y ${floor} ou à direita de x ${side} ele fica sob a interface das redes.`
           : `na tela deitada ela vai de x ${minimum.left} a ${side} e de y ${minimum.top} a ${floor}.`}`,
       });
@@ -354,12 +368,14 @@ export class LayoutLint {
       push({
         severity: 'warning',
         code: ad ? LintCodes.safeAreaAd : LintCodes.safeAreaConservative,
-        path: worst.sideways ? record.sidePath : record.placePath,
+        path: overrunPath(record, worst),
         frame: worst.frame,
         message: `Texto ${record.label} fora da área ${ad ? 'livre do anúncio' : 'segura conservadora'}: passa ${round2(worst.value)} px da margem.`,
         expected: describeMargins(this.margins(record.role)) + ' ou mais',
         actual: worst.detail,
-        hint: ad
+        hint: worst.passing
+          ? passageHint(overrunPath(record, worst))
+          : ad
           ? `Aviso: o documento tem destination "ad". Fora de x ${AD_FREE_AREA.left} a ${AD_FREE_AREA.right} e y ${AD_FREE_AREA.top} a ${AD_FREE_AREA.bottom}, a interface de anúncio de Reels, Meta Ads, TikTok ou Shorts pode cobrir o texto.`
           : !vertical
           ? `Aviso: na tela deitada a legenda fica de x ${this.ruler.caption.left} a ${frame.right - this.ruler.caption.right} e até y ${frame.bottom - this.ruler.caption.bottom}, acima da barra do player.`
@@ -504,14 +520,23 @@ function settleSafeAreas(record: TextRecord, conservative: Margins, { minimum, f
   const placements = [...record.placements].sort((a, b) => a.frame - b.frame);
   record.minimum = null;
   record.conservative = null;
-  placements.forEach((placement, index) => {
-    if (placement.minimum === 0 && placement.conservative === 0) return;
-    if (isEntranceOvershoot(placements, index)) return;
+  const refused = placements.filter((placement, index) => {
+    if (placement.minimum === 0 && placement.conservative === 0) return false;
+    if (isEntranceOvershoot(placements, index)) return false;
     const margins = placement.minimum > 0 ? minimum : conservative;
-    if (record.motion && isPassage(record.motion, placements, placement.frame, margins, SAFE_AREA_TOLERANCE, frame)) return;
-    if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail, placement.sideways);
-    else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail, placement.sideways);
+    return !(record.motion && isPassage(record.motion, placements, placement.frame, margins, SAFE_AREA_TOLERANCE, frame));
   });
+  const { motion, movesPath } = record;
+  // A text that also stops out there needs another place, not another duration.
+  const passing = movesPath !== null && motion !== null && refused.every((placement) => !isAtRest(motion, placement.frame));
+  for (const placement of refused) {
+    const marks = {
+      ...(placement.sideways ? { sideways: true } : {}),
+      ...(passing ? { passing } : {}),
+    };
+    if (placement.minimum > 0) record.minimum = keep(record.minimum, placement.minimum, placement.frame, placement.detail, marks);
+    else record.conservative = keep(record.conservative, placement.conservative, placement.frame, placement.detail, marks);
+  }
 }
 
 /** Stable order: errors first, then code, path and frame. */

@@ -5,10 +5,13 @@
  *
  * The page is measured at some frames only, so the frames in between come from the animated values of the document: the
  * nearest measured box, moved by the difference of position. What the box does by other means (a scale) is in the boxes.
+ *
+ * A text that its own element carries has no such values in the document. The element marks it (`moves` of
+ * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
 import type { ResolvedComposition } from '../composition/types.ts';
 import { resolveTrack, trackAt, wordFrameFrom } from '../time/track.ts';
-import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, worstOverrun, type Margins } from './math.ts';
+import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
 import type { MeasuredText, Rect } from './types.ts';
 
 /**
@@ -68,9 +71,83 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
   };
 }
 
+/**
+ * Where the texts marked with `moves` are, frame by frame. The renderer shows it the sampled frames (`expect`), then adds
+ * every frame of the scenes that have such a text, which it visits anyway for the motion rules.
+ */
+export class MovedTexts {
+  private readonly composition: ResolvedComposition;
+  private readonly seenFrom: number;
+  private readonly scenes = new Set<number>();
+  private readonly measured = new Set<number>();
+  private readonly places = new Map<string, Map<number, { x: number; y: number; seen: boolean }>>();
+
+  constructor(composition: ResolvedComposition, seenFrom: number) {
+    this.composition = composition;
+    this.seenFrom = seenFrom;
+  }
+
+  expect(texts: readonly MeasuredText[]): void {
+    for (const { scene, moves } of texts) if (moves !== undefined) this.scenes.add(scene);
+  }
+
+  /** False too while a scene enters: the page measures nothing there. */
+  needs(frame: number): boolean {
+    return [...this.scenes].some((i) => {
+      const { startFrame, endFrame, transition } = this.composition.scenes[i];
+      return frame >= startFrame + ((transition.kind === 'cut' ? 0 : transition.durationFrames)) && frame < endFrame;
+    });
+  }
+
+  add(frame: number, texts: readonly MeasuredText[]): void {
+    this.measured.add(frame);
+    for (const text of texts) {
+      const box = union(text.lines);
+      if (text.moves === undefined || !box) continue;
+      const key = keyOf(text);
+      if (!this.places.has(key)) this.places.set(key, new Map());
+      this.places.get(key)!.set(frame, { x: box.left, y: box.top, seen: text.color[3] * text.opacity >= this.seenFrom });
+    }
+  }
+
+  /** Read when the lint asks, so the frames may be added after this call. */
+  motionOf(text: MeasuredText): LayerMotion | null {
+    const scene = this.composition.scenes[text.scene];
+    if (text.moves === undefined || !scene) return null;
+    const { startFrame: start, endFrame: end } = scene;
+    return {
+      start,
+      end,
+      at: (frame) => {
+        const places = this.places.get(keyOf(text));
+        const here = places?.get(frame);
+        if (here) return here;
+        // Not drawn: gone. Not measured: still where it was last known to be, so nothing is excused by not looking.
+        const seen = !this.measured.has(frame);
+        for (let away = 1; places && away < end - start; away++) {
+          const near = places.get(frame - away) ?? places.get(frame + away);
+          if (near) return { ...near, seen: seen && near.seen };
+        }
+        return { x: 0, y: 0, seen };
+      },
+    };
+  }
+}
+
+const keyOf = ({ scene, layer, prop, ordinal }: MeasuredText) => `${scene}/${layer}/${prop}#${ordinal}`;
+
 export interface MeasuredBounds {
   frame: number;
   bounds: Rect;
+}
+
+export function isAtRest(motion: LayerMotion, frame: number): boolean {
+  const step = (to: number) => {
+    if (to < motion.start || to >= motion.end) return 0;
+    const [a, b] = [motion.at(frame), motion.at(to)];
+    return Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  };
+  return step(frame - 1) < REST_PX && step(frame + 1) < REST_PX;
 }
 
 /**
@@ -92,12 +169,7 @@ export function isPassage(motion: LayerMotion, measured: readonly MeasuredBounds
     if (isEmptyRect(intersect(box, screen))) return 'gone';
     return worstOverrun(marginOverrun(box, margins, screen)) > tolerance ? 'outside' : 'inside';
   };
-  const step = (from: number, to: number) => {
-    if (to < start || to >= end) return 0;
-    const [a, b] = [motion.at(from), motion.at(to)];
-    return Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-  };
-  const rests = (at: number) => step(at, at - 1) < REST_PX && step(at, at + 1) < REST_PX;
+  const rests = (at: number) => isAtRest(motion, at);
 
   let first = frame;
   let last = frame;

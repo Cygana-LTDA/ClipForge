@@ -190,6 +190,7 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     const scale = drawnScale(parent);
     const prop = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.prop);
     const maxLines = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.maxLines);
+    const moves = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.moves);
     const key = `${place.scene}|${place.layer}|${prop}`;
     const ordinal = ordinals.get(key) ?? 0;
     ordinals.set(key, ordinal + 1);
@@ -204,6 +205,7 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
       place: carrier.getAttribute(TEXT_MARK_ATTRIBUTES.place),
       role: readRole(carrier.getAttribute(TEXT_MARK_ATTRIBUTES.role)),
       maxLines: maxLines === null ? null : Number.parseInt(maxLines, 10),
+      ...(moves === null ? {} : { moves }),
       ordinal,
       text: [...content].slice(0, TEXT_LIMIT).join(''),
       lines,

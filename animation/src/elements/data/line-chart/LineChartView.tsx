@@ -12,6 +12,7 @@
 import { useId, type CSSProperties } from 'react';
 import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
+import { repaintKey } from '../../text/shared/repaint.ts';
 import { formatNumber, formatX, type NumberFormat, type XFormat } from '../format.ts';
 import { CHART_INK, type ChartInk } from './ink.ts';
 import { niceTicks, pathData, project, type PlotBox } from './math.ts';
@@ -26,6 +27,8 @@ const TICK_ROOM = 210;
 
 export interface LineChartViewProps {
   state: ChartFrameState;
+  /** Frame being drawn; the horizontal paints the chart anew in each one. */
+  frame: number;
   box: PlotBox;
   /** Resolved #RRGGBB. */
   color: string;
@@ -43,7 +46,7 @@ export interface LineChartViewProps {
 
 const ABS: CSSProperties = { position: 'absolute', left: 0, top: 0 };
 
-export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK }: LineChartViewProps) {
+export function LineChartView({ state, frame, box, color, fill, fontFamily, scaleLabel, xAxis, marks, ink = CHART_INK }: LineChartViewProps) {
   // Gradient ids must be valid in url(#…); useId output can contain ':'.
   const uid = `cfdl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const { width, height, horizontal, textArea } = useScreen();
@@ -59,9 +62,11 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
       : null;
   const ticks = xAxis ? niceTicks(state.xRange.min, state.xRange.max, horizontal ? Math.max(2, Math.round((box.right - box.left) / TICK_ROOM)) : 5) : [];
 
+  // Also while the chart is at rest: what is drawn under it (the ghost icon) still changes, and would repaint part of it.
+  const pose = repaintKey(horizontal, frame);
   return (
     <>
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={ABS} aria-hidden="true">
+      <svg key={pose} width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={ABS} aria-hidden="true">
         <defs>
           <linearGradient id={`${uid}a`} x1="0" y1={box.top} x2="0" y2={zeroY} gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor={color} stopOpacity={0.42} />
@@ -92,6 +97,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
       </svg>
       {scaleLabel && (
         <div
+          key={pose && `scale|${pose}`}
           {...textMark(marks?.scale)}
           style={{
             ...ABS,
@@ -119,7 +125,7 @@ export function LineChartView({ state, box, color, fill, fontFamily, scaleLabel,
           const center = Math.min(textRight - half, Math.max(textLeft + half, map.x(t)));
           return (
             <div
-              key={t}
+              key={repaintKey(horizontal, t, frame) ?? t}
               {...textMark(marks?.axis)}
               style={{
                 ...ABS,

@@ -18,6 +18,8 @@ const GAP = 24;
 const STACKED = { ...COLUMN.left, row: 156, bar: 44, number: 52, label: 44, labelLine: 56, barLeft: 0, barTop: 68 };
 const LABEL_MAX = 620;
 const LABEL_GAP = 40;
+/** Horizontal: the unit is a text of support, and 60% of these numbers would be 34 to 38 px. */
+const LEAST_UNIT = 40;
 
 /** data.bar-reveal v1. */
 export function BarReveal({ props }: { props: BarRevealProps }) {
@@ -42,8 +44,9 @@ export function BarReveal({ props }: { props: BarRevealProps }) {
     return { left: textArea.left, width: textArea.right - textArea.left, ...rows, label, labelLine: rows.row, barLeft: column + LABEL_GAP, barTop: (rows.row - rows.bar) / 2 };
   };
   const { left, width, row, bar, number, label, labelLine, barLeft, barTop } = horizontal ? sideBySide() : STACKED;
+  const leastUnit = horizontal ? LEAST_UNIT : undefined;
   // Every track has the same length: the widest number of the group decides it.
-  const numberWidth = Math.max(...values.map((value) => metricWidth(face, metricText(value, format), number) + unitWidth(face, unit, number)));
+  const numberWidth = Math.max(...values.map((value) => metricWidth(face, metricText(value, format), number) + unitWidth(face, unit, number, leastUnit)));
   const full = Math.floor(width - barLeft - numberWidth - GAP);
   const top = props.y - (row * values.length) / 2;
   return (
@@ -65,6 +68,7 @@ export function BarReveal({ props }: { props: BarRevealProps }) {
               text={metricText(countedValue(pointValue(series, i), progress), format)}
               unit={unit}
               size={number}
+              leastUnit={leastUnit}
               color={strong ? accent : inkSoft}
               mark={{ prop: '/dataRef', place: '/y' }}
               style={{ position: 'absolute', left: barLeft + full + GAP, top: barTop + bar / 2 - number * 0.55 }}

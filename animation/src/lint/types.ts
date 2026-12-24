@@ -66,6 +66,8 @@ export interface MeasuredText {
   place: string | null;
   role: TextRole;
   maxLines: number | null;
+  /** `data-cf-moves` pointer: the element carries this text across the edge of the screen. Absent when it does not. */
+  moves?: string;
   /** Position among the texts with the same scene, layer and prop in this frame (axis labels share one prop). */
   ordinal: number;
   /** Text content, whitespace collapsed, at most 80 code points. */

@@ -51,7 +51,7 @@ async function loadAnalyzers() {
       import('../../src/lint/passage.ts'),
     ]);
     return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion };
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -119,8 +119,10 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
   const ruler = analyzers.lintRuler(composition);
+  const carried = analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA);
+  const moved = new analyzers.MovedTexts(composition, analyzers.VISIBLE_ALPHA);
   const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination,
-    analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA), ruler);
+    text => moved.motionOf(text) ?? carried(text), ruler);
   const captions = new analyzers.CaptionObjectsLint(ruler.frame);
   const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
@@ -160,6 +162,7 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
         assertPageHealthy(state, at);
         hashes.push({ frame, sha256: sha256(bytes) });
+        moved.expect(texts);
         layout.add({ frame, texts, strokes }, decode(bytes, at));
         captions.add({ frame, texts, strokes, objects: measured.objects });
         progress.add(1);
@@ -184,6 +187,8 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         if (ctx.aborted) throw ctx.aborted;
         const at = { frame };
         await seekFrame(session, frame, { beginFrame: second.method === 'beginFrame', where: at });
+        // Every frame passes here, so this is where a text carried by its own element is followed (src/lint/passage.ts).
+        if (moved.needs(frame)) moved.add(frame, (await evaluate(session, 'window.__clipforgeLint.measure()')).texts);
         const bytes = await captureFrame(session, { method: second.method, ...motionSettings, where: at });
         assertPageHealthy(state, at);
         motion.add(frame, analyzers.blockLuminance(decode(bytes, at)));

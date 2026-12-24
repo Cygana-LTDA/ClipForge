@@ -147,6 +147,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
       )}
       <LineChartView
         state={state}
+        frame={absoluteFrame}
         box={zones.plot}
         color={color}
         fill={metric.fill}
