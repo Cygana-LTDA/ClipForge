@@ -1,6 +1,7 @@
 import type { FinishKeys, FinishType, Operation, TimedTitle } from './sequenceAssembly'
 import type { SourceFraming } from './sequenceFraming'
 import type { WordHighlight } from './sequenceWordBox'
+import type { VoiceFinish } from './sequenceVoice'
 
 export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
 export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>
@@ -9,6 +10,7 @@ export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>
 const string = (data: FormData, key: string) => String(data.get(key) ?? '')
 const number = (data: FormData, key: string) => Number(string(data, key))
 const checked = (data: FormData, key: string) => data.has(key)
+const readVoice = (data: FormData) => checked(data, 'voice') ? JSON.parse(string(data, 'voice')) as VoiceFinish : undefined
 
 export function readFinishing(op: FinishOperation['op'], segmentId: string, data: FormData): FinishOperation {
   const clear = checked(data, 'clearFinish')
@@ -23,10 +25,19 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
         ...(kind && { transition: { kind, frames: number(data, 'transitionFrames'), curve: string(data, 'transitionCurve') } }),
       } }
     }
-    case 'finish-audio': return { op, segmentId, settings: clear ? null : { keys } }
-    case 'mix-track': return { op, trackId: string(data, 'mixTrack'), settings: clear ? null : {
-      gain: number(data, 'trackGain'), pan: number(data, 'trackPan'), muted: checked(data, 'trackMuted'),
-    } }
+    case 'finish-audio': {
+      // An empty voice is a decision of the segment («not even the one of the track»), so it is sent.
+      const voice = readVoice(data)
+      return { op, segmentId, ...(!clear && checked(data, 'preserveClock') && { preserveClock: true }),
+        settings: clear ? null : { keys, ...(voice && { voice }) } }
+    }
+    case 'mix-track': {
+      const voice = readVoice(data)
+      return { op, trackId: string(data, 'mixTrack'), settings: clear ? null : {
+        gain: number(data, 'trackGain'), pan: number(data, 'trackPan'), muted: checked(data, 'trackMuted'),
+        ...(voice && Object.keys(voice).length > 0 && { voice }),
+      } }
+    }
     case 'finish-text': {
       const title = string(data, 'title').trim()
       return { op, segmentId, settings: clear ? null : {

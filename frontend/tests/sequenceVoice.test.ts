@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { Operation, SequenceDocument } from '../src/sequenceAssembly.ts'
+import { readFinishing } from '../src/sequenceFinishForm.ts'
+import { currentMix, currentSound, describeVoice, soundTrackOf, voiceChoice, voiceNote } from '../src/sequenceVoice.ts'
+
+const keys = { gain: [{ frame: 0, value: -3, curve: 'linear' }] }
+const wind = { lowCut: 90, noise: 45 }
+const document = {
+  tracks: [{ id: 'audio', kind: 'audio', items: [] }],
+  assembly: {
+    tracks: [{ id: 'audio', kind: 'audio', name: 'Fala', mix: { gain: -2, pan: 0, muted: false, voice: wind } }],
+    segments: [
+      { input: { id: 'a', captions: [] }, audio: { trackId: 'audio', fade: null }, audioFinish: { settings: { keys, voice: { noise: 20 } }, offset: 12 } },
+      { input: { id: 'b', captions: [] }, audio: null },
+    ],
+  },
+} as unknown as SequenceDocument
+
+function form(fields: Record<string, string>) {
+  const data = new FormData()
+  for (const [name, value] of Object.entries(fields)) data.append(name, value)
+  return data
+}
+const mix = { mixTrack: 'audio', trackGain: '-6', trackPan: '0' }
+
+test('volume and voice travel together, so neither erases the other', () => {
+  assert.deepEqual(readFinishing('finish-audio', 'a', form({ finishKeys: JSON.stringify(keys), voice: '{"noise":20}', preserveClock: 'true' })),
+    { op: 'finish-audio', segmentId: 'a', preserveClock: true, settings: { keys, voice: { noise: 20 } } })
+  assert.deepEqual(readFinishing('mix-track', '', form({ ...mix, voice: JSON.stringify(wind) })),
+    { op: 'mix-track', trackId: 'audio', settings: { gain: -6, pan: 0, muted: false, voice: wind } })
+})
+
+test('without a voice the operations are the ones of before', () => {
+  assert.deepEqual(readFinishing('finish-audio', 'a', form({ finishKeys: JSON.stringify(keys) })), { op: 'finish-audio', segmentId: 'a', settings: { keys } })
+  for (const voice of [undefined, '{}'])
+    assert.deepEqual(readFinishing('mix-track', '', form({ ...mix, ...(voice && { voice }) })),
+      { op: 'mix-track', trackId: 'audio', settings: { gain: -6, pan: 0, muted: false } })
+  assert.deepEqual(readFinishing('finish-audio', 'a', form({ clearFinish: 'on', preserveClock: 'true' })), { op: 'finish-audio', segmentId: 'a', settings: null })
+})
+
+test('in a segment an empty voice is sent: it turns off the one of the track', () => {
+  assert.deepEqual(readFinishing('finish-audio', 'b', form({ voice: '{}' })), { op: 'finish-audio', segmentId: 'b', settings: { keys: {}, voice: {} } })
+  assert.deepEqual([undefined, {}, wind].map(voiceChoice), ['track', 'off', 'own'])
+})
+
+test('a second operation starts from the one already in the batch, not from the saved document', () => {
+  assert.deepEqual(currentMix(document, 'audio', []), { gain: -2, pan: 0, muted: false, voice: wind })
+  const louder: Operation = { op: 'mix-track', trackId: 'audio', settings: { gain: 4, pan: 0, muted: false, voice: wind } }
+  assert.equal(currentMix(document, 'audio', [louder])?.gain, 4)
+  assert.equal(currentMix(document, 'audio', [louder, { ...louder, settings: null }]), undefined)
+  assert.equal(currentMix(document, 'audio', [{ ...louder, trackId: 'outra' }])?.gain, -2)
+
+  const off: Operation = { op: 'finish-audio', segmentId: 'a', settings: { keys, voice: {} }, preserveClock: true }
+  assert.deepEqual(currentSound(document, 'a', [off]), { settings: { keys, voice: {} }, offset: 12 })
+  assert.equal(currentSound(document, 'a', [{ ...off, preserveClock: undefined }])?.offset, 0)
+  assert.equal(currentSound(document, 'b', [off]), undefined)
+})
+
+test('the screen says which track is followed and what it does', () => {
+  assert.equal(soundTrackOf(document, 'a'), 'audio')
+  assert.equal(soundTrackOf(document, 'b'), undefined)
+  assert.equal(describeVoice({ noise: 45, lowCut: 90 }, ['lowCut', 'noise']), 'Tirar ronco e batida do vento (90) · Baixar o barulho de fundo (45)')
+  assert.equal(describeVoice(undefined, ['lowCut']), 'sem tratamento')
+  assert.equal(voiceNote({ op: 'finish-audio', segmentId: 'a', settings: { voice: {} } }), ' · sem tratamento de voz')
+  assert.equal(voiceNote({ op: 'mix-track', trackId: 'audio', settings: null }), '')
+})

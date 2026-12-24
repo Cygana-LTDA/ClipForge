@@ -62,6 +62,14 @@
 .finish-details { display: grid; min-width: 0; padding-block: 6px; }
 .finish-details summary { cursor: pointer; margin-block-end: 8px; }
 .finish-details > .assembly-pair { align-items: end; }
+.voice-parts { display: grid; gap: 12px; min-width: 0; margin-block-start: 10px; }
+.voice-presets { display: grid; gap: 6px; }
+.voice-presets small, .voice-part small { color: var(--muted); font-size: 13px; }
+.voice-part { display: grid; gap: 4px; min-width: 0; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+.voice-part small, .voice-strength { margin-inline-start: 22px; }
+.voice-strength { display: grid; grid-template-columns: minmax(0, 1fr) 3ch; align-items: center; gap: 10px; }
+.voice-strength input { width: 100%; padding: 0; }
+.voice-strength output { text-align: end; font-variant-numeric: tabular-nums; }
 .finish-key { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: end; gap: 8px; }
 .finish-key + .finish-key { margin-block-start: 8px; }
 .framing-fields { display: grid; min-width: 0; gap: 10px; margin-block-start: 8px; }

@@ -1,0 +1,58 @@
+import type { FinishKeys, Operation, SequenceDocument, TrackMix } from './sequenceAssembly'
+
+/** Treatment of a recorded voice: each part with its own strength, and a missing part is off (docs/index.html#producao). */
+export type VoiceFinish = Partial<Record<string, number>>
+export type AudioFinish = { keys?: FinishKeys; voice?: VoiceFinish }
+export type VoiceCapabilities = { parts: string[]; minStrength: number; maxStrength: number; presets: Record<string, VoiceFinish> }
+/** The segment follows its track, has a treatment of its own, or goes without any even if the track has one. */
+export type VoiceChoice = 'track' | 'own' | 'off'
+
+export const voiceParts: Record<string, { name: string; hears: string; tooMuch: string }> = {
+  lowCut: { name: 'Tirar ronco e batida do vento', hears: 'Tira o grave que fica abaixo da voz: vento no microfone, motor, mão no celular.', tooMuch: 'a voz fica fina' },
+  noise: { name: 'Baixar o barulho de fundo', hears: 'Reduz o ruído contínuo atrás da fala, como trânsito distante e chiado.', tooMuch: 'a voz fica metálica' },
+  body: { name: 'Encorpar a voz', hears: 'Devolve calor a uma voz fina ou gravada de longe.', tooMuch: 'a voz fica abafada' },
+  clarity: { name: 'Deixar as palavras mais claras', hears: 'Menos som de caixa e mais presença: as palavras vêm para a frente.', tooMuch: 'a voz fica áspera' },
+  deEss: { name: 'Suavizar o «s»', hears: 'Segura o «s» e o «x» que apitam no fone.', tooMuch: 'parece língua presa' },
+  compress: { name: 'Igualar fala baixa e fala alta', hears: 'As palavras ditas baixinho chegam mais perto das ditas alto.', tooMuch: 'o fundo sobe junto nas pausas' },
+}
+export const voicePresets: Record<string, string> = { street: 'Rua', wind: 'Vento', crowd: 'Multidão' }
+
+export const voiceIsOn = (voice?: VoiceFinish | null): voice is VoiceFinish => Boolean(voice && Object.keys(voice).length)
+export const voiceChoice = (voice?: VoiceFinish): VoiceChoice => !voice ? 'track' : voiceIsOn(voice) ? 'own' : 'off'
+export const describeVoice = (voice: VoiceFinish | undefined, parts: string[]) => voiceIsOn(voice)
+  ? parts.filter(part => voice[part] !== undefined).map(part => `${voiceParts[part]?.name ?? part} (${voice[part]})`).join(' · ') : 'sem tratamento'
+
+/** The sound settings the next operation starts from: `offset` is where the segment begins on the clock of the keys. */
+export type TimedSound = { settings: AudioFinish; offset: number }
+
+/**
+ * finish-audio and mix-track replace the whole group. Until the batch is simulated the document does not show what is already in
+ * it, so a second operation filled from the document alone would erase the first: the last one of the batch is the starting point.
+ */
+export function currentSound(document: SequenceDocument, segmentId: string | undefined, batch: Operation[]): TimedSound | undefined {
+  const saved = document.assembly?.segments.find(entry => entry.input.id === segmentId)?.audioFinish
+  return batch.reduce<TimedSound | undefined>((sound, operation) =>
+    operation.op !== 'finish-audio' || operation.segmentId !== segmentId ? sound
+      : operation.settings ? { settings: operation.settings, offset: operation.preserveClock ? sound?.offset ?? 0 : 0 } : undefined, saved)
+}
+
+export function currentMix(document: SequenceDocument, trackId: string | undefined, batch: Operation[]): TrackMix | undefined {
+  const saved = document.assembly?.tracks.find(track => track.id === trackId)?.mix
+  return batch.reduce<TrackMix | undefined>((mix, operation) =>
+    operation.op === 'mix-track' && operation.trackId === trackId ? operation.settings ?? undefined : mix, saved)
+}
+
+/** The audio track a segment is heard in; undefined when it was silenced. A document without an assembly has only the first one. */
+export const soundTrackOf = (document: SequenceDocument, segmentId: string | undefined) => {
+  const entry = document.assembly?.segments.find(candidate => candidate.input.id === segmentId)
+  return entry ? entry.audio?.trackId : document.tracks.find(track => track.kind === 'audio')?.id
+}
+
+/** What an operation does to the voice, for the list of the batch. */
+export function voiceNote(operation: Operation): string {
+  if ((operation.op !== 'finish-audio' && operation.op !== 'mix-track') || !operation.settings) return ''
+  const { voice } = operation.settings
+  if (!voice) return ''
+  const count = Object.keys(voice).length
+  return count ? ` · voz tratada (${count} ${count === 1 ? 'ajuste' : 'ajustes'})` : ' · sem tratamento de voz'
+}

@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
 import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
+import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
+import { currentMix, currentSound, soundTrackOf, voiceChoice } from './sequenceVoice'
 import type { FinishOperation } from './sequenceFinishForm'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
-  Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
+  Operation, Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
 
 const names: Record<string, string> = {
   x: 'Posição X', y: 'Posição Y', scaleX: 'Escala X', scaleY: 'Escala Y', anchorX: 'Âncora X', anchorY: 'Âncora Y',
@@ -20,17 +22,18 @@ const names: Record<string, string> = {
 const unitNames: Record<string, string> = { factor: 'fator', deg: '°', offset: 'offset', balance: '−1 a +1' }
 const options = (values: string[]) => values.map(value => <option key={value} value={value}>{names[value] ?? value}</option>)
 
-export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length, path }: {
+export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length, path, batch }: {
   operation: FinishOperation['op']; capabilities: FinishCapabilities; entry?: AssemblyEntry; document: SequenceDocument
   segment?: Segment; length: number
   /** Address of the saved version. */
   path: string
+  /** Operations already in the batch that `document` does not show yet. */
+  batch: Operation[]
 }) {
   const [clear, setClear] = useState(false)
   const audioTracks = document.tracks.filter(track => track.kind === 'audio')
   const [trackId, setTrackId] = useState(audioTracks[0]?.id ?? '')
-  const mix = document.assembly?.tracks.find(track => track.id === trackId)?.mix
-  const timed = operation === 'finish-video' ? entry?.videoFinish : operation === 'finish-text' ? entry?.textFinish : entry?.audioFinish
+  const timed = operation === 'finish-video' ? entry?.videoFinish : entry?.textFinish
   const inheritedKeys = timed?.settings.keys
   const keys = timed?.offset ? {} : Object.fromEntries(Object.entries(inheritedKeys ?? {})
     .map(([name, points]) => [name, points.filter(point => point.frame < length)]).filter(([, points]) => points.length > 0))
@@ -46,14 +49,15 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
       {audioTracks.map(track => <option key={track.id} value={track.id}>{trackName(document, track.id, 'audio')}</option>)}
     </select></label>}
     <label className="assembly-check"><input name="clearFinish" type="checkbox" checked={clear}
-      onChange={event => setClear(event.target.checked)} /> Remover ajustes desta operação</label>
+      onChange={event => setClear(event.target.checked)} /> {operation === 'finish-audio' ? 'Remover todos os ajustes de som deste trecho: volume, balanço e voz'
+        : operation === 'mix-track' ? 'Remover todos os ajustes desta faixa: volume, balanço, silêncio e voz' : 'Remover ajustes desta operação'}</label>
     {!clear && <div className="assembly-fields">
-      {changedClock && operation !== 'finish-video' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
+      {changedClock && operation === 'finish-text' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
         Os novos quadros-chave começam no trecho atual.</p>}
       {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={entry?.videoFinish?.settings}
         length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
-      {operation === 'finish-audio' && <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={length} />}
-      {operation === 'mix-track' && <MixFields key={trackId} initial={mix} capabilities={capabilities} />}
+      {operation === 'finish-audio' && <SoundFields document={document} segment={segment} length={length} batch={batch} capabilities={capabilities} />}
+      {operation === 'mix-track' && <MixFields key={trackId} document={document} trackId={trackId} batch={batch} capabilities={capabilities} />}
       {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length}
         background={segment && `${path}/segments/${segment.id}/caption-background`} />}
     </div>}
@@ -121,7 +125,34 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
   </>
 }
 
-function MixFields({ initial, capabilities }: { initial?: TrackMix; capabilities: FinishCapabilities }) {
+/** Volume, balance and voice go in the same operation, which replaces the whole group: the form always shows and sends the three. */
+function SoundFields({ document, segment, length, batch, capabilities }: {
+  document: SequenceDocument; segment?: Segment; length: number; batch: Operation[]; capabilities: FinishCapabilities
+}) {
+  const sound = currentSound(document, segment?.id, batch)
+  const trackId = soundTrackOf(document, segment?.id)
+  const keys = sound?.settings.keys ?? {}
+  const extent = Math.max(length + (sound?.offset ?? 0), ...Object.values(keys).flatMap(points => points.map(point => point.frame + 1)))
+  // A trimmed segment keeps the clock of its keys: starting it again would lose the volume of who only changed the voice.
+  const preserveClock = Object.keys(keys).length > 0 && extent > length
+  return <>
+    <SegmentVoiceFields own={sound?.settings.voice} track={currentMix(document, trackId, batch)?.voice}
+      trackLabel={trackId && trackName(document, trackId, 'audio')} capabilities={capabilities.voice} />
+    {preserveClock && <>
+      <input type="hidden" name="preserveClock" value="true" />
+      <p>O trecho foi aparado e começa no quadro {sound?.offset ?? 0} do relógio da animação. O volume e o balanço continuam como estavam.</p>
+    </>}
+    <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={preserveClock ? extent : length}
+      frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
+  </>
+}
+
+function MixFields({ document, trackId, batch, capabilities }: {
+  document: SequenceDocument; trackId: string; batch: Operation[]; capabilities: FinishCapabilities
+}) {
+  const initial: TrackMix | undefined = currentMix(document, trackId, batch)
+  const choices = document.segments.filter(segment => soundTrackOf(document, segment.id) === trackId)
+    .map(segment => voiceChoice(currentSound(document, segment.id, batch)?.settings.voice))
   const [preset, setPreset] = useState('')
   const mix = capabilities.mixPresets[preset] ?? initial
   return <>
@@ -133,6 +164,9 @@ function MixFields({ initial, capabilities }: { initial?: TrackMix; capabilities
       <NumberField label="Balanço da faixa" name="trackPan" initial={mix?.pan ?? 0} min={-1} max={1} />
       <label className="assembly-check"><input name="trackMuted" type="checkbox" defaultChecked={mix?.muted ?? false} /> Silenciar faixa</label>
     </div>
+    {/* Outside the preset: choosing a volume preset never touches the voice. */}
+    <TrackVoiceFields initial={initial?.voice} own={choices.filter(choice => choice === 'own').length}
+      off={choices.filter(choice => choice === 'off').length} capabilities={capabilities.voice} />
   </>
 }
 

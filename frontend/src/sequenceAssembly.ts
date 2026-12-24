@@ -1,6 +1,7 @@
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { SourceFraming } from './sequenceFraming'
+import type { AudioFinish, VoiceCapabilities, VoiceFinish } from './sequenceVoice'
 
 export type TranscriptPin = { revisionId: string; contentHash: string }
 export type WordRange = { transcriptRevisionId: string; contentHash: string; startWordIndex: number; endWordIndex: number }
@@ -40,7 +41,7 @@ export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number
   shadow: number; box: boolean; tracking: number; x: number; y: number; weight?: 'heavy'
 }
-export type TrackMix = { gain: number; pan: number; muted: boolean }
+export type TrackMix = { gain: number; pan: number; muted: boolean; voice?: VoiceFinish }
 export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys
   highlight?: WordHighlight }
 /** Title that owns frames [startFrame, endFrame) of the sequence and crosses cuts. */
@@ -55,11 +56,11 @@ export type FinishCapabilities = {
   maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number
     box: { maxRadius: number; maxPadding: number; maxBorder: number; maxMoveFrames: number; maxOvershoot: number; minEnterScale: number } }
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
-  framing: FramingCapabilities
+  framing: FramingCapabilities; voice: VoiceCapabilities
 }
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
-  videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<{ keys?: FinishKeys }>
+  videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<AudioFinish>
   textFinish?: TimedFinish<TextFinish>
 }
 export const brollTrackId = 'broll:video'
@@ -129,7 +130,7 @@ export type Operation =
   | WordCaptions
   | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null; preserveClock?: boolean }
   | ZoomOperation
-  | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
+  | { op: 'finish-audio'; segmentId: string; settings: AudioFinish | null; preserveClock?: boolean }
   | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
   | BrollOperation

@@ -60,7 +60,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Track Lock:** bloqueio de trilhas contra alterações.  
   **Caso de uso:** Proteger a música ou as legendas enquanto outras trilhas são editadas.
 - **Track Mute:** desativação de uma trilha de áudio.  
-  **Implementado no ClipForge.** Silenciamento por faixa em Mixar faixa de áudio.  
+  **Implementado no ClipForge.** Silenciamento por faixa em Tratar a voz e mixar faixa de áudio.  
   **Caso de uso:** Comparar a montagem com e sem música de fundo.
 - **Track Visibility:** controle da visibilidade de uma trilha de vídeo.  
   **Caso de uso:** Inspecionar o vídeo sem a interferência de sobreposições gráficas.
@@ -1138,7 +1138,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
   **Implementado no ClipForge.** Ganho estático ou animado no acabamento do trecho.  
   **Caso de uso:** Corrigir uma gravação individual que está mais alta ou baixa que as demais.
 - **Track Gain:** ajuste do ganho de uma trilha.  
-  **Implementado no ClipForge.** Ganho por faixa em Mixar faixa de áudio.  
+  **Implementado no ClipForge.** Ganho por faixa em Tratar a voz e mixar faixa de áudio.  
   **Caso de uso:** Ajustar de uma vez o nível de uma trilha inteira, como a música.
 - **Audio Mixer:** controle centralizado de múltiplas fontes sonoras.  
   **Cobertura parcial no ClipForge.** Mixagem da sequência com ganho, balanço e silêncio por faixa.  
@@ -1164,7 +1164,7 @@ As entregas de edição para Reels estão na branch `codex/clipforge-briefing-re
 - **Audio Crossfade:** transição gradual entre dois áudios.  
   **Caso de uso:** Unir trechos sonoros evitando estalos e mudanças perceptíveis.
 - **Audio Keyframes:** alterações automatizadas de parâmetros sonoros.  
-  **Implementado no ClipForge.** Automatizar áudio do trecho permite quadros-chave de ganho e balanço.  
+  **Implementado no ClipForge.** Tratar a voz e automatizar áudio do trecho permite quadros-chave de ganho e balanço.  
   **Caso de uso:** Reduzir ou aumentar volume e efeitos em pontos específicos da montagem.
 - **Audio Automation:** registro e reprodução de alterações de parâmetros ao longo do tempo.  
   **Cobertura parcial no ClipForge.** A automação da sequência cobre ganho e balanço.  

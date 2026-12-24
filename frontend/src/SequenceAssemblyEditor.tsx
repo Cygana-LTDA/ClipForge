@@ -13,6 +13,7 @@ import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
 import SequenceTitleFields from './SequenceTitleFields'
 import { isFinishing, readFinishing, readTitle } from './sequenceFinishForm'
+import { voiceNote } from './sequenceVoice'
 import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
@@ -28,8 +29,8 @@ const labels: Record<Operation['op'], string> = {
   delete: 'Apagar trecho', 'add-track': 'Adicionar faixa', route: 'Associar ou silenciar faixa', fade: 'Ajustar fades',
   captions: 'Ativar ou ocultar legendas', 'put-caption': 'Adicionar ou editar legenda', 'delete-caption': 'Apagar legenda',
   'layout-caption': 'Ajustar quebra ou posição da legenda', undo: 'Desfazer última montagem',
-  'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
-  'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
+  'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Tratar a voz e automatizar áudio do trecho',
+  'finish-text': 'Estilizar título e legendas', 'mix-track': 'Tratar a voz e mixar faixa de áudio',
   zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
@@ -194,7 +195,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
       {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
-        finishing={capabilities?.finishing} zoom={capabilities?.zoom}
+        finishing={capabilities?.finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
@@ -205,6 +206,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         <ol className="sequence-draft" aria-label="Operações do lote">
           {operations.map((operation, index) => <li key={index}>
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
+            {voiceNote(operation)}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
@@ -255,9 +257,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   </>
 }
 
-function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, onAdd }: {
+function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, batch, onAdd }: {
   document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
-  finishing?: FinishCapabilities; zoom?: ZoomCapabilities
+  finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]
   onAdd: (operation: Operation) => void
 }) {
   const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
@@ -353,7 +355,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
           entry={entry} document={document} segment={selected} length={length}
-          path={path.replace(/\/transcripts$/, '')} />}
+          path={path.replace(/\/transcripts$/, '')} batch={batch} />}
         {op === 'put-title' && finishing && <SequenceTitleFields document={document} capabilities={finishing} />}
         {op === 'delete-title' && <label>Título para remover<select name="titleId" required>
           {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}
