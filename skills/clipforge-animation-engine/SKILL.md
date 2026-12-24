@@ -143,6 +143,8 @@ A especificação normativa e as decisões de desenho ficam em
   `brand` ao pedir o pacote com mais de uma marca.
 - O motor não tem estilo próprio: os templates e exemplos mostram o que existe, e
   a escolha vem do canal ([`canais/README.md`](../../canais/README.md)).
+- Antes de criar um template ou elemento, pergunte ao usuário se ele é vertical, horizontal ou
+  os dois, ou leia o formato do projeto, e passe a resposta em `--format`.
 - O scaffold de template (`npm run new`) lê as margens conservadoras do lint
   (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.
 - Use sempre a versão mais nova de um template no manifesto (as antigas ficam

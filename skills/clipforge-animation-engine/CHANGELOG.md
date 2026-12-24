@@ -8,6 +8,9 @@
   - Marca `data-cf-moves`: o lint aceita o texto que o próprio elemento traz de fora da tela (`references/lint.md`).
   - Formato do projeto fixo depois da primeira revisão (`animation.format_fixed`), render que continua dos trechos prontos e `environment.disk_space` (`references/api.md`).
 
+- **Template novo já no formato certo (2026-12-24).** `npm run new` recebe `--format vertical|horizontal|both`. Sem ele, pergunta a quem está no
+  terminal, ou para com as três opções quando não há ninguém. O que sai para a vertical não muda (`references/new-template.md`, seção 2).
+
 - **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
   - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
   - `make-placeholders.mjs <arquivo>` gera só aquela imagem.

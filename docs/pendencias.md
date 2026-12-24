@@ -252,7 +252,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».
 130. **Avisos que faltam na tela deitada:** foto em pé com `cover`, que mostra só uma faixa; e nome de uma palavra só, muito longo,
     que pode encostar no vizinho em `data.scale-compare` com cinco países.
-131. O `new-template.ts` só cria template vertical.
 132. `media.image`, `media.ken-burns` e `media.video` não têm quadro de referência na vertical: uma mudança no desenho passa sem aviso.
 
 ### Material de teste e ferramentas

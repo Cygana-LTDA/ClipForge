@@ -27,7 +27,7 @@ Rode tudo dentro de `animation/`.
 | `npm run build:manifest` | Gera `dist/animation.manifest.json` e falha se uma fonte de marca faltar, tiver outro SHA-256 ou se o manifesto não validar. |
 | `npm test` | `node --test "tests/**/*.test.ts"`: primitivas, fixtures, manifesto, lint, runtime e render estático. |
 | `npm run lint:determinism` | Lint de determinismo sobre `src/`; sai com 1 e lista `arquivo:linha:coluna  regra  mensagem`. |
-| `npm run new -- template\|element <grupo>.<nome>` | Scaffold de um template ou elemento novo: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista). Guia em [`new-template.md`](new-template.md). |
+| `npm run new -- template\|element <grupo>.<nome> --format vertical\|horizontal\|both` | Scaffold de um template ou elemento novo no formato pedido: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista; sem `--format`, pergunta). Guia em [`new-template.md`](new-template.md). |
 | `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU e lock pesado; `--software` dispensa os dois; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
 | `npm run sheet -- <doc>.json --out <folha>.jpg` | Quadros do documento lado a lado, antes de renderizar (nove, ou `--frames 0,30,60`). Usa a CPU: sem trava e sem fila. `--keep <pasta>` guarda os quadros inteiros. |
 | `npm run preview -- --list` ou `--out <pasta> [--item <id>@<versão>]` | Uma imagem de cada item do catálogo, para a biblioteca (`python -m library previews`). Todo item precisa estar num exemplo de `animation/examples`; peça solta vai em `parts-demo.json`, e um teste cobra. |
@@ -202,8 +202,9 @@ O passo a passo completo (quando criar ou reaproveitar, scaffold, manifesto,
 regras de determinismo, lint, versões, quadros dourados, revisão no Git e
 checklist de qualidade) está em [`new-template.md`](new-template.md). Resumo:
 
-1. `npm run new -- template <família>.<nome>` (ou `element <grupo>.<nome>`)
-   cria o manifesto, o componente, a lógica pura, o teste, o exemplo e a suíte
+1. Pergunte a tela ao usuário, ou leia do projeto, e rode
+   `npm run new -- template <família>.<nome> --format <vertical|horizontal|both>`
+   (ou `element <grupo>.<nome>`). Ele cria o manifesto, o componente, a lógica pura, o teste, o exemplo e a suíte
    golden, e registra a entrada em `src/catalog/entries.ts`,
    `src/catalog/components.ts`, `tests/golden/run.ts` e (template)
    `tests/manifest.test.ts`. O teste `component registry` falha se as duas

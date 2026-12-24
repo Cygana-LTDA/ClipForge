@@ -52,11 +52,18 @@ instalado sem aprovação; fontes só locais, livres, com SHA-256).
 
 Tudo dentro de `animation/`.
 
+**Antes, a tela da peça.** Leia o formato do projeto que vai usá-la; sem projeto, ou
+com dúvida, pergunte ao usuário: vertical, horizontal ou as duas? Não escolha por ele.
+
 ```powershell
-npm run new -- template weather.scene        # template: <família>.<nome>
-npm run new -- element  label.pulse-tag      # elemento: <grupo>.<nome>
-npm run new -- template weather.scene --dry-run   # só lista o que faria
+npm run new -- template weather.scene --format vertical     # template: <família>.<nome>
+npm run new -- element  label.pulse-tag --format both       # elemento: <grupo>.<nome>
+npm run new -- template weather.scene --format horizontal --dry-run   # só lista o que faria
 ```
+
+`--format` aceita `vertical`, `horizontal` e `both`. Sem ele, o comando pergunta a quem
+está no terminal; sem ninguém para responder (agente, teste), para e mostra as três
+opções. Tamanhos, exemplo e suíte golden saem no formato pedido, e com `both`, nos dois.
 
 `npm run new -- --help` lista as opções. O ponto de partida do elemento vem do grupo: `media` começa com uma imagem do
 projeto; `background`, `character`, `diagram`, `layout`, `map`, `motion`, `scene` e `texture`, com uma forma sem texto; os
@@ -76,7 +83,7 @@ O que ele cria (`<slug>` = `<grupo>-<nome>`):
 | `…/<Componente>.tsx` | O componente: cores e fontes da marca, `useFrame()`, `textMark`. |
 | `…/logic.ts` | Funções puras (tamanho da fonte, progresso, posições). É o que se testa sem navegador. |
 | `tests/<slug>.test.ts` | Catálogo, lógica pura, exemplo contra o manifesto real, marca do lint e pureza do render estático (mesma saída em qualquer ordem de quadros). |
-| `examples/<slug>-demo.json` | Documento de exemplo (90 quadros, `pixel`). Elemento: cena de camadas com `basic.solid` + a camada. |
+| `examples/<slug>-demo.json`, `examples/horizontal-<slug>-demo.json` | Documento de exemplo de cada formato pedido (90 quadros, `pixel`). Elemento: cena de camadas com `basic.solid` + a camada. |
 
 E registra, inserindo uma linha acima das marcas `// scaffold:*`:
 `src/catalog/entries.ts`, `src/catalog/components.ts`, a suíte em
@@ -266,9 +273,13 @@ Na dúvida entre corrigir no lugar e criar versão nova, crie a versão nova.
 
 ## 9. Horizontal (1920 × 1080)
 
-Entrada nova nasce vertical. A horizontal é um **arranjo próprio** para a mesma
+Com `--format horizontal` ou `both`, o esqueleto já sai com os passos 1, 2 e 4 abaixo.
+Eles servem também para dar a horizontal a uma entrada que só tem a vertical.
+
+A horizontal é um **arranjo próprio** para a mesma
 entrada e a mesma versão: nenhum documento vertical muda, então não é versão
-nova. Depois de publicada, mudar a horizontal segue a seção 8.
+nova. Depois de publicada, mudar a horizontal segue a seção 8. No manifesto, a base é
+sempre a vertical, mesmo numa entrada que só aceita a horizontal.
 
 1. **Manifesto.** `constraints.sizes: BOTH_SIZES` (`catalog/define.ts`) e, em
    `formats.horizontal`, só o que muda:
