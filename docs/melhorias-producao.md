@@ -14,14 +14,8 @@ As perguntas estão em `docs/pendencias.md`.
 
 | # | O que falta | O que fazer | Arquivos |
 |---|---|---|---|
-| S1 | Padrão do navegador nos vídeos novos. | Se ele aprovar o software, a autoria escreve `"browser": "software"` no `overlay` dos vídeos novos. A regra «sem o campo é GPU» não muda. Rodar antes um build completo, com áudio. | documentos novos, `scene3d/author/`, Skill do anúncio |
 | S2 | Teste vivo de Pexels e Pixabay. | Com as chaves no ambiente, rodar o teste e revisar as respostas gravadas como fixtures novas. | `VisualAssetLiveProviderTests.cs` |
 | S3 | Primeira medição do editor. | Ler o painel «Tempo de edição» depois de um corte real. Os itens S6 e S7 dependem desse número. | nenhum |
-| S4 | Olhar para a câmera. | Se ele autorizar o MediaPipe: `gaze.py --install --accept-metrics`, conferir a lista de pacotes (o `opencv-contrib-python` 5.1 é versão maior nova) e calibrar com 5 palavras olhando e 5 não. O instalador e o `gaze_worker.py` nunca rodaram com o pacote real. | `gaze.py`, `gaze_worker.py` |
-| S5 | Material de 30/11: brutos, IRISAC 003 aprovado e pasta da Shiva. | Com ele: comparar os limites de fala (`speakers.py` com e sem `--no-refine`); `review.py --summary` da Shiva; quadros 481 a 486 do IRISAC 003; ingestão e cor do 4K60 real (`CLIPFORGE_VA_RAW4K60` só aceita o sintético). | nenhum |
-| S26 | Endereço no fim dos vídeos. Os `brand.json` da AtomX, Cygana e Shiva Labs e o documento de identidade já usam `lotussquad.com/<braço>` (30/11), com domínio próprio só no IRISAC; Pixel e IRISAC não têm o endereço no `brand.json`. | Com a confirmação dele, escrever o endereço da Pixel e do IRISAC e usar o mesmo em todo fecho novo. | `skills/clipforge-vertical-ad/brands/`, `docs/identidade-animacao-lotus.md` |
-| S27 | Sobretítulo da Pixel: «Terceirização de T.I.» (site) ou «Suporte de T.I.» (manual). | Gravar o escolhido na marca e usar nos vídeos novos. | `skills/clipforge-vertical-ad/brands/pixel/`, `docs/identidade-animacao-lotus.md` |
-| S28 | Desenho do fluxo de ar (`Scenes.airflow`): pronto, à espera da resposta. | Se aprovado, nada muda; se não, versão nova do desenho. | `verticalad/template/scenes/airflow.js` |
 | S29 | Regras da produção narrativa ainda sem decisão: duração e nicho do canal piloto, catálogo e licença da música de fundo, por quanto tempo guardar assets baixados, caches de modelo, `agentRunId` e trilha de auditoria, limite mensal de créditos do vidIQ e aviso de conteúdo sintético e de voz gerada. | Decidir junto do MVP e então: limpeza com prazo e confirmação, limite de créditos no importador e o aviso como campo do pacote editorial. | API de produção, `#dados`, `#producao-narrativa`, Skills da produção |
 
 ### Sem depender do usuário
@@ -31,8 +25,8 @@ As perguntas estão em `docs/pendencias.md`.
 | S6 | O tempo depois do último evento da sessão não conta (até 60 s), e tocar o vídeo original também não. | Evento de fechamento e ligação do player, só se a medição mostrar que importa. | `frontend/src/editorActivity.ts` | S3 |
 | S7 | Corte criado por intervalo avulso fica com origem desconhecida: a tela e um script fazem o mesmo pedido. | Gravar quem criou o corte, numa coluna nova. | API e banco | S3 |
 | S9 | A mixagem narrativa fica abaixo do alvo de −16 LUFS quando as vozes variam muito: −19,5 em 1 min e −17,8 em 5 min, numa fixture com 20 dB de variação. | Medir com uma narração real antes de decidir por duas passadas, que mudam o som das próximas peças. | `NarrativeRenderer.cs` | narração real |
-| S11 | Constantes escolhidas sem material real: janela de 0,6 s, contraste de 10 dB, `nearThreshold` de 3 dB e giros de olho de 30° e 25°. | Conferir com os brutos e ajustar. | `speakers.py`, `gaze.py` | S5 |
-| S16 | Um `output` relativo no `edit.json` parte da raiz do repositório, não da pasta do `edit.json`, e o vídeo pode cair onde ninguém espera. Está documentado, mas surpreende. | Resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. Muda o comportamento: decidir antes. | `verticalad/scripts/montagem/build.py` | resposta do usuário |
+| S11 | Constantes escolhidas sem material real: janela de 0,6 s, contraste de 10 dB e `nearThreshold` de 3 dB. | Conferir numa gravação real com duas vozes e ajustar. | `speakers.py` | gravação nova |
+| S16 | Um `output` relativo no `edit.json` parte da raiz do repositório, não da pasta do `edit.json`, e o vídeo pode cair onde ninguém espera. | Aprovado em 24/12: resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. | `verticalad/scripts/montagem/build.py` | nenhuma |
 
 ### Clipes verticais de live
 
@@ -68,6 +62,10 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
 
 ## O que fica de fora
 
+- MediaPipe para dizer se a pessoa olha para a câmera: o pacote envia métricas de uso ao Google, e o usuário decidiu não
+  instalar (24/12). O `gaze.py` continua opcional.
+- Conferir de novo o material de 30/11: já aprovado (24/12).
+- Padrão de vídeo novo, estilo de legenda e texto de marca: quem decide é o pedido, não o sistema (24/12).
 - Publicação, analytics e otimização local seguem futuros. Fato para quando chegarem: a página de
   auditoria da YouTube Data API diz que o `videos.insert` de projetos não verificados deixou de ser
   forçado a privado (mudança datada de 02/11/2026; a referência do método ainda mostra a regra de

@@ -206,7 +206,7 @@ nos quatro kits [C]). `animation/fonts/` só tem Caveat e JetBrains Mono.
   desenha, brilho que varre ou glitch. Montar o símbolo por partes depende do OK do usuário.
 - Fecho [P]: q 0 logotipo; q 6 slogan; q 10 site em pílula; slogan e site com o gesto da marca. Dura 45 a 75 q no
   orgânico e cerca de 105 q no anúncio [D]. O orgânico pode terminar no auge, sem fecho [D].
-- Site: `lotussquad.com/<braço>`; só o IRISAC usa domínio próprio [D].
+- Site: `lotussquad.com/<braço>`, confirmado pelo usuário em 24/12/2026; só o IRISAC usa domínio próprio [D].
 
 ### Som
 

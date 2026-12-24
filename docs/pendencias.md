@@ -13,6 +13,9 @@ As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 
 Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/fora-dos-planos.md`.
 
+Escolha criativa ou de marca (estilo, cor, texto, padrão dos vídeos novos) não é pendência daqui: o ClipForge é a ferramenta, e
+quem decide é o pedido ou o repositório da marca (usuário, 24/12/2026). Aqui só entra o que falta para o sistema permitir a escolha.
+
 Quem lê com o Markdown formatado vê a numeração seguida, sem os saltos. Ao responder, vale citar o nome do item.
 
 ## Cenário 3D
@@ -106,25 +109,11 @@ sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia 
 
 ### Anúncios verticais
 
-7. **Material de 30/11 fora desta máquina.** Onde estão os brutos (`IMG_0034` da Cygana entre eles), o
-   IRISAC 003 aprovado (MP4 ou pasta de trabalho) e a pasta da peça da Shiva? Sem eles não dá para rodar a
-   revisão automática da Shiva, comparar os quadros 481 a 486 do IRISAC 003 nem testar o 4K60 real. (PRO S5)
-11. **MediaPipe para dizer se a pessoa olha para a câmera.** O pacote envia ao Google métricas de uso, e o
-    aviso não diz como desligar. Instalar mesmo assim? Indicação: não. Se sim, faltam 5 palavras olhando
-    e 5 não olhando, marcadas por ele. (PRO S4)
-16. **Interface do anúncio desenhada por software.** À espera da resposta: vira o padrão dos vídeos novos?
-    Cerca de 2 min 20 s contra 14 min 40 s nessa etapa, num vídeo de 40 s (estimativa a partir de 592
-    quadros, com a GPU medida em máquina ocupada). Vídeo aprovado fica como foi feito. (PRO S1)
-85. **Opções de legenda do anúncio.** Oito, em `artifacts/melhorias-ondas/anuncios-2/folha-legendas.png`. Sai alguma, falta
-    outra? São pontos de partida, não estilos aprovados.
-17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta. (PRO S28)
-18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço? As marcas já usam o primeiro
-    desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
-74. **Onde cai o vídeo quando o caminho de saída é relativo.** Hoje parte da raiz do projeto. Passar para a pasta da peça, com
-    aviso? Indicação: sim. (PRO S16)
-94. **Marrom sobre o rosa.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) escrevem em marrom `#1B1200`, e o resto da
-    peça usa o preto do kit. Nos vídeos novos, trocar pelo preto? Indicação: sim.
-19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
+74. **Onde cai o vídeo quando o caminho de saída é relativo.** Aprovado pelo usuário em 24/12: passa a partir da pasta da peça, com
+    aviso quando já existir arquivo no lugar antigo. Falta implementar. (PRO S16)
+94. **Cor do texto sobre a cor de problema.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) têm o marrom `#1B1200` fixo.
+    Resposta do usuário em 24/12: não é decisão do sistema, que precisa ser flexível. Falta a peça poder escolher a cor; sem
+    escolha, fica a de hoje. Vale para qualquer outra cor ou texto preso no modelo.
 
 104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
     sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
