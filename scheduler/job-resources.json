@@ -163,7 +163,7 @@
         "pixelstudio": {"cpuPercent": 9, "ramMiB": 3165, "vramMiB": 0},
         "library": {"cpuPercent": 8, "ramMiB": 126, "vramMiB": 0},
         "clip-producer": {"cpuPercent": 4, "ramMiB": 41, "vramMiB": 0},
-        "animation-golden": {"cpuPercent": 11, "ramMiB": 1475, "vramMiB": 0},
+        "animation-golden": {"cpuPercent": 33, "ramMiB": 1475, "vramMiB": 0},
         "worker": {"cpuPercent": 10, "ramMiB": 135, "vramMiB": 0},
         "animation-composer": {"cpuPercent": 4, "ramMiB": 96, "vramMiB": 0},
         "motion-composer": {"cpuPercent": 12, "ramMiB": 201, "vramMiB": 0},

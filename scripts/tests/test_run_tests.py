@@ -228,7 +228,8 @@ def test_what_was_asked_for_chooses_the_lane(no_switch):
     assert lane({"api": ["--filter", "FullyQualifiedName~Scheduler"]}) == (quick, True)
     assert lane({"library": []}) == (quick, True)
     assert lane({"scene3d": []}) == (quick, False)                      # under two minutes, after the shorter ones
-    assert lane({"pixelstudio": []}) == (general, False) == lane({"pixelstudio": []}, quick=True)[:1] + (False,)
+    assert lane({"pixelstudio": []}) == (general, False)
+    assert lane({"pixelstudio": []}, quick=True) == (general, True)     # over them, and under five
     assert lane({"api": [], "scripts": []}, quick=True) == (general, True)
     assert lane({"vertical-ad": []}) == (general, False)
     assert lane({"scene3d": ["test_e2e_cancel.py"]}) == (general, True)     # draws for real: never beside another run
@@ -715,6 +716,44 @@ def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
         assert scheduler.admission(need[small], [need["animation-golden"]], idle, desktop)[0], small
 
 
+# --- suites in parts -----------------------------------------------------------------------------
+
+def machine(monkeypatch, tmp_path, **usage) -> None:
+    (tmp_path / "uso.json").write_text(json.dumps({"cpuPercent": 5, "ramTotalMiB": 15500, "vramUsedMiB": 0,
+                                                   "vramTotalMiB": 8000, **usage}), encoding="utf-8")
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", f"file:{tmp_path / 'uso.json'}")
+
+
+def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(monkeypatch, tmp_path):
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 4000, "vramMiB": 0, "cpuPercent": 40, "stages": {}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.setitem(run_tests.SPLITS, "scripts", run_tests.Split(4, 1000, 10))
+    fit = lambda **usage: (machine(monkeypatch, tmp_path, **usage), run_tests.parts_that_fit("scripts"))[1]
+    assert fit(ramUsedMiB=5000) == (4, [])                  # the limit is 85%: 13175 MiB
+    parts, why = fit(ramUsedMiB=10500)
+    assert parts == 2 and "RAM" in why[0]
+    assert fit(ramUsedMiB=15000)[0] == 1                    # never none: one at a time
+    assert fit(ramUsedMiB=5000, cpuPercent=60)[0] == 2
+    # what a run of the scheduler declared counts too, and not this run's own ticket
+    machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+    with run_tests.machine_place("outro", need=run_tests.scheduler.Need(1, False, 11000.0, 0.0, 5.0)) as ticket:
+        assert run_tests.parts_that_fit("scripts")[0] == 2
+        assert run_tests.parts_that_fit("scripts", ticket)[0] == 4
+    # what is declared is what will run
+    need = lambda parts: run_tests.machine_need({"scripts": [], "core": ["x"]}, False, {"scripts": parts})["need"]
+    assert (need(4).ram_mib, need(4).cpu_percent) == (4000, 40)
+    alone = run_tests.machine_need({"scripts": []}, False, {"scripts": 2})["need"]
+    assert (alone.ram_mib, alone.cpu_percent, alone.cpu_slots) == (2000, 20, 1)
+
+
+def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_not(monkeypatch):
+    ran = []
+    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
+    run_tests.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
+    run_tests.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
+    assert ran == [["tests/golden/run.ts", "--jobs", "3"], ["tests/golden/tilted-text.ts"], ["tests/golden/run.ts", "--suite", "story"]]
+
+
 # --- the suites that render with the real browser: only --full or their name ---------------------
 
 def test_the_render_suites_never_enter_the_quick_level_and_it_says_so(monkeypatch, capsys):
@@ -740,8 +779,8 @@ def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_s
     codes, ran = {}, []
 
     def run_process(cmd, *args, **kwargs):
-        ran.append(cmd[-1])
-        return codes.get(cmd[-1], 0)
+        ran.append(cmd[2] if cmd[1] == "run" else cmd[1])
+        return codes.get(ran[-1], 0)
 
     monkeypatch.setattr(run_tests, "run_process", run_process)
     run = lambda suite: run_tests.run_suite(suite, [], None, 0, {}, None)

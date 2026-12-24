@@ -84,12 +84,18 @@
 //   node tests/golden/run.ts --frames 0,60   other frames (with --out; not compared)
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
 //   node tests/golden/run.ts --suite <name>  only one suite (needed with --update, --out, --frames, --doc)
+//   node tests/golden/run.ts --jobs <n>      n suites at a time, each with its own browser and work folder (default 1);
+//                                            scripts/run_tests.py asks for as many as the free memory takes
+//
+// Without --suite the run only passes when every suite of SUITES ended once and every *.hashes.json of this folder
+// belongs to one of them: hashes nobody compares would look covered. A suite that throws fails by name and the others
+// go on.
 //
 // The browser draws by software, so a frame does not depend on who else uses the GPU: no heavy-measure lock is taken
 // here, and this never waits for a measurement nor makes one wait.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -195,7 +201,13 @@ const option = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
+let installed: { executablePath: string; version: string } | null | undefined;
 function browserInfo(): { executablePath: string; version: string } | null {
+  if (installed === undefined) installed = askBrowser();
+  return installed;
+}
+
+function askBrowser(): { executablePath: string; version: string } | null {
   try {
     const out = execFileSync(process.execPath, [join(packageRoot, 'render', 'tools', 'install-browser.mjs'), '--check'], { encoding: 'utf8' });
     const info = JSON.parse(out.trim().split('\n').pop() ?? '{}');
@@ -211,9 +223,35 @@ async function main(): Promise<number> {
   if (only === undefined && (flag('--update') || option('--out') || option('--frames') || option('--doc'))) {
     throw new Error('--update, --out, --frames e --doc exigem --suite');
   }
-  let code = 0;
-  for (const name of only ? [only] : Object.keys(SUITES)) code = Math.max(code, await runSuite(name, SUITES[name]));
-  return code;
+  const jobs = Number(option('--jobs') ?? 1);
+  if (!Number.isInteger(jobs) || jobs < 1 || jobs > 8) throw new Error('--jobs pede um inteiro de 1 a 8');
+  if (only !== undefined) return runSuite(only, SUITES[only]);
+
+  const names = Object.keys(SUITES);
+  const waiting = [...names];
+  const ended: string[] = [];
+  const failed: string[] = [];
+  const worker = async () => {
+    for (let name = waiting.shift(); name !== undefined; name = waiting.shift()) {
+      try {
+        if ((await runSuite(name, SUITES[name])) !== 0) failed.push(name);
+      } catch (error) {
+        failed.push(name);
+        console.error(`golden ${name}: FALHOU antes do fim`, error);
+      }
+      ended.push(name);
+    }
+  };
+  await Promise.all(Array.from({ length: jobs }, worker));
+
+  const golden = join(packageRoot, 'tests', 'golden');
+  const compared = new Set(Object.values(SUITES).map(({ hashes }) => hashes));
+  const orphans = readdirSync(golden).filter((file) => file.endsWith('.hashes.json') && !compared.has(file));
+  if (orphans.length > 0) console.log(`golden: FALHOU, nenhum conjunto confere ${orphans.join(', ')}`);
+  const once = ended.length === names.length && names.every((name) => ended.includes(name));
+  if (!once) console.log(`golden: FALHOU, a lista de conjuntos não rodou inteira uma vez (${ended.length} de ${names.length})`);
+  console.log(`golden: ${ended.length} de ${names.length} conjuntos, ${jobs} por vez${failed.length > 0 ? `; FALHARAM: ${failed.join(', ')}` : ''}`);
+  return failed.length > 0 || orphans.length > 0 || !once ? 1 : 0;
 }
 
 /**
@@ -269,6 +307,20 @@ function suiteDocument(source: string, suite: Suite): string {
   return JSON.stringify(doc);
 }
 
+/** The page and the manifest are the same for every suite: compiled once per run. */
+let compiled: Promise<{ manifest: AnimationManifest; page: string }> | undefined;
+const compile = () => (compiled ??= build({
+  absWorkingDir: packageRoot,
+  entryPoints: ['tests/golden/page-entry.tsx'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'silent',
+}).then((bundle) => ({ manifest: JSON.parse(generateManifestText()) as AnimationManifest, page: bundle.outputFiles[0].text })));
+
 async function runSuite(name: string, suite: Suite): Promise<number> {
   const HASHES_FILE = join(packageRoot, 'tests', 'golden', suite.hashes);
   const DEFAULT_DOC = join(packageRoot, 'examples', suite.doc);
@@ -288,7 +340,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   }
   const { chromiumArgs } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'flags.mjs')).href);
 
-  const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
+  const { manifest, page: pageScript } = await compile();
   const docPath = option('--doc');
   const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
   const result = validateDocument(docText, exampleContext(manifest));
@@ -302,17 +354,6 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   const framesOption = option('--frames');
   const frames = framesOption ? framesOption.split(',').map(Number) : GOLDEN_FRAMES;
 
-  const bundle = await build({
-    absWorkingDir: packageRoot,
-    entryPoints: ['tests/golden/page-entry.tsx'],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    platform: 'browser',
-    jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    logLevel: 'silent',
-  });
   const work = mkdtempSync(join(tmpdir(), 'clipforge-golden-'));
   const boot = {
     composition: result.composition,
@@ -320,7 +361,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     // Every brand font (display, body, hand, mono...), so templates that use `useFontFamily('hand')` render.
     fonts: brand.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
   };
-  writeFileSync(join(work, 'page.js'), bundle.outputFiles[0].text);
+  writeFileSync(join(work, 'page.js'), pageScript);
   writeFileSync(
     join(work, 'index.html'),
     `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}#root{width:1080px;height:1920px}</style></head>` +
@@ -408,13 +449,13 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     const [a, b] = hashes[frame];
     if (a !== b) {
       failures++;
-      console.log(`FALHA determinismo: quadro ${frame} mudou com a ordem dos seeks (${a.slice(0, 12)} ≠ ${b.slice(0, 12)})`);
+      console.log(`golden ${name}: FALHA determinismo: quadro ${frame} mudou com a ordem dos seeks (${a.slice(0, 12)} ≠ ${b.slice(0, 12)})`);
     }
     for (const order of DECODE_ORDERS) {
       const other = decodeOrderHashes[frame]?.[order];
       if (other !== a) {
         failures++;
-        console.log(`FALHA decodificação: quadro ${frame} muda com a ordem raster/decode() das imagens (${order}: ${String(other).slice(0, 12)} ≠ ${a.slice(0, 12)})`);
+        console.log(`golden ${name}: FALHA decodificação: quadro ${frame} muda com a ordem raster/decode() das imagens (${order}: ${String(other).slice(0, 12)} ≠ ${a.slice(0, 12)})`);
       }
     }
   }
@@ -431,7 +472,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       for (const frame of frames) {
         if (stored.frames[frame] !== current[frame]) {
           failures++;
-          console.log(`FALHA golden: quadro ${frame} ${current[frame].slice(0, 12)} ≠ gravado ${String(stored.frames[frame]).slice(0, 12)}`);
+          console.log(`golden ${name}: FALHA golden: quadro ${frame} ${current[frame].slice(0, 12)} ≠ gravado ${String(stored.frames[frame]).slice(0, 12)}`);
         }
       }
     }

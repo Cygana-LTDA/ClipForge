@@ -458,6 +458,53 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
     return option
 
 
+# --- suites that run in parts (docs/index.html#fila-recursos, «Suítes em partes») -----------------
+
+@dataclass(frozen=True)
+class Split:
+    """How many parts of a suite may run at once, and what each part after the first adds to the machine. The suite's
+    row in job-resources.json is the measure of all of them together."""
+    parts: int
+    ram_mib: int
+    cpu_percent: int
+
+
+SPLITS = {
+    "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
+}
+
+
+def splits(suite: str, args: list[str]) -> bool:
+    """Only the whole suite runs in parts: a focused run is one process, as it was."""
+    return suite in SPLITS and not args
+
+
+def at_once_need(suite: str, parts: int, profile) -> scheduler.Need:
+    """The row of the suite, less the parts that will not run at the same time."""
+    row, split = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite), SPLITS[suite]
+    less = split.parts - parts
+    return replace(row, ram_mib=max(0.0, row.ram_mib - less * split.ram_mib),
+                   cpu_percent=max(0.0, row.cpu_percent - less * split.cpu_percent))
+
+
+def parts_that_fit(suite: str, mine: str = "") -> tuple[int, list[str]]:
+    """(how many parts fit in the machine as it is now, why not all of them). The scheduler lets a run that is alone
+    start whatever it declares; here the free memory counts even then, because the user's programs are not in its
+    queue. `mine` is the ticket this run already holds. Never less than one."""
+    profile = scheduler.load_profile()
+    usage = scheduler.usage_reader(profile)()
+    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")
+               if job.state == "running" and job.name != mine]
+    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
+    reasons: list[str] = []
+    for parts in range(SPLITS[suite].parts, 1, -1):
+        fits, why = scheduler.admission(at_once_need(suite, parts, profile), running or [nobody], usage, profile)
+        if fits:
+            return parts, reasons
+        reasons = reasons or why
+    return 1, reasons
+
+
 # --------------------------------------------------------------------------- commands
 
 # Options whose value is the next argument: that value is never read as the focused test path.
@@ -579,7 +626,8 @@ if os.name == "nt":
         _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
             (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
                                            "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
-                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage", "PrivateUsage",
+                                                           "PrivateWorkingSetSize", "SharedCommitUsage")]
 
     _k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     _k32.CreateJobObjectW.restype = wintypes.HANDLE
@@ -718,8 +766,9 @@ class ProcessTree:
                 _k32.CloseHandle(handle)
 
 
-def process_info(pid: int) -> tuple[str, float] | None:
-    """(image name, working set MiB) of a live process, None when it cannot be read. Windows only."""
+def process_info(pid: int) -> tuple[str, float, float] | None:
+    """(image name, working set MiB, its part no other process shares) of a live process, None when it cannot be
+    read. Windows only; the private part needs Windows 10 22H2 and is the whole working set before it."""
     if os.name != "nt":
         return None
     handle = _k32.OpenProcess(0x1000 | 0x0010, False, pid)     # QUERY_LIMITED_INFORMATION | VM_READ
@@ -733,7 +782,12 @@ def process_info(pid: int) -> tuple[str, float] | None:
         counters = _MemoryCounters()
         counters.cb = ctypes.sizeof(counters)
         ok = _psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
-        return Path(buffer.value).name.lower(), counters.WorkingSetSize / (1024 * 1024) if ok else 0.0
+        if not ok:
+            counters.cb = _MemoryCounters.PrivateUsage.offset
+            ok = _psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
+            counters.PrivateWorkingSetSize = counters.WorkingSetSize
+        name, mib = Path(buffer.value).name.lower(), 1024 * 1024
+        return (name, counters.WorkingSetSize / mib, counters.PrivateWorkingSetSize / mib) if ok else (name, 0.0, 0.0)
     finally:
         _k32.CloseHandle(handle)
 
@@ -745,23 +799,26 @@ class Peaks:
     """What a suite used: the peaks a ceiling and a table row need."""
     commit_mib: float = 0.0             # committed memory of the tree (what the ceiling limits)
     working_set_mib: float = 0.0        # physical memory of the tree, sampled (--measure)
+    private_mib: float = 0.0            # the same without the pages processes share: what the machine really loses
     processes: int = 0                  # processes alive together, sampled (--measure)
     total_processes: int = 0
     tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen (--measure)
 
-    def sample(self, tree: ProcessTree) -> None:
-        total = 0.0
+    def sample(self, *trees: ProcessTree) -> None:
+        total = private = 0.0
         alive = 0
-        for pid in tree.pids():
+        for pid in (pid for tree in trees for pid in tree.pids()):
             info = process_info(pid)
             if info is None:
                 continue
             alive += 1
             total += info[1]
+            private += info[2]
             self.images.setdefault(info[0], set()).add(pid)
         self.working_set_mib = max(self.working_set_mib, total)
+        self.private_mib = max(self.private_mib, private)
         self.processes = max(self.processes, alive)
 
 
@@ -853,14 +910,14 @@ def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks:
     images = {name: len(pids) for name, pids in sorted(peaks.images.items())}
     cpu_percent = 100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0
     summary = {"suite": suite, "exitCode": code, "seconds": round(seconds, 1), "treeCpuPercent": round(cpu_percent, 1),
-               "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib),
+               "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib), "peakPrivateMiB": round(peaks.private_mib),
                "peakProcesses": peaks.processes, "totalProcesses": peaks.total_processes, "processesByImage": images,
                "slowest": [{"test": n, "seconds": round(s, 3)} for n, s in
                            sorted(times, key=lambda item: item[1], reverse=True)[:SLOWEST]],
                "tests": len(times), "testSeconds": round(sum(s for _, s in times), 1)}
     (directory / f"{suite}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"medição de {suite}: {seconds:.0f} s de relógio, pico de {peaks.commit_mib:.0f} MiB comprometidos "
-        f"({peaks.working_set_mib:.0f} MiB residentes), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
+        f"({peaks.working_set_mib:.0f} MiB residentes, {peaks.private_mib:.0f} sem o que dividem), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
         f"{peaks.total_processes} no total: {', '.join(f'{n} ×{c}' for n, c in images.items()) or '-'}")
     if times:
         print(slowest_table(times), flush=True)
@@ -1304,7 +1361,8 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None) -> int:
+              peaks: Peaks | None = None, at_once: int = 1) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run together."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -1317,6 +1375,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         step_args = args if step.tests else []
         if quick and step.tests:
             step_args = quick_args(step, step_args)
+        if step.kind == "script" and step.tests and splits(name, args):
+            step_args = ["--jobs", str(at_once)]
         counted = None
         if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
             counted = report or Path(tempfile.mkdtemp(prefix="run-tests-trx-")) / report_name(name, index, step)
@@ -1390,20 +1450,24 @@ def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
         or any(marked_render(p) for p in focused_files(plan, root))
 
 
-def machine_need(plan: dict[str, list[str]], e2e: bool) -> dict:
+def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None) -> dict:
     """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
     focused run that renders nothing the most that such runs of it have used, when that is less. Several
     run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
-    together. End to end: the whole machine, GPU included."""
+    together. End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
+    parts = parts or {}
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
     profile = scheduler.load_profile()
     if len(plan) == 1:
         (suite, args), = plan.items()
+        if suite in parts:
+            return {"need": at_once_need(suite, parts[suite], profile)}
         used = focused_ram_mib(suite) if args and not renders_for_real(plan) else None
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
         return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
-    needs = [scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
+    needs = [at_once_need(suite, parts[suite], profile) if suite in parts
+             else scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
     return {"need": replace(needs[0], **peaks)}
 
@@ -1675,8 +1739,9 @@ def main(argv: list[str] | None = None) -> int:
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
+                    parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
                     with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
-                               **machine_need(todo, e2e)) as granted, \
+                               **machine_need(todo, e2e, parts)) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
@@ -1696,8 +1761,15 @@ def main(argv: list[str] | None = None) -> int:
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
                             peaks = Peaks()
+                            at_once = 1
+                            if name in parts:
+                                # looked at again: the run may have waited, and in --full the suite may be the tenth
+                                now, why = parts_that_fit(name, ticket_env[scheduler.HELD_ENV])
+                                at_once = min(parts[name], now)
+                                say(f"{name}: {at_once} de {SPLITS[name].parts} partes por vez"
+                                    + (f" ({'; '.join(why)})" if why else ""))
                             results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                      quick=options.changed, lane=lane, peaks=peaks)
+                                                      quick=options.changed, lane=lane, peaks=peaks, at_once=at_once)
                             seconds = time.monotonic() - started
                             counts.append(peaks.tests)
                             if peaks.tests != 0:                # a filter that found nothing took no time
