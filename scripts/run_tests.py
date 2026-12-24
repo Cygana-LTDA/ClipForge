@@ -20,12 +20,12 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
-- three lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
+- three lanes on the machine, shared by every worktree, that let one run in at a time (section «lanes»): the
   light one takes a focused run of seconds that is known to be small and runs beside anything; the quick one
   what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is
   a queue with an OS lock, released by the system when its runner dies. Inside a lane the shorter runs pass ahead of
-  the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row, and a run of the first two that waits long for the
-  machine, or takes longer than it should, lets the next one in (lane_for_who_waits);
+  the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row. A run that waits long for the machine, takes longer than
+  its lane is for or, in the general one, got its place in the machine lets the next one in, one at a time (lane_for_who_waits);
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
   fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
@@ -1066,7 +1066,9 @@ UNKNOWN_FOCUS_S = 30            # a focused run never seen: one file, one class.
 UNKNOWN_SUITE_S = 600           # a suite nobody timed yet
 TIMES_KEEP_S = 30 * 24 * 60 * 60
 WAITS_S = 20                    # who waits this long for the machine lets the next of its lane in, and so does
-OVERRUNS_S = {QUICK: QUICK_LANE_S, LIGHT: 2 * LIGHT_S}      # who runs longer than its lane is for
+# Who runs longer than its lane is for; in the general lane, who runs at all. So two whole suites run together at the
+# most there, and only when the scheduler finds room for the second (its limits are not looser for this).
+OVERRUNS_S = {QUICK: QUICK_LANE_S, LIGHT: 2 * LIGHT_S, GENERAL: 0}
 # Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
     "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
@@ -1217,7 +1219,9 @@ def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> tu
     """(lane, whether the run passes ahead of the longer ones in it)."""
     if light_ram_mib(plan, seconds, root) is not None:
         return LIGHT, seconds <= LIGHT_S / 2
-    if seconds <= QUICK_LANE_S and not renders_for_real(plan, root):
+    # tests asked by name are a few, even of a file marked `render`: 3 of seconds waited 20 minutes behind whole suites
+    few = all(names_one_test(args) for args in plan.values()) and not RENDER_SUITES & set(plan) and not end_to_end(plan, root)
+    if seconds <= QUICK_LANE_S and (few or not renders_for_real(plan, root)):
         return QUICK, seconds <= QUICK_FIRST_S
     return GENERAL, seconds <= GENERAL_FIRST_S
 
@@ -1266,10 +1270,10 @@ class LaneTicket(str):
 
 @contextmanager
 def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1.0):
-    """Around what a run does in the quick or the light lane: when it waits for the machine longer than WAITS_S, or
-    runs longer than OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine,
-    which decides what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that
-    would have fitted (24/12/2026). One run at a time out of each lane, and only when somebody waits for something
+    """Around what a run does in its lane: when it waits for the machine longer than WAITS_S, or runs longer than
+    OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine, which decides
+    what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that would have
+    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time out of each lane, and only when somebody waits for something
     else: the same request waits for this one and reuses it. Yields what tells whether the machine was given."""
     clock = {"since": time.monotonic(), "running": False}
 
@@ -1277,7 +1281,7 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
         clock.update(since=time.monotonic(), running=running)
 
     let_go = getattr(ticket, "let_go", None)
-    if lane not in OVERRUNS_S or let_go is None:
+    if let_go is None:
         yield machine_given
         return
     queue, done = lane_queue(lane), threading.Event()
@@ -1297,8 +1301,8 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                     # the ticket goes on existing here: a run that one of our tests starts still finds its parent
                     with open(folder / ticket, "w+", encoding="utf-8") as mine:
                         jq._try_lock(mine)
-                        say(f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: a {LANES[lane]} vai "
-                            "para o próximo, e eu sigo com o meu lugar na fila da máquina")
+                        why = f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: " if limit else ""
+                        say(f"{why}a {LANES[lane]} vai para o próximo, e eu sigo com o meu lugar na fila da máquina")
                         let_go()
                         done.wait()
                         jq._unlock(mine)
@@ -1321,11 +1325,13 @@ def output_folder(suite: str, lane: str, poll: float = 0.5):
     """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
     uses it. A build never writes over DLLs that a test process has open. The .NET suites share one."""
     group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
+    # a program of kind `script` writes where it wants: never two of them in one checkout
+    names = (lane,) if any(step.kind == "script" for step in SUITES[suite]) else (lane, f"{lane}-2")
     folder = lock_dir() / "outputs"
     folder.mkdir(parents=True, exist_ok=True)
     checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
     while True:
-        for name in (lane, f"{lane}-2"):
+        for name in names:
             with open(folder / f"{checkout}-{group}-{name}.lock", "a+b") as handle:
                 if jq._try_lock(handle):
                     try:

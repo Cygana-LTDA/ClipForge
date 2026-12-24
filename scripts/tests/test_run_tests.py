@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -234,6 +235,9 @@ def test_what_was_asked_for_chooses_the_lane(no_switch):
     assert lane({"api": [], "scripts": []}, quick=True) == (general, True)
     assert lane({"vertical-ad": []}) == (general, False)
     assert lane({"scene3d": ["test_e2e_cancel.py"]}) == (general, True)     # draws for real: never beside another run
+    # a few tests by name do not wait for whole suites, even in a file marked `render`; Blender still does
+    assert lane({"pixelstudio": ["test_comandos.py", "-k", "medir"]}) == (quick, True)
+    assert lane({"pixelstudio": ["test_comandos.py"]})[0] == general == lane({"scene3d": ["test_e2e_cancel.py", "-k", "x"]})[0]
     assert lane({"nova": []}) == (general, False)                       # nobody knows how long it takes
     # one test of a render suite passes ahead of the long runs, the whole suite does not
     assert lane({"animation-integration": ["--test-name-pattern=software"]}) == (general, True)
@@ -408,6 +412,30 @@ def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatc
     assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
 
 
+def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
+    """Six whole suites waited one by one with half of the memory free (24/12/2026). What fits is for the scheduler."""
+    lane, queue = run_tests.GENERAL, run_tests.lane_queue(run_tests.GENERAL)
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, False, lane, poll=0.05) as ticket, \
+                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.05) as machine_given:
+            yield ticket, machine_given
+
+    with run("primeira") as (first, given):
+        other, handle = run_tests.jq.enqueue(queue, "segunda")
+        time.sleep(0.3)
+        assert (queue / first).is_file()                                # it has no place in the machine yet
+        run_tests.jq.release(queue, other, handle)
+        given(True)
+        with run("segunda") as (second, given_too):
+            given_too(True)
+            other, handle = run_tests.jq.enqueue(queue, "terceira")
+            time.sleep(0.3)
+            assert (queue / second).is_file() and not (queue / first).exists()
+            run_tests.jq.release(queue, other, handle)
+
+
 def test_two_runs_of_one_lane_never_write_in_the_same_folder():
     quick, second = run_tests.QUICK, f"{run_tests.QUICK}-2"
     with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
@@ -415,6 +443,16 @@ def test_two_runs_of_one_lane_never_write_in_the_same_folder():
         assert (api, core, ad) == (quick, second, quick)                # the .NET suites build the same projects
     with run_tests.output_folder("core", quick) as core:
         assert core == quick
+    entered = threading.Event()
+
+    def golden():
+        with run_tests.output_folder("animation-golden", quick, poll=0.02):
+            entered.set()
+    with run_tests.output_folder("animation-golden", quick):            # a program that writes where it wants: alone
+        (other := threading.Thread(target=golden)).start()
+        assert not entered.wait(0.2)
+    other.join(5)
+    assert entered.is_set()
 
 
 def test_every_suite_has_a_first_guess_of_its_time():
