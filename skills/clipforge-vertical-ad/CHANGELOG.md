@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **1.24.0 — cores das cenas à escolha (24/12/2026).**
+  - **Cores das cenas.** `opts.colors` (uma cena) e `Scenes.colors` (o vídeo) trocam as cores das `Scenes.*`, inclusive o `#1B1200` que estava fixo no texto sobre a cor do problema, e a faixa clara do glitch. Novos dados: `mark` na esteira e no card de serviço, `color` e `letter` por arquivo no explorador, `logo: false` na planta. Sem escolha, o desenho não muda.
+
 - **Tamanho do lote e medição na vez (24/12/2026).** `whisper_lock.py --audios` e `--media-seconds` nos comandos da SKILL.md e em `references/fila-da-maquina.md`, para um lote longo não entrar na fila como curto; `scheduler.py --measure-turn` mede um trabalho com outros na máquina.
 
 - **Teste só com os seus trechos (24/12/2026).** `references/fila-da-maquina.md`: `run_tests.py --alone` aceita `--take`, `--take-lines` e `--patch`, com o mesmo efeito do commit.

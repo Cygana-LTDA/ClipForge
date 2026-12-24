@@ -182,7 +182,7 @@ function glitch(t, windows) {
       const f = Math.floor(t * 30);
       for (let i = 0; i < 7; i++) {
         const y = rnd(f * 13 + i) * 1920, h = 8 + rnd(f * 7 + i) * 60;
-        const col = i % 2 ? 'rgba(var(--accentRgb),.55)' : 'rgba(120,230,255,.35)';
+        const col = i % 2 ? 'rgba(var(--accentRgb),.55)' : 'rgba(var(--scnGlitchRgb,120,230,255),.35)';
         html += `<div class="gbar" style="top:${y}px;height:${h}px;background:${col};transform:translateX(${(rnd(f * 3 + i) - .5) * 120}px)"></div>`;
       }
     }

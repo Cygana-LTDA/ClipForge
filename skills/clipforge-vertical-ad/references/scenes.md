@@ -5,6 +5,7 @@ Conteúdo:
 - [Como funciona](#como-funciona)
 - [`root` e camadas](#root-e-camadas)
 - [Opções e marcos comuns](#opções-e-marcos-comuns)
+- [Cores das cenas](#cores-das-cenas)
 - [Tempo do bruto: `srcTime(t)`](#tempo-do-bruto-srctimet)
 - [Site em tela cheia: `Scenes.page` e `Scenes.avoid`](#site-em-tela-cheia-scenespage-e-scenesavoid)
 - [Catálogo](#catálogo)
@@ -42,6 +43,7 @@ Todas as cenas de card aceitam estas `opts`:
 | `intro` | — | `{x, y, scale, push}`: posição grande na abertura (capa). Com o marco `dock`, o card encolhe até `x/y/scale`. `push` é o zoom lento até o `dock` (0,04 no IRISAC). |
 | `exit` | `'left'` | Saída no marco `out`: `'left'`, `'right'`, `'fade'` ou `'none'`. |
 | `marks` | — | Marcos padrão; os passados para `render` têm prioridade. |
+| `colors` | — | Cores só desta cena, por exemplo `{problemInk: '#FFFFFF'}` ([Cores das cenas](#cores-das-cenas)). |
 | `slot` | — | Nome do lugar que a cena divide com outras (veja «Cenas que se revezam»). |
 | `fitSafe` | `true` | Só vale com `"scenes": {"fitSafe": true}` no `edit.json`: `false` deixa este card onde o `timeline.js` pôs. |
 
@@ -63,6 +65,30 @@ Marcos ausentes deixam a parte correspondente parada ou escondida, sem erro.
 const heat = Scenes.thermometer(null, CONTENT.heat, { slot: 'coluna', marks: { in: word('R2', 'esquenta'), out: take('R3') } });
 const air = Scenes.airflow(null, CONTENT.air, { slot: 'coluna', marks: { in: take('R3') + 0.1, out: take('D') } });
 ```
+
+## Cores das cenas
+
+As cores das cenas se trocam no `timeline.js`. Sem escolha, cada peça sai com a cor de sempre. Ficam fixas só as fendas de ar do `airflow` e os pontos antigos da planta.
+
+- **Numa cena:** `opts.colors` na criação, `Scenes.flowchart(null, CONTENT.fluxo, { colors: { problemInk: '#FFFFFF' } })`.
+- **No vídeo inteiro:** `Scenes.colors({ ink: '#1C1B2E', card: '#F6F1E7' })` no topo do arquivo. O que a cena pede em `opts.colors` vence.
+
+| Nome | O que pinta | Sem escolha |
+|---|---|---|
+| `accent`, `accentDeep`, `accentHi`, `accentLight`, `problem`, `bg` | a cor da marca, só ali | a do kit, ou de `colors` do `edit.json` |
+| `problemInk` | texto e sinal sobre a cor do problema | `#1B1200` na exceção do fluxograma e no sinal da esteira, `#111` no triângulo de alerta, branco no X da planta; nas outras, o do kit |
+| `ink` | texto, linhas e tons claros sobre o card | branco |
+| `card` | fundo do card e do chip `brand`, com a transparência de hoje | `#101012` |
+| `surface` | caixas dentro do card: nós, itens, balão recebido, mesas, corpo do aparelho | os cinzas escuros de cada peça |
+| `accentInk` | texto e sinal sobre a cor da marca: botão, item marcado, pino | branco ou o `ink` |
+| `ok` | concluído e aprovado, no fluxograma | `#7BE0A0` |
+| `light`, `lightInk` | chip e etiqueta claros, e o texto deles | `#FFFFFF` e `#111` |
+| `avatarInk` | iniciais do avatar e letra do ícone de arquivo | branco ou o `ink` |
+| `glitch` | as faixas claras do glitch, só em `Scenes.colors` | `#78E6FF` |
+
+O valor é `#RRGGBB`. Nome desconhecido ou outro formato é erro, com a lista dos nomes. Trocou o fundo, confira num quadro do `preview.py` se o texto ainda se lê; com `card` claro, escolha também `ink` e `surface`. O símbolo da marca no cabeçalho é a imagem do kit e não muda de cor: `logo: false` o esconde.
+
+**Elementos do template** (celular, painel, chips, chamada, tela final) não são cenas. As cores e os tamanhos deles mudam em `overlay.css`, com `!important` quando o valor está escrito no próprio elemento: `#chipNext{background:#222 !important;color:#fff !important}`.
 
 ## Tempo do bruto: `srcTime(t)`
 
@@ -112,7 +138,7 @@ O `review.py` acusa `overlay sobre texto do site: <elemento> a-b s (trecho R3)` 
 
 As mesas mudam de lugar e os pontos antigos ficam onde estavam (o problema). As mesas sem ponto ganham um X. Depois entram pinos, pontos da sala e dos equipamentos e os cabos novos.
 
-- **Dados:** `title`, `note {before, after}` (selo no cabeçalho), `size [w,h]` (padrão 460×520, em unidades do SVG), `rack {x, y, label}`, `desks [{at:[x,y], to:[x,y], lost}]`, `room {x, y, w, h, points}`, `equipment [{at:[x,y], icon:'printer'|'tv'|'wifi'|'camera', label}]`, `footnote`.
+- **Dados:** `title`, `note {before, after}` (selo no cabeçalho), `size [w,h]` (padrão 460×520, em unidades do SVG), `rack {x, y, label}`, `desks [{at:[x,y], to:[x,y], lost}]`, `room {x, y, w, h, points}`, `equipment [{at:[x,y], icon:'printer'|'tv'|'wifi'|'camera', label}]`, `logo` (`false` esconde o símbolo), `footnote`.
 - **Marcos:** `move`, `lost`, `clear` (apaga cabos, pontos antigos e X), `desks`, `room`, `equipment`, `cables` e `oldCables` (início dos cabos antigos; padrão `in` ou 0).
 - **Padrão:** `{x:44, y:280, width:500}`.
 
@@ -120,7 +146,7 @@ As mesas mudam de lugar e os pontos antigos ficam onde estavam (o problema). As 
 
 Itens correm do início até o nó final e são contados. Um item de exceção para antes do fim, treme, e a linha quebra (tracejado na cor do problema e "!").
 
-- **Dados:** `title`, `tag`, `startLabel`, `endLabel`, `count` (contagem inicial), `items [{label, sub, exception}]`, `footnote`.
+- **Dados:** `title`, `tag`, `startLabel`, `endLabel`, `count` (contagem inicial), `items [{label, sub, exception}]`, `mark` (o sinal da quebra, padrão `!`), `footnote`.
 - **Marcos:**
   - `pass: [[item, t0, t1], ...]`: o item corre de `t0` a `t1` e entra na contagem em `t1`;
   - `stuck: [[item, at, stop, leave?], ...]`: o item corre até a quebra em `stop` e sai em `leave`.
@@ -154,7 +180,7 @@ Esquema de lado: o ar entra por duas aberturas embaixo e sai pela lateral. No ma
 
 A linha do arquivo perdido pisca, se desfaz em pixels e some com desfoque. Um aviso de erro aparece abaixo da janela.
 
-- **Dados:** `title`, `files [{name, meta, type:'folder'|'xls'|'doc'|'pdf'|'file', lost}]`, `toast`, `footnote`.
+- **Dados:** `title`, `files [{name, meta, type:'folder'|'xls'|'doc'|'pdf'|'file', color, letter, lost}]` (`color` e `letter` trocam a cor e a letra do ícone daquele arquivo), `toast`, `footnote`.
 - **Marcos:** `lost` (a linha pisca 0,45 s antes), `toast` e `toastOut` (padrão `out`).
 - **Opções:** `toastX` e `toastY` fixam o aviso. Sem elas, o aviso fica centrado 40 px abaixo da janela, em coordenadas do quadro.
 - **Padrão:** `{x:90, y:540, width:900}`. É grande, para a abertura; na coluna, use `scale` ~0,5.
@@ -179,7 +205,7 @@ Card com balões na cor da marca, diferente do celular WhatsApp do template. As 
 
 Logo, título, subtítulo e etapas numeradas que viram ✓ nos marcos, com botão opcional que pulsa. Serve para "como fazemos" ou "o que está incluído". O card de CTA do template, com toggles, continua sendo a oferta do trecho D. No `scenes-demo`, o card de serviço o substitui.
 
-- **Dados:** `title`, `sub`, `logo` (`false` esconde o símbolo), `steps []`, `button`, `footnote`.
+- **Dados:** `title`, `sub`, `logo` (`false` esconde o símbolo), `steps []`, `mark` (o sinal da etapa feita, padrão `✓`), `button`, `footnote`.
 - **Marcos:** `steps [t...]` e `button`.
 - **Padrão:** `{x:44, y:860, width:500}`.
 

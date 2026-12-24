@@ -17,6 +17,7 @@
       ${d.footnote ? `<div class="scn-foot" style="padding:10px 0 0">${txt(d.footnote)}</div>` : ''}</div>`;
     const el = NS.mount(root, 'service', html, o);
     const nums = [...el.querySelectorAll('.scn-sv-n')], btn = el.querySelector('.scn-sv-btn');
+    const done = d.mark === undefined ? '✓' : txt(d.mark);
 
     // marks: in, dock, out, alpha + steps [t per step], button (pulse)
     function render(t, marks) {
@@ -27,8 +28,9 @@
       nums.forEach((n, i) => {
         const t0 = st[i], on = num(t0) ? eOut(P(t, t0, .2)) : 0;
         n.style.background = on > .5 ? 'var(--accent)' : 'transparent';
-        n.style.borderColor = on > .5 ? 'var(--accent)' : 'rgba(255,255,255,.3)';
-        n.textContent = on > .5 ? '✓' : String(i + 1);
+        n.style.borderColor = on > .5 ? 'var(--accent)' : 'rgba(var(--scnInkRgb,255,255,255),.3)';
+        n.style.color = on > .5 ? 'var(--scnAccentInk,inherit)' : 'inherit';
+        n.innerHTML = on > .5 ? done : String(i + 1);
         n.style.transform = `scale(${num(t0) ? 1 + Math.sin(P(t, t0, .3) * Math.PI) * .18 : 1})`;
       });
       if (btn) {

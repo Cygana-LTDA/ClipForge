@@ -103,9 +103,6 @@ O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada com
 
 74. **Onde cai o vídeo quando o caminho de saída é relativo.** Aprovado pelo usuário em 24/12: passa a partir da pasta da peça, com
     aviso quando já existir arquivo no lugar antigo. Falta implementar. (PRO S16)
-94. **Cor do texto sobre a cor de problema.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) têm o marrom `#1B1200` fixo.
-    Resposta do usuário em 24/12: não é decisão do sistema, que precisa ser flexível. Falta a peça poder escolher a cor; sem
-    escolha, fica a de hoje. Vale para qualquer outra cor ou texto preso no modelo.
 
 104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
     sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.

@@ -13,12 +13,12 @@
     const html = `<div class="scn-card">
       <div class="scn-head">${NS.icon.alert()}<span class="scn-lab">${txt(d.title)}</span></div>
       <div style="display:flex;align-items:center;gap:22px;padding:10px 26px 6px">
-        <div style="position:relative;width:46px;height:190px;border-radius:23px;border:4px solid rgba(255,255,255,.5);flex:none">
+        <div style="position:relative;width:46px;height:190px;border-radius:23px;border:4px solid rgba(var(--scnInkRgb,255,255,255),.5);flex:none">
           <div class="scn-abs scn-th-bar" style="left:7px;right:7px;bottom:7px;height:40px;border-radius:14px;background:var(--problem)"></div></div>
         <div><div class="scn-th-val" style="font-size:104px;font-weight:800;line-height:1;white-space:nowrap"></div><div class="scn-muted" style="font-size:22px;font-weight:700;margin-top:6px">${txt(d.sub)}</div></div>
       </div>
-      ${d.noiseLabel ? `<div class="scn-th-noise" style="display:flex;align-items:center;gap:16px;padding:16px 26px 10px;border-top:1px solid rgba(255,255,255,.06);margin-top:12px">
-        <svg width="34" height="34" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      ${d.noiseLabel ? `<div class="scn-th-noise" style="display:flex;align-items:center;gap:16px;padding:16px 26px 10px;border-top:1px solid rgba(var(--scnInkRgb,255,255,255),.06);margin-top:12px">
+        <svg width="34" height="34" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="var(--scnInk,#fff)"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="var(--scnInk,#fff)" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
         <div style="height:56px;display:flex;align-items:flex-end">${Array.from({ length: BARS }, () => '<i class="scn-th-nb"></i>').join('')}</div>
         <span style="font-size:22px;font-weight:800">${txt(d.noiseLabel)}</span></div>` : ''}
       <div class="scn-foot">${txt(d.footnote)}</div></div>`;
@@ -48,7 +48,7 @@
       const h = v !== null ? clamp((v - from) / ((to - from) || 1)) : r ? eOut(P(t, r[0], r[1] - r[0] + .3)) : 0;
       bar.style.height = lerp(40, 168, h) + 'px';
       val.innerHTML = Math.round(v !== null ? v : lerp(from, to, h)) + txt(unit);
-      val.style.color = h > (num(d.hot) ? d.hot : .8) ? 'var(--problem)' : '#fff';
+      val.style.color = h > (num(d.hot) ? d.hot : .8) ? 'var(--problem)' : 'var(--scnInk,#fff)';
       if (noise) {
         const nz = num(m.noise) ? P(t, m.noise, .2) : 0;
         nbs.forEach((b, i) => { b.style.height = (8 + nz * (14 + 34 * Math.abs(Math.sin(t * 11 + i * 1.7) * Math.cos(t * 4.3 + i)))) + 'px'; });
