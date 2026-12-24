@@ -437,6 +437,25 @@ def test_a_long_run_is_passed_a_limited_number_of_times(monkeypatch):
         jq.release(queue, name, handle)
 
 
+def test_the_run_with_priority_passes_the_short_ones_and_the_long_one_keeps_its_turn():
+    queue, jq, second = run_tests.lane_queue(run_tests.QUICK), run_tests.jq, 10**9
+    now = time.time_ns()
+    assert run_tests.first_place(queue) is None                         # nobody waits
+    seats = [jq.enqueue(queue, name, priority=kind, seniority_ns=now - age * second)
+             for name, kind, age in (("curta", jq.SHORT, 5), ("longa", jq.LONG, 9), ("outra curta", jq.SHORT, 3))]
+    try:
+        mine = jq.enqueue(queue, "minha", priority=jq.SHORT, seniority_ns=run_tests.first_place(queue))
+        seats.append(mine)
+        ticket, live = jq.parse_ticket(queue / mine[0]), jq.live_tickets(queue)
+        assert jq.ahead_of(ticket, live, True) == []
+        assert [t.name for t in jq.ahead_of(ticket, live, False)] == [seats[1][0]]      # after three passes: the long one
+        seats.append(jq.enqueue(queue, "curta de antes da longa", priority=jq.SHORT, seniority_ns=now - 20 * second))
+        assert run_tests.first_place(queue) == now - 9 * second + 1     # still behind the long one
+    finally:
+        for name, handle in seats:
+            jq.release(queue, name, handle)
+
+
 def test_each_lane_compiles_dotnet_into_its_own_folder():
     step = run_tests.SUITES["core"][0]
     output = lambda lane, *args: (lambda cmd: cmd[cmd.index("--artifacts-path") + 1])(

@@ -1336,10 +1336,25 @@ def output_folder(suite: str, lane: str, poll: float = 0.5):
         time.sleep(poll)
 
 
+FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
+FIRST_LABEL = "[com prioridade]"
+
+
+def first_place(queue: Path) -> int | None:
+    """The seniority that puts a short run ahead of the other short ones that wait. Never ahead of the oldest long one:
+    after jobqueue.MAX_SHORT_BYPASS passes the queue goes by seniority, and that is what gives the long one its turn."""
+    running = (jq.read_running(queue) or {}).get("ticket")
+    waiting = [t for t in jq.live_tickets(queue) if t.name != running]
+    long = min((t.seniority_ns for t in waiting if t.priority == jq.LONG), default=None)
+    shorts = min((t.seniority_ns for t in waiting if t.priority == jq.SHORT), default=None)
+    return None if shorts is None else max(shorts - 1, 0 if long is None else long + 1)
+
+
 @contextmanager
-def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0):
+def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0,
+              first: bool = False):
     """One test run at a time in each lane. A run started by a test of a run that holds a turn goes on inside it
-    (it would wait for its own parent for ever)."""
+    (it would wait for its own parent for ever). `first`: see FIRST_ENV; who runs is not interrupted."""
     queue = lane_queue(lane, directory)
     if scheduler.measuring_tree() is not None:
         # measured (scheduler.py --measure): a run that holds this queue may be waiting for the machine,
@@ -1354,7 +1369,8 @@ def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Pat
                 yield LaneTicket(held)
                 return
     with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else f"run_tests: {LANES[lane]}",
-                      priority=jq.SHORT if short else jq.LONG) as turn:
+                      priority=jq.SHORT if short or first else jq.LONG,
+                      seniority_ns=first_place(queue) if first else None) as turn:
         ticket = LaneTicket(turn.ticket)
         ticket.let_go = turn.let_go
         yield ticket
@@ -1424,7 +1440,7 @@ REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, s
 # the code running, not the files of later
 RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
                scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
@@ -2175,6 +2191,9 @@ def main(argv: list[str] | None = None) -> int:
     what = "--changed: " if options.changed else "--full: " if options.full else ""
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
     env = child_env(python_for_env)
+    first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
+    if first:
+        description = f"{FIRST_LABEL} {description}"
     e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
@@ -2213,7 +2232,7 @@ def main(argv: list[str] | None = None) -> int:
             expected = expected_seconds(waiting, options.changed)
             lane, short = lane_of(waiting, expected)
             light = light_ram_mib(waiting, expected) if lane == LIGHT else None
-            with test_turn(description, short, lane) as ticket, \
+            with test_turn(description, short, lane, first=first) as ticket, \
                     lane_for_who_waits(ticket, lane, description) as machine_given:
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
