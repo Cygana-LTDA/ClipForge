@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.
 - **Música sob a fala (2026-12-24).** Nova reference: só arquivo autorizado, onde fica na tela, redução pelas palavras, recusas e o que ouvir antes de entregar. Sai a regra de que música não entra. Opção, nunca padrão.
 - **Ritmo do movimento (2026-12-24).** As curvas `speed` e `bezier` na imagem, no zoom, no enquadramento e nos títulos; título que entra de fora da tela e para dentro da área segura. Opção, nunca padrão.
 - **Limpador de voz (2026-12-24).** Segundo jeito de baixar o barulho de fundo: quando usar, força, risco de comer palavras e o que fazer sem o programa na máquina.

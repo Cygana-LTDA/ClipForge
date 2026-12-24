@@ -41,6 +41,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 ## O que entra na sequência
 
 - **Uma gravação por sequência.** Todos os trechos vêm do original do projeto. Uma gravação nova entra como projeto novo: **Projetos** na tela, ou `POST /api/projects` com `file`, `name`, `authorizationType` e `authorizationConfirmed`. Transcreva antes de editar pela fala.
+- **Vertical ou deitada, a primeira versão decide** e as outras mantêm. Sem escolha, é vertical. A deitada (`format: "horizontal"`, só pela API) ainda recusa enquadramento, zoom, B-roll, gráficos, legenda e título: confira a [regra e a lista](../../docs/index.html#formato-sequencia) antes de prometer.
 - **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
