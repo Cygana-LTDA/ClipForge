@@ -175,7 +175,7 @@ public sealed class MachineSchedulerFixtureTests
         }
         // A test run takes one CPU slot and declares its suite's peaks (the first word of the stage).
         Assert.True(table.ResolveNeed("test-suite", two, "core focada") is { CpuSlots: 1, Gpu: false, RamMiB: 455, WholeMachine: false });
-        Assert.True(table.ResolveNeed("test-suite", two, "--full") is { CpuSlots: 1, RamMiB: 2258, VramMiB: 418 });
+        Assert.True(table.ResolveNeed("test-suite", two, "--full") is { CpuSlots: 1, RamMiB: 3165, VramMiB: 418 });
         // Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026): one
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
         // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).

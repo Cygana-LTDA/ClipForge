@@ -227,7 +227,8 @@ def test_what_was_asked_for_chooses_the_lane(no_switch):
     assert lane({"scripts": ["test_run_tests.py"]}) == (quick, True)
     assert lane({"api": ["--filter", "FullyQualifiedName~Scheduler"]}) == (quick, True)
     assert lane({"library": []}) == (quick, True)
-    assert lane({"pixelstudio": []}) == (quick, False)                  # under two minutes, after the shorter ones
+    assert lane({"scene3d": []}) == (quick, False)                      # under two minutes, after the shorter ones
+    assert lane({"pixelstudio": []}) == (general, False) == lane({"pixelstudio": []}, quick=True)[:1] + (False,)
     assert lane({"api": [], "scripts": []}, quick=True) == (general, True)
     assert lane({"vertical-ad": []}) == (general, False)
     assert lane({"scene3d": ["test_e2e_cancel.py"]}) == (general, True)     # draws for real: never beside another run

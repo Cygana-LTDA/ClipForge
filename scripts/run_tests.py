@@ -898,13 +898,13 @@ GENERAL_FIRST_S = 300           # inside the general lane, these pass ahead
 UNKNOWN_FOCUS_S = 30            # a focused run never seen: one file, one class. Its second run knows better
 UNKNOWN_SUITE_S = 600           # a suite nobody timed yet
 TIMES_KEEP_S = 30 * 24 * 60 * 60
-# Seconds of a whole suite in the quick level and in full (desktop, 23/12/2026), until this machine has its own.
+# Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
-    "scripts": (60, 60), "scheduler": (65, 65), "vertical-ad": (240, 650), "scene3d": (70, 90), "pixelstudio": (55, 100),
-    "library": (5, 5), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (90, 400), "animation": (45, 45),
-    "animation-render": (5, 5), "frontend": (10, 10), "animation-golden": (490, 490), "animation-transitions": (60, 60),
-    "animation-integration": (240, 240), "animation-e2e": (170, 170),
+    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
+    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
+    "animation-integration": (125, 125), "animation-e2e": (155, 155),
 }
 
 
