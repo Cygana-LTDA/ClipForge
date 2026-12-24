@@ -146,7 +146,9 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "animation-golden": (Step("script", "tests/golden/run.ts", "animation"),
                          Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
     "animation-transitions": (Step("script", "tests/golden/transitions.ts", "animation"),),
-    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),),
+    # tests=False: a focused run gives its files to the first step, and both steps would run them
+    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),
+                              Step("node", "test/integration/moved-layer/moved-layer.test.mjs", "animation/render", tests=False)),
     "animation-e2e": (Step("npm", "build", "animation", tests=False),
                       Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
                            filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
@@ -1063,7 +1065,7 @@ SUITE_SECONDS = {
     "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
     "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
     "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
-    "animation-integration": (125, 125), "animation-e2e": (155, 155),
+    "animation-integration": (140, 140), "animation-e2e": (155, 155),
 }
 
 
