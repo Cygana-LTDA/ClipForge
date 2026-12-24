@@ -482,6 +482,7 @@ SPLITS = {
     "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
     "vertical-ad": Split(3, 1250, 8, ceiling_mib=4096, together=(
         ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
+    "api": Split(4, 1000, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
 }
 PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
 PARTS_DIFFER = 6                    # exit code: every part passed, but together they are not the suite
@@ -1618,9 +1619,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
     started = time.monotonic()
     code = 0
     for index, step in enumerate(SUITES[name]):
-        if step.kind == "pytest" and splits(name, args):
+        if step.kind in ("pytest", "dotnet") and splits(name, args):
+            in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
             with shared_output(name, step):
-                step_code = run_pytest_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
+                step_code = in_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -1721,6 +1723,48 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
         seconds: dict[str, float] = {}
         for record in records.values():
             seconds |= suite_parts.file_seconds(record)
+        keep_part_seconds(name, quick, seconds)
+    return code
+
+
+def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_mib: int, env: dict[str, str], report_dir: Path | None,
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+    """Compiled once; then each part is a test process over the same DLL, with its own filter."""
+    split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
+    output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
+    code = run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
+    if code:
+        return code
+    dll, listing = output / "bin" / project / "debug" / f"{project}.dll", folder / "lista.txt"
+    level = [f"--TestCaseFilter:{NOT_RENDER_DOTNET}"] if quick else []
+    code = run_process(["dotnet", "vstest", str(dll), "--ListFullyQualifiedTests", f"--ListTestsTargetPath:{listing}", *level],
+                       root / step.cwd, env, ram_mib, peaks)
+    listed = suite_parts.read_dotnet_list(listing)
+    if code or not listed:
+        say(f"{name}: não consegui a lista de testes, então não há como saber se as partes são a suíte")
+        return code or PARTS_DIFFER
+    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), split.parts, split.by_method)
+    parts, results = [], report_dir or folder
+    for number, expression in enumerate(filters, 1):
+        trx = f"{name}-{index}-p{number}.trx"
+        if quick:
+            expression = f"({expression})&{NOT_RENDER_DOTNET}" if expression else NOT_RENDER_DOTNET
+        parts.append(Part(f"parte {number} de {len(filters)}",
+                          ["dotnet", "test", str(dll), *(["--filter", expression] if expression else []),
+                           "--logger", f"trx;LogFileName={trx}", "--results-directory", str(results)],
+                          folder / f"parte-{number}.log", env))
+        say(f"{name}, {parts[-1].name}: registro em {parts[-1].log}")
+        if report_dir is not None:
+            reports.append(results / trx)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    records = {part.name: suite_parts.read_trx(results / f"{name}-{index}-p{number}.trx") for number, part in enumerate(parts, 1)}
+    code = judge_parts(name, codes, listed, records, folder)
+    if not code:
+        seconds: dict[str, float] = {}
+        for record in records.values():
+            for test, took in record.seconds.items():
+                unit = suite_parts.dotnet_unit(test, split.by_method)
+                seconds[unit] = seconds.get(unit, 0.0) + took
         keep_part_seconds(name, quick, seconds)
     return code
 

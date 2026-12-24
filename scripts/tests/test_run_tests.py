@@ -332,7 +332,9 @@ def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, m
 
 LANE_RUN = """
     import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
+    from functools import partial
     r.WAITS_S = 0.3
+    r.test_turn, r.scheduler.machine_turn = partial(r.test_turn, poll=0.1), partial(r.scheduler.machine_turn, poll=0.1)
     r.SUITES = {sys.argv[4]: (r.Step("pytest", sys.argv[2]),)}
     r.lane_of = lambda *a: (r.QUICK, True)
     r.expected_seconds = lambda *a: 5.0
@@ -877,6 +879,8 @@ def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
     ordinary = [s for s in run_tests.SUITES if s not in run_tests.GPU_SUITES]
     assert set(ordinary) <= set(table[run_tests.MACHINE_KIND]["stages"])
     need = {s: scheduler.resolve_need(run_tests.MACHINE_KIND, desktop, table, s) for s in ordinary}
+    # the row of a suite in parts is all of them together; beside another suite it opens, and declares, what fits
+    need["api"] = run_tests.at_once_need("api", 1, desktop)
     idle = scheduler.Usage(cpu_percent=5, ram_used_mib=7500, ram_total_mib=15500, vram_used_mib=0, vram_total_mib=8000)
     for small in ("scripts", "core", "api", "library"):
         assert scheduler.admission(need[small], [need["vertical-ad"]], idle, desktop)[0], small

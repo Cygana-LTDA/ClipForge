@@ -86,7 +86,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py` and `run_tests.py` are live: edit a copy, check it, then swap it in at once.
+- There, `scheduler.py`, `jobqueue.py`, `run_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 
