@@ -11,7 +11,7 @@ FICHAS=[
 FR_X,FR_Y=.98,1.12
 @ambiente('dentro_do_computador')
 def _():
-    S=Sala(cx=90,horiz=150,olho=1.15); cores(); S.amb,S.forca=.17,.24; Z=4.5
+    S=Sala(cx=90,horiz=150,olho=1.15); S.deitada=dict(cx=240,hz=118,f=335); cores(); S.amb,S.forca=.17,.24; Z=4.5
     rampa('chapa','#12131C','#1E212E','#2E3342','#444B5A','#636B78','#8C9298'); rampa('assoalho','#2E1A20','#4E2E2A','#744634','#966044','#B47E58','#D2A076'); rampa('pessego','#4A2A30','#7C4A44','#AE7258','#D29A70','#E8BE8E','#F6DEB2')
     k=dict(sombra=False); E_,D_=-1.75,1.75
     def piso(q):

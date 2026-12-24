@@ -3,7 +3,7 @@ Estado: vida (segundos: mar, folhas, nuvens, barco, gaivotas), mare (metros a ma
 Peças com nome: chao, nuvens, barco, gaivota0-1, quiosque, cocos_quiosque, visor, placa, guarda_sol, cadeira, isopor, prancha, castelo, coq0-3, coqb0-3.
 CAMERAS = enquadramentos prontos, nome: (lugar, câmera, estado); LUGAR_DE = onde pôr gente e coisas, em metros."""
 import numpy as np
-import motor
+import motor,formato
 from salas import *
 from acervo.objetos.praia import QB,TEMPO,castelo,coqueiro,cores,espreguicadeira,guarda_sol,isopor,moita,nuvem,prancha,quiosque
 FICHAS=[
@@ -18,7 +18,7 @@ def _costa(x,base): return base+.16*x+.30*np.sin(x*.55+.6)
 def praia(hora='sol',extra=None,visor='COCO 1,00',placa='COCO|GELADO'):
     """hora: 'sol' ou 'tarde'. visor e placa = os textos do quiosque. extra(S): peças em volume de uma história (caminhão, montanha), sem mexer aqui:
     @ambiente('minha_praia') sobre lambda: praia('sol', extra=f)."""
-    H_=TEMPO[hora]; S=SalaPraia(cx=90,horiz=150,olho=1.5,limpa=True); moveis.rampas(); cores(hora); tarde=hora=='tarde'
+    H_=TEMPO[hora]; S=SalaPraia(cx=90,horiz=150,olho=1.5,limpa=True); S.deitada=dict(cx=240,hz=130,f=252); moveis.rampas(); cores(hora); tarde=hora=='tarde'
     S.amb,S.forca=H_['amb'],H_['forca']; S.alcance=9.; S.chave=np.array(H_['chave'],float); S.chave/=np.linalg.norm(S.chave)
     if H_['luz']: S.luz_ator=H_['luz']
     SOLX=(.018 if tarde else -9.)
@@ -119,6 +119,7 @@ CAMERAS={      # Plano('praia', camera=CAMERAS['praia_aberto'][1], estado={**CAM
  'tarde_close':('praia_tarde',dict(z=2.6,x=-.30,y=.62,hz=190),dict(mare=1.7)),
  'tarde_ceu':('praia_tarde',dict(z=-1.4,hz=212,y=1.2),{}),
 }
+if formato.HORIZONTAL: CAMERAS={n:(l,{**c,'f':252,'hz':c['hz']-25} if 'hz' in c else c,e) for n,(l,c,e) in CAMERAS.items()}      # a tela é 50 px mais baixa: o assunto continua a meia altura, na lente em que cada quadro foi feito
 LUGAR_DE={     # (x, z) no chão; três números = (x, y, z)
  'praia':dict(frente=(-.55,3.9),balcao=(QX,QB,QZ-.90),areia_livre=((-1.,6.5),(1.4,8.)),fundo_esquerda=(-3.25,8.0)),
  'praia_tarde':dict(frente=(-.55,3.9),direita=(.75,4.1),na_agua=(-.30,5.9),na_agua_direita=(.62,5.6),ceu=(0.,8.6,30.)),

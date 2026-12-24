@@ -18,7 +18,7 @@ def cartaz_raio(q):
 CADEIRAS=(-1.95,-1.37,-.79,-.21); ZC=5.02; PORTA=1.22
 def recepcao(sol=False,placa='RECEPÇÃO',porta='LAB'):
     """placa = letreiro da parede do fundo; porta = a plaquinha em cima da porta."""
-    S=Sala(cx=90,horiz=158,olho=1.45); cores(); S.amb,S.forca=(.34,.50) if sol else (.31,.50); ESQ,DIR,F,T=-2.45,2.35,5.5,3.05; FR=-1.5
+    S=Sala(cx=90,horiz=158,olho=1.45); S.deitada=dict(cx=240,hz=97,f=335); cores(); S.amb,S.forca=(.34,.50) if sol else (.31,.50); ESQ,DIR,F,T=-2.45,2.35,5.5,3.05; FR=-1.5
     rampa('nuvem',*(('#6FA3C4','#86B6D0','#A6CCDA','#CBE0DE','#E9EEDF','#FBF6E4') if sol else ('#55606E','#6C7886','#8592A0','#9FAAB2','#B6BEC1','#CDD2CF'))); rampa('lajota',*(('#4A4652','#6E6870','#98908E','#BEB4A6','#DCD2BD','#F2EAD3') if sol else ('#23283A','#343B4E','#4C5566','#69737F','#89929A','#ACB3B5')))
     def par(q,a,f,lado):
         q.pinta(lado,soma=.06); b=lado&(q.y<1.10); q.pinta(b,'casa2'); q.pinta(b&q.grade(a,f,.30),nivel=-1); q.pinta(lado&q._fio(q.y,q.fv,1.12,.045),cor=('preto',3)); q.pinta(lado&q._fio(q.y,q.fv,1.165,.01),cor=('casa',5)); q.pinta(lado&(q.y<.10),cor=('preto',2))

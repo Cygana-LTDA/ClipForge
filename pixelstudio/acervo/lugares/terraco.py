@@ -1,6 +1,6 @@
 """Terraço à noite, com varal de lâmpadas, mesas de jantar e a cidade. Lugar: terraco.
 Grupos: lamp0..lamp29 na ordem em que acendem (dict(luz=0..1, visivel=)), mesa1, mesa2."""
-import motor
+import motor,formato
 from salas import *
 from motor import cidade
 from acervo.lugares.floricultura import cores
@@ -13,12 +13,12 @@ FICHAS=[
 N_LAMPADAS=30
 @ambiente('terraco')
 def _():
-    S=Sala(cx=90,horiz=166,olho=1.55); cores(); moveis.rampas(); S.amb,S.forca=.19,.24; k=dict(sombra=False); S.alcance=4.
+    S=Sala(cx=90,horiz=166,olho=1.55); S.deitada=dict(cx=240,hz=130,f=252); LG,GC=formato.escolhe((12,5),(20,9)); cores(); moveis.rampas(); S.amb,S.forca=.19,.24; k=dict(sombra=False); S.alcance=4.
     rampa('deque','#16101C','#2A1C2A','#432E38','#624646','#86645A','#AC8A74'); rampa('toalha','#3E3450','#6E5E78','#A48E98','#CDB6AE','#EAD8C4','#FCF2DC')
     def piso(q): i=np.floor(q.x/.17).astype(int); q.pinta(q.u>-99,soma=np.array([-.06,0,0,.05])[(motor.acaso_v(i,np.floor((q.z+motor.acaso_v(i)*2)/1.6).astype(int))*4).astype(int)]); q.pinta(q.grade(q.x,q.fu,.17),nivel=-1); q.pinta(np.mod(q.z+motor.acaso_v(i)*2,1.6)<q.fv,nivel=-1)
-    S.caixa(0,-.1,2.6,12,.1,9.0,'deque',.10,tex=piso,**k); S.caixa(0,-.1,7.12,12,.42,.16,'predio',.1,**k)
+    S.caixa(0,-.1,2.6,LG,.1,9.0,'deque',.10,tex=piso,**k); S.caixa(0,-.1,7.12,LG,.42,.16,'predio',.1,**k)
     # guarda-corpo com vidro e jardineiras
-    guarda_corpo(S,-5,5,7.0,h=1.08,mat='metal',passo=1.0,y=.2)
+    guarda_corpo(S,-GC,GC,7.0,h=1.08,mat='metal',passo=1.0,y=.2)
     for i,(x,tp,cr) in enumerate(((-2.1,'bola','rosa'),(-1.25,'margarida','creme'),(1.35,'rosa',['rosa','creme']),(2.2,'espiga','lilas'))):
         S.caixa(x,0,6.55,.72,.38,.34,'cremosa',-.04,tex=lambda q:q.pinta((q.face=='frente')&q.moldura(.04,.05,q.w-.04,q.h-.05),nivel=-1)); desenho_em(S,lambda e,tp=tp,cr=cr,i=i:D.ramalhete(e,tp,cr,.80,.42,20,.062,'eucalipto',20+i,.06),x,.36,6.45)
     planta(S,-1.72,4.15,1.5,pote='cremosa',r=.20,h=.40,semente=3); planta_redonda(S,2.0,5.4,alt=1.35,r=.22,h=.40,fr=.11,vaso='rosado')

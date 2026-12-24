@@ -4,7 +4,7 @@ Estado: vida (segundos: linha que corre, ponteiro, poeira), hora (17.983 = 17h59
 Peças com nome: foco, janela, relogio, placa, painel, painel_moldura, regua, mesa, teclado, telefone, fone, caneca, caderno, bau, planta, planta_janela, varal, estante_esq, rascunhos, porta.
 CAMERAS = enquadramentos prontos, nome: (lugar, câmera, estado); LUGAR_DE = onde pôr gente e coisas. no_painel(u, y) = um ponto do mundo na face do painel."""
 import numpy as np
-import motor
+import motor,formato
 from salas import *
 from motor import cidade
 from acervo.objetos.letras import placa_aviso
@@ -62,7 +62,7 @@ HORAS={      # luz geral, luz de cima, foco, painel, rampa do céu, luzes na cid
 def estudio_cygana(hora='tarde',extra=None,poeira=True,textos=None,texto='COCO 1|00'):
     """hora: tarde, noite, amanhecer ou apagada. textos e texto = o que o painel diz (acervo/objetos/estudio_cygana.py, Linhas).
     poeira=False: sem os pontos claros que descem no ar (de perto eles viram sujeira sobre letra e parede lisa). extra(S) põe na sala peças em volume de uma história, sem mexer aqui: @ambiente('minha_sala') sobre lambda: estudio_cygana('tarde',extra=f)."""
-    H_=HORAS[hora]; S=SalaCygana(cx=90,horiz=166,olho=1.42,limpa=True); cores(); moveis.rampas(); S.amb,S.forca=H_['amb'],H_['forca']; S.alcance=2.2; S.brilho_piso=1; S.brilho_jan=H_['brilho']; S.jan_sol=H_['sol']; S.luz_ator={'tarde':(.97,.92,.88),'noite':(.86,.88,.98),'amanhecer':(.95,.93,.94),'apagada':(.52,.58,.80)}[hora]
+    H_=HORAS[hora]; S=SalaCygana(cx=90,horiz=166,olho=1.42,limpa=True); S.deitada=dict(cx=240,hz=108,f=335); cores(); moveis.rampas(); S.amb,S.forca=H_['amb'],H_['forca']; S.alcance=2.2; S.brilho_piso=1; S.brilho_jan=H_['brilho']; S.jan_sol=H_['sol']; S.luz_ator={'tarde':(.97,.92,.88),'noite':(.86,.88,.98),'amanhecer':(.95,.93,.94),'apagada':(.52,.58,.80)}[hora]
     rampa('cyg_ceu',*H_['ceu']); rampa('cyg_pred',*H_['pred']); rampa('cyg_sol',*H_['chao'])
     PAP=4 if H_['foco'] else 1
     def parede(q):
@@ -147,6 +147,7 @@ CAMERAS={      # Plano('cygana', camera=CAMERAS['sala_aberto'][1], estado={**CAM
  'sala_escura':('cygana_apagada',dict(z=2.0,x=.55,y=1.05,hz=170),{}),
  'sala_escura_alto':('cygana_apagada',dict(z=2.0,x=.70,y=1.45,hz=160),{}),
 }
+if formato.HORIZONTAL: CAMERAS={n:(l,{**c,'f':252,'hz':c['hz']-25} if 'hz' in c else c,e) for n,(l,c,e) in CAMERAS.items()}      # a tela é 50 px mais baixa: o assunto continua a meia altura, na lente em que cada quadro foi feito
 LUGAR_DE={     # (x, z) no chão; três números = (x, y, z)
  'cygana':dict(luz=(-.18,3.75),direita_da_luz=(1.12,4.0),atras_da_mesa=(-1.22,4.95),frente_do_painel=tuple(no_painel(1.75,0,1.6)[i] for i in (0,2)),
    mesa=(-1.42,.50,4.42),teclado=(-1.46,.53,4.32),telefone=(-.96,.53,4.40),parapeito=(-1.70,JAN[1],FUNDO-.12),na_face_do_painel=no_painel(1.55,.92,.03),virgula=ONDE_VIRGULA(),porta=(ESQ,2.0)),

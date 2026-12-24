@@ -3,6 +3,7 @@ Móveis soltos: notebook_lista, impressorinha, caixa_do_gato, arranhador (chame 
 No vídeo, use estado=em_casa(...). Controles: abas 0..1 (caixa abre), sai2 0..1 (o papel sobe da impressora). Grupos: caixa, imp2, led2 dict(luz=),
 notebook dict(titulo=, opcoes=, linha=, certo=), abajur, luz_mesa, sofa, tapete, arranhador, foto, parede_janela, caixilho."""
 import numpy as np
+import formato
 from salas import *
 from motor import cidade
 from acervo.objetos.cartaz import cartaz
@@ -16,7 +17,7 @@ MESA=(.10,2.90)                               # a mesa de trabalho; quem senta f
 PX,CXX=.02,.72                                # x da impressora pequena e da caixa
 @ambiente('casa')
 def _():
-    S=Sala(cx=90,horiz=150,olho=1.42); moveis.rampas(); cores(); S.amb,S.forca=.30,.26; S.alcance=1.4
+    S=Sala(cx=90,horiz=150,olho=1.42); S.deitada=dict(cx=240,hz=100,f=335); moveis.rampas(); cores(); S.amb,S.forca=.30,.26; S.alcance=1.4
     ESQ,DIR,FU,TE=-2.3,2.3,5.3,2.65; VF=(-1.85,1.0,-.35,2.2); J=(-.52,.92,.52,2.12)
     def par(q,a,f): q.pinta(f&(q.y<.13),cor=('alvo',2)); q.pinta(f&q._fio(q.y,q.fv,.14,.01),cor=('alvo',4)); q.pinta(f,soma=.05); q.pinta(f&(q.y<.86)&(q.y>.15),'olivac',soma=.06); q.pinta(f&(q.y<.86)&(q.y>.15)&(np.mod(a,.22)<q.fu),nivel=-1); q.pinta(f&(np.abs(q.y-.88)<.025),cor=('caix',4))
     def fundo(q): par(q,q.x,q.face=='frente'); q.pinta(q.face!='frente',cor=('caix',4))
@@ -56,7 +57,7 @@ def _():
     with S.nome('foto'): S.caixa(.42,1.42,FU-.02,.50,.56,.04,'caix',.1,tex=lambda q:q.pinta((q.face=='frente')&q.moldura(.0,.0,q.w,q.h,.03),nivel=1)); papel_impresso(S,.42,1.46,FU-.045,lambda k,e:cartaz(k)[int(40*k):int(136*k),int(22*k):int(104*k)],frente=True,w=.42,h=.48)
     prateleira(S,1.18,1.72,FU,w=.62,mat='caix',itens=((.05,.24,'vermelho',.0),(.06,.20,'olivac',.05),(.05,.26,'papel',-.05),(.07,.22,'amar',.0),(.03,0,'',0),(.12,.12,'papelao',.1),(.05,.23,'olivac',-.02))); prateleira(S,1.18,1.32,FU,w=.62,mat='caix',itens=((.14,.14,'papel',0),(.05,0,'',0),(.06,.22,'ardosia',.1),(.05,.25,'amar',.0),(.06,.21,'vermelho',.05)))
     planta(S,-2.02,3.55,1.25,pote='corda',semente=4); S.cilindro(1.08,0,2.15,.11,.055,'vermelho',.08,r2=.13); S.cilindro(1.08,.05,2.15,.09,.01,'papelao',-.05); S.cilindro(1.38,0,2.05,.10,.05,'ardosia',.1,r2=.12)
-    planta_redonda(S,-1.25,1.55,alt=.95,r=.17,h=.30,fr=.085,vaso='corda')
+    planta_redonda(S,*formato.escolhe((-1.25,1.55),(-2.0,.75)),alt=.95,r=.17,h=.30,fr=.085,vaso='corda')
     # parede da janela, por dentro (contraplano)
     for a in (-.72,.72): S.caixa(a,.55,.07,.34,1.75,.06,'olivac',.02,tex=lambda q:q.pinta((q.face=='tras')&(np.mod(q.u,.085)<.03),nivel=-1))
     quadro(S,-1.55,1.25,.0,180,w=.55,h=.7,mat='olivac',moldura='caix',tex=lambda q:fx(q,(q.face=='frente')&(np.hypot(q.u-.27,q.v-.34)<.15),'amar',3)); gaveteiro(S,1.45,.02,180,w=1.0,h=.8,col=2,lin=3,mat='caix')
