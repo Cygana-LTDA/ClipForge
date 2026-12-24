@@ -1,9 +1,11 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
 import { arrowSize, drawSequence, ramp } from '../draw.ts';
 import { arrowWings, toPathData } from '../path.ts';
 import { StrokeLayer, type SvgPath } from '../StrokeLayer.tsx';
+import { WIDE_EDGE_LABEL, wideFlowLayout } from './horizontal.ts';
 import { edgeStart, flowArea, flowLayout, flowProgress, nodePath, nodeStart } from './layout.ts';
 import type { FlowchartContentProps, FlowchartProps } from './manifest.ts';
 
@@ -24,7 +26,8 @@ export interface FlowchartViewProps {
 
 /** The flowchart at a frame. Throws on nodes/edges the layout rejects (never repairs them). */
 export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor, fontFamily, monoFamily, frame, base }: FlowchartViewProps) {
-  const layout = flowLayout(props.nodes, props.edges, flowArea(props, x, y, width));
+  const { horizontal } = useScreen();
+  const layout = (horizontal ? wideFlowLayout : flowLayout)(props.nodes, props.edges, flowArea(props, x, y, width));
   if (!layout.ok) throw new Error(`runtime.render_failed: diagram.flowchart: ${layout.reason}`);
   const timing = { nodeFrames: props.nodeFrames, edgeFrames: props.edgeFrames };
   const paths: SvgPath[] = [];
@@ -48,7 +51,7 @@ export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor
         return (
           <div
             key={`n${i}`}
-            {...textMark({ prop: joinPointer(base, 'nodes', i, 'label'), maxLines: 1, role: 'secondary' })}
+            {...textMark({ prop: joinPointer(base, 'nodes', i, 'label'), maxLines: horizontal ? 2 : 1, role: 'secondary' })}
             style={{
               position: 'absolute',
               left: node.cx - node.width / 2,
@@ -63,8 +66,10 @@ export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor
               fontSize: props.size,
               fontWeight: 600,
               lineHeight: 1,
-              whiteSpace: 'nowrap',
+              whiteSpace: horizontal ? 'normal' : 'nowrap',
               opacity,
+              // The label may take two lines: the shape is narrower than in the vertical and the text is larger.
+              ...(horizontal ? { boxSizing: 'border-box', textAlign: 'center', padding: `0 ${node.shape === 'decision' ? Math.round(node.width * 0.18) : 12}px` } : {}),
             }}
           >
             {props.nodes[i].label}
@@ -86,7 +91,7 @@ export function FlowchartView({ props, x, y, width, color, nodeColor, labelColor
               transform: 'translate(-50%, -50%)',
               color: labelColor,
               fontFamily: monoFamily,
-              fontSize: 26,
+              fontSize: horizontal ? WIDE_EDGE_LABEL : 26,
               fontWeight: 700,
               lineHeight: 1,
               whiteSpace: 'nowrap',

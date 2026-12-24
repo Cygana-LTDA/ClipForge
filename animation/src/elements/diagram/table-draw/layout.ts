@@ -14,21 +14,32 @@ export interface TableGeometry {
   /** Left edge of each column and the shared width. */
   columnLefts: number[];
   columnWidth: number;
+  /** Width of each column: all the same without `weights`. */
+  columnWidths: number[];
   /** Top of each row; index 0 is the header. */
   rowTops: number[];
   bottom: number;
   right: number;
 }
 
-export function tableGeometry(columnCount: number, rowCount: number, area: TableArea): TableGeometry {
+/** `weights` (one per column) share the width in proportion; without them the columns are equal. */
+export function tableGeometry(columnCount: number, rowCount: number, area: TableArea, weights?: readonly number[]): TableGeometry {
   const columnWidth = area.width / columnCount;
+  const total = weights?.reduce((sum, w) => sum + w, 0) ?? 0;
+  const columnWidths = Array.from({ length: columnCount }, (_, j) => (weights ? (area.width * weights[j]) / total : columnWidth));
   return {
-    columnLefts: Array.from({ length: columnCount }, (_, j) => area.x + j * columnWidth),
+    columnLefts: Array.from({ length: columnCount }, (_, j) => (weights ? area.x + columnWidths.slice(0, j).reduce((sum, w) => sum + w, 0) : area.x + j * columnWidth)),
     columnWidth,
+    columnWidths,
     rowTops: Array.from({ length: rowCount + 1 }, (_, i) => area.y + i * area.rowHeight),
     bottom: area.y + (rowCount + 1) * area.rowHeight,
     right: area.x + area.width,
   };
+}
+
+/** Columns of the horizontal follow their longest text, so a column of numbers leaves its width to a column of names. */
+export function columnWeights(columns: readonly string[], rows: readonly { cells: readonly string[] }[]): number[] {
+  return columns.map((name, j) => 3 + Math.max(5, name.length, ...rows.map((row) => cellText(row.cells, j).length)));
 }
 
 /**

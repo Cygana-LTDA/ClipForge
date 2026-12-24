@@ -1,0 +1,907 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f2d00000-0000-4000-8000-000000000100",
+      "name": "Fluxograma: ramos e volta",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 100
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000101",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000102",
+          "element": {
+            "id": "diagram.flowchart",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 2,
+          "props": {
+            "nodes": [
+              {
+                "label": "Pergunta",
+                "shape": "start",
+                "col": 1
+              },
+              {
+                "label": "Já existe resposta?",
+                "shape": "decision",
+                "col": 1
+              },
+              {
+                "label": "Citar a fonte",
+                "shape": "process",
+                "col": 0
+              },
+              {
+                "label": "Fazer um teste",
+                "shape": "process",
+                "col": 2
+              },
+              {
+                "label": "Ficou claro?",
+                "shape": "decision",
+                "col": 1
+              },
+              {
+                "label": "Publicar",
+                "shape": "end",
+                "col": 1
+              }
+            ],
+            "edges": [
+              {
+                "from": 0,
+                "to": 1
+              },
+              {
+                "from": 1,
+                "to": 2,
+                "label": "Sim"
+              },
+              {
+                "from": 1,
+                "to": 3,
+                "label": "Não"
+              },
+              {
+                "from": 2,
+                "to": 4
+              },
+              {
+                "from": 3,
+                "to": 4
+              },
+              {
+                "from": 4,
+                "to": 5,
+                "label": "Sim"
+              },
+              {
+                "from": 4,
+                "to": 1,
+                "label": "Não"
+              }
+            ],
+            "nodeFrames": 8,
+            "edgeFrames": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000200",
+      "name": "Fluxograma: continua na segunda faixa",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 110
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000201",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000202",
+          "element": {
+            "id": "diagram.flowchart",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 2,
+          "props": {
+            "nodes": [
+              {
+                "label": "Ligar",
+                "shape": "start",
+                "col": 1
+              },
+              {
+                "label": "Testar memória",
+                "shape": "process",
+                "col": 1
+              },
+              {
+                "label": "Ler o disco",
+                "shape": "process",
+                "col": 1
+              },
+              {
+                "label": "Achou sistema?",
+                "shape": "decision",
+                "col": 1
+              },
+              {
+                "label": "Carregar núcleo",
+                "shape": "process",
+                "col": 1
+              },
+              {
+                "label": "Abrir serviços",
+                "shape": "process",
+                "col": 1
+              },
+              {
+                "label": "Mostrar a tela",
+                "shape": "process",
+                "col": 1
+              },
+              {
+                "label": "Pronto",
+                "shape": "end",
+                "col": 1
+              }
+            ],
+            "edges": [
+              {
+                "from": 0,
+                "to": 1
+              },
+              {
+                "from": 1,
+                "to": 2
+              },
+              {
+                "from": 2,
+                "to": 3
+              },
+              {
+                "from": 3,
+                "to": 4,
+                "label": "Sim"
+              },
+              {
+                "from": 4,
+                "to": 5
+              },
+              {
+                "from": 5,
+                "to": 6
+              },
+              {
+                "from": 6,
+                "to": 7
+              }
+            ],
+            "nodeFrames": 7,
+            "edgeFrames": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000300",
+      "name": "Árvore em pé",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000301",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000302",
+          "element": {
+            "id": "diagram.tree",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "nodes": [
+              {
+                "label": "Computador"
+              },
+              {
+                "label": "Entrada",
+                "parent": 0
+              },
+              {
+                "label": "Memória",
+                "parent": 0
+              },
+              {
+                "label": "Saída",
+                "parent": 0
+              },
+              {
+                "label": "Teclado",
+                "parent": 1
+              },
+              {
+                "label": "Mouse",
+                "parent": 1
+              },
+              {
+                "label": "Cache",
+                "parent": 2
+              },
+              {
+                "label": "RAM",
+                "parent": 2
+              },
+              {
+                "label": "Tela",
+                "parent": 3
+              },
+              {
+                "label": "Som",
+                "parent": 3
+              }
+            ],
+            "stagger": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000400",
+      "name": "Árvore deitada",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000401",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000402",
+          "element": {
+            "id": "diagram.tree",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "nodes": [
+              {
+                "label": "Internet"
+              },
+              {
+                "label": "Provedor",
+                "parent": 0
+              },
+              {
+                "label": "Data center",
+                "parent": 0
+              },
+              {
+                "label": "Casa",
+                "parent": 1
+              },
+              {
+                "label": "Empresa",
+                "parent": 1
+              },
+              {
+                "label": "Celular",
+                "parent": 3
+              },
+              {
+                "label": "Televisão",
+                "parent": 3
+              },
+              {
+                "label": "Notebook",
+                "parent": 3
+              },
+              {
+                "label": "Servidor",
+                "parent": 4
+              },
+              {
+                "label": "Impressora",
+                "parent": 4
+              },
+              {
+                "label": "Site",
+                "parent": 2
+              },
+              {
+                "label": "Vídeo",
+                "parent": 2
+              },
+              {
+                "label": "Backup",
+                "parent": 2
+              }
+            ],
+            "stagger": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000500",
+      "name": "Tabela de seis colunas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 130
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000501",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 130,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000502",
+          "element": {
+            "id": "diagram.table-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 130,
+          "z": 2,
+          "props": {
+            "columns": [
+              "Planeta",
+              "Tipo",
+              "Luas",
+              "Dia",
+              "Ano",
+              "Anéis"
+            ],
+            "rows": [
+              {
+                "cells": [
+                  "Terra",
+                  "Rochoso",
+                  "1",
+                  "24 h",
+                  "365 dias",
+                  "Não"
+                ]
+              },
+              {
+                "cells": [
+                  "Marte",
+                  "Rochoso",
+                  "2",
+                  "24,6 h",
+                  "687 dias",
+                  "Não"
+                ]
+              },
+              {
+                "cells": [
+                  "Júpiter",
+                  "Gasoso",
+                  "95",
+                  "9,9 h",
+                  "12 anos",
+                  "Sim"
+                ]
+              },
+              {
+                "cells": [
+                  "Saturno",
+                  "Gasoso",
+                  "146",
+                  "10,7 h",
+                  "29 anos",
+                  "Sim"
+                ]
+              },
+              {
+                "cells": [
+                  "Netuno",
+                  "Gelado",
+                  "14",
+                  "16 h",
+                  "165 anos",
+                  "Sim"
+                ]
+              }
+            ],
+            "cellFrames": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000600",
+      "name": "Dezesseis bits numa fileira",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000601",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000602",
+          "element": {
+            "id": "diagram.bit-boxes",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "bits": "0100100001101001",
+            "groupSize": 8,
+            "revealFrames": 1,
+            "highlights": [
+              {
+                "from": 0,
+                "to": 7,
+                "label": "letra H"
+              },
+              {
+                "from": 8,
+                "to": 15,
+                "label": "letra i",
+                "color": "accentLight"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000700",
+      "name": "Ícones e setas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000701",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000702",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "name": "laptop",
+            "x": 150,
+            "y": 240,
+            "size": 300,
+            "label": "Você",
+            "drawFrames": 1
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000703",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "name": "cloud",
+            "drawFrames": 1,
+            "y": 230,
+            "label": "Nuvem"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000704",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "name": "database",
+            "x": 1470,
+            "y": 240,
+            "size": 300,
+            "label": "Dados",
+            "drawFrames": 18
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000705",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "content": "f2d00000-0000-4000-8000-000000000704",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -60,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 20,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000706",
+          "element": {
+            "id": "diagram.curved-arrow",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "x1": 470,
+            "y1": 330,
+            "x2": 790,
+            "y2": 330,
+            "bend": -140,
+            "counter": "1",
+            "strokeWidth": 7
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000707",
+          "element": {
+            "id": "diagram.curved-arrow",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {
+            "x1": 1130,
+            "y1": 330,
+            "x2": 1450,
+            "y2": 330,
+            "bend": -140,
+            "counter": "2",
+            "strokeWidth": 7
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000708",
+          "element": {
+            "id": "diagram.arrow",
+            "version": 1
+          },
+          "startFrame": 30,
+          "endFrame": 90,
+          "z": 8,
+          "props": {
+            "x1": 1200,
+            "y1": 700,
+            "x2": 1490,
+            "y2": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000800",
+      "name": "Traço, lápis e anotação",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000801",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000802",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "text": "Todo traço\ntem um motivo",
+            "x": 520,
+            "y": 350,
+            "size": 120
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000803",
+          "element": {
+            "id": "diagram.hand-annotation",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "kind": "underline",
+            "x": 110,
+            "y": 350,
+            "width": 820,
+            "height": 120,
+            "strokeWidth": 9
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000804",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "text": "erro",
+            "x": 1210,
+            "y": 200,
+            "size": 90
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000805",
+          "element": {
+            "id": "diagram.hand-annotation",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "kind": "circle",
+            "x": 1115,
+            "y": 150,
+            "width": 190,
+            "height": 100
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000806",
+          "element": {
+            "id": "basic.text",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "text": "errado",
+            "x": 1620,
+            "y": 200,
+            "size": 90
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000807",
+          "element": {
+            "id": "diagram.hand-annotation",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {
+            "kind": "scribble",
+            "x": 1490,
+            "y": 160,
+            "width": 260,
+            "height": 90,
+            "color": "accent"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000808",
+          "element": {
+            "id": "diagram.line-draw",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 8,
+          "props": {
+            "points": [
+              {
+                "x": 1060,
+                "y": 640
+              },
+              {
+                "x": 1250,
+                "y": 420
+              },
+              {
+                "x": 1450,
+                "y": 560
+              },
+              {
+                "x": 1780,
+                "y": 360
+              }
+            ],
+            "arrow": "end",
+            "strokeWidth": 8,
+            "drawFrames": 40,
+            "hand": true
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000809",
+          "element": {
+            "id": "diagram.pen-cursor",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 9,
+          "props": {
+            "points": [
+              {
+                "x": 1060,
+                "y": 640
+              },
+              {
+                "x": 1250,
+                "y": 420
+              },
+              {
+                "x": 1450,
+                "y": 560
+              },
+              {
+                "x": 1780,
+                "y": 360
+              }
+            ],
+            "drawFrames": 40,
+            "size": 180
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000810",
+          "element": {
+            "id": "diagram.line-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 10,
+          "props": {
+            "points": [
+              {
+                "x": 140,
+                "y": 640
+              },
+              {
+                "x": 900,
+                "y": 640
+              }
+            ],
+            "strokeWidth": 30,
+            "style": "dashed",
+            "color": "accent",
+            "outlineWidth": 6
+          }
+        }
+      ]
+    }
+  ]
+}

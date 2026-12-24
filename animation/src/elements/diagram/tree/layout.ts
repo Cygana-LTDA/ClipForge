@@ -38,6 +38,21 @@ export type TreeLayout = { ok: true; nodes: TreeNodeBox[] } | { ok: false; reaso
  * EARLIER node (which also rules out cycles).
  */
 export function treeLayout(nodes: readonly TreeNodeInput[], area: TreeArea): TreeLayout {
+  const slots = treeSlots(nodes);
+  return slots.ok ? { ok: true, nodes: layeredNodes(slots, area) } : slots;
+}
+
+/** Place of each node before any measure, the same in both screens. */
+export interface TreeSlots {
+  ok: true;
+  parents: (number | null)[];
+  depth: number[];
+  /** Position among the leaves; fractional for a parent. */
+  slot: number[];
+  leaves: number;
+}
+
+export function treeSlots(nodes: readonly TreeNodeInput[]): TreeSlots | Extract<TreeLayout, { ok: false }> {
   const parents: (number | null)[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const parent = nodes[i].parent;
@@ -75,19 +90,21 @@ export function treeLayout(nodes: readonly TreeNodeInput[], area: TreeArea): Tre
   };
   for (const root of roots) place(root);
 
-  const slotWidth = area.width / Math.max(1, nextLeaf);
+  return { ok: true, parents, depth, slot, leaves: nextLeaf };
+}
+
+/** The tree standing: one row per depth, leaves in equal slots of the width. */
+export function layeredNodes({ parents, depth, slot, leaves }: TreeSlots, area: TreeArea): TreeNodeBox[] {
+  const slotWidth = area.width / Math.max(1, leaves);
   const nodeWidth = Math.round(Math.max(40, Math.min(area.maxNodeWidth, slotWidth - 16)));
-  return {
-    ok: true,
-    nodes: nodes.map((_, i) => ({
-      left: Math.round(area.x + (slot[i] + 0.5) * slotWidth - nodeWidth / 2),
-      top: area.y + depth[i] * (area.nodeHeight + area.levelGap),
-      width: nodeWidth,
-      height: area.nodeHeight,
-      depth: depth[i],
-      parent: parents[i],
-    })),
-  };
+  return parents.map((parent, i) => ({
+    left: Math.round(area.x + (slot[i] + 0.5) * slotWidth - nodeWidth / 2),
+    top: area.y + depth[i] * (area.nodeHeight + area.levelGap),
+    width: nodeWidth,
+    height: area.nodeHeight,
+    depth: depth[i],
+    parent,
+  }));
 }
 
 /** Height of the whole tree, px. */
