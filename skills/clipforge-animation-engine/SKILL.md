@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Motor de animação do ClipForge
@@ -86,7 +86,7 @@ Referências desta Skill:
   palavra que troca, pilha de palavras, letras embaralhadas ou espalhadas e
   marca-texto, com a marca e a narração mandando no movimento.
 - [`references/elements-frames.md`](references/elements-frames.md): elementos que
-  desenham outra camada da cena: revelar, pulsar, emoldurar e dividir.
+  desenham outra camada da cena: revelar, mover, pulsar, emoldurar e dividir.
 - [`references/elements-metrics.md`](references/elements-metrics.md): contador,
   cards de número, barras, anel por item e linha do tempo.
 - [`references/elements-characters.md`](references/elements-characters.md): a

@@ -69,6 +69,24 @@ public sealed class AnimationLintTests
         Assert.All(entering, scene => Assert.Contains(scene.StartFrame + scene.Transition.DurationFrames!.Value, frames));
     }
 
+    /// <summary>The same frames as «the layout lint measures the points and the turns» in animation/tests/motion-move.test.ts.</summary>
+    [Fact]
+    public void Sample_frames_include_the_points_and_turns_of_animated_values()
+    {
+        var context = AnimationFixtures.LoadContext(AnimationFixtures.FullPath("context", "templates.context.json"));
+        var composition = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", "track-word.json")), context).Composition!;
+        var plain = composition with
+        {
+            Scenes = composition.Scenes.Select(scene => scene with
+            {
+                Props = scene.Props is null ? null : [],
+                Layers = scene.Layers?.Select(layer => layer with { Props = [] }).ToArray(),
+            }).ToArray(),
+        };
+        // 72, 80 and 101 are measured anyway. The curve turns between 80 and 81.
+        Assert.Equal([9, 28, 51, 55, 81, 117, 213], AnimationLint.SampleFrames(composition).Except(AnimationLint.SampleFrames(plain)));
+    }
+
     [Fact]
     public void The_lint_output_path_is_written_before_the_frame_hashes_and_only_when_set()
     {

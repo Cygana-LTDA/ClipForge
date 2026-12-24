@@ -1,0 +1,129 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "template",
+      "template": {
+        "id": "test.track-scene",
+        "version": 1
+      },
+      "timing": {
+        "wordStart": 0,
+        "wordEnd": 4
+      },
+      "props": {
+        "x": {
+          "points": [
+            {
+              "word": 2,
+              "value": 0,
+              "curve": "ease-out"
+            },
+            {
+              "word": 4,
+              "value": 300
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "layers",
+      "timing": {
+        "wordStart": 5,
+        "wordEnd": 9
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 5,
+          "endFrame": 56,
+          "z": 1,
+          "props": {
+            "opacity": {
+              "points": [
+                {
+                  "word": 5,
+                  "value": 0,
+                  "curve": "ease-in"
+                },
+                {
+                  "word": 9,
+                  "value": 1
+                }
+              ]
+            },
+            "copies": [
+              {
+                "scale": {
+                  "points": [
+                    {
+                      "word": 6,
+                      "value": 1,
+                      "curve": "bezier(.34,1.56,.64,1)"
+                    },
+                    {
+                      "frame": 0,
+                      "from": "end",
+                      "value": 2
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "template",
+      "template": {
+        "id": "test.track-scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 169
+      },
+      "props": {
+        "x": {
+          "points": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "word": 10,
+              "value": 40
+            },
+            {
+              "word": 17,
+              "value": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

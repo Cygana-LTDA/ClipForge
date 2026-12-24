@@ -6,9 +6,25 @@ export interface LayerRefUse {
 
 export interface HostingLayer {
   id: string;
+  /** Element id. */
+  element: string;
   startFrame: number;
   endFrame: number;
   refs: readonly LayerRefUse[];
+}
+
+/**
+ * Grounds: elements whose component declares `surface`, so the scene takes its inks from them. Hosted, a ground stops
+ * counting (runtime/composition.tsx) and the texts of the other layers would change color.
+ */
+export const GROUND_ELEMENTS: readonly string[] = ['texture.brand-ground'];
+/** Hosts that refuse a ground. The older ones accept it, and a saved document may do it. */
+export const GROUND_REFUSING_HOSTS: readonly string[] = ['motion.move'];
+
+/** The refs of those hosts that name a ground. Twin of AnimationLayerHosting.Grounds. */
+export function hostedGrounds(layers: readonly HostingLayer[]): LayerRefUse[] {
+  const grounds = new Set(layers.filter((layer) => GROUND_ELEMENTS.includes(layer.element)).map((layer) => layer.id));
+  return layers.filter((layer) => GROUND_REFUSING_HOSTS.includes(layer.element)).flatMap((layer) => layer.refs.filter((ref) => grounds.has(ref.target)));
 }
 
 /**

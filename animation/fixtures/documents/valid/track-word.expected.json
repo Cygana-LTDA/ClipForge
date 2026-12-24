@@ -1,0 +1,27 @@
+{
+  "document": "track-word.json",
+  "context": "../../context/templates.context.json",
+  "note": "Pontos por palavra: a palavra vira quadro pela transcrição e é contada do início da camada (que começa no quadro 5 da cena) ou da cena de template. O documento guarda a palavra, não o quadro. Os quadros que o lint mede estão nos testes dos dois lados.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 45
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 45,
+        "endFrame": 101
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 101,
+        "endFrame": 270
+      }
+    ]
+  }
+}

@@ -55,7 +55,7 @@ import {
   type SceneTiming,
   type Transition,
 } from '../composition/types.ts';
-import { trackWarnings, type Track } from '../time/track.ts';
+import { trackWarnings, wordFrameFrom, type Track } from '../time/track.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
   ENTRY_ID_PATTERN,
@@ -69,7 +69,7 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { checkTrack, countNewWords, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
-import { hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { hostedGrounds, hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -701,9 +701,9 @@ class DocumentValidator {
 
       let body: SceneBody | undefined;
       if (kind === 'template' && scene.map.has('template')) {
-        body = this.checkTemplateScene(scene, path, duration, timing.written);
+        body = this.checkTemplateScene(scene, path, duration, timing.written, cursor);
       } else if (kind === 'layers' && scene.map.has('layers')) {
-        body = this.checkLayersScene(scene, path, duration, layerIds);
+        body = this.checkLayersScene(scene, path, duration, layerIds, cursor);
       }
       outcomes.push({ duration, body, id, name, timing: timing.written, transition });
       cursor = cursor !== null && duration !== null ? cursor + duration : null;
@@ -910,15 +910,18 @@ class DocumentValidator {
 
   /**
    * Props of a template or element: the manifest schema, then the rules the schema cannot express. `durationFrames` is
-   * the one of the layer or template scene; null when it is not known.
+   * the one of the layer or template scene and `startFrame` its absolute start; null when not known.
    */
-  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, durationFrames: number | null, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, durationFrames: number | null, startFrame: number | null, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
     if (propsNode === undefined) return;
     const tracks: TrackUse[] = [];
     validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs, tracks), this.issues);
+    // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
+    const wordFrame = this.narration.status === 'absent' ? undefined
+      : this.narration.status === 'error' || startFrame === null ? null
+      : wordFrameFrom(this.narration.words, startFrame);
     for (const use of tracks) {
-      // No wordFrame yet: a point by word is refused until something resolves it against the transcript.
-      const track = checkTrack(use, { durationFrames }, this.issues);
+      const track = checkTrack(use, { durationFrames, wordFrame }, this.issues);
       if (track) this.tracks.push({ path: use.path, track });
     }
     if (propsNode.kind !== 'object') return;
@@ -935,12 +938,13 @@ class DocumentValidator {
     path: string,
     duration: number | null,
     written: SceneTiming | undefined,
+    sceneStart: number | null,
   ): SceneBody | undefined {
     // An unknown template suppresses the props and duration-rule checks.
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
-    this.checkEntryProps(entry, propsNode, path, duration);
+    this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -974,6 +978,7 @@ class DocumentValidator {
     path: string,
     sceneDuration: number | null,
     layerIds: Set<string>,
+    sceneStart: number | null,
   ): SceneBody | undefined {
     const layersPath = `${path}/layers`;
     const list = this.read.array(scene.map.get('layers'), layersPath);
@@ -1021,8 +1026,9 @@ class DocumentValidator {
       if (!entry) return;
       const siblings = sceneIds.includes(null) ? null : new Set(sceneIds.filter((other): other is string => other !== sceneIds[j]));
       const refs: LayerRefUse[] = [];
-      this.checkEntryProps(entry, propsNode, layerPath, frames, siblings, refs);
-      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), startFrame: startFrame!, endFrame: endFrame!, refs });
+      const layerStart = sceneStart === null || startFrame === undefined ? null : sceneStart + startFrame;
+      this.checkEntryProps(entry, propsNode, layerPath, frames, layerStart, siblings, refs);
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, startFrame: startFrame!, endFrame: endFrame!, refs });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1047,6 +1053,12 @@ class DocumentValidator {
       this.issues.error('props.layer_ref.cycle', ref.path, 'As camadas se hospedam em círculo enquanto estão na tela juntas: nenhuma apareceria no quadro.', {
         actual: ref.target,
         hint: 'Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.',
+      });
+    }
+    for (const ref of hostedGrounds(hosting)) {
+      this.issues.error('props.layer_ref.ground', ref.path, 'Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.', {
+        actual: ref.target,
+        hint: 'Aponte a camada que se move e deixe o fundo como camada comum, parado.',
       });
     }
     return { kind: 'layers', layers };

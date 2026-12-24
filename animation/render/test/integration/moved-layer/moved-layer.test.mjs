@@ -29,7 +29,13 @@ const JUMPS = [103, 1, 80, 20, 79, 100, 41, 76, 55, 67];
 
 const id = n => 'f1c00000-0000-4000-8000-' + String(n).padStart(12, '0');
 const layer = (n, element, props) => ({ id: id(n), element: { id: element, version: 1 }, startFrame: 0, endFrame: SCENE, z: n % 100, props });
-const move = (n, content, x, y) => layer(n, 'test.move', { content: id(content), x, y });
+// Straight lines on purpose: every frame lands on fractions of a pixel. Then it holds the pose, and from frame 50 it is at
+// rest, with no style at all.
+const track = (from, to, rest) => ({ points: [{ frame: 0, value: from }, { frame: 36, value: to, curve: 'hold' }, { frame: 50, value: rest }] });
+const move = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
+  content: id(content), pivotX, pivotY,
+  x: track(-61.7, 25.168, 0), y: track(38.3, -7.456, 0), rotation: track(-23.5, 15.992, 0), scale: track(0.62, 1.1384, 1), opacity: track(0.5, 0.5, 1),
+});
 const text = (n, value, y, size) => layer(n, 'basic.text', { text: value, x: 540, y, size });
 const scene = (n, layers) => ({ id: id(n), name: 'Cena ' + n, kind: 'layers', timing: { durationFrames: SCENE }, layers });
 
@@ -41,15 +47,14 @@ const DOCUMENT = {
       text(102, 'Movimento é ritmo', 420, 92),
       layer(103, 'diagram.line-draw', { points: [{ x: 260, y: 980 }, { x: 430, y: 800 }, { x: 610, y: 990 }, { x: 820, y: 830 }], strokeWidth: 9, arrow: 'end', drawFrames: 48 }),
       layer(104, 'diagram.icon-draw', { name: 'gear', x: 400, y: 1240, size: 280, strokeWidth: 7, drawFrames: 6 }),
+      move(110, 102, 540, 420), move(111, 103, 540, 900), move(112, 104, 540, 1380),
     ]),
-    scene(2, [text(202, 'Movimento é ritmo', 420, 92)]),
+    scene(2, [text(202, 'Movimento é ritmo', 420, 92), move(210, 202, 540, 420)]),
   ],
 };
-// Not in the catalogue, so they enter after the document is validated.
-const TEST_LAYERS = [
-  [move(110, 102, 540, 420), move(111, 103, 540, 900), move(112, 104, 540, 1380)],
-  [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(210, 202, 540, 420), move(211, 203, 540, 960)],
-];
+// `test.bare` is not in the catalogue, so it and its host enter the second scene after the document is validated. A
+// composition has every default written.
+const TEST_LAYERS = [layer(201, 'test.bare', {}), layer(203, 'test.bare', {}), move(211, 203, 540, 960)];
 
 function prepare(software) {
   const folder = mkdtempSync(path.join(tmpdir(), 'clipforge-moved-'));
@@ -62,7 +67,7 @@ function prepare(software) {
     rmSync(folder, { recursive: true, force: true });
   }
   const { base, composition, scratch, workDir } = prepared;
-  composition.scenes.forEach((item, i) => item.layers.push(...TEST_LAYERS[i]));
+  composition.scenes[1].layers.push(...TEST_LAYERS);
   const script = buildSync({
     absWorkingDir: HERE, entryPoints: ['page.tsx'], bundle: true, write: false, format: 'iife', platform: 'browser', target: ['chrome120'],
     jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent',

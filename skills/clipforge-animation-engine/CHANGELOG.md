@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **0.48.0 (2026-12-24, mover camada).** Elemento novo; nenhum desenho publicado muda.
+  - `motion.move` v1: outra camada da cena anda, cresce, gira ou muda de opacidade, com valores animados (`references/elements-frames.md`). Exemplo: `animation/examples/move-demo.json`.
+  - Ponto por palavra (`word`) em todo valor animado, pelo tempo da transcrição.
+  - Erro `props.layer_ref.ground`: `motion.move` apontando a camada de fundo.
+  - O lint de layout mede também os pontos e os extremos de cada valor animado (`references/lint.md`).
+
 - **0.47.0 (2026-12-24, valor animado no contrato).** Nenhum desenho muda e nenhum item publicado usa ainda.
   - Tipo de prop `track`: um número fixo ou com pontos no tempo e curva por trecho, conferido igual em TypeScript e C# (`docs/index.html#animacao-documento`).
   - Erros `curve.*` e `track.*`, e os avisos `track.segment_short` e `track.ramp_short` (`docs/index.html#animacao-validacao`).

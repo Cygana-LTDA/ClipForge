@@ -789,6 +789,43 @@
           "max": 4
         }
       }
+    },
+    {
+      "id": "motion.move",
+      "version": 1,
+      "name": "Mover camada",
+      "description": "Só as props que as regras de camada hospedada e de valor animado leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "layerRef",
+          "required": true
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        }
+      }
     }
   ]
 }

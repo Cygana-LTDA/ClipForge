@@ -3,7 +3,7 @@ namespace ClipForge.Core.Animation;
 /// <summary>One <c>layerRef</c> prop of a layers scene: where it is and the lowercase id of the layer it names.</summary>
 internal sealed record AnimationLayerRefUse(string Path, string Target);
 
-internal sealed record AnimationHostingLayer(string Id, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs);
+internal sealed record AnimationHostingLayer(string Id, string Element, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs);
 
 /// <summary>
 /// The refs that close a circle of layers on screen at the same frame, where each one would be drawn inside the other and
@@ -13,6 +13,20 @@ internal sealed record AnimationHostingLayer(string Id, int StartFrame, int EndF
 /// </summary>
 internal static class AnimationLayerHosting
 {
+    /// <summary>Elements that give the scene its inks; hosted, they stop doing it and the other texts change color.</summary>
+    private static readonly string[] GroundElements = ["texture.brand-ground"];
+
+    /// <summary>Hosts that refuse a ground. The older ones accept it, and a saved document may do it.</summary>
+    private static readonly string[] GroundRefusingHosts = ["motion.move"];
+
+    /// <summary>The refs of those hosts that name a ground. Twin of <c>hostedGrounds</c>.</summary>
+    public static IEnumerable<AnimationLayerRefUse> Grounds(IReadOnlyList<AnimationHostingLayer> layers)
+    {
+        var grounds = layers.Where(layer => GroundElements.Contains(layer.Element)).Select(layer => layer.Id).ToHashSet();
+        return layers.Where(layer => GroundRefusingHosts.Contains(layer.Element))
+            .SelectMany(layer => layer.Refs.Where(reference => grounds.Contains(reference.Target)));
+    }
+
     public static IReadOnlyCollection<AnimationLayerRefUse> Cycles(IReadOnlyList<AnimationHostingLayer> layers)
     {
         var cycles = new HashSet<AnimationLayerRefUse>(ReferenceEqualityComparer.Instance);

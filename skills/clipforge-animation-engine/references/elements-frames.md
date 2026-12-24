@@ -1,6 +1,6 @@
 # Elementos que desenham outra camada
 
-Revelar, dividir, emoldurar ou pulsar: o elemento não tem conteúdo próprio, ele **aponta outra camada da mesma
+Revelar, mover, dividir, emoldurar ou pulsar: o elemento não tem conteúdo próprio, ele **aponta outra camada da mesma
 cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
@@ -8,6 +8,7 @@ continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-run
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
+| `motion.move` v1 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
@@ -20,7 +21,7 @@ Regras que valem para todos:
   hospedeiro está na tela ela só aparece dentro dele, na altura (`z`) dele; fora desse trecho, volta a ser uma camada comum.
 - Uma camada por área. Para revelar um texto **com** fundo, aponte o fundo e ponha o texto numa camada comum que
   começa quando a revelação termina.
-- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição.
+- Tempo pela narração: `cueWord` (ou `cueWords`), com o índice da palavra na transcrição; em `motion.move`, um ponto com `word`.
 - Texto apontado continua no lint: ele é medido dentro do recorte.
 
 ## `motion.clip-wipe` v1
@@ -39,6 +40,28 @@ A camada de `content` vai de 1 a `peak` (padrão 1,08) e volta a exatamente 1 em
 partir do ponto `x`, `y`. Um pulso por item de `at` ou de `cueWords`, até seis; dois pulsos próximos recomeçam, não
 se somam. É o golpe da Shiva Labs no ponto do defeito: um por ideia, nunca de enfeite. Deixe folga até a borda da
 área segura: no auge o texto fica 8% maior.
+
+## `motion.move` v1
+
+Muda uma camada inteira no tempo, sem versão nova dela. O que ela já faz sozinha (desenhar-se, contar) continua por dentro.
+`x`, `y`, `scale`, `rotation` e `opacity` são **valores animados** (`track`): `{ "value": n }` ou pontos com uma curva
+por trecho. Forma, curvas e limites: `docs/index.html#animacao-documento`, «Valor animado».
+
+```json
+{ "content": "<id da camada>",
+  "x": { "points": [{ "frame": 0, "value": -200, "curve": "speed(0.15,0.55)" }, { "frame": 18, "value": 0 }] },
+  "opacity": { "points": [{ "word": 2, "value": 0, "curve": "ease-out" }, { "word": 4, "value": 1 }] } }
+```
+
+- `x` e `y` contam do lugar da camada: 0 é onde ela está. Prop ausente não muda nada.
+- `frame` conta do início da camada **`motion.move`**, não da cena nem da camada apontada. `word` é o índice na transcrição,
+  e a palavra precisa ser dita enquanto o `motion.move` está na tela.
+- `pivotX` e `pivotY` são o ponto de onde ela cresce e gira, em px da tela. Sem eles, é o meio da tela: para um ícone fora do
+  meio, escreva o centro dele.
+- Dê ao `motion.move` o mesmo `startFrame` e `endFrame` da camada. Fora do tempo dele, ela volta a ser desenhada no lugar próprio.
+- A camada de fundo é recusada (`props.layer_ref.ground`). Uma camada por `motion.move`.
+- O lint mede a camada também nos pontos e nos extremos. Texto que atravessa a borda da área segura é acusado no caminho
+  (`lint.safe_area.minimum`), mesmo quando para dentro dela: entre de perto, ou com `opacity` em 0 até chegar à área.
 
 ## `ui.window-frame` v1
 

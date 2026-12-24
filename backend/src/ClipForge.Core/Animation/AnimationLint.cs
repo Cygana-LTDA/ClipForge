@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -43,7 +44,8 @@ public static partial class AnimationLint
     /// <summary>
     /// Sampled frames of the layout pass, ascending and unique: frame 0 (the hook rule needs it) and every
     /// <see cref="SampleStride"/>-th frame, the last frame, the start, middle and last frame of each scene, the first after its transition, and the
-    /// first and last frame of each layer (entrances and exits are where text moves the most).
+    /// first and last frame of each layer (entrances and exits are where text moves the most), and every point and turn of an
+    /// animated value: where what it moves reaches farthest.
     /// </summary>
     public static IReadOnlyList<int> SampleFrames(AnimationComposition composition)
     {
@@ -59,13 +61,31 @@ public static partial class AnimationLint
             frames.Add(scene.EndFrame - 1);
             // First frame of the scene alone: the renderer measures nothing while it enters.
             if (scene.Transition.DurationFrames is { } entering) frames.Add(scene.StartFrame + entering);
+            frames.UnionWith(TrackFrames(scene.Props, scene.StartFrame, scene.DurationFrames, composition.Words));
             foreach (var layer in scene.Layers ?? [])
             {
                 frames.Add(scene.StartFrame + layer.StartFrame);
                 frames.Add(scene.StartFrame + Math.Min(layer.EndFrame, scene.DurationFrames) - 1);
+                frames.UnionWith(TrackFrames(layer.Props, scene.StartFrame + layer.StartFrame, layer.EndFrame - layer.StartFrame, composition.Words));
             }
         }
         return frames.Where(frame => frame >= 0 && frame <= last).ToArray();
+    }
+
+    /// <summary>
+    /// Document frames of every animated value in the props, at any depth. The composition does not say which props are
+    /// tracks, so what counts is an object that reads as one with points; no other prop has that shape.
+    /// </summary>
+    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, IReadOnlyList<AnimationCompositionWord>? words)
+    {
+        if (node is JsonArray list) return list.SelectMany(item => TrackFrames(item, start, duration, words));
+        if (node is not JsonObject props) return [];
+        if (props["points"] is JsonArray)
+        {
+            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null);
+            if (MotionTrack.Resolve(JsonSerializer.SerializeToElement(props), timing).Track is { } track) return track.Frames().Select(frame => start + frame);
+        }
+        return props.SelectMany(property => TrackFrames(property.Value, start, duration, words));
     }
 
     /// <summary>

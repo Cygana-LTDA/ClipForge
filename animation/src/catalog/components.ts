@@ -143,6 +143,8 @@ import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title
 import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
+import { moveEntry } from '../elements/motion/move/manifest.ts';
+import { Move } from '../elements/motion/move/Move.tsx';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { ZoomPulse } from '../elements/motion/zoom-pulse/ZoomPulse.tsx';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -338,6 +340,7 @@ export const components: ComponentRegistry = {
     [clientEntryV3, Client],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],
+    [moveEntry, Move],
     // scaffold:elements
   ]),
 };

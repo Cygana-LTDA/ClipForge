@@ -155,7 +155,8 @@ tique continua `#5C5C5C` (não é texto). Não escureça o rótulo abaixo de
 ## Como o lint funciona
 
 1. A API calcula as amostras (`AnimationLint.SampleFrames`: quadro 0, um a
-   cada 10, último, início/meio/fim de cada cena, início/fim de cada camada) e
+   cada 10, último, início/meio/fim de cada cena, início/fim de cada
+   camada, pontos e extremos de cada valor animado) e
    chama o renderer no perfil `lint` (`docs/index.html#animacao-render-input`).
 2. Passada de layout, escala 1: em cada amostra, `seek`,
    `window.__clipforgeLint.measure()` e uma captura PNG com os glifos

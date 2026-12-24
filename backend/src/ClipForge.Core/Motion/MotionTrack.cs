@@ -146,6 +146,10 @@ public sealed class MotionTrack
     public IReadOnlyList<(double Frame, double Value)> Turns() =>
         Segments().SelectMany(segment => Turns(segment.From, segment.To)).ToArray();
 
+    /// <summary>Whole frames where a check that samples has to look: every point, and the frames around each turn.</summary>
+    public IReadOnlyList<int> Frames() =>
+        [.. Points.Select(point => point.Frame), .. Turns().SelectMany(turn => new[] { (int)Math.Floor(turn.Frame), (int)Math.Ceiling(turn.Frame) })];
+
     /// <summary>Lowest and highest value in continuous time.</summary>
     public (double Min, double Max) Extent()
     {

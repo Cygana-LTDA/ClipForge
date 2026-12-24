@@ -54,6 +54,7 @@
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
 //   english-speech examples/english-speech-demo.json (character.client v3: one opening of the mouth in «fine» or «note»)
 //   server-room-v3 examples/server-room-demo.json with the scene in v3 (the racks begin below the title in the shot detail)
+//   move           examples/move-demo.json (three layers that move, one of them on the words of the narration)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -189,6 +190,7 @@ const SUITES: Record<string, Suite> = {
   'light-studio-v3': { frames: [112, 205, 216, 227], hashes: 'light-studio-v3.hashes.json', doc: 'light-studio-person-demo.json', elementVersion: { id: 'scene.light-studio', version: 3 } },
   'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
+  'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */

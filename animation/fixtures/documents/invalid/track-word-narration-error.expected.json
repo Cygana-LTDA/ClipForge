@@ -1,0 +1,18 @@
+{
+  "document": "track-word-narration-error.json",
+  "context": "../../context/templates.context.json",
+  "note": "Com a narração em erro ninguém sabe quando a palavra é dita: ela não é acusada, e o resto do valor continua conferido.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "audio.narration.transcript_hash_mismatch",
+      "path": "/audio/narration/transcriptContentHash"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/0/layers/0/props/x/points/1/frame"
+    }
+  ]
+}

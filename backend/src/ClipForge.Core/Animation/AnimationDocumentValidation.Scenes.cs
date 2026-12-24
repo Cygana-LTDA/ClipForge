@@ -129,9 +129,10 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         ReadTransition(scene, state);
+        var sceneStart = cursor; // ReadTiming moves it to the next scene
         ReadTiming(scene, state);
         CheckTransitionFits(state);
-        CheckTracks(state.Tracks, state.DurationFrames);
+        CheckTracks(state.Tracks, state.DurationFrames, sceneStart);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -250,12 +251,17 @@ internal sealed partial class AnimationDocumentValidation
 
     /// <param name="uses">The track props of one layer or template scene.</param>
     /// <param name="durationFrames">Of that layer or scene; null when it is not known.</param>
-    private void CheckTracks(IReadOnlyList<AnimationTrackUse> uses, int? durationFrames)
+    /// <param name="startFrame">Its absolute start; null when it is not known.</param>
+    private void CheckTracks(IReadOnlyList<AnimationTrackUse> uses, int? durationFrames, int? startFrame)
     {
+        // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
+        var timing = narrationState == NarrationState.Absent ? new MotionTiming(durationFrames)
+            : narrationState == NarrationState.Ok && startFrame is { } start
+                ? new(durationFrames, word => word < transcript!.Words.Count ? AnimationTiming.WordStartFrame(transcript.Words[word]) - start : null)
+                : new(durationFrames, WordsUnknown: true);
         foreach (var use in uses)
         {
-            // No WordFrame yet: a point by word is refused until something resolves it against the transcript.
-            if (AnimationPropValidator.CheckTrack(use, new(durationFrames), sink) is { } track)
+            if (AnimationPropValidator.CheckTrack(use, timing, sink) is { } track)
             {
                 tracks.Add((use.Path, track));
             }
@@ -305,7 +311,7 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayer(layer, layerState);
             if (layerState is { Id: { } id, Element: not null, FramesValid: true })
             {
-                hosting.Add(new(id.ToLowerInvariant(), layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs));
+                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs));
             }
         }
 
@@ -316,6 +322,13 @@ internal sealed partial class AnimationDocumentValidation
             sink.Error(AnimationIssueCodes.PropsLayerRefCycle, reference.Path,
                 "As camadas se hospedam em círculo enquanto estão na tela juntas: nenhuma apareceria no quadro.", actual: JsonValue.Create(reference.Target),
                 hint: "Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.");
+        }
+
+        foreach (var reference in AnimationLayerHosting.Grounds(hosting))
+        {
+            sink.Error(AnimationIssueCodes.PropsLayerRefGround, reference.Path,
+                "Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.", actual: JsonValue.Create(reference.Target),
+                hint: "Aponte a camada que se move e deixe o fundo como camada comum, parado.");
         }
     }
 
@@ -387,7 +400,8 @@ internal sealed partial class AnimationDocumentValidation
             state.Element is { } element)
         {
             state.Props = ValidateEntryProps(props, element, path + "/props");
-            CheckTracks(environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null);
+            // Layers are read before the timing of their scene, so the cursor is still the start of the scene.
+            CheckTracks(environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null, cursor + state.StartFrame);
         }
 
         // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.

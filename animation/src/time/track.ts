@@ -74,6 +74,17 @@ export interface TrackTiming {
   wordFrame?: ((word: number) => number | undefined) | null;
 }
 
+/**
+ * `wordFrame` of an owner that starts at `ownerStart`, from the words of the transcript on document frames. The
+ * transcript says when, for the validator, the runtime and the lint alike.
+ */
+export function wordFrameFrom(words: readonly { index: number; startFrame: number }[], ownerStart: number): (word: number) => number | undefined {
+  return (index) => {
+    const word = words.find((candidate) => candidate.index === index);
+    return word && word.startFrame - ownerStart;
+  };
+}
+
 export interface TrackResult {
   /** null when there is an issue, or when a point has no frame yet because the timing is not known. */
   track: Track | null;
@@ -297,6 +308,12 @@ export function trackTurns(track: Track): TrackTurn[] {
       value: from.value + (to.value - from.value) * turn.value,
     }));
   });
+}
+
+/** Whole frames where a check that samples has to look: every point, and the frames around each turn. */
+export function trackFrames(track: Track): number[] {
+  if (track.kind === 'fixed') return [];
+  return [...track.points.map((point) => point.frame), ...trackTurns(track).flatMap(({ frame }) => [Math.floor(frame), Math.ceil(frame)])];
 }
 
 /** Lowest and highest value in continuous time. */
