@@ -1,0 +1,81 @@
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+/// <summary>
+/// Values that C# already computed, written as FFmpeg expressions (docs/index.html#ritmo-edicao). Used only where a segment has a
+/// shaped curve (<see cref="SequenceCurves.HasShape"/>): every other segment keeps the filter text it always had.
+/// </summary>
+internal sealed partial record SequenceRenderPlan
+{
+    /// <summary>Frames told to one <c>perspective</c>. The filter reads its whole text again on every frame, so one long table
+    /// makes the time grow with the square of the length; and it keeps a map of the canvas in memory, so shorter windows only
+    /// spend more of it. Measured at 1080x1920 on 24/12/2026.</summary>
+    internal const int MotionWindow = 100;
+
+    /// <summary>The value of each frame as a balanced tree of ifs. <paramref name="clock"/> is <paramref name="first"/> on the
+    /// first one. The depth grows with the logarithm of the length, far from the 100 levels FFmpeg accepts.</summary>
+    private static string Table(ReadOnlySpan<double> values, string clock, long first)
+    {
+        if (values.IndexOfAnyExcept(values[0]) < 0) return Num(values[0]);
+        var half = values.Length / 2;
+        return $"if(lt({clock},{first + half}),{Table(values[..half], clock, first)},{Table(values[half..], clock, first + half)})";
+    }
+
+    /// <summary>A finishing parameter on each frame of the window that is being rendered.</summary>
+    private static double[] Values(FinishKey[]? keys, double fallback, long start, long count) =>
+        Frames(count, frame => SequenceFinishing.Sample(keys, start + frame, fallback));
+
+    private static double[] Frames(long count, Func<long, double> value)
+    {
+        var values = new double[count];
+        for (var frame = 0L; frame < count; frame++) values[frame] = value(frame);
+        return values;
+    }
+
+    /// <summary>The movement as a chain of filters, each one switched on for its own frames. A stretch that stands still has one
+    /// filter whatever its length.</summary>
+    private static string MovingCorners(IReadOnlyDictionary<string, FinishKey[]> keys, long start, long count)
+    {
+        var names = new[] { "x0", "y0", "x1", "y1", "x2", "y2", "x3", "y3" };
+        var corners = names.Select(_ => new double[count]).ToArray();
+        for (var frame = 0L; frame < count; frame++)
+        {
+            var now = Corners(keys, start + frame);
+            for (var i = 0; i < names.Length; i++) corners[i][frame] = now[i];
+        }
+
+        var chain = new List<string>();
+        for (int from = 0, to; from < count; from = to)
+        {
+            for (to = from + 1; to < count && corners.All(values => values[to] == values[from]);) to++;
+            var still = to - from >= MotionWindow || from == 0 && to == count;
+            if (!still) to = (int)Math.Min(count, from + MotionWindow);
+            // `on` counts the frames from 1, and `n` of enable counts them from 0.
+            var places = string.Join(':', names.Select((name, i) => $"{name}='{Table(corners[i].AsSpan(from, to - from), "on", from + 1)}'"));
+            var enable = from == 0 && to == count ? "" : $":enable='between(n,{from},{to - 1})'";
+            chain.Add($"perspective=sense=destination:{(still ? "" : "eval=frame:")}{places}{enable}");
+        }
+        return string.Join(',', chain);
+    }
+
+    /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in
+    /// <see cref="FinishVideo"/>, which stay for the simple curves.</summary>
+    private static double[] Corners(IReadOnlyDictionary<string, FinishKey[]> keys, long clock)
+    {
+        const double width = Width + 4, height = Height + 4;
+        double Now(string name) => SequenceFinishing.Sample(keys.GetValueOrDefault(name), clock, SequenceFinishing.Video[name].Default);
+        var (sin, cos) = Math.SinCos(Now("rotation") * Math.PI / 180);
+        var (pivotX, pivotY) = (2 + Width * Now("anchorX"), 2 + Height * Now("anchorY"));
+        var (scaleX, scaleY) = (Now("scaleX"), Now("scaleY"));
+        var (centreX, centreY) = (width / 2 + Now("x"), height / 2 + Now("y"));
+        return new[] { (0d, 0d), (width, 0d), (0d, height), (width, height) }.SelectMany(corner =>
+        {
+            var (x, y) = ((corner.Item1 - pivotX) * scaleX, (corner.Item2 - pivotY) * scaleY);
+            return new[] { Pixels(centreX + x * cos - y * sin), Pixels(centreY + x * sin + y * cos) };
+        }).ToArray();
+
+        // The filter works in 1/256 of a pixel: more digits only make the text longer.
+        static double Pixels(double value) => Math.Round(value, 4);
+    }
+}

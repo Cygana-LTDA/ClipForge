@@ -33,5 +33,36 @@
       {"frame": 6, "left": 0.0, "top": 160.0, "width": 720, "height": 1280},
       {"frame": 12, "left": 0, "top": 320, "width": 720, "height": 1280}
     ]
+  },
+  {
+    "name": "acelera, segura a velocidade e freia", "source": [1920, 1080],
+    "framing": {"points": [{"frame": 0, "x": 0.2, "y": 0.5, "curve": "speed(0.2,0.6)"}, {"frame": 40, "x": 0.8, "y": 0.5, "curve": "bezier(0.16,1,0.3,1)"}, {"frame": 60, "x": 0.5, "y": 0.5, "curve": "linear"}], "size": 1, "aspect": 0.5625},
+    "windows": [
+      {"frame": 0, "left": 80, "top": 0, "width": 608, "height": 1080},
+      {"frame": 1, "left": 80.602679, "top": 0, "width": 608, "height": 1080},
+      {"frame": 8, "left": 244.571429, "top": 0, "width": 608, "height": 1080},
+      {"frame": 20, "left": 738.285714, "top": 0, "width": 608, "height": 1080},
+      {"frame": 24, "left": 902.857143, "top": 0, "width": 608, "height": 1080},
+      {"frame": 39, "left": 1231.844308, "top": 0, "width": 608, "height": 1080},
+      {"frame": 40, "left": 1232, "top": 0, "width": 608, "height": 1080},
+      {"frame": 43, "left": 859.668267, "top": 0, "width": 608, "height": 1080},
+      {"frame": 59, "left": 656.008242, "top": 0, "width": 608, "height": 1080},
+      {"frame": 60, "left": 656, "top": 0, "width": 608, "height": 1080},
+      {"frame": 80, "left": 656, "top": 0, "width": 608, "height": 1080}
+    ]
+  },
+  {
+    "name": "passa do ponto e para na borda da imagem", "source": [1000, 1000],
+    "framing": {"points": [{"frame": 0, "x": 0.3, "y": 0.9, "curve": "bezier(0.3,0,0.3,1.8)"}, {"frame": 30, "x": 0.7, "y": 0.4, "curve": "bezier(0.3,-0.5,0.7,1)"}, {"frame": 50, "x": 0.4, "y": 0.45, "curve": "linear"}], "size": 0.5, "aspect": 1},
+    "windows": [
+      {"frame": 0, "left": 50, "top": 500, "width": 500, "height": 500},
+      {"frame": 3, "left": 80.065472, "top": 473.692712, "width": 500, "height": 500},
+      {"frame": 12, "left": 420.682145, "top": 175.653123, "width": 500, "height": 500},
+      {"frame": 18, "left": 500, "top": 84.876933, "width": 500, "height": 500},
+      {"frame": 29, "left": 464.681496, "top": 137.153691, "width": 500, "height": 500},
+      {"frame": 30, "left": 450, "top": 150, "width": 500, "height": 500},
+      {"frame": 35, "left": 463.979926, "top": 147.670012, "width": 500, "height": 500},
+      {"frame": 50, "left": 150, "top": 200, "width": 500, "height": 500}
+    ]
   }
 ]

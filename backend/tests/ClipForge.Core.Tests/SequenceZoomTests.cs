@@ -44,6 +44,17 @@ public sealed class SequenceZoomTests
     }
 
     [Fact]
+    public void TheRampTakesACurveThereAndBackAndAPunchInRefusesIt()
+    {
+        var entry = Entry();
+        var zoom = Event(entry) with { Preset = "in", Factor = 1.2, RampFrames = 4, Curve = "speed(0.2,0.6)" };
+        var scales = Apply(entry, [zoom]).Segments.Single().VideoFinish!.Settings.Keys!["scaleX"];
+        Assert.Equal(2, scales.Count(point => point.Curve == zoom.Curve));
+        Assert.Contains("não tem curva", Assert.Throws<AssemblyOperationException>(() =>
+            Apply(entry, [zoom with { Preset = "punch-in", RampFrames = 0 }])).Message);
+    }
+
+    [Fact]
     public void ResolvesWordAgainstImmutablePinAndUsesTheVisiblePartOfATrimmedAnimation()
     {
         var entry = Entry();

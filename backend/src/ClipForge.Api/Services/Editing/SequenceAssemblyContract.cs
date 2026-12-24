@@ -56,7 +56,7 @@ public static class SequenceAssemblyContract
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings", "preserveClock?"],
-            ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
+            ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?", "curve?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
             ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
@@ -97,6 +97,9 @@ public static class SequenceAssemblyContract
                     maxBorder = SequenceWordCaptions.MaxBoxBorder, SequenceWordCaptions.MaxMoveFrames, SequenceWordCaptions.MaxOvershoot,
                     SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
+            // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
+            motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames,
+                video = SequenceFinishing.Geometry.Concat(SequenceFinishing.Colors), framing = true, zoom = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };

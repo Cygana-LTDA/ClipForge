@@ -6,9 +6,11 @@ public sealed record ZoomWord([property: JsonRequired] Guid TranscriptRevisionId
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int Index);
 public sealed record ZoomRegion([property: JsonRequired] double X, [property: JsonRequired] double Y,
     [property: JsonRequired] double Width, [property: JsonRequired] double Height);
+/// <param name="Curve">Rhythm of the ramp, on the way there and back. Without it, the one of the preset.</param>
 public sealed record ZoomSegment([property: JsonRequired] Guid SegmentId, [property: JsonRequired] string Preset,
     long? AtFrame, ZoomWord? Word, [property: JsonRequired] ZoomRegion Region,
-    [property: JsonRequired] double Factor, [property: JsonRequired] int RampFrames, long? ReturnFrame) : AssemblyOperation;
+    [property: JsonRequired] double Factor, [property: JsonRequired] int RampFrames, long? ReturnFrame,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Curve = null) : AssemblyOperation;
 public sealed record ZoomFrames(long? Before, long During, long? After);
 public sealed record ZoomPreset(double Factor, int RampFrames, string Curve, bool RequiresReturn = false);
 
@@ -38,6 +40,8 @@ public static class SequenceZoom
         var ramp = command.RampFrames;
         if (preset.RequiresReturn ? ramp != 0 || command.ReturnFrame is null : ramp < 1)
             throw new ArgumentException("Punch-in exige início imediato e quadro de retorno. Os outros presets exigem uma rampa positiva.");
+        if (command.Curve is not null && ramp == 0) throw new ArgumentException("Punch-in muda de uma vez e não tem curva. Escolha outro preset ou tire a curva.");
+        var curve = command.Curve ?? preset.Curve;
         var localPeak = localStart + ramp;
         if (localStart < 0 || localPeak >= segment.Length)
             throw new ArgumentException("A âncora e o fim da rampa devem ficar dentro do trecho.");
@@ -86,11 +90,11 @@ public static class SequenceZoom
             var points = original.Where(point => point.Frame < start).ToList();
             if (before < start && (points.Count == 0 || points[^1].Frame != before))
                 points.Add(new(before, baseline, "hold"));
-            points.Add(ramp == 0 ? new(start, target, "hold") : new(start, baseline, preset.Curve));
+            points.Add(ramp == 0 ? new(start, target, "hold") : new(start, baseline, curve));
             if (ramp > 0) points.Add(new(peak, target, "hold"));
             if (localReturn is not null)
             {
-                if (ramp > 0) points.Add(new(end - ramp, target, "ease-in-out"));
+                if (ramp > 0) points.Add(new(end - ramp, target, command.Curve ?? "ease-in-out"));
                 var continuation = original.LastOrDefault(point => point.Frame <= end)?.Curve ?? "hold";
                 points.Add(new(end, baseline, continuation));
             }

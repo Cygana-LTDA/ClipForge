@@ -34,19 +34,27 @@ public static class SequenceFraming
         var previous = -1L;
         foreach (var point in framing.Points)
         {
-            if (point is null || point.Frame <= previous || point.Frame >= length || !SequenceFinishing.Curves.Contains(point.Curve))
-                throw new ArgumentException("Os pontos do enquadramento devem ter curva conhecida e quadros únicos, crescentes e internos ao trecho.");
+            if (point is null || point.Frame <= previous || point.Frame >= length)
+                throw new ArgumentException("Os pontos do enquadramento devem ter quadros únicos, crescentes e internos ao trecho.");
+            _ = SequenceCurves.Shaped(point.Curve);
             SequenceFinishing.Range(point.X, 0, 1, "Centro horizontal do enquadramento");
             SequenceFinishing.Range(point.Y, 0, 1, "Centro vertical do enquadramento");
             previous = point.Frame;
         }
+        SequenceCurves.RequireRange(Keys(framing, point => point.X), 0, 1, "Centro horizontal do enquadramento");
+        SequenceCurves.RequireRange(Keys(framing, point => point.Y), 0, 1, "Centro vertical do enquadramento");
     }
+
+    /// <summary>One axis of the points, as finishing keys.</summary>
+    internal static FinishKey[] Keys(SourceFraming framing, Func<FramingPoint, double> value) =>
+        framing.Points.Select(point => new FinishKey(point.Frame, value(point), point.Curve)).ToArray();
 
     /// <summary>The window in source pixels at a frame of the finishing clock.</summary>
     /// <remarks>
     /// The render graph and the browser (frontend/src/sequenceFraming.ts) repeat this arithmetic; the fixture
     /// source-framing.json keeps the three together. Each point is held inside the picture before interpolating:
     /// the window never leaves the source and does not stand still at an edge while an outside centre travels back.
+    /// A curve that passes its ends (<c>bezier</c> with y outside 0 to 1) is held inside the picture as well, at every frame.
     /// </remarks>
     public static FramingWindow Window(SourceFraming framing, double position, int sourceWidth, int sourceHeight)
     {
@@ -56,8 +64,7 @@ public static class SequenceFraming
 
         double Pixels(double largest) => Math.Max(2, Math.Round(largest * framing.Size, MidpointRounding.AwayFromZero));
 
-        double Travel(Func<FramingPoint, double> centre, int source, double window) => SequenceFinishing.Sample(
-            framing.Points.Select(point => new FinishKey(point.Frame,
-                Math.Clamp(centre(point) * source - window / 2, 0, source - window), point.Curve)).ToArray(), position, 0);
+        double Travel(Func<FramingPoint, double> centre, int source, double window) => Math.Clamp(SequenceFinishing.Sample(
+            Keys(framing, point => Math.Clamp(centre(point) * source - window / 2, 0, source - window)), position, 0), 0, source - window);
     }
 }

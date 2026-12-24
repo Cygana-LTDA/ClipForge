@@ -32,6 +32,7 @@ public static partial class SequenceFinishing
     public const int MaxKeys = 12;
     public const int MaxTransition = 60;
     public const int MaxAnimatedTitle = 300;
+    /// <summary>The curves whose arithmetic is written in the filter text. <see cref="SequenceCurves"/> has the shaped ones.</summary>
     public static IReadOnlyList<string> Curves { get; } = Array.AsReadOnly(new[] { "hold", "linear", "ease-in", "ease-out", "ease-in-out" });
     public static IReadOnlyList<string> Transitions { get; } = Array.AsReadOnly(new[] { "dissolve", "slide-left", "slide-right", "dip-black", "dip-white" });
     public static IReadOnlyList<string> Fonts { get; } = Array.AsReadOnly(new[] { "sans", "serif", "mono" });
@@ -46,6 +47,9 @@ public static partial class SequenceFinishing
         ["brightness"] = new(0, -.5, .5, "offset"), ["contrast"] = new(1, .5, 2, "factor"),
         ["saturation"] = new(1, 0, 2, "factor")
     });
+    /// <summary>The parameters that move the picture on the canvas, all drawn by one filter.</summary>
+    public static IReadOnlyList<string> Geometry { get; } = Array.AsReadOnly(new[] { "x", "y", "anchorX", "anchorY", "rotation", "scaleX", "scaleY" });
+    public static IReadOnlyList<string> Colors { get; } = Array.AsReadOnly(new[] { "brightness", "contrast", "saturation" });
     public static IReadOnlyDictionary<string, FinishParameter> Audio { get; } = Parameters(new()
     {
         ["gain"] = new(0, -60, 12, "dB"), ["pan"] = new(0, -1, 1, "balance")
@@ -93,6 +97,7 @@ public static partial class SequenceFinishing
             if (crop.Left + crop.Right > .9 || crop.Top + crop.Bottom > .9)
                 throw new ArgumentException("O recorte deve preservar ao menos 10% de cada dimensão.");
         }
+        if (finish.Transition is { Curve: var entering }) SequenceCurves.RequireSimple(entering, "A transição", "ela dura no máximo 2 segundos");
         if (finish.Transition is { } transition &&
             (!Transitions.Contains(transition.Kind) || !Curves.Contains(transition.Curve) ||
              transition.Frames < 2 || transition.Frames > Math.Min(length, MaxTransition)))
@@ -101,12 +106,18 @@ public static partial class SequenceFinishing
         // Keep that extent editable without extending the original key grid.
         var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
         var extent = Math.Max(length + offset, inheritedEnd);
-        Validate(finish.Keys, Video, extent);
+        // The fade is multiplied in every pixel, so it does not take a table of values.
+        Validate(finish.Keys, Video, extent, name => name == "opacity" ? "a transparência ainda usa só as curvas simples" : null);
+        // The seven of the geometry become the corners of one filter; each colour is an expression of its own.
+        SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
+        foreach (var name in Colors) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
         if (finish.Crop is { } edges && edges != new FinishCrop())
             throw new ArgumentException("Use o recorte por bordas ou o enquadramento na fonte, não os dois.");
         SequenceFraming.Validate(framing, extent);
+        SequenceCurves.RequireShort("Enquadramento", offset, length, SequenceFraming.Keys(framing, point => point.X),
+            SequenceFraming.Keys(framing, point => point.Y));
     }
 
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
@@ -124,13 +135,14 @@ public static partial class SequenceFinishing
         if (finish.Highlight is { } highlight) SequenceWordCaptions.Validate(highlight);
         if (finish.Highlight?.Box is not null && finish.CaptionStyle is not { Box: false })
             throw new ArgumentException("A caixa da palavra exige captionStyle, sem o fundo da linha (box): escolha uma caixa ou a outra.");
-        Validate(finish.Keys, Title, length);
+        Validate(finish.Keys, Title, length, _ => "o título do trecho ainda usa só as curvas simples");
     }
 
     public static void Validate(AudioFinish finish, long length, long offset = 0, AudioFinish? inherited = null)
     {
         // Like the picture: a trimmed segment keeps its keys and only advances the clock.
-        Validate(finish.Keys, Audio, Math.Max(length + offset, KeyExtent(inherited?.Keys)));
+        // Sound is computed for every sample: one value for each frame would be heard as steps.
+        Validate(finish.Keys, Audio, Math.Max(length + offset, KeyExtent(inherited?.Keys)), _ => "curva com ritmo vale na imagem, não no som");
         SequenceVoice.Validate(finish.Voice);
     }
 
@@ -169,8 +181,9 @@ public static partial class SequenceFinishing
         Range(style.Y, 0, 1920, "Posição Y em pixels");
     }
 
-    private static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
-        IReadOnlyDictionary<string, FinishParameter> parameters, long length)
+    /// <param name="simpleOnly">Why a parameter takes only the five simple curves; null when it takes every curve.</param>
+    internal static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
+        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly)
     {
         if (keys is null) return;
         foreach (var (name, points) in keys)
@@ -180,11 +193,14 @@ public static partial class SequenceFinishing
             var previous = -1L;
             foreach (var point in points)
             {
-                if (point is null || point.Frame <= previous || point.Frame >= length || !Curves.Contains(point.Curve))
+                if (point is null || point.Frame <= previous || point.Frame >= length)
                     throw new ArgumentException($"Quadros-chave de {name} devem ser únicos, crescentes e internos ao trecho.");
+                if (SequenceCurves.Shaped(point.Curve) is not null && simpleOnly(name) is { } reason)
+                    SequenceCurves.RequireSimple(point.Curve, name, reason);
                 Range(point.Value, parameter.Min, parameter.Max, name);
                 previous = point.Frame;
             }
+            SequenceCurves.RequireRange(points, parameter.Min, parameter.Max, name);
         }
     }
 
@@ -206,10 +222,11 @@ public static partial class SequenceFinishing
     private static double Ease(string curve, double ratio) => curve switch
     {
         "hold" => 0, "ease-in" => ratio * ratio * ratio,
-        "ease-out" => 1 - Math.Pow(1 - ratio, 3), "ease-in-out" => ratio * ratio * (3 - 2 * ratio), _ => ratio
+        "ease-out" => 1 - Math.Pow(1 - ratio, 3), "ease-in-out" => ratio * ratio * (3 - 2 * ratio), "linear" => ratio,
+        _ => SequenceCurves.Shaped(curve)!.At(ratio)
     };
 
-    private static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>
+    internal static IReadOnlyDictionary<string, FinishParameter> Parameters(Dictionary<string, FinishParameter> parameters) =>
         new ReadOnlyDictionary<string, FinishParameter>(parameters);
 
     internal static void Range(double value, double min, double max, string name)
