@@ -14,6 +14,7 @@ import type { StageReframe } from './SequenceReframeReport'
 import JobWaitReason from './JobWaitReason'
 import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
+import SequenceVoiceComparison from './SequenceVoiceComparison'
 import SequenceAccountVariants from './SequenceAccountVariants'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
@@ -52,7 +53,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   const reframing = mode === 'reframing'
   const audioLevelReview = mode === 'audio-level'
   const scoped = mode !== 'comparison' && mode !== 'export' && mode !== 'qc' && mode !== 'perception' && !textReview && !audioLevelReview
-  const audioOnly = mode === 'audio' || mode === 'audio-recovery'
+  const audioOnly = mode === 'audio' || mode === 'audio-recovery' || mode === 'voice-comparison'
   const tracks = audioOnly || reframing ? document.tracks.filter(lane =>
     reframing ? lane.kind === 'video' && lane.id !== brollTrackId : lane.kind === 'audio') : document.tracks
   const track = scoped ? tracks.find(lane => lane.id === trackId) : undefined
@@ -278,6 +279,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
           proposePause={(alertId, marginFrames) => enqueue('pause-cut', { pause: { perceptionJobId: job.id, alertId, marginFrames } })} />}
         {job.result && job.spec.mode === 'audio-recovery' && <AudioRecovery key={`recovery-${job.id}`}
           path={`${path}/${job.id}/audio-recovery`} link={reviewLink(job.id)} retry={() => prepareRecovery(job.spec)} />}
+        {job.result && job.spec.mode === 'voice-comparison' && <SequenceVoiceComparison key={`voice-${job.id}`}
+          path={`${path}/${job.id}`} link={reviewLink(job.id)} />}
         {job.result && job.spec.mode === 'text-legibility' && <SequenceCaptionReport key={'text-' + job.id}
           path={path + '/' + job.id + '/artifact'} stage={stageCaptionLayout} />}
         {job.result && job.spec.mode === 'reframing' && <SequenceReframeReport key={'reframing-' + job.id}
@@ -319,7 +322,7 @@ function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; 
     {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}
     {job.spec.mode === 'qc' && <QualityDetails path={path} />}
     <a href={url + '?download=true'} download={artifact.name}>{job.spec.mode === 'export' ? 'Baixar sequência MP4'
-      : job.spec.mode === 'audio-recovery' ? 'Baixar manifesto da comparação'
+      : job.spec.mode === 'audio-recovery' || job.spec.mode === 'voice-comparison' ? 'Baixar manifesto da comparação'
         : ['audio-level', 'pause-cut'].includes(job.spec.mode) ? 'Baixar manifesto da revisão' : 'Baixar artefato'}</a>
     <details className="sequence-review-receipt">
       <summary>Identidade do resultado</summary>

@@ -65,7 +65,7 @@ function VoiceParts({ voice, onChange, capabilities }: {
       <div className="assembly-actions">{Object.entries(presets).map(([name, preset]) =>
         <button key={name} type="button" className="mini-button" onClick={() => { setLast({ ...last, ...preset }); onChange({ ...preset }) }}>
           {voicePresets[name] ?? name}</button>)}</div>
-      <small>O botão só preenche os ajustes abaixo. Mude o que quiser antes de adicionar ao lote.</small>
+      <small>O botão só preenche os ajustes abaixo. Mude o que quiser antes de adicionar ao lote. Depois de aplicar, compare antes e depois em «Prévia e QC», modo «Tratamento de voz (A/B)».</small>
     </div>
     {parts.map(part => {
       const strength = voice[part]

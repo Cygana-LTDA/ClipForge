@@ -62,6 +62,10 @@
 .finish-details { display: grid; min-width: 0; padding-block: 6px; }
 .finish-details summary { cursor: pointer; margin-block-end: 8px; }
 .finish-details > .assembly-pair { align-items: end; }
+.voice-listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.voice-listen input { flex: 1 1 200px; min-width: 0; padding: 0; }
+.voice-listen output { font-variant-numeric: tabular-nums; }
+.workspace-content .app-shell .voice-listen [aria-pressed="true"] { background: #809be340; border-color: var(--accent); }
 .voice-parts { display: grid; gap: 12px; min-width: 0; margin-block-start: 10px; }
 .voice-presets { display: grid; gap: 6px; }
 .voice-presets small, .voice-part small { color: var(--muted); font-size: 13px; }

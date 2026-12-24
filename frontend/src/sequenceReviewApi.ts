@@ -3,6 +3,7 @@ export const reviewModes = {
   segment: 'Trecho em vídeo',
   board: 'Prancha',
   audio: 'Áudio',
+  'voice-comparison': 'Tratamento de voz (A/B)',
   'audio-recovery': 'Redução de ruído (A/B)',
   'audio-level': 'Nível de áudio do MP4',
   'pause-cut': 'Encurtamento de pausa (A/B)',
