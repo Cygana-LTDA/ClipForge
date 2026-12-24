@@ -79,6 +79,7 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
         var (arguments, graph) = plan.Compile(source, spec, output, !wave, !image, measure, image, wave);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph, ct);
         if (!wave) await plan.WriteTextAsync(spec, work, ct);
+        if (!image) await plan.WriteMusicAsync(spec, work, ct);
         return await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromHours(4));
     }
 

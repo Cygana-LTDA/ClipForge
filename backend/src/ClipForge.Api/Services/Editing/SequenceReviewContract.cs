@@ -80,7 +80,8 @@ public sealed record SequenceReviewRequest(
                 ?? throw new ArgumentException("A faixa isolada não pertence à revisão.");
             if (ItemId is not null && !track.Items.Any(item => item.Id == ItemId))
                 throw new ArgumentException("O item isolado não pertence à faixa.");
-            if (Mode is ("audio" or AudioRecoveryMode or VoiceComparisonMode) && track.Kind != "audio")
+            if (Mode is ("audio" or AudioRecoveryMode or VoiceComparisonMode) && track.Kind != "audio" &&
+                !(Mode == "audio" && track.Kind == SequenceMusic.TrackKind))
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
             if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
                 throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");

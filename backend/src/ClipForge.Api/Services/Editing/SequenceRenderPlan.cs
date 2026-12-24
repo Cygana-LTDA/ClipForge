@@ -153,6 +153,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
             graph.Add($"[{picture}]settb=1/{Fps},setpts=N,format=yuv420p{captions}{black}[video]");
         }
+        var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
+        if (music is not null)
+        {
+            graph.Add(music);
+            sound.Add("[music]");
+        }
         if (audio)
             graph.Add(SoundSum(sound, windowSamples, measure));
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
@@ -166,7 +172,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             if (image) args.AddRange(["-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1"]);
             else if (wave) args.AddRange(["-c:a", "pcm_s16le"]);
             else args.AddRange(["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-                "-fps_mode", "passthrough", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]);
+                "-fps_mode", "passthrough", .. SoundCodec(music is not null), "-movflags", "+faststart"]);
             args.Add(output);
         }
         return (args, string.Join(";\n", graph));

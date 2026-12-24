@@ -74,7 +74,7 @@ public sealed partial class SequenceReviewRenderer
 
     internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, long duration,
         Guid revisionId, string signature, SequenceReviewReceipt export, string source, string work, string publish,
-        Func<int, Task> progress, CancellationToken ct)
+        Func<int, Task> progress, CancellationToken ct, bool music = false)
     {
         var level = spec.AudioLevel!;
         var movieSpec = spec with { StartFrame = 0, EndFrame = duration };
@@ -112,7 +112,7 @@ public sealed partial class SequenceReviewRenderer
                 $"aresample=192000,alimiter=limit={Math.Pow(10, (double)(profile.MaxTruePeakDbtp - LimiterMargin) / 20):0.######}:attack=5:release=50:level=disabled:latency=1,aresample=48000,") : "";
             var filter = FormattableString.Invariant($"volume={gain}dB,{limiter}apad,atrim=end_sample={samples},asetpts=N/SR/TB");
             await RunAudioLevelAsync(["-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", filter,
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", adjusted], work, ct);
+                .. SequenceRenderPlan.SoundCodec(music), "-movflags", "+faststart", adjusted], work, ct);
         }
         ValidateMovie(movieSpec, await ProbeAsync(work, adjusted, ct));
         // The estimate is measured input plus linear gain. Delivery checks only use the

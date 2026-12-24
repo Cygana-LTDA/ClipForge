@@ -10,7 +10,7 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
-    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null)
+    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -130,13 +130,14 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 "O MP4 de exportação está ausente ou alterado.", ct);
             // The confirmed export already binds all render dependencies. Measurement must
             // follow those bytes even when the original media is no longer online.
-            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.AudioLevelRecipe,
+            var scored = document.Assembly?.Music is not null;
+            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.AudioLevelRecipe + (scored ? SequenceReviewRenderer.MusicRecipe : ""),
                 ReferenceSha256 = export.Signature, ReferenceArtifactSha256 = export.Artifact.Sha256,
                 ToolsSha256 = Hash(await renderer.ToolIdentityAsync(ct)) };
             await PublishAsync(audioInputs, async (signature, publish) =>
             {
                 var report = await renderer.ReviewAudioLevelAsync(spec, document.DurationFrames, work.RevisionId,
-                    signature, export, exportPath, scratch, publish, Progress, ct);
+                    signature, export, exportPath, scratch, publish, Progress, ct, scored);
                 movie.Position = 0;
                 if (await HashAsync(movie, ct) != export.Artifact.Sha256)
                     throw new SequenceMediaException("O MP4 de exportação foi alterado durante a leitura.");
@@ -168,8 +169,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var graphics = pictureless ? [] :
             (document.Graphics?.Items ?? []).Concat(reference?.Document.Graphics?.Items ?? []).ToArray();
         await using var graphicsInputs = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, graphics, ct);
+        await using var music = await OpenMusicAsync(db, projectId, document, spec, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges };
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
@@ -197,6 +199,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var cleaned = voiced && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Keys.Any(key => key.Voice.Clean is not null);
         if (voiced) recipe += SequenceReviewRenderer.VoiceRecipe;
         if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
+        if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
@@ -225,8 +228,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
             reference?.Hash ?? perception?.Signature, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
             hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256,
-            visual.Length == 0 && graphics.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+            visual.Length == 0 && graphics.Length == 0 && music is null ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
                 .Concat(graphics.Select(item => new SequenceVisualDependency($"graphics:{item.Overlay.RenderJobId:N}", item.Overlay.Sha256)))
+                .Concat(music is null ? [] : [new SequenceVisualDependency($"music:{document.Assembly!.Music!.AssetId}", music.Media.Sha256)])
                 .Distinct().OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray());
         await PublishAsync(inputs, async (signature, publish) =>
         {
@@ -296,6 +300,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visualInputs.RecheckAsync(ct);
             await graphicsInputs.RecheckAsync(ct);
+            if (music is not null) await music.RecheckAsync(ct);
             return (name, type);
         });
 
@@ -479,7 +484,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private static string Signature(Guid projectId, Guid revisionId, SequenceReviewInputs inputs, SequenceReviewSpec spec) =>
         Hash(SequenceReviewJson.Write(new { projectId, revisionId, inputs, spec }));
     internal static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-    private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
+    internal static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     internal static async Task<SequenceReviewArtifact> DescribeArtifactAsync(string path, string name, string type, CancellationToken ct)
     {
         await using var stream = File.OpenRead(path);
