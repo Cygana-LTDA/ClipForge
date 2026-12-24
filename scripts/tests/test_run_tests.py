@@ -866,11 +866,32 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     (repo / "artifacts" / "log.txt").write_text("x", encoding="utf-8")
     assert run_tests.tree_state(repo) == after              # what the tests only write
 
+    # what the frontend's build writes is not a reason to run anything again; its sources are
+    built = repo / "frontend" / "dist"
+    built.mkdir(parents=True)
+    (built / "index.html").write_text("1", encoding="utf-8")
+    assert run_tests.tree_state(repo) == after
+    (repo / "frontend" / "app.ts").write_text("1", encoding="utf-8")
+    changed("fonte do frontend")
+    after = run_tests.tree_state(repo)
+
     lock = repo / "package-lock.json"                       # edited and put back during a run: same content, other time
     os.utime(lock, ns=(1, 1))
     back = run_tests.tree_state(repo)
     assert back.content == after.content and back.stamps != after.stamps
     assert run_tests.tree_state(tmp_path / "nada") is None
+
+
+def test_nothing_reads_the_folder_the_tree_hash_leaves_out():
+    """A test that starts to read frontend/dist has to take it out of WRITTEN_ONLY: its result depends on it."""
+    assert run_tests.WRITTEN_ONLY == ("frontend/dist",)
+    found = subprocess.run(["git", "-C", str(run_tests.ROOT), "grep", "-l", "-i", "-E", "--untracked", r"""frontend[]/\\"', )(]+dist""",
+                            "--", "*.py", "*.cs", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs", "*.json", "*.ps1", "*.csproj"],
+                           capture_output=True, text=True).stdout.split()
+    assert "scripts/run_tests.py" in found, "a busca não acha nem o que está lá"
+    assert set(found) <= {"scripts/run_tests.py", "scripts/tests/test_run_tests.py"}, found
+    inside = [p for p in (run_tests.ROOT / "frontend" / "tests").rglob("*.ts") if "/dist" in p.read_text(encoding="utf-8")]
+    assert not inside, inside
 
 
 @pytest.fixture

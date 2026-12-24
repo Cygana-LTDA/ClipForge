@@ -1101,6 +1101,9 @@ GENERATED = {"node_modules", "bin", "obj", "__pycache__", ".pytest_cache", "arti
              ".cache", ".vs", ".vscode", ".idea", "data", "Clips", "videos", "pacotes"}
 DIST = "animation/dist"             # ignored, and read by suites that do not build it
 REBUILDS_DIST = {"animation"}       # its first step builds it: the old content does not matter
+# Written by the `frontend` suite itself and read by no test (test_run_tests.py looks for one): dated in the key, it
+# threw away every result that had passed, at each run of that suite.
+WRITTEN_ONLY = ("frontend/dist",)
 
 
 @dataclass(frozen=True)
@@ -1135,12 +1138,13 @@ def tree_state(root: Path = ROOT) -> TreeState | None:
         ignored = git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         for name in sorted(ignored):
             path = root / name
-            if GENERATED & set(Path(name).parts):
+            if GENERATED & set(Path(name).parts) or name.rstrip("/") in WRITTEN_ONLY:
                 continue
             # a voice, a model, a recording: too large to read each time, dated instead
             for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
                 inside = file.relative_to(root)
-                if file.is_file() and not GENERATED & set(inside.parts) and not inside.is_relative_to(DIST):
+                if file.is_file() and not GENERATED & set(inside.parts) \
+                        and not any(inside.is_relative_to(folder) for folder in (DIST, *WRITTEN_ONLY)):
                     info = file.stat()
                     content.update(f"{inside}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
         for file in sorted((root / DIST).rglob("*")):
