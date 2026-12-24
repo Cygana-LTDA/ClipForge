@@ -125,6 +125,9 @@ Convenções de props, as mesmas dos templates existentes:
   `fg`, `accent`, `muted`) ou hex; use token da marca, nunca hex solto no
   componente. `asset`, `dataRef` e `layerRef` não têm default; o de `track` é fixo, `{ value: n }`; `list.of` não tem `required`
   nem `default`. Valor de posição/tempo em inteiros com `min`/`max`.
+- Elemento de fundo, o que declara `surface` no componente, entra em três listas iguais: `GROUND_ELEMENTS`
+  (`src/validate/layer-hosting.ts`), `GroundElements` (`AnimationLayerHosting.cs`) e
+  `fixtures/layer-hosting/cases.json`. Um teste de cada lado reprova enquanto faltar em alguma.
 - `label` e `description` em pt-BR em tudo que o usuário ajusta: o Studio monta
   o formulário a partir deles.
 - Reaproveite os campos compartilhados: `BROLL_FIELD`, `BACKGROUND_FIELD`,
@@ -225,8 +228,8 @@ há número ou afirmação (série em `data[]` com `source`), e B-roll de
 `fixtures/context/default.context.json`) e use `wordStart`/`wordEnd`.
 
 ```powershell
-npm run lint:example -- examples/<slug>-demo.json            # GPU (pega o lock pesado)
-npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem lock
+npm run lint:example -- examples/<slug>-demo.json            # GPU (espera a vez na fila)
+npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem fila
 npm run lint:example -- examples/<slug>-demo.json --out C:\temp\lint
 ```
 
@@ -349,7 +352,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
   têm de bater com o passe normal. Corrija o caminho da página ou do runtime;
   nunca regrave para esconder. A página de teste decodifica as imagens antes do
   primeiro seek, como o `ready` do runtime.
-- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` pega.
+- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` espera a vez na fila da máquina.
 - Superfície nova num kit já entra na suíte `surfaces-<marca>`: grave-a de novo. Para cobrir a versão nova de um
   template ou elemento com o exemplo da antiga, use `templateVersion` ou `elementVersion` em `SUITES`.
 

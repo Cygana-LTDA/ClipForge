@@ -238,15 +238,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-113. A lista de camadas de fundo que o `motion.move` recusa está escrita em TypeScript (`GROUND_ELEMENTS`, em
-    `layer-hosting.ts`) e em C#. Só o lado TypeScript tem teste que compara a lista com o catálogo: um fundo novo pode ficar
-    fora da lista do C# sem ninguém ver.
-125. **A lista do driver AMD volta a encher: posso automatizar a limpeza dela?** Com 144 anotações em `HKCU\SOFTWARE\AMD\HKIDs`,
-    abrir a placa levava 7,2 s; sem elas, 0,24 s (24/12, com cópia). Só pesa em programa aberto pelo aplicativo Claude: num
-    terminal comum, 174 anotações custaram 0,3 s. Cada navegador de render deixa uma, e o driver só descarta as de mais de 1 hora.
-    Indicação: sim, apagar as de navegadores de render já fechados antes de cada render, com a vez da placa.
-126. **O lint da entrega roda dentro do pedido, fora da fila da máquina.** Num vídeo de 20 min pode levar muitos minutos e disputar
-    a máquina com outro trabalho.
+138. **Ícone de notebook com a base torta.** No `diagram.icon-draw`, o `laptop` desenha a linha de baixo na diagonal, porque falta um
+    canto no traço. Corrigir muda um desenho já publicado: precisa de versão nova.
 127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
 128. **Tela da animação:** não mostra quantos quadros um render reaproveitou, embora a API devolva `resumedFrames`. E o estilo geral
     de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».

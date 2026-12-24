@@ -14,7 +14,7 @@ internal sealed record AnimationHostingLayer(string Id, string Element, int Star
 internal static class AnimationLayerHosting
 {
     /// <summary>Elements that give the scene its inks; hosted, they stop doing it and the other texts change color.</summary>
-    private static readonly string[] GroundElements = ["texture.brand-ground"];
+    internal static readonly string[] GroundElements = ["texture.brand-ground"];
 
     /// <summary>Hosts that refuse a ground. The older ones accept it, and a saved document may do it.</summary>
     private static readonly string[] GroundRefusingHosts = ["motion.move"];
