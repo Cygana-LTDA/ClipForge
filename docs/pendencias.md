@@ -194,10 +194,8 @@ O que falta: `docs/melhorias-organizacao.md`.
     depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
     `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
-68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
-    repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
-91. **Pasta única das marcas.** Cor e fonte de cada marca ficam em quatro lugares, e agora um teste avisa quando um deles muda
-    sozinho. Juntar tudo numa pasta só mexeria em 88 arquivos para ganhar pouco. Deixar como está? Indicação: sim. (ORG S12)
+68. **Arquivos que geram os vídeos aprovados.** Decidido pelo usuário em 24/12: ficam neste repositório, mesmo público. Falta
+    trazer de `artifacts/`; foto, nome de pessoa, gravação de voz e dado de cliente continuam fora. (ORG)
 
 ## Melhorias pedidas pelos agentes
 
