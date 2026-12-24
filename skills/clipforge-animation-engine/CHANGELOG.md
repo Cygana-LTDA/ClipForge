@@ -6,6 +6,7 @@
   - Tipo de prop `path` e ponto de andamento por `node` (`docs/index.html#animacao-caminho`).
   - `motion.path` v1: de 1 a 8 camadas andam por uma linha, com fila, direção e linha à vista opcionais. Guia em `references/elements-frames.md`; exemplos `animation/examples/path-demo.json` e `path-wide-demo.json`.
   - `npm run path` desenha o trajeto sobre a peça, para aprovar antes do vídeo.
+  - `npm run path:nodes` escreve os nós de uma forma pronta ou da linha de um SVG, do qual só lê o `d`.
 
 - **0.52.0 (2026-12-24, movimento vivo).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - Curvas `elastic(n,força)` e `bounce(n,altura)`, com batidas e picos em quadros inteiros.
