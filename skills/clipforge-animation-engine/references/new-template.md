@@ -228,8 +228,8 @@ há número ou afirmação (série em `data[]` com `source`), e B-roll de
 `fixtures/context/default.context.json`) e use `wordStart`/`wordEnd`.
 
 ```powershell
-npm run lint:example -- examples/<slug>-demo.json            # GPU (espera a vez na fila)
-npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem fila
+npm run lint:example -- examples/<slug>-demo.json            # GPU (pega o lock pesado)
+npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem lock
 npm run lint:example -- examples/<slug>-demo.json --out C:\temp\lint
 ```
 
@@ -352,7 +352,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
   têm de bater com o passe normal. Corrija o caminho da página ou do runtime;
   nunca regrave para esconder. A página de teste decodifica as imagens antes do
   primeiro seek, como o `ready` do runtime.
-- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` espera a vez na fila da máquina.
+- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` pega.
 - Superfície nova num kit já entra na suíte `surfaces-<marca>`: grave-a de novo. Para cobrir a versão nova de um
   template ou elemento com o exemplo da antiga, use `templateVersion` ou `elementVersion` em `SUITES`.
 
