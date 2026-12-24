@@ -1,10 +1,12 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { BORDER_COLOR, colorProp, FOCUS_PROP, LAND_COLOR, projectionProp, type ProjectionKind } from '../../../elements/map/shared-props.ts';
 import { TERRITORY_CODES_FIELD } from '../../../elements/map/territory-morph/manifest.ts';
 
 /** Frames per keyframe: 1.5–3 s at 30 fps (docs/index.html#animacao-catalogo, template 6). */
 export const TIMELINE_MIN_FRAMES = 45;
 export const TIMELINE_MAX_FRAMES = 90;
+/** Long videos in the horizontal: the narration may stay up to 10 s on one item. */
+export const TIMELINE_MAX_FRAMES_HORIZONTAL = 300;
 
 /**
  * `maps.timeline` v1 — territory timeline (docs/index.html#animacao-catalogo,
@@ -21,7 +23,7 @@ export const mapsTimelineEntry = defineEntry({
   category: 'maps',
   owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'keyframes', minFramesPerItem: TIMELINE_MIN_FRAMES, maxFramesPerItem: TIMELINE_MAX_FRAMES },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     keyframes: {
       type: 'list',
@@ -48,6 +50,11 @@ export const mapsTimelineEntry = defineEntry({
     borderColor: colorProp(BORDER_COLOR, 'Cor das fronteiras'),
     transitionFrames: { type: 'integer', required: false, default: 12, min: 1, max: 45, label: 'Quadros da transição' },
     background: colorProp('bg', 'Fundo'),
+  },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'perItem', itemsProp: 'keyframes', minFramesPerItem: TIMELINE_MIN_FRAMES, maxFramesPerItem: TIMELINE_MAX_FRAMES_HORIZONTAL },
+    },
   },
 });
 

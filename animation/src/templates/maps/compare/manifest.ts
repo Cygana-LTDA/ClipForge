@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { countryProp, LAND_COLOR, colorProp } from '../../../elements/map/shared-props.ts';
 import { LOCALE_VALUES, type NumberLocale } from '../../../elements/data/shared-props.ts';
 
@@ -8,6 +8,8 @@ export type CompareIcon = (typeof COMPARE_ICONS)[number];
 /** Frames per comparison: 3–5 s at 30 fps (docs/index.html#animacao-catalogo, template 6). */
 export const COMPARE_MIN_FRAMES = 90;
 export const COMPARE_MAX_FRAMES = 150;
+/** Long videos in the horizontal: the narration may stay up to 10 s on one item. */
+export const COMPARE_MAX_FRAMES_HORIZONTAL = 300;
 
 /**
  * `maps.compare` v1 — "A = B × N" (docs/index.html#animacao-catalogo, template 6):
@@ -25,7 +27,7 @@ export const mapsCompareEntry = defineEntry({
   category: 'maps',
   owner: 'livre',
   durationRule: { kind: 'perItem', itemsProp: 'comparisons', minFramesPerItem: COMPARE_MIN_FRAMES, maxFramesPerItem: COMPARE_MAX_FRAMES },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     comparisons: {
       type: 'list',
@@ -51,6 +53,11 @@ export const mapsCompareEntry = defineEntry({
     regionColor: colorProp(LAND_COLOR, 'Cor do território de A'),
     background: colorProp('bg', 'Fundo'),
     footnote: { type: 'boolean', required: false, default: true, label: 'Linha de fonte (das séries)' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'perItem', itemsProp: 'comparisons', minFramesPerItem: COMPARE_MIN_FRAMES, maxFramesPerItem: COMPARE_MAX_FRAMES_HORIZONTAL },
+    },
   },
 });
 

@@ -31,3 +31,27 @@ export const COMPARE_LAYOUT = {
   swarmStart: 14,
   endHold: 24,
 } as const;
+
+/**
+ * Horizontal (1920 × 1080): the equation in a column on the left, the map of A
+ * on the right with the whole height above the caption band, the source line
+ * below the band. The timing is the one of the vertical.
+ *
+ * - Column: 680 px from x 96, centered on the middle of the map (y 380): the
+ *   two flags with "=", then "× N", then the subtitle in up to two lines.
+ * - Map: 984 × 648. A tall country uses the height, a wide one the width.
+ */
+export const COMPARE_LAYOUT_HORIZONTAL = {
+  ...COMPARE_LAYOUT,
+  column: { left: 96, width: 680, middle: 380 },
+  rowGap: 40,
+  flagWidth: 216,
+  flagHeight: 162,
+  headerGap: 36,
+  equationSize: 120,
+  multiplierSize: 180,
+  subtitleSize: 52,
+  map: { left: 840, top: 56, right: 1824, bottom: 704 },
+  footnoteTop: 924,
+  footnoteSize: 40,
+} as const;
