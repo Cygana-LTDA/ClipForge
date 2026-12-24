@@ -16,6 +16,7 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
 - `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands and `acervo/`, the reusable library (one file per subject).
+- `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`).
 - `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`).
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `worker`: Python transcription and narration worker.

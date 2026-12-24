@@ -1,0 +1,27 @@
+{
+  "contract": "clipforge.frame-format",
+  "version": 1,
+  "default": "vertical",
+  "formats": [
+    {
+      "name": "vertical",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "maxFrames": 5400,
+      "pixelGrid": { "width": 180, "height": 320, "scale": 6 },
+      "textArea": null,
+      "captionArea": null
+    },
+    {
+      "name": "horizontal",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "maxFrames": 36000,
+      "pixelGrid": { "width": 480, "height": 270, "scale": 4 },
+      "textArea": { "left": 96, "top": 56, "right": 1824, "bottom": 1024 },
+      "captionArea": { "left": 336, "top": 728, "right": 1584, "bottom": 928 }
+    }
+  ]
+}

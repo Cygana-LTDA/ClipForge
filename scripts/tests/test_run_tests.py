@@ -442,6 +442,10 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
     (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
+    # the shared video formats: only the tests that compare the copies, never a whole suite
+    (["formats/formats.json"], run_tests.FORMAT_PARITY),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"]}),
+    (["animation/src/frame-formats.ts"], {"animation": [], "frontend": ["tests/frameFormats.test.ts"]}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):

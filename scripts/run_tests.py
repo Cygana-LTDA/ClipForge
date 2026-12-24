@@ -189,6 +189,11 @@ AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 
+# formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
+# A module that starts to draw with the formats adds its own rule.
+FORMAT_PARITY = {"scripts": ["test_formats.py"], "core": ["--filter", "FullyQualifiedName~FrameFormat"],
+                 "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
+
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
 CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
@@ -215,6 +220,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
+    (r"formats/formats\.json$", FORMAT_PARITY),
+    (r"formats/.*\.py$", {"scripts": ["test_formats.py"]}),
+    (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
     (r"worker/", {"worker": None}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
     # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
