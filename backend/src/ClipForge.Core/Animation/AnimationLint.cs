@@ -39,6 +39,8 @@ public static partial class AnimationLint
         // Caption over a face, a text or something that moves, and its change of tone inside a sentence
         // (animation/src/lint/caption-objects.ts and caption-tone.ts).
         "lint.caption.object_overlap", "lint.caption.tone_mid_sentence",
+        // What goes wrong only on the horizontal screen (animation/src/lint/wide-screen.ts).
+        "lint.picture.cropped", "lint.text.touching",
     ];
 
     /// <summary>
@@ -148,6 +150,7 @@ public static partial class AnimationLint
         "lint.safe_area.conservative" or "lint.safe_area.ad" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
+            or "lint.picture.cropped" or "lint.text.touching"
             or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };

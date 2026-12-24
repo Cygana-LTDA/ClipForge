@@ -11,6 +11,10 @@
 - **Template novo já no formato certo (2026-12-24).** `npm run new` recebe `--format vertical|horizontal|both`. Sem ele, pergunta a quem está no
   terminal, ou para com as três opções quando não há ninguém. O que sai para a vertical não muda (`references/new-template.md`, seção 2).
 
+- **Dois avisos na tela deitada (2026-12-24).** Nenhum bloqueia a entrega (`references/lint.md`).
+  - `lint.picture.cropped`: foto ou vídeo em pé com `cover` que mostra menos da metade da altura.
+  - `lint.text.touching`: nomes vizinhos colados em `data.scale-compare`.
+
 - **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
   - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
   - `make-placeholders.mjs <arquivo>` gera só aquela imagem.

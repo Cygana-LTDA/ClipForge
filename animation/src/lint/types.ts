@@ -166,6 +166,9 @@ export const LintCodes = {
   // sentence (lint/caption-tone.ts) (warnings).
   captionObjectOverlap: 'lint.caption.object_overlap',
   captionToneMidSentence: 'lint.caption.tone_mid_sentence',
+  // What goes wrong only on the horizontal screen (lint/wide-screen.ts) (warnings).
+  pictureCropped: 'lint.picture.cropped',
+  textTouching: 'lint.text.touching',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',

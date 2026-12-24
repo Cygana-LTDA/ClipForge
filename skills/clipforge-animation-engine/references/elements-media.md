@@ -59,7 +59,7 @@ com `runtime.render_failed`, nunca desenha vazio.
 | `media.lottie` | `asset` (Lottie), caixa, `fit` (`contain`), `speed`, `startSeconds`, `loop` (`false`) | Animação Lottie sem fundo: [`elements-lottie.md`](elements-lottie.md). |
 
 **Na tela deitada**, `fit` ganha dois valores, que a vertical recusa. O padrão continua `cover`, que numa foto em pé mostra só
-uma faixa, e nada avisa disso.
+uma faixa. O lint avisa quando menos da metade da altura aparece (`lint.picture.cropped`); escolher outro `focusY` o cala.
 
 - `whole` (`media.image`, `media.ken-burns`, `media.video`): a imagem inteira sobre ela mesma ampliada e desfocada, sem
   barras. `focusX` a encosta num lado e libera o outro para o texto.

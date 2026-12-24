@@ -7,6 +7,7 @@ export { lottieTextIssues, lottieTextLayers } from './lottie-text.ts';
 export { transitionIssues } from './transition.ts';
 export { CaptionObjectsLint } from './caption-objects.ts';
 export { captionToneIssues } from './caption-tone.ts';
+export { WideScreenLint } from './wide-screen.ts';
 export { layerMotion } from './passage.ts';
 export { horizontalPlace } from './horizontal-place.ts';
 export { LayoutLint, isEntranceOvershoot, placePath, propsPath, sortIssues, textContrast, textPath } from './analyze.ts';

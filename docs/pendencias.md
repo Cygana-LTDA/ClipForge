@@ -249,8 +249,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
 128. **Tela da animação:** não mostra quantos quadros um render reaproveitou, embora a API devolva `resumedFrames`. E o estilo geral
     de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».
-130. **Avisos que faltam na tela deitada:** foto em pé com `cover`, que mostra só uma faixa; e nome de uma palavra só, muito longo,
-    que pode encostar no vizinho em `data.scale-compare` com cinco países.
 132. `media.image`, `media.ken-burns` e `media.video` não têm quadro de referência na vertical: uma mudança no desenho passa sem aviso.
 139. **Faltas que o vídeo de prova deitado mostrou.** `data.bar-reveal` enche a barra com o maior valor, então 70% parece 100%: falta
     uma opção de máximo. `basic.text` com `align: left` ainda usa `x` como o meio do bloco, e o texto corta. `text.caption` em

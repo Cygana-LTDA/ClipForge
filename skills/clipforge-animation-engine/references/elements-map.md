@@ -61,7 +61,8 @@ degradê.
 - `map.flag-fill`, `data.sprite-swarm` e `data.scale-compare`: caixa 96–1824 × 56–704.
 - O enquadramento inclui as ilhas a até 3° do território principal. O mundo sai sem a Antártida, a menos que ela seja
   destacada.
-- `data.scale-compare`: todo país tem rótulo, e a fila abre espaço para ele; a escala é a mesma para todos.
+- `data.scale-compare`: todo país tem rótulo, e a fila abre espaço para ele; a escala é a mesma para todos. Um nome de uma
+  palavra só não quebra: com cinco países, os de 12 letras já encostam, e o lint avisa (`lint.text.touching`).
 
 ## Elementos
 
