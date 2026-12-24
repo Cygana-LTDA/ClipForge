@@ -3,6 +3,7 @@ import { ProductionApiError } from './productionApi'
 const api = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 export const opportunityPath = '/production/opportunities'
 
+/** 'vidiq' only comes in themes saved before that import was removed. */
 export type Source = 'manual' | 'google_trends' | 'vidiq'
 export type ReviewDecision = 'approved' | 'rejected'
 export type OpportunityStatus = 'pending_review' | ReviewDecision
@@ -10,18 +11,16 @@ export type Rank = {
   score: number
   signals: { name: string; value: number; points: number; maximumPoints: number }[]
 }
-type Cost = {
-  observedCredits: number | null
-  observedCost: number | null
-  currency: string | null
-}
-export type Observation = Cost & {
+export type Observation = {
   id: string
   observedAt: string
   recordedAt: string
   searchVolume: number | null
   competitionScore: number | null
   providerOverallScore: number | null
+  observedCredits: number | null
+  observedCost: number | null
+  currency: string | null
   sourceReference: string | null
   payload: { sha256: string; path: string } | null
   rank: Rank
@@ -49,7 +48,7 @@ export type IngestResult = {
   createdOpportunities: number
   createdObservations: number
   skippedObservations: number
-  items: (Cost & { term: string; effect: 'new_opportunity' | 'new_observation' | 'duplicate'; rank: Rank })[]
+  items: { term: string; effect: 'new_opportunity' | 'new_observation' | 'duplicate'; rank: Rank }[]
 }
 
 export function listOpportunities(query: URLSearchParams, signal?: AbortSignal) {
@@ -60,7 +59,7 @@ export function readOpportunity(id: string, signal?: AbortSignal) {
   return request<OpportunityDetail>(`/${encodeURIComponent(id)}`, { signal })
 }
 
-export function createOpportunity(input: { term: string; region?: string; language?: string }) {
+export function createOpportunity(input: { term: string; region?: string; language?: string; sourceUrl?: string; observedAt?: string }) {
   return command<OpportunityDetail>('', JSON.stringify(input), crypto.randomUUID())
 }
 
@@ -75,14 +74,6 @@ export function readTrendsStatus(signal?: AbortSignal) {
 
 export function collectTrends(region: string) {
   return command<IngestResult>('/trends/collect', JSON.stringify({ region }))
-}
-
-export function previewOpportunityImport(packageText: string) {
-  return command<IngestResult>('/imports/preview', packageText)
-}
-
-export function applyOpportunityImport(packageText: string, key: string) {
-  return command<IngestResult>('/imports/apply', packageText, key)
 }
 
 function command<T>(path: string, body: string, key?: string) {

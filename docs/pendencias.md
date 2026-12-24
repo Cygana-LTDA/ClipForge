@@ -86,7 +86,6 @@ O que falta: `docs/melhorias-producao.md`.
 
 2. **Paridade em vídeos longos.** Passou em 1 e 5 min. Faltam 30, 60 e 120 min, com o computador livre
    por cerca de 1 h 30. (PRO, «A conferir»)
-3. **vidIQ.** O pacote entra por arquivo, é opcional e nunca foi usado com uma conta real. Manter ou tirar? (PRO, «A conferir»)
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
    «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. (PRO S3)
 5. **Publicação e analytics (futuro).** OAuth fora do repositório; upload privado ou
@@ -97,7 +96,8 @@ O que falta: `docs/melhorias-producao.md`.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
-Pexels e Pixabay não serão usados: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
+Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
+O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
 
 ### Anúncios verticais
 

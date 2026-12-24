@@ -4,20 +4,12 @@ using ClipForge.Api.Services.Production;
 namespace ClipForge.Api.Services.Opportunities;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ManualOpportunityInput(string? Term, string? Region, string? Language, ProductionActor? Actor);
+public sealed record ManualOpportunityInput(string? Term, string? Region, string? Language, ProductionActor? Actor,
+    string? SourceUrl = null, string? ObservedAt = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OpportunityReviewInput(Guid ExpectedObservationId, string? Decision, bool Confirmed, string? Reason,
     ProductionActor? Actor);
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record OpportunityImportInput(string? Contract, int SchemaVersion, string? Source,
-    IReadOnlyList<VidIqObservationInput?>? Observations, ProductionActor? Producer);
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record VidIqObservationInput(string? Term, string? Region, string? Language, string? ObservedAt,
-    long? SearchVolume, decimal? CompetitionScore, decimal? ProviderOverallScore, int? ObservedCredits,
-    decimal? ObservedCost, string? Currency, string? SourceReference);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TrendsCollectionInput(string? Region);
@@ -30,21 +22,21 @@ public sealed record OpportunityDetail(OpportunitySummary Opportunity, IReadOnly
 public sealed record OpportunityDecision(string Status, DateTimeOffset At, Guid ObservationId, string Reason);
 public sealed record OpportunityAudit(string Action, string RequestId, string? AgentRunId, string? Skill, string? SkillVersion,
     DateTimeOffset At);
+/// <summary>Competition, provider score, credits and cost are only filled in observations of the removed vidIQ import.</summary>
 public sealed record OpportunityObservationView(Guid Id, DateTimeOffset ObservedAt, DateTimeOffset RecordedAt,
     long? SearchVolume, decimal? CompetitionScore, decimal? ProviderOverallScore, int? ObservedCredits,
     decimal? ObservedCost, string? Currency, string? SourceReference, OpportunityPayload? Payload, OpportunityRank Rank);
 public sealed record OpportunityPayload(string Sha256, string Path);
 public sealed record OpportunityRank(int Score, IReadOnlyList<OpportunitySignal> Signals);
 public sealed record OpportunitySignal(string Name, decimal Value, int Points, int MaximumPoints);
-public sealed record OpportunityIngestItem(string Term, string? Region, string? Language, Guid? OpportunityId,
-    Guid? ObservationId, string Effect, OpportunityRank Rank, int? ObservedCredits, decimal? ObservedCost, string? Currency);
-public sealed record OpportunityIngestResult(string Source, bool DryRun, string PayloadSha256, int CreatedOpportunities,
+public sealed record OpportunityIngestItem(string Term, string? Region, string? Language, Guid OpportunityId,
+    Guid ObservationId, string Effect, OpportunityRank Rank);
+public sealed record OpportunityIngestResult(string Source, string PayloadSha256, int CreatedOpportunities,
     int CreatedObservations, int SkippedObservations, IReadOnlyList<OpportunityIngestItem> Items);
 public sealed record TrendsCollectionStatus(bool ScheduleEnabled, IReadOnlyList<string> Regions, int IntervalMinutes);
 
 internal sealed record ObservationCandidate(string Source, string Term, string NormalizedTerm, string? Region, string? Language,
-    long ObservedAtMs, long? SearchVolume = null, decimal? CompetitionScore = null, decimal? ProviderOverallScore = null,
-    int? ObservedCredits = null, decimal? ObservedCost = null, string? Currency = null, string? SourceReference = null);
+    long ObservedAtMs, long? SearchVolume = null, string? SourceReference = null);
 
 internal sealed class OpportunityRequestException(int status, string code, string message) : Exception(message)
 {

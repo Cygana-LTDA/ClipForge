@@ -56,7 +56,7 @@ public sealed partial class TrendsDiscoveryService(
                 throw InvalidFeed();
             }
 
-            return await opportunities.IngestAsync(Trends, entries, payload, dryRun: false, key: null, ct);
+            return await opportunities.IngestAsync(Trends, entries, payload, ct);
         }
         finally
         {

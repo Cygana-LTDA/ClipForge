@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.VisualAssets;
 
 namespace ClipForge.Api.Services.Opportunities;
 
@@ -9,6 +10,7 @@ internal static class OpportunityRules
 {
     public const string Manual = "manual";
     public const string Trends = "google_trends";
+    /// <summary>Only in themes saved before the vidIQ import was removed (24/12/2026). They still list, open, rank and take a decision.</summary>
     public const string VidIq = "vidiq";
     public const string Pending = "pending_review";
     public const string Approved = "approved";
@@ -55,43 +57,24 @@ internal static class OpportunityRules
             NormalizeLanguage(language), observedAtMs);
     }
 
-    public static ObservationCandidate[] ValidateImport(OpportunityImportInput input)
+    /// <summary>The page where a manual theme was found and when. Null when the theme came without a source.</summary>
+    public static (string Url, long ObservedAtMs)? ManualSource(ManualOpportunityInput input, long nowMs)
     {
-        if (input.Contract != "clipforge.opportunity-import" || input.SchemaVersion != 1 || input.Source != VidIq)
-            throw Invalid("unsupported_contract", "Envie clipforge.opportunity-import v1 com source=vidiq.");
-        if (input.Observations is not { Count: >= 1 and <= 100 })
-            throw Invalid("invalid_observations", "Envie de 1 a 100 observações vidIQ.");
-        return input.Observations.Select(ValidateVidIqObservation).ToArray();
-    }
-
-    private static ObservationCandidate ValidateVidIqObservation(VidIqObservationInput? input)
-    {
-        if (input is null || input.ObservedAt is not { Length: > 19 } timestamp ||
-            (!timestamp.EndsWith('Z') && (timestamp[^6] is not ('+' or '-') || timestamp[^3] != ':'))
+        if (input.SourceUrl is null)
+            return input.ObservedAt is null ? null
+                : throw Invalid("missing_source_url", "A data da consulta acompanha o link da fonte. Informe sourceUrl.");
+        if (input.SourceUrl.Length > 1000 || !VisualAssetValidation.HttpUri(input.SourceUrl, out _))
+            throw Invalid("invalid_source_url", "O link da fonte precisa ser HTTP(S), sem credenciais e com até 1000 caracteres.");
+        if (input.ObservedAt is null)
+            return (input.SourceUrl, nowMs);
+        if (input.ObservedAt is not { Length: > 19 } timestamp
+            || (!timestamp.EndsWith('Z') && (timestamp[^6] is not ('+' or '-') || timestamp[^3] != ':'))
             || !DateTimeOffset.TryParseExact(timestamp, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var observedAt))
-            throw Invalid("invalid_observation", "Cada observação precisa de observedAt em ISO 8601 com fuso explícito.");
-        if (input.SearchVolume is < 0 || input.CompetitionScore is < 0 or > 100 || input.ProviderOverallScore is < 0 or > 100)
-            throw Invalid("invalid_metrics", "Volume deve ser não negativo. Competição e pontuação vidIQ vão de 0 a 100.");
-        if (input.SearchVolume is null && input.CompetitionScore is null && input.ProviderOverallScore is null)
-            throw Invalid("missing_metrics", "Informe pelo menos uma métrica numérica observada no vidIQ.");
-        if (input.ObservedCredits is < 0 || input.ObservedCost is < 0 ||
-            (input.ObservedCost is null) != (input.Currency is null) ||
-            (input.Currency is not null && (input.Currency.Length != 3 || !input.Currency.All(char.IsAsciiLetterUpper))))
-            throw Invalid("invalid_cost", "Informe créditos reais não negativos. Custos em dinheiro exigem moeda de três letras maiúsculas.");
-        if (string.IsNullOrWhiteSpace(input.SourceReference) || input.SourceReference.Length > 1000)
-            throw Invalid("missing_source_reference", "Identifique a tela, consulta ou resultado observado em sourceReference.");
-
-        return Candidate(VidIq, input.Term, input.Region, input.Language, observedAt.ToUnixTimeMilliseconds()) with
-        {
-            SearchVolume = input.SearchVolume,
-            CompetitionScore = input.CompetitionScore,
-            ProviderOverallScore = input.ProviderOverallScore,
-            ObservedCredits = input.ObservedCredits,
-            ObservedCost = input.ObservedCost,
-            Currency = input.Currency,
-            SourceReference = input.SourceReference,
-        };
+            throw Invalid("invalid_observation", "Informe observedAt em ISO 8601 com fuso explícito.");
+        var observedAtMs = observedAt.ToUnixTimeMilliseconds();
+        return observedAtMs <= nowMs ? (input.SourceUrl, observedAtMs)
+            : throw Invalid("invalid_observation", "A data da consulta não pode estar no futuro.");
     }
 
     public static OpportunityRank Rank(string source, long? volume, decimal? competition, decimal? providerOverall)
@@ -134,11 +117,13 @@ internal static class OpportunityRules
             identity,
             candidate.ObservedAtMs,
             candidate.SearchVolume,
-            candidate.CompetitionScore,
-            candidate.ProviderOverallScore,
-            candidate.ObservedCredits,
-            candidate.ObservedCost,
-            candidate.Currency,
+            // Metrics of the removed vidIQ import. They stay in the hash, always null, so a trend already in the
+            // database keeps its fingerprint and is not recorded twice.
+            CompetitionScore = (decimal?)null,
+            ProviderOverallScore = (decimal?)null,
+            ObservedCredits = (int?)null,
+            ObservedCost = (decimal?)null,
+            Currency = (string?)null,
         });
     }
 

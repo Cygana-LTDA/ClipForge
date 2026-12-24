@@ -38,19 +38,13 @@
 }
 
 .opportunity-filters,
-.opportunity-pagination,
-.opportunity-import-preview {
+.opportunity-pagination {
   margin-block: 16px;
 }
 
-.opportunity-import-preview ul,
 .opportunity-signals {
   padding-inline-start: 20px;
   overflow-wrap: anywhere;
-}
-
-.opportunity-import-preview li + li {
-  margin-block-start: 8px;
 }
 
 .opportunity-observation {

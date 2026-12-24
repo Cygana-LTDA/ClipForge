@@ -1,17 +1,20 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Api.Data;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Opportunities;
 using ClipForge.Api.Services.Production;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class OpportunityServiceTests
+public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-01", "run-01", "clipforge-opportunity-researcher", "1.0.0");
@@ -19,8 +22,7 @@ public sealed class OpportunityServiceTests
     [Fact]
     public async Task Manual_theme_is_resumable_without_external_sources_and_requires_a_human_decision()
     {
-        using var store = new TestStore();
-        await store.MigrateAsync();
+        using var store = new TestStore(migrated);
         var service = store.OpenService();
         var created = await service.CreateManualAsync(new("Plâncton  costeiro", "br", "pt-BR", Agent), "manual-01", Ct);
         var id = created.Opportunity.Id;
@@ -61,62 +63,75 @@ public sealed class OpportunityServiceTests
     }
 
     [Fact]
-    public async Task VidIq_preview_and_invalid_packages_do_not_write_and_apply_preserves_observed_costs_and_bytes()
+    public async Task Manual_theme_keeps_the_source_link_and_date_of_each_visit()
     {
-        using var store = new TestStore();
-        await store.MigrateAsync();
+        using var store = new TestStore(migrated);
         var service = store.OpenService();
-        var invalid = await FixtureAsync("vidiq.invalid.json");
-        await Assert.ThrowsAnyAsync<Exception>(() => service.ImportAsync(invalid, "invalid-import", Ct));
-        var fixture = await FixtureAsync("vidiq.valid.json");
-        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() =>
-            service.ImportAsync(Edit(fixture, "1,", "1, \"schemaVersion\": 1,"), "duplicate-property", Ct));
-        var preview = await service.ImportAsync(fixture, null, Ct);
-        Assert.True(preview.DryRun);
-        Assert.Equal(1, preview.CreatedOpportunities);
-        Assert.Equal(1, preview.CreatedObservations);
-        Assert.Null(Assert.Single(preview.Items).OpportunityId);
-        Assert.Equal(0, (await service.ListAsync(null, null, null, null, null, 10, 0, Ct)).Total);
-        Assert.False(Directory.Exists(Path.Combine(store.Paths.Root, "production", "opportunity-payloads")));
+        const string page = "https://trends.google.com/trends/explore?q=plankton";
+        var input = new ManualOpportunityInput("Plankton", "US", "en", Agent, page, "2026-11-20T12:00:00-03:00");
+        var created = await service.CreateManualAsync(input, "first", Ct);
+        Assert.Equal(page, created.Opportunity.LatestObservation.SourceReference);
+        Assert.Equal(new DateTimeOffset(2026, 11, 20, 15, 0, 0, TimeSpan.Zero), created.Opportunity.LatestObservation.ObservedAt);
+        Assert.Empty(created.Opportunity.LatestObservation.Rank.Signals);
 
-        var accepted = await service.ImportAsync(fixture, "apply", Ct);
-        var item = Assert.Single(accepted.Items);
-        Assert.Equal("new_opportunity", item.Effect);
-        Assert.Equal(0, item.ObservedCredits);
-        Assert.Null(item.ObservedCost);
-        Assert.Equal(80, item.Rank.Score);
-        Assert.Equal(["vidiq_search_volume", "vidiq_inverse_competition"], item.Rank.Signals.Select(signal => signal.Name));
-        var id = Assert.IsType<Guid>(item.OpportunityId);
-        var confirmed = await store.OpenService().GetAsync(id, Ct);
-        var observation = Assert.Single(confirmed.Observations);
-        Assert.Equal(item.ObservationId, observation.Id);
-        var payload = Assert.IsType<OpportunityPayload>(observation.Payload);
-        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(fixture)), payload.Sha256);
-        Assert.Equal(fixture, await File.ReadAllBytesAsync(Path.Combine(store.Paths.Root, payload.Path), Ct));
-        var retry = await service.ImportAsync(fixture, "apply", Ct);
-        Assert.Equal(item.ObservationId, Assert.Single(retry.Items).ObservationId);
-        var duplicate = await service.ImportAsync(fixture, "apply-again", Ct);
-        Assert.Equal(0, duplicate.CreatedObservations);
-        Assert.Equal("duplicate", Assert.Single(duplicate.Items).Effect);
+        Assert.Single((await service.CreateManualAsync(input, "same-visit", Ct)).Observations);
+        var visited = await service.CreateManualAsync(input with { SourceUrl = "https://www.youtube.com/results?search_query=plankton", ObservedAt = null },
+            "second", Ct);
+        Assert.Equal(created.Opportunity.Id, visited.Opportunity.Id);
+        Assert.Equal(2, visited.Observations.Count);
+        Assert.StartsWith("https://www.youtube.com/", visited.Opportunity.LatestObservation.SourceReference);
 
-        var edited = Edit(fixture, "12:40:00Z", "14:40:00+01:00");
-        var next = await service.ImportAsync(edited, "next-observation", Ct);
-        Assert.Equal("new_observation", Assert.Single(next.Items).Effect);
-        var stale = await Assert.ThrowsAnyAsync<Exception>(() =>
-            service.ReviewAsync(id, new(observation.Id, "rejected", true, "Tema fora de escopo", null), "stale", Ct));
-        Assert.Contains("mais recente", stale.Message);
-        confirmed = await service.GetAsync(id, Ct);
-        Assert.Equal(2, confirmed.Observations.Count);
-        await service.ReviewAsync(id, new(confirmed.Opportunity.LatestObservation.Id, "rejected", true, "Tema fora de escopo", null),
-            "current", Ct);
-        Assert.Equal("rejected", (await store.OpenService().GetAsync(id, Ct)).Opportunity.Status);
+        foreach (var (wrong, code) in new[]
+        {
+            (input with { SourceUrl = null }, "missing_source_url"), (input with { SourceUrl = "javascript:alert(1)" }, "invalid_source_url"),
+            (input with { ObservedAt = "2026-11-20" }, "invalid_observation"), (input with { ObservedAt = "2999-01-01T00:00:00Z" }, "invalid_observation"),
+        })
+            Assert.Equal(code, (await Assert.ThrowsAsync<OpportunityRequestException>(() => service.CreateManualAsync(wrong, "wrong", Ct))).Code);
+    }
+
+    [Fact]
+    public async Task VidIq_observations_already_saved_still_list_open_and_take_a_decision()
+    {
+        using var store = new TestStore(migrated);
+        var hash = new string('a', 64);
+        var saved = await store.SaveVidIqAsync(hash);
+        var service = store.OpenService();
+        Assert.Equal(saved, Assert.Single((await service.ListAsync(null, null, "vidiq", "US", "en", 10, 0, Ct)).Items).Id);
+        var detail = await service.GetAsync(saved, Ct);
+        var observation = Assert.Single(detail.Observations);
+        Assert.Equal((99999L, 25m, 62m), (observation.SearchVolume, observation.CompetitionScore, observation.ProviderOverallScore));
+        Assert.Equal((3, 1.5m, "USD"), (observation.ObservedCredits, observation.ObservedCost, observation.Currency));
+        Assert.Equal(new OpportunityPayload(hash, $"production/opportunity-payloads/{hash}.json"), observation.Payload);
+        Assert.Equal(80, observation.Rank.Score);
+        Assert.Equal(["vidiq_search_volume", "vidiq_inverse_competition"], observation.Rank.Signals.Select(signal => signal.Name));
+        var decided = await service.ReviewAsync(saved, new(observation.Id, "approved", true, "Interesse editorial", null), "review", Ct);
+        Assert.Equal("approved", decided.Opportunity.Status);
+    }
+
+    [Theory]
+    [InlineData("preview")]
+    [InlineData("apply")]
+    public async Task Package_import_is_refused_with_what_replaced_it(string step)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddOpportunities(builder.Configuration);
+        await using var app = builder.Build();
+        app.MapOpportunityEndpoints();
+        var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>()
+            .Single(route => route.RoutePattern.RawText == $"/api/opportunities/imports/{step}");
+        using var body = new MemoryStream();
+        var context = new DefaultHttpContext { RequestServices = app.Services };
+        context.Request.Method = "POST";
+        context.Response.Body = body;
+        await endpoint.RequestDelegate!(context);
+        Assert.Equal(410, context.Response.StatusCode);
+        Assert.Equal("opportunity_import_removed", System.Text.Json.JsonDocument.Parse(body.ToArray()).RootElement.GetProperty("code").GetString());
     }
 
     [Fact]
     public async Task Trends_collection_serializes_retries_and_filters_only_source_reported_languages()
     {
-        using var store = new TestStore();
-        await store.MigrateAsync();
+        using var store = new TestStore(migrated);
         var service = store.OpenService();
         var fixture = await FixtureAsync("google-trends.rss.xml");
         using var client = new HttpClient(new TrendsFixtureHandler(fixture));
@@ -151,7 +166,7 @@ public sealed class OpportunityServiceTests
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), $"clipforge-opportunities-{Guid.NewGuid():N}");
 
-        public TestStore()
+        public TestStore(MigratedDatabase migrated)
         {
             Paths = new AppPaths(Path.Combine(root, "data"));
             var connection = new SqliteConnectionStringBuilder
@@ -159,6 +174,7 @@ public sealed class OpportunityServiceTests
                 DataSource = Path.Combine(Paths.Root, "database", "opportunities.db"),
                 Pooling = false,
             };
+            migrated.CopyTo(connection.DataSource);
             Factory = new TestDbFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
         }
 
@@ -166,10 +182,24 @@ public sealed class OpportunityServiceTests
         private TestDbFactory Factory { get; }
         public OpportunityService OpenService() => new(Factory, Paths, TimeProvider.System);
 
-        public async Task MigrateAsync()
+        /// <summary>The rows that the removed vidIQ import left in a database.</summary>
+        public async Task<Guid> SaveVidIqAsync(string payloadHash)
         {
             await using var db = Factory.CreateDbContext();
-            await db.Database.MigrateAsync(Ct);
+            var row = new Opportunity
+            {
+                Id = Guid.NewGuid(), Fingerprint = "vidiq-theme", Source = "vidiq", Term = "Microbial fuel cells",
+                NormalizedTerm = "MICROBIAL FUEL CELLS", Region = "US", Language = "en", Status = "pending_review", CreatedAtMs = 1,
+            };
+            row.Observations.Add(new OpportunityObservation
+            {
+                Id = Guid.NewGuid(), OpportunityId = row.Id, Fingerprint = "vidiq-observation", ObservedAtMs = 1, RecordedAtMs = 1,
+                SearchVolume = 99999, CompetitionScore = 25, ProviderOverallScore = 62, ObservedCredits = 3, ObservedCost = 1.5m,
+                Currency = "USD", SourceReference = "vidIQ keyword result", PayloadSha256 = payloadHash, RankScore = 80,
+            });
+            db.Add(row);
+            await db.SaveChangesAsync(Ct);
+            return row.Id;
         }
 
         public void Dispose() => Directory.Delete(root, recursive: true);

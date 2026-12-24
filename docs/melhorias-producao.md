@@ -44,7 +44,6 @@ Em ordem de prioridade. Tudo entra como campo opcional ou versão nova: document
 
 Entre parênteses, a data e o resultado do que já se conferiu; linha sem data nunca foi conferida. O que passou por inteiro sai.
 
-- Pacote do vidIQ vindo de uma conta real.
 - Paridade em 30, 60 e 120 min, uma duração por vez, com a máquina livre, cerca de 1 h 30 (21/12: passou em 1 e 5 min):
   `CLIPFORGE_NARRATIVE_PARITY_MINUTES` e `CLIPFORGE_NARRATIVE_PARITY_OUT`, com
   `run_tests.py api -- --filter FullyQualifiedName~NarrativeParity`.
@@ -59,6 +58,7 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
 ## O que fica de fora
 
 - Pexels, Pixabay e outros bancos de imagem: o material é feito por nós, sem depender de fora (usuário, 24/12).
+- vidIQ: a pesquisa de temas é feita no navegador (usuário, 24/12).
 - MediaPipe para dizer se a pessoa olha para a câmera: o pacote envia métricas de uso ao Google, e o usuário decidiu não
   instalar (24/12). O `gaze.py` continua opcional.
 - Conferir de novo o material de 30/11: já aprovado (24/12).
@@ -71,4 +71,3 @@ Entre parênteses, a data e o resultado do que já se conferiu; linha sem data n
   bastarem. Pedem modelo novo.
 - `chrome-headless-shell` com BeginFrame: o modo por software já repete os pixels.
 - Lottie e outras bibliotecas de animação para as cenas do anúncio.
-- Chamar vidIQ, Pexels ou Pixabay de dentro do render.
