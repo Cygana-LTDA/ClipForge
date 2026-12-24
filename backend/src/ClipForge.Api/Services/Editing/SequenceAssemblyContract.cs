@@ -62,7 +62,9 @@ public static class SequenceAssemblyContract
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
             ["delete-graphics"] = ["id"],
             ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?", "keys?"],
-            ["delete-title"] = ["id"]
+            ["delete-title"] = ["id"],
+            ["put-music"] = ["assetId", "startFrame", "endFrame", "gainDb", "fromSeconds?", "fadeInFrames?", "fadeOutFrames?", "duckDb?", "loop?"],
+            ["delete-music"] = []
         },
         montage = SequenceMontageContract.Capabilities,
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
@@ -75,6 +77,8 @@ public static class SequenceAssemblyContract
         broll = new { SequenceBroll.TrackId, SequenceBroll.MaxItems, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
         graphics = new { SequenceGraphics.TrackId, kind = SequenceGraphics.TrackKind, SequenceGraphics.MaxItems,
             overlayProfile = Core.Animation.AnimationRenderProfiles.Overlay, fps = 30 },
+        music = new { SequenceMusic.TrackId, kind = SequenceMusic.TrackKind, SequenceMusic.MinGainDb, SequenceMusic.MaxGainDb,
+            SequenceMusic.MinDuckDb, SequenceMusic.MaxDuckDb, formats = SequenceMusicAssets.Formats, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,

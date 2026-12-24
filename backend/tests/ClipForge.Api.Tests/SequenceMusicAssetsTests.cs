@@ -6,6 +6,7 @@ using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Production;
 using ClipForge.Core.Editing;
+using ClipForge.Core.Transcripts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +21,7 @@ public sealed class SequenceMusicAssetsTests : IDisposable
     private readonly Guid project = Guid.NewGuid();
     private readonly AppPaths paths;
     private readonly SequenceMusicAssets assets;
+    private readonly SequenceService sequences;
 
     public SequenceMusicAssetsTests()
     {
@@ -32,6 +34,8 @@ public sealed class SequenceMusicAssetsTests : IDisposable
             db.SaveChanges();
         }
         assets = new(contexts, paths, runner, TimeProvider.System);
+        sequences = new(contexts, new(runner), TimeProvider.System, new TranscriptSnapshotReader(),
+            new(contexts, paths, new(paths, runner), TimeProvider.System), null, assets);
     }
 
     [Fact]
@@ -77,12 +81,19 @@ public sealed class SequenceMusicAssetsTests : IDisposable
     public async Task AFileOrARecordChangedAfterTheAuthorizationIsRefused()
     {
         var asset = await ImportAsync(await ToneAsync("tom.flac", "48000", 1.1));
+        // The batch reads the same record and bytes, and says which operation has the problem.
+        var put = new PutMusic(asset.Id, 0, 30, -12);
+        Assert.Equal((1, asset.Id), (await sequences.ReadMusicAsync(project, [new DeleteMusic(), put], default)).Select(found => (found.Key, found.Value.Id)).Single());
+        Assert.Equal(1, (await Assert.ThrowsAsync<AssemblyOperationException>(() =>
+            sequences.ReadMusicAsync(project, [put, put with { AssetId = new string('0', 64) }], default))).Index);
         var blob = Directory.EnumerateFiles(Path.Combine(paths.Root, "production", "sequence-music", "media"), "*.flac", SearchOption.AllDirectories).Single();
         var bytes = await File.ReadAllBytesAsync(blob);
         bytes[^1] ^= 1;
         await File.WriteAllBytesAsync(blob, bytes);
         Assert.Contains("mudou desde a autorização",
             (await Assert.ThrowsAsync<SequenceMediaException>(() => assets.OpenVerifiedAsync(asset.Media, default))).Message);
+        Assert.Contains("mudou desde a autorização",
+            (await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.ReadMusicAsync(project, [put], default))).Message);
 
         var catalog = Path.Combine(paths.Project(project), "sequence-music");
         var record = Path.Combine(catalog, asset.Id + ".json");

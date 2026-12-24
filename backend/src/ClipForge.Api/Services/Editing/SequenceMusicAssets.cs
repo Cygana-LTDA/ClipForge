@@ -21,6 +21,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
     internal const string Sound = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB";
     private const string InvalidFile = "Use uma música em WAV, FLAC, MP3 ou M4A, sem faixa de vídeo e sem erro de leitura. Se o arquivo toca em outros programas, exporte-o de novo em WAV.";
     private const double SilentLufs = -69;
+    internal static readonly string[] Formats = ["wav", "flac", "mp3", "m4a"];
     private sealed record Entry(string Schema, int Version, SequenceMusicMedia Media, SequenceBrollCredit Credit);
 
     internal async Task<SequenceMusicAsset> ImportAsync(Guid projectId, HttpRequest request, CancellationToken ct)
@@ -177,7 +178,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
 
     private static bool ValidId(string? id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigitLower);
     private string BlobRoot => Path.Combine(paths.Root, "production", "sequence-music");
-    private string BlobPath(SequenceMusicMedia media) => ValidId(media.Sha256) && media.Extension is "wav" or "flac" or "mp3" or "m4a"
+    private string BlobPath(SequenceMusicMedia media) => ValidId(media.Sha256) && Formats.Contains(media.Extension)
         ? paths.SafeUnderRoot(Path.Combine(BlobRoot, "media", media.Sha256[..2], $"{media.Sha256}.{media.Extension}"))
         : throw new SequenceMediaException("O registro da música tem um hash ou formato inválido.");
     private string CatalogFolder(Guid projectId) => paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-music"));

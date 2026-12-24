@@ -114,6 +114,7 @@ public sealed partial class SequenceService
             return SequenceGraphics.Project(SequenceBroll.Project(SequenceGraphics.Strip(basis), request.Name, updated.Broll),
                 request.Name, updated.Graphics);
         }
+        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct);
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
         var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
@@ -178,7 +179,7 @@ public sealed partial class SequenceService
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance) : null!) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
@@ -351,6 +352,7 @@ public sealed partial class SequenceService
             Changes(before.Tracks, after.Tracks, t => t.Id, (a, b) => a.Kind == b.Kind && a.Unit == b.Unit &&
                 a.Items.SequenceEqual(b.Items) &&
                 (a.Id != SequenceTitles.TrackId || StructuralEqual(before.Assembly?.Titles, after.Assembly?.Titles)) &&
+                (a.Id != SequenceMusic.TrackId || before.Assembly?.Music == after.Assembly?.Music) &&
                 before.Assembly?.Tracks.SingleOrDefault(t => t.Id == a.Id)?.Mix ==
                 after.Assembly?.Tracks.SingleOrDefault(t => t.Id == b.Id)?.Mix));
 

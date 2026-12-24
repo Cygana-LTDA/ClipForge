@@ -26,7 +26,8 @@ public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<Assembl
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null);
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -58,6 +59,8 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(DeleteGraphics), "delete-graphics")]
 [JsonDerivedType(typeof(PutTitle), "put-title")]
 [JsonDerivedType(typeof(DeleteTitle), "delete-title")]
+[JsonDerivedType(typeof(PutMusic), "put-music")]
+[JsonDerivedType(typeof(DeleteMusic), "delete-music")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -111,13 +114,15 @@ public static class SequenceAssembler
         CancellationToken ct = default, IReadOnlyDictionary<Guid, VideoFinish>? cutFraming = null,
         Action<int, AssemblySegment, ZoomFrames>? reportZoom = null,
         IReadOnlyDictionary<int, SequenceBrollAsset>? visualAssets = null,
-        IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null)
+        IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null,
+        IReadOnlyDictionary<int, SequenceMusicAsset>? musicAssets = null)
     {
         var tracks = original.Tracks.ToList();
         var segments = original.Segments.ToList();
         var broll = (original.Broll ?? []).ToList();
         var graphics = (original.Graphics ?? []).ToList();
         var timedTitles = (original.Titles ?? []).ToList();
+        var music = new SequenceMusicEdit(original.Music, original.DurationFrames);
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
         for (var index = 0; index < commands.Count; index++)
@@ -251,6 +256,9 @@ public static class SequenceAssembler
                     case PutTitle or DeleteTitle:
                         SequenceTitles.Change(timedTitles, commands[index]);
                         break;
+                    case PutMusic or DeleteMusic:
+                        music.Change(index, commands[index], musicAssets?.GetValueOrDefault(index), duration);
+                        break;
                     case PutGraphics or DeleteGraphics:
                         SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index));
                         break;
@@ -267,7 +275,7 @@ public static class SequenceAssembler
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
-            original.Loudness);
+            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1));
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -310,7 +318,8 @@ public static class SequenceAssembler
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
-        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
+        if (assembly.Music is { } music) tracks.Add(SequenceMusic.Track(music));
+        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Music is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.
