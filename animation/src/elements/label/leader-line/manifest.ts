@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `label.leader-line` v1: a dot on the point being labeled, a 3 px guide line
@@ -16,7 +16,7 @@ export const leaderLineEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto', description: 'Mostrado em caixa alta.' },
     anchorX: { type: 'integer', required: true, min: 0, max: 1080, label: 'Ponto rotulado (x)' },
@@ -27,6 +27,18 @@ export const leaderLineEntry = defineEntry({
     color: { type: 'color', required: false, default: 'fg', label: 'Cor da linha e do ponto' },
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor do texto' },
     drawFrames: { type: 'integer', required: false, default: 10, min: 0, max: 60, label: 'Quadros para desenhar a linha' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        anchorX: { max: 1920 },
+        anchorY: { max: 1080 },
+        labelX: { max: 1920 },
+        labelY: { max: 1080 },
+        size: { default: 40, min: 40, max: 72 },
+      },
+    },
   },
 });
 

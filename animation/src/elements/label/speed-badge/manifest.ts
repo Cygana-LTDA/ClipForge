@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `label.speed-badge` v1 (SpeedBadge): the "sped up" seal of the curiosity
@@ -16,7 +16,7 @@ export const speedBadgeEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: false, default: '2×', maxChars: 6, maxLines: 1, label: 'Texto' },
     x: { type: 'integer', required: false, default: 740, min: 0, max: 1080, label: 'Centro horizontal' },
@@ -25,6 +25,16 @@ export const speedBadgeEntry = defineEntry({
     background: { type: 'color', required: false, default: '#FFD60A', label: 'Fundo' },
     textColor: { type: 'color', required: false, default: '#000000', label: 'Cor do texto e dos chevrons' },
     pop: { type: 'boolean', required: false, default: true, label: 'Entrada em mola' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        x: { default: 1660, max: 1920 },
+        y: { default: 130, max: 1080 },
+        size: { default: 72, min: 40 },
+      },
+    },
   },
 });
 

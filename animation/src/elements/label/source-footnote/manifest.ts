@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `label.source-footnote` v1: tiny source line ("Source: Publisher — Title").
@@ -16,7 +16,7 @@ export const sourceFootnoteEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     dataRef: { type: 'dataRef', required: false, label: 'Série' },
     text: { type: 'text', required: false, maxChars: 200, maxLines: 2, label: 'Texto (substitui a série)' },
@@ -24,6 +24,15 @@ export const sourceFootnoteEntry = defineEntry({
     color: { type: 'color', required: false, default: 'muted' },
     top: { type: 'integer', required: false, default: 1746, min: 0, max: 1920 },
     size: { type: 'integer', required: false, default: 24, min: 24, max: 40 },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        top: { default: 928, max: 1080, description: 'Topo do lugar de duas linhas. Uma linha só fica no fundo dele, longe da legenda.' },
+        size: { default: 40, min: 40, max: 56 },
+      },
+    },
   },
 });
 
