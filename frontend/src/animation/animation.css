@@ -55,6 +55,16 @@
 .animation-home { max-width: 760px; }
 .animation-create { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 16px 0; }
 .animation-create .animation-field { flex: 1 1 260px; }
+.animation-formats { flex: 1 1 100%; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); border: 0; margin: 0; padding: 0; min-width: 0; }
+.animation-formats legend { padding: 0 0 4px; font-weight: 600; font-size: 13px; }
+.animation-formats > p { grid-column: 1 / -1; }
+.animation-format { display: grid; grid-template-columns: auto 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--animation-line); border-radius: 8px; cursor: pointer; }
+.animation-format:has(input:checked) { border-color: var(--animation-accent); background: #c5d6ff10; }
+.animation-format > span:last-child { display: grid; gap: 2px; font-size: 13px; font-weight: 400; }
+.animation-format strong { color: var(--workspace-ink, #f4f6fa); }
+.animation-format-shape { justify-self: center; border: 2px solid var(--animation-accent); border-radius: 3px; }
+.animation-format-shape[data-format="vertical"] { width: 18px; aspect-ratio: 9 / 16; }
+.animation-format-shape[data-format="horizontal"] { width: 32px; aspect-ratio: 16 / 9; }
 .animation-project-list { list-style: none; padding: 0; display: grid; }
 .animation-project-list li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--animation-line); }
 
@@ -63,8 +73,10 @@
 .animation-env ul { margin: 6px 0; padding-left: 18px; }
 
 .animation-layout { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(230px, 280px) minmax(320px, 1fr) minmax(300px, 440px); }
-@media (max-width: 1250px) { .animation-layout { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); } .animation-preview { grid-column: 1 / -1; } }
-@media (max-width: 760px) { .animation-layout { grid-template-columns: minmax(0, 1fr); } }
+/* A lying picture needs width where a standing one needs height. */
+.animation-layout[data-format="horizontal"] { grid-template-columns: minmax(210px, 250px) minmax(280px, 1fr) minmax(440px, 1.6fr); }
+@media (max-width: 1250px) { .animation-layout, .animation-layout[data-format] { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); } .animation-preview { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .animation-layout, .animation-layout[data-format] { grid-template-columns: minmax(0, 1fr); } }
 .animation-side, .animation-preview { display: grid; gap: 14px; }
 .animation-panel, .animation-editor { background: var(--animation-panel); border: 1px solid var(--animation-line); border-radius: 10px; padding: 12px; }
 
@@ -93,12 +105,23 @@
 .animation-json { display: grid; gap: 8px; }
 .animation-json textarea { min-height: 520px; font-size: 12px; line-height: 18px; }
 
-/* Player stage: the composition is laid out in 1080 × 1920 units and scaled. */
+/*
+ * Player stage: the composition is laid out in the units of its format (--stage-width × --stage-height, set by ScaledStage)
+ * and scaled. The box takes the width it has, up to the one that leaves the whole picture and the controls on the screen.
+ */
 .animation-player { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .animation-preview-row { display: grid; gap: 10px; }
 .animation-preview-row.is-split { grid-template-columns: 1fr 1fr; align-items: start; }
-.animation-stage-box { position: relative; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: #000; border-radius: 6px; }
-.animation-stage-scale { position: absolute; top: 0; left: 0; width: 1080px; height: 1920px; transform-origin: 0 0; }
+.animation-layout[data-format="horizontal"] .animation-preview-row.is-split { grid-template-columns: minmax(0, 1fr); }
+.animation-stage-box {
+  position: relative; aspect-ratio: var(--stage-width) / var(--stage-height); overflow: hidden; background: #000; border-radius: 6px;
+  scroll-margin-top: var(--stage-header, 0px);
+  width: min(100%, max(120px, (100dvh - var(--stage-controls, 170px) - var(--stage-header, 0px)) * var(--stage-width) / var(--stage-height))); justify-self: center;
+}
+@media (max-height: 500px) { .animation-stage-box { --stage-controls: 122px; } }
+/* Up to this width the app bar (Workspace.css) stays on top of the page. */
+@media (max-width: 770px) { .animation-stage-box { --stage-header: 60px; } }
+.animation-stage-scale { position: absolute; top: 0; left: 0; width: calc(var(--stage-width) * 1px); height: calc(var(--stage-height) * 1px); transform-origin: 0 0; }
 /*
  * Parity with the renderer page (animation/dist/runtime/index.html), which has
  * no stylesheet besides margins: the host drops every inherited Studio style
@@ -111,7 +134,7 @@
  * the app uses cascade layers (frontend/tests/stageStyles.test.ts).
  * The selector outranks `.workspace-content h1` (0,1,1).
  */
-.animation-stage-host { all: initial; position: absolute; inset: 0; display: block; width: 1080px; height: 1920px; }
+.animation-stage-host { all: initial; position: absolute; inset: 0; display: block; }
 .workspace-content .animation-studio .animation-stage-host *,
 .workspace-content .animation-studio .animation-stage-host *::before,
 .workspace-content .animation-studio .animation-stage-host *::after,
@@ -124,17 +147,19 @@
 }
 .animation-stage-error { color: #ffb3bc; }
 .animation-stage-blocked button { font-size: 40px; margin-top: 20px; }
-.animation-guides { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; font-family: system-ui, sans-serif; }
-.animation-parity-overlay { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; }
+.animation-guides { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; font-family: system-ui, sans-serif; }
+.animation-parity-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .animation-parity-side { margin: 0; display: grid; gap: 6px; }
-.animation-parity-side img { display: block; width: 1080px; height: 1920px; }
+.animation-parity-side img { display: block; width: 100%; height: 100%; }
 .animation-parity-side figcaption { font-size: 12px; color: var(--workspace-muted, #aeb8cb); }
 .animation-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .animation-scrubber { width: 100%; accent-color: var(--animation-accent); }
-.animation-scene-strip { display: flex; gap: 2px; }
-.animation-studio .animation-scene-strip button { flex: 1 1 0; min-width: 0; padding: 3px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.animation-scene-strip { position: relative; display: flex; gap: 2px; min-width: 0; overflow-x: auto; }
+.animation-studio .animation-scene-strip button { flex: 1 1 0; min-width: 34px; padding: 3px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.animation-studio .animation-scene-strip[data-many] button { min-width: 76px; }
 .animation-studio .animation-scene-strip button[aria-current="true"] { border-color: var(--animation-accent); background: #283762; }
 .animation-guides-toggle { border: 1px solid var(--animation-line); border-radius: 8px; display: grid; gap: 4px; font-size: 12px; }
+.animation-guides-toggle label { display: flex; align-items: center; font-size: 12px; font-weight: 400; }
 
 .animation-issues { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; max-height: 340px; overflow: auto; }
 .animation-studio .animation-issues button { width: 100%; display: grid; gap: 2px; text-align: left; }

@@ -1,7 +1,9 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { Component, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIMUM_MARGINS, components, createWaapiAdapter, findActiveScene } from '@clipforge/animation'
 import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animation'
+import type { FrameArea, FrameFormat } from '../frameFormats'
+import { clock } from './documentModel'
 
 /**
  * Studio Player: draws the resolved composition with the SAME <Composition>
@@ -13,11 +15,8 @@ import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animatio
  * frame shown for N is the frame the renderer captures for N.
  */
 
-export const STAGE_WIDTH = 1080
-export const STAGE_HEIGHT = 1920
-
-// Safe areas of docs/index.html#animacao-lint, in 1080 × 1920 units, imported from the lint
-// (animation/src/lint/math.ts) so the guides always show the zones the lint judges.
+// Safe areas of docs/index.html#animacao-lint, in the units of the layout, so the guides always show the zones the lint
+// judges: the vertical ones come from the lint (animation/src/lint/math.ts), the horizontal ones from the shared format.
 const MINIMUM = MINIMUM_MARGINS
 const CONSERVATIVE = CONSERVATIVE_MARGINS
 
@@ -41,19 +40,42 @@ class StageBoundary extends Component<{ resetKey: string; children: ReactNode },
   }
 }
 
-function guideRect(margins: typeof MINIMUM) {
-  return { x: margins.left, y: margins.top, width: STAGE_WIDTH - margins.left - margins.right, height: STAGE_HEIGHT - margins.top - margins.bottom }
+type Size = { width: number; height: number }
+
+function guideRect(margins: typeof MINIMUM, { width, height }: Size) {
+  return { x: margins.left, y: margins.top, width: width - margins.left - margins.right, height: height - margins.top - margins.bottom }
 }
 
-function SafeAreaGuides({ guides, ad }: { guides: Guides; ad: boolean }) {
-  if (!guides.minimum && !guides.conservative) return null
-  const minimum = guideRect(MINIMUM)
-  const conservative = guideRect(CONSERVATIVE)
-  const outside = (r: ReturnType<typeof guideRect>) =>
-    `M0 0H${STAGE_WIDTH}V${STAGE_HEIGHT}H0Z M${r.x} ${r.y}V${r.y + r.height}H${r.x + r.width}V${r.y}Z`
-  return <svg className="animation-guides" viewBox={`0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}`} aria-hidden="true">
+const areaRect = ({ left, top, right, bottom }: FrameArea) => ({ x: left, y: top, width: right - left, height: bottom - top })
+
+const outsideOf = (r: ReturnType<typeof areaRect>, { width, height }: Size) =>
+  `M0 0H${width}V${height}H0Z M${r.x} ${r.y}V${r.y + r.height}H${r.x + r.width}V${r.y}Z`
+
+/** The horizontal has one text area, which blocks, and the band of the caption. */
+function HorizontalGuides({ guides, size, text, caption }: { guides: Guides; size: Size; text: FrameArea; caption: FrameArea }) {
+  const inside = areaRect(text)
+  const band = areaRect(caption)
+  return <svg className="animation-guides" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
     {guides.minimum && <g>
-      <path d={outside(minimum)} fill="#ff3b3b" fillOpacity="0.16" fillRule="evenodd" />
+      <path d={outsideOf(inside, size)} fill="#ff3b3b" fillOpacity="0.16" fillRule="evenodd" />
+      <rect {...inside} fill="none" stroke="#ff5c5c" strokeWidth="4" />
+      <text x={inside.x + 12} y={inside.y + 38} fill="#ff8a8a" fontSize="32">área de texto (fora dela, bloqueia)</text>
+    </g>}
+    {guides.conservative && <g>
+      <rect {...band} fill="none" stroke="#ffc94d" strokeWidth="4" strokeDasharray="22 14" />
+      <text x={band.x + 12} y={band.y - 14} fill="#ffd77a" fontSize="32">faixa da legenda</text>
+    </g>}
+  </svg>
+}
+
+function SafeAreaGuides({ guides, ad, format }: { guides: Guides; ad: boolean; format: FrameFormat }) {
+  if (!guides.minimum && !guides.conservative) return null
+  if (format.textArea && format.captionArea) return <HorizontalGuides guides={guides} size={format} text={format.textArea} caption={format.captionArea} />
+  const minimum = guideRect(MINIMUM, format)
+  const conservative = guideRect(CONSERVATIVE, format)
+  return <svg className="animation-guides" viewBox={`0 0 ${format.width} ${format.height}`} aria-hidden="true">
+    {guides.minimum && <g>
+      <path d={outsideOf(minimum, format)} fill="#ff3b3b" fillOpacity="0.16" fillRule="evenodd" />
       <rect {...minimum} fill="none" stroke="#ff5c5c" strokeWidth="4" />
       <text x={minimum.x + 10} y={minimum.y - 14} fill="#ff8a8a" fontSize="34">área mínima (bloqueia)</text>
     </g>}
@@ -65,44 +87,67 @@ function SafeAreaGuides({ guides, ad }: { guides: Guides; ad: boolean }) {
     {guides.conservative && !ad && <g>
       <rect {...conservative} fill="none" stroke="#ffc94d" strokeWidth="4" strokeDasharray="22 14" />
       <text x={conservative.x + 10} y={conservative.y - 14} fill="#ffd77a" fontSize="34">área conservadora (aviso)</text>
-      <line x1={CONSERVATIVE.left} x2={STAGE_WIDTH - CONSERVATIVE.right} y1={CAPTION_LIMIT_Y} y2={CAPTION_LIMIT_Y} stroke="#ffc94d" strokeWidth="3" strokeDasharray="6 10" />
+      <line x1={CONSERVATIVE.left} x2={format.width - CONSERVATIVE.right} y1={CAPTION_LIMIT_Y} y2={CAPTION_LIMIT_Y} stroke="#ffc94d" strokeWidth="3" strokeDasharray="6 10" />
       <text x={conservative.x + 10} y={CAPTION_LIMIT_Y + 40} fill="#ffd77a" fontSize="30">legendas até y≈{CAPTION_LIMIT_Y}</text>
     </g>}
   </svg>
 }
 
-/** Scales the 1080 × 1920 layout to the box width; the composition keeps its own units. */
-export function ScaledStage({ children, label }: { children: ReactNode; label: string }) {
+/**
+ * Scales the layout to the box width; the composition keeps its own units. The size goes to animation.css, which gives the
+ * box the proportion of the format and keeps it whole on the screen.
+ */
+export function ScaledStage({ children, label, size }: { children: ReactNode; label: string; size: Size }) {
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.25)
   useLayoutEffect(() => {
     const element = box.current
     if (!element) return
-    const update = () => setScale(element.clientWidth / STAGE_WIDTH || 0.25)
+    const update = () => setScale(element.clientWidth / size.width || 0.25)
     update()
     const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
-  return <div className="animation-stage-box" ref={box} role="img" aria-label={label}>
+  }, [size.width])
+  return <div className="animation-stage-box" ref={box} role="img" aria-label={label} style={{ '--stage-width': size.width, '--stage-height': size.height } as CSSProperties}>
     <div className="animation-stage-scale" style={{ transform: `scale(${scale})` }}>{children}</div>
   </div>
 }
 
+type StripProps = { scenes: ResolvedComposition['scenes']; activeId: string | undefined; onSeek: (frame: number) => void }
+
+/** Memoized: a horizontal animation may have hundreds of scenes, and the Player draws again at every frame. */
+const SceneStrip = memo(function SceneStrip({ scenes, activeId, onSeek }: StripProps) {
+  const strip = useRef<HTMLDivElement>(null)
+  // Only the strip moves (scrollIntoView would also move the page).
+  useLayoutEffect(() => {
+    const element = strip.current
+    const active = element?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (element && active) element.scrollLeft = active.offsetLeft - (element.clientWidth - active.offsetWidth) / 2
+  }, [activeId, scenes])
+  return <div className="animation-scene-strip" role="group" aria-label="Cenas na linha do tempo" data-many={scenes.length > 20 ? 'true' : undefined} ref={strip}>
+    {scenes.map(item => <button key={item.id} type="button" style={{ flexGrow: item.durationFrames }}
+      aria-current={item.id === activeId ? 'true' : undefined} title={item.name + ' · quadros ' + item.startFrame + '–' + (item.endFrame - 1)}
+      onClick={() => onSeek(item.startFrame)}>{item.name}</button>)}
+  </div>
+})
+
 type PlayerProps = {
+  format: FrameFormat
   composition: ResolvedComposition | null
   environment: RenderEnvironment | null
   /** Why there is nothing to draw yet (fonts loading, invalid document…). */
   blocked?: ReactNode
   frame: number
   onFrameChange: (frame: number) => void
+  onEditScene: (id: string) => void
   guides: Guides
   /** Drawn above the composition and below the guides (parity overlay). */
   overlay?: ReactNode
   note?: ReactNode
 }
 
-export default function AnimationPlayer({ composition, environment, blocked, frame, onFrameChange, guides, overlay, note }: PlayerProps) {
+export default function AnimationPlayer({ format, composition, environment, blocked, frame, onFrameChange, onEditScene, guides, overlay, note }: PlayerProps) {
   const [playing, setPlaying] = useState(false)
   const [loop, setLoop] = useState(true)
   const [playFrame, setPlayFrame] = useState(frame)
@@ -161,15 +206,19 @@ export default function AnimationPlayer({ composition, environment, blocked, fra
     setPlaying(true)
   }
 
-  function seek(next: number) {
-    if (playing) setPlaying(false)
+  const seek = useCallback((next: number) => {
+    setPlaying(false)
     onFrameChange(Math.max(0, Math.min(last, Math.round(next))))
-  }
+  }, [last, onFrameChange])
 
   const scene = composition ? findActiveScene(composition, shown) : undefined
+  // From a minute on, one step of the bar is many frames: the time shows minutes and there are jumps.
+  const long = duration >= 60 * fps
+  const scenes = composition?.scenes ?? []
+  const sceneAt = scene ? scenes.findIndex(item => item.id === scene.id) : -1
 
   return <section className="animation-player" aria-label="Player">
-    <ScaledStage label={'Prévia do quadro ' + shown}>
+    <ScaledStage label={'Prévia do quadro ' + shown} size={format}>
       {composition && environment
         ? <StageBoundary resetKey={(composition.documentSha256 ?? '') + ':' + shown}>
           {/* lang matches the renderer page (<html lang="pt-BR">). <Composition>
@@ -180,7 +229,7 @@ export default function AnimationPlayer({ composition, environment, blocked, fra
         </StageBoundary>
         : <div className="animation-stage-blocked">{blocked ?? 'Sem composição para desenhar.'}</div>}
       {overlay}
-      <SafeAreaGuides guides={guides} ad={composition?.destination === 'ad'} />
+      <SafeAreaGuides guides={guides} ad={composition?.destination === 'ad'} format={format} />
     </ScaledStage>
     {note}
     <div className="animation-transport">
@@ -192,15 +241,18 @@ export default function AnimationPlayer({ composition, environment, blocked, fra
         <input type="number" min={0} max={last} value={shown} disabled={!composition}
           onChange={event => { if (event.target.value !== '') seek(Number(event.target.value)) }} />
       </label>
-      <span className="animation-muted">/ {last} · {(shown / fps).toFixed(2).replace('.', ',')} s</span>
+      <span className="animation-muted">/ {last} · {clock(shown, fps, long)}{long && ' de ' + clock(duration, fps, true)}</span>
       <label className="animation-inline"><input type="checkbox" checked={loop} onChange={event => setLoop(event.target.checked)} /> Repetir</label>
+      {long && <>
+        <button type="button" onClick={() => seek(shown - 10 * fps)} disabled={shown <= 0} aria-label="Voltar 10 segundos">−10 s</button>
+        <button type="button" onClick={() => seek(shown + 10 * fps)} disabled={shown >= last} aria-label="Avançar 10 segundos">+10 s</button>
+        <button type="button" onClick={() => seek(scenes[sceneAt - 1].startFrame)} disabled={sceneAt <= 0}>Cena anterior</button>
+        <button type="button" onClick={() => seek(scenes[sceneAt + 1].startFrame)} disabled={sceneAt < 0 || sceneAt >= scenes.length - 1}>Próxima cena</button>
+        <button type="button" onClick={() => { if (scene) onEditScene(scene.id) }} disabled={!scene}>Editar cena {sceneAt + 1} de {scenes.length}</button>
+      </>}
     </div>
     <input className="animation-scrubber" type="range" min={0} max={last} step={1} value={shown} disabled={!composition}
       aria-label="Quadro da prévia" onChange={event => seek(Number(event.target.value))} />
-    {composition && <div className="animation-scene-strip" role="group" aria-label="Cenas na linha do tempo">
-      {composition.scenes.map(item => <button key={item.id} type="button" style={{ flexGrow: item.durationFrames }}
-        aria-current={item.id === scene?.id ? 'true' : undefined} title={item.name + ' · quadros ' + item.startFrame + '–' + (item.endFrame - 1)}
-        onClick={() => seek(item.startFrame)}>{item.name}</button>)}
-    </div>}
+    {composition && <SceneStrip scenes={composition.scenes} activeId={scene?.id} onSeek={seek} />}
   </section>
 }

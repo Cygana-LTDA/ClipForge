@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ValidationIssue } from '@clipforge/animation'
+import type { FrameFormat } from '../frameFormats'
 import JobWaitReason from '../JobWaitReason'
 import { AnimationApiError, animationApi, apiUrl, errorText, isAbort } from './animationApi'
 import type { LintIssue, LintReport, RenderProfile, RenderStatus } from './animationApi'
+import { draftSize, sizeLabel } from './documentFormat'
 import { IssueItems } from './ValidationPanel'
 
 /**
@@ -76,9 +78,9 @@ function LintCard({ projectId, revisionId, onFocus }: { projectId: string; revis
   </article>
 }
 
-const profiles: { id: RenderProfile; label: string; size: string }[] = [
-  { id: 'draft', label: 'Rascunho', size: '720 × 1280' },
-  { id: 'delivery', label: 'Entrega', size: '1080 × 1920' },
+const profiles: { id: RenderProfile; label: string; size: (format: FrameFormat) => string }[] = [
+  { id: 'draft', label: 'Rascunho', size: (format: FrameFormat) => sizeLabel(draftSize(format)) },
+  { id: 'delivery', label: 'Entrega', size: (format: FrameFormat) => sizeLabel(format) },
 ]
 
 const terminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
@@ -91,7 +93,7 @@ const statusLabels: Record<string, string> = {
   queued: 'na fila', running: 'renderizando', completed: 'concluído', failed: 'falhou', cancelled: 'cancelado',
 }
 
-function ProfileCard({ projectId, revisionId, profile, initialJob, onFocus }: { projectId: string; revisionId: string; profile: typeof profiles[number]; initialJob?: string; onFocus: FocusIssue }) {
+function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFocus }: { format: FrameFormat; projectId: string; revisionId: string; profile: typeof profiles[number]; initialJob?: string; onFocus: FocusIssue }) {
   const [status, setStatus] = useState<RenderStatus | null>(null)
   const [jobId, setJobId] = useState(initialJob)
   const [busy, setBusy] = useState<'' | 'start' | 'cancel' | 'load'>(initialJob ? 'load' : '')
@@ -171,7 +173,7 @@ function ProfileCard({ projectId, revisionId, profile, initialJob, onFocus }: { 
 
   return <article className="animation-render-card" aria-busy={active || busy !== ''}>
     <header>
-      <h3>{profile.label} <span className="animation-muted">{profile.size}</span></h3>
+      <h3>{profile.label} <span className="animation-muted">{profile.size(format)}</span></h3>
       {job && <span className="animation-badge" data-status={job.status}>{statusLabels[job.status] ?? job.status}</span>}
     </header>
     <div className="animation-row">
@@ -219,7 +221,7 @@ function ProfileCard({ projectId, revisionId, profile, initialJob, onFocus }: { 
   </article>
 }
 
-export default function RenderPanel({ projectId, revisionId, revisionNumber, dirty, onFocus }: { projectId: string; revisionId: string; revisionNumber: number; dirty: boolean; onFocus: FocusIssue }) {
+export default function RenderPanel({ format, projectId, revisionId, revisionNumber, dirty, onFocus }: { format: FrameFormat; projectId: string; revisionId: string; revisionNumber: number; dirty: boolean; onFocus: FocusIssue }) {
   const [jobs, setJobs] = useState<{ revisionId: string; draft?: string; delivery?: string } | null>(null)
   const [error, setError] = useState('')
 
@@ -237,7 +239,7 @@ export default function RenderPanel({ projectId, revisionId, revisionNumber, dir
     {error && <p role="alert" className="animation-error">{error}</p>}
     {!jobs && !error && <p role="status" className="animation-muted">Carregando os renders da revisão…</p>}
     {jobs && jobs.revisionId === revisionId && <div className="animation-render-grid">
-      {profiles.map(profile => <ProfileCard key={revisionId + profile.id} projectId={projectId} revisionId={revisionId} profile={profile} initialJob={jobs[profile.id]} onFocus={onFocus} />)}
+      {profiles.map(profile => <ProfileCard key={revisionId + profile.id} format={format} projectId={projectId} revisionId={revisionId} profile={profile} initialJob={jobs[profile.id]} onFocus={onFocus} />)}
     </div>}
     <LintCard key={revisionId} projectId={projectId} revisionId={revisionId} onFocus={onFocus} />
   </section>

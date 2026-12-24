@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import type { FrameFormat } from '../frameFormats'
 import { animationApi, errorText, isAbort } from './animationApi'
+import { sizeLabel } from './documentFormat'
 
 /**
  * Parity check (docs/index.html#animacao-principios): the backend renders the PNG of a
@@ -18,6 +20,7 @@ export type ParityMode = 'side' | 'overlay' | 'difference'
 export type ParityShot = { revisionId: string; frame: number; url: string }
 
 type Props = {
+  format: FrameFormat
   projectId: string
   revisionId: string | null
   revisionNumber: number | null
@@ -33,7 +36,7 @@ type Props = {
   onSeek: (frame: number) => void
 }
 
-export default function ParityCheck({ projectId, revisionId, revisionNumber, frame, blockedReason, shot, onShot, mode, onMode, opacity, onOpacity, onSeek }: Props) {
+export default function ParityCheck({ format, projectId, revisionId, revisionNumber, frame, blockedReason, shot, onShot, mode, onMode, opacity, onOpacity, onSeek }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const controller = useRef<AbortController | null>(null)
@@ -61,7 +64,7 @@ export default function ParityCheck({ projectId, revisionId, revisionNumber, fra
   const stale = shot && (shot.revisionId !== revisionId || !!blockedReason)
   return <section className="animation-panel" aria-labelledby="animation-parity-title">
     <h2 id="animation-parity-title">Paridade com o render</h2>
-    <p className="animation-muted">Pede ao backend o PNG 1080 × 1920 do quadro atual{revisionNumber ? ' da revisão ' + revisionNumber : ''} e compara com o Player.</p>
+    <p className="animation-muted">Pede ao backend o PNG {sizeLabel(format)} do quadro atual{revisionNumber ? ' da revisão ' + revisionNumber : ''} e compara com o Player.</p>
     {blockedReason && <p className="animation-note">{blockedReason}</p>}
     <div className="animation-row">
       <button type="button" className="animation-primary" disabled={!!blockedReason || !revisionId || loading} onClick={() => void capture()}>
