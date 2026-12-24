@@ -9,11 +9,13 @@
  */
 
 import { useLayoutEffect, useRef } from 'react';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { fillGrain, grainCanvasSize } from './noise.ts';
 
 export function GrainView({ seed, frame, opacity, grainSize }: { seed: number; frame: number; opacity: number; grainSize: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { width, height } = grainCanvasSize(grainSize);
+  const screen = useScreen();
+  const { width, height } = grainCanvasSize(grainSize, screen);
   useLayoutEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
@@ -28,7 +30,7 @@ export function GrainView({ seed, frame, opacity, grainSize }: { seed: number; f
       width={width}
       height={height}
       aria-hidden="true"
-      style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity, imageRendering: 'pixelated', pointerEvents: 'none' }}
+      style={{ position: 'absolute', left: 0, top: 0, width: screen.width, height: screen.height, opacity, imageRendering: 'pixelated', pointerEvents: 'none' }}
     />
   );
 }
