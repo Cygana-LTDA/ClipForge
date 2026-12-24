@@ -239,6 +239,7 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         services.AddSingleton<IExternalProcessRunner>(_runner);
         services.AddSingleton(sequences);
         services.AddSingleton(OpenBroll(factory, paths));
+        services.AddSingleton<SequenceMusicAssets>();
         services.AddSingleton(Service(factory, paths));
         services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceAccountVariantMedia>();

@@ -65,6 +65,7 @@ builder.Services.AddSingleton<LocalSourceImporter>();
 builder.Services.AddSingleton<SequenceService>();
 builder.Services.AddSingleton<EditorActivityService>();
 builder.Services.AddSingleton<SequenceBrollAssets>();
+builder.Services.AddSingleton<SequenceMusicAssets>();
 builder.Services.AddSingleton<SequenceGraphicsAssets>();
 builder.Services.AddSingleton<VoiceCleaner>();
 builder.Services.AddSingleton<SequenceReviewRenderer>();

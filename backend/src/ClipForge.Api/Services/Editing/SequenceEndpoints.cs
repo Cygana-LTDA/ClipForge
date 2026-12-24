@@ -24,6 +24,18 @@ public static class SequenceEndpoints
                 var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
                 return Results.File(stream, contentType, enableRangeProcessing: true);
             }));
+        var music = group.MapGroup("/music-assets");
+        music.MapGet("", (Guid projectId, SequenceMusicAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, ct)));
+        music.MapPost("", (Guid projectId, HttpRequest request, SequenceMusicAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ImportAsync(projectId, request, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(VisualAssets.VisualAssetStorage.MaximumBytes + 64 * 1024));
+        music.MapGet("/{assetId}/content", (Guid projectId, string assetId, SequenceMusicAssets service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
+                return Results.File(stream, contentType, enableRangeProcessing: true);
+            }));
         group.MapGet("", (Guid projectId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetStateAsync(projectId, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
