@@ -40,22 +40,24 @@ public static class SequenceVoice
     /// <summary>The level the filters are tuned for. The voice is brought to it before them and goes back to its own after.</summary>
     public const double WorkingLufs = -20;
 
-    // At 50 the tone, the «s» and the compression are those of the vertical ad and of the narration, both studio voices; the street
-    // needs room above them. The ends are the point where a voice starts to sound treated.
+    // At 50 the tone and the compression are those of the vertical ad, a studio voice; the street needs room above them.
     private const double LowCutFromHz = 60, LowCutToHz = 150;
     private const double MaxNoiseReductionDb = 18;
     private const double MaxBodyDb = 4;
     private const double MaxBoxDb = -4, MaxPresenceDb = 5, MaxAirDb = 3;
-    private const double MaxDeEss = .6;
+    // Below .28 the filter takes nothing from an «s», and above .6 it starts to dull the vowels. Between them each step takes about
+    // the same: 4 dB at 50, 9 dB at 100.
+    private const double DeEssFrom = .28, DeEssTo = .58;
     private const double MaxCompressRatio = 5;
 
-    /// <summary>Starting points by kind of place, to be adjusted by ear. None is applied unless the request sends its values.</summary>
+    /// <summary>Starting points by kind of place, to be adjusted by ear. None is applied unless the request sends its values. The
+    /// compression is low on purpose: bringing the quiet words up brings the street up with them.</summary>
     public static IReadOnlyDictionary<string, VoiceFinish> Presets { get; } =
         new ReadOnlyDictionary<string, VoiceFinish>(new Dictionary<string, VoiceFinish>
         {
-            ["street"] = new(LowCut: 40, Noise: 55, Clarity: 40, DeEss: 40, Compress: 40),
-            ["wind"] = new(LowCut: 90, Noise: 45, Body: 30, Clarity: 35, DeEss: 40, Compress: 35),
-            ["crowd"] = new(LowCut: 50, Noise: 40, Clarity: 55, DeEss: 45, Compress: 25)
+            ["street"] = new(LowCut: 40, Noise: 60, Clarity: 35, DeEss: 40, Compress: 25),
+            ["wind"] = new(LowCut: 90, Noise: 40, Body: 30, Clarity: 30, DeEss: 35, Compress: 25),
+            ["crowd"] = new(LowCut: 50, Noise: 45, Clarity: 50, DeEss: 45, Compress: 15)
         });
 
     /// <summary>The treatment that is heard in a segment: its own when there is one, otherwise the one of its track. Null is none.</summary>
@@ -82,7 +84,7 @@ public static class SequenceVoice
             voice.Noise is int noise ? MaxNoiseReductionDb * Share(noise) : null,
             voice.Body is int body ? MaxBodyDb * Share(body) : null,
             voice.Clarity is int clarity ? new(MaxBoxDb * Share(clarity), MaxPresenceDb * Share(clarity), MaxAirDb * Share(clarity)) : null,
-            voice.DeEss is int hiss ? MaxDeEss * Share(hiss) : null,
+            voice.DeEss is int hiss ? DeEssFrom + (DeEssTo - DeEssFrom) * Share(hiss) : null,
             voice.Compress is int compress ? 1 + (MaxCompressRatio - 1) * Share(compress) : null);
     }
 

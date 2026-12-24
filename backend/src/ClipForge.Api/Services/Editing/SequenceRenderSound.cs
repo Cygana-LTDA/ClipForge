@@ -20,24 +20,34 @@ internal sealed partial record SequenceRenderPlan
     /// the file when there is less than that.</param>
     /// <param name="fades">Result of <see cref="AudioFades"/>, on the clock of the segment.</param>
     /// <param name="mix">Result of <see cref="Mix"/>, on the clock of the segment.</param>
-    private static string SoundBranch(int input, SequenceSourceStream stream, SequenceItem item, SoundPlacement place, double volume,
-        string fades, string mix, string label)
+    /// <param name="voice">The treatment of the voice, or null for the sound as it was recorded.</param>
+    private string SoundBranch(int input, SequenceSourceStream stream, SequenceItem item, SoundPlacement place, double volume,
+        string fades, string mix, string label, VoiceKey? voice = null)
     {
-        // Decoder audio PTS can be expressed in samples even when container PTS are in milliseconds.
-        var nativeRate = stream.SampleRate!.Value;
-        var toNativeSample = new SequenceRate(nativeRate, 1);
-        var ticks = new SequenceRate(stream.TimeBase.Denominator, stream.TimeBase.Numerator);
-        var from = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(item.Source!.StartPts));
-        var to = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(item.Source.EndPts));
-        var decoded = $"[{input}:{stream.Index}]asettb=1/{nativeRate},atrim=start_pts={from}:end_pts={to}," +
-            $"asetpts=PTS-({from}),aresample={SampleRate}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo";
-        // A treatment of the voice belongs between these two strings: on the sound as it was recorded, before the volume, the fades,
-        // the automation and the cut of the window, so that a preview of a stretch goes through the same filters as the whole.
-        // The seconds before the item are already decoded and only dropped by the first atrim. A treated item starts that atrim
-        // earlier to warm the filters up, ends it later by their delay, and drops both here, so the item keeps its samples in place.
+        var (nativeRate, from, to) = NativeSamples(stream, item.Source!);
+        // The treatment goes on the sound as it was recorded, before the volume, the fades, the automation and the cut of the window,
+        // so that a preview of a stretch goes through the same filters as the whole.
+        var decoded = voice is { } key ? TreatedSound(from, to, key) : Decoded(from, to);
         var placed = $"apad,atrim=end_sample={item.End - item.Start},adelay={place.Lead}S:all=1";
         return $"{decoded},{placed},volume={Num(volume)}{fades}{mix}," +
             $"atrim=start_sample={place.From}:end_sample={place.To},asetpts=N/SR/TB,adelay={place.Offset}S:all=1[{label}]";
+
+        string Decoded(long first, long last) => $"[{input}:{stream.Index}]asettb=1/{nativeRate},atrim=start_pts={first}:end_pts={last}," +
+            $"asetpts=PTS-({first}),aresample={SampleRate}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo";
+
+        // The item starts earlier in the original, to settle the filters, and ends later, for the ones that look ahead. Both and the
+        // delay of the filters are dropped here, so the item keeps its samples in place.
+        string TreatedSound(long first, long last, VoiceKey key)
+        {
+            var level = VoiceLevels?.GetValueOrDefault(key) ?? throw new InvalidOperationException("O tratamento da voz não foi medido antes do render.");
+            var treatment = SequenceVoice.Resolve(key.Voice);
+            var start = SequenceVoiceFilters.WarmStart(first, stream.StartPts is long pts ? NativeSample(stream, pts) : first, nativeRate);
+            var length = item.End - item.Start;
+            // Rounded to the nearest sample: at 44.1 kHz the grid and the item rarely meet, and both halves of a split round alike.
+            var skip = ((first - start) * SampleRate + nativeRate / 2) / nativeRate + SequenceVoiceFilters.Delay(treatment, level);
+            return $"{Decoded(start, last + nativeRate / 10)},apad,atrim=end_sample={skip + length + SequenceVoiceFilters.Flush}," +
+                $"{SequenceVoiceFilters.Chain(treatment, level)},atrim=start_sample={skip}:end_sample={skip + length},asetpts=N/SR/TB";
+        }
     }
 
     /// <summary>The sum of the bed and the branches, never normalized: the volumes of the document are the real proportions.</summary>

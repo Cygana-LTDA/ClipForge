@@ -23,6 +23,9 @@ public sealed record SequenceReviewRequest(
     internal const string PauseMode = "pause-cut";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
         "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode];
+    /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
+    internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
+        AudioRecoveryMode or PauseMode;
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,

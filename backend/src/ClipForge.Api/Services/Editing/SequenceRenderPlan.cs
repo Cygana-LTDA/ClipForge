@@ -134,7 +134,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 {
                     var label = $"sound{nodeIndex++}";
                     graph.Add(SoundBranch(InputFor(segment), stream, item, new(lead, localFrom, localTo, offset), edit?.Audio.Volume ?? 1,
-                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label));
+                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label, VoiceOf(track, segment)));
                     sound.Add($"[{label}]");
                 }
             }

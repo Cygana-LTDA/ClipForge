@@ -190,6 +190,10 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
             _ => SequenceReviewRenderer.Recipe
         };
+        // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
+        // already made with it, stay as they were.
+        var voiced = SequenceReviewRequest.HasSound(spec.Mode) && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Count > 0;
+        if (voiced) recipe += SequenceReviewRenderer.VoiceRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
@@ -223,6 +227,16 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await PublishAsync(inputs, async (signature, publish) =>
         {
             string name, type;
+            if (voiced)
+            {
+                // The pause has its own window. The others hear a little of what is around theirs.
+                plan = spec.Mode == SequenceReviewRequest.PauseMode
+                    ? await renderer.MeasureVoicesAsync(plan, 0, document.DurationFrames, null, null, project.SourcePath, scratch, ct)
+                    : await renderer.MeasureVoicesAsync(plan, spec.StartFrame - SequenceReviewRenderer.ContextFrames,
+                        spec.EndFrame + SequenceReviewRenderer.ContextFrames, spec.TrackId, spec.ItemId, project.SourcePath, scratch, ct);
+                // The same numbers on both sides: a cut in a pause is not a change of treatment.
+                if (pauseProposed is not null) pauseProposed = pauseProposed with { VoiceLevels = plan.VoiceLevels };
+            }
             if (spec.Mode == "perception")
             {
                 name = "percepcao.json";
