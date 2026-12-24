@@ -6,6 +6,8 @@ usage (from the repository root):
   .venv/Scripts/python.exe scheduler/scheduler.py --check-history [--gpu-only]
   .venv/Scripts/python.exe scheduler/scheduler.py --measure -- COMMAND [ARGS...]
       (takes the heavy-measure.lock, waits until nothing of the scheduler is running, then measures)
+  .venv/Scripts/python.exe scheduler/scheduler.py --measure-turn [--kind KIND] [--estimate-s N] -- COMMAND [ARGS...]
+      (waits its turn like any job and measures only the command's processes, whoever runs beside it: measure_turn.py)
 
 Design: docs/index.html#fila-recursos and #agendador-regras. This docstring is the protocol; the C# client of the
 API (backend/src/ClipForge.Api/Services/Scheduling) implements the same files and must stay in step.
@@ -148,6 +150,8 @@ MEASURE_LOCK_ENV = "CLIPFORGE_HEAVY_MEASURE_LOCK"
 # pid that holds the lock for the command of --measure: the benchmarks' own lock (measure_lock.py,
 # lock.mjs) runs inside it instead of waiting for it
 MEASURE_HELD_ENV = "CLIPFORGE_HEAVY_MEASURE_HELD"
+# set for the command of --measure-turn: it has a machine slot, so it must not wait for the Whisper queue
+MEASURE_TURN_ENV = "CLIPFORGE_MEASURE_TURN"
 LABEL_ENV = "CLIPFORGE_JOB_LABEL"         # who owns a job (an agent's session, an acceptance round): display only
 MEASURE_LOCK_STALE_S = 3 * 60 * 60
 MEASURE_PID_SLACK_S = 60.0              # a lock older than its owner's process by more than this: pid reused
@@ -1790,8 +1794,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gpu-only", action="store_true", help="with --check-history: only runs holding the GPU")
     ap.add_argument("--measure", action="store_true",
                     help="run the command after -- alone (heavy-measure.lock, quiet queue) and print its peaks")
-    ap.add_argument("command", nargs=argparse.REMAINDER, help="o comando que o --measure roda, depois de --")
+    ap.add_argument("--measure-turn", action="store_true",
+                    help="run the command after -- in its turn of the queue and print what only its processes used, "
+                         "with the jobs that ran beside it")
+    ap.add_argument("--kind", help="with --measure-turn: the job-resources.json row it declares (default: the whole "
+                                   "machine, as every job without a measure)")
+    ap.add_argument("--estimate-s", type=float, help="with --measure-turn: seconds it should take, for its place")
+    ap.add_argument("command", nargs=argparse.REMAINDER,
+                    help="o comando que o --measure ou o --measure-turn roda, depois de --")
     args = ap.parse_args(argv)
+    if not args.measure_turn and (args.kind is not None or args.estimate_s is not None):
+        ap.error("--kind e --estimate-s valem só com --measure-turn")
     if args.check_profile is not None:
         try:
             if args.check_profile:
@@ -1810,6 +1823,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"juntos: {a.get('kind')} ({a.get('description', '')}) e {b.get('kind')} ({b.get('description', '')})")
         print(f"{len(pairs)} par(es) de trabalhos{' de GPU' if args.gpu_only else ''} rodaram ao mesmo tempo")
         return 1 if args.gpu_only and pairs else 0
+    if args.measure_turn:
+        import measure_turn
+        cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
+        try:
+            return measure_turn.measure(cmd, args.kind, args.estimate_s)
+        except ValueError as error:
+            ap.error(str(error))
+        except KeyboardInterrupt:
+            return 130
     if args.measure:
         cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
         if not cmd:

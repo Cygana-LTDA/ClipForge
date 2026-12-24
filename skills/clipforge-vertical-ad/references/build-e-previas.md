@@ -29,7 +29,7 @@ Etapas: `words`, `overlay`, `base`, `audio`, `frames` e `compose`. Para refazer 
 
 **Palavra errada no cache (`--redo-words`).** Uma entrada ilegível, sem palavras ou de outro trecho é transcrita de novo e trocada sozinha; o motivo aparece no resumo (`transcritas: R2 (entrada do cache ilegível)`). Quando a chave está certa e o que o Whisper ouviu está errado (palavra ou tempo), o programa não tem como saber sozinho; se menos da metade das palavras ouvidas está no `text`, ele avisa e escreve o comando. Confira antes `start`, `end` e `text`, e então refaça só esses trechos:
 ```powershell
-& .venv\Scripts\python.exe scheduler/whisper_lock.py -- .venv\Scripts\python.exe verticalad/scripts/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words --redo-words R1,R3
+& .venv\Scripts\python.exe scheduler/whisper_lock.py --audios 2 -- .venv\Scripts\python.exe verticalad/scripts/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words --redo-words R1,R3
 ```
 A troca vale para todos os vídeos que usam o mesmo trecho do mesmo bruto. Vídeo já entregue não muda; um build novo dele usa os tempos novos.
 

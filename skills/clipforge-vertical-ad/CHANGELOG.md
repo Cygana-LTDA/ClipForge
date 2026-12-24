@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Tamanho do lote e medição na vez (24/12/2026).** `whisper_lock.py --audios` e `--media-seconds` nos comandos da SKILL.md e em `references/fila-da-maquina.md`, para um lote longo não entrar na fila como curto; `scheduler.py --measure-turn` mede um trabalho com outros na máquina.
+
 - **Teste só com os seus trechos (24/12/2026).** `references/fila-da-maquina.md`: `run_tests.py --alone` aceita `--take`, `--take-lines` e `--patch`, com o mesmo efeito do commit.
 - **Faixa licenciada só do usuário (24/12/2026).** `references/trilha.md` não aponta mais o Pixabay: a música é feita por nós ou é um arquivo que o usuário trouxe ou autorizou.
 - **1.23.0 — a cor pedida na interface (23/12/2026).** **Campo opcional `overlay.color` no `edit.json` (23/12/2026).** `"bt709"` põe no MP4 a cor pedida na interface, qualquer que seja: antes, `#BE1622`, por exemplo, aparecia como `#CB261E`, porque a conversão usava a matriz BT.601 num arquivo marcado BT.709. Sem o campo nada muda: mesmos bytes e mesmas chaves de cache. A imagem da câmera não muda. Lido também pelo Core, com a fixture `verticalad/tests/fixtures/overlay/color.json`. O anúncio novo já nasce com o campo (texto da Skill e `verticalad/tests/fixtures/ad/`), que continua opcional; `migrate_edit.py` e `sample_ad.py` não o acrescentam a uma peça que não o tem. Saem duas frases que mandavam usar só cor do manual (`edit-json.md` e `brands/README.md`): quem escolhe a cor é o canal ou o usuário.

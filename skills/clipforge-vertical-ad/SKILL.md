@@ -89,7 +89,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```
 2. **Quem fala.** Mapa de vozes; quem dita fora de quadro não entra no vídeo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
+   & $py scheduler/whisper_lock.py --media-seconds <duração> -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
    ```
 3. **Trechos.** Para cada frase do roteiro, uma fala completa que termine em fim de frase; o olhar
    para a câmera é escolha do estilo. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
@@ -121,7 +121,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    interface com `--stages overlay` e `preview.py` (~12 quadros) e decida aberturas com
    `--range`; só então rode o build completo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
+   & $py scheduler/whisper_lock.py --audios <tomadas> -- .venv\Scripts\python.exe $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
    & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --output <NNN>.mp4 --blocks --plan
    & $py $va/revisao/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12
    & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages overlay,base,audio,frames,compose
@@ -129,7 +129,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 8. **Revisão como espectador.** Comece pelo resumo de QC e itere até passar; ouça os itens da
    fila de escuta.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
+   & $py scheduler/whisper_lock.py --audios <tomadas> -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
 9. **Capa**, se o destino pedir. Escolha o quadro com `cover_frames.py` e componha com
    `verticalad/covers/cover.js` e um `capa.json`, no estilo aprovado e só com cores do kit. Confira o corte 3:4 da grade

@@ -3343,7 +3343,7 @@ def main():
         with workspace_lock(root), turns:
             run_build(main_ed, root, versions, stages, args, turns)
     except WordsNotCached as e:
-        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work)}")
+        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work, len(e.takes))}")
     finally:
         if turns.stages:
             adlib.log(f"tempos: {turns.summary()}")
@@ -3365,14 +3365,14 @@ def set_redo(ed: adlib.Edit, takes: list[str], stages: list[str], no_whisper: bo
 def redo_command(ed: adlib.Edit, work: Path, takes: list[str]) -> str:
     """The queued command that transcribes these takes again over the cached words."""
     root, hook = (work.parents[1], f" --hook {ed.hook['id']}") if ed.hook else (work, "")
-    return f"{whisper_command(str(ed.path), str(root))} --redo-words {','.join(takes)}{hook}"
+    return f"{whisper_command(str(ed.path), str(root), len(takes))} --redo-words {','.join(takes)}{hook}"
 
 
-def whisper_command(edit: str, work: str) -> str:
+def whisper_command(edit: str, work: str, audios: int) -> str:
     """The queued words command for a message (SKILL.md: everything that loads Whisper goes
-    through whisper_lock.py)."""
+    through whisper_lock.py). `audios`: the takes it will hear, which give its place in the queue."""
     python = r".venv\Scripts\python.exe"
-    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" -- {python} '
+    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" --audios {audios} -- {python} '
             f'"{Path(__file__).resolve()}" "{edit}" --work "{work}" --stages words,overlay')
 
 
