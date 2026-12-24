@@ -25,7 +25,7 @@ public sealed class AnimationLintBlockedException(AnimationLintReport report)
 
 public sealed partial class AnimationRendering
 {
-    /// <summary>A 180 s document is ~5400 quarter-size captures plus ~600 full-size ones; generous on purpose.</summary>
+    /// <summary>A 180 s document is ~5400 quarter-size captures plus ~600 full-size ones; generous on purpose. Longer ones: <see cref="LongLimit"/>.</summary>
     internal static readonly TimeSpan LintTimeout = TimeSpan.FromMinutes(20);
     private const int MaxLintFileBytes = 8 * 1024 * 1024;
 
@@ -87,14 +87,16 @@ public sealed partial class AnimationRendering
         var inputFile = Path.Combine(scratch, "render-input.json");
         try
         {
+            var composition = revision.Composition;
+            AnimationDiskBudget.Require(composition.GetFormat(),
+                PlannedVideoFrames(revision, composition, AnimationRenderProfiles.Lint, null, null) * AnimationDiskBudget.VideoFrameBytes, scratch, FreeBytes);
             Directory.CreateDirectory(work);
             var environment = await tools.ResolveAsync(ct);
-            var composition = revision.Composition;
             var frames = AnimationLint.SampleFrames(composition);
             var input = BuildInput(null, revision, AnimationRenderProfiles.Lint, environment, work, frames, null, null);
             await File.WriteAllBytesAsync(inputFile, AnimationCanonicalJson.SerializeToUtf8(input), ct);
             var protocol = new AnimationRendererProtocol(frames.Count + composition.DurationFrames);
-            await RunRendererAsync(inputFile, protocol, LintTimeout, ct);
+            await RunRendererAsync(inputFile, protocol, LongLimit(LintTimeout, composition.DurationFrames), ct);
             // The lint file is untrusted renderer output: size-bounded and validated by the Core before anything uses it.
             var file = new FileInfo(input.Output.LintPath!);
             if (!file.Exists || file.Length > MaxLintFileBytes)

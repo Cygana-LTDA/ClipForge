@@ -40,6 +40,8 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
 {
     /// <summary>Bump together with <see cref="Arguments"/> (and the renderer's videoFrameArgs).</summary>
     public const string CacheFolder = "frames-v1";
+    /// <summary>Free bytes in the disk of a folder; replaced only by tests.</summary>
+    internal Func<string, long> FreeBytes { get; set; } = AnimationDiskBudget.FreeBytes;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _locks = new();
 
     [GeneratedRegex(@"^f-(\d{6})\.jpg$", RegexOptions.CultureInvariant)]
@@ -101,7 +103,7 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
         var byId = projectAssets.ToDictionary(file => file.Asset.AssetId.ToString(), StringComparer.Ordinal);
         var referenced = AnimationAssetReferences.Find(composition, byId.Keys);
         var usages = AnimationVideoFrames.Usages(composition, byId.ToDictionary(pair => pair.Key, pair => pair.Value.Asset.Kind));
-        AnimationVideoFrames.CheckLimit(usages);
+        AnimationVideoFrames.CheckLimit(usages, AnimationVideoFrames.MaxExtractedFramesOf(composition.GetFormat()));
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         var extracted = 0;
         foreach (var group in usages.GroupBy(usage => usage.AssetId, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal))
@@ -149,7 +151,8 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
                 [file.Asset.AssetId.ToString()] = await ReadMarkersAsync(frames, ct),
             };
             var resolved = await AnimationVideoFrames.ResolveAsync(usages,
-                (_, start, length, token) => ExtractAsync(file, frames, format, start, length, token), known, ct);
+                (_, start, length, token) => ExtractAsync(file, frames, format, start, length, token), known, ct,
+                AnimationVideoFrames.MaxExtractedFramesOf(format));
             return resolved[file.Asset.AssetId.ToString()];
         }
         finally { gate.Release(); }
@@ -172,11 +175,15 @@ public sealed partial class AnimationVideoFrameCache(AnimationAssetStore assets,
 
     private async Task<int> ExtractAsync(AnimationAssetFile file, string frames, FrameFormat format, int start, int length, CancellationToken ct)
     {
-        var temporary = Path.Combine(assets.AssetFolder(file.Asset.ProjectId, file.Asset.AssetId), "frames-tmp", Guid.NewGuid().ToString("N"));
+        AnimationDiskBudget.Require(format, length * AnimationDiskBudget.VideoFrameBytes, frames, FreeBytes);
+        var staging = Path.Combine(assets.AssetFolder(file.Asset.ProjectId, file.Asset.AssetId), "frames-tmp");
+        // Left by an API that stopped in the middle; the asset is locked, so none of them is in use here.
+        await AnimationRendering.DeleteOldAsync(staging);
+        var temporary = Path.Combine(staging, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
         try
         {
-            await processes.RunAsync(tools.RequireFfmpeg(), Arguments(file.Path, temporary, start, length, format), ct, timeout: TimeSpan.FromMinutes(10));
+            await processes.RunAsync(tools.RequireFfmpeg(), Arguments(file.Path, temporary, start, length, format), ct, timeout: AnimationRendering.LongLimit(TimeSpan.FromMinutes(10), length));
             ct.ThrowIfCancellationRequested();
             var produced = new HashSet<int>();
             foreach (var path in Directory.EnumerateFiles(temporary))

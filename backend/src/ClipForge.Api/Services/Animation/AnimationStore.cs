@@ -104,6 +104,14 @@ public sealed class AnimationStore(AppPaths paths, AnimationContextBuilder conte
     private string ImportReceiptFile(Guid id, string importSha256) => Path.Combine(ProjectPath(id), "imports", importSha256 + ".json");
 
     internal string RenderPath(Guid jobId) => Path.Combine(_root, "renders", jobId.ToString("N"));
+    /// <summary>
+    /// Finished chunks of an interrupted render (docs/index.html#animacao-retomada). By revision and profile, not by job:
+    /// asking again after a failure or a cancellation creates another job.
+    /// </summary>
+    internal string RenderChunksPath(Guid revision, string profile) => Path.Combine(RenderChunksRoot, $"{revision:N}-{profile}");
+    internal string RenderChunksRoot => Path.Combine(_root, "render-chunks");
+    internal string RendersRoot => Path.Combine(_root, "renders");
+    internal string ScratchRoot => Path.Combine(_root, "scratch");
     internal string RenderPointer(Guid id, Guid revision, string profile) =>
         Path.Combine(ProjectPath(id), "renders", $"{revision:N}-{profile}.json");
     /// <summary>Preview PNGs are keyed by the runtime and manifest hashes: the same revision renders differently after a rebuild.</summary>

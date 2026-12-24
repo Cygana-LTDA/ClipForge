@@ -90,7 +90,12 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
             if (regions.Count > 0)
             {
                 envelope = Path.Combine(folder, "duck.wav");
-                await WriteFloatWavAsync(envelope, AnimationDucking.Envelope(regions, samples, AnimationSonify.SampleRate), ct);
+                await WriteWavAsync(envelope, 3, 32, samples, (first, block) =>
+                {
+                    var gains = new float[block.Length / 4];
+                    AnimationDucking.Fill(gains, first, regions, AnimationSonify.SampleRate);
+                    for (var i = 0; i < gains.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(block[(i * 4)..], gains[i]);
+                }, ct);
             }
         }
 
@@ -283,26 +288,30 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
     }
 
     /// <summary>16-bit PCM mono WAV at 48 kHz (the Sonify track).</summary>
-    public static Task WritePcm16WavAsync(string path, short[] samples, CancellationToken ct)
-    {
-        var data = new byte[samples.Length * 2];
-        for (var i = 0; i < samples.Length; i++) BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(i * 2), samples[i]);
-        return WriteWavAsync(path, 1, 16, data, ct);
-    }
+    public static Task WritePcm16WavAsync(string path, short[] samples, CancellationToken ct) =>
+        WriteWavAsync(path, 1, 16, samples.Length, (first, block) =>
+        {
+            for (var i = 0; i < block.Length / 2; i++) BinaryPrimitives.WriteInt16LittleEndian(block[(i * 2)..], samples[first + i]);
+        }, ct);
 
     /// <summary>32-bit float mono WAV at 48 kHz (the ducking curve: a gain, not a sound).</summary>
-    public static Task WriteFloatWavAsync(string path, float[] samples, CancellationToken ct)
-    {
-        var data = new byte[samples.Length * 4];
-        for (var i = 0; i < samples.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(i * 4), samples[i]);
-        return WriteWavAsync(path, 3, 32, data, ct);
-    }
+    public static Task WriteFloatWavAsync(string path, float[] samples, CancellationToken ct) =>
+        WriteWavAsync(path, 3, 32, samples.Length, (first, block) =>
+        {
+            for (var i = 0; i < block.Length / 4; i++) BinaryPrimitives.WriteSingleLittleEndian(block[(i * 4)..], samples[first + i]);
+        }, ct);
 
-    private static async Task WriteWavAsync(string path, ushort format, ushort bits, byte[] data, CancellationToken ct)
+    /// <summary>Writes the bytes of the samples that start at <paramref name="firstSample"/> into <paramref name="block"/>.</summary>
+    private delegate void SampleBlock(int firstSample, Span<byte> block);
+
+    /// <summary>One second at a time: 20 minutes of a float curve are 230 MB, which never need to be in memory.</summary>
+    private static async Task WriteWavAsync(string path, ushort format, ushort bits, int samples, SampleBlock fill, CancellationToken ct)
     {
+        var width = bits / 8;
+        var length = checked((uint)((long)samples * width));
         var header = new byte[44];
         "RIFF"u8.CopyTo(header);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)(36 + data.Length));
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), checked(36 + length));
         "WAVEfmt "u8.CopyTo(header.AsSpan(8));
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16), 16);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(20), format);
@@ -312,10 +321,16 @@ public sealed class AnimationAudioMixer(IExternalProcessRunner processes)
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(32), (ushort)(bits / 8));
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(34), bits);
         "data"u8.CopyTo(header.AsSpan(36));
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(40), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(40), length);
         await using var stream = File.Create(path);
         await stream.WriteAsync(header, ct);
-        await stream.WriteAsync(data, ct);
+        var block = new byte[AnimationSonify.SampleRate * width];
+        for (var first = 0; first < samples; first += AnimationSonify.SampleRate)
+        {
+            var bytes = Math.Min(AnimationSonify.SampleRate, samples - first) * width;
+            fill(first, block.AsSpan(0, bytes));
+            await stream.WriteAsync(block.AsMemory(0, bytes), ct);
+        }
     }
 
     private async Task<ProcessResult> RunAsync(string ffmpeg, IReadOnlyList<string> arguments, string folder, string code, CancellationToken ct)

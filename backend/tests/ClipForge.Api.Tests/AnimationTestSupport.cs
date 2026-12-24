@@ -218,6 +218,8 @@ internal sealed class FakeAnimationProcesses : IExternalProcessRunner, IAnimatio
     public int RendererCalls { get; private set; }
     public int ProbeCalls { get; private set; }
     public List<string> Inputs { get; } = [];
+    /// <summary>What each call got in <c>--resume-dir</c> (null without it) and its time limit.</summary>
+    public List<(string? ResumeDir, TimeSpan Timeout)> Limits { get; } = [];
     /// <summary>Last render input seen by the renderer (the probe uses it to describe a matching file).</summary>
     public JsonObject? LastInput { get; private set; }
 
@@ -236,15 +238,17 @@ internal sealed class FakeAnimationProcesses : IExternalProcessRunner, IAnimatio
         throw new InvalidOperationException($"Processo inesperado no teste: {executable} {string.Join(' ', list)}");
     }
 
-    /// <summary>Simulates <c>node cli.mjs --input &lt;file&gt; --watch-stdin</c>; a cancelled behavior throws like the real runner.</summary>
+    /// <summary>Simulates <c>node cli.mjs --input &lt;file&gt; --watch-stdin [--resume-dir &lt;folder&gt;]</c>; a cancelled behavior throws like the real runner.</summary>
     public async Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, string workingDirectory, Action<string> stdout,
         Action<string> stderr, TimeSpan timeout, CancellationToken ct)
     {
-        if (executable != "node" || arguments.Count != 4 || !arguments[0].EndsWith("cli.mjs", StringComparison.Ordinal) ||
-            arguments[1] != "--input" || arguments[3] != "--watch-stdin")
+        if (executable != "node" || arguments.Count is not (4 or 6) || !arguments[0].EndsWith("cli.mjs", StringComparison.Ordinal) ||
+            arguments[1] != "--input" || arguments[3] != "--watch-stdin" ||
+            arguments.Count == 6 && arguments[4] != "--resume-dir")
             throw new InvalidOperationException($"Renderer chamado com argumentos inesperados: {string.Join(' ', arguments)}");
         RendererCalls++;
         Inputs.Add(arguments[2]);
+        Limits.Add((arguments.Count == 6 ? arguments[5] : null, timeout));
         var input = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(arguments[2], ct))!;
         LastInput = input;
         return await Renderer(input, stdout, stderr, ct);

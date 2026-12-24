@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Animation;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -312,6 +313,22 @@ public sealed class AnimationAssetTests
         var refused = await ExecuteAsync(AnimationEndpoints.Handle(() =>
             throw new AnimationAssetRefusedException("animation.asset_unsupported", "não", 415)));
         Assert.Equal((415, "animation.asset_unsupported"), (refused.Status, refused.Body["code"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Player_frames_of_a_horizontal_need_room_on_the_disk()
+    {
+        using var context = new AssetSandbox();
+        var project = await context.Store.CreateAsync("Disco", default);
+        context.Sandbox.Processes.Probe = _ => VideoProbe;
+        var asset = await context.ImportAsync(project.Id, "v.mp4", [0, 0, 1, 9]);
+        var cache = new AnimationVideoFrameCache(context.Assets, context.Sandbox.Tools, context.Sandbox.Processes) { FreeBytes = _ => 1_000_000_000 };
+        AnimationVideoUsage[] usages = [new(asset.AssetId.ToString(), 0, 20_000, false)];
+        var refused = await Assert.ThrowsAsync<AnimationEnvironmentException>(() =>
+            cache.EnsureAsync(new(asset, context.Assets.ContentPath(asset)), usages, FrameFormat.Horizontal, default));
+        Assert.Equal("environment.disk_space", refused.Code);
+        Assert.Contains("até 13,0 GB", refused.Message);
+        Assert.False(Directory.Exists(cache.FramesFolder(project.Id, asset.AssetId, FrameFormat.Horizontal)));
     }
 
     private static string? FindOnPath(string name)
