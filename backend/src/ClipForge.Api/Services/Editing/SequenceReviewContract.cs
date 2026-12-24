@@ -21,11 +21,12 @@ public sealed record SequenceReviewRequest(
     internal const string AudioRecoveryMode = "audio-recovery";
     internal const string AudioLevelMode = "audio-level";
     internal const string PauseMode = "pause-cut";
+    internal const string VoiceComparisonMode = "voice-comparison";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
-        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode];
+        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode];
     /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
     internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
-        AudioRecoveryMode or PauseMode;
+        AudioRecoveryMode or PauseMode or VoiceComparisonMode;
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
@@ -79,7 +80,7 @@ public sealed record SequenceReviewRequest(
                 ?? throw new ArgumentException("A faixa isolada não pertence à revisão.");
             if (ItemId is not null && !track.Items.Any(item => item.Id == ItemId))
                 throw new ArgumentException("O item isolado não pertence à faixa.");
-            if (Mode is ("audio" or AudioRecoveryMode) && track.Kind != "audio")
+            if (Mode is ("audio" or AudioRecoveryMode or VoiceComparisonMode) && track.Kind != "audio")
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
             if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
                 throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");
@@ -92,7 +93,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
             throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
-        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode or AudioLevelMode;
+        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode or AudioLevelMode or
+            VoiceComparisonMode;
         var end = Mode switch
         {
             "frame" or "comparison" => start + 1,
@@ -103,6 +105,9 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O fim exclusivo deve ficar depois do início e dentro da revisão.");
         if (limited && end - start > MaxPreviewFrames)
             throw new ArgumentException("Este modo de revisão aceita até 900 quadros por pedido.");
+        if (Mode == VoiceComparisonMode && !new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>())
+                .Voices(start, end, TrackId, ItemId).Any())
+            throw new ArgumentException("Nenhum som desta janela tem tratamento de voz. Ligue o tratamento em um trecho ou na faixa antes de comparar.");
         var count = (int)Math.Min(end - start, BoardCount ?? 6);
         var frames = Mode == "board" && count > 1
             ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()

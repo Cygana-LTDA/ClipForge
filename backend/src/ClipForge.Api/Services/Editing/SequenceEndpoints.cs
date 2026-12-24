@@ -165,6 +165,14 @@ public static class SequenceEndpoints
                 return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
                     enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
             }));
+        reviews.MapGet("/{jobId:guid}/voice-comparison/{side}", (Guid projectId, Guid revisionId, Guid jobId, string side,
+            bool? download, SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, artifact) = await service.OpenVoiceComparisonAsync(projectId, revisionId, jobId, side, ct);
+                return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+            }));
         reviews.MapGet("/{jobId:guid}/reframing/frames/{frame:long}/{side}", (Guid projectId, Guid revisionId, Guid jobId,
             long frame, string side, SequenceReviewService service, CancellationToken ct) =>
             RunResultAsync(async () =>

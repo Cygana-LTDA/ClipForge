@@ -160,7 +160,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
         var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
-            SequenceReviewRequest.TextLegibilityMode;
+            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode;
         var visual = pictureless ? [] :
             (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
         await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
@@ -188,6 +188,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             SequenceReviewRequest.TextLegibilityMode => SequenceReviewRenderer.TextLegibilityRecipe,
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
+            SequenceReviewRequest.VoiceComparisonMode => SequenceReviewRenderer.VoiceComparisonRecipe,
             _ => SequenceReviewRenderer.Recipe
         };
         // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
@@ -268,6 +269,11 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 var report = await renderer.RecoverAudioAsync(plan, spec, work.RevisionId, signature, project.SourcePath,
                     scratch, publish, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
+            }
+            else if (spec.Mode == SequenceReviewRequest.VoiceComparisonMode)
+            {
+                var report = await renderer.CompareVoiceAsync(plan, spec, work.RevisionId, signature, project.SourcePath, scratch, publish, Progress, ct);
+                (name, type) = await WriteReportAsync(publish, SequenceReviewRenderer.VoiceComparisonManifest, report, ct);
             }
             else if (pausePlan is not null)
             {
@@ -389,6 +395,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
                 await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
             }
+            else if (receipt.Spec.Mode == SequenceReviewRequest.VoiceComparisonMode)
+            {
+                var report = await ReadVoiceComparisonAsync(file, receipt, ct);
+                await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
+                await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
+            }
             else if (receipt.Spec.Mode == SequenceReviewRequest.ReframingMode)
             {
                 var report = await ReadReframeReportAsync(file, receipt, ct);
@@ -420,7 +432,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
             "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
-            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest))
+            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
