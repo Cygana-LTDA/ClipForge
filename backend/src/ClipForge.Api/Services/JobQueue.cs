@@ -221,6 +221,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _scheduled.TryRemove(id, out _);
             return;
         }
+        var estimate = initialJob.Kind == JobKinds.SequenceReview ? await SequenceReviewEstimate.ReadAsync(initialDb, id, stoppingToken) : null;
         // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
         // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
         // machine queue, and the strict order makes the scripts behind it wait too (docs/index.html#agendador-regras).
@@ -232,7 +233,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             try
             {
                 resource = await _heavyWork.AcquireAsync(initialJob.Kind, waiting.Token,
-                    JobWaitReasons.Describe(initialJob.Kind, id));
+                    JobWaitReasons.Describe(initialJob.Kind, id), estimate);
             }
             catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
             {

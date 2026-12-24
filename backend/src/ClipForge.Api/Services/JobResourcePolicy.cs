@@ -65,11 +65,13 @@ public sealed class HeavyWorkGate
     /// Waits for the internal slot of <paramref name="kind"/> and, with a machine scheduler, for its machine slots.
     /// The returned lease is a <see cref="HeavyWorkLease"/> when the machine was asked.
     /// </summary>
-    public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null)
+    /// <param name="estimateS">Seconds the job should take, for the order of the machine queue; null uses the median of the
+    /// last runs of the row, which every render of the API shares.</param>
+    public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null, double? estimateS = null)
     {
         var internalLease = AcquireInternal(kind, ct);
         if (_machine is null || MachineKind(kind) is not { } machineKind) return internalLease;
-        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", ct);
+        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", estimateS, ct);
     }
 
     /// <summary>
@@ -89,7 +91,7 @@ public sealed class HeavyWorkGate
     };
 
     private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string description,
-        CancellationToken ct)
+        double? estimateS, CancellationToken ct)
     {
         // Internal slot first, machine slots second, never the reverse: a job holding a machine ticket while it waits
         // for an internal slot could be ahead of the very job that holds that internal slot (strict order of the
@@ -98,7 +100,7 @@ public sealed class HeavyWorkGate
         var inner = await internalLease;
         try
         {
-            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description), ct);
+            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, EstimateS: estimateS), ct);
             return new HeavyWorkLease(inner, machine);
         }
         catch

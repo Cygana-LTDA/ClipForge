@@ -240,9 +240,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 ### Fila e testes
 
 45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
-115. A estimativa de `sequence_review` na fila engana. A API não declara a duração e usa a mediana das últimas 20 execuções do
-    tipo: depois de várias prévias de um quadro (1 s), uma exportação de 2 minutos entra na fila como se durasse 1 s. O
-    conserto é estimar pela duração pedida, em quem cria o trabalho (`MachineScheduler.HistoryEstimate` é a regra de hoje).
 117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
     26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
     segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s

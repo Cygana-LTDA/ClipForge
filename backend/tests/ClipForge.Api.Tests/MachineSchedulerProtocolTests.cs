@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
+using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -441,6 +442,46 @@ public sealed class MachineSchedulerJobQueueTests
             Assert.Null(row.StartedAt);
         }
         finally { await queue.StopAsync(default); }
+    }
+
+    [Fact]
+    public async Task A_sequence_review_declares_the_time_of_what_was_asked_not_the_median_of_the_last_ones()
+    {
+        using var animation = new AnimationSandbox();
+        using var machine = new SchedulerSandbox();
+        using var script = await machine.Create(table: SchedulerSandbox.RealTable())
+            .AcquireAsync(new MachineRequest("animation-render", "a máquina inteira"), default);
+        var export = new SequenceReviewSpec("export", 0, 3600, [], null, null, null);
+        var (project, _) = await animation.SavedAsync(30);
+        var job = Job.Create(JobKinds.SequenceReview, project.Id);
+        await using (var db = animation.Factory.CreateDbContext())
+        {
+            await db.Database.OpenConnectionAsync();
+            await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");      // the revision does not matter here
+            db.SequenceReviewWorks.Add(new() { Job = job, JobId = job.Id, RevisionId = Guid.NewGuid(), RequestId = Guid.NewGuid(), SpecJson = SequenceReviewJson.Write(export) });
+            await db.SaveChangesAsync();
+        }
+        var queue = Queue(animation, machine.Create(table: SchedulerSandbox.RealTable()));
+        await queue.StartAsync(default);
+        try
+        {
+            queue.Enqueue(job.Id);
+            await SchedulerSandbox.WaitUntilAsync(() => machine.Tickets().Length == 2, "o ticket da exportação", 5);
+            await SchedulerSandbox.WaitForAsync(() => machine.WaitReason("api-ffmpeg-render"), "a espera da máquina");
+            var waiting = machine.ReadSidecars().Single(s => s.GetProperty("kind").GetString() == "api-ffmpeg-render");
+            Assert.Equal(SequenceReviewEstimate.Seconds(export), waiting.GetProperty("estimateS").GetDouble());
+        }
+        finally { await queue.StopAsync(default); }
+    }
+
+    [Fact]
+    public void The_estimate_of_a_sequence_review_follows_its_length_and_what_it_draws()
+    {
+        double Seconds(string mode, long end, params long[] frames) => SequenceReviewEstimate.Seconds(new(mode, 0, end, frames, null, null, null));
+        Assert.InRange(Seconds("export", 1079), 60, 95);                        // measured: 73 to 79 s
+        Assert.InRange(Seconds("frame", 1, 0), 0.5, 3);
+        Assert.True(Seconds("board", 3600, 0, 1800, 3599) < 10);                // three images, not two minutes
+        Assert.True(Seconds("audio", 900) < Seconds("segment", 900));
     }
 
     private static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)
