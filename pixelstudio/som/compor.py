@@ -12,10 +12,12 @@ import copy
 import itertools
 import json
 import math
+import multiprocessing
 import os
 import re
 import shutil
 import tempfile
+import threading
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from functools import lru_cache
@@ -215,11 +217,45 @@ def acaba(faixas, mapa, n, pasta, alvo, teto_db, voltas, folga, margem):
         yield mix, dict(lufs=round(alto, 2), pico_real_db=round(20 * np.log10(tp), 2), limitador_max_db=round(float(max(0, reduz)), 1), trechos=mapa)
 
 
+def _com_o_pai():
+    """O processo acaba junto com quem o criou, como os de motor/render_.py: morto o principal, ele seguiria tocando com a memória presa."""
+    pai = multiprocessing.parent_process()
+    if pai:
+        threading.Thread(target=lambda: (pai.join(), os._exit(1)), daemon=True).start()
+
+
 def em_processos(f, tarefas, proc):
-    if proc > 1:
-        with ProcessPoolExecutor(proc) as ex:
+    if proc <= 1:
+        return dict(map(f, tarefas))
+    with ProcessPoolExecutor(proc, initializer=_com_o_pai) as ex:
+        try:
             return dict(ex.map(f, tarefas))
-    return dict(map(f, tarefas))
+        except BaseException:      # cancelado: sem isto, a saída esperaria todos os instrumentos que faltam
+            filhos = list((ex._processes or {}).values())
+            ex.shutdown(wait=False, cancel_futures=True)
+            for p in filhos:
+                p.terminate()
+            for p in filhos:
+                p.join(10)      # os arquivos deles precisam estar fechados para a pasta provisória sair
+            raise
+
+
+PASTA = "pixelstudio-musica-"
+
+
+def _limpa_mortas(onde=None):
+    """Apaga as pastas provisórias de quem foi morto antes de apagar a sua. O Windows não deixa mudar o nome do arquivo `dono`
+    enquanto o processo que o abriu vive; noutro sistema isso não prova nada, e a limpeza não roda."""
+    if os.name != "nt":
+        return
+    onde = onde or tempfile.gettempdir()
+    for a in [os.path.join(onde, q) for q in os.listdir(onde) if q.startswith(PASTA)]:
+        try:
+            os.rename(os.path.join(a, "dono"), os.path.join(a, "sem-dono"))
+        except OSError:
+            pass      # viva, ainda nascendo, ou já marcada por uma limpeza que não acabou
+        if os.path.exists(os.path.join(a, "sem-dono")):
+            shutil.rmtree(a, ignore_errors=True)
 
 
 def motor(part):
@@ -236,7 +272,8 @@ def composta(part, T, alvo=ALVO, teto_db=-1.5, proc=2, semente=1):
     part = json.loads(json.dumps(part))
     m, n = motor(part), int(round(T.dur * SR))
     ev, mapa, avisos = m.agenda(part, T, semente)
-    with tempfile.TemporaryDirectory(prefix="pixelstudio-musica-") as pasta:
+    _limpa_mortas()
+    with tempfile.TemporaryDirectory(prefix=PASTA) as pasta, open(os.path.join(pasta, "dono"), "x"):
         precisa, livre = n * 8 * (len(ev) + 8), shutil.disk_usage(pasta).free      # as faixas prontas, duas em obra e as somas
         if livre < precisa:
             raise Erro(f"faltam {(precisa - livre) / 1e9:.1f} GB livres em {os.path.dirname(pasta)} para compor {T.dur:.0f} s de música")

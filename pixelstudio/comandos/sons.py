@@ -10,7 +10,7 @@
 A lista de efeitos está explicada em som/pista.py. <música> é um id do acervo ou um .py com a função partitura(). `compor` grava também
 <saida>-quebras.json, com o pulso e as paradas de cada trecho: é por ele que o relógio da lista segue a música.
 Quem junta vozes, música e efeitos no vídeo é comandos/voz.py. Nada é sobrescrito."""
-import os,sys,re,json,argparse,importlib,importlib.util
+import os,sys,re,json,shutil,argparse,contextlib,dataclasses,importlib,importlib.util
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
 import numpy as np
@@ -61,13 +61,33 @@ def medido(musica,T):
 def intensidade(ref):
     """Como o som soa no volume aprovado, ao lado da música em -16 LUFS: fraco, médio ou forte, pelos 50 ms mais altos dele."""
     d=10*np.log10(np.convolve((P.som(ref)**2).mean(0),np.ones(2400)/2400,'same').max())+P.ficha(ref)[1]['volume_db']; return 'fraco' if d<-30 else 'forte' if d>=-20 else 'médio'
+def _vez(part,T,proc,nome):
+    """A vez da máquina (scheduler/) para compor uma música longa, com o corte entre curta e longa da mistura (comandos/voz.py). Dentro de uma vez já pedida, vale a de fora.
+    Medido em 24/12/2026 com dois processos e 10 min de música: 762 MiB reservados, 445 s com 10 instrumentos e 587 s com 12. Cada processo ocupa um núcleo."""
+    from comandos.voz import CURTO
+    if round(T.dur*B.SR)<=CURTO: return contextlib.nullcontext()
+    pasta=os.path.join(os.path.dirname(A),'scheduler'); sys.path.insert(0,pasta)
+    try: import scheduler as S
+    finally: sys.path.remove(pasta)
+    proc=max(1,proc); pede=S.resolve_need('pixelstudio-final',S.load_profile(),declare=dict(ramMiB=800+250*max(0,proc-2)))
+    return S.machine_turn('pixelstudio-final',f'{nome}: música do pixel art',stage='musica',need=dataclasses.replace(pede,cpu_percent=min(100.,100*proc/(os.cpu_count() or 1))),estimate_s=.08*len(part['mesa'])*T.dur)
 def compor(part,T,saida,faixas=None,proc=2):
     saida=_novo(saida,'.wav'); q=_novo(saida[:-4]+'-quebras.json','.json'); faixas=faixas and os.path.abspath(faixas)
     if faixas and os.path.exists(faixas): raise P.Erro(f'{faixas} já existe; escolha outra pasta')
-    with C.composta(part,T,proc=proc) as (mix,n,L,info):
-        B.grava_aos_poucos(saida,mix,n)
-        if faixas: os.makedirs(faixas); [B.grava_aos_poucos(os.path.join(faixas,k+'.wav'),v,n) for k,v in L.items()]
-    with open(q,'x',encoding='utf-8',newline='\n') as f: json.dump(C.plano_da_musica(part,T),f,ensure_ascii=False,indent=1); f.write('\n')
+    parcial=f'{saida[:-4]}.{os.getpid()}.parcial.wav'; minha=False      # o nome final só aparece com a música inteira
+    with _vez(part,T,proc,os.path.basename(saida)):
+        try:
+            with C.composta(part,T,proc=proc) as (mix,n,L,info):
+                B.grava_aos_poucos(parcial,mix,n)
+                if faixas: os.makedirs(faixas); minha=True; [B.grava_aos_poucos(os.path.join(faixas,k+'.wav'),v,n) for k,v in L.items()]
+            os.rename(parcial,saida)
+        except BaseException:      # cancelada ou com erro: não sobra nada pela metade
+            if os.path.exists(parcial): os.remove(parcial)
+            if minha: shutil.rmtree(faixas,ignore_errors=True)
+            raise
+        with open(q,'x',encoding='utf-8',newline='\n') as f: json.dump(C.plano_da_musica(part,T),f,ensure_ascii=False,indent=1); f.write('\n')
+        _conta(info,saida,q)
+def _conta(info,saida,q):
     for t in info['trechos']: print(f"  {_s(t['ini'],2):>6} a {_s(t['fim'],2):>6} s  {t['id']}")
     for a in info['avisos']: print('- andamento fora da faixa: '+a)
     medir([saida]); print(q)
