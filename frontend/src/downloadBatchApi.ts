@@ -1,3 +1,5 @@
+import type { Dependency } from './youtubeHealth'
+
 const api = (import.meta.env.VITE_CLIPFORGE_API_URL || 'http://127.0.0.1:5187/api').replace(/\/$/, '')
 export const downloadAuthorizationTypes = ['Uso próprio', 'Licença aberta', 'Autorização do titular', 'Domínio público'] as const
 
@@ -59,6 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const batchesPath = '/downloads/batches'
 
+export const listDependencies = (signal: AbortSignal) => request<Dependency[]>('/downloads/dependencies', { signal })
 export const listBatches = (signal: AbortSignal) => request<BatchSummary[]>(batchesPath, { signal })
 export const readBatch = (id: string, signal?: AbortSignal) => request<DownloadBatch>(batchesPath + '/' + id, { signal })
 export const beginBatch = (id: string, items: BatchLink[]) => request<DownloadBatch>(batchesPath, {
