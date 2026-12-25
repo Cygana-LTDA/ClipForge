@@ -1,10 +1,12 @@
-import type { AnimationManifest } from '@clipforge/animation'
+import { wordFrameFrom } from '@clipforge/animation'
+import type { AnimationManifest, ResolvedComposition } from '@clipforge/animation'
 import type { FrameFormat } from '../frameFormats'
 import { asArr, asObj, describeRule, elementLayer, entryKey, findEntry, requiredBlanks } from './documentModel'
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'
 import PropsForm from './PropsForm'
 import type { FieldContext } from './PropsForm'
+import type { LayerClock } from './TrackField'
 
 /**
  * Editor of one scene: name, timing, template choice and its generated props
@@ -20,6 +22,25 @@ type Props = {
   format: FrameFormat
   context: FieldContext
   onEdit: (change: (doc: Obj) => void) => void
+  preview: Preview
+}
+
+/** What the Player shows, for the values that move. */
+export type Preview = { composition: ResolvedComposition | null; frame: number; onSeek: (frame: number) => void }
+
+/**
+ * When a layer happens. Its length is the one written; where its scene starts, and where the words fall, only the resolved
+ * composition knows.
+ */
+function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek }: Preview): LayerClock {
+  const { startFrame, endFrame } = layer
+  const known = typeof startFrame === 'number' && typeof endFrame === 'number'
+  const resolved = composition?.scenes.find(item => item.id === scene.id)
+  const start = known && resolved ? resolved.startFrame + startFrame : null
+  return {
+    timing: { durationFrames: known ? endFrame - startFrame : null, wordFrame: composition?.words && start !== null ? wordFrameFrom(composition.words, start) : null },
+    start, frame, onSeek,
+  }
 }
 
 function FieldIssues({ pointer, context }: { pointer: string; context: FieldContext }) {
@@ -36,7 +57,7 @@ function IntegerInput({ label, value, pointer, onChange, min }: { label: string;
   </label>
 }
 
-export default function SceneEditor({ doc, index, manifest, format, context, onEdit }: Props) {
+export default function SceneEditor({ doc, index, manifest, format, context, onEdit, preview }: Props) {
   const scene = asObj(asArr(doc.scenes)[index])
   const base = '/scenes/' + index
   const timing = asObj(scene.timing)
@@ -108,11 +129,11 @@ export default function SceneEditor({ doc, index, manifest, format, context, onE
       <FieldIssues pointer={base + '/props'} context={context} />
     </>}
 
-    {scene.kind === 'layers' && <LayersEditor scene={scene} base={base} manifest={manifest} format={format} context={context} editScene={editScene} />}
+    {scene.kind === 'layers' && <LayersEditor scene={scene} base={base} manifest={manifest} format={format} context={context} editScene={editScene} preview={preview} />}
   </div>
 }
 
-function LayersEditor({ scene, base, manifest, format, context, editScene }: { scene: Obj; base: string; manifest: AnimationManifest; format: FrameFormat; context: FieldContext; editScene: (change: (scene: Obj) => void) => void }) {
+function LayersEditor({ scene, base, manifest, format, context, editScene, preview }: { scene: Obj; base: string; manifest: AnimationManifest; format: FrameFormat; context: FieldContext; editScene: (change: (scene: Obj) => void) => void; preview: Preview }) {
   const layers = asArr(scene.layers)
   const duration = typeof asObj(scene.timing).durationFrames === 'number' ? asObj(scene.timing).durationFrames as number : 90
   const editLayer = (index: number, change: (layer: Obj) => void) => editScene(target => {
@@ -165,7 +186,7 @@ function LayersEditor({ scene, base, manifest, format, context, editScene }: { s
           <IntegerInput label="z" value={layer.z} pointer={pointer + '/z'} onChange={value => editLayer(index, target => { target.z = value })} />
         </div>
         <FieldIssues pointer={pointer} context={context} />
-        {element && <PropsForm schema={element.props} value={asObj(layer.props)} pointer={pointer + '/props'} context={{ ...context, siblingLayers: siblingsOf(index) }}
+        {element && <PropsForm schema={element.props} value={asObj(layer.props)} pointer={pointer + '/props'} context={{ ...context, siblingLayers: siblingsOf(index), clock: layerClock(scene, layer, preview) }}
           onChange={props => editLayer(index, target => { target.props = props })} />}
       </details>
     })}

@@ -24,9 +24,11 @@ Código: `frontend/src/animation/`. Rota registrada em
 | Revisões | Histórico imutável (número, data, cenas, duração, avisos, SHA-256). "Abrir" carrega os bytes gravados no editor; "Tornar atual" só move o ponteiro (`PUT /projects/{id}/current`). |
 | Cenas | Lista com ordem, template ou número de camadas, duração escrita (quadros ou palavras) e quadros resolvidos. Subir, descer, duplicar (IDs novos), remover e adicionar cena de template ou de camadas. Clicar numa cena leva o Player ao primeiro quadro dela. |
 | Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`); o campo de superfície lista só as da marca do documento. Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
+| Curva de um valor que se move | «Editar a curva», no campo da camada: um trecho por vez, com as formas em miniatura, o desenho com alças de arrastar (também pelas setas do teclado) e os números ao lado. Escreve no documento o mesmo texto que o agente escreve (`speed(0.1,0.6)`). «Ver o ritmo» toca o trecho no tempo real; «Mostrar o meio na prévia» leva o Player até ele. Serve também para a curva de um vínculo. |
 | Aba Dados | Editor mínimo de `data[]`: ID, rótulo, unidade, curva, pontos (`x, y` por linha) e fonte (publicador, título, URL, data de acesso). |
 | Aba Documento | Marca, destino (post ou anúncio), formato fixo e o bloco `audio` (somente leitura). |
 | Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
+| Desfazer e refazer | Botões no alto e Ctrl+Z / Ctrl+Y; dentro de um campo de texto, o Ctrl+Z é o do navegador. Um arraste é um passo. Desfazer tudo devolve os bytes abertos. Abrir outra revisão recomeça a lista. |
 | Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. A partir de 1 min, também tempo em minutos, saltos de 10 s, cena anterior e próxima e «Editar cena N». |
 | Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). Na horizontal, a área de texto e a faixa da legenda. |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
@@ -107,6 +109,10 @@ quadro: no Studio, o campo "Quadro" do Player leva direto a ele.
 - Narração: o validador local não enxerga transcrições nem revisões de
   narração. Documentos com `audio.narration` ou cenas por palavras precisam de
   "Validar na API"; o Player usa a composição devolvida pela API nesse caso.
+- Da curva para fora, o movimento ainda se edita na aba JSON: pontos (quadro e
+  valor), nós de um caminho, repetição, tremor e fonte de um vínculo.
+- Num ponto por palavra, a duração do trecho só aparece com a composição da API:
+  a forma da curva é a mesma, sem «Ver o ritmo».
 - O lint de layout mede a revisão **salva**, não o texto do editor; o Studio
   não roda o lint sozinho (só pelo botão ou na recusa da entrega).
 - Template, elemento ou versão sem o tamanho do projeto aparece desativado, com o motivo.
