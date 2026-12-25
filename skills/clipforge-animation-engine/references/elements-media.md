@@ -39,6 +39,8 @@ Regra dos intervalos (a mesma no Core em C# e no renderer; fixtures em
   `render.video_frames_limit` (API: 422 `animation.video_frames_limit`, já ao
   pedir o render). Encurte as camadas de vídeo ou use menos vídeos ao mesmo
   tempo.
+- Um quadro ou trecho visto sozinho depois do fim do vídeo procura o fim para trás, até o começo da camada, e mostra
+  o mesmo que a peça inteira.
 - `startSeconds` depois do fim do vídeo (sem nenhum outro intervalo que revele
   o fim) é `render.video_start_after_end` (API: 422
   `animation.video_start_after_end`). Confira a duração em `video` do asset.

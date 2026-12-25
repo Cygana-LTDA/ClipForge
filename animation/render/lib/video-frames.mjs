@@ -23,6 +23,8 @@
 //     s + produced (a lower bound no usage reaches, so loop and hold never trigger). A range that produced nothing
 //     while no range of the composition reveals N is an error (startSeconds after the end of the video); with a
 //     cache that already knows N, a range at or past N without any range crossing N is the same error.
+//   - A window may show only what comes after the end of a video that began well: the usage keeps in `first` the index
+//     it plays from, and the end is looked for backwards from the range, never before `first` (END_SEARCH_FRAMES).
 //   - At most maxExtractedFrames(format) frames are planned per render: 2 × the document limit of the format.
 //   - Windows (profileWindows): a profile that draws part of the composition (overlay, frame) counts only the usages
 //     visible in its frames plus frame 0, which the runtime mounts and settles in `ready` before any seek, and the
@@ -70,6 +72,12 @@ export class VideoFramesError extends Error {
   }
 }
 
+/**
+ * How far back the first search for the end of a video goes; each next one goes twice as far. So a window on frame 600
+ * of a 4 s video that repeats extracts a part of the video, and not the 600 frames before it.
+ */
+const END_SEARCH_FRAMES = 60;
+
 /** First wanted index of a usage: round(startSeconds · 30), as pickVideoFrame computes it. */
 export function videoStartIndex(startSeconds) {
   return Math.round(startSeconds * VIDEO_FRAME_FPS);
@@ -105,7 +113,8 @@ function withHeldFrames(composition, windows) {
  * The video usages of a resolved composition (see the header). `kinds` maps lowercase asset ids to their kind
  * (Map or plain object). `windows`, when given, is a list of absolute composition frame ranges [start, end): only
  * the part of each usage visible in them counts (the overlay range, the frames of a frame request).
- * Returns `{ assetId, start, length, loop }` with lowercase ids, in document order.
+ * Returns `{ assetId, start, length, loop }` with lowercase ids, in document order. A usage cut at its beginning by a
+ * window also has `first`, the index of the frame it plays from.
  */
 export function videoUsages(composition, kinds, windows = null) {
   if (windows) windows = withHeldFrames(composition, windows);
@@ -119,7 +128,7 @@ export function videoUsages(composition, kinds, windows = null) {
     for (const [from, to] of windows) {
       const k0 = Math.max(0, from - firstFrame);
       const k1 = Math.min(length, to - firstFrame);
-      if (k1 > k0) usages.push({ assetId: base.assetId, start: base.start + k0, length: k1 - k0, loop: base.loop });
+      if (k1 > k0) usages.push({ assetId: base.assetId, start: base.start + k0, length: k1 - k0, loop: base.loop, ...(k0 > 0 && { first: base.start }) });
     }
   };
   for (const scene of composition.scenes) {
@@ -225,6 +234,8 @@ export function neededIndexes(usages, exact) {
   return [...needed].sort((a, b) => a - b);
 }
 
+const firstOf = usage => usage.first ?? usage.start;
+
 /** Contiguous runs [a, b) of sorted unique indexes. */
 export function indexRuns(indexes) {
   const runs = [];
@@ -269,19 +280,35 @@ export async function resolveVideoFrames({ usages, extract, known = new Map(), l
       const { exact } = videoExtent(results);
       for (const [s, e] of missingIntervals([range], presentIntervals(results), exact)) await run(s, e - s);
     }
-    const { exact, extent } = videoExtent(results);
+    let { exact, extent } = videoExtent(results);
     const own = usages.filter(usage => usage.assetId === assetId);
     if (exact === null) {
       // No range came up short, so every range must be complete; a hole means a range produced nothing.
-      if (missingIntervals(list, presentIntervals(results), null).length > 0) {
+      const holes = missingIntervals(list, presentIntervals(results), null);
+      if (holes.length > 0) {
+        // Look for the end behind the hole. Each search ends on a frame known not to exist, so one that finds the video
+        // comes up short and fixes N. Without a window the usage plays from the hole itself, and there is nothing to look for.
+        const inHoles = own.filter(({ start, length }) => holes.some(([s, e]) => start < e && s < start + length));
+        const floor = Math.max(Math.min(...inHoles.map(firstOf)), extent - 1);
+        for (let [end, step] = [holes[0][0], END_SEARCH_FRAMES]; exact === null && end > floor; step *= 2) {
+          const start = Math.max(floor, end - step);
+          await run(start, end - start + 1);
+          ({ exact, extent } = videoExtent(results));
+          end = start;
+        }
+      }
+      if (exact === null && holes.length > 0) {
         throw new VideoFramesError('start_after_end', 'startSeconds depois do fim do vídeo ' + assetId + ': o FFmpeg não extraiu nenhum quadro a partir do início pedido.', assetId);
       }
-      resolved.set(assetId, { count: extent, results, extracted });
-      continue;
+      if (exact === null) {
+        resolved.set(assetId, { count: extent, results, extracted });
+        continue;
+      }
     }
     // N may come from the cache (API) without any range of THIS composition crossing it. Then a range at or past N is
     // what a fresh extraction (the renderer) would see produce nothing: the same error, so Player and render agree.
-    if (!list.some(([s, e]) => s < exact && exact < e) && list.some(([s]) => s >= exact)) {
+    const crossed = list.some(([s, e]) => s < exact && exact < e) || own.some(usage => firstOf(usage) < exact && exact < usage.start + usage.length);
+    if (!crossed && own.some(usage => firstOf(usage) >= exact)) {
       throw new VideoFramesError('start_after_end', 'startSeconds depois do fim do vídeo ' + assetId + ' (' + exact + ' quadros a 30 fps).', assetId);
     }
     // Phase 2: wrap (loop) and hold (loop off) indexes not extracted yet.

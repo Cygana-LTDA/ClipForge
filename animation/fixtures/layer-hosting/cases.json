@@ -1,3 +1,4 @@
 {
-  "grounds": ["texture.brand-ground"]
+  "grounds": ["texture.brand-ground"],
+  "squash": ["diagram.icon-draw", "data.ghost-icon"]
 }

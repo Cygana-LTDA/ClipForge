@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
+  - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).
+  - O modelo vertical que o `npm run new` cria já passa no `lint:determinism`.
+  - A lista do que o `squash` amassa tem a mesma prova em TypeScript e em C# (`animation/fixtures/layer-hosting/cases.json`).
+
 - **Avisos da prova deitada (2026-12-24).** `x` do `basic.text`, cor da palavra-chave no `pill` e a maior barra do `data.bar-reveal`. Só texto.
 
 - **0.53.0 (2026-12-24, caminho).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.

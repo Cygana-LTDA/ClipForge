@@ -30,7 +30,7 @@ internal static class AnimationLayerHosting
     }
 
     /// <summary>What <c>motion.move</c> may squash on the beats of a bounce: icons, drawn as one thing.</summary>
-    private static readonly string[] SquashElements = ["diagram.icon-draw", "data.ghost-icon"];
+    internal static readonly string[] SquashElements = ["diagram.icon-draw", "data.ghost-icon"];
 
     /// <summary>Every <c>squash</c> that cannot be done, with what it lacks. Twin of <c>wrongSquashes</c>.</summary>
     public static IEnumerable<(string Path, string[] Lacks)> Squashes(IReadOnlyList<AnimationHostingLayer> layers) =>
