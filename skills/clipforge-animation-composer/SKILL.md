@@ -249,10 +249,16 @@ revisão, job). O render ocupa a GPU: se outro trabalho pesado estiver em curso,
 espere a vez.
 
 Se o render caiu, falhou ou foi cancelado, peça de novo a mesma revisão no mesmo
-perfil: ele continua dos trechos prontos por até 7 dias. Documento mudado é outra
+perfil: ele continua dos trechos prontos por até 7 dias. Se foi a API que caiu, basta
+abri-la: ela põe o mesmo job na fila de novo. Documento mudado é outra
 revisão e começa do zero. Com `environment.disk_space`, libere o espaço que a
 mensagem diz e peça de novo. Estimativa da entrega horizontal: cerca de 6 min para
-10 min de vídeo e 12 min para 20; cenas pesadas demoram mais.
+10 min de vídeo e 12 min para 20; cenas pesadas demoram mais. O lint demora bem mais
+que isso: 39 min num vídeo de 10 min 24 s. Acerte antes um trecho curto do vídeo, com os
+mesmos layouts, e passe o longo inteiro só no fim (`--timeout` maior que esse tempo).
+
+Se a peça vai entrar numa produção narrativa, ela sai sem legenda e com o pé livre:
+[peça deitada numa cena](../clipforge-visual-asset-curator/references/visual-assets-api.md#peça-deitada-do-clipforge).
 
 ## Caminho alternativo: autor externo
 

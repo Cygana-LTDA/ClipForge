@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Vídeo de 10 min medido (2026-12-24).** Tempo do lint em vídeo longo, retomada quando a API cai, limite de seções e parágrafos do `narrate` e o que muda numa peça que entra na produção narrativa.
+
 - **Lint na fila da máquina (2026-12-24).** `lint` espera o trabalho da API e lê o resultado (`--timeout`). `render --profile delivery` mostra os problemas também quando é o próprio trabalho que confere o lint.
 
 - **Vídeo longo e horizontal (2026-12-24).** O render interrompido continua dos trechos prontos, e o pacote de intercâmbio segue o formato do projeto (`references/exchange.md`).

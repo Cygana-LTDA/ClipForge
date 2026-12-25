@@ -26,6 +26,7 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
 - **Contador**: uma ideia, um número. `frames` até a palavra que o diz terminar.
 - **Cards**: valores que se comparam ou se somam. Um card por palavra da narração, com `cueWords`.
 - **Barras**: a mesma medida em 2 a 6 casos. A escala começa em zero; não há prop para mudar isso.
+  A maior barra enche a trilha inteira: com porcentagem, 70% parece 100%. Use contagens.
   `labels` tem um rótulo por ponto da série.
 - **Anel**: checagem («conferimos cinco pontos»), com a contagem no meio. Não é porcentagem: para uma parte do todo
   use barras. `shape: "arcs"` separa um arco por item.

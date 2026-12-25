@@ -93,6 +93,8 @@ O que falta: `docs/melhorias-producao.md`.
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som. (PRO S9)
+146. **Erro ao importar uma peça não diz o campo.** `invalid_asset_metadata` só pede um JSON válido; com a data errada, nada aponta `accessedAt`.
+147. **Limite do roteiro em vídeo longo.** São até 40 blocos e 200 parágrafos; o teste de 10 min usou 187, e um vídeo maior pode estourar.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
@@ -239,9 +241,11 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     `render.video_start_after_end`, embora o começo seja válido. O esqueleto vertical do `npm run new` nasce reprovado no
     `lint:determinism` (`no-resting-transform`). E a lista `SQUASH_ELEMENTS` existe em TypeScript e em C# sem teste que as compare.
 
+148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
+149. **A biblioteca não acha o navio.** Buscar «navio» não traz nada, embora o motor tenha o ícone `ship`, em `data.ghost-icon`.
 133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
     Falta uma regra única em `.gitattributes`.
 134. **Erros da API que não dizem a causa.** Serviço novo numa rota derruba os testes que montam a API à mão, com «The input does
