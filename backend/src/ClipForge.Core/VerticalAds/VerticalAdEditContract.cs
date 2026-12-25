@@ -111,7 +111,7 @@ public sealed record VerticalAdCaptionKeyword(string Look, string? Color, string
 
 /// <summary>
 /// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
-/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding 0-40 px, radius 0-40 px}</c>, all
+/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding and radius 0-1080 px}</c>, all
 /// optional (null keeps capstyle.BOX_DEFAULTS: black, 0.55, 8 px, 12 px). engine.js sets it inline on each plain word
 /// span; keyword pills keep their own background.
 /// </summary>
@@ -280,7 +280,10 @@ public static class VerticalAdEditContract
     private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
     private static readonly string[] CaptionStyleKeys =
         ["y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword"];
-    private static readonly string[] CaptionCases = ["upper", "none"];
+    // The frame is the limit of a caption (capstyle.py): 1920 px of letter, 1080 px of stroke, shadow or box. What only
+    // makes it hard to read is a warning of the build.
+    private const double CaptionPixels = 1080;
+    private static readonly string[] CaptionCases = ["upper", "lower", "none"];
     private static readonly string[] CaptionAligns = ["center", "left", "right"];
     private static readonly string[] CaptionEnters = ["pop", "fade", "cut", "group"];
     private static readonly string[] ReviewKeys = ["rhythm", "glitchMax", "musicUnderVoiceDb"];
@@ -1578,7 +1581,7 @@ public static class VerticalAdEditContract
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
         var size = element.TryGetProperty("size", out var sizeValue)
-            ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
+            ? reader.ReadNumber(sizeValue, path + ".size", 1, 1920, false, allowNull: false) : null;
         VerticalAdCaptionOutline? outline = null;
         if (element.TryGetProperty("outline", out var outlineValue))
         {
@@ -1588,7 +1591,7 @@ public static class VerticalAdEditContract
             else
             {
                 RejectUnknownProperties(reader, outlineValue, path + ".outline", ["width", "color"]);
-                var w = reader.ReadNumber(width, path + ".outline.width", 0, 12, exclusiveMinimum: true, allowNull: false);
+                var w = reader.ReadNumber(width, path + ".outline.width", 0, CaptionPixels, exclusiveMinimum: true, allowNull: false);
                 var color = ReadCaptionColor(reader, outlineValue, path + ".outline.color");
                 if (w is not null) outline = new(false, w.Value, color);
             }
@@ -1607,9 +1610,9 @@ public static class VerticalAdEditContract
             {
                 RejectUnknownProperties(reader, shadowValue, path + ".shadow", ["x", "y", "blur", "color"]);
                 double? Offset(string name) => shadowValue.TryGetProperty(name, out var v)
-                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -40, 40, false, allowNull: false) : null;
+                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -CaptionPixels, CaptionPixels, false, allowNull: false) : null;
                 var blur = shadowValue.TryGetProperty("blur", out var blurValue)
-                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, 60, false, allowNull: false) : null;
+                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, CaptionPixels, false, allowNull: false) : null;
                 shadow = new(null, Offset("x"), Offset("y"), blur, ReadCaptionColor(reader, shadowValue, path + ".shadow.color"));
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
@@ -1655,7 +1658,7 @@ public static class VerticalAdEditContract
                     reader.Error("missing_property", where + ".color", "Com look \"text\", diga a cor: sem ela a palavra-chave fica igual às outras.");
                 keyword = new(look, Hex(keywordValue, "color", where), look == "pill" ? Hex(keywordValue, "ink", where) : null,
                     look == "pill" && keywordValue.TryGetProperty("radius", out var radius)
-                        ? reader.ReadNumber(radius, where + ".radius", 0, 40, false, allowNull: false) : null);
+                        ? reader.ReadNumber(radius, where + ".radius", 0, CaptionPixels, false, allowNull: false) : null);
             }
         }
         return color is null && weight is null && letters is null && align is null && x is null && enter is null && keyword is null
@@ -1681,9 +1684,9 @@ public static class VerticalAdEditContract
         var opacity = element.TryGetProperty("opacity", out var opacityValue)
             ? reader.ReadNumber(opacityValue, path + ".opacity", 0, 1, exclusiveMinimum: true, allowNull: false) : null;
         var padding = element.TryGetProperty("padding", out var paddingValue)
-            ? reader.ReadNumber(paddingValue, path + ".padding", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(paddingValue, path + ".padding", 0, CaptionPixels, false, allowNull: false) : null;
         var radius = element.TryGetProperty("radius", out var radiusValue)
-            ? reader.ReadNumber(radiusValue, path + ".radius", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(radiusValue, path + ".radius", 0, CaptionPixels, false, allowNull: false) : null;
         return new(false, color, opacity, padding, radius);
     }
 

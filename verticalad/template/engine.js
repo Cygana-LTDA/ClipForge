@@ -131,7 +131,7 @@ function capStyle(s) {
   if (s.shadow !== undefined) set('capLine', 'text-shadow', s.shadow);
   if (s.color !== undefined) set('capLine', 'color', s.color);
   if (s.weight !== undefined) set('capLine', 'font-weight', s.weight);
-  if (s.case !== undefined) set('capLine', 'text-transform', s.case === 'upper' ? 'uppercase' : 'none');
+  if (s.case !== undefined) set('capLine', 'text-transform', ({ upper: 'uppercase', lower: 'lowercase' })[s.case] || 'none');
 }
 
 // ---------- captions (window.CAPS from captions.js)

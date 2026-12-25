@@ -118,23 +118,25 @@ Precisa das etapas `words` e `overlay`; com a `base`, o fundo é a gravação. G
 | Marca forte | `keyword` com `look: "pill"`, `color` do kit, `radius` 0 |
 | Sem legenda num trecho | `"caption": {"hide": true}` |
 
-Cor sempre do kit ou neutra. Escreva `captions.style` em todo vídeo novo, mesmo quando a escolha for a do template: sem ele, todo vídeo sai com a legenda 1 da imagem.
+A cor vem do pedido, do estilo do canal ou do kit. Escreva `captions.style` em todo vídeo novo, mesmo quando a escolha for a do template: sem ele, todo vídeo sai com a legenda 1 da imagem.
 
 `captions.style` (padrão de todos os trechos) e `takes[].caption` (por trecho) valem na v1 e na v2. Sem eles, o overlay sai byte a byte como antes: `#cap` em y 1180 do `verticalad/template/overlay.html`, ou onde o `scene.css` do vídeo puser.
 
 | Campo | Valor |
 |---|---|
 | `y` | Pixel de saída do **centro vertical** da linha de legenda (`#capLine` é centrado no topo de `#cap`). Padrão do template: 1180. De 60 a 1860. |
-| `size` | Tamanho da fonte em px (template: 64). De 24 a 120. |
-| `outline` | `"none"` ou `{"width": px, "color": "#RRGGBB[AA]"}`: contorno por `-webkit-text-stroke`, atrás do preenchimento. `width` maior que 0 e até 12; cor padrão preto a 85%. As pílulas de palavra-chave ficam sem contorno. |
-| `shadow` | Preset `"default"` (a sombra do template), `"soft"`, `"strong"` (a sombra aprovada na Cygana v002 para texto branco sobre site) ou `"none"`; ou `{"x", "y": -40 a 40 px, "blur": 0 a 60 px, "color": "#RRGGBB[AA]"}`. |
-| `box` | `"none"` ou `{"color": "#RRGGBB", "opacity": maior que 0 até 1, "padding": 0 a 40 px, "radius": 0 a 40 px}`, todos opcionais (padrão preto, 0,55, 8 px, 12 px): caixa escura translúcida atrás de **cada palavra**, para legenda sobre parede clara ou site quando o contorno não bastou (é a sugestão final do `capcontrast.py`). As pílulas de palavra-chave mantêm o próprio fundo. `"none"` em `takes[].caption` desliga a caixa do `captions.style` no trecho. Sem o campo, o render sai byte a byte igual. |
+| `size` | Tamanho da fonte em px (template: 64). De 1 a 1920. |
+| `outline` | `"none"` ou `{"width": px, "color": "#RRGGBB[AA]"}`: contorno por `-webkit-text-stroke`, atrás do preenchimento. `width` maior que 0 e até 1080; cor padrão preto a 85%. As pílulas de palavra-chave ficam sem contorno. |
+| `shadow` | Preset `"default"` (a sombra do template), `"soft"`, `"strong"` (a sombra aprovada na Cygana v002 para texto branco sobre site) ou `"none"`; ou `{"x", "y": -1080 a 1080 px, "blur": 0 a 1080 px, "color": "#RRGGBB[AA]"}`. |
+| `box` | `"none"` ou `{"color": "#RRGGBB", "opacity": maior que 0 até 1, "padding": 0 a 1080 px, "radius": 0 a 1080 px}`, todos opcionais (padrão preto, 0,55, 8 px, 12 px): caixa escura translúcida atrás de **cada palavra**, para legenda sobre parede clara ou site quando o contorno não bastou (é a sugestão final do `capcontrast.py`). As pílulas de palavra-chave mantêm o próprio fundo. `"none"` em `takes[].caption` desliga a caixa do `captions.style` no trecho. Sem o campo, o render sai byte a byte igual. |
 | `color` | `"#RRGGBB"`: cor das palavras (template: branco). O aviso de contraste mede com ela. |
 | `weight` | Peso da fonte, de 100 a 900 (template: 800). A fonte do kit precisa ter o peso. |
-| `case` | `"upper"` (tudo em maiúscula) ou `"none"`. |
+| `case` | `"upper"` (tudo em maiúscula), `"lower"` (tudo em minúscula) ou `"none"` (como escrito, o do template). |
 | `align`, `x` | `"center"` (template), `"left"` ou `"right"`; `x` é a coluna do centro ou da borda, de 0 a 1080. Sem `x`: 540, 120 e 780, os limites da área comum aos quatro destinos. |
 | `enter` | `"pop"` (template: cada palavra salta quando é falada), `"fade"` (aparece suave), `"cut"` (entra seca) ou `"group"` (o grupo inteiro com a primeira palavra). |
-| `keyword` | Palavra com `*`. `{"look": "pill", "color", "ink", "radius"}`: cor do fundo, do texto e canto (0 a 40 px) da pílula; o que faltar segue o kit, e com `color` sem `ink` o texto é branco. `{"look": "text", "color"}`: sem pílula, só muda a cor da palavra. |
+| `keyword` | Palavra com `*`. `{"look": "pill", "color", "ink", "radius"}`: cor do fundo, do texto e canto (0 a 1080 px) da pílula; o que faltar segue o kit, e com `color` sem `ink` o texto é branco. `{"look": "text", "color"}`: sem pílula, só muda a cor da palavra. |
+
+**Limites.** Os da tabela são do quadro de 1080 × 1920: letra mais alta que ele, ou contorno, sombra e caixa mais largos, não têm o que mostrar; o peso vai até onde a fonte declara. Leitura é só aviso do build, com os trechos: letra abaixo de 24 px ou acima de 120, contorno acima de 12, sombra a mais de 40 da letra e `padding` acima de 40.
 
 Campo desconhecido, `null` ou valor fora da faixa é erro no carregamento e no app. O estágio `overlay` grava o estilo de cada grupo de legenda em `overlay/captions.js` (`s`); `timing.js` e o `captions.js` da etapa `words` não mudam, então `--stages overlay` basta para aplicar. O `engine.js` aplica os campos inline com prioridade `important`, então eles vencem uma regra `!important` do `scene.css`. O `fitSafe` e a medida da prévia (`verticalad/renderer/capfit.js`, `rects.json`) já usam a posição e o tamanho pedidos.
 

@@ -1296,6 +1296,8 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # Whisper queue) and edits without the fields keep the words stage's file byte for byte.
         # Before captions.fitSafe, so the fit measures the groups where they are drawn.
         import safearea
+        for note in capstyle.reading_notes(ed):
+            adlib.log(f"! {note}")
         adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
     # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
     # timelines may branch on HOOK.id); {id: null, title: null} for the main version

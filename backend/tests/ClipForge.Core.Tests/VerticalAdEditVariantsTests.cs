@@ -319,13 +319,13 @@ public sealed class VerticalAdEditVariantsTests
 
     [Theory]
     [InlineData("y", "59", "out_of_range", "$.takes[0].caption.y")]
-    [InlineData("size", "121", "out_of_range", "$.takes[0].caption.size")]
+    [InlineData("size", "1921", "out_of_range", "$.takes[0].caption.size")]
     [InlineData("size", "null", "invalid_type", "$.takes[0].caption.size")]
     [InlineData("outline", "{\"width\": 0}", "out_of_range", "$.takes[0].caption.outline.width")]
     [InlineData("outline", "{\"color\": \"#000000\"}", "invalid_caption_outline", "$.takes[0].caption.outline")]
     [InlineData("outline", "{\"width\": 2, \"color\": \"black\"}", "invalid_color", "$.takes[0].caption.outline.color")]
     [InlineData("shadow", "\"heavy\"", "invalid_value", "$.takes[0].caption.shadow")]
-    [InlineData("shadow", "{\"blur\": 61}", "out_of_range", "$.takes[0].caption.shadow.blur")]
+    [InlineData("shadow", "{\"blur\": 1081}", "out_of_range", "$.takes[0].caption.shadow.blur")]
     [InlineData("shadow", "{\"x\": 1, \"spread\": 2}", "unknown_property", "$.takes[0].caption.shadow.spread")]
     public void Caption_style_fields_are_validated_like_capstyle(string field, string json, string code, string path)
     {
