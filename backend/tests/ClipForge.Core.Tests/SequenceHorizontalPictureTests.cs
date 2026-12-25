@@ -32,11 +32,18 @@ public sealed class SequenceHorizontalPictureTests
         Assert.Equal(new SequenceOriginal(1440, 1080, null, "fill"), SequenceHorizontalPicture.Original(new(1440, 1080), new("fill")));
 
         var standing = Refused(() => SequenceHorizontalPicture.Original(new(1080, 1920), null));
-        Assert.Contains("Este original tem 1080 × 1920, e a tela deitada tem 1920 × 1080. Escolha em original:", standing);
+        Assert.Contains("Esta gravação tem 1080 × 1920, e a tela deitada tem 1920 × 1080. Escolha como a imagem entra: preencher a tela", standing);
+        Assert.Contains("ou mostrar a imagem inteira, com fundo desfocado ou preto dos lados.", standing);
+        AssertPlain(standing);
+        var asked = Assert.Throws<SequenceChoiceException>(() => SequenceHorizontalPicture.Original(new(1080, 1920), null));
+        Assert.Equal(("original", "picture-fit-missing"), (asked.Field, asked.Reason));
+        // Each value offered is one the program takes.
+        Assert.All(Assert.IsAssignableFrom<IReadOnlyList<object>>(asked.Accepts), choice => Assert.NotNull(SequenceHorizontalPicture.Original(new(1080, 1920), (PictureFit)choice)));
         Assert.Contains("corta em cima e embaixo e mostra 32% da imagem", standing);
         Assert.Contains("corta dos lados e mostra 75%", Refused(() => SequenceHorizontalPicture.Original(new(2560, 1080), null)));
-        Assert.Contains("original.background", Refused(() => SequenceHorizontalPicture.Original(new(1080, 1920), new("fit"))));
-        Assert.Contains("original.fit", Refused(() => SequenceHorizontalPicture.Original(new(1080, 1920), new("stretch"))));
+        AssertChoice("original.background", ["blur", "black"], () => SequenceHorizontalPicture.Original(new(1080, 1920), new("fit")));
+        AssertChoice("original.background", ["blur", "black"], () => SequenceHorizontalPicture.Original(new(1080, 1920), new("fit", "red")));
+        AssertChoice("original.fit", ["fill", "fit"], () => SequenceHorizontalPicture.Original(new(1080, 1920), new("stretch")));
         Assert.Contains("ler o tamanho", Refused(() => SequenceHorizontalPicture.Original(default, new("fill"))));
     }
 
@@ -97,10 +104,10 @@ public sealed class SequenceHorizontalPictureTests
         static VideoFinish Cut(FinishCrop crop, double scale = 1, double x = 0) => new("fill", "black", crop, Keys: Keys(("scaleX", scale), ("scaleY", scale), ("x", x)));
         Assert.Null(SequenceHorizontalPicture.CutProblem(Cut(new(), 1.3, 200), null, false));
         Assert.Null(SequenceHorizontalPicture.CutProblem(Cut(new(.1, .1, .1, .1)), null, false));
-        Assert.Contains("não tem a forma", SequenceHorizontalPicture.CutProblem(Cut(new(.3, 0, .3)), null, false));
+        Assert.Contains("não tem a forma", SequenceHorizontalPicture.CutProblem(Cut(new(.3, 0, .3)), null, false)!.Message);
         Assert.Null(SequenceHorizontalPicture.CutProblem(Cut(new(.3, 0, .3)), null, true));
-        Assert.Contains("sem imagem", SequenceHorizontalPicture.CutProblem(Cut(new(), 1, 200), null, false));
-        Assert.Contains("sem imagem", SequenceHorizontalPicture.CutProblem(Cut(new(), .8), null, true));
+        Assert.Contains("sem imagem", SequenceHorizontalPicture.CutProblem(Cut(new(), 1, 200), null, false)!.Message);
+        Assert.Contains("sem imagem", SequenceHorizontalPicture.CutProblem(Cut(new(), .8), null, true)!.Message);
         Assert.Null(SequenceHorizontalPicture.CutProblem(Cut(new(.3, 0, .3), .8) with { Fit = "fit", Background = "blur" }, Standing, false));
     }
 
@@ -109,14 +116,17 @@ public sealed class SequenceHorizontalPictureTests
     {
         Assert.Null(SequenceHorizontalPicture.BrollProblem(new(1600, 900), null));
         Assert.Null(SequenceHorizontalPicture.BrollProblem(new(1080, 1920), new("fill")));
-        Assert.Contains("Este B-roll tem 1080 × 1920", SequenceHorizontalPicture.BrollProblem(new(1080, 1920, Turned: true), null));
-        Assert.Contains("sairia esticado", SequenceHorizontalPicture.BrollProblem(new(1920, 1080, 1.333333), new("fill")));
+        var asked = Assert.IsType<SequenceChoiceException>(SequenceHorizontalPicture.BrollProblem(new(1080, 1920, Turned: true), null));
+        Assert.Contains("Este B-roll tem 1080 × 1920", asked.Message);
+        AssertPlain(asked.Message);
+        Assert.Equal(("picture", "picture-fit-missing"), (asked.Field, asked.Reason));
+        Assert.Contains("sairia esticado", SequenceHorizontalPicture.BrollProblem(new(1920, 1080, 1.333333), new("fill"))!.Message);
         var asset = new SequenceBrollAsset("a", new(new string('b', 64), "png", 1, 1080, 1920, null), new("a", "b", "c", "d", new(2026, 12, 1), null, null, null, []));
         SequenceDocument Put(PictureFit? picture) => SequenceAssembler.Project(Document(null), "B", SequenceAssembler.Apply(Assembly(null), [new PutBroll(Guid.NewGuid(), "a", 0, 30, true, picture)],
             true, new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), visualAssets: new Dictionary<int, SequenceBrollAsset> { [0] = asset }));
         Assert.Equal(new PictureFit("fit", "black"), Put(new("fit", "black")).Broll!.Items[0].Picture);
         Assert.DoesNotContain("picture", JsonSerializer.Serialize(Put(null), Json));
-        Assert.Contains("picture.background", Refused(() => Put(new("fit"))));
+        AssertChoice("picture.background", ["blur", "black"], () => Put(new("fit")));
     }
 
     [Fact]
@@ -188,6 +198,19 @@ public sealed class SequenceHorizontalPictureTests
         SequenceAssembler.Apply(Assembly(original), operations, true, new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>()));
 
     private static Dictionary<string, FinishKey[]> Keys(params (string Name, double Value)[] keys) => keys.ToDictionary(key => key.Name, key => new FinishKey[] { new(0, key.Value) });
+
+    /// <summary>The sentence is for the screen; the field and its values are for whoever wrote the request.</summary>
+    private static void AssertChoice(string field, object[] accepts, Action action)
+    {
+        var error = Assert.ThrowsAny<Exception>(action);
+        var choice = Assert.IsType<SequenceChoiceException>(error as SequenceChoiceException ?? error.InnerException);
+        Assert.Equal((field, "picture-fit-invalid"), (choice.Field, choice.Reason));
+        Assert.Equal(accepts, choice.Accepts);
+        AssertPlain(choice.Message);
+    }
+
+    private static void AssertPlain(string message) =>
+        Assert.DoesNotMatch("original|picture|background|blur|black|fill|fit|\"", message);
 
     private static string Refused(Action action) => Assert.ThrowsAny<Exception>(action) is var error && error is ArgumentException or AssemblyOperationException ? error.Message : throw error;
 }

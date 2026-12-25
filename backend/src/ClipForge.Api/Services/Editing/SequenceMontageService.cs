@@ -67,7 +67,7 @@ public sealed partial class SequenceService
         if (created is not null || montage.Original is not null)
         {
             try { original = await sources.ReadOriginalAsync(project, format, montage.Original, ct); }
-            catch (ArgumentException error) { throw new MontageException("original", error.Message); }
+            catch (ArgumentException error) { throw new MontageException("original", error); }
         }
         var music = await MontageMusicAsync(projectId, montage.Music, ct);
 

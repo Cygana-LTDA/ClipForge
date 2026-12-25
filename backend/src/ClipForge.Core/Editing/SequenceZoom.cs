@@ -90,6 +90,8 @@ public static class SequenceZoom
 
             var target = targetFor(baseline);
             if (target == baseline) return;
+            // Said here in the words of the request: the check of the keys only knows the names of the finishing.
+            if (target < spec.Min || target > spec.Max) throw new ArgumentException(OutOfReach(parameter, baseline, spec));
             var points = original.Where(point => point.Frame < start).ToList();
             if (before < start && (points.Count == 0 || points[^1].Frame != before))
                 points.Add(new(before, baseline, "hold"));
@@ -107,6 +109,14 @@ public static class SequenceZoom
             keys[parameter] = points.ToArray();
         }
     }
+
+    private static string OutOfReach(string parameter, double baseline, FinishParameter spec) => parameter is "scaleX" or "scaleY"
+        ? FormattableString.Invariant($"factor: neste trecho, use um valor entre {Tidy(spec.Min / baseline, up: true)} e {Tidy(spec.Max / baseline, up: false)}.") +
+            (baseline == 1 ? "" : FormattableString.Invariant($" O trecho já está com escala {baseline}."))
+        : "region: com este fator, a imagem teria de andar além do limite. Use um fator menor ou uma região mais perto do centro.";
+
+    // Rounded to the inside, so that the number of the message is always accepted.
+    private static double Tidy(double value, bool up) => (up ? Math.Ceiling(value * 100 - 1e-9) : Math.Floor(value * 100 + 1e-9)) / 100;
 
     private static bool InternalRegion(double centre, double extent) => double.IsFinite(centre) &&
         double.IsFinite(extent) && extent > 0 && centre >= extent / 2 && centre <= 1 - extent / 2;

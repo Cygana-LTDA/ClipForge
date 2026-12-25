@@ -71,20 +71,29 @@ public static class SequenceHorizontalPerson
     public static PersonFramingOptions? Require(string? format, bool reframing, bool follow, PersonFramingOptions? options)
     {
         if (!reframing || !SequenceHorizontal.Is(format))
-            return options is null ? null : throw new ArgumentException("O campo personFraming só vale no reenquadramento de um vídeo deitado.");
+            return options is null ? null : throw new SequenceChoiceException("personFraming",
+                SequenceChoiceException.PersonFramingUnused, "A escolha de quanto aproximar a pessoa só vale no reenquadramento de um vídeo deitado.");
         if (options is null)
-            throw new ArgumentException("Diga quanto aproximar: personFraming.size, de 0,1 a 1. Com 1 a janela é a maior que cabe no original; com 0,5, metade dela.");
-        SequenceFinishing.Range(options.Size, SequenceFraming.MinSize, 1, "Tamanho da janela (personFraming.size)");
-        SequenceFinishing.Range(options.Amount ?? 0, 0, 1, "Quanto seguir (personFraming.amount)");
-        SequenceFinishing.Range(options.Slack, 0, MaxSlack, "Folga antes de a câmera andar (personFraming.slack)");
-        SequenceFinishing.Range(options.Speed, MinSpeed, MaxSpeed, "Velocidade da câmera (personFraming.speed)");
-        SequenceFinishing.Range(options.Headroom, 0, MaxHeadroom, "Espaço acima da cabeça (personFraming.headroom)");
-        SequenceFinishing.Range(options.LookRoom, 0, MaxLookRoom, "Espaço no sentido do olhar (personFraming.lookRoom)");
+            throw new SequenceChoiceException("personFraming.size", SequenceChoiceException.PersonFramingMissing,
+                "Diga quanto aproximar, de 0,1 a 1. Em 1, a janela é a maior que cabe na gravação. Em 0,5, é metade dela, e a pessoa aparece com o dobro do tamanho.");
+        Range("size", options.Size, SequenceFraming.MinSize, 1, "Tamanho da janela");
+        Range("amount", options.Amount ?? 0, 0, 1, "Quanto seguir");
+        Range("slack", options.Slack, 0, MaxSlack, "Folga antes de a câmera andar");
+        Range("speed", options.Speed, MinSpeed, MaxSpeed, "Velocidade da câmera");
+        Range("headroom", options.Headroom, 0, MaxHeadroom, "Espaço acima da cabeça");
+        Range("lookRoom", options.LookRoom, 0, MaxLookRoom, "Espaço no sentido do olhar");
         if (options.Facing is not (null or "left" or "right"))
-            throw new ArgumentException("O sentido do olhar (personFraming.facing) é left ou right.");
+            throw new SequenceChoiceException("personFraming.facing", SequenceChoiceException.PersonFramingInvalid, "Escolha para que lado a pessoa olha: esquerda ou direita.", ["left", "right"]);
         if (!follow && options.Amount > 0)
-            throw new ArgumentException("Para a câmera andar com a pessoa, peça também followPerson: true. Sem ele, tire personFraming.amount.");
+            throw new SequenceChoiceException("followPerson", SequenceChoiceException.PersonFramingInvalid,
+                "Para a câmera andar com a pessoa, peça também para seguir a pessoa. Com a câmera parada, não diga quanto seguir.", [true]);
         return options with { Amount = options.Amount ?? (follow ? 1 : 0) };
+
+        static void Range(string field, double value, double min, double max, string name)
+        {
+            try { SequenceFinishing.Range(value, min, max, name); }
+            catch (ArgumentException error) { throw new SequenceChoiceException("personFraming." + field, SequenceChoiceException.PersonFramingInvalid, error.Message); }
+        }
     }
 
     /// <summary>One window per shot, in the order of the screen. The size never changes, and where two shots join
@@ -126,7 +135,7 @@ public static class SequenceHorizontalPerson
             if (needed <= options.Size) return null;
             var closest = Math.Ceiling(needed * 100) / 100;
             return new(null, [], PersonTooLarge, closest <= 1
-                ? $"Com este tamanho a pessoa não cabe na tela deitada. Use personFraming.size de pelo menos {Brazilian(closest)}."
+                ? $"A pessoa não cabe na janela deste tamanho. Aumente o tamanho da janela para pelo menos {Brazilian(closest)}."
                 : $"A pessoa não cabe na tela deitada sem cortar nem esticar: o maior recorte 16:9 deste original de {width} × {height} mostra " +
                     $"{Brazilian(Math.Round(fullX * 100))}% da largura e {Brazilian(Math.Round(fullY * 100))}% da altura. Marque uma região menor, " +
                     "como a cabeça e os ombros, ou use este trecho no vídeo em pé.");
@@ -172,7 +181,7 @@ public static class SequenceHorizontalPerson
                 var review = SequenceFollow.Review(framing, shots[index].Observations, shots[index].Length, width, height, windowX, windowY, HeadClipped);
                 var outside = seen[index].Count(item => review.Any(mark => mark.Reason == SequenceFollow.PersonOutside && item.Frame >= mark.StartFrame && item.Frame < mark.EndFrame));
                 results[index] = amount == 0 && outside * 2 > seen[index].Length
-                    ? new(null, [], SubjectMovement, "A pessoa anda demais para uma câmera parada deste tamanho. Peça para seguir a pessoa ou use um personFraming.size maior.")
+                    ? new(null, [], SubjectMovement, "A pessoa anda demais para uma câmera parada deste tamanho. Peça para seguir a pessoa ou aumente o tamanho da janela.")
                     : new(framing, review);
             }
 

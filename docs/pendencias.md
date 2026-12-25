@@ -233,7 +233,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 135. **Edição na tela deitada: falta o resto.** Faltam a capa das variantes, recusada com mensagem, e a
     exportação acima de 20 min, em pedaços e com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
     As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa) e que
-    a capa da variante é recusada. A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
+    a capa da variante é recusada.
     Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
@@ -248,6 +248,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     certa, mas o programa que a ignora mostra o contraste errado. O deitado já converte ([regra](index.html#faixa-de-cor)). Fazer o mesmo no
     vertical muda uma exportação refeita: o arquivo passa a sair em 16 a 235 e os quadros não saem idênticos, com diferença de cor
     pequena em quem lê a marca e contraste diferente em quem a ignora. Os MP4s já feitos não mudam.
+158. **Achar a pessoa sozinho falha em gravação real.** Num vídeo de cozinha, sem região marcada, o detector não soube quem seguir em
+    40 de 79 leituras (mãos e braços à mostra, rosto de lado). Com a região marcada, não perdeu nenhuma. A região vale para um item
+    por pedido, então a câmera não é calculada junto quando a tomada tem corte. Faltam um detector melhor e uma região por item.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

@@ -54,6 +54,21 @@ public sealed class SequenceZoomTests
             Apply(entry, [zoom with { Preset = "punch-in", RampFrames = 0 }])).Message);
     }
 
+    /// <summary>Whoever asked for a zoom wrote a factor, and never saw the scale of the finishing.</summary>
+    [Fact]
+    public void AFactorBeyondTheLimitIsRefusedInTheWordsOfTheRequest()
+    {
+        var entry = Entry();
+        var zoom = Event(entry) with { Preset = "in", RampFrames = 4, Region = new(.5, .5, .1, .1) };
+        string Refusal(AssemblySegment segment, double factor) => Assert.Throws<AssemblyOperationException>(() => Apply(segment, [zoom with { Factor = factor }])).Message;
+        Assert.Contains("factor: neste trecho, use um valor entre 0.1 e 2.", Refusal(entry, 2.2));
+        Apply(entry, [zoom with { Factor = 2 }]);
+        // Over a picture that is already enlarged there is less room, and the number of the message is accepted.
+        var enlarged = entry with { VideoFinish = new(new VideoFinish(Keys: new Dictionary<string, FinishKey[]> { ["scaleX"] = [new(0, 1.3)], ["scaleY"] = [new(0, 1.3)] })) };
+        Assert.Contains("use um valor entre 0.08 e 1.53. O trecho já está com escala 1.3.", Refusal(enlarged, 2));
+        Apply(enlarged, [zoom with { Factor = 1.53 }]);
+    }
+
     [Fact]
     public void ResolvesWordAgainstImmutablePinAndUsesTheVisiblePartOfATrimmedAnimation()
     {

@@ -75,27 +75,35 @@ public static class SequenceHorizontalPicture
     {
         if (shape.Width <= 0 || shape.Height <= 0) throw new ArgumentException("Não foi possível ler o tamanho da imagem do original, necessário para o vídeo deitado.");
         if (choice is not null) Validate(choice, "original");
-        if (choice is null && !FitsScreen((double)shape.Width / shape.Height)) throw new ArgumentException(Ask("Este original", "original", shape.Width, shape.Height));
+        if (choice is null && !FitsScreen((double)shape.Width / shape.Height)) throw Ask("Esta gravação", "original", shape.Width, shape.Height);
         return choice is null && shape.PixelAspect is null && !shape.Turned ? null
             : new(shape.Width, shape.Height, shape.PixelAspect, choice?.Fit, choice?.Background);
     }
 
     private static void Validate(PictureFit choice, string field)
     {
-        if (choice.Fit is not ("fill" or "fit")) throw new ArgumentException($"{field}.fit: escolha fill (preenche a tela e corta a sobra) ou fit (mostra a imagem inteira).");
-        if (choice.Background is not (null or "blur" or "black")) throw new ArgumentException($"{field}.background: escolha blur ou black.");
+        if (choice.Fit is not ("fill" or "fit"))
+            throw Refuse(field + ".fit", "Escolha entre preencher a tela, cortando a sobra, e mostrar a imagem inteira.", "fill", "fit");
+        if (choice.Background is not (null or "blur" or "black"))
+            throw Refuse(field + ".background", "Escolha o fundo em volta da imagem: desfocado ou preto.", "blur", "black");
         if (choice is { Fit: "fit", Background: null })
-            throw new ArgumentException($"{field}.background: com fit pode sobrar tela em volta da imagem. Diga o que aparece ali: blur (a própria imagem desfocada) ou black.");
+            throw Refuse(field + ".background", "Com a imagem inteira pode sobrar tela em volta dela. Escolha o fundo: desfocado ou preto.", "blur", "black");
+
+        static SequenceChoiceException Refuse(string field, string message, params object[] accepts) =>
+            new(field, SequenceChoiceException.PictureFitInvalid, message, accepts);
     }
 
+    private static readonly PictureFit[] Choices = [new("fill"), new("fit", "blur"), new("fit", "black")];
+
     /// <summary>The question every picture of another shape gets, with the numbers of this one.</summary>
-    private static string Ask(string subject, string field, int width, int height)
+    private static SequenceChoiceException Ask(string subject, string field, int width, int height)
     {
         var aspect = (double)width / height;
         var seen = Math.Round(100 * Math.Min(aspect / Screen.Aspect, Screen.Aspect / aspect));
         var sides = aspect < Screen.Aspect ? ("em cima e embaixo", "dos lados") : ("dos lados", "em cima e embaixo");
-        return $"{subject} tem {width} × {height}, e a tela deitada tem {Screen.Size}. Escolha em {field}: fit \"fill\" preenche a tela, corta {sides.Item1} " +
-            $"e mostra {seen.ToString(CultureInfo.InvariantCulture)}% da imagem; fit \"fit\" com background \"blur\" ou \"black\" mostra a imagem inteira, com o fundo escolhido {sides.Item2}.";
+        return new(field, SequenceChoiceException.PictureFitMissing, $"{subject} tem {width} × {height}, e a tela deitada tem {Screen.Size}. " +
+            $"Escolha como a imagem entra: preencher a tela, que corta {sides.Item1} e mostra {seen.ToString(CultureInfo.InvariantCulture)}% da imagem, " +
+            $"ou mostrar a imagem inteira, com fundo desfocado ou preto {sides.Item2}.", Choices);
     }
 
     /// <summary>What a segment without a finish of its own shows. It never means bars nobody chose: without a choice the original has the
@@ -103,10 +111,10 @@ public static class SequenceHorizontalPicture
     public static VideoFinish Base(SequenceOriginal? original) => new(original?.Fit ?? "fill", original?.Background ?? "black");
 
     /// <summary>Why a B-roll of another shape cannot enter without a choice, or null.</summary>
-    public static string? BrollProblem(PictureShape shape, PictureFit? choice)
+    public static ArgumentException? BrollProblem(PictureShape shape, PictureFit? choice)
     {
         if (shape.PixelAspect is not null)
-            return $"Este B-roll tem pixels que não são quadrados e sairia esticado. Converta o arquivo para {shape.Width} × {shape.Height} com pixels quadrados e importe de novo.";
+            return new($"Este B-roll tem pixels que não são quadrados e sairia esticado. Converta o arquivo para {shape.Width} × {shape.Height} com pixels quadrados e importe de novo.");
         return choice is not null || FitsScreen((double)shape.Width / shape.Height) ? null : Ask("Este B-roll", "picture", shape.Width, shape.Height);
     }
 
@@ -119,13 +127,16 @@ public static class SequenceHorizontalPicture
     /// uncovers on this one needs the choice of the sequence.</summary>
     /// <param name="framing">The cut as a finish, on this screen.</param>
     /// <param name="fills">Whether the cut itself was saved to fill the screen.</param>
-    public static string? CutProblem(VideoFinish framing, SequenceOriginal? original, bool fills)
+    public static SequenceChoiceException? CutProblem(VideoFinish framing, SequenceOriginal? original, bool fills)
     {
-        const string ways = " Escolha original (fit e background) ao salvar a sequência, ou volte o enquadramento do corte ao padrão, salve e use a nova versão dele.";
+        const string ways = " Escolha, ao salvar a sequência, se a gravação preenche a tela ou aparece inteira, com fundo desfocado ou preto. " +
+            "Ou volte o enquadramento do corte ao padrão, salve e use a nova versão dele.";
         if (original?.Fit is null && !fills && !FitsScreen(Region(framing, original)))
-            return $"O recorte deste corte salvo não tem a forma da tela deitada ({Screen.Size}): preencher corta mais, e encaixar deixa sobra." + ways;
+            return Missing($"O recorte deste corte salvo não tem a forma da tela deitada ({Screen.Size}): preencher corta mais, e encaixar deixa sobra.");
         return original?.Background is null && !Covering(framing, original)(0)
-            ? $"O enquadramento deste corte salvo deixa parte da tela deitada ({Screen.Size}) sem imagem." + ways : null;
+            ? Missing($"O enquadramento deste corte salvo deixa parte da tela deitada ({Screen.Size}) sem imagem.") : null;
+
+        static SequenceChoiceException Missing(string why) => new("original", SequenceChoiceException.PictureFitMissing, why + ways, Choices);
     }
 
     /// <summary>Writes what the request left out. In the vertical an absent fit is <c>fit</c> over a blur; here it is what the sequence

@@ -174,7 +174,7 @@ public sealed partial class SequenceService
             }
             catch (Exception error) when (error is ArgumentException or TranscriptValidationException)
             {
-                throw new AssemblyOperationException(i, error.Message);
+                throw new AssemblyOperationException(i, error.Message, error);
             }
         }
         var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => SegmentFraming(EditRevisionService.Parse(e.Value), basis)) : null;
@@ -206,13 +206,12 @@ public sealed partial class SequenceService
                     if (SequenceHorizontal.Is(format)) shapes.Add(asset.Id, await sources.ReadShapeAsync(input.PathFor(asset.Media), "do B-roll", ct));
                     verified.Add(asset.Id, asset);
                 }
-                if (shapes.TryGetValue(asset.Id, out var shape) && SequenceHorizontalPicture.BrollProblem(shape, operation.Picture) is { } problem)
-                    throw new ArgumentException(problem);
+                if (shapes.TryGetValue(asset.Id, out var shape) && SequenceHorizontalPicture.BrollProblem(shape, operation.Picture) is { } problem) throw problem;
                 assets.Add(index, asset);
             }
             catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
             {
-                throw new AssemblyOperationException(index, error.Message);
+                throw new AssemblyOperationException(index, error.Message, error);
             }
         }
         return assets;
@@ -268,7 +267,7 @@ public sealed partial class SequenceService
     {
         if (!SequenceHorizontal.Is(format)) return;
         if (edit.Layout != new EditLayout() && SequenceHorizontalPicture.CutProblem(LyingFraming(edit, original), original,
-            edit.Appearance is { FillsScreen: true }) is { } problem) throw new ArgumentException(problem);
+            edit.Appearance is { FillsScreen: true }) is { } problem) throw problem;
     }
 
     private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)

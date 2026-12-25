@@ -143,17 +143,9 @@ public static class SequenceAssemblyContract
 
     public static AssemblyRequest Parse(JsonElement payload)
     {
-        Envelope envelope;
-        try
-        {
-            RequireUniqueProperties(payload, recurse: false);
-            envelope = payload.Deserialize<Envelope>(Json) ?? throw new JsonException();
-        }
-        catch (JsonException) { throw new ArgumentException("Envelope de operações inválido."); }
-        if (envelope.Contract != Name || envelope.Version != Version || envelope.RequestId == Guid.Empty ||
-            envelope.ExpectedCurrentRevisionId == Guid.Empty || string.IsNullOrWhiteSpace(envelope.Name) ||
-            envelope.Name.Length > 120 || envelope.Operations is not { Length: >= 1 and <= SequenceAssembler.MaxOperations })
-            throw new ArgumentException("Informe contrato, versão, UUID do pedido, revisão atual esperada, nome e um lote válido.");
+        var problems = EnvelopeProblems(payload);
+        if (problems.Length > 0) throw new ArgumentException($"Pedido de operações inválido. {string.Join(' ', problems)}");
+        var envelope = payload.Deserialize<Envelope>(Json)!;
 
         var operations = new AssemblyOperation[envelope.Operations.Length];
         for (var i = 0; i < operations.Length; i++)
@@ -175,7 +167,33 @@ public static class SequenceAssemblyContract
         return new(envelope.Contract, envelope.Version, envelope.RequestId, envelope.ExpectedCurrentRevisionId, envelope.Name, operations);
     }
 
-    private static void RequireUniqueProperties(JsonElement value, bool recurse = true)
+    /// <summary>What is wrong with the fields around the operations, one sentence for each. Empty means that they can be read.</summary>
+    private static string[] EnvelopeProblems(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object) return ["Envie um objeto JSON."];
+        var given = payload.EnumerateObject().Select(property => property.Name).ToArray();
+        return given.GroupBy(name => name).Where(name => name.Count() > 1).Select(name => $"{name.Key}: campo repetido.")
+            .Concat(given.Distinct().Where(name => !Fields.ContainsKey(name))
+                .Select(name => $"{name}: campo desconhecido. Os campos são {string.Join(", ", Fields.Keys)}."))
+            .Concat(Fields.Where(field => !payload.TryGetProperty(field.Key, out var value) || !field.Value.Valid(value))
+                .Select(field => $"{field.Key}: {field.Value.Expected}.")).ToArray();
+    }
+
+    private static readonly Dictionary<string, (Func<JsonElement, bool> Valid, string Expected)> Fields = new()
+    {
+        ["contract"] = (value => value.ValueKind == JsonValueKind.String && value.GetString() == Name, $"use «{Name}»"),
+        ["version"] = (value => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var version) && version == Version, $"use {Version}"),
+        ["requestId"] = (IsId, "informe um UUID novo para o pedido"),
+        ["expectedCurrentRevisionId"] = (IsId, "informe o UUID da versão atual da sequência"),
+        ["name"] = (value => value.ValueKind == JsonValueKind.String && value.GetString() is { Length: <= 120 } name && !string.IsNullOrWhiteSpace(name),
+            "informe um nome de até 120 caracteres"),
+        ["operations"] = (value => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() is >= 1 and <= SequenceAssembler.MaxOperations,
+            $"informe uma lista de 1 a {SequenceAssembler.MaxOperations} operações")
+    };
+
+    private static bool IsId(JsonElement value) => value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id) && id != Guid.Empty;
+
+    private static void RequireUniqueProperties(JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -183,10 +201,10 @@ public static class SequenceAssemblyContract
             foreach (var property in value.EnumerateObject())
             {
                 if (!properties.Add(property.Name)) throw new JsonException();
-                if (recurse) RequireUniqueProperties(property.Value);
+                RequireUniqueProperties(property.Value);
             }
         }
-        else if (recurse && value.ValueKind == JsonValueKind.Array)
+        else if (value.ValueKind == JsonValueKind.Array)
             foreach (var element in value.EnumerateArray()) RequireUniqueProperties(element);
     }
 
