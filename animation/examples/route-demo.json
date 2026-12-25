@@ -35,8 +35,8 @@
           "endFrame": 120,
           "z": 2,
           "props": {
-            "points": [{"x": 590, "y": 960}, {"x": 502, "y": 926}, {"x": 521, "y": 960}, {"x": 502, "y": 994}, {"x": 590, "y": 960}],
-            "strokeWidth": 14,
+            "points": [{"x": 580, "y": 960}, {"x": 508, "y": 932}, {"x": 525, "y": 960}, {"x": 508, "y": 988}, {"x": 580, "y": 960}],
+            "strokeWidth": 12,
             "drawFrames": 0,
             "color": "#FFC94D"
           }
@@ -57,13 +57,13 @@
             "progressIn": "stops",
             "progress": {
               "points": [
-                {"frame": 6, "value": 0, "curve": "ease-in-out"},
+                {"frame": 6, "value": 0.22, "curve": "ease-in-out"},
                 {"frame": 50, "value": 1, "curve": "hold"},
                 {"frame": 62, "value": 1, "curve": "ease-in-out"},
                 {"frame": 105, "value": 2}
               ]
             },
-            "layers": [{"content": "f1f30002-0000-4000-8000-000100000003", "anchorX": 540, "anchorY": 960}],
+            "layers": [{"content": "f1f30002-0000-4000-8000-000100000003", "anchorX": 588, "anchorY": 960}],
             "direction": "rotate",
             "line": "stay",
             "lineColor": "#6FC3FF",
