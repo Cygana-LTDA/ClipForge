@@ -221,6 +221,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
+    Caminho previsto: o projeto descreve o kit num arquivo (cores, fontes, logo), com um kit neutro de partida. Em 25/12/2026 o
+    usuário deixou para a próxima etapa.
 159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
     tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
     pede calcular a curva à mão: a tela não faz essa conta.
@@ -254,6 +256,12 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 158. **Achar a pessoa sozinho falha em gravação real.** Num vídeo de cozinha, sem região marcada, o detector não soube quem seguir em
     40 de 79 leituras (mãos e braços à mostra, rosto de lado). Com a região marcada, não perdeu nenhuma. A região vale para um item
     por pedido, então a câmera não é calculada junto quando a tomada tem corte. Faltam um detector melhor e uma região por item.
+160. **O som entrar antes da imagem ou continuar depois dela (J-cut e L-cut), com passagem suave.** Pedido do usuário; em 25/12/2026 ele
+    deixou para a próxima etapa. Na Edição, cada emenda ganha dois campos, quanto o som entra antes da imagem e quanto continua depois
+    dela, e mais um para a passagem suave entre dois sons. Tudo opcional e desligado: sem os campos, o som sai idêntico ao de hoje.
+    - Sem material gravado antes ou depois do corte, recusa com mensagem clara.
+    - Pronto quando 0,3 s e 0,6 s saem no quadro certo, sem repetir fala, sem estalo e sem buraco de volume, em −14 LUFS e até −1,5 dBTP.
+    - No fim, antes e depois para o usuário ouvir: a aprovação do som é dele. O item 106 se decide junto.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
