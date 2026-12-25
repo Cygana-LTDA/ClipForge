@@ -5,6 +5,7 @@
 - **Curva na tela (2026-12-25).** O motor e o documento não mudam.
   - O Studio edita a curva de cada trecho arrastando, pelo teclado ou digitando, e ganha desfazer e refazer (`references/studio.md`).
   - Os pontos de um valor também se arrastam, criam e apagam na tela, e um valor fixo começa a se mover por ali. No celular, a imagem fica presa no alto enquanto se mexe.
+  - O caminho se arrasta sobre a imagem da prévia, na vertical e na horizontal.
 
 - **0.55.0 (2026-12-25, padrões).** Opção nova; nenhum desenho publicado muda e nada disso é padrão.
   - `motion.pattern` v1: uma camada repetida em linha, grade, círculo, espalhada ou por um caminho, com atraso ou fase por cópia, variação por semente e exceções. Guia em `references/elements-frames.md`; exemplos `animation/examples/pattern-demo.json` e `pattern-wide-demo.json`.

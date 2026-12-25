@@ -1,11 +1,28 @@
+import { holdersOf } from '../../../animation/src/lint/holders.ts'
 import { nodeShare, resolvePath } from '../../../animation/src/time/path.ts'
 import { resolveTrack, wordFrameFrom } from '../../../animation/src/time/track.ts'
 import type { Track, TrackTiming } from '../../../animation/src/time/track.ts'
 import type { ResolvedComposition } from '../../../animation/src/composition/types.ts'
 import type { Obj } from './documentModel.ts'
 
+/** A piece of the space of the document, in its pixels. */
+export type StageView = { x: number; y: number; width: number; height: number }
+
+/** Where a field draws over the picture of the Player, one field at a time (PathField.tsx). */
+export type StageSheet = {
+  /** Pixels of the document. */
+  size: { width: number; height: number }
+  /** Over the picture, and right below it; null while the Player is not there. */
+  over: HTMLElement | null; below: HTMLElement | null
+  /** Pointer of the value being drawn. */
+  editing: string | null
+  onEditing: (pointer: string | null) => void
+  /** What the picture shows: more than the screen when something is outside of it. null is the screen. */
+  onView: (view: StageView | null) => void
+}
+
 /** What the Player shows, for the values that move. */
-export type Preview = { composition: ResolvedComposition | null; frame: number; onSeek: (frame: number) => void }
+export type Preview = { composition: ResolvedComposition | null; frame: number; onSeek: (frame: number) => void; sheet: StageSheet }
 
 /** When the values of the layer being edited happen. */
 export type LayerClock = {
@@ -15,6 +32,9 @@ export type LayerClock = {
   /** Frame of the preview. */
   frame: number
   onSeek: (frame: number) => void
+  sheet?: StageSheet
+  /** Another layer carries this one (`motion.move`, a group), and may take its drawing elsewhere. */
+  carried: boolean
 }
 
 /** The path beside a value, as the engine finds it (elements/shared/scene-tracks.ts): a point by node is of it. */
@@ -27,7 +47,7 @@ export function pathBeside(props: Obj) {
  * When a layer happens. Its length is the one written; where its scene starts, and where the words fall, only the resolved
  * composition knows.
  */
-export function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek }: Preview): LayerClock {
+export function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek, sheet }: Preview): LayerClock {
   const { startFrame, endFrame } = layer
   const known = typeof startFrame === 'number' && typeof endFrame === 'number' && Number.isInteger(startFrame) && Number.isInteger(endFrame) && endFrame > startFrame
   const resolved = composition?.scenes.find(item => item.id === scene.id)
@@ -38,7 +58,7 @@ export function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek 
       durationFrames: known ? endFrame - startFrame : null, wordFrame: composition?.words && start !== null ? wordFrameFrom(composition.words, start) : null,
       nodeAt: path ? id => nodeShare(path, id) : null,
     },
-    start, frame, onSeek,
+    start, frame, onSeek, sheet, carried: resolved?.kind === 'layers' && typeof layer.id === 'string' && holdersOf(resolved, { id: layer.id }).length > 0,
   }
 }
 

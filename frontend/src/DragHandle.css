@@ -5,10 +5,10 @@
 .drag-handle[data-shape="down"] { cursor: ns-resize; }
 /* One of many: only the chosen one is full. */
 .drag-handle:is([data-shape="node"], [data-shape="square"])::before { background: var(--workspace-input); }
-.drag-handle[data-shape="square"]::before { border-radius: .1875rem; }
+.drag-handle[data-shape="square"]::before { width: .75rem; height: .75rem; border-radius: .1875rem; }
 .drag-handle[data-selected] { z-index: 1; }
 .drag-handle[data-selected]::before { background: var(--workspace-accent); }
 .drag-handle[data-dragging] { cursor: grabbing; z-index: 2; }
-.drag-handle:focus-visible { outline: 2px solid var(--workspace-ink); outline-offset: -4px; }
+.drag-handle:focus-visible { z-index: 2; outline: 2px solid var(--workspace-ink); outline-offset: -4px; }
 .drag-handle output { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: .125rem .5rem; border-radius: .375rem; background: var(--workspace-hover-strong); color: var(--workspace-ink); font-size: .8125rem; white-space: nowrap; visibility: hidden; pointer-events: none; z-index: 3; }
 .drag-handle:is([data-dragging], :focus-visible) output { visibility: visible; }

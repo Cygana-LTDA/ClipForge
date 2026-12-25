@@ -8,6 +8,7 @@ import type { BlankContext, Obj } from './documentModel'
 import { describeAsset, refusalReasons } from './playerAssets'
 import type { RefusalReason } from './playerAssets'
 import TrackField from './TrackField'
+import PathField from './PathField'
 import { layerFrame } from './layerClock'
 import type { LayerClock } from './layerClock'
 import { movementFrom } from './trackPoints'
@@ -150,6 +151,8 @@ type ValueProps = {
   label: string
   onChange: (value: unknown) => void
   context: FieldContext
+  /** The props around this one, for a field that also changes another: `along` is the value that walks along a path. */
+  beside?: { props: Obj; change: (props: Obj) => void; along: string | undefined }
 }
 
 function ColorControl({ value, pointer, required, fallback, label, onChange, context, invalid }: Omit<ValueProps, 'schema'> & { invalid: boolean }) {
@@ -276,6 +279,10 @@ function ValueControl(props: ValueProps) {
     }
     case 'path': {
       const path = asObj(value)
+      if (context.clock?.sheet && props.beside && value !== undefined) {
+        const { props: all, change } = props.beside
+        return <PathField name={pointer.slice(pointer.lastIndexOf('/') + 1)} props={all} along={props.beside.along} pointer={pointer} label={label} clock={context.clock} sheet={context.clock.sheet} undo={context.undo} onChange={change} />
+      }
       return <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{value === undefined ? 'Sem caminho.' : `Caminho${path.closed === true ? ' fechado' : ''} de ${asArr(path.nodes).length} nós, escrito no documento.`}</span>
     }
     case 'pattern': {
@@ -343,8 +350,9 @@ export default function PropsForm({ schema, value, pointer, onChange, context }:
         </div>
         {prop.description && <p className="animation-muted">{prop.description}</p>}
         <ValueControl schema={prop} value={value[name]} pointer={fieldPointer} required={prop.required} fallback={prop.default}
-          label={label} onChange={next => set(name, next)} context={context} />
-        <Issues pointer={fieldPointer} context={context} />
+          label={label} onChange={next => set(name, next)} context={context}
+          beside={{ props: value, change: onChange, along: Object.keys(schema).find(key => { const track = schema[key]; return track.type === 'track' && track.along === name }) }} />
+        <Issues pointer={fieldPointer} context={context} inside={prop.type === 'path'} />
       </div>
     })}
     {unknown.map(name => <div className="animation-field" key={name}>

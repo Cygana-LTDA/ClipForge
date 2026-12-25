@@ -160,11 +160,14 @@
   .animation-layout:has(.animation-track[data-open]) .animation-editor { order: 2; }
   .animation-layout:has(.animation-track[data-open]) .animation-preview > :not(.animation-preview-row) { order: 3; }
   .animation-layout:has(.animation-track[data-open]) .animation-player { grid-template-columns: auto auto; justify-content: center; align-items: center; }
-  .animation-layout:has(.animation-track[data-open]) .animation-stage-box { width: min(max(7rem, 26dvh * var(--stage-width) / var(--stage-height)), 100vw - 11rem); }
-  .animation-layout:has(.animation-track[data-open]) .animation-player > :not(.animation-stage-box, .animation-transport),
+  /* The nodes are dragged on the picture itself: there it is large, and the page takes it away. */
+  .animation-layout.animation-layout:has(.animation-path) .animation-preview-row { position: static; }
+  .animation-layout.animation-layout:has(.animation-path) .animation-player { grid-template-columns: minmax(0, 1fr); }
+  .animation-layout:has(.animation-track[data-open]) .animation-stage-box:not(:has(.animation-path)) { width: min(max(7rem, 26dvh * var(--stage-width) / var(--stage-height)), 100vw - 11rem); }
+  .animation-layout:has(.animation-track[data-open]) .animation-player > :not(.animation-stage-box, .animation-stage-below, .animation-transport),
   .animation-layout:has(.animation-track[data-open]) .animation-transport > :not(button:first-child) { display: none; }
 }
-@media (pointer: coarse) { .animation-track :is(button, input[type="number"]) { min-height: 2.75rem; } }
+@media (pointer: coarse) { :is(.animation-track, .animation-point) :is(button, input[type="number"], .animation-segmented label) { min-height: 2.75rem; } }
 
 /*
  * Player stage: the composition is laid out in the units of its format (--stage-width × --stage-height, set by ScaledStage)
@@ -182,6 +185,20 @@
 }
 @media (max-height: 500px) { .animation-stage-box { --stage-controls: 7.625rem; } }
 .animation-stage-scale { position: absolute; top: 0; left: 0; width: calc(var(--stage-width) * 1px); height: calc(var(--stage-height) * 1px); transform-origin: 0 0; }
+.animation-stage-below:empty { display: none; }
+/* What a field draws over the picture (StageSheet): in pixels of the page, and past its edges, or a handle at the edge would be cut. */
+.animation-stage-sheet { position: absolute; inset: 0; pointer-events: none; }
+.animation-stage-sheet > * { pointer-events: auto; }
+.animation-stage-box:has(.animation-path) { overflow: visible; background: var(--workspace-input); }
+.animation-stage-box:has(.animation-path) .animation-stage-scale { overflow: hidden; outline: 1px solid var(--workspace-line-strong); }
+.animation-path { position: absolute; inset: 0; }
+.animation-path svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.animation-path path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.animation-path .is-edge { stroke: #000; stroke-opacity: .6; stroke-width: 6px; }
+.animation-path .is-line { stroke: var(--workspace-accent); stroke-width: 2px; }
+.animation-path .is-dots { stroke: #fff; stroke-width: 4px; }
+.animation-path .is-arm { stroke: #fff; stroke-width: 1.5px; }
+.animation-numbers { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
 /*
  * Parity with the renderer page (animation/dist/runtime/index.html), which has
  * no stylesheet besides margins: the host drops every inherited Studio style
