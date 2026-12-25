@@ -25,17 +25,22 @@ BASE_LEVEL = 128
 MARK = 32                                    # marker square size (top-left corner)
 
 
-def write_png(path: Path, pixels: np.ndarray) -> None:
+def png_bytes(pixels: np.ndarray) -> bytes:
     """Minimal PNG encoder: (H, W, 3) uint8 -> colour type 2 (rgb24), (H, W, 4) -> type 6 (rgba),
     the two formats Chrome's screenshots produce."""
     h, w, c = pixels.shape
     ctype = {3: 2, 4: 6}[c]
-    raw = b"".join(b"\x00" + pixels[y].tobytes() for y in range(h))
+    rows = np.zeros((h, w * c + 1), np.uint8)          # the 0 in front of each row: no filter
+    rows[:, 1:] = pixels.reshape(h, -1)
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    path.write_bytes(build.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
-                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return (build.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
+
+
+def write_png(path: Path, pixels: np.ndarray) -> None:
+    path.write_bytes(png_bytes(pixels))
 
 
 def level(i: int) -> int:

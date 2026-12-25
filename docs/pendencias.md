@@ -203,7 +203,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Fila e testes
 
-45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
+45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
+    foi aprovado; as fontes dos testes da Edição não são 9:16 e ainda pagam o desfoque inteiro. Guardar o resultado do FFmpeg e
+    conferir o plano do anúncio sem gerar vídeo ficaram de fora. (SKI fase J)
 117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
     26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
     segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s

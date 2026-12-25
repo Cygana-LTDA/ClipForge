@@ -92,9 +92,9 @@ def test_it_never_writes_over_a_folder_it_did_not_make(tmp_path, small):
 @pytest.mark.render
 @needs_ffmpeg
 @pytest.mark.skipif(not adlib.renderer_ready(adlib.MODULE_DIR / "renderer"), reason="renderer without node_modules")
-def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, everyday_browser):
+def test_the_sample_ad_runs_from_start_to_end(tmp_path, monkeypatch, final_quality, everyday_browser):
     """The only test of the real command over real media, page and browser: every stage, the delivery and the cover, with
-    the browser of a delivery (quick_media.py)."""
+    the encode and the browser of a delivery (quick_media.py)."""
     edit = sample_ad.make(FIXTURE, tmp_path / "ad")
     monkeypatch.setattr(sys, "argv", ["build.py", str(edit), "--work", str(tmp_path / "work"), "--no-whisper", "--allow-synthetic-words"])
     build.main()

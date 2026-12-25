@@ -1,5 +1,6 @@
 """Shared pytest setup of the vertical ad: the scripts are plain modules in scripts/<subject>/ (not a package), so
 tests import them through adpaths; a test may also import a helper from a test of another subject."""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +27,11 @@ def pytest_configure(config):
 
 
 @pytest.fixture
+def final_quality():
+    """FFmpeg encodes as in a delivery (quick_media.py)."""
+
+
+@pytest.fixture
 def everyday_browser(monkeypatch):
     """No CHROME_PATH: the program looks for the browser by itself, as in a delivery."""
     monkeypatch.delenv(quick_media.ENV, raising=False)
@@ -37,6 +43,12 @@ def common_chrome(monkeypatch):
     monkeypatch.delenv(quick_media.ENV, raising=False)
     if path := quick_media.common_chrome():
         monkeypatch.setenv(quick_media.ENV, path)
+
+
+@pytest.fixture(autouse=True)
+def _quick_encode(request, monkeypatch):
+    if "final_quality" not in request.fixturenames:
+        monkeypatch.setattr(subprocess, "Popen", quick_media.Popen)
 
 
 @pytest.fixture(autouse=True)
