@@ -1276,6 +1276,62 @@ DOTNET_TEST_MIB = 450
 DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
 
 
+# --- the DLL of a lane is of the C# there is now ---
+#
+# MSBuild compiles again only when a source is newer than the DLL. Another agent may save a file while the compiler, which
+# has already read it, still works: the DLL comes out newer than the file it does not have, and the folder keeps the old
+# code until somebody touches the file (a focused test failed twice with an error already repaired, 24/12/2026). The same
+# happens to a file that comes with an old date. So each folder keeps what the sources were when its last build began.
+
+SOURCES_SEEN = "fontes.json"
+DOTNET_TESTS = ("ClipForge.Api.Tests", "ClipForge.Core.Tests")
+
+
+def dotnet_sources(root: Path) -> dict[str, list[int]]:
+    """{file of backend/: [date, size]} of what MSBuild compiles."""
+    found = {}
+    for base, folders, files in os.walk(root / "backend"):
+        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        for name in files:
+            if name.endswith((".cs", ".csproj", ".props")):
+                path = Path(base, name)
+                with suppress(OSError):                 # it went away while we looked
+                    info = path.stat()
+                    found[path.relative_to(root).as_posix()] = [info.st_mtime_ns, info.st_size]
+    return found
+
+
+def outdated_dlls(lane: str, root: Path = ROOT, sources: dict[str, list[int]] | None = None) -> dict[str, Path]:
+    """{project: its DLL in obj/} of those MSBuild would take for good and that may not have the C# of now."""
+    output = root / DOTNET_OUTPUT / lane
+    try:
+        seen = json.loads((output / SOURCES_SEEN).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}                                       # a folder of before this file, or half written: all of it again
+    old = {}
+    for name, now in (dotnet_sources(root) if sources is None else sources).items():
+        project = (name.split("/") + [""])[2]           # backend/src|tests/<project>/…; Shared is compiled in both
+        for one in DOTNET_TESTS if project == "Shared" else (project,):
+            dll = output / "obj" / one / "debug" / f"{one}.dll"
+            if one not in old and seen.get(name) != now and dll.is_file() and dll.stat().st_mtime_ns >= now[0]:
+                old[one] = dll
+    return old
+
+
+def before_the_build(lane: str, root: Path = ROOT) -> None:
+    """Right before MSBuild, by who holds the folder: takes away the DLLs it would wrongly keep, and writes down the sources
+    it is going to read. Taken before it reads them, so what is saved from here on is seen as new by the next build."""
+    sources = dotnet_sources(root)
+    if old := outdated_dlls(lane, root, sources):
+        say(f"{', '.join(sorted(old))}: compilo de novo, porque um arquivo mudou durante a última compilação ou veio com data antiga (ou a pasta é de antes desta conferência)")
+        for dll in old.values():
+            dll.unlink(missing_ok=True)
+    stamp = root / DOTNET_OUTPUT / lane / SOURCES_SEEN
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.with_suffix(".tmp").write_text(json.dumps(sources), encoding="utf-8")
+    os.replace(stamp.with_suffix(".tmp"), stamp)
+
+
 def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
     """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
     neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
@@ -1291,7 +1347,7 @@ def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
                     return True
             except OSError:
                 return True                         # it went away while we looked
-    return False
+    return any(project not in others for project in outdated_dlls(lane, root))
 
 
 def record_ram_mib(suite: str, record: dict) -> float | None:
@@ -1892,6 +1948,7 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
             if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
                 continue
             say(f"{name}: compilo antes de entrar na fila")
+            before_the_build(folder, root)
             code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
                                root, env, ram_mib, Peaks())
             if code:
@@ -2260,6 +2317,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             continue
         report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
+        if step.kind == "dotnet" and not {"--artifacts-path", "--no-build"} & set(step_args):
+            before_the_build(lane, root)
         if quick and step.tests:
             step_args = quick_args(step, step_args)
         if step.kind == "script" and step.tests and splits(name, args):
@@ -2487,6 +2546,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     """Compiled once; then each part is a test process over the same DLL, with its own filter."""
     split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
     output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
+    before_the_build(lane, root)
     code = run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
     if code:
         return code
