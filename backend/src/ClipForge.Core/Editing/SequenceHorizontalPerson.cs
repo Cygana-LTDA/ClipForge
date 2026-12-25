@@ -46,10 +46,9 @@ public static class SequenceHorizontalPerson
     public const string SubjectMovement = "subject-movement";
     public const string SeamJump = "seam-jump";
 
-    /// <summary>The proposal is a <c>finish-video</c>, which the picture part still refuses. While it does, a measurement would end in an
-    /// operation that nobody can apply. This line goes together with that one.</summary>
+    /// <summary>Nothing about the person is refused any more. What a request needs is said by <see cref="Require"/>.</summary>
     public static HorizontalGaps Gaps { get; } = new("pessoa", new Dictionary<string, string>(),
-        new Dictionary<string, string> { ["reframing"] = "O reenquadramento e o seguir a pessoa ainda não funcionam" });
+        new Dictionary<string, string>());
 
     public const double MaxSlack = .3, MinSpeed = .05, MaxSpeed = 2, MaxHeadroom = .4, MaxLookRoom = .3;
 

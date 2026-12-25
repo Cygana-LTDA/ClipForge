@@ -247,10 +247,11 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: legenda e título (3C); seguir a pessoa (3D); capa das variantes e exportação longa
+    Ainda recusa com mensagem, e quem libera é: legenda e título (3C); capa das variantes e exportação longa
     em pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
     **Na tela do programa** falta escolher como entra uma imagem que não é 16:9 (`original` e `picture`) e ler das capacidades o que
     já está lá: limites, posições de partida e volume (`formats.screens`) e a frase de cada recusa (`refusedInHorizontal.reasons`).
+    Falta também mostrar os campos de `personFraming`, `message` e `enlargement` do reenquadramento: sem `size`, o pedido é recusado.
     As capacidades ainda não trazem os limites do texto na deitada, se o original do projeto pede a escolha e que a capa da
     variante é recusada.
     A 3D já mede e propõe o enquadramento ([regra](index.html#pessoa-deitada)), e o `finish-video` deitado já existe; falta aceitar

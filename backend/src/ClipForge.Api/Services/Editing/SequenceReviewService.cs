@@ -264,7 +264,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 type = "application/json";
                 var assembly = SequenceService.AssemblyBasis(document, edits, document.Source.Streams.Any(stream => stream.Kind == "audio"));
                 var report = await renderer.ReframeAsync(plan, assembly, spec, detector, work.RevisionId, signature,
-                    project.SourcePath, scratch, publish, Progress, ct);
+                    project.SourcePath, scratch, publish, Progress, ct, spec.PersonFraming);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
             else if (spec.Mode == SequenceReviewRequest.TextLegibilityMode)
