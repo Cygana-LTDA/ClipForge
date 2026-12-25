@@ -1,0 +1,22 @@
+{
+  "about": "Values of `scenes` in edit.json, read by tests/montagem/test_scenes_fitsafe.py (adlib) and by VerticalAdEditChoicesTests.cs (Core).",
+  "path": "scenes",
+  "cases": [
+    {"name": "empty", "valid": true, "value": {}},
+    {"name": "fit", "valid": true, "value": {"fitSafe": true}},
+    {"name": "every shape", "valid": true, "value": {"fitSafe": false, "shape": {"text": 1.2, "corners": 0, "lines": 2, "shadow": 0, "discs": "square"}}},
+    {"name": "empty shape", "valid": true, "value": {"shape": {}}},
+    {"name": "limits", "valid": true, "value": {"shape": {"text": 0.1, "corners": 10, "discs": "round"}}},
+    {"name": "letter of size zero", "valid": false, "value": {"shape": {"text": 0}}},
+    {"name": "too large", "valid": false, "value": {"shape": {"corners": 10.5}}},
+    {"name": "negative", "valid": false, "value": {"shape": {"shadow": -1}}},
+    {"name": "boolean", "valid": false, "value": {"shape": {"lines": true}}},
+    {"name": "null", "valid": false, "value": {"shape": {"text": null}}},
+    {"name": "text", "valid": false, "value": {"shape": {"corners": "20px"}}},
+    {"name": "unknown disc", "valid": false, "value": {"shape": {"discs": "star"}}},
+    {"name": "unknown shape", "valid": false, "value": {"shape": {"font": 1}}},
+    {"name": "shape is a list", "valid": false, "value": {"shape": []}},
+    {"name": "shape is null", "valid": false, "value": {"shape": null}},
+    {"name": "unknown field", "valid": false, "value": {"radius": 1}}
+  ]
+}

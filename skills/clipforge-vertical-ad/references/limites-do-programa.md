@@ -36,13 +36,14 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 
 | Campo ausente | O que sai | Para escolher |
 |---|---|---|
-| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, o ponto de partida sem look |
+| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, sem look; outro ponto de partida, [escrito no vídeo ou no kit](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto) |
 | `endCard` em `organic` | tela final de 2,0 s | `"none"` ou `{"seconds": x}` |
 | `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690]: corta as laterais, o topo e as **mãos** | `"defaults": "neutral"` (quadro inteiro) ou os quatro campos de `frame`, medidos no bruto |
 | `captions.style` | y 1180, 64 px, branco, negrito, centrado, com sombra; cada palavra salta | [as opções de legenda](edit-json.md#posição-e-estilo-da-legenda) |
 | `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
 | `colors` nas cenas `Scenes.*` | card escuro, texto branco e os tons dos vídeos aprovados | [`opts.colors` ou `Scenes.colors`](scenes.md#cores-das-cenas) |
+| `scenes.shape` | letra, cantos, linhas e sombra dos vídeos aprovados | [cinco campos para todas as cenas](scenes.md#formas-das-cenas); outra forma, em `overlay.css` |
 | palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
 O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; o `timeline.js` decide o que se vê e esconde o resto com `S($(id), 0)` em todo quadro (`examples/scenes-demo/` mostra como). Outro desenho vai em `overlay.html` e `overlay.css`.
@@ -71,7 +72,7 @@ O `review.py` mede com os números do perfil da Lotus. São avisos, não bloquei
 ## Imagem e som que todo vídeo recebe
 
 - **HDR do iPhone:** o bruto HLG/Dolby Vision vira SDR com `zscale` + `tonemap=hable` (npl 100) antes do `grade`. Sem isso a imagem fica cinza.
-- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
+- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador. Dois desses filtros atrasam a voz em 30 ms; `"mix": {"voiceSync": true}` desconta.
 - **Trilha:** abaixa sozinha sob a voz (sidechain). Com `musicDb` −11, fica ~19–21 dB abaixo dela.
 - **Mixagem:** loudnorm em duas passagens; depois do AAC, o pico fica em torno de −1 dBFS.
 - **Efeitos:** só os que o `edit.json` lista: sintetizados por `sfx.py`, ou uma gravação com dono e licença.

@@ -12,6 +12,9 @@ public sealed class VerticalAdEditChoicesTests
 {
     [Theory]
     [InlineData("sfx-file")]
+    [InlineData("grade")]
+    [InlineData("scenes")]
+    [InlineData("mix-voice")]
     public void Core_and_skill_accept_and_refuse_the_same_values(string fixture)
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();
@@ -29,5 +32,23 @@ public sealed class VerticalAdEditChoicesTests
             Assert.True(item.GetProperty("valid").GetBoolean() == result.IsValid, $"{fixture}: {name}: {string.Join("; ", result.Errors)}");
             Assert.All(result.Errors, error => Assert.StartsWith("$." + field, error.Path, StringComparison.Ordinal));
         }
+    }
+
+    [Fact]
+    public void A_grade_of_the_kit_has_to_exist_there_and_be_valid()
+    {
+        var document = JsonNode.Parse(VerticalAdEditContractTests.Read("edit-v2-pixel.json"))!.AsObject();
+        document["grade"] = JsonNode.Parse("""{"preset": "kit:estudio", "exposure": 0.2}""");
+        var edit = VerticalAdEditContract.Parse(document.ToJsonString()).Require();
+        Assert.Equal(("kit:estudio", 0.2), (edit.GradeSettings.Preset, edit.GradeSettings.Exposure));
+
+        string? Code(string? grades) => VerticalAdEditContract.ValidateKitGrade(edit,
+            grades is null ? null : JsonDocument.Parse(grades).RootElement).FirstOrDefault()?.Code;
+        Assert.Null(Code("""{"estudio": {"gamma": 0.9, "curve": [[0, 0.05], [1, 1]]}}"""));
+        Assert.Equal("unknown_grade", Code("""{"noite": {}}"""));
+        Assert.Equal("unknown_grade", Code(null));
+        Assert.Equal("out_of_range", Code("""{"estudio": {"brightness": 0.6}}"""));
+        document["grade"] = "neutral";
+        Assert.Empty(VerticalAdEditContract.ValidateKitGrade(VerticalAdEditContract.Parse(document.ToJsonString()).Require(), null));
     }
 }

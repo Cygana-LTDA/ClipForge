@@ -1280,8 +1280,11 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
-                                  encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else "")
+                                  + adlib.scene_shape_css(d.get("scenes")), encoding="utf-8")
+    text = ((d.get("scenes") or {}).get("shape") or {}).get("text", 1)
+    if not adlib.SCENE_TEXT_EASY[0] <= text <= adlib.SCENE_TEXT_EASY[1]:
+        adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")
@@ -2200,6 +2203,20 @@ def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
     return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
 
 
+def voice_chain(sync: bool = False, rate: int = 48000) -> str:
+    """The treatment of the voice bus. Two of its filters hold the sound back: afftdn two of its steps of rate // 80
+    samples, and alimiter its look-ahead of 5 ms. Together, 1439 samples at 48 kHz: the voice came 30 ms after the mouth.
+
+    `sync` (`mix.voiceSync`) gives the time back where it is lost, at any rate, and the sound is otherwise the same: silence
+    after the last sample, so nothing is cut at the end, and the first samples of afftdn dropped; alimiter has its own switch.
+    It is a choice because a voice that moves changes every video already made (docs/index.html#contratos)."""
+    held = 2 * (rate // 80)
+    before, after, limiter = (f"apad=pad_len={held},", f"atrim=start_sample={held},asetpts=PTS-STARTPTS,", ":latency=1") if sync else ("",) * 3
+    return (f"{before}highpass=f=85,afftdn=nr=12:nf=-40:tn=1,{after}equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
+            "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
+            f"acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false{limiter}")
+
+
 def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
     """(mix, music, track, sfx events, take wavs, receipt or None) of the audio stage. The take words
     must already be loaded (anchors); build.py --plan loads them from its own words dry run."""
@@ -2257,9 +2274,7 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
     n = len(ed.takes)
     chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
                   (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
-    chain = ("highpass=f=85,afftdn=nr=12:nf=-40:tn=1,equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
-             "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
-             "acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false")
+    chain = voice_chain(mix.get("voiceSync") is True)
     tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
     chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
     adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])

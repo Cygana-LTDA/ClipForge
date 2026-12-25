@@ -1,0 +1,32 @@
+{
+  "about": "Values of `grade` in edit.json, read by tests/comum/test_grade_start.py (adlib) and by VerticalAdEditChoicesTests.cs (Core).",
+  "path": "grade",
+  "cases": [
+    {"name": "preset name", "valid": true, "value": "lotus-dark"},
+    {"name": "preset with adjustments", "valid": true, "value": {"preset": "neutral", "exposure": 0.2}},
+    {"name": "own start", "valid": true, "value": {"preset": {"exposure": 0.1, "temperature": 10, "tint": -5, "contrast": 1.1, "saturation": 0.9, "vignette": 0.3, "brightness": -0.02, "gamma": 0.92, "shadows": [-0.04, 0, 0.05], "midtones": [0, 0, 0], "highlights": [0.04, 0, -0.03], "curve": [[0, 0], [0.25, 0.2], [1, 0.97]]}}},
+    {"name": "own start with adjustments", "valid": true, "value": {"preset": {"exposure": 0.1, "temperature": 10, "tint": -5, "contrast": 1.1, "saturation": 0.9, "vignette": 0.3, "brightness": -0.02, "gamma": 0.92, "shadows": [-0.04, 0, 0.05], "midtones": [0, 0, 0], "highlights": [0.04, 0, -0.03], "curve": [[0, 0], [0.25, 0.2], [1, 0.97]]}, "saturation": 0.8}},
+    {"name": "image as it is", "valid": true, "value": {"preset": {}}},
+    {"name": "of the kit", "valid": true, "value": "kit:estudio"},
+    {"name": "of the kit with adjustments", "valid": true, "value": {"preset": "kit:estudio", "temperature": -10}},
+    {"name": "kit without a name", "valid": false, "value": "kit:"},
+    {"name": "kit name with a path", "valid": false, "value": "kit:../x"},
+    {"name": "unknown name", "valid": false, "value": "teal"},
+    {"name": "start as the grade", "valid": false, "value": {"gamma": 0.9}},
+    {"name": "filter text", "valid": false, "value": {"preset": {"filter": "hue=s=0"}}},
+    {"name": "text in a number", "valid": false, "value": {"preset": {"gamma": "1,hue=s=0"}}},
+    {"name": "start in a start", "valid": false, "value": {"preset": {"preset": "neutral"}}},
+    {"name": "brightness of the Edição", "valid": false, "value": {"preset": {"brightness": 0.51}}},
+    {"name": "gamma zero", "valid": false, "value": {"preset": {"gamma": 0}}},
+    {"name": "boolean", "valid": false, "value": {"preset": {"contrast": true}}},
+    {"name": "null", "valid": false, "value": {"preset": {"contrast": null}}},
+    {"name": "two channels", "valid": false, "value": {"preset": {"shadows": [0, 0]}}},
+    {"name": "balance range", "valid": false, "value": {"preset": {"midtones": [0, 0, 1.1]}}},
+    {"name": "balance text", "valid": false, "value": {"preset": {"highlights": "red"}}},
+    {"name": "one point", "valid": false, "value": {"preset": {"curve": [[0, 0]]}}},
+    {"name": "points out of order", "valid": false, "value": {"preset": {"curve": [[0, 0], [0.5, 0.5], [0.5, 0.6]]}}},
+    {"name": "point range", "valid": false, "value": {"preset": {"curve": [[0, 0], [1, 1.2]]}}},
+    {"name": "point of three", "valid": false, "value": {"preset": {"curve": [[0, 0, 0], [1, 1, 1]]}}},
+    {"name": "17 points", "valid": false, "value": {"preset": {"curve": [[0.0, 0.0], [0.05, 0.05], [0.1, 0.1], [0.15, 0.15], [0.2, 0.2], [0.25, 0.25], [0.3, 0.3], [0.35, 0.35], [0.4, 0.4], [0.45, 0.45], [0.5, 0.5], [0.55, 0.55], [0.6, 0.6], [0.65, 0.65], [0.7, 0.7], [0.75, 0.75], [0.8, 0.8]]}}}
+  ]
+}
