@@ -269,9 +269,6 @@ public sealed partial class SequenceService
         if (!SequenceHorizontal.Is(format)) return;
         if (edit.Layout != new EditLayout() && SequenceHorizontalPicture.CutProblem(LyingFraming(edit, original), original,
             edit.Appearance is { FillsScreen: true }) is { } problem) throw new ArgumentException(problem);
-        if (edit.Captions is { Enabled: true, Cues.Count: > 0 })
-            throw new ArgumentException(SequenceHorizontal.Refusal("A legenda de um corte salvo ainda não funciona") +
-                " Desligue a legenda do corte, salve e use a nova versão dele.");
     }
 
     private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)

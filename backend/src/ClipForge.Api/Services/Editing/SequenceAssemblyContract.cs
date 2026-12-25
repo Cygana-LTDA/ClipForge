@@ -50,7 +50,7 @@ public static class SequenceAssemblyContract
             // The sentence of each refusal, by the same names, for the screen to show it instead of writing its own.
             reasons = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Concat(gaps.Reviews)).ToDictionary(item => item.Key, item => SequenceHorizontal.Refusal(item.Value))
         },
-            // The picture and the volume of each screen. The blocks further down are those of the vertical.
+            // The picture, the text and the volume of each screen. The blocks further down are those of the vertical.
             screens = new Dictionary<string, object>
             {
                 [FrameFormat.Vertical.Name] = Screen(SequenceGeometry.Vertical, SequenceFinishing.VideoPresets, localAudioProfile ?? SequenceAudioDeliveryProfile.Default),
@@ -128,7 +128,8 @@ public static class SequenceAssemblyContract
     };
 
     private static object Screen(SequenceGeometry screen, IReadOnlyDictionary<string, VideoFinish> videoPresets, SequenceAudioDeliveryProfile audioLevel) =>
-        new { screen.Width, screen.Height, canvasAspect = screen.Aspect, screen.Video, videoPresets, audioLevel };
+        new { screen.Width, screen.Height, canvasAspect = screen.Aspect, screen.Video, videoPresets,
+            screen.TextPresets, screen.Title, screen.TimedTitle, textLegibility = SequenceReelsProfile.For(screen), audioLevel };
 
     /// <summary>The fields of a finish that are not in the JSON. Once read, an absent one looks like the default of the vertical.</summary>
     private static string[]? Unsaid(JsonElement operation)

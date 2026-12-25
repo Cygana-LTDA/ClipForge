@@ -7,7 +7,12 @@ internal static partial class SequenceRecordCases
 {
     internal static IReadOnlyList<string> HorizontalNames => HorizontalBuilders.Keys.ToArray();
 
-    private static readonly Dictionary<string, Func<RecordCase>> HorizontalBuilders = new() { ["v6-cortes-com-som"] = LyingCuts, ["v6-graficos"] = LyingGraphics };
+    private static readonly Dictionary<string, Func<RecordCase>> HorizontalBuilders = new()
+    {
+        ["v6-cortes-com-som"] = LyingCuts,
+        ["v6-graficos"] = LyingGraphics,
+        ["v6-textos"] = LyingTexts
+    };
 
     /// <summary>An animation over the horizontal video, at the exact size of the screen, inside a cut and across one.</summary>
     private static RecordCase LyingGraphics()

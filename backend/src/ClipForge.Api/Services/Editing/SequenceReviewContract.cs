@@ -61,8 +61,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("A janela de escuta é definida pelas bordas da pausa.");
         if (TextProfile is not null && Mode != TextLegibilityMode)
             throw new ArgumentException("O perfil de texto só se aplica à revisão de legibilidade.");
-        var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.Default : null;
-        profile?.Validate();
+        var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.For(document.Geometry) : null;
+        profile?.Validate(document.Geometry);
         if (ReframeRegion is not null && (Mode != ReframingMode || ItemId is null || !ReframeRegion.IsValid))
             throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento e um item de vídeo.");
         if (FollowPerson == true && Mode != ReframingMode)

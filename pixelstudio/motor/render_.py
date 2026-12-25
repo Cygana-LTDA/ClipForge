@@ -397,10 +397,10 @@ def confere(v,procs=2):
     try:
         for p in v.planos:
             T={.05,p.dur/2,p.dur-.05}; achou={}; letra={}
-            for x in p.textos: T|={p.quando(x.ini)+q for q in (.01,.09) if x.entra=='cai'}
+            for x in p.textos: T|={p.quando(x.ini)+q*((getattr(x,'dura',None) or .2)/.2) for q in (.01,.09) if x.entra=='cai'}
             for x in list(p.textos)+list(p.baloes): a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={(a+b)/2,max(a,b-.05)}
             for x in [e for q in [p]+list(p.quadros or []) for e in q.efeitos if not e.rosto_ok]: a=p.quando(x.ini); b=p.dur if x.fim is None else p.quando(x.fim); T|={min(a+.2,(a+b)/2),(a+b)/2}
-            for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u),[x.texto for x in p.textos if x.entra=='cai' and 0<=u-p.quando(x.ini)<.13]); _placas(info,letra)
+            for u in sorted({round(min(max(t,0.),p.dur-.02),2) for t in T}): v._leg=None; img=v.cena(p,u); info=v.info; v.legenda(img,p,u); _olha(p,info,v._leg,lambda m:achou.setdefault(m.split(' (')[0],(m,[]))[1].append(u),[x.texto for x in p.textos if x.entra=='cai' and 0<=u-p.quando(x.ini)<.13*((getattr(x,'dura',None) or .2)/.2)]); _placas(info,letra)
             for m in _miuda(letra) if not p.letra_ok else (): achou[m]=(m,[p.dur/2])
             for m,us in achou.values(): av.append(f'plano {p.i+1}, em {"; ".join(map(_num,us))} s: {m}'); print('- '+av[-1],flush=True)
             for q in [p]+list(p.quadros or []):

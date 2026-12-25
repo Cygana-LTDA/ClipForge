@@ -235,9 +235,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Edição
 
-135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: legenda e título (3C); capa das variantes e exportação longa
-    em pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+135. **Edição na tela deitada: falta o resto.** Faltam a capa das variantes, recusada com mensagem, e a
+    exportação acima de 20 min, em pedaços e com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
     As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa) e que
     a capa da variante é recusada. A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
     Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.

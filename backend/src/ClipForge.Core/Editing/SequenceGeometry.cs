@@ -33,6 +33,13 @@ public sealed class SequenceGeometry
     public IReadOnlyDictionary<string, FinishType> TextPresets { get; }
     /// <summary>Where a moving title has to rest.</summary>
     public FrameArea TitleArea { get; }
+    /// <summary>What a line of caption leaves on each side before it breaks. The vertical is the margin every saved caption was
+    /// drawn with. The horizontal keeps the line inside the caption area: across the whole screen the eye would lose the next line.</summary>
+    public int CaptionMargin => Format.CaptionArea?.Left ?? 70;
+    /// <summary>The same for a title, which may take the whole text area.</summary>
+    public int TitleMargin => Format.TextArea?.Left ?? 70;
+    public int CaptionWidth => Width - 2 * CaptionMargin;
+    public int TitleWidth => Width - 2 * TitleMargin;
     /// <summary>How the size of the screen is written in a message.</summary>
     public string Size => $"{Width} × {Height}";
 

@@ -222,6 +222,16 @@ internal sealed partial record SequenceRenderPlan
 
     internal string Captions(SequenceReviewSpec spec) => Text(spec).Render();
 
+    /// <summary>The look of a caption whose segment has no style of its own in the sequence. The size and the height of a saved cut
+    /// belong to the vertical screen: another one keeps its letters and colours, and takes the size and the place from the geometry.</summary>
+    internal CaptionVisualStyle DeliveredCaptionStyle(SequenceSegment segment)
+    {
+        var style = CaptionStyle(segment);
+        if (Geometry == SequenceGeometry.Vertical) return style;
+        var rest = Geometry.TextPresets["clean-caption"];
+        return style with { FontSize = rest.Size, PositionY = (int)rest.Y };
+    }
+
     /// <summary>The files <see cref="Compile"/> names in the graph for the same window.</summary>
     internal async Task WriteTextAsync(SequenceReviewSpec spec, string folder, CancellationToken ct)
     {
@@ -245,9 +255,10 @@ internal sealed partial record SequenceRenderPlan
         var finishing = Document.Assembly?.Segments.Where(s => s.TextFinish is not null)
             .ToDictionary(s => s.Input.Id, s => s.TextFinish!);
         var timed = (Document.Assembly?.Titles ?? []).ToDictionary(SequenceTitles.ItemId, StringComparer.Ordinal);
-        var styles = captions.Select(c => c.SegmentId).Distinct().Select((id, index) => (id, name: $"Caption{index}", style: CaptionStyle(segments[id])))
+        var margin = Geometry.CaptionMargin;
+        var styles = captions.Select(c => c.SegmentId).Distinct().Select((id, index) => (id, name: $"Caption{index}", style: DeliveredCaptionStyle(segments[id])))
             .ToDictionary(item => item.id);
-        var ass = new StringBuilder("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\n")
+        var ass = new StringBuilder($"[Script Info]\nScriptType: v4.00+\nPlayResX: {Width}\nPlayResY: {Height}\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\n")
             .AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
         var spoken = (Document.Assembly?.Segments ?? []).Where(s => s.TextFinish?.Settings.Highlight is not null)
             .SelectMany(s => s.Input.Captions.Where(cue => cue.Words is not null)
@@ -255,19 +266,19 @@ internal sealed partial record SequenceRenderPlan
         foreach (var (id, name, style) in styles.Values)
         {
             if (finishing?.GetValueOrDefault(id)?.Settings.CaptionStyle is { } custom)
-                ass.AppendLine(FinishStyle(name, custom, title: false));
+                ass.AppendLine(FinishStyle(name, custom, margin, title: false));
             else
-                ass.AppendLine($"Style: {name},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,{Math.Max(1, style.BorderStyle)},{style.Outline},1,2,70,70,{Height - style.PositionY},1");
+                ass.AppendLine($"Style: {name},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,{Math.Max(1, style.BorderStyle)},{style.Outline},1,2,{margin},{margin},{Height - style.PositionY},1");
             if (!captions.Any(cue => cue.SegmentId == id && spoken.ContainsKey(cue.Id))) continue;
             // The lit word is drawn from its centre and never carries a second box over the block.
             if (finishing![id].Settings.CaptionStyle is { } type)
                 ass.AppendLine(FinishStyle(name + SequenceWordLayer.StyleSuffix, type with { Box = false, Outline = type.Box ? 0 : type.Outline,
-                    Shadow = type.Box ? 0 : type.Shadow, Align = "center" }, title: true));
+                    Shadow = type.Box ? 0 : type.Shadow, Align = "center" }, margin, title: true));
             else
-                ass.AppendLine($"Style: {name}{SequenceWordLayer.StyleSuffix},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,{(style.BorderStyle == 3 ? 0 : style.Outline)},{(style.BorderStyle == 3 ? 0 : 1)},5,70,70,0,1");
+                ass.AppendLine($"Style: {name}{SequenceWordLayer.StyleSuffix},{style.FontName},{style.FontSize},{CaptionStyles.ToAssColor(style.TextColor)},{CaptionStyles.ToAssColor(style.HighlightColor)},&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,{(style.BorderStyle == 3 ? 0 : style.Outline)},{(style.BorderStyle == 3 ? 0 : 1)},5,{margin},{margin},0,1");
         }
         foreach (var title in titles)
-            ass.AppendLine(FinishStyle(TitleStyle(title), TypeFor(title), title: true));
+            ass.AppendLine(FinishStyle(TitleStyle(title), TypeFor(title), Geometry.TitleMargin, title: true));
         ass.AppendLine("\n[Events]").AppendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
         var events = new List<SequenceAssEvent>();
         foreach (var cue in captions)
@@ -327,7 +338,7 @@ internal sealed partial record SequenceRenderPlan
 
         string TitleStyle(SequenceItem title) => $"{(timed.ContainsKey(title.Id) ? "Timed" : "Title")}{title.SegmentId:N}";
         FinishType TypeFor(SequenceItem title) => timed.TryGetValue(title.Id, out var own) ? own.Style :
-            finishing![title.SegmentId].Settings.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"];
+            finishing![title.SegmentId].Settings.TitleStyle ?? Geometry.TextPresets["safe-title"];
     }
 
     // One event for each lit word and one for each stretch between them, all with the same block underneath.
@@ -340,7 +351,7 @@ internal sealed partial record SequenceRenderPlan
             custom?.Tracking ?? 0, custom?.Box ?? style.BorderStyle == 3, null, measuring)
         {
             Box = highlight.Box, Edge = custom is null ? 0 : custom.Outline + custom.Shadow,
-            Alone = words.Count == 1
+            Alone = words.Count == 1, MaxWidth = Geometry.CaptionWidth
         };
         layer = layer.For(SequenceAssEvent.EscapeText(caption.Uppercase ? cue.Text.ToUpperInvariant() : cue.Text).Replace("\\N", " ", StringComparison.Ordinal));
         if (measuring)
@@ -362,14 +373,14 @@ internal sealed partial record SequenceRenderPlan
         if (at < caption.End) yield return caption with { Start = at, Words = layer };
     }
 
-    private string FinishStyle(string name, FinishType style, bool title)
+    private string FinishStyle(string name, FinishType style, int margin, bool title)
     {
         var font = (Fonts ?? new SequenceFonts()).Resolve(style);
         var align = (style.Align switch { "left" => 1, "right" => 3, _ => 2 }) + (title ? 3 : 0);
         var color = CaptionStyles.ToAssColor(style.Color);
         return $"Style: {name},{font.Family},{style.Size},{color},{color},&H30000000,&H78000000," +
             $"{(font.Bold ? -1 : 0)},0,0,0,100,100,{Num(style.Tracking)},0,{(style.Box ? 3 : 1)}," +
-            $"{Num(style.Outline)},{Num(style.Shadow)},{align},70,70,0,1";
+            $"{Num(style.Outline)},{Num(style.Shadow)},{align},{margin},{margin},0,1";
     }
 }
 
@@ -388,8 +399,8 @@ internal sealed record SequenceWordLayer(IReadOnlyList<WordHighlight> Words, str
     // What is left between a box at the peak of its movement and the next letters.
     private const double Clearance = 6;
     internal const string StyleSuffix = "Word";
-    // The margins of every caption style: 70 pixels on each side.
-    private const double MaxWidth = SequenceRenderPlan.VerticalWidth - 140;
+    /// <summary>The widest line: the screen without the margins of the caption style.</summary>
+    internal double MaxWidth { get; init; } = SequenceGeometry.Vertical.CaptionWidth;
 
     /// <summary>Without exact widths (a font that cannot be read, or letters it does not have) the word only changes
     /// colour, inside the block: scaling it there would push the rest of the line on every word.</summary>

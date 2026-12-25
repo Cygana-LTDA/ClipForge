@@ -7,9 +7,6 @@ namespace ClipForge.Api.Services.Editing;
 /// have (docs/index.html#ritmo-edicao).</summary>
 internal static class SequenceTitleMotion
 {
-    // The width libass wraps at: the margins of the style, 70 pixels on each side.
-    private const double WrapWidth = SequenceRenderPlan.VerticalWidth - 140;
-
     /// <summary>The place of the animation engine for each of them, with the name a person would look for.</summary>
     private static readonly Dictionary<string, string> Missing = new(StringComparer.Ordinal)
     {
@@ -33,12 +30,15 @@ internal static class SequenceTitleMotion
     internal static string? Problem(SequenceDocument document, Guid id)
     {
         if (document.Assembly?.Titles?.FirstOrDefault(title => title.Id == id) is not { Keys: not null } title) return null;
-        var (width, height) = Size(title);
-        return SequenceTitlePassage.Problem(title, width, height);
+        var (width, height) = Size(title, document.Geometry);
+        return SequenceTitlePassage.Problem(title, width, height, document.Geometry);
     }
 
-    internal static (double Width, double Height) Size(TimedTitle title)
+    /// <param name="screen">The screen of the sequence; null is the vertical.</param>
+    internal static (double Width, double Height) Size(TimedTitle title, SequenceGeometry? screen = null)
     {
+        // The width libass wraps at: the screen without the margins of the style.
+        var wrap = (screen ?? SequenceGeometry.Vertical).TitleWidth;
         var style = title.Style;
         var metrics = FontMetrics.Load(new SequenceFonts().Resolve(style).File);
         // Without exact widths the text counts as wide: better to ask for a farther start than to show half a word at rest.
@@ -49,7 +49,7 @@ internal static class SequenceTitleMotion
             var run = "";
             foreach (var word in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (run.Length != 0 && Width($"{run} {word}") > WrapWidth) Close();
+                if (run.Length != 0 && Width($"{run} {word}") > wrap) Close();
                 run = run.Length == 0 ? word : $"{run} {word}";
             }
             Close();

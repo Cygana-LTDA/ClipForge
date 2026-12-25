@@ -78,32 +78,40 @@ public sealed class SequenceFormatTests
         Assert.Equal((6, 3, Lying, 600L), (document.Version, document.BaseVersion, document.Format, document.DurationFrames));
     }
 
+    /// <summary>The lists are what the capabilities publish, and the screen turns off what is in them.</summary>
     [Fact]
-    public void WhatStillAssumesTheVerticalScreenIsRefusedWithItsPlaceInTheBatch()
+    public void TheListsRefuseNothingAnyMore()
     {
-        AssemblyOperation[] refused =
-        [
-            new SetCaptions(Piece, true), new PutCaption(Piece, "a", 0, 10, "Oi"), new LayoutCaption(Piece, "a", "Oi", null),
-            new WordCaptions(Piece, Guid.NewGuid(), "", 3), new SetTextFinish(Piece, new("Oi")), new PutTitle(Guid.NewGuid(), "Oi", 0, 10, new())
-        ];
-        foreach (var operation in refused)
+        Assert.All(SequenceHorizontal.Gaps, gaps =>
         {
-            var error = Assert.Throws<AssemblyOperationException>(() => Edit(new SetFade(Piece, "video", 1, 1), operation));
-            Assert.Equal(1, error.Index);
-            Assert.EndsWith("ainda não funciona no vídeo deitado (1920 × 1080).", error.Message);
-        }
-        // The list is what the capabilities publish: every entry has to be a real operation, tried above.
-        Assert.Equal(refused.Length, SequenceHorizontal.Gaps.Sum(gaps => gaps.Operations.Count));
+            Assert.Empty(gaps.Operations);
+            Assert.Empty(gaps.Reviews);
+            Assert.Empty(gaps.Montage);
+        });
+        SequenceHorizontal.RequireReview(Lying, "reframing");
+        SequenceHorizontal.RequireReview(Lying, "text-legibility");
     }
 
     [Fact]
-    public void AMontageSaysEverythingItCannotDoAtOnce()
+    public void TheFramedPictureAndTheTextShareABatch()
     {
-        var montage = Montage(60) with { Captions = new(3, null, null, null), Titles = [new("Oi", 0, 1, new(), null, null, null)] };
-        var problems = Assert.Throws<MontageException>(() => Compile(montage)).Problems;
-        Assert.Equal(["captions", "titles"], problems.Take(2).Select(problem => problem.Field));
-        Assert.Equal(["captions", "titles"], SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage));
-        Assert.All(problems.Take(2), problem => Assert.Contains("no vídeo deitado (1920 × 1080).", problem.Message));
+        var document = Edit(new SetVideoFinish(Piece, new(Fit: "fill")), new ZoomSegment(Piece, "in", 10, null, new(.5, .5, .2, .2), 1.2, 6, null),
+            new PutCaption(Piece, "a", 0, 60, "Oi"), new SetTextFinish(Piece, new("Aula", new(X: 960, Y: 200), new(X: 960, Y: 900))),
+            new PutTitle(Guid.NewGuid(), "Título", 0, 60, new(X: 960, Y: 300)));
+        var segment = Assert.Single(document.Assembly!.Segments);
+        Assert.Equal((960d, 900d), (segment.TextFinish!.Settings.CaptionStyle!.X, segment.TextFinish.Settings.CaptionStyle.Y));
+        Assert.Contains("scaleX", segment.VideoFinish!.Settings.Keys!.Keys);
+        Assert.Single(document.Assembly.Titles!);
+    }
+
+    [Fact]
+    public void AMontageSaysEverythingWrongWithThePictureAndTheTextAtOnce()
+    {
+        var bare = new MontageLayout("fit", null, null, null, null, null, null, null, null, null, null, null);
+        var montage = Montage(60) with { Segments = [Montage(60).Segments![0]! with { Layout = bare }], Captions = new(3, new(), null, null) };
+        var fields = Assert.Throws<MontageException>(() => Compile(montage)).Problems.Select(problem => problem.Field).ToArray();
+        Assert.Contains("segments[0].layout.background", fields);
+        Assert.Contains("captions.style", fields);
         Assert.Equal((6, Lying), (Compile(Montage(60)).Document.Version, Compile(Montage(60)).Document.Format));
     }
 
