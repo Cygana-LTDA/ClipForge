@@ -4,8 +4,6 @@ import type { Operation } from './sequenceAssembly'
 import SourceStage from './SourceStage'
 import { regionBetween } from './sequenceFraming'
 import type { RegionPercent } from './sequenceFraming'
-import { whyRefused } from './sequenceFormat'
-import { useSequenceScreen } from './useSequenceScreen'
 
 type ReframeOperation = Extract<Operation, { op: 'finish-video' }>
 export type StageReframe = (operation: ReframeOperation) => boolean
@@ -86,7 +84,6 @@ export function ReframeRegionFields({ projectId, seconds }: { projectId: string;
 export function SequenceReframeReport({ path, link, stage, prepareLegibility }: {
   path: string; link: string; stage?: StageReframe; prepareLegibility: () => void
 }) {
-  const { refused } = useSequenceScreen()
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -110,8 +107,7 @@ export function SequenceReframeReport({ path, link, stage, prepareLegibility }: 
       'A proposta conserva a geometria e os tempos das legendas e títulos da sequência. '}
       Confira contraste, sobreposição com o rosto e letreiros gravados no vídeo.</p>
     <div className="sequence-heading">
-      {refused.reviews.has('text-legibility') ? <p>{whyRefused(refused, ['text-legibility'])}</p> :
-        <button type="button" className="secondary" onClick={prepareLegibility}>Preparar revisão de legibilidade</button>}
+      <button type="button" className="secondary" onClick={prepareLegibility}>Preparar revisão de legibilidade</button>
       <a href={link}>Link do reenquadramento</a>
     </div>
   </section>
@@ -122,8 +118,6 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
 }) {
   const initial = finding.evidenceFrames.find(frame => finding.samples.some(sample => sample.frame === frame &&
     (finding.status === 'gap' ? sample.gap || (sample.confidence ?? 1) < minConfidence : sample.region))) ?? finding.evidenceFrames[0]
-  const { refused } = useSequenceScreen()
-  const closed = finding.operation && refused.operations.has(finding.operation.op)
   const [frame, setFrame] = useState(initial)
   const [message, setMessage] = useState('')
   const [imageError, setImageError] = useState(false)
@@ -164,8 +158,7 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
         </figure>)}
     </div>}
     {imageError && <p role="alert">Um quadro ficou indisponível. Execute a revisão novamente.</p>}
-    {closed && <p>{whyRefused(refused, [finding.operation!.op])}</p>}
-    {finding.operation && stage && !closed && <button type="button" className="secondary" disabled={imageError}
+    {finding.operation && stage && <button type="button" className="secondary" disabled={imageError}
       onClick={() => setMessage(stage(finding.operation!) ? 'Proposta adicionada. Simule o lote para revisar a mudança.' :
         'O lote está ocupado ou já contém uma operação para este trecho.')}>Adicionar enquadramento ao lote</button>}
     {finding.operation && !stage && <p>Defina esta revisão como atual para usar a proposta na Montagem.</p>}

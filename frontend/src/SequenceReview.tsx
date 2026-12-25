@@ -16,7 +16,7 @@ import { jsonPost, reviewIsActive as active, reviewModeName, reviewModes, review
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 import SequenceVoiceComparison from './SequenceVoiceComparison'
 import SequenceAccountVariants from './SequenceAccountVariants'
-import { tooLongToExport, whyRefused } from './sequenceFormat'
+import { tooLongToExport } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
@@ -31,7 +31,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
 }) {
   const { document } = revision
   const screen = useSequenceScreen()
-  const { format, refused } = screen
+  const { format } = screen
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
   const location = useSyncExternalStore(subscribeLocation, readLocation)
@@ -192,7 +192,6 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   }
 
   const offered = (Object.keys(reviewModes) as Mode[]).filter(key => key !== 'pause-cut')
-  const closed = offered.filter(key => refused.reviews.has(key))
   const option = (key: Mode) => <option key={key} value={key}>{reviewModeName(key, format.name)}</option>
   const tooLong = mode === 'export' ? tooLongToExport(screen, document.durationFrames) : null
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
@@ -212,9 +211,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     </div>}
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
       <label>Modo de revisão
-        <select value={mode} aria-describedby={closed.length ? id + '-closed' : undefined} onChange={event => setMode(event.target.value as Mode)}>
-          {offered.filter(key => !closed.includes(key)).map(option)}
-          {closed.length > 0 && <optgroup label={refused.reason} disabled>{closed.map(option)}</optgroup>}
+        <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
+          {offered.map(option)}
         </select>
       </label>
       {useWindow && <label>{audioLevelReview ? 'Quadro inicial da escuta' : 'Quadro inicial'}
@@ -259,7 +257,6 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
-      {closed.length > 0 && <p id={id + '-closed'} className="sequence-refused">{whyRefused(refused, closed)}</p>}
       {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
       <button type="submit" disabled={pending || tooLong !== null}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}

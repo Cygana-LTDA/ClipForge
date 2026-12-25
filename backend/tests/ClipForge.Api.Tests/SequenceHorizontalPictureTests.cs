@@ -24,17 +24,13 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
-    public void TheCapabilitiesSayWhatChangesWithTheScreenAndWhyEachThingIsRefused()
+    public void TheCapabilitiesSayWhatChangesWithTheScreen()
     {
         var formats = JsonSerializer.SerializeToElement(SequenceAssemblyContract.Capabilities(), SequenceAssemblyContract.Json).GetProperty("formats");
         var screens = formats.GetProperty("screens");
         Assert.Equal((1080, 1920), (screens.GetProperty("vertical").GetProperty("video").GetProperty("x").GetProperty("max").GetInt32(),
             screens.GetProperty("horizontal").GetProperty("video").GetProperty("x").GetProperty("max").GetInt32()));
         Assert.Equal(-14, screens.GetProperty("horizontal").GetProperty("audioLevel").GetProperty("targetLufs").GetDecimal());
-        var refused = formats.GetProperty("refusedInHorizontal");
-        var names = refused.GetProperty("operations").EnumerateArray().Concat(refused.GetProperty("reviews").EnumerateArray()).Select(name => name.GetString()!).ToArray();
-        Assert.Equal(names, refused.GetProperty("reasons").EnumerateObject().Select(reason => reason.Name));
-        Assert.All(["finish-video", "zoom", "put-broll"], name => Assert.DoesNotContain(name, names));
     }
 
     /// <summary>What a request leaves out has to be known after the reading, when the record already has the values of the vertical.</summary>

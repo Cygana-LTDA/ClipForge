@@ -129,14 +129,10 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
-    public void TheReviewsThatMeasureTheVerticalScreenAreRefusedAndSoIsAnExportOverTwentyMinutes()
+    public void TheReviewsAreAcceptedAndOnlyAnExportOverTwentyMinutesIsRefused()
     {
         var brief = Document(60);
-        Assert.All(SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys), mode =>
-        {
-            Assert.Contains(mode, SequenceReviewRequest.Modes);
-            Assert.EndsWith("no vídeo deitado (1920 × 1080).", Assert.Throws<ArgumentException>(() => Request(mode).Resolve(brief, null)).Message);
-        });
+        Assert.All(["text-legibility", "perception"], mode => Assert.Equal(mode, Request(mode, 0, 30).Resolve(brief, null).Mode));
         Assert.Equal(1800, Request("export").Resolve(brief, null).EndFrame);
         Assert.Contains("no máximo 20 minutos", Assert.Throws<ArgumentException>(() => Request("export").Resolve(Document(1201), null)).Message);
         // A long original is where the work starts: only the finished video has a limit.

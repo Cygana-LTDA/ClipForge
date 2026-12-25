@@ -104,6 +104,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         PipelineTimings.Record(job, "queue_wait", now - job.CreatedAt, "cancelled_before_start");
         await CleanupDownloadProjectAsync(db, job, ct);
         CleanupAudioDownload(job);
+        if (sequenceReview is not null) await sequenceReview.DiscardPiecesAsync(db, job, ct);
         await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, job.ErrorMessage, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -366,6 +367,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             {
                 await CleanupDownloadProjectAsync(db, job, CancellationToken.None);
                 CleanupAudioDownload(job);
+                if (sequenceReview is not null) await sequenceReview.DiscardPiecesAsync(db, job, CancellationToken.None);
                 await UpdateAnalysisStatusAsync(db, job, AnalysisStatuses.Cancelled, CancelledByUserMessage, CancellationToken.None);
             });
             if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("cancelled", job.Progress, null, null, null, null));

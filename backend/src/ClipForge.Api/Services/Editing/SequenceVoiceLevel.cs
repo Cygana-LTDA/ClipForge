@@ -40,13 +40,26 @@ internal sealed partial record SequenceRenderPlan
             .ToDictionary(group => group.Key, group => group.ToArray());
     }
 
-    /// <summary>The sound of one group in a row, without what is below the voice, written raw and measured on the way.</summary>
-    internal (IReadOnlyList<string> Arguments, string Graph) CompileVoice(string sourcePath, IReadOnlyList<SequenceItem> items,
-        VoiceTreatment voice, string output)
+    /// <summary>The sound of one group in a row, without what is below the voice, written raw and measured on the way. Each stretch is an
+    /// input, so a group with more than <paramref name="most"/> takes several runs, which only read: their files in a row are the sound
+    /// that <see cref="MeasuredVoice"/> then measures.</summary>
+    internal IReadOnlyList<(IReadOnlyList<string> Arguments, string Graph)> CompileVoice(string sourcePath, IReadOnlyList<SequenceItem> items,
+        VoiceTreatment voice, string output, int most)
+    {
+        var parts = MeasuredParts(items);
+        return parts.Count <= most ? [CompileVoice(sourcePath, parts, voice, MeasuredVoice(voice), output)]
+            : [.. parts.Chunk(most).Select(some => CompileVoice(sourcePath, some, voice, VoiceSamples, output))];
+    }
+
+    private static readonly string VoiceSamples = $"aformat=sample_fmts=flt:sample_rates={SampleRate}:channel_layouts=stereo";
+    internal static string MeasuredVoice(VoiceTreatment voice) =>
+        SequenceVoiceFilters.Join(SequenceVoiceFilters.LowCut(voice), "ebur128@voice=framelog=quiet", VoiceSamples);
+
+    private (IReadOnlyList<string> Arguments, string Graph) CompileVoice(string sourcePath, IReadOnlyList<MeasuredPart> parts,
+        VoiceTreatment voice, string filters, string output)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-nostats", "-xerror", "-n", "-copyts",
             "-filter_complex_threads", "2" };
-        var parts = MeasuredParts(items);
         var graph = new List<string>();
         for (var i = 0; i < parts.Count; i++)
         {
@@ -62,9 +75,7 @@ internal sealed partial record SequenceRenderPlan
             graph.Add($"[{i}:{stream.Index}]asettb=1/{stream.SampleRate},atrim=start_pts={from}:end_pts={to}," +
                 $"asetpts=PTS-STARTPTS,aresample={SampleRate}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[part{i}]");
         }
-        graph.Add(string.Concat(parts.Select((_, i) => $"[part{i}]")) + $"concat=n={parts.Count}:v=0:a=1," +
-            SequenceVoiceFilters.Join(SequenceVoiceFilters.LowCut(voice), "ebur128@voice=framelog=quiet",
-                $"aformat=sample_fmts=flt:sample_rates={SampleRate}:channel_layouts=stereo") + "[voice]");
+        graph.Add(string.Concat(parts.Select((_, i) => $"[part{i}]")) + $"concat=n={parts.Count}:v=0:a=1,{filters}[voice]");
         args.AddRange(["-/filter_complex", "voice.ffgraph", "-map", "[voice]", "-c:a", "pcm_f32le", "-f", "f32le", output]);
         return (args, string.Join(";\n", graph));
     }
@@ -221,6 +232,8 @@ public sealed partial class SequenceReviewRenderer
     private const double SilentLufs = -69;
     private const double MaxVoiceGainDb = 40;
     private const int RememberedVoices = 64;
+    /// <summary>Stretches of a voice read in one run. Windows takes a command of some 170, and a video of 20 minutes has more cuts.</summary>
+    internal int VoiceParts { get; init; } = 100;
     // Whoever adjusts a cut asks for many windows of the same voice, and measuring ten minutes takes several seconds. The same bytes,
     // stretches and treatment always measure the same, so this only saves time.
     private readonly ConcurrentDictionary<string, VoiceLevel> measuredVoices = new();
@@ -244,19 +257,41 @@ public sealed partial class SequenceReviewRenderer
         var path = Path.Combine(work, raw);
         try
         {
-            var (arguments, graph) = plan.CompileVoice(source, items, voice, raw);
-            var identity = string.Join('\n', [plan.Document.Source.Sha256, voice.ToString(), graph, .. arguments]);
+            var runs = plan.CompileVoice(source, items, voice, raw, VoiceParts);
+            var identity = string.Join('\n', [plan.Document.Source.Sha256, voice.ToString(), .. runs.SelectMany(run => run.Arguments.Prepend(run.Graph))]);
             if (measuredVoices.TryGetValue(identity, out var known)) return known;
-            var measured = await MeasureAsync(arguments, graph);
+            var measured = await MeasureAsync(runs);
             if (measuredVoices.Count >= RememberedVoices) measuredVoices.Clear();
             return measuredVoices[identity] = measured;
         }
         finally { File.Delete(path); }
 
-        async Task<VoiceLevel> MeasureAsync(IReadOnlyList<string> arguments, string graph)
+        async Task<string> ReadAsync(IReadOnlyList<(IReadOnlyList<string> Arguments, string Graph)> runs)
         {
-            await File.WriteAllTextAsync(Path.Combine(work, "voice.ffgraph"), graph, ct);
-            var log = (await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromHours(1))).StandardError;
+            const string joined = "voice-parts.f32";
+            var all = Path.Combine(work, joined);
+            try
+            {
+                foreach (var (arguments, graph) in runs)
+                {
+                    await File.WriteAllTextAsync(Path.Combine(work, "voice.ffgraph"), graph, ct);
+                    var log = (await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromHours(1))).StandardError;
+                    if (runs.Count == 1) return log;
+                    await using (var part = File.OpenRead(path))
+                    await using (var end = new FileStream(all, FileMode.Append))
+                        await part.CopyToAsync(end, ct);
+                    File.Delete(path);
+                }
+                return (await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-n",
+                    "-protocol_whitelist", "file", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", joined,
+                    "-af", SequenceRenderPlan.MeasuredVoice(voice), "-c:a", "pcm_f32le", "-f", "f32le", raw], ct, work, TimeSpan.FromHours(1))).StandardError;
+            }
+            finally { File.Delete(all); }
+        }
+
+        async Task<VoiceLevel> MeasureAsync(IReadOnlyList<(IReadOnlyList<string> Arguments, string Graph)> runs)
+        {
+            var log = await ReadAsync(runs);
             if (Loudness(log, "voice") is not { } loudness) return VoiceLevel.None;
             var input = Math.Round(Math.Clamp(SequenceVoice.WorkingLufs - loudness, -MaxVoiceGainDb, MaxVoiceGainDb), 1);
             var noise = voice.NoiseReductionDb is null ? null : await SequenceVoiceNoise.MeasureAsync(path, ct);

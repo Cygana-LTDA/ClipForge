@@ -82,8 +82,6 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         var duration = document.DurationFrames;
         if (request.Editorial.CoverFrame >= duration)
             throw new ArgumentException("O quadro de capa está fora da duração desta revisão.");
-        if (request.Editorial.CoverFrame is not null && SequenceHorizontal.Is(document.Format))
-            throw new ArgumentException(SequenceHorizontal.Refusal(SequenceHorizontalDelivery.VariantCover) + " Prepare a variante sem o quadro de capa.");
         var job = await reviews.ReadAsync(projectId, revisionId, request.Source.JobId, ct);
         if (job.Result is not { } receipt || receipt.ProjectId != projectId || receipt.RevisionId != revisionId ||
             receipt.Inputs.RevisionSha256 != revisionSha)
@@ -112,7 +110,7 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         }
         var plan = new SequenceVariantPlan(SequenceVariantRequest.Contract, SequenceVariantRequest.ContractVersion, projectId, revisionId,
             revisionSha, request.RequestId, approved, request.Editorial, tags, duration,
-            document.Broll?.Items.Select(item => item.Asset).DistinctBy(asset => asset.Id).ToArray());
+            document.Broll?.Items.Select(item => item.Asset).DistinctBy(asset => asset.Id).ToArray()) { Screen = document.Geometry };
         return (new(plan, SequenceReviewService.Hash(SequenceReviewJson.Write(plan))), movie);
     }
 
@@ -172,7 +170,7 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         };
         if (plan.Editorial.CoverFrame is { } frame)
         {
-            await media.CaptureCoverAsync(staging, frame, ct);
+            await media.CaptureCoverAsync(staging, frame, plan.Screen, ct);
             files.Add(await SequenceAccountVariantMedia.DescribeAsync(staging, SequenceVariantRequest.CoverName, "image/png", ct));
         }
         var stamp = clock.GetUtcNow();

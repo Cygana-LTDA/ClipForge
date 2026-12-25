@@ -42,14 +42,9 @@ public static class SequenceAssemblyContract
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
             SequenceGraphics.DocumentVersion, SequenceFormat.DocumentVersion },
-        // What the horizontal still refuses is read from the lists that refuse it, so the two never disagree.
-        formats = new { names = FrameFormat.All.Select(format => format.Name), chosenBy = "first-revision", horizontalMaxFrames = FrameFormat.Horizontal.MaxFrames, refusedInHorizontal = new
+        formats = new
         {
-            operations = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Keys), reviews = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys),
-            montage = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage),
-            // The sentence of each refusal, by the same names, for the screen to show it instead of writing its own.
-            reasons = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Concat(gaps.Reviews)).ToDictionary(item => item.Key, item => SequenceHorizontal.Refusal(item.Value))
-        },
+            names = FrameFormat.All.Select(format => format.Name), chosenBy = "first-revision", horizontalMaxFrames = FrameFormat.Horizontal.MaxFrames,
             // The picture, the text and the volume of each screen. The blocks further down are those of the vertical.
             screens = new Dictionary<string, object>
             {

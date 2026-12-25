@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
 - **Texto na tela deitada (2026-12-24).** Legenda, destaque, caixa e título funcionam na sequência deitada: por que informar `x` e `y`, o que acontece com a legenda de um corte e os dois avisos novos.
 - **Imagem de outra forma, a escolha na tela (2026-12-25).** Onde a tela pergunta como entra a gravação ou o B-roll que não é 16:9.
 - **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. O pedido já funciona pela API.

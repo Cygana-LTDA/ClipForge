@@ -154,7 +154,6 @@ public static class SequenceAssembler
             ct.ThrowIfCancellationRequested();
             try
             {
-                SequenceHorizontal.RequireOperation(original.Format, commands[index]);
                 transcripts.TryGetValue(index, out var transcript);
                 switch (commands[index])
                 {

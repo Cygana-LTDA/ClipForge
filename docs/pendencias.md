@@ -235,10 +235,10 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Edição
 
-135. **Edição na tela deitada: falta o resto.** Faltam a capa das variantes, recusada com mensagem, e a
-    exportação acima de 20 min, em pedaços e com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
-    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa) e que
-    a capa da variante é recusada. A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
+135. **Edição na tela deitada: falta o resto.** O QC da sequência inteira ainda é uma rodada só do FFmpeg: gasta muita memória
+    em vídeo longo e não roda com cerca de 170 cortes ou mais. Até lá, confira em janelas (`startFrame` e `endFrame`).
+    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
+    A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
     **Na tela do programa** falta mostrar os campos de `personFraming`, `message` e `enlargement` do reenquadramento: sem `size`, o
     pedido é recusado.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { FinishCapabilities } from '../src/sequenceAssembly.ts'
 import { frameFormat } from '../src/frameFormats.ts'
-import { boardWidth, finishingOn, framingAspects, offeredFormats, pictureChoices, pictureKey, restingCaption, sequenceScreen, tooLongToExport,
-  whyRefused } from '../src/sequenceFormat.ts'
+import { boardWidth, finishingOn, framingAspects, offeredFormats, pictureChoices, pictureKey, restingCaption, sequenceScreen, tooLongToExport } from '../src/sequenceFormat.ts'
 import type { ScreenLimits, SequenceFormats } from '../src/sequenceFormat.ts'
 import { framedPicture } from '../src/sequenceFraming.ts'
 import { readFinishing } from '../src/sequenceFinishForm.ts'
@@ -15,8 +14,6 @@ const limits = {
 } as unknown as ScreenLimits
 const formats: SequenceFormats = {
   names: ['vertical', 'horizontal'], horizontalMaxFrames: 36_000,
-  refusedInHorizontal: { operations: ['captions', 'put-caption', 'put-title'], reviews: ['reframing'], montage: ['titles'],
-    reasons: { captions: 'A legenda não.', 'put-caption': 'A legenda não.', 'put-title': 'O título não.', reframing: 'A pessoa não.' } },
   // The vertical one is never read: its sequences keep the general blocks.
   screens: { vertical: {} as ScreenLimits, horizontal: limits },
   original: { fits: ['fill', 'fit'], backgrounds: ['blur', 'black'] },
@@ -28,29 +25,12 @@ const finishing = {
   framing: { canvasAspect: 9 / 16, maxPoints: 64 },
 } as unknown as FinishCapabilities
 
-test('a sequence that says nothing is vertical and refuses nothing', () => {
+test('a sequence that says nothing is vertical and has no limit', () => {
   const screen = sequenceScreen(undefined, formats)
   assert.equal(screen.format.name, 'vertical')
-  assert.equal(screen.refused.operations.size + screen.refused.reviews.size, 0)
   assert.equal(tooLongToExport(screen, 1_000_000), null)
   assert.equal(finishingOn(screen, finishing), finishing)
   assert.deepEqual([screen.limits, screen.pictures], [null, []])
-})
-
-test('what the horizontal refuses is exactly what the API lists, so a line taken out there turns on here', () => {
-  const before = sequenceScreen('horizontal', formats)
-  assert.deepEqual([...before.refused.operations], ['captions', 'put-caption', 'put-title'])
-  assert.deepEqual([...before.refused.reviews], ['reframing'])
-  assert.match(before.refused.reason, /deitado \(1920 × 1080\)/)
-  const after = sequenceScreen('horizontal', { ...formats, refusedInHorizontal: { operations: ['put-title'], reviews: [], montage: [], reasons: {} } })
-  assert.deepEqual([...after.refused.operations], ['put-title'])
-  assert.equal(after.refused.reviews.size, 0)
-})
-
-test('a refusal says the sentence of the API, once for all that share it', () => {
-  const { refused } = sequenceScreen('horizontal', formats)
-  assert.equal(whyRefused(refused, ['captions', 'put-caption', 'put-title']), 'A legenda não. O título não.')
-  assert.equal(whyRefused(refused, ['new-one']), 'Ainda não funciona no vídeo deitado (1920 × 1080).')
 })
 
 test('the answers for a picture of another shape are the ones the API takes', () => {

@@ -152,4 +152,4 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
         ? value : throw new InvalidDataException();
 }
 
-public sealed class SequenceMediaException(string message) : Exception(message);
+public class SequenceMediaException(string message) : Exception(message);
