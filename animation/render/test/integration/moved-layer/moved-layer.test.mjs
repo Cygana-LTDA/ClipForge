@@ -12,6 +12,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { prepareExample } from '../../../../scripts/lib/example-input.ts';
+import { textEntry } from '../../../../src/elements/basic/text/manifest.ts';
 import { iconDrawEntry } from '../../../../src/elements/diagram/icon-draw/manifest.ts';
 import { lineDrawEntry } from '../../../../src/elements/diagram/line-draw/manifest.ts';
 import { assertPageHealthy, captureFrame, seekFrame } from '../../../lib/browser.mjs';
@@ -101,6 +102,24 @@ const HORIZONTAL_SCREEN = {
   ],
 };
 
+// Text, a stroke that draws itself and an icon in one group; in the second scene at 50%, with a group inside a group and strokes
+// without a guard. Each scene moves for 45 frames and then rests.
+const group = (n, layers, opacity, rest = 45) => layer(n, 'test.group', { layers: layers.map(id), pivotX: 540, pivotY: 640, opacity, rest });
+const together = {
+  frames: [1, 13, 30, 44, 52, 61, 74, 90, 104, 112],
+  scenes: [scene(1, [layer(105, 'basic.solid', { color: 'bg' })]), scene(2, [layer(205, 'basic.solid', { color: 'bg' })])],
+  added: [1, 2].map((s) => {
+    const at = (k) => s * 100 + k;
+    return [
+      drawn(at(11), textEntry, { text: 'Tudo junto', x: 540, y: 420, size: 92 }),
+      drawn(at(12), lineDrawEntry, { points: [{ x: 260, y: 780 }, { x: 430, y: 600 }, { x: 610, y: 790 }, { x: 820, y: 630 }], strokeWidth: 9, arrow: 'end', drawFrames: 40 }),
+      drawn(at(13), iconDrawEntry, { name: 'gear', x: 400, y: 800, size: 220, strokeWidth: 7, drawFrames: 6 }),
+      ...(s === 1 ? [group(at(20), [at(11), at(12), at(13)], 1)]
+        : [layer(at(14), 'test.bare', {}), group(at(21), [at(13), at(14)], 0.7, 33), group(at(20), [at(11), at(12), at(21)], 0.5)]),
+    ];
+  }),
+};
+
 function prepare({ format, scenes, added }, software) {
   const folder = mkdtempSync(path.join(tmpdir(), 'clipforge-moved-'));
   let prepared;
@@ -142,24 +161,28 @@ function difference(a, b) {
 }
 
 /** To look at them: the frames in order, in the folder named by CLIPFORGE_MOVED_FRAMES. */
-function keepFrames({ format }, software, images) {
+function keepFrames({ format }, software, images, prefix) {
   mkdirSync(process.env.CLIPFORGE_MOVED_FRAMES, { recursive: true });
-  for (const [frame, image] of images) writeFileSync(path.join(process.env.CLIPFORGE_MOVED_FRAMES, `${format.name}-${software ? 'software' : 'gpu'}-${frame}.png`), image);
+  for (const [frame, image] of images) writeFileSync(path.join(process.env.CLIPFORGE_MOVED_FRAMES, `${prefix}${format.name}-${software ? 'software' : 'gpu'}-${frame}.png`), image);
 }
 
 before(() => acquire(LOCK_OWNER, { log: message => process.stderr.write(message + '\n') }));
 after(() => release(LOCK_OWNER));
 
-for (const [screen, software] of [[VERTICAL_SCREEN, false], [VERTICAL_SCREEN, true], [HORIZONTAL_SCREEN, false], [HORIZONTAL_SCREEN, true]]) {
-  test(`camada que anda, cresce, gira e fica a 50%: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async () => {
+const CASES = [
+  ['camada que anda, cresce, gira e fica a 50%', [VERTICAL_SCREEN, HORIZONTAL_SCREEN], FRAMES, JUMPS],
+  ['texto, traço e ícone num grupo que anda, cresce, gira e fica a 50%', [VERTICAL, HORIZONTAL].map(format => ({ format, ...together })), together.frames, [104, 1, 90, 44, 112, 13, 74, 52, 30, 61]],
+];
+for (const [what, screens, frames, jumps] of CASES) for (const [screen, software] of screens.flatMap(screen => [[screen, false], [screen, true]])) {
+  test(`${what}: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async () => {
     const { input, privateDir, close } = prepare(screen, software);
     const cleanup = new Cleanup();
     try {
       const { browsers, method } = await startBrowsers(input, { privateDir }, 1, { cleanup, protocol: { warning() {} }, ctx: { aborted: null } });
-      const draw = async frames => {
+      const draw = async wanted => {
         const { page, session, state } = await openRuntimePage(input, browsers[0], method, {});
         const images = new Map();
-        for (const frame of frames) {
+        for (const frame of wanted) {
           const where = { frame };
           await seekFrame(session, frame, { beginFrame: true, where });
           images.set(frame, await captureFrame(session, { method, ...captureSettings(input), where }));
@@ -168,13 +191,13 @@ for (const [screen, software] of [[VERTICAL_SCREEN, false], [VERTICAL_SCREEN, tr
         await page.close();
         return images;
       };
-      const inOrder = await draw(FRAMES);
-      const jumping = await draw(JUMPS);
-      const { width, height } = decodePng(inOrder.get(FRAMES[0]));
+      const inOrder = await draw(frames);
+      const jumping = await draw(jumps);
+      const { width, height } = decodePng(inOrder.get(frames[0]));
       assert.deepEqual({ width, height }, { width: screen.format.width, height: screen.format.height });
-      if (process.env.CLIPFORGE_MOVED_FRAMES) keepFrames(screen, software, inOrder);
+      if (process.env.CLIPFORGE_MOVED_FRAMES) keepFrames(screen, software, inOrder, frames === FRAMES ? '' : 'grupo-');
       const problems = [];
-      for (const frame of FRAMES) {
+      for (const frame of frames) {
         const expected = inOrder.get(frame);
         const alone = (await draw([frame])).get(frame);
         for (const [how, image] of [['aos saltos', jumping.get(frame)], ['sozinho, em página nova', alone]]) {
@@ -182,7 +205,7 @@ for (const [screen, software] of [[VERTICAL_SCREEN, false], [VERTICAL_SCREEN, tr
         }
       }
       assert.deepEqual(problems, []);
-      assert.equal(new Set([...inOrder.values()].map(image => image.toString('base64'))).size, FRAMES.length, 'a cena não se moveu');
+      assert.equal(new Set([...inOrder.values()].map(image => image.toString('base64'))).size, frames.length, 'a cena não se moveu');
     } finally {
       await cleanup.run();
       close();
