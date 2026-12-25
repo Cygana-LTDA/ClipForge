@@ -134,7 +134,7 @@ public sealed class AnimationRenderingTests
 
         await sandbox.Renderer.ProcessAsync(job.Id, default);
 
-        // Two renderer runs: the lint that gates a new delivery job (AnimationRendering.Lint.cs), then the render.
+        // Two renderer runs: the lint that opens a new delivery job (AnimationRendering.Lint.cs), then the render.
         Assert.Equal((2, 1), (sandbox.Processes.RendererCalls, sandbox.Processes.ProbeCalls));
         Assert.True(File.Exists(sandbox.Renderer.Output(job.Id)));
         Assert.False(Directory.Exists(sandbox.Renderer.WorkDirectory(job.Id)));
@@ -276,7 +276,7 @@ public sealed class AnimationRenderingTests
             Assert.True(File.Exists(sandbox.Renderer.Output(interrupted.Id)));
 
             var started = new TaskCompletionSource();
-            // The delivery gate lints first; lint now, with the default renderer, so the gate reads the cached result.
+            // A delivery lints first; lint now, with the default renderer, so the job goes straight to the render.
             await sandbox.Renderer.LintAsync(project.Id, revision.Id, default);
             sandbox.Processes.Renderer = async (input, stdout, stderr, ct) =>
             {
@@ -383,7 +383,7 @@ public sealed class AnimationRenderingTests
             null, null, [], list);
     }
 
-    private static JobQueue Queue(AnimationSandbox sandbox)
+    internal static JobQueue Queue(AnimationSandbox sandbox, Services.Scheduling.MachineScheduler? machine = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
         var media = new MediaService(sandbox.Processes);
@@ -391,10 +391,11 @@ public sealed class AnimationRenderingTests
             new TranscriptRevisionService(sandbox.Factory, configuration, NullLogger<TranscriptRevisionService>.Instance),
             new YoutubeDownloadService(sandbox.Processes, sandbox.Paths, configuration), new DownloadedVideoStorage(sandbox.Paths, configuration),
             new TranscriptionAudioCache(media, sandbox.Paths, NullLogger<TranscriptionAudioCache>.Instance),
-            new RenderValidationService(media), sandbox.Progress, configuration, NullLogger<JobQueue>.Instance, animation: sandbox.Renderer);
+            new RenderValidationService(media), sandbox.Progress, configuration, NullLogger<JobQueue>.Instance, animation: sandbox.Renderer,
+            machineScheduler: machine);
     }
 
-    private static async Task<string> WaitForStatusAsync(AnimationSandbox sandbox, Guid id)
+    internal static async Task<string> WaitForStatusAsync(AnimationSandbox sandbox, Guid id)
     {
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (true)

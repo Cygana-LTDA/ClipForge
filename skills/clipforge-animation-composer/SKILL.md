@@ -201,7 +201,8 @@ estão em [`lint.md`](../clipforge-animation-engine/references/lint.md). Erro:
 corrija o documento, grave outra revisão e rode o lint de novo. Alguns
 erros dependem do quadro medido (por exemplo, o carimbo de um template de
 história): veja a tabela de tropeços em [`document.md`](references/document.md#tropeços-já-vistos).
-O render `delivery` é recusado com erros de lint; não contorne.
+O lint espera a vez na fila da máquina, e o comando espera por ele. O render
+`delivery` confere o lint primeiro e é recusado com erros; não contorne.
 
 ## 6. Prévia
 

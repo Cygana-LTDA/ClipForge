@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lint na fila da máquina (2026-12-24).** `lint` espera o trabalho da API e lê o resultado (`--timeout`). `render --profile delivery` mostra os problemas também quando é o próprio trabalho que confere o lint.
+
 - **Vídeo longo e horizontal (2026-12-24).** O render interrompido continua dos trechos prontos, e o pacote de intercâmbio segue o formato do projeto (`references/exchange.md`).
 
 - **0.5.1 (2026-12-23, sem o crédito do pinguim).** O personagem saiu do motor, e o aviso `lint.credit.required` com ele.

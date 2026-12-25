@@ -11,29 +11,19 @@
 // n times and lists the frames that changed, with the PSNR between the two videos; a repetition that changed is kept
 // next to the first. `--replace` keeps the video that is already there under another name, once the new one is done.
 //
-// Each render takes a turn of the machine scheduler (docs/index.html#fila-recursos, kind `animation-render`) through
-// the Python module that owns the protocol. CLIPFORGE_PYTHON chooses the interpreter.
+// Each render takes a turn of the machine scheduler (lib/machine-turn.ts, kind `animation-render`).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ExampleError, runTool } from './lib/example-error.ts';
-import { packageRoot, prepareExample, repoRoot } from './lib/example-input.ts';
+import { packageRoot, prepareExample } from './lib/example-input.ts';
 import { compareFrameHashes, formatPsnr, parsePsnr, readFrameHashes } from './lib/frame-hashes.ts';
+import { runInMachineTurn } from './lib/machine-turn.ts';
 import { checkFree, placeResult } from './lib/place-result.ts';
 
 const USAGE = 'uso: npm run render:example -- <documento.json> --out <arquivo.mp4> [--brand <id>] [--full] [--software] [--hashes <arquivo.json>] [--repeat <n>] [--replace]';
-
-/** Holds the machine turn while the renderer runs; the renderer's exit code is the program's. */
-const QUEUED = `
-import subprocess, sys
-sys.path.insert(0, sys.argv[1])
-import scheduler
-with scheduler.machine_turn("animation-render", sys.argv[2], priority=scheduler.SHORT, label="render-example"):
-    code = subprocess.run(sys.argv[3:]).returncode
-sys.exit(code)
-`;
 
 /** PSNR of every frame between two videos of the same render. */
 function psnrBetween(first: string, second: string, folder: string): Map<number, number> {
@@ -92,11 +82,8 @@ runTool(async () => {
       };
       const inputPath = join(scratch, 'render-input.json');
       writeFileSync(inputPath, JSON.stringify(input, null, 2));
-      const run = spawnSync(
-        process.env.CLIPFORGE_PYTHON ?? 'python',
-        ['-c', QUEUED, join(repoRoot, 'scheduler'), description, process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote'],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } },
-      );
+      const run = runInMachineTurn('animation-render', description, 'render-example',
+        [process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath, '--promote']);
       if (run.status !== 0) throw new ExampleError(`o render falhou (saída ${run.status}):\n${(run.stdout ?? '').trim().split('\n').pop()}\n${run.stderr ?? run.error}`);
       const result = run.stdout.split('\n').filter((line) => line.includes('"elapsedMs"')).map((line) => JSON.parse(line))[0];
       return result ? ` em ${(result.elapsedMs / 1000).toFixed(1)} s (sem a espera da fila)` : '';

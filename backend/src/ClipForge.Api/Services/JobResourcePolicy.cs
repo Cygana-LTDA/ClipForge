@@ -87,6 +87,7 @@ public sealed class HeavyWorkGate
         JobKinds.Render or JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
             or JobKinds.SourcePieces => "api-ffmpeg-render",
         JobKinds.AnimationRender => "animation-render",
+        JobKinds.AnimationLint => "animation-lint",
         _ => null,
     };
 
@@ -118,8 +119,9 @@ public sealed class HeavyWorkGate
             kind = JobKinds.Transcribe;
         // A vertical-ad remix (two loudnorm passes + an AAC mux) is lighter than a render but still FFmpeg CPU work,
         // so it takes a render slot: it never runs beside two renders and still yields to a waiting transcription.
+        // The animation lint is one browser on the GPU: one slot too, unlike the animation render.
         if (kind is JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
-            or JobKinds.SourcePieces)
+            or JobKinds.SourcePieces or JobKinds.AnimationLint)
             kind = JobKinds.Render;
         if (kind is not (JobKinds.Render or JobKinds.Transcribe or JobKinds.AnimationRender))
             return Task.FromResult<IDisposable>(NoopLease.Instance);

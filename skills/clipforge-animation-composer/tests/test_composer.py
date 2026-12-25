@@ -369,6 +369,29 @@ def test_lint_exit_code_follows_errors(tmp_path, fake, capsys):
     assert composer.main(["lint", "--state", state]) == 1
 
 
+JOB = "00000000-0000-4000-8000-0000000000aa"
+
+
+def test_lint_waits_for_the_job_of_the_queue_and_reads_the_result(tmp_path, fake, capsys):
+    answers = [(202, {"job": {"id": JOB, "status": "queued", "progress": 0}}), (200, {"blocking": False, "errors": 0, "warnings": 0, "issues": []})]
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/lint")] = lambda p, b: answers.pop(0)
+    fake.routes[("GET", f"/api/animation/renders/{JOB}/wait")] = lambda p, b: (200, {"job": {"id": JOB, "status": "completed", "progress": 100}})
+    assert composer.main(["lint", "--state", state_file(tmp_path, fake)]) == 0
+    assert "0 erros" in capsys.readouterr().out
+    assert not answers
+
+
+def test_delivery_refused_by_the_lint_of_its_own_job_lists_the_same_issues(tmp_path, fake, capsys):
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/renders")] = lambda p, b: (202, {"job": {"id": JOB, "status": "queued", "progress": 0}})
+    fake.routes[("GET", f"/api/animation/renders/{JOB}/wait")] = lambda p, b: (200, {
+        "job": {"id": JOB, "status": "failed", "progress": 10}, "failure": {"code": "animation.lint_blocking", "message": "x"},
+        "lint": {"blocking": True, "issues": [{"severity": "error", "code": "lint.contrast.low", "frame": 3, "path": "/scenes/0"}]}})
+    assert composer.main(["render", "--state", state_file(tmp_path, fake), "--profile", "delivery", "--out", str(tmp_path / "x.mp4")]) == 1
+    assert "lint.contrast.low quadro 3" in capsys.readouterr().err
+
+
 def test_render_refused_by_lint_gate_returns_1_and_does_not_poll(tmp_path, fake, capsys):
     state = state_file(tmp_path, fake)
     fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1)))

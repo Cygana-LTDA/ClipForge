@@ -30,7 +30,7 @@ Resposta:
   "projectId": "…", "revisionId": "…", "documentSha256": "…",
   "blocking": true, "errors": 3, "warnings": 4,
   "layoutFrames": 81, "motionFrames": 720, "captureMethod": "beginFrame",
-  "lintedAt": "…", "cached": false,
+  "lintedAt": "…", "cached": true,
   "issues": [
     { "severity": "error", "code": "lint.safe_area.minimum", "path": "/scenes/0/props/layout",
       "message": "Texto \"1950\" fora da área segura mínima: passa 72 px da margem.",
@@ -41,12 +41,14 @@ Resposta:
 }
 ```
 
-- A primeira chamada leva de segundos a poucos minutos (duas passadas no
-  navegador; uma peça de 25 s mede ~80 quadros inteiros e 750 reduzidos). As
-  seguintes vêm do cache (`cached: true`) até mudar a revisão, o bundle, o
-  manifesto ou as regras do lint.
-- `blocking: true` quer dizer que um render `delivery` responderia **422
-  `animation.lint_blocking`** com estas issues. O `draft` sempre sai; a
+- Na primeira vez, a resposta é 202 com um job: o lint espera a vez na fila da
+  máquina e mede duas passadas no navegador (uma peça de 25 s tem ~80 quadros
+  inteiros e 750 reduzidos). Espere com `GET /api/animation/renders/{job}/wait` e
+  peça o lint de novo. O resultado fica em cache até mudar a revisão, o bundle, o
+  manifesto ou as regras do lint. O `composer.py lint` faz isso sozinho.
+- `blocking: true` quer dizer que um render `delivery` é recusado com
+  **`animation.lint_blocking`** e estas issues: 422 se o lint já é conhecido, ou
+  falha do job quando é ele que roda o lint. O `draft` sempre sai; a
   resposta dele traz `lint` quando já existe um lint em cache.
 - Avisos nunca bloqueiam. Aprovar a peça continua sendo decisão humana.
 
