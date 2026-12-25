@@ -237,11 +237,31 @@ def test_family_gives_an_own_mood_the_arrangement_of_a_factory_one(tmp_path, mon
 
 @pytest.mark.parametrize("change, field", [
     ({"name": "punchy"}, "name"), ({"base": "jazz"}, "base"), ({"family": "jazz"}, "family"), ({"bmp": 100}, "bmp"),
-    ({"bpm": 400}, "bpm"), ({"bpm": "104"}, "bpm"), ({"pluck": {"gain": "alto"}}, "pluck.gain"), ({"key": "H"}, "key"),
-    ({"prog": [0, 9, 1, 2]}, "prog"), ({"cutRange": [120, 90]}, "cutRange"), ({"pluck": None, "bell": False}, "pluck")])
+    ({"bpm": 401}, "bpm"), ({"bpm": 0}, "bpm"), ({"bpm": "104"}, "bpm"), ({"pluck": {"gain": "alto"}}, "pluck.gain"), ({"key": "H"}, "key"),
+    ({"prog": [0, 1.5]}, "prog"), ({"prog": []}, "prog"), ({"prog": [[]]}, "prog"), ({"scale": [0, 12]}, "scale"),
+    ({"scale": [0, 4, 2]}, "scale"), ({"scale": "blues"}, "scale"), ({"cadence": "V"}, "cadence"), ({"cutRange": [120, 90]}, "cutRange"), ({"pluck": None, "bell": False}, "pluck")])
 def test_own_mood_refuses_what_the_generator_cannot_play(change, field):
     with pytest.raises(ValueError, match=field):
         mg.read_mood({**OWN, **change})
+
+
+def test_any_scale_chords_and_tempo_play_and_are_remade_from_the_note(tmp_path, monkeypatch):
+    H = mg.Harmony("E", "0,2,3,7,8", False)
+    assert H.chord(1) == [2, 7, 12] and H.chord(-1) == [-4, 2, 7] and H.chord([0, 5, 10.5]) == [0, 5, 10.5]
+    assert [c[0] for c in mg.Harmony("E", [0, 2, 4, 7, 9], False).cadence()] == [4, 7]        # no IV: the note nearest to it, then V
+    with monkeypatch.context() as m:                    # the arrangement asks for each bar's chord; the sound itself is not needed
+        asked, real = [], mg.Harmony.chord
+        m.setattr(mg.Harmony, "chord", lambda self, d, leading=False: asked.append(d) or real(self, d, leading))
+        x, info = mg.render("calm-tech", bpm=22, scale=[0, 2, 3, 7, 8], chords="0,3,0+5+8", duration=44, drop_at=0)
+        assert np.isfinite(x).all() and info["bpm"] == pytest.approx(21.818, abs=.01) and info["key"] == "D 0,2,3,7,8"
+        assert asked[:2] == [0, 3] and info["chordsNotPlayed"] == 1
+    args = ("--scale", "0,2,3,7,8", "--chords", "0,3,0+5+8,1,4", "--bpm", 210, "--key", "E")
+    r = run("--mood", "punchy", *args, "--duration", 8, "--drop-at", 1, "--out", tmp_path / "a.wav")
+    assert r.returncode == 0 and "BPM fica fora de 50 a 200" in r.stderr, r.stderr
+    kept = mg.note_params((tmp_path / "a - licença.txt").read_text(encoding="utf-8"))
+    assert (kept["key"], kept["scale"], kept["chords"]) == ("E", "0,2,3,7,8", "0,3,0+5+8,1,4")
+    assert run("--from-track", tmp_path / "a.wav", "--duration", 8, "--out", tmp_path / "b.wav").returncode == 0
+    assert (tmp_path / "a.wav").read_bytes() == (tmp_path / "b.wav").read_bytes()
 
 
 # sha256 of the float samples, 23/12/2026: an approved track must be remade bit by bit from its note

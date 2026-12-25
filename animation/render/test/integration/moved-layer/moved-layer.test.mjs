@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -149,7 +150,10 @@ function prepare({ format, scenes, added }, software) {
     runtime: { ...base.runtime, bundleSha256: createHash('sha256').update(script).digest('hex') },
     capture: { method: 'beginFrame', fallback: null, format: 'png', quality: null, deviceScaleFactor: 1, ...captureSize(format, 1) },
   };
-  return { input, privateDir: path.join(workDir, 'browser'), close: () => rmSync(scratch, { recursive: true, force: true }) };
+  return { input, privateDir: path.join(workDir, 'browser'),
+    // Windows may hold the folder of the browser for a moment after it closes. Not rmSync: it would also stop this process from
+    // letting go of what it holds, and trying again would never help.
+    close: () => rm(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) };
 }
 
 function difference(a, b) {
@@ -180,8 +184,10 @@ const CASES = [
   ['texto, traço e ícone num grupo que anda, cresce, gira e fica a 50%', [VERTICAL, HORIZONTAL].map(format => ({ format, ...together })), together.frames, [104, 1, 90, 44, 112, 13, 74, 52, 30, 61]],
 ];
 for (const [what, screens, frames, jumps] of CASES) for (const [screen, software] of screens.flatMap(screen => [[screen, false], [screen, true]])) {
-  test(`${what}: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async () => {
+  test(`${what}: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async t => {
     const { input, privateDir, close } = prepare(screen, software);
+    // Not in the finally below: an error there would hide the frames that differ.
+    t.after(close);
     const cleanup = new Cleanup();
     try {
       const { browsers, method } = await startBrowsers(input, { privateDir }, 1, { cleanup, protocol: { warning() {} }, ctx: { aborted: null } });
@@ -214,7 +220,6 @@ for (const [what, screens, frames, jumps] of CASES) for (const [screen, software
       assert.equal(new Set([...inOrder.values()].map(image => image.toString('base64'))).size, frames.length, 'a cena não se moveu');
     } finally {
       await cleanup.run();
-      close();
     }
   });
 }
