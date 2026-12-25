@@ -74,5 +74,5 @@ O `review.py` mede com os números do perfil da Lotus. São avisos, não bloquei
 - **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
 - **Trilha:** abaixa sozinha sob a voz (sidechain). Com `musicDb` −11, fica ~19–21 dB abaixo dela.
 - **Mixagem:** loudnorm em duas passagens; depois do AAC, o pico fica em torno de −1 dBFS.
-- **Efeitos:** sintetizados por `sfx.py`, só os que o `edit.json` lista.
+- **Efeitos:** só os que o `edit.json` lista: sintetizados por `sfx.py`, ou uma gravação com dono e licença.
 - **Dados:** a interface usa dados fictícios coerentes e diz isso na tela («Simulação · dados fictícios»).

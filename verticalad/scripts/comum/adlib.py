@@ -604,6 +604,45 @@ def validate_optional_fields(d: dict) -> None:
         validate_scenes(d["scenes"])
     if "review" in d:
         validate_review(d["review"])
+    for i, ev in enumerate(d.get("sfx") or []):
+        if isinstance(ev, dict) and ev.get("type") == "file":
+            validate_sfx_file(ev, f"edit.json sfx[{i}]")
+
+
+# An effect that is a recording (2026-12-25, v1 and v2): {"type": "file", "file": "<path inside the folder of edit.json>",
+# "owner", "license"} or {"type": "file", "library": "<id>"}, whose card already says both. sfxfile.py opens it.
+SFX_FILE_EXT = (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac")
+SFX_FILE_KEYS = ("type", "at", "until", "file", "library", "owner", "license", "gain", "pan", "start", "dur")
+SFX_FILE_RANGES = {"gain": (0.0, 1.0), "pan": (-1.0, 1.0), "start": (0.0, 600.0), "dur": (0.001, 600.0)}
+SFX_LIBRARY_ID = re.compile(r"[a-z0-9-]+/(sound|track)/[A-Za-z0-9][A-Za-z0-9._:@-]*")
+
+
+def validate_sfx_file(ev: dict, where: str) -> None:
+    """Shape of a `"type": "file"` effect. Mirrored by VerticalAdEditContract.ReadSfxFile."""
+    unknown = sorted(set(ev) - set(SFX_FILE_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(SFX_FILE_KEYS)}")
+    if ("file" in ev) == ("library" in ev):
+        raise ValueError(f"{where}: an effect of type \"file\" needs `file` (inside the folder of edit.json) or `library` (an id), one of them")
+    if "library" in ev:
+        if not isinstance(ev["library"], str) or len(ev["library"]) > 300 or not SFX_LIBRARY_ID.fullmatch(ev["library"]):
+            raise ValueError(f"{where}.library must be the id of a sound of the library, like pixelstudio/sound/trovao, got {ev['library']!r}")
+        if "owner" in ev or "license" in ev:
+            raise ValueError(f"{where}: owner and license of a library sound come from the library; do not write them here")
+    else:
+        f = ev["file"]
+        parts = re.split(r"[\\/]", f) if isinstance(f, str) else []
+        if not parts or not f.strip() or len(f) > 1000 or "\0" in f or ":" in f or parts[0] == "" or ".." in parts:
+            raise ValueError(f"{where}.file must be a path inside the folder of edit.json, with no drive and no \"..\", got {f!r}")
+        if not f.lower().endswith(SFX_FILE_EXT):
+            raise ValueError(f"{where}.file must be one of {', '.join(SFX_FILE_EXT)}, got {f!r}")
+        for key in ("owner", "license"):
+            v = ev.get(key)
+            if not isinstance(v, str) or not v.strip() or len(v) > 1000 or "\0" in v:
+                raise ValueError(f"{where}.{key} is required: a sound file only enters a video with its owner and its license written")
+    for key, (lo, hi) in SFX_FILE_RANGES.items():
+        if key in ev and not (_is_number(ev[key]) and lo <= ev[key] <= hi):
+            raise ValueError(f"{where}.{key} must be {lo:g} to {hi:g}, got {ev[key]!r}")
 
 
 # How the browser paints the interface frames (overlay.browser, 2026-12-22). Without the field it is "gpu", and that

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **1.26.0 — os quatro pontos que ainda eram fixos (25/12/2026).** Sem escolha, tudo sai igual.
+  - **Efeito de arquivo.** `sfx` com `"type": "file"` toca uma gravação da pasta do vídeo ou um som da biblioteca, com dono e licença ([edit-json-extras.md](references/edit-json-extras.md#efeito-de-arquivo-sfx-com-type-file)).
+
 - **Classe do trabalho na fila (24/12/2026).** `references/fila-da-maquina.md`: `CLIPFORGE_JOB_CLASS` e `--class` (teste, entrega, video, pesquisa), a subida a cada 10 min de espera, o `--measure` que não segura mais a fila e a recomendação para quem coordena.
 
 - **1.25.0 — mais escolhas no anúncio e na capa (24/12/2026).** Sem escolha, tudo sai igual.

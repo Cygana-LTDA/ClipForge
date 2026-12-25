@@ -100,6 +100,7 @@ import scene_move
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
+import sfxfile
 from render_lock import LONG, SHORT, BuildTurns, render_turn
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
@@ -2210,7 +2211,8 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
                for ev in d.get("sfx", [])]
     # The synth's seeded generator is shared by the build and its hooks. Generate effects on
     # a hit too, so later variants keep the same sequence as a full build.
-    evs = [(t, x, float(ev.get("pan", 0))) for ev, at, until in effects for t, x in sfxlib.expand(ev, at, until)]
+    evs = [(t, x, float(ev.get("pan", 0))) for ev, at, until in effects
+           for t, x in ([(at, sfxfile.samples(ed, ev, at, until))] if ev["type"] == "file" else sfxlib.expand(ev, at, until))]
     audio_takes = [work / f"a_{k.id}.wav" for k in ed.takes]
     receipt = None
     if cache is not None:
