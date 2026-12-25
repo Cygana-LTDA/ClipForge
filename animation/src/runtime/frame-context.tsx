@@ -9,7 +9,7 @@
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ResolvedScene } from '../composition/types.ts';
+import type { ResolvedLayer, ResolvedScene } from '../composition/types.ts';
 
 export interface FrameInfo {
   /** Frame relative to the start of the innermost container (scene, layer or Sequence). */
@@ -23,6 +23,8 @@ export interface FrameInfo {
 
 const FrameContext = createContext<FrameInfo | null>(null);
 const SceneContext = createContext<ResolvedScene | null>(null);
+const VideoFramesContext = createContext<number | null>(null);
+const LayerContext = createContext<ResolvedLayer | null>(null);
 const HeldContext = createContext(false);
 
 export interface FrameProviderProps {
@@ -48,8 +50,13 @@ export function useFrame(): number {
   return useFrameInfo().frame;
 }
 
-export function SceneProvider({ scene, children }: { scene: ResolvedScene; children?: ReactNode }) {
-  return <SceneContext.Provider value={scene}>{children}</SceneContext.Provider>;
+/** `videoFrames`: length of the whole video. */
+export function SceneProvider({ scene, videoFrames, children }: { scene: ResolvedScene; videoFrames?: number; children?: ReactNode }) {
+  return (
+    <SceneContext.Provider value={scene}>
+      <VideoFramesContext.Provider value={videoFrames ?? null}>{children}</VideoFramesContext.Provider>
+    </SceneContext.Provider>
+  );
 }
 
 /** The active resolved scene (id, name, frames, timing). */
@@ -57,6 +64,21 @@ export function useScene(): ResolvedScene {
   const scene = useContext(SceneContext);
   if (!scene) throw new Error('useScene() fora de uma cena');
   return scene;
+}
+
+export function LayerProvider({ layer, children }: { layer: ResolvedLayer; children?: ReactNode }) {
+  return <LayerContext.Provider value={layer}>{children}</LayerContext.Provider>;
+}
+
+/**
+ * Who reads the time here, for what is counted from the scene and from the video (elements/shared/tracks.ts): the layer, or
+ * null in a template scene. Null outside a composition.
+ */
+export function useTimeOwner(): { scene: ResolvedScene; layer: ResolvedLayer | null; videoFrames: number } | null {
+  const scene = useContext(SceneContext);
+  const videoFrames = useContext(VideoFramesContext);
+  const layer = useContext(LayerContext);
+  return scene && videoFrames !== null ? { scene, layer, videoFrames } : null;
 }
 
 /** `held`: the outgoing scene of a transition, stopped on its last frame. */

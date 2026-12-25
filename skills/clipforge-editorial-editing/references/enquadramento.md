@@ -24,7 +24,7 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 
 ## Siga uma pessoa com o recorte
 
-É uma opção: a proposta parada continua sendo a que sai sem pedir.
+É uma opção: a proposta parada continua sendo a que sai sem pedir. Na sequência deitada, siga [a pessoa na tela deitada](pessoa-na-tela-deitada.md).
 
 1. No mesmo modo **Reenquadramento assistido**, marque **Propor um recorte de tela cheia que segue a pessoa** (`followPerson: true` na API).
 2. Com uma pessoa só na imagem, basta isso. Com mais de uma, fundo cor de pele ou rosto virado, selecione o item e marque também **Indicar uma região** (`reframeRegion`): cabeça e tronco de quem seguir, como estão no **primeiro quadro do item**.

@@ -22,5 +22,6 @@ def _isolated_machine_state(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", "off")
     monkeypatch.setenv("CLIPFORGE_HEAVY_MEASURE_LOCK", str(sched / "no-heavy-measure.lock"))
     monkeypatch.delenv("CLIPFORGE_SCHEDULER_HELD", raising=False)
+    monkeypatch.delenv("CLIPFORGE_JOB_CLASS", raising=False)     # the suite itself may run with a class
     monkeypatch.delenv("CLIPFORGE_QUEUE_LOG", raising=False)     # queue messages on stderr, as the tests expect
     monkeypatch.delenv("CLIPFORGE_WHISPER_LOCK_HELD", raising=False)   # pytest run inside whisper_lock.py

@@ -3,8 +3,10 @@
  * word may shake on purpose. Counted at the corner of the text farthest from the turning point, where an angle or a size
  * that wobbles goes farther than a displacement of the same number.
  */
-import type { ResolvedComposition } from '../composition/types.ts';
-import { resolveTrack, wordFrameFrom } from '../time/track.ts';
+import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
+import { scenePlace, timingIn } from '../elements/shared/scene-tracks.ts';
+import { resolveTrack } from '../time/track.ts';
+import { allHoldersOf } from './holders.ts';
 import { union } from './math.ts';
 import { LintCodes, type LintIssue, type MeasuredText } from './types.ts';
 
@@ -13,13 +15,16 @@ export const TEXT_WOBBLE_PX = 6;
 
 interface Host {
   path: string;
+  /** Frames of the document; the end is exclusive. */
+  start: number;
+  end: number;
   amount: { x: number; y: number; rotation: number; scale: number };
   pivot: { x: number; y: number };
 }
 
 export class TextWobbleLint {
   private readonly composition: ResolvedComposition;
-  private readonly hosts = new Map<string, Host | null>();
+  private readonly hosts = new Map<string, Host[]>();
   private readonly worst = new Map<string, { host: Host; reach: number; frame: number; text: string }>();
 
   constructor(composition: ResolvedComposition) {
@@ -29,13 +34,17 @@ export class TextWobbleLint {
   add(frame: number, texts: readonly MeasuredText[]): void {
     for (const { scene, layer, lines, text } of texts) {
       const key = `${scene}/${layer}`;
-      if (!this.hosts.has(key)) this.hosts.set(key, layer === null ? null : this.hostOf(scene, layer));
-      const host = this.hosts.get(key);
+      if (!this.hosts.has(key)) this.hosts.set(key, layer === null ? [] : this.hostsOf(scene, layer));
       const box = union(lines);
-      if (!host || !box) continue;
-      const { x, y, rotation, scale } = host.amount;
-      const [dx, dy] = [Math.max(Math.abs(box.left - host.pivot.x), Math.abs(box.right - host.pivot.x)), Math.max(Math.abs(box.top - host.pivot.y), Math.abs(box.bottom - host.pivot.y))];
-      const reach = Math.sqrt(x * x + y * y) + Math.sqrt(dx * dx + dy * dy) * ((rotation * Math.PI) / 180 + scale);
+      if (!box) continue;
+      const hosts = this.hosts.get(key)!.filter(({ start, end }) => frame >= start && frame < end);
+      const reaches = hosts.map(({ amount: { x, y, rotation, scale }, pivot }) => {
+        const [dx, dy] = [Math.max(Math.abs(box.left - pivot.x), Math.abs(box.right - pivot.x)), Math.max(Math.abs(box.top - pivot.y), Math.abs(box.bottom - pivot.y))];
+        return Math.sqrt(x * x + y * y) + Math.sqrt(dx * dx + dy * dy) * ((rotation * Math.PI) / 180 + scale);
+      });
+      // One group inside another: they add up, and the one that shakes the most is the one to change.
+      const reach = reaches.reduce((sum, own) => sum + own, 0);
+      const host = hosts[reaches.indexOf(Math.max(...reaches))];
       if (reach > TEXT_WOBBLE_PX && reach > (this.worst.get(key)?.reach ?? 0)) this.worst.set(key, { host, reach, frame, text });
     }
   }
@@ -53,21 +62,24 @@ export class TextWobbleLint {
     }));
   }
 
-  private hostOf(i: number, j: number): Host | null {
+  private hostsOf(i: number, j: number): Host[] {
     const scene = this.composition.scenes[i];
     const layer = scene?.kind === 'layers' ? scene.layers[j] : undefined;
-    if (scene?.kind !== 'layers' || !layer) return null;
-    const at = scene.layers.findIndex(({ element, props }) => element.id === 'motion.move' && String(props.content).toLowerCase() === layer.id.toLowerCase());
-    if (at < 0) return null;
-    const { props, startFrame, endFrame } = scene.layers[at];
-    const { words } = this.composition;
-    const wordFrame = words ? wordFrameFrom(words, scene.startFrame + startFrame) : undefined;
-    const amount = (prop: string) => (props[prop] === undefined ? 0 : resolveTrack(props[prop], { durationFrames: endFrame - startFrame, wordFrame, prop }).track?.wobble?.amount ?? 0);
-    const place = (prop: string, middle: number) => (typeof props[prop] === 'number' ? props[prop] : middle);
+    if (scene?.kind !== 'layers' || !layer) return [];
+    return allHoldersOf(scene, layer).filter(({ element }) => element.id === 'motion.move').map((host) => this.read(scene, `/scenes/${i}/layers/${scene.layers.indexOf(host)}/props`, host));
+  }
+
+  private read(scene: ResolvedLayersScene, path: string, host: ResolvedLayer): Host {
+    const { props, startFrame, endFrame } = host;
+    const place = scenePlace(this.composition, scene);
+    const amount = (prop: string) => (props[prop] === undefined ? 0 : resolveTrack(props[prop], timingIn(place, host, prop)).track?.wobble?.amount ?? 0);
+    const pivot = (prop: string, middle: number) => (typeof props[prop] === 'number' ? props[prop] : middle);
     return {
-      path: `/scenes/${i}/layers/${at}/props`,
+      path,
+      start: scene.startFrame + startFrame,
+      end: scene.startFrame + endFrame,
       amount: { x: amount('x'), y: amount('y'), rotation: amount('rotation'), scale: amount('scale') },
-      pivot: { x: place('pivotX', this.composition.width / 2), y: place('pivotY', this.composition.height / 2) },
+      pivot: { x: pivot('pivotX', this.composition.width / 2), y: pivot('pivotY', this.composition.height / 2) },
     };
   }
 }

@@ -138,4 +138,16 @@ describe('text that wobbles', () => {
     assert.equal(shaken({ rotation: wobble(1), pivotX: 540, pivotY: 0 }).length, 1);
     assert.deepEqual(shaken({ x: wobble(50) }, 'motion.other'), []);
   });
+
+  test('a group inside another adds up while both are there, and the one that shakes the most is named', () => {
+    const group = (id: string, inner: string, amount: number, startFrame = 0) => ({ ...layer(id, 'motion.move', { content: [inner], x: wobble(amount) }), startFrame });
+    const issues = (start: number) => {
+      const lint = new TextWobbleLint({ width: 1080, height: 1920, scenes: [{ kind: 'layers', startFrame: 0, endFrame: 90, durationFrames: 90,
+        layers: [layer('a', 'basic.text', {}), group('b', 'a', 3), group('c', 'B', 4, start)] }] } as unknown as ResolvedComposition);
+      lint.add(0, [text([rect(240, 900, 840, 1000)])]);
+      return lint.issues().map(({ path, actual }) => [path, actual]);
+    };
+    assert.deepEqual(issues(0), [['/scenes/0/layers/2/props', '7.0 px']]);
+    assert.deepEqual(issues(30), []);
+  });
 });

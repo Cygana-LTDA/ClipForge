@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 e horizontais 1920 × 1080 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.53.0"
+  version: "0.54.0"
 ---
 
 # Motor de animação do ClipForge
@@ -79,7 +79,7 @@ Referências desta Skill:
   narração), terminal, menu e lápis opcional.
 - [`references/elements-diagram.md`](references/elements-diagram.md): elementos
   de diagrama (traço, ícone, seta curva, árvore, fluxograma, tabela, bits,
-  anotação à mão, lápis), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
+  anotação à mão, lápis, seta que segue), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
   as fontes locais Caveat e JetBrains Mono (origem, versão, SHA-256, licença).
 - [`references/elements-formula.md`](references/elements-formula.md): fórmula em
   TeX por termos (`text.formula-block`), o TeX aceito e as fontes do KaTeX.
@@ -89,7 +89,7 @@ Referências desta Skill:
 - [`references/elements-frames.md`](references/elements-frames.md): elementos que
   desenham outra camada da cena: revelar, mover, pulsar, emoldurar e dividir.
 - [`references/elements-metrics.md`](references/elements-metrics.md): contador,
-  cards de número, barras, anel por item e linha do tempo.
+  cards de número, barras, anel por item, linha do tempo e barra de progresso.
 - [`references/elements-characters.md`](references/elements-characters.md): a
   personagem em pixel art (`character.client`), as falas dela e os personagens retirados.
 - [`references/elements-perspective.md`](references/elements-perspective.md): a mesa

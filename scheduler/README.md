@@ -7,6 +7,7 @@ As regras estão em `docs/index.html#agendador-regras`; o uso no dia a dia, em
 | Arquivo | O que faz |
 |---|---|
 | `scheduler.py` | Vagas de CPU e GPU, admissão pelo uso medido, `--status`, `--check-profile`, `--check-history`, `--measure`, `--measure-turn`. |
+| `measure_window.py` | `--measure`: espera a fila esvaziar, sem segurá-la, e reparte a janela entre as medições. |
 | `jobqueue.py` | Tickets, ordem da fila e travas do sistema operacional. |
 | `machine_usage.py` | Uso de CPU, RAM e VRAM. |
 | `measure_turn.py` | `--measure-turn`: mede um comando dentro da vez dele, com vizinhos. |

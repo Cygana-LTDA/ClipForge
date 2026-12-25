@@ -1,0 +1,151 @@
+{
+  "document": "group.json",
+  "context": "../../context/templates.context.json",
+  "note": "Um grupo dentro de outro, com um caminho que leva a mesma camada duas vezes. Cada camada toca dentro do tempo de quem a leva. A camada 8, fora do grupo, segue a regra antiga: pode durar mais do que o motion.move v1 dela.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000002",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000003",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000004",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000005",
+            "props": {
+              "layers": [
+                {
+                  "anchorX": 0,
+                  "anchorY": 0,
+                  "content": "a1000000-0000-4000-8000-000000000003",
+                  "facing": 0
+                },
+                {
+                  "anchorX": 0,
+                  "anchorY": 0,
+                  "content": "a1000000-0000-4000-8000-000000000003",
+                  "facing": 0
+                }
+              ],
+              "path": {
+                "nodes": [
+                  {
+                    "x": 100,
+                    "y": 100
+                  },
+                  {
+                    "x": 900,
+                    "y": 900
+                  }
+                ]
+              },
+              "progress": {
+                "value": 50
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000006",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000001",
+                "a1000000-0000-4000-8000-000000000002"
+              ],
+              "rotation": {
+                "value": 0
+              },
+              "squash": 0,
+              "x": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": -200,
+                    "curve": "speed(0.2,0.5)"
+                  },
+                  {
+                    "frame": 20,
+                    "value": 0
+                  }
+                ]
+              },
+              "y": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000007",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000004",
+                "a1000000-0000-4000-8000-000000000006",
+                "a1000000-0000-4000-8000-000000000005"
+              ],
+              "rotation": {
+                "value": 0
+              },
+              "squash": 0,
+              "x": {
+                "value": 40
+              },
+              "y": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000008",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000009",
+            "props": {
+              "content": "a1000000-0000-4000-8000-000000000008",
+              "x": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -144,19 +144,21 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Vale incluir:** o tremor no 3D como regra sobre o movimento, sem marcar quadros (Blender).  
   **Caso de uso:** Simular tremores, flutuação ou pequenos movimentos orgânicos.
 - **Loop Animation:** repetição contínua de uma animação.  
-  **Cobertura parcial no ClipForge.** Uma animação Lottie pode repetir sem parar. Os outros elementos não.  
+  **Cobertura parcial no ClipForge.** Na animação, qualquer valor animado e uma animação Lottie podem repetir. Na Edição, só a imagem do trecho.  
   **Vale incluir:** o laço de um clipe gerado por IA, com o primeiro e o último quadro iguais; e, no 3D, o fundo que renderiza um ciclo só e repete.  
   **Caso de uso:** Manter um fundo animado ou indicador funcionando continuamente.
 - **Ping-Pong Animation:** repetição alternada entre início e fim.  
+  **Cobertura parcial no ClipForge.** Existe em qualquer valor animado da animação e, na Edição, só na imagem do trecho.  
   **Caso de uso:** Fazer uma seta oscilar repetidamente entre duas posições.
 - **Parenting:** vinculação das transformações de um elemento a outro.  
-  **Cobertura parcial no ClipForge.** Na animação, uma camada pode levar outra dentro dela, e no Cenário 3D um objeto fica preso a outro. A Edição não tem vínculo.  
+  **Cobertura parcial no ClipForge.** Na animação, várias camadas andam, crescem e giram como uma só, e no Cenário 3D um objeto fica preso a outro. A Edição não tem vínculo.  
   **Vale incluir:** o objeto 3D que leva outros junto, como a base que carrega as peças (Blender).  
   **Caso de uso:** Mover um conjunto de gráficos junto com seu elemento principal.
 - **Null Objects:** objetos invisíveis utilizados como controladores.  
+  **Cobertura parcial no ClipForge.** Na animação, outras camadas podem seguir o valor ou o lugar de um grupo. A Edição não tem.  
   **Caso de uso:** Controlar vários elementos usando um único ponto de transformação invisível.
 - **Expressions:** utilização de expressões matemáticas ou código para controlar propriedades.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, a interface é movida por código em função do tempo. A Edição recusa fórmulas.  
+  **Cobertura parcial no ClipForge.** Na animação, um valor segue o tempo ou outra camada por ligações prontas, sem fórmula. No anúncio vertical, a interface é movida por código em função do tempo. A Edição recusa fórmulas.  
   **Vale incluir:** o mecanismo ligado, em que girar uma engrenagem move as outras na proporção certa (Blender).  
   **Caso de uso:** Vincular uma barra de progresso ao tempo ou automatizar movimentos repetitivos.
 - **Puppet Animation:** deformação e movimentação de partes específicas de uma imagem.&#x20;  

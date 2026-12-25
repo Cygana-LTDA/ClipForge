@@ -239,9 +239,9 @@ Cada ajuste é uma revisão nova; a anterior continua disponível.
 & $py $c render --state work/composer-state.json --profile delivery --out work/peca.mp4 --check-dir work/mp4-frames
 ```
 
-`--profile draft` (720 × 1280) serve para uma olhada rápida; a entrega é um
+`--profile draft` (dois terços do tamanho: 720 × 1280, ou 1280 × 720 na horizontal) serve para uma olhada rápida; a entrega é um
 render novo do mesmo documento. O comando espera o job, baixa o MP4 e confere
-o `probe` da API (tamanho do perfil, H.264, 30 fps, número de quadros e, com
+o `probe` da API (tamanho do documento no perfil, H.264, 30 fps, número de quadros e, com
 narração, AAC 48 kHz); com `ffprobe`/`ffmpeg` no PATH também grava um quadro do
 MP4 por cena em `--check-dir`: **olhe alguns**. Informe os caminhos (MP4,
 documento, narração, transcrição, lint, PNGs) e os identificadores (projeto,

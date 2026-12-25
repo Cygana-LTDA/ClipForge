@@ -71,7 +71,8 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
-import { hostedGrounds, hostingCycles, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { wrongLinks } from './links.ts';
+import { hostedGrounds, hostingCycles, wrongMembers, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -950,7 +951,7 @@ class DocumentValidator {
       : this.narration.status === 'error' || startFrame === null ? null
       : wordFrameFrom(this.narration.words, startFrame);
     for (const use of tracks) {
-      const track = checkTrack(use, { durationFrames, wordFrame }, this.issues);
+      const track = checkTrack(use, { durationFrames, wordFrame, link: {} }, this.issues);
       if (track) this.tracks.push({ path: use.path, track, owner: path, prop: propOf(use), start: startFrame ?? 0, end: (startFrame ?? 0) + (durationFrames ?? 0) });
     }
     if (propsNode.kind !== 'object') return;
@@ -960,6 +961,15 @@ class DocumentValidator {
         hint: 'A lista fechada de comandos está em docs/index.html#animacao-validacao.',
       });
     }
+  }
+
+  /** The links written since `first`, once every layer of the scene was read. */
+  private checkLinks(first: number, layers: readonly HostingLayer[], ids: readonly (string | null)[]): void {
+    // A layer without a readable id: nobody can tell what is missing.
+    if (ids.includes(null)) return;
+    const uses = this.tracks.slice(first).flatMap(({ path, owner, track }) => (track.kind === 'link' && track.source ? [{ path, owner, source: track.source }] : []));
+    const tracksOf = ({ element, version }: HostingLayer) => Object.entries(this.elements.get(element)?.find((entry) => entry.version === version)?.props ?? {}).flatMap(([name, schema]) => (schema.type === 'track' ? [name] : []));
+    for (const { code, path, message } of wrongLinks(uses, layers, new Set(ids as string[]), tracksOf)) this.issues.error(code, path, message);
   }
 
   private checkTemplateScene(
@@ -973,7 +983,9 @@ class DocumentValidator {
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
+    const first = this.tracks.length;
     this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
+    this.checkLinks(first, [], []);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -1015,6 +1027,7 @@ class DocumentValidator {
     this.read.arrayLength(list, layersPath, 1, MAX_LAYERS);
     const layers: ResolvedLayer[] = [];
     const hosting: HostingLayer[] = [];
+    const firstTrack = this.tracks.length;
     const sceneIds = list.items.map((item) => {
       const id = item.kind === 'object' ? item.map.get('id') : undefined;
       return id?.kind === 'string' ? id.value.toLowerCase() : null;
@@ -1057,7 +1070,7 @@ class DocumentValidator {
       const refs: LayerRefUse[] = [];
       const layerStart = sceneStart === null || startFrame === undefined ? null : sceneStart + startFrame;
       this.checkEntryProps(entry, propsNode, layerPath, frames, layerStart, siblings, refs);
-      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, version: entry.version, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1090,11 +1103,26 @@ class DocumentValidator {
         hint: 'Aponte a camada que se move e deixe o fundo como camada comum, parado.',
       });
     }
+    for (const { ref, kind, child, host } of wrongMembers(hosting)) {
+      if (kind === 'owner') {
+        this.issues.error('props.layer_ref.owner', ref.path, 'Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.', {
+          actual: ref.target,
+          hint: 'Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.',
+        });
+      } else {
+        this.issues.error('props.layer_ref.interval', ref.path, `A camada vai do quadro ${child.startFrame} ao ${child.endFrame}, e o elemento que a leva, do ${host.startFrame} ao ${host.endFrame}: fora dele ela saltaria para o lugar dela.`, {
+          expected: { min: host.startFrame, max: host.endFrame },
+          actual: { startFrame: child.startFrame, endFrame: child.endFrame },
+          hint: 'Aumente o tempo de quem leva, ou diminua o da camada.',
+        });
+      }
+    }
     for (const { path: at, lacks } of wrongSquashes(hosting)) {
       this.issues.error('props.squash.unsupported', at, `Para amassar no quique é preciso que ${lacks.join('; que ')}.`, {
         hint: 'Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.',
       });
     }
+    this.checkLinks(firstTrack, hosting, sceneIds);
     return { kind: 'layers', layers };
   }
 

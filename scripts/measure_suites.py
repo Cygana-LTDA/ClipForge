@@ -7,8 +7,8 @@ usage:
   python scripts/measure_suites.py core api           only these
   python scripts/measure_suites.py --refazer core     measure again
 
-Each suite runs as `scheduler.py --measure -- run_tests.py --measure <suite>`, so it waits for a quiet
-machine by itself and nothing of the queue starts beside it. Run it only when the machine is idle: other
+Each suite runs as `scheduler.py --measure --hold-s 900 -- run_tests.py --measure <suite>`, so it waits for an empty
+queue by itself, without holding it, and nothing of the queue starts beside it. Run it only when the machine is idle: other
 programs are not held back and end up in the numbers (the table shows the CPU and RAM already in use).
 
 The folder (default artifacts/test-runs/fase-g) gets one subfolder per suite (log, per-test times,
@@ -35,7 +35,7 @@ MACHINE_FILE = "maquina.json"       # written only when a suite ran to its end: 
 
 
 def command(python: str, suite: str, folder: Path, ram_mib: int | None) -> list[str]:
-    cmd = [python, str(SCHEDULER), "--measure", "--", python, str(ROOT / "scripts" / "run_tests.py"), "--measure",
+    cmd = [python, str(SCHEDULER), "--measure", "--hold-s", "900", "--", python, str(ROOT / "scripts" / "run_tests.py"), "--measure",
            "--report", str(folder)]
     if ram_mib is not None:
         cmd += ["--ram-mib", str(ram_mib)]

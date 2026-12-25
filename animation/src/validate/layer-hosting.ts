@@ -8,6 +8,7 @@ export interface HostingLayer {
   id: string;
   /** Element id. */
   element: string;
+  version: number;
   startFrame: number;
   endFrame: number;
   refs: readonly LayerRefUse[];
@@ -44,12 +45,53 @@ export function wrongSquashes(layers: readonly HostingLayer[]): { path: string; 
     const y = props.y as { points?: { curve?: unknown }[]; repeat?: unknown } | undefined;
     const content = layers.find((layer) => layer.id === refs[0]?.target)?.element;
     const lacks = [
+      ...(refs.length > 1 ? ['content tenha uma camada só'] : []),
       ...(content !== undefined && !SQUASH_ELEMENTS.includes(content) ? [`content seja um ícone (${SQUASH_ELEMENTS.join(' ou ')})`] : []),
       ...(!Array.isArray(y?.points) || y.repeat !== undefined || !y.points.slice(0, -1).some((point) => typeof point?.curve === 'string' && point.curve.startsWith('bounce(')) ? ['y tenha um trecho com a curva bounce, sem repetição'] : []),
       ...(typeof props.pivotY !== 'number' ? ['pivotY fique na base do ícone'] : []),
     ];
     return lacks.length > 0 ? [{ path: `${path}/props/squash`, lacks }] : [];
   });
+}
+
+/** Hosts that draw several layers as one. By version: the ones that hold a single layer keep accepting what they did. */
+const isGroup = ({ element, version }: HostingLayer) => element === 'motion.move' && version >= 3;
+
+export interface WrongMember {
+  ref: LayerRefUse;
+  kind: 'interval' | 'owner';
+  child: HostingLayer;
+  host: HostingLayer;
+}
+
+/**
+ * What a layer inside a group cannot do, at any depth. Outside the time of its host a layer is loose again, in its own place:
+ * it would jump out of the group when it enters or leaves. With two hosts it would be drawn twice. The second owner is the one
+ * reported. Twin of AnimationLayerHosting.WrongMembers.
+ */
+export function wrongMembers(layers: readonly HostingLayer[]): WrongMember[] {
+  const byId = new Map(layers.map((layer) => [layer.id, layer]));
+  const inGroup = new Set<HostingLayer>();
+  const pending = layers.filter(isGroup);
+  while (pending.length > 0) {
+    const host = pending.pop()!;
+    if (inGroup.has(host)) continue;
+    inGroup.add(host);
+    for (const { target } of host.refs) if (byId.has(target)) pending.push(byId.get(target)!);
+  }
+  const members = new Set([...inGroup].flatMap(({ refs }) => refs.map(({ target }) => target)));
+  const owners = new Map<string, HostingLayer>();
+  return layers.flatMap((host) =>
+    host.refs.flatMap((ref): WrongMember[] => {
+      const child = byId.get(ref.target);
+      if (!child || !members.has(ref.target)) return [];
+      const owner = owners.get(ref.target);
+      owners.set(ref.target, owner ?? host);
+      // The queue of a motion.path may name a layer again: it walks twice.
+      if (owner && (owner !== host || isGroup(host))) return [{ ref, kind: 'owner', child, host: owner }];
+      return child.startFrame < host.startFrame || child.endFrame > host.endFrame ? [{ ref, kind: 'interval', child, host }] : [];
+    }),
+  );
 }
 
 /**

@@ -254,12 +254,16 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`. As capacidades ainda não dizem à tela: os limites e as posições de
     partida da deitada (`finishing` e `textLegibility` só trazem os da vertical), a frase de cada recusa, qual original serve e
     que a capa da variante é recusada.
+    A 3D já mede e propõe o enquadramento ([regra](index.html#pessoa-deitada)); falta liberar junto com o `finish-video`, aceitar
+    `personFraming` no pedido e mostrar as escolhas, `message` e `enlargement` na tela.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
 141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
     validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
     Pacífico não ganha países com entrada animada.
+154. **Grupo e vínculo: o que falta.** O aviso de texto que treme não vê o tremor que chega por um vínculo com outra camada. E
+    a Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 136. **A tela deitada da Edição nasce em −14 LUFS.** Decidido: o pedido de áudio do usuário diz que o volume final é −14. Quem
     aplica é a 3B; hoje ela ainda sai em −16. A vertical continua em −16 e só vai a −14 com o perfil «clips» ou com `loudness`.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:

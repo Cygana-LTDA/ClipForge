@@ -79,7 +79,9 @@ import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manif
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title/manifest.ts';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
-import { moveEntry, moveEntryV2 } from '../elements/motion/move/manifest.ts';
+import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
+import { followArrowEntry } from '../elements/diagram/follow-arrow/manifest.ts';
+import { progressBarEntry } from '../elements/ui/progress-bar/manifest.ts';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -252,6 +254,9 @@ export const elementEntries: readonly CatalogEntry[] = [
   receptionCounterEntry,
   moveEntry,
   moveEntryV2,
+  moveEntryV3,
   pathEntry,
+  followArrowEntry,
+  progressBarEntry,
   // scaffold:elements
 ];

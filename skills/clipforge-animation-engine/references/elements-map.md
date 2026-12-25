@@ -99,6 +99,8 @@ Linha entre 2 a 8 paradas, que pode se desenhar e levar camadas da cena (um avi�
 - `stopSize` marca as paradas; 0 não marca. `stopsShow: "reached"` mostra a marca e o nome só quando a rota chega.
 - O nome fica ao lado da parada, e perto da borda pode sair da área segura (o lint aponta `labelSide`): mude o lado ou
   diminua a caixa.
+- Quem anda também não encosta no nome: com `anchorX` e `anchorY` na **ponta** do desenho, ele para na cidade sem passar dela
+  (`route-demo.json`).
 - `highlights` pinta países, sem entrada. Para a entrada, ponha um `map.reveal` por baixo com o mesmo `focus`,
   `projection` e caixa, e `land: false` na rota.
 - **A rota cruza a borda do mapa** (Nova York a Tóquio): a mensagem traz a `centerLongitude` que gira o mapa. Um

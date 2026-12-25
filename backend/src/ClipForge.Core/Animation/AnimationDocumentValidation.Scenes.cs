@@ -21,6 +21,9 @@ internal sealed partial class AnimationDocumentValidation
     /// <summary>Good track props of the whole document, for their warnings.</summary>
     private readonly List<(string Path, MotionTrack Track)> tracks = [];
 
+    /// <summary>Links to another layer of the scene being read (<see cref="CheckLinks"/>).</summary>
+    private readonly List<AnimationLinkUse> links = [];
+
     /// <summary>Those of them that wobble, with the time they are on screen.</summary>
     private readonly List<MotionPlacedWobble> wobbles = [];
 
@@ -137,6 +140,7 @@ internal sealed partial class AnimationDocumentValidation
         ReadTiming(scene, state);
         CheckTransitionFits(state);
         CheckTracks(state.Path, state.Tracks, state.DurationFrames, sceneStart);
+        CheckLinks([], []);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -260,15 +264,16 @@ internal sealed partial class AnimationDocumentValidation
     private void CheckTracks(string owner, IReadOnlyList<AnimationTrackUse> uses, int? durationFrames, int? startFrame)
     {
         // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
-        var timing = narrationState == NarrationState.Absent ? new MotionTiming(durationFrames)
+        var timing = narrationState == NarrationState.Absent ? new MotionTiming(durationFrames, Links: true)
             : narrationState == NarrationState.Ok && startFrame is { } start
-                ? new(durationFrames, word => word < transcript!.Words.Count ? AnimationTiming.WordStartFrame(transcript.Words[word]) - start : null)
-                : new(durationFrames, WordsUnknown: true);
+                ? new(durationFrames, word => word < transcript!.Words.Count ? AnimationTiming.WordStartFrame(transcript.Words[word]) - start : null, Links: true)
+                : new(durationFrames, WordsUnknown: true, Links: true);
         foreach (var use in uses)
         {
             if (AnimationPropValidator.CheckTrack(use, timing, sink) is { } track)
             {
                 tracks.Add((use.Path, track));
+                if (track.Follows is { } source) links.Add(new(use.Path, owner, source));
                 if (track.Wobble is { } wobble)
                 {
                     var from = startFrame ?? 0;
@@ -276,6 +281,23 @@ internal sealed partial class AnimationDocumentValidation
                 }
             }
         }
+    }
+
+    /// <summary>The links of a scene, once every layer of it was read.</summary>
+    /// <param name="ids">Of every layer; null where one is not readable, and then nobody can tell what is missing.</param>
+    private void CheckLinks(IReadOnlyList<AnimationHostingLayer> layers, IReadOnlyList<string?> ids)
+    {
+        if (!ids.Contains(null))
+        {
+            foreach (var issue in AnimationLinks.Wrong(links, layers, ids.Select(id => id!).ToHashSet(), layer =>
+                [.. context.Manifest.Elements.First(entry => entry.Id == layer.Element && entry.Version == layer.Version)
+                    .Props.Where(prop => prop.Value.Type == AnimationPropSchema.Track).Select(prop => prop.Key)]))
+            {
+                sink.Error(issue.Code, issue.Path, issue.Message);
+            }
+        }
+
+        links.Clear();
     }
 
     private void ReadLayersScene(JsonElement scene, SceneState state)
@@ -321,7 +343,7 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayer(layer, layerState);
             if (layerState is { Id: { } id, Element: not null, FramesValid: true })
             {
-                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
+                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.Element.Version, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
                     layer.TryGetProperty("props", out var props) ? props : default));
             }
         }
@@ -342,11 +364,30 @@ internal sealed partial class AnimationDocumentValidation
                 hint: "Aponte a camada que se move e deixe o fundo como camada comum, parado.");
         }
 
+        foreach (var (reference, child, host, owner) in AnimationLayerHosting.WrongMembers(hosting))
+        {
+            if (owner is not null)
+            {
+                sink.Error(AnimationIssueCodes.PropsLayerRefOwner, reference.Path,
+                    "Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.", actual: JsonValue.Create(reference.Target),
+                    hint: "Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.");
+                continue;
+            }
+
+            sink.Error(AnimationIssueCodes.PropsLayerRefInterval, reference.Path,
+                $"A camada vai do quadro {child.StartFrame} ao {child.EndFrame}, e o elemento que a leva, do {host.StartFrame} ao {host.EndFrame}: fora dele ela saltaria para o lugar dela.",
+                expected: AnimationFieldReader.Range(host.StartFrame, host.EndFrame),
+                actual: new JsonObject { ["startFrame"] = child.StartFrame, ["endFrame"] = child.EndFrame },
+                hint: "Aumente o tempo de quem leva, ou diminua o da camada.");
+        }
+
         foreach (var (at, lacks) in AnimationLayerHosting.Squashes(hosting))
         {
             sink.Error(AnimationIssueCodes.PropsSquashUnsupported, at, $"Para amassar no quique é preciso que {string.Join("; que ", lacks)}.",
                 hint: "Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.");
         }
+
+        CheckLinks(hosting, sceneIds);
     }
 
     private void KindMismatch(string path, string field, string kind) =>

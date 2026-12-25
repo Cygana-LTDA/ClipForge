@@ -57,7 +57,8 @@ public sealed class SequenceMusicRenderTests : IDisposable
     {
         var source = await SourceAsync();
         await using var track = await TrackAsync("tom.m4a");
-        var plan = Plan(Document(track.Media, Bed), track);
+        // Only the sound is heard here: the picture covers the screen, and nobody waits for the blur behind it.
+        var plan = Plan(Document(track.Media, Bed), track) with { Picture = new(36, 64) };
         // The click of the AAC over music (SoundCodec) is out of the MP4 that has it, and an MP4 without it is made as before.
         Assert.Contains("-aac_pns", plan.Compile("a.mov", new("export", 0, 120, [], null, null, null), "a.mp4", true, true, false, false, false).Arguments);
         Assert.DoesNotContain("-aac_pns", Plan(Document(track.Media)).Compile("a.mov", new("export", 0, 120, [], null, null, null), "a.mp4", true, true, false, false, false).Arguments);
@@ -105,7 +106,7 @@ public sealed class SequenceMusicRenderTests : IDisposable
     [Fact]
     public async Task TheServiceChecksTheFileInEveryListeningAndTheResultSaysWhichMusicItHas()
     {
-        var source = await SourceAsync();
+        var making = SourceAsync();
         var words = Path.Combine(folder, "words.json");
         await File.WriteAllTextAsync(words, """
             {"language":"pt","duration":4,"wordTimestamps":true,"segments":[{"start":0.1,"end":0.8,"text":"um",
@@ -114,9 +115,11 @@ public sealed class SequenceMusicRenderTests : IDisposable
         var paths = new AppPaths(Path.Combine(folder, "data"));
         var factory = new Contexts(Path.Combine(paths.Root, "database", "music.db"));
         var project = Guid.NewGuid();
+        string source;
         await using (var db = factory.CreateDbContext())
         {
             await db.Database.EnsureCreatedAsync();
+            source = await making;
             db.Projects.Add(new() { Id = project, Name = "Tom", OriginalFileName = "fonte.mov", SourcePath = source, DurationSeconds = Seconds });
             db.TranscriptRevisions.Add(new() { Id = Words.RevisionId, ProjectId = project, IsCurrent = true, IsWordAnalysisCompatible = true,
                 SourceFingerprint = await HashAsync(source), ContentHash = await HashAsync(words), JsonPath = words, DurationSeconds = Seconds, WordCount = 1 });
@@ -125,7 +128,7 @@ public sealed class SequenceMusicRenderTests : IDisposable
         var assets = new SequenceMusicAssets(factory, paths, runner, TimeProvider.System);
         var broll = new SequenceBrollAssets(factory, paths, new(paths, runner), TimeProvider.System);
         var sequences = new SequenceService(factory, new(runner), TimeProvider.System, new TranscriptSnapshotReader(), broll, null, assets);
-        var service = new SequenceReviewService(factory, paths, renderer, NullLogger<SequenceReviewService>.Instance, sequences,
+        var service = new SequenceReviewService(factory, paths, new(new SameTools(runner)), NullLogger<SequenceReviewService>.Instance, sequences,
             new ConfigurationBuilder().Build(), broll, null, assets);
         var asset = await SequenceMusicAssetsTests.ImportAsync(assets, project, await ToneAsync("tom.wav"));
         var put = Bed with { AssetId = asset.Id, FadeInFrames = 0 };
@@ -144,7 +147,7 @@ public sealed class SequenceMusicRenderTests : IDisposable
         var alone = await RunAsync(scored, "audio", SequenceMusic.TrackId);
         var opened = await service.OpenAsync(project, scored, alone.Id, default);
         await using (opened.Stream)
-            Assert.InRange(Db(Rms(await DecodeAsync(opened.Stream.Name), 0, 6) / (.25 / Math.Sqrt(2))), -18.4, -17.6);
+            Assert.InRange(Db(Rms(Samples(await File.ReadAllBytesAsync(opened.Stream.Name)), 0, 6) / (.25 / Math.Sqrt(2))), -18.4, -17.6);
 
         // The clip in one request takes the same music from the same catalog, and says in which field an unknown one is.
         var clip = new ClipMontage(SequenceMontage.Contract, 1, Guid.NewGuid(), scored, "Clipe", null, null,
@@ -200,6 +203,14 @@ public sealed class SequenceMusicRenderTests : IDisposable
         return path;
     }
 
+    /// <summary>The right side of a stereo 16-bit WAV made by the renderer, read here instead of by one more process.</summary>
+    private static double[] Samples(byte[] wav)
+    {
+        Assert.Equal((1, 2, Rate, 16), (BitConverter.ToInt16(wav, 20), BitConverter.ToInt16(wav, 22), BitConverter.ToInt32(wav, 24), BitConverter.ToInt16(wav, 34)));
+        var data = wav.AsSpan().IndexOf("data"u8) + 8;
+        return Enumerable.Range(0, (wav.Length - data) / 4).Select(i => BitConverter.ToInt16(wav, data + 4 * i + 2) / 32768d).ToArray();
+    }
+
     private async Task<SequenceMusicInput> TrackAsync(string name)
     {
         var path = await ToneAsync(name);
@@ -252,6 +263,25 @@ public sealed class SequenceMusicRenderTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
+
+    /// <summary>The real tools, asked for their version once: every review asks again, and here they cannot change in between.</summary>
+    private sealed class SameTools(ProcessRunner real) : IExternalProcessRunner
+    {
+        private readonly Dictionary<string, ProcessResult> versions = [];
+
+        public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct,
+            string? workingDirectory = null, TimeSpan? timeout = null)
+        {
+            var list = arguments.ToArray();
+            if (list is not ["-version"]) return await real.RunAsync(executable, list, ct, workingDirectory, timeout);
+            return versions.TryGetValue(executable, out var known) ? known
+                : versions[executable] = await real.RunAsync(executable, list, ct, workingDirectory, timeout);
+        }
+
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
+            Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            real.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
+    }
 
     private sealed class Contexts(string path) : IDbContextFactory<AppDbContext>
     {

@@ -75,6 +75,36 @@ describe('shared fixture', () => {
     }
   });
 
+  test('links to a clock: values, extremes and the frames to look at', () => {
+    for (const { name, track, durationFrames, clocks, at, values, min, max, frames } of fixture.links) {
+      const read = trackOf(track, { durationFrames, link: { clock: (clock) => clocks[clock] } });
+      at.forEach((frame: number, i: number) => same(trackAt(read, frame), values[i], `${name}, quadro ${frame}`));
+      assert.deepEqual(trackExtent(read), { min, max }, name);
+      assert.deepEqual(trackFrames(read, durationFrames), frames, name);
+      assert.deepEqual(trackWarnings(read), [], name);
+    }
+  });
+
+  test('a validator checks the shape and the range of a link, and what it follows is refused where nothing can be followed', () => {
+    for (const { name, track, issues } of fixture.invalidLinks) {
+      const result = resolveTrack(track, { durationFrames: 60, link: {} });
+      assert.deepEqual(issueKeys(result.issues), issueKeys(issues), name);
+      assert.equal(result.track === null, issues.length > 0, name);
+      assert.ok(resolveTrack(track, { durationFrames: 60 }).issues.some(({ code, path }) => code === 'track.reserved' && path === '/link'), name);
+    }
+    for (const { name, track, min, max, paths } of fixture.linkRanges) {
+      assert.deepEqual(trackRangeIssues(trackOf(track, { durationFrames: 60, link: {} }), min, max).map(({ path }) => path), paths, name);
+    }
+  });
+
+  test('a link to another layer reads it at its own frame, late when asked, and holds the ends', () => {
+    const track = { link: 'other.value', of: 'a', prop: 'x', from: [10, 20], to: [1, 0], offsetFrames: 5 };
+    const read = trackOf(track, { durationFrames: 60, link: { other: () => ({ at: (frame) => frame, way: () => 1 }) } });
+    assert.deepEqual([0, 15, 20, 25, 59].map((frame) => trackAt(read, frame)), [1, 1, 0.5, 0, 0]);
+    assert.deepEqual(trackFrames(read, 60), []);
+    assert.throws(() => trackAt(trackOf(track, { durationFrames: 60, link: {} }), 0), RangeError);
+  });
+
   test('invalid tracks report every problem, each in its place', () => {
     const { durationFrames, words, cases } = fixture.invalidTracks;
     for (const { name, track, issues } of cases) {

@@ -69,12 +69,18 @@ public sealed class AnimationLintTests
         Assert.All(entering, scene => Assert.Contains(scene.StartFrame + scene.Transition.DurationFrames!.Value, frames));
     }
 
-    /// <summary>The same frames as «the layout lint measures the points and the turns» in animation/tests/motion-move.test.ts.</summary>
-    [Fact]
-    public void Sample_frames_include_the_points_and_turns_of_animated_values()
+    /// <summary>
+    /// The same frames as «the layout lint measures the points and the turns» in animation/tests/motion-move.test.ts and «the
+    /// ends of a link to a clock» in links.test.ts.
+    /// </summary>
+    // 72, 80 and 101 are measured anyway. The curve turns between 80 and 81.
+    [Theory]
+    [InlineData("track-word.json", new[] { 9, 28, 51, 55, 81, 117, 213 })]
+    [InlineData("links.json", new[] { 17, 18 })]
+    public void Sample_frames_include_the_points_and_turns_of_animated_values(string document, int[] expected)
     {
         var context = AnimationFixtures.LoadContext(AnimationFixtures.FullPath("context", "templates.context.json"));
-        var composition = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", "track-word.json")), context).Composition!;
+        var composition = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", document)), context).Composition!;
         var plain = composition with
         {
             Scenes = composition.Scenes.Select(scene => scene with
@@ -83,8 +89,7 @@ public sealed class AnimationLintTests
                 Layers = scene.Layers?.Select(layer => layer with { Props = [] }).ToArray(),
             }).ToArray(),
         };
-        // 72, 80 and 101 are measured anyway. The curve turns between 80 and 81.
-        Assert.Equal([9, 28, 51, 55, 81, 117, 213], AnimationLint.SampleFrames(composition).Except(AnimationLint.SampleFrames(plain)));
+        Assert.Equal(expected, AnimationLint.SampleFrames(composition).Except(AnimationLint.SampleFrames(plain)));
     }
 
     /// <summary>

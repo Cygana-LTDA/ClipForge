@@ -763,6 +763,90 @@ RANGES += [
     ("o ponto fora é acusado antes do tremor", {"value": 1.1, **wob(0.1, 1, 1, 7)}, 0, 1, ["/value"]),
 ]
 
+# ---- links ----
+
+# On the frames of a layer of 60 that starts on frame 20 of a scene of 100, which starts on frame 230 of a video of 900.
+CLOCKS = {"layer.progress": (0, 60), "scene.progress": (-20, 100), "video.progress": (-250, 900)}
+
+
+def link_case(name, track, clocks=None):
+    clocks = {**CLOCKS, **(clocks or {})}
+    start, frames = clocks[track["link"]]
+    low, high = track.get("from", [0, 1])
+    a, b = track.get("to", [0, 1])
+    text, late, duration = track.get("curve", "linear"), track.get("offsetFrames", 0), 60
+    f0, f1 = (start + (frames - 1) - (1 - share) * max(1, frames - 1) + late for share in (low, high))
+    at, values = [0, 7, 20, 31.5, 59], []
+    for q in at:
+        value = float(a if q <= f0 else b if q >= f1 else a + (b - a) * progress(text, (q - f0) / (f1 - f0)))
+        # By the definition: the share of the source at this frame, held at the ends of `from`.
+        share = F(1) if frames == 1 else (F(q) - late - start) / (frames - 1)
+        gone = min(F(1), max(F(0), (share - F(str(low))) / (F(str(high)) - F(str(low)))))
+        if frames > 1:
+            check("link", value, F(a) + (F(b) - F(a)) * exact(text, gone), tolerance(text) * abs(b - a) + 1e-11, f"{name} {q}")
+        values.append(value)
+    found = [a + (b - a) * t["value"] for t in turns(text)] if a != b else []
+    sampled = [f(f0) for f in (math.floor, math.ceil)] + [f(f1) for f in (math.floor, math.ceil)]
+    sampled += [f(f0 + (f1 - f0) * t["u"]) for t in (turns(text) if a != b else []) for f in (math.floor, math.ceil)]
+    return {"name": name, "track": track, "durationFrames": duration, "clocks": {key: {"start": s, "frames": n} for key, (s, n) in clocks.items()},
+            "at": at, "values": values, "min": min(a, b, *found), "max": max(a, b, *found), "frames": sampled}
+
+
+LINKS = [
+    ("0 no primeiro quadro da camada e 1 no último", {"link": "layer.progress"}, None),
+    ("tempo da cena, em pixels", {"link": "scene.progress", "to": [0, 880]}, None),
+    ("tempo do vídeo, descendo", {"link": "video.progress", "to": [1, 0]}, None),
+    ("um trecho da fonte, com curva", {"link": "scene.progress", "from": [0.25, 0.6], "to": [-300, 40], "curve": "speed(0.2,0.4)"}, None),
+    ("atrasado, com curva que passa do ponto", {"link": "layer.progress", "offsetFrames": 12, "to": [0, 100], "curve": "bezier(.34,1.56,.64,1)"}, None),
+    ("adiantado", {"link": "layer.progress", "offsetFrames": -30}, None),
+    ("fonte de um quadro só: já acabou", {"link": "layer.progress", "to": [5, 9]}, {"layer.progress": (0, 1)}),
+]
+OTHER = {"link": "other.value", "of": "a", "prop": "x", "from": [0, 9], "to": [0, 1]}
+PLACE = {"link": "other.x", "of": "a", "at": [540, 960], "from": [0, 1080], "to": [0, 1080]}
+SCENE = {"link": "scene.progress"}
+
+
+def without(track, *keys):
+    return {key: value for key, value in track.items() if key not in keys}
+
+
+INVALID_LINKS = [
+    ("outra camada, sem erro", OTHER, []),
+    ("lugar de outra camada, sem erro", PLACE, []),
+    ("com tremor, sem erro", {**SCENE, **wob(0.1, 1, 0.5, 7)}, []),
+    ("fonte que não existe", {"link": "scene.frame"}, [("track.link", "/link")]),
+    ("fonte que não é texto", {"link": {"of": "a"}}, [("track.link", "/link")]),
+    ("duas fontes", {**SCENE, "value": 1}, [("track.source", "")]),
+    ("não se repete", {**SCENE, **rep("restart", finish="lap")}, [("track.repeat", "/repeat")]),
+    ("propriedade desconhecida", {**SCENE, "if": 1}, [("track.unknown_key", "/if")]),
+    ("of, prop e at só com outra camada", {**SCENE, "of": "a", "prop": "x", "at": [0, 0]}, [("track.link", "/of"), ("track.link", "/prop"), ("track.link", "/at")]),
+    ("at não é de um valor", {**OTHER, "at": [0, 0]}, [("track.link", "/at")]),
+    ("prop não é de um lugar", {**PLACE, "prop": "x"}, [("track.link", "/prop")]),
+    ("faltam of e prop", without(OTHER, "of", "prop"), [("track.link", "/of"), ("track.link", "/prop")]),
+    ("falta at", without(PLACE, "at"), [("track.link", "/at")]),
+    ("de outra camada, from e to são obrigatórios", without(PLACE, "from", "to"), [("track.link", "/from"), ("track.link", "/to")]),
+    ("faixa de largura zero", {**SCENE, "from": [0.5, 0.5]}, [("track.link", "/from")]),
+    ("faixa ao contrário", {**OTHER, "from": [9, 0]}, [("track.link", "/from")]),
+    ("andamento fora de 0 a 1", {**SCENE, "from": [0, 1.5]}, [("track.link", "/from")]),
+    ("três números", {**SCENE, "to": [0, 1, 2]}, [("track.link", "/to")]),
+    ("texto no lugar de número", {**SCENE, "to": [0, "1"]}, [("track.link", "/to")]),
+    ("número grande demais", {**SCENE, "to": [0, 1000001]}, [("track.link", "/to")]),
+    ("atraso partido", {**SCENE, "offsetFrames": 1.5}, [("track.link", "/offsetFrames")]),
+    ("atraso maior que o vídeo", {**SCENE, "offsetFrames": -36001}, [("track.link", "/offsetFrames")]),
+    ("curva contada em quadros", {**SCENE, "curve": "bounce(2,0.25)"}, [("track.link", "/curve")]),
+    ("curva hold", {**SCENE, "curve": "hold"}, [("track.link", "/curve")]),
+    ("curva desconhecida", {**SCENE, "curve": "ease"}, [("curve.unknown", "/curve")]),
+    ("curva que não é texto", {**SCENE, "curve": 3}, [("track.type", "/curve")]),
+    ("vários erros de uma vez", {**SCENE, "from": [1, 0], "to": 5, "offsetFrames": "1", "curve": "ease"},
+     [("track.link", "/from"), ("track.link", "/to"), ("track.link", "/offsetFrames"), ("curve.unknown", "/curve")]),
+]
+LINK_RANGES = [
+    ("cabe", {**OTHER, "to": [0, 1]}, []),
+    ("os dois lados fora", {**SCENE, "to": [-1, 2]}, ["/to/0", "/to/1"]),
+    ("a curva passa do limite", {**PLACE, "to": [0, 1], "curve": "bezier(.34,1.56,.64,1)"}, ["/curve"]),
+    ("o tremor passa do limite", {**SCENE, **wob(0.1, 1, 0.5, 7)}, ["/wobble/amount"]),
+]
+
 ROUNDING = [(0, 0), (0.49, 0), (0.5, 1), (1.5, 2), (2.5, 3), (262.5, 263), (-0.49, 0), (-0.5, 0), (-1.5, -1), (-2.5, -2), (-2.51, -3)]
 
 
@@ -779,6 +863,9 @@ def build():
                           for n, t, d, w, found in PARTIAL_TIMING],
         "warnings": [{"name": n, "track": t, "durationFrames": 60, "issues": [{"code": c, "path": p} for c, p in found]} for n, t, found in WARNINGS],
         "ranges": [{"name": n, "track": t, "durationFrames": 30, "min": lo, "max": hi, "paths": p} for n, t, lo, hi, p in RANGES],
+        "links": [link_case(*case) for case in LINKS],
+        "invalidLinks": [{"name": n, "track": t, "issues": [{"code": c, "path": p} for c, p in found]} for n, t, found in INVALID_LINKS],
+        "linkRanges": [{"name": n, "track": t, "min": 0, "max": 1, "paths": p} for n, t, p in LINK_RANGES],
         "rounding": [{"value": v, "pixel": p} for v, p in ROUNDING],
     }
 

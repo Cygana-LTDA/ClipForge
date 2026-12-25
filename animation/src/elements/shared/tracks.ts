@@ -1,10 +1,12 @@
 /** Animated values inside a component (docs/index.html#animacao-documento, «Valor animado»). */
-import { useFrameInfo } from '../../runtime/frame-context.tsx';
+import { useFrameInfo, useTimeOwner } from '../../runtime/frame-context.tsx';
+import { useScreen } from '../../runtime/screen.tsx';
 import { useNarrationWords } from '../../runtime/words.tsx';
 import { resolveTrack, trackAt, wordFrameFrom, type Track, type TrackTiming } from '../../time/track.ts';
+import { timingIn } from './scene-tracks.ts';
 
 /** A `track` prop as the document writes it; the validator already refused everything else. */
-export type TrackValue = ({ value: number } | { points: readonly object[]; repeat?: object }) & { wobble?: object };
+export type TrackValue = ({ value: number } | { points: readonly object[]; repeat?: object } | { link: string }) & { wobble?: object };
 
 export interface Tracks {
   /** Value at the current frame of the layer, or of the template scene. */
@@ -21,9 +23,12 @@ export interface Tracks {
 export function useTracks(): Tracks {
   const { frame, absoluteFrame, durationInFrames } = useFrameInfo();
   const words = useNarrationWords();
+  const owner = useTimeOwner();
+  const { horizontal } = useScreen();
   const wordFrame = words.length > 0 ? wordFrameFrom(words, absoluteFrame - frame) : undefined;
   const read: Tracks['read'] = (value, prop, nodeAt) => {
-    const { track, issues } = resolveTrack(value, { durationFrames: durationInFrames, wordFrame, nodeAt, prop });
+    const link = owner ? timingIn({ ...owner, words: words.length > 0 ? words : null, horizontal }, owner.layer, prop).link : undefined;
+    const { track, issues } = resolveTrack(value, { durationFrames: durationInFrames, wordFrame, nodeAt, prop, link });
     if (!track) throw new Error(`runtime.render_failed: ${issues.map((issue) => issue.message).join(' ')}`);
     return track;
   };

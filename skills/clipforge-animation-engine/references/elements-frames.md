@@ -4,13 +4,14 @@ Revelar, mover, dividir, emoldurar ou pulsar: o elemento não tem conteúdo pró
 cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
-Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor); `motion.path` (velocidade, fila, direção, linha); `ui.window-frame`; `layout.split-screen`.
+Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor; várias camadas juntas); `motion.path` (velocidade, fila, direção, linha); `ui.window-frame`; `layout.split-screen`.
 
 | Elemento | Para quê | Exemplo |
 |---|---|---|
 | `motion.clip-wipe` v1 | uma camada aparece por um círculo que abre ou por uma frente a 45° | `animation/examples/reveal-demo.json` |
 | `motion.zoom-pulse` v1 | uma camada cresce um pouco e volta, num golpe | `animation/examples/reveal-demo.json` |
 | `motion.move` v2 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json`, `live-demo.json` |
+| `motion.move` v3 | várias camadas andam, crescem e giram como um desenho só | `animation/examples/group-demo.json`, `group-wide-demo.json` |
 | `motion.path` v1 | uma ou mais camadas andam por uma linha curva, à vista ou não | `animation/examples/path-demo.json`, `path-wide-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
@@ -62,7 +63,7 @@ por trecho. Forma, curvas e limites: `docs/index.html#animacao-documento`, «Val
 - `pivotX` e `pivotY` são o ponto de onde ela cresce e gira, em px da tela. Sem eles, é o meio da tela: para um ícone fora do
   meio, escreva o centro dele.
 - Dê ao `motion.move` o mesmo `startFrame` e `endFrame` da camada. Fora do tempo dele, ela volta a ser desenhada no lugar próprio.
-- A camada de fundo é recusada (`props.layer_ref.ground`). Uma camada por `motion.move`.
+- A camada de fundo é recusada (`props.layer_ref.ground`). Uma camada por `motion.move`; para várias, a [v3](#várias-camadas-juntas-v3).
 - O lint mede a camada também nos pontos e nos extremos. Texto pode vir de fora da tela, ou sair para lá, se só passa
   pela borda e para dentro da área segura; parado fora dela, ou devagar demais, é erro. Limites em [`lint.md`](lint.md).
 
@@ -101,9 +102,45 @@ limites: `docs/index.html#animacao-repeticao` e `#animacao-tremor`. Exemplo com 
 - **Quique** é para o que cai: o valor precisa andar na direção do chão. Texto que cruza a margem não volta para fora: o lint recusa.
 - **Seta** usa `passes`, nunca laço sem fim. Laço por muito tempo cansa: prefira `lap` ou `brake`.
 - **Tela cheia que treme mostra a borda.** Dê folga com `scale`: 1,05 cobre 10 px e 0,5 grau. Confira os quadros.
-- Uma camada por `motion.move`: peças de uma mesma placa levam cada uma o seu, com os mesmos números e o mesmo ponto de giro.
+- Peças de uma mesma placa vão juntas num `motion.move` v3.
 - `squash` (v2) achata o ícone em cada batida, menos na última: 0,1 é discreto e 0,15, o comum. Só `diagram.icon-draw` e
   `data.ghost-icon`, com `bounce` em `y` sem repetição e `pivotY` na base do ícone.
+
+### Várias camadas juntas (v3)
+
+`content` vira uma **lista** de ids, e tudo se move como um desenho só, em volta do mesmo ponto. O resto é igual à v2.
+
+```json
+{ "content": ["<fundo do cartão>", "<ícone>", "<título>"], "pivotX": 475, "pivotY": 900,
+  "scale": { "points": [{ "frame": 0, "value": 0.6, "curve": "ease-out" }, { "frame": 36, "value": 1 }] } }
+```
+
+- **A ordem da lista é a de pintura**, de trás para a frente. O `z` de cada camada não conta: vale o do `motion.move`.
+- **O tempo de cada camada cabe no do grupo** (`props.layer_ref.interval`). Ela pode entrar depois ou sair antes, nunca
+  sobrar para fora: fora dele voltaria ao lugar próprio, num salto.
+- **Uma camada tem um dono só** (`props.layer_ref.owner`): ou está neste grupo, ou em outro elemento.
+- Para uma peça ter também movimento próprio (um selo que chega no cartão que anda), ponha-a num `motion.move` só dela e
+  ponha **esse** `motion.move` na lista.
+- `opacity` vale para o conjunto: a 50%, o que está atrás do título não aparece através dele.
+- `squash` só com uma camada na lista.
+- O lint soma o movimento de todos os grupos em volta do texto.
+
+### Seguir o tempo ou outra camada (vínculo)
+
+Qualquer valor animado, deste e dos outros elementos, aceita `{ "link": … }` no lugar de `points`. Regras:
+`docs/index.html#animacao-vinculo`. Só quando o pedido quer duas coisas ligadas; para um movimento sozinho, pontos bastam.
+
+| Para | Valor |
+|---|---|
+| Encher até o fim da cena, do vídeo ou da camada | `{ "link": "scene.progress" }`, `"video.progress"` ou `"layer.progress"` |
+| Uma engrenagem girar ao contrário, no dobro | `rotation`: `{ "link": "other.value", "of": "<motion.move da outra>", "prop": "rotation", "from": [0, 180], "to": [0, -360] }` |
+| Uma peça repetir a outra 6 quadros depois | o mesmo, com `"to"` igual a `"from"` e `"offsetFrames": 6` |
+| Ficar em pé dentro de um grupo que gira | num `motion.move` só dela, `rotation` ligada à do grupo, com `to` ao contrário |
+| Seguir o lugar de uma camada | [`diagram.follow-arrow`](elements-diagram.md), com `other.x` e `other.y` |
+
+- `from` e `to` são obrigatórios com outra camada: cubra o caminho todo dela, senão o valor para na ponta do trecho.
+- `at` é um ponto da camada **onde ela se desenha sozinha**, antes de qualquer movimento.
+- O lint conta o tremor escrito no próprio valor, não o que chega por vínculo. Texto que segue algo que treme: olhe.
 
 ## `motion.path` v1
 

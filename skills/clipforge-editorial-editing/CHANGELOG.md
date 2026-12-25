@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. Vale quando a revisão sair da lista de recusas.
 - **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
 - **Tela deitada, a escolha na tela (2026-12-24).** Onde se escolhe o formato, e que o que ainda recusa aparece desligado com o motivo.

@@ -887,6 +887,79 @@
       }
     },
     {
+      "id": "motion.move",
+      "version": 3,
+      "name": "Mover camadas juntas",
+      "description": "Só as props que as regras de camada hospedada e de valor animado leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 31,
+          "of": {
+            "type": "layerRef"
+          }
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "y": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "pivotY": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 1920
+        },
+        "squash": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 0.3
+        },
+        "rotation": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3600,
+          "max": 3600
+        }
+      }
+    },
+    {
       "id": "motion.path",
       "version": 1,
       "name": "Andar por um caminho",

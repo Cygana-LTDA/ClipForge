@@ -5,7 +5,8 @@
  * Written as an object whose KEY says what it is, so a new kind of source never changes an old document:
  * - `{ "value": 40 }`: fixed;
  * - `{ "points": [{ "frame": 0, "value": -300, "curve": "speed(0.2,0.4)" }, { "frame": 18, "value": 0 }] }`: points;
- * - `{ "link": … }` and `{ "formula": … }`: reserved, refused.
+ * - `{ "link": "scene.progress", "to": [0, 880] }`: a source it follows (link.ts), in a document of the animation only;
+ * - `{ "formula": … }`: reserved, refused.
  * Two modifiers go beside them: `repeat`, which repeats the points (repeat.ts), and `wobble`, which adds chance to the
  * value, fixed or not (wobble.ts). Without them nothing here changes.
  *
@@ -19,6 +20,7 @@
 
 import { fitCurve, parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
 import { has, isIndex, isNotFinite, isObject, reportNotFinite, unknownKeys, type Fields, type Report } from './fields.ts';
+import { clockFrame, LINK_KEYS, readLink, type LinkTiming, type OtherSource } from './link.ts';
 import { readRepeat, repeatAt, type TrackRepeat } from './repeat.ts';
 import { readWobble, wobbleAt, wobbleAxis, type TrackWobble } from './wobble.ts';
 
@@ -43,7 +45,10 @@ export interface TrackPoint {
 /** Ready to be read: every point on a frame, in order. */
 export type Track = (
   | { kind: 'fixed'; value: number }
-  | { kind: 'points'; points: readonly TrackPoint[]; repeat?: TrackRepeat }
+  /** `linked`: the two points of a link to a clock, which may fall between frames and outside the time of the owner. */
+  | { kind: 'points'; points: readonly TrackPoint[]; repeat?: TrackRepeat; linked?: true }
+  /** Two points whose `frame` is a value of the source. */
+  | { kind: 'link'; points: readonly TrackPoint[]; source?: OtherSource; follow?: { at(frame: number): number; way(frame: number): 1 | -1 } }
 ) & { wobble?: TrackWobble };
 
 export type TrackErrorCode =
@@ -62,6 +67,8 @@ export type TrackErrorCode =
   | 'track.order'
   | 'track.repeat'
   | 'track.wobble'
+  | 'track.link'
+  | 'track.link_circle'
   | 'track.range'
   | PathErrorCode;
 
@@ -104,6 +111,8 @@ export interface TrackTiming {
   nodeAt?: ((id: string) => number | undefined) | null;
   /** Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it. */
   prop?: string;
+  /** Absent where nothing can be followed (Edição): a link is then refused. */
+  link?: LinkTiming;
 }
 
 /**
@@ -126,7 +135,7 @@ export interface TrackResult {
 
 const SOURCES = ['value', 'points', 'link', 'formula'];
 const RESERVED: Record<string, string> = {
-  link: 'Vínculo com outra propriedade ainda não existe: o nome está reservado. Use value ou points.',
+  link: 'Vínculo só existe num elemento da animação. Aqui use value ou points.',
   formula: 'Fórmula não é aceita: o lugar está reservado. Use value ou points.',
 };
 const TRACK_KEYS = [...SOURCES, 'repeat', 'wobble'];
@@ -152,16 +161,18 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
     report('track.type', '', 'O valor animado é um objeto: { "value": 0 } ou { "points": [ … ] }.');
     return { track: null, issues };
   }
-  unknownKeys(input, TRACK_KEYS, '', report);
-  for (const key of Object.keys(RESERVED)) if (has(input, key)) report('track.reserved', `/${key}`, RESERVED[key]);
+  const linked = has(input, 'link') && timing.link !== undefined;
+  unknownKeys(input, linked ? [...TRACK_KEYS, ...LINK_KEYS] : TRACK_KEYS, '', report);
+  for (const key of Object.keys(RESERVED)) if (has(input, key) && !(linked && key === 'link')) report('track.reserved', `/${key}`, RESERVED[key]);
   const sources = SOURCES.filter((key) => has(input, key));
   if (sources.length !== 1) {
     report('track.source', '', sources.length === 0
-      ? 'Falta dizer o valor: use value (fixo) ou points (pontos no tempo).'
+      ? 'Falta dizer o valor: use value (fixo), points (pontos no tempo) ou link (vínculo).'
       : `O valor só pode ter uma fonte, e tem ${sources.join(' e ')}. Escolha uma.`);
   }
 
   if (has(input, 'value')) checkValue(input.value, '/value', report);
+  const link = linked ? readLink(input, report) : undefined;
   const points = has(input, 'points') ? readPoints(input.points, timing, report) : null;
 
   const wobble = has(input, 'wobble') ? readWobble(input.wobble, timing.prop ?? 'x', timing.durationFrames, report) : undefined;
@@ -172,13 +183,24 @@ export function resolveTrack(input: unknown, timing: TrackTiming): TrackResult {
   // Good, but it needs the duration.
   if ((has(input, 'wobble') && !wobble) || (has(input, 'repeat') && !repeat)) return { track: null, issues };
   if (has(input, 'value')) return { track: { kind: 'fixed', value: input.value as number, ...(wobble && { wobble }) }, issues };
+  if (link) {
+    const { from, to, offset, curve, source } = link;
+    const ends = (at: (value: number) => number): TrackPoint[] => [0, 1].map((i) => ({ frame: at(from[i]), value: to[i], curve }));
+    if ('of' in source) {
+      const other = timing.link!.other?.(source);
+      const follow = other && { at: (frame: number) => other.at(frame - offset), way: (frame: number) => other.way(frame - offset) };
+      return { track: { kind: 'link', points: ends((value) => value), source, ...(follow && { follow }), ...(wobble && { wobble }) }, issues };
+    }
+    const clock = timing.link!.clock?.(source.kind);
+    return { track: { ...(clock ? { kind: 'points', linked: true, points: ends((share) => clockFrame(clock, share) + offset) } : { kind: 'link', points: ends((share) => share) }), ...(wobble && { wobble }) }, issues };
+  }
   if (!points) return { track: null, issues };
   const fitted = points.map((point, i) => (i === points.length - 1 ? point : { ...point, curve: fitCurve(point.curve, points[i + 1].frame - point.frame) }));
   return { track: { kind: 'points', points: fitted, ...(repeat && { repeat }), ...(wobble && { wobble }) }, issues };
 }
 
 function readRepetition(input: unknown, points: readonly TrackPoint[] | null, source: string, timing: TrackTiming, report: Report): TrackRepeat | undefined {
-  if (source === 'value' || (points && points.length < 2)) {
+  if (source !== 'points' || (points && points.length < 2)) {
     report('track.repeat', '/repeat', 'Só se repete um movimento: escreva dois pontos ou mais em points.');
     return undefined;
   }
@@ -334,6 +356,10 @@ export function trackAt(track: Track, frame: number): number {
 /** Without the wobble. */
 function steadyAt(track: Track, frame: number): number {
   if (track.kind === 'fixed') return track.value;
+  if (track.kind === 'link') {
+    if (!track.follow) throw new RangeError('trackAt: a link read without what it follows (TrackTiming.link)');
+    return pointsAt(track.points, track.follow.at(frame));
+  }
   const { points, repeat } = track;
   if (!repeat || frame <= points[0].frame) return pointsAt(points, frame);
   const { frame: place, pass } = repeatAt(repeat, frame - points[0].frame);
@@ -383,9 +409,11 @@ export function trackTurns(track: Track): TrackTurn[] {
 
 /**
  * Whole frames where a check that samples has to look: every point, and the frames around each turn. A repeated or wobbling
- * value has too many of them: the two frames where it is lowest and highest while its owner is on screen.
+ * value has too many of them: the two frames where it is lowest and highest while its owner is on screen. A link to another
+ * layer has none of its own: it turns where that layer does.
  */
 export function trackFrames(track: Track, durationFrames: number): number[] {
+  if (track.kind === 'link') return [];
   if (track.wobble || (track.kind === 'points' && track.repeat)) {
     let [low, high] = [0, 0];
     let [min, max] = [trackAt(track, 0), trackAt(track, 0)];
@@ -397,7 +425,7 @@ export function trackFrames(track: Track, durationFrames: number): number[] {
     return [low, high];
   }
   if (track.kind === 'fixed') return [];
-  return [...track.points.map((point) => point.frame), ...trackTurns(track).flatMap(({ frame }) => [Math.floor(frame), Math.ceil(frame)])];
+  return [...track.points.flatMap(({ frame }) => (track.linked ? [Math.floor(frame), Math.ceil(frame)] : [frame])), ...trackTurns(track).flatMap(({ frame }) => [Math.floor(frame), Math.ceil(frame)])];
 }
 
 /** Lowest and highest value in continuous time. A wobble counts whole, although it seldom gets there. */
@@ -451,8 +479,9 @@ function pointRangeIssues(track: Track, min: number, max: number): TrackIssue[] 
     outside(value, 0) ? [{ code: 'track.range', path, message: `O valor ${value} está fora de ${min} a ${max}.` }] : [];
   if (track.kind === 'fixed') return written('/value', track.value);
 
+  const linked = track.kind === 'link' || track.linked;
   return track.points.flatMap((from, i) => {
-    const issues = written(`/points/${i}/value`, from.value);
+    const issues = written(linked ? `/to/${i}` : `/points/${i}/value`, from.value);
     const to = track.points[i + 1];
     if (!to || outside(from.value, 0) || outside(to.value, 0)) return issues;
     const worst = trackTurns({ kind: 'points', points: [from, to] }).filter((turn) => outside(turn.value, SLACK))
@@ -460,8 +489,8 @@ function pointRangeIssues(track: Track, min: number, max: number): TrackIssue[] 
     if (worst) {
       issues.push({
         code: 'track.range',
-        path: `/points/${i}/curve`,
-        message: `A curva ${from.curve.text} leva o valor a ${worst.value.toFixed(4)} perto do quadro ${worst.frame.toFixed(1)}, fora de ${min} a ${max}. Use uma curva que não passe do ponto ou afaste os valores do limite.`,
+        path: linked ? '/curve' : `/points/${i}/curve`,
+        message: `A curva ${from.curve.text} leva o valor a ${worst.value.toFixed(4)}${linked ? '' : ` perto do quadro ${worst.frame.toFixed(1)}`}, fora de ${min} a ${max}. Use uma curva que não passe do ponto ou afaste os valores do limite.`,
       });
     }
     return issues;
@@ -478,7 +507,7 @@ function pointRangeIssues(track: Track, min: number, max: number): TrackIssue[] 
  * for, and a segment between equal values does not move: neither is reported. Then what a repetition does badly.
  */
 export function trackWarnings(track: Track): TrackIssue[] {
-  if (track.kind === 'fixed') return [];
+  if (track.kind !== 'points' || track.linked) return [];
   return [...segmentWarnings(track.points), ...(track.repeat ? repeatWarnings(track.points, track.repeat) : [])];
 }
 

@@ -197,7 +197,7 @@ errado (inclusive `null`) é `props.type`.
 | `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`, `lottie`). |
 | `dataRef` | `id` de uma série de `data[]`. |
 | `layerRef` | `id` de outra camada da mesma cena ([`elements-frames.md`](elements-frames.md)). |
-| `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Um ponto também pode dizer quando com `word`, o índice de uma palavra da narração. `repeat` repete os pontos e `wobble` faz tremer, só quando pedido. Quem usa: `motion.move` ([`elements-frames.md`](elements-frames.md)). |
+| `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Um ponto também pode dizer quando com `word`, o índice de uma palavra da narração. `repeat` repete os pontos e `wobble` faz tremer, só quando pedido. `{ "link": … }` segue o tempo ou outra camada (`docs/index.html#animacao-vinculo`). Quem usa: `motion.move` ([`elements-frames.md`](elements-frames.md)). |
 | `path` | Caminho desenhado por 2 a 32 nós, em px do documento: `{ "nodes": [{ "x", "y", "in"?, "out"?, "corner"?, "id"? }, …], "closed"? }`. Forma e regras: `docs/index.html#animacao-caminho`. O `track` que o percorre aceita `"node": "<id>"` no lugar de `value`. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
@@ -360,6 +360,10 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
 | `props.layer_ref.ground` | `motion.move`, `motion.path` ou `map.route` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
+| `props.layer_ref.interval` | Camada de um grupo (`motion.move` v3) fora do tempo dele. Encurte a camada ou alongue o grupo. |
+| `props.layer_ref.owner` | Camada de um grupo que está duas vezes na lista ou que outro elemento também leva. Deixe um dono só; para dois movimentos, ponha um grupo dentro do outro. |
+| `track.link` | Vínculo com campo errado, com `of` que não é outra camada da cena, com `prop` que ela não tem animada (a mensagem lista as que existem) ou que pede o lugar de uma camada dentro de quem não diz onde a desenha. Siga o elemento de fora. |
+| `track.link_circle` | O valor depende dele mesmo, às vezes por quem leva a camada. Siga outra coisa, ou tire a camada do grupo que a segue. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

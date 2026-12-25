@@ -112,6 +112,8 @@ public static class AnimationIssueCodes
     public const string PropsLayerRefNotFound = "props.layer_ref.not_found";
     public const string PropsLayerRefCycle = "props.layer_ref.cycle";
     public const string PropsLayerRefGround = "props.layer_ref.ground";
+    public const string PropsLayerRefInterval = "props.layer_ref.interval";
+    public const string PropsLayerRefOwner = "props.layer_ref.owner";
     public const string PropsSquashUnsupported = "props.squash.unsupported";
     public const string PropsListLength = "props.list.length";
 

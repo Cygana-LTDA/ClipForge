@@ -2,9 +2,11 @@
 // Read on a phone by someone who does not know the words «curve» or «easing», so it says in plain sentences what each
 // stretch does. Pure: the browser only takes the screenshot (scripts/curves.ts).
 import type { ResolvedComposition } from '../../src/composition/types.ts';
+import { holdersOf } from '../../src/lint/holders.ts';
+import { scenePlace, timingIn } from '../../src/elements/shared/scene-tracks.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { nodeShare, resolvePath } from '../../src/time/path.ts';
-import { resolveTrack, trackAt, trackExtent, trackTurns, wordFrameFrom, type Track, type TrackPoint } from '../../src/time/track.ts';
+import { resolveTrack, trackAt, trackExtent, trackTurns, type Track, type TrackPoint } from '../../src/time/track.ts';
 import { repeatAt } from '../../src/time/repeat.ts';
 import { ExampleError } from './example-error.ts';
 
@@ -50,21 +52,22 @@ export function layerGraph(composition: ResolvedComposition, manifest: Animation
   const found = all.find(({ layer, place }) => place === reference || layer.id.toLowerCase() === reference?.toLowerCase());
   if (!found) throw new ExampleError(`não achei a camada "${asked}". Use o id dela, ou cena/camada contando do 0: ${all.map(({ place, layer }) => `${place} (${layer.element.id})`).join(', ')}`);
   const isMove = (layer: { element: { id: string } }) => layer.element.id === 'motion.move';
-  const host = isMove(found.layer) ? undefined : found.scene.kind === 'layers' ? found.scene.layers.find((layer) => isMove(layer) && String(layer.props.content).toLowerCase() === found.layer.id.toLowerCase()) : undefined;
+  const host = isMove(found.layer) || found.scene.kind !== 'layers' ? undefined : holdersOf(found.scene, found.layer).find(isMove);
   const layer = host ?? found.layer;
-  const drawn = isMove(layer) ? all.find((item) => item.layer.id.toLowerCase() === String(layer.props.content).toLowerCase())?.layer ?? layer : layer;
+  // A group of several layers has no name of its own to show.
+  const drawn = isMove(layer) ? all.find((item) => String(layer.props.content).toLowerCase() === item.layer.id.toLowerCase())?.layer ?? layer : layer;
 
   const entryOf = (ref: { id: string; version: number }) => manifest.elements.find((entry) => entry.id === ref.id && entry.version === ref.version)!;
   const start = found.scene.startFrame + layer.startFrame;
   const durationFrames = layer.endFrame - layer.startFrame;
-  const timing = { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined };
+  const place = scenePlace(composition, found.scene);
   const words = new Map<string, string>();
   const tracks: LayerGraph['tracks'] = [];
   for (const [prop, schema] of Object.entries(entryOf(layer.element).props)) {
     if (schema.type !== 'track' || layer.props[prop] === undefined) continue;
     // A point by node is of the path the value walks.
     const { path } = schema.along ? resolvePath(layer.props[schema.along]) : { path: null };
-    const { track } = resolveTrack(layer.props[prop], { ...timing, nodeAt: path ? (id) => nodeShare(path, id) : undefined, prop });
+    const { track } = resolveTrack(layer.props[prop], { ...timingIn(place, layer, prop), nodeAt: path ? (id) => nodeShare(path, id) : undefined });
     if (!track || trackExtent(track).min === trackExtent(track).max) continue;
     tracks.push({ prop, track });
     (layer.props[prop] as { points?: { word?: number }[] }).points?.forEach(({ word }, i) => {
@@ -105,6 +108,8 @@ export function describeStretch(from: TrackPoint, to: TrackPoint, fps: number, l
 /** What the repetition and the wobble of a value do, in the same words. */
 export function describeModifiers(track: Track, fps: number, look: Look): string[] {
   const told: string[] = [];
+  if (track.kind === 'link') told.push('Acompanha outra camada, quadro a quadro.');
+  if (track.kind === 'points' && track.linked) told.push(`Acompanha o tempo, de ${shown(track.points[0].value, look)} a ${shown(track.points[1].value, look)}.`);
   if (track.kind === 'points' && track.repeat) {
     const { mode, finish, passes, pause, unit, length } = track.repeat;
     const ways = { restart: 'Recomeça do início', 'ping-pong': 'Vai e volta', add: 'Repete, cada vez a partir de onde parou' }[mode];
@@ -118,8 +123,16 @@ export function describeModifiers(track: Track, fps: number, look: Look): string
   return told;
 }
 
-/** Repeated or wobbling: drawn frame by frame, because it is no longer the way from one point to the next. */
-const isLive = (track: Track) => track.wobble !== undefined || (track.kind === 'points' && track.repeat !== undefined);
+/** Repeated, wobbling or linked: drawn frame by frame, because it is no longer the way from one point to the next. */
+const isLive = (track: Track) => track.wobble !== undefined || track.kind === 'link' || (track.kind === 'points' && (track.repeat !== undefined || track.linked === true));
+/** Between which values the drawing goes. What a link may reach is written with room to spare: only what it does counts. */
+function drawnExtent(track: Track, durationFrames: number): { min: number; max: number } {
+  if (track.kind !== 'link') return trackExtent(track);
+  const values = Array.from({ length: durationFrames }, (_, frame) => trackAt(track, frame));
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+/** The points someone wrote: a link has none. */
+const dotsOf = (track: Track) => (track.kind === 'points' && !track.linked ? track.points : []);
 
 /** Units per second at a frame, taken from the frames beside it. The jump of a new pass is a jump, not speed. */
 function liveSpeed(track: Track, frame: number, fps: number): number {
@@ -157,7 +170,7 @@ interface Shared {
 }
 
 function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGraph, look: Look, { fps, value, speed, from, to }: Shared): string {
-  const points = track.kind === 'points' ? track.points : [];
+  const points = dotsOf(track);
   const x = (frame: number) => LEFT + ((frame - from) / (to - from)) * PLOT;
   const y = (v: number) => {
     const share = (v - value.min) / (value.max - value.min);
@@ -210,7 +223,7 @@ function graphSvg({ track, prop }: LayerGraph['tracks'][number], graph: LayerGra
 /** Speed at the fastest place of a value. */
 function topSpeed(track: Track, durationFrames: number, fps: number): number {
   if (isLive(track)) return Math.max(...Array.from({ length: (durationFrames - 1) * 4 }, (_, n) => liveSpeed(track, n / 4, fps)));
-  const points = track.kind === 'points' ? track.points : [];
+  const points = dotsOf(track);
   return Math.max(...points.slice(0, -1).flatMap((a, i) => {
     const b = points[i + 1];
     return Array.from({ length: 101 }, (_, n) => speedAt(a, b, a.frame + ((b.frame - a.frame) * n) / 100, fps));
@@ -234,12 +247,12 @@ export function graphHtml(graphs: readonly LayerGraph[], manifest: AnimationMani
     const cards = graph.tracks.map((item) => {
       const look = lookOf(item.prop);
       const same = everyTrack.filter(({ prop }) => prop === item.prop);
-      const extents = same.map(({ track }) => trackExtent(track));
+      const extents = same.map(({ track, durationFrames }) => drawnExtent(track, durationFrames));
       const shared: Shared = {
         fps, from, to, speed: Math.max(...same.map(({ track, durationFrames }) => topSpeed(track, durationFrames, fps))) || 1,
         value: { min: Math.min(...extents.map(({ min }) => min)), max: Math.max(...extents.map(({ max }) => max)) },
       };
-      const points = item.track.kind === 'points' ? item.track.points : [];
+      const points = dotsOf(item.track);
       const told = [...describeModifiers(item.track, fps, look), ...points.slice(0, -1).map((point, i) => describeStretch(point, points[i + 1], fps, look))];
       const list = told.slice(0, MAX_SENTENCES).map((sentence) => `<li>${escape(sentence)}</li>`).join('') + (told.length > MAX_SENTENCES ? `<li>E mais ${told.length - MAX_SENTENCES} trechos, no desenho.</li>` : '');
       return `<article><h2>${escape(look.title)}</h2>${graphSvg(item, graph, look, shared)}<ul>${list}</ul></article>`;

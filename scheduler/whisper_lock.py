@@ -154,8 +154,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--media-seconds", type=float, help="how long those audios are in all, in seconds")
     ap.add_argument("--model", choices=sorted(COST_S), default="medium",
                     help="the model the command loads, for the estimate only (default: medium)")
+    ap.add_argument("--class", dest="job_class", metavar="CLASSE",
+                    help=f"{', '.join(scheduler.CLASSES)}: its place in the machine queue, and of what the command "
+                         f"queues (sets ${scheduler.CLASS_ENV})")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="-- command [args...]")
     args = ap.parse_args(argv)
+    scheduler.declare_class(ap, args.job_class)
     if args.log:
         os.environ[LOG_ENV] = args.log if args.log.lower() in ("stdout", "-") else str(Path(args.log).resolve())
     queue = lock_dir(args.lock_dir) / "queue"

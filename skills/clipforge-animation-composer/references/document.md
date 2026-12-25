@@ -55,7 +55,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
 
 ## Montar o documento
 
-- `clipforge.animation-document` **v2**, 1080 × 1920 a 30 fps, `brand` do
+- `clipforge.animation-document` **v2**, 1080 × 1920 ou 1920 × 1080 a 30 fps, `brand` do
   guia que você leu.
 - `audio.narration`: o bloco `work/audio-narration.json` (`narrationRevisionId`,
   `transcriptRevisionId`, `transcriptContentHash`). Copie-o sem mudar.
@@ -83,7 +83,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
   desconhecida. O documento é gravado **como foi escrito**: não o reformate entre
   a validação e a gravação.
 - A duração é do estilo; a validação avisa acima de 90 s e recusa acima de
-  180 s.
+  180 s. Na horizontal não há aviso, e o limite é 20 min.
 
 ## Tropeços já vistos
 
