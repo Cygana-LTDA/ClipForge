@@ -54,7 +54,9 @@
 }
 @media (max-width: 770px) {
   .project-summary { position: static; }
-  .editor-jumps { width: 100%; margin: 0 -.5rem; }
+  /* Wraps instead of scrolling: with the bar hidden, nothing told that a link was off the screen. */
+  .editor-jumps { flex-wrap: wrap; width: 100%; margin: 0 -.5rem; }
+  .editor-jumps a { padding-block: .5rem; }
   .editor-page [id^="editing-"] { scroll-margin-top: 0; }
   .edit-desk, .edit-desk:has(> .edit-inspector:empty) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .edit-desk > :is(.player-card, .transcript-card, .edit-inspector, .edit-timeline) { grid-area: auto; }

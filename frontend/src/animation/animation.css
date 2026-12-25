@@ -105,6 +105,56 @@
 .animation-json { display: grid; gap: .5rem; }
 .animation-json textarea { min-height: 32.5rem; font-size: .75rem; line-height: 1.125rem; }
 
+/* A value that moves (TrackField, CurveEditor): the drawing is in shares of the way, so it takes any width. */
+.animation-track { display: grid; gap: .625rem; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.animation-stretches { display: flex; gap: .375rem; overflow-x: auto; }
+.animation-studio .animation-stretches button { display: grid; gap: 1px; flex: 0 0 auto; min-height: 2.75rem; text-align: left; }
+.animation-stretches span { font-size: .75rem; color: var(--workspace-muted); }
+.animation-curve { display: grid; gap: .75rem; min-width: 0; max-width: 60rem; }
+.animation-curve-kinds { display: grid; gap: .375rem; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); }
+.animation-studio .animation-curve-kinds label { position: relative; display: grid; gap: .25rem; align-content: start; justify-items: center; min-height: 2.75rem; padding: .5rem .25rem .375rem; border-radius: .5rem; background: var(--workspace-hover); font-size: .75rem; font-weight: 400; line-height: 1.2; text-align: center; cursor: pointer; }
+.animation-curve-kinds label:hover { background: var(--workspace-hover-strong); }
+.animation-studio .animation-curve-kinds input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.animation-studio .animation-curve-kinds label:has(input:checked) { background: var(--workspace-accent-soft); color: var(--animation-accent); box-shadow: inset 0 0 0 2px var(--workspace-accent); }
+.animation-curve-kinds label:has(input:focus-visible) { outline: 2px solid var(--workspace-ink); outline-offset: 2px; }
+.animation-curve-kinds svg { width: 3rem; height: 2rem; overflow: visible; }
+.animation-curve svg path { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+/* The room around the plot keeps a handle at any corner whole and under the finger. */
+.animation-curve-graph { padding: 1.5rem; border-radius: .5rem; background: var(--animation-input); }
+.animation-curve-plot { position: relative; height: clamp(11rem, 30vh, 18rem); }
+.animation-curve-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.animation-curve-plot svg path { stroke: var(--workspace-accent); stroke-width: 3px; }
+.animation-curve-plot line { vector-effect: non-scaling-stroke; }
+.animation-curve-plot .is-end { stroke: var(--workspace-line-strong); stroke-dasharray: 4 4; }
+.animation-curve-plot .is-arm { stroke: var(--workspace-soft); stroke-width: 1.5px; }
+.animation-curve-plot .is-ramp { fill: var(--workspace-accent-soft); }
+.animation-curve-end { position: absolute; padding: 0 .25rem; transform: translateY(-110%); font-size: .75rem; color: var(--workspace-muted); pointer-events: none; }
+.animation-curve-end.is-start { transform: translateY(10%); }
+.animation-curve-now { position: absolute; width: .75rem; height: .75rem; margin: -.375rem; border-radius: 50%; background: var(--workspace-ink); pointer-events: none; }
+/* 44 px of touch around a small dot, whatever the size of the letters. */
+.animation-curve-handle { position: absolute; width: max(2.75rem, 44px); height: max(2.75rem, 44px); display: grid; place-content: center; transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; cursor: grab; }
+.animation-curve-handle::before { content: ""; width: 1.125rem; height: 1.125rem; border: .1875rem solid var(--animation-input); border-radius: 50%; background: var(--workspace-accent); box-shadow: 0 0 0 2px var(--workspace-accent); }
+.animation-curve-handle[data-shape="speed"] { cursor: ew-resize; }
+.animation-curve-handle:is([data-shape="elastic"], [data-shape="bounce"]) { cursor: ns-resize; }
+.animation-curve-handle[data-dragging] { cursor: grabbing; }
+.animation-curve-handle:focus-visible { outline: 2px solid var(--workspace-ink); outline-offset: -4px; }
+.animation-curve-handle output { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: .125rem .5rem; border-radius: .375rem; background: var(--workspace-hover-strong); color: var(--workspace-ink); font-size: .8125rem; white-space: nowrap; visibility: hidden; z-index: 1; }
+.animation-curve-handle:is([data-dragging], :focus-visible) output { visibility: visible; }
+.animation-curve-broken { min-height: 11rem; padding: 1rem; border-radius: .5rem; background: var(--animation-input); color: var(--animation-warning); }
+.animation-curve .curve-numbers { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); align-items: end; }
+.animation-studio .curve-numbers label { display: grid; gap: .25rem; font-size: .75rem; }
+.animation-rhythm { display: flex; align-items: center; gap: .75rem; }
+.animation-rhythm button { flex: 0 0 auto; }
+/* The two marks are the ends of the way; a curve that passes them has room on both sides. */
+.animation-rhythm-track { flex: 1; min-width: 0; padding: 0 18%; overflow: hidden; border-radius: 1rem; background: var(--animation-input); }
+.animation-rhythm-track > span { position: relative; display: block; height: 1.75rem; border: solid var(--workspace-line-strong); border-width: 0 1px; }
+.animation-rhythm-track i { position: absolute; top: 50%; width: 1rem; height: 1rem; margin: -.5rem; border-radius: 50%; background: var(--workspace-accent); }
+/* While a curve is open the picture stays in sight beside it, where there is a column for each; what is under it scrolls inside the column. */
+@media (min-width: 1251px) {
+  .animation-layout:has(.animation-curve) .animation-preview { position: sticky; top: calc(var(--workspace-bar) + .75rem); max-height: calc(100dvh - var(--workspace-bar) - 1.5rem); overflow-y: auto; }
+}
+@media (pointer: coarse) { .animation-track :is(button, input[type="number"]) { min-height: 2.75rem; } }
+
 /*
  * Player stage: the composition is laid out in the units of its format (--stage-width × --stage-height, set by ScaledStage)
  * and scaled. The box takes the width it has, up to the one that leaves the whole picture and the controls on the screen.

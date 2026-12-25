@@ -23,7 +23,7 @@ export const cyganaGuide: BrandGuideSource = {
   ],
   templates: [
     { id: 'tech-stage.scene', versions: [3], use: 'Explicação narrada de um sistema, com mockup e tabela de specs.' },
-    { id: 'dev-board.scene', versions: [2], use: 'Regra de negócio que se desenha passo a passo, com terminal e menu.' },
+    { id: 'dev-board.scene', versions: [3], use: 'Regra de negócio que se desenha passo a passo, com terminal e menu.' },
   ],
   sources: familySources('cygana'),
 };

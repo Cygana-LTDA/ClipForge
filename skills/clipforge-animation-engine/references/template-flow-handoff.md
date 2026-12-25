@@ -1,4 +1,4 @@
-# Template `flow.handoff` v2 — «Empurra-empurra»
+# Template `flow.handoff` v3 — «Empurra-empurra»
 
 Nasceu da primeira animação da Lotus Squad (roteiro 01, aprovado em
 15/12/2026). Serve a qualquer história em que **um caso passa de mão em mão
@@ -13,7 +13,7 @@ Código: `animation/src/templates/flow/handoff/` (`manifest.ts`, `logic.ts`
 com o modelo puro, `Handoff.tsx` que só pinta, `icons.ts`). Exemplo:
 `animation/examples/flow-handoff-demo.json` (kit `lotus`; o "logo" do exemplo é
 um placeholder de `examples/assets`). Golden: suíte `flow-handoff`. A v2 é a v1 com
-a legenda da `text.caption` v5.
+a legenda da `text.caption` v5; a v3 é a v2 com a base do ícone `laptop` fechada (`diagram.icon-draw` v2).
 
 ## Um palco, sete fases
 

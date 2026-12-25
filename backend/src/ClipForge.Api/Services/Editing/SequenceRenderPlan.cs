@@ -161,7 +161,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
-            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,format=yuv420p{captions}{black}[video]");
+            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format=yuv420p{captions}{black}[video]");
         }
         var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
         if (music is not null)

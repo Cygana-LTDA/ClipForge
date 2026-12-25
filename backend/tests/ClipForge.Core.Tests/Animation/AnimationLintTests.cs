@@ -203,6 +203,7 @@ public sealed class AnimationLintTests
     [Theory]
     [InlineData("lint.caption.object_overlap")]
     [InlineData("lint.caption.tone_mid_sentence")]
+    [InlineData("lint.caption.keyword_contrast")]
     [InlineData("lint.picture.cropped")]
     [InlineData("lint.text.touching")]
     [InlineData("lint.pattern.text_covered")]

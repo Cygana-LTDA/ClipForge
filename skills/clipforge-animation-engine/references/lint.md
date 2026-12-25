@@ -85,7 +85,7 @@ Resposta:
 | `lint.flash.red` | aviso | Vermelho vivo que aparece e some em área grande | > 1 vez em 1 s | Troque por um vermelho mais escuro, deixe a troca suave ou diminua a área. |
 | `lint.flash.sustained` | aviso | Claro e escuro se alternando sem parar, mesmo dentro do limite por segundo | > 5 s | Pare de piscar antes, ou diminua a área ou a diferença. |
 | `lint.flash.stripes` | aviso | 5 pares ou mais de listras regulares que piscam ou vão e voltam; correndo num sentido só, passam | 25% da tela; 2 vezes em 5 s | Deixe as listras paradas ou correndo, ou diminua o contraste. |
-| `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
+| `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, por si ou por vínculo, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
 | `lint.pattern.text_covered` | aviso | Num `motion.pattern`, texto de uma cópia debaixo de outra cópia | 25% do texto | Aumente a distância entre as cópias, ou diminua `vary` ou o desenho. |
 | `lint.pattern.copy_off_screen` | aviso | Cópia que ninguém vê, fora da tela em todos os quadros medidos | — | Diminua `count` ou a área. Se for de propósito, ignore. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
@@ -94,6 +94,7 @@ Resposta:
 | `lint.transition.event_covered` | aviso | Checagem estática: um evento marcado por palavra ou por quadro da cena começa com a cena ainda entrando | — | Encurte a transição, comece a cena antes ou marque o evento numa palavra depois dela. |
 | `lint.caption.object_overlap` | aviso | A legenda sobre o rosto de um personagem ou sobre outro texto, ou um objeto da cena que se move por baixo dela | 20% da menor das duas caixas; 10% da legenda para o que passa | Olhe o quadro. Se atrapalhar, mude o lugar da legenda ou do objeto. |
 | `lint.caption.tone_mid_sentence` | aviso | Duas legendas `pill` seguidas trocam de `tone` no meio da frase | — | Se não for de propósito, passe o corte para o fim da frase. |
+| `lint.caption.keyword_contrast` | aviso | Legenda `pill` sem `tone`, com `keywords`: letra contra o destaque, pelas cores do documento | < 3:1 (texto grande) ou 4,5:1 | `keywordTextColor` (v6) ou outro `keywordColor`. |
 | `lint.picture.cropped` | aviso | Só na horizontal: foto ou vídeo em pé com `fit: cover`, no `focusY` padrão, em `media.image`, `media.ken-burns` ou `media.video` | menos de 50% da altura aparece | Use `fit: whole` (ou `travel` no `media.ken-burns`), escolha a faixa com `focusY`, ou estreite a caixa. |
 | `lint.text.touching` | aviso | Só na horizontal: dois nomes vizinhos de `data.scale-compare` colados ou um sobre o outro | menos de 12 px entre eles | Encurte o nome do `path`, ou compare menos países. |
 | `lint.lottie.text_unmeasured` | aviso | A camada mostra um Lottie com camada de texto, que o lint não consegue medir | — | Confira o texto nos quadros, ou tire-o do arquivo e use um elemento de texto por cima. |

@@ -66,7 +66,7 @@ degradê.
 
 ## Elementos
 
-### `map.reveal` v1 — mapa com regiões destacadas
+### `map.reveal` v2 — mapa com regiões destacadas
 
 | Prop | Padrão | Uso |
 |---|---|---|
@@ -74,6 +74,7 @@ degradê.
 | `mode` | `fill` | `fill` = a cor aparece; `draw` = o contorno é desenhado (`stroke-dashoffset`) e depois preenchido. |
 | `startFrame`, `revealFrames`, `stagger` | 6, 18, 8 | Início do primeiro, duração de cada entrada, intervalo entre destaques. |
 | `projection`, `focus`, caixa | `equal-earth`, mundo, palco | Veja acima. |
+| `centerLongitude` | — | Só na v2. Longitude do meio do mapa (180 mostra o Pacífico inteiro), como no `map.route`. |
 | `landColor`, `borderColor`, `borderWidth` | `#2E2E2E`, `#000000`, 3 | Fronteiras com no mínimo 3 px (o lint bloqueia traços mais finos). As fronteiras ficam por cima dos destaques, então vizinhos da mesma cor continuam separados. |
 
 ### `map.route` v1 — rota entre lugares
@@ -104,7 +105,9 @@ Linha entre 2 a 8 paradas, que pode se desenhar e levar camadas da cena (um avi�
 - `highlights` pinta países, sem entrada. Para a entrada, ponha um `map.reveal` por baixo com o mesmo `focus`,
   `projection` e caixa, e `land: false` na rota.
 - **A rota cruza a borda do mapa** (Nova York a Tóquio): a mensagem traz a `centerLongitude` que gira o mapa. Um
-  `map.reveal` por baixo não gira; nesse caso use o mapa da própria rota.
+  `map.reveal` v2 por baixo gira com a mesma `centerLongitude`. A validação já recusa esse cruzamento
+  (`props.route.crosses_border`) no mundo inteiro ou com `centerLongitude`; com `focus` sem ela, e para parada fora do
+  mapa, só o lint e o render avisam.
 - Olhe o trajeto antes do vídeo: `npm run path -- <doc>.json --layer <cena/camada> --out <trajeto>.png`.
 
 ### `map.flag-fill` v1 — país preenchido com a bandeira

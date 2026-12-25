@@ -54,7 +54,7 @@
           "id": "f792c59d-dc7f-4571-96e5-6e48405613de",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 120,
@@ -376,7 +376,7 @@
           "id": "d6c3b8fe-a153-497b-800e-7edeeaae534a",
           "element": {
             "id": "diagram.icon-draw",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 120,

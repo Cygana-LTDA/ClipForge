@@ -1,0 +1,23 @@
+{
+  "document": "route-crosses-border.json",
+  "context": "../../context/templates.context.json",
+  "note": "A borda do mapa fica no meridiano oposto ao do meio: 10° E no mundo inteiro, ou centerLongitude. Com países enquadrados e sem centerLongitude, só o render sabe.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.route.crosses_border",
+      "path": "/scenes/0/layers/0/props/stops/1"
+    },
+    {
+      "severity": "error",
+      "code": "props.route.crosses_border",
+      "path": "/scenes/0/layers/0/props/stops/2"
+    },
+    {
+      "severity": "error",
+      "code": "props.route.crosses_border",
+      "path": "/scenes/0/layers/4/props/stops/1"
+    }
+  ]
+}

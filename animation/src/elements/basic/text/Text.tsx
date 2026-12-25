@@ -6,13 +6,17 @@ import { textEntry, type TextProps } from './manifest.ts';
 const MARK = { prop: '/text', maxLines: textEntry.props.text.maxLines } as const;
 
 /**
- * basic.text v1 — static text block centered on (x, y), in pixels of the document's screen.
- * Wraps inside a box limited by the minimum safe margins (48 left, 130 right); in the horizontal, by the text area.
+ * basic.text v1 and v2 — static text block centered on (x, y), in pixels of the document's screen; v2 may put x on its
+ * left or right edge (`anchor`). Wraps inside a box limited by the minimum safe margins (48 left, 130 right); in the
+ * horizontal, by the text area. An edge at x also stops the box at the margin in front of it.
  */
 export function Text({ props }: { props: TextProps }) {
   const color = useColor(props.color);
   const body = useFontFamily('body');
   const { horizontal, width, textArea } = useScreen();
+  const [left, right] = horizontal ? [textArea.left, textArea.right] : [48, width - 130];
+  const anchor = props.anchor ?? 'center';
+  const room = anchor === 'left' ? right - props.x : anchor === 'right' ? props.x - left : 0;
   return (
     <div
       {...textMark(MARK)}
@@ -20,9 +24,11 @@ export function Text({ props }: { props: TextProps }) {
         position: 'absolute',
         left: props.x,
         top: props.y,
-        transform: 'translate(-50%, -50%)',
+        // Whole literals: it never moves, and lint:determinism reads a filled template as a resting animation.
+        transform: anchor === 'left' ? 'translate(0, -50%)' : anchor === 'right' ? 'translate(-100%, -50%)' : 'translate(-50%, -50%)',
         width: 'max-content',
-        maxWidth: horizontal ? textArea.right - textArea.left : width - 48 - 130,
+        // An x already past the margin leaves no room to wrap in: the full box then, and the lint names the overrun.
+        maxWidth: room > 0 ? Math.min(room, right - left) : right - left,
         color,
         fontFamily: body,
         fontWeight: 700,

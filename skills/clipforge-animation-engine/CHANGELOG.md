@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+- **Curva na tela (2026-12-25).** O motor e o documento não mudam.
+  - O Studio edita a curva de cada trecho arrastando, pelo teclado ou digitando, e ganha desfazer e refazer (`references/studio.md`).
+
 - **0.55.0 (2026-12-25, padrões).** Opção nova; nenhum desenho publicado muda e nada disso é padrão.
   - `motion.pattern` v1: uma camada repetida em linha, grade, círculo, espalhada ou por um caminho, com atraso ou fase por cópia, variação por semente e exceções. Guia em `references/elements-frames.md`; exemplos `animation/examples/pattern-demo.json` e `pattern-wide-demo.json`.
   - Tipo de prop `pattern` e erros `pattern.*` (`docs/index.html#animacao-padrao`).
   - `npm run sheet -- <doc>.json --seeds 1,2,3,4,5,6`: folha de variações, uma linha por semente.
   - O lint mede cada cópia; avisos `lint.pattern.text_covered` e `lint.pattern.copy_off_screen`.
+
+- **Pendências 138, 139, 141 e 154 (2026-12-25).** Opções em versões novas; documento salvo sai igual.
+  - `diagram.icon-draw` v2 (base do `laptop`), `data.bar-reveal` v2 (`max`), `basic.text` v2 (`anchor`), `text.caption` v6 (`keywordTextColor`) e `map.reveal` v2 (`centerLongitude`).
+  - Erro `props.route.crosses_border` na validação e avisos `lint.caption.keyword_contrast` e, por vínculo, `lint.text.wobble`.
+  - `dev-board.scene` v3 e `flow.handoff` v3: o mesmo `laptop` de base fechada.
+  - Guias de marca indicam essas v3; os exemplos passam à versão nova onde ela desenha igual.
 
 - **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
   - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).

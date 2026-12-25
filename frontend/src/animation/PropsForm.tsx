@@ -7,6 +7,8 @@ import { asArr, asObj, blankValue, enumValues } from './documentModel'
 import type { BlankContext, Obj } from './documentModel'
 import { describeAsset, refusalReasons } from './playerAssets'
 import type { RefusalReason } from './playerAssets'
+import TrackField from './TrackField'
+import type { LayerClock, UndoButton } from './TrackField'
 
 /**
  * Props form generated from the manifest schema of a template or element.
@@ -21,10 +23,15 @@ import type { RefusalReason } from './playerAssets'
 export type FieldContext = BlankContext & {
   brandColors: Record<string, string>
   issuesAt: (pointer: string) => ValidationIssue[]
+  /** Everything inside the value at `pointer`, for a field that shows it whole. */
+  issuesUnder: (pointer: string) => ValidationIssue[]
   /** The other layers of the scene being edited, for layerRef props (LayersEditor); absent elsewhere. */
   siblingLayers?: { id: string; label: string }[]
   /** The project's asset store (F5); absent where no project is known (the asset field is then a plain UUID input). */
   assets?: AssetFieldContext
+  /** When the values of the layer being edited happen (LayersEditor); absent outside a layer. */
+  clock?: LayerClock
+  undo?: UndoButton
 }
 
 export type AssetFieldContext = {
@@ -125,8 +132,8 @@ function describeDefault(value: unknown) {
   return typeof value === 'string' ? value : JSON.stringify(value)
 }
 
-function Issues({ pointer, context }: { pointer: string; context: FieldContext }) {
-  const issues = context.issuesAt(pointer)
+function Issues({ pointer, context, inside = false }: { pointer: string; context: FieldContext; inside?: boolean }) {
+  const issues = inside ? context.issuesUnder(pointer) : context.issuesAt(pointer)
   if (issues.length === 0) return null
   return <ul className="animation-field-issues">{issues.map((issue, index) =>
     <li key={index} data-severity={issue.severity}><code>{issue.code}</code> {issue.message}</li>)}</ul>
@@ -275,12 +282,12 @@ function ValueControl(props: ValueProps) {
     }
     case 'track': {
       const track = asObj(value)
-      const points = asArr(track.points).length
-      // The form only edits a fixed value: a number typed over points or a wobble would silently throw the movement away.
-      if ('points' in track || 'wobble' in track) return <div className="animation-row">
-        <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{'points' in track ? `Movimento em ${points} ${points === 1 ? 'ponto' : 'pontos'}${'repeat' in track ? ', que se repete' : ''}${'wobble' in track ? ', com tremor' : ''}` : `Tremor em volta de ${String(track.value)}`}, escrito no documento.</span>
-        <button type="button" className="animation-link" onClick={() => onChange(blankValue(schema, context))}>trocar por valor fixo</button>
-      </div>
+      // The number field is only for a fixed value: typed over points, a wobble or a link it would silently throw the movement away.
+      if ('points' in track || 'wobble' in track || 'link' in track) return <>
+        <TrackField value={track} pointer={pointer} label={label} clock={context.clock} undo={context.undo} onChange={onChange}
+          onFix={() => onChange(blankValue(schema, context))} />
+        <Issues pointer={pointer} context={context} inside />
+      </>
       return <div className="animation-row">
         <input {...common} type="number" min={schema.min} max={schema.max} step="any" value={typeof track.value === 'number' ? track.value : ''}
           placeholder={describeDefault(fallback === undefined ? undefined : asObj(fallback).value)}

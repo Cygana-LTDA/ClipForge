@@ -34,7 +34,7 @@ export function templateStaticIssues(composition: ResolvedComposition): LintIssu
     if (scene.kind !== 'template') return;
     if (scene.template.id === 'dev-board.scene') {
       const props = scene.props as unknown as DevBoardProps;
-      for (const hit of penOverText(props, composition.words ?? [], scene.startFrame, scene.durationFrames)) {
+      for (const hit of penOverText(props, composition.words ?? [], scene.startFrame, scene.durationFrames, scene.template.version >= 3 ? 2 : 1)) {
         const pen = props.steps![hit.penStep];
         const text = props.steps![hit.textStep];
         issues.push({

@@ -2,4 +2,4 @@ faster-whisper==1.2.1
 # faster-whisper 1.2.1 still passes metadata_errors, removed by PyAV 19.
 av>=11,<19
 # The recommended extras provide EJS for YouTube and the HTTP client used by the TikTok extractor.
-yt-dlp[default,pin-curl-cffi]==2026.10.26
+yt-dlp[default,pin-curl-cffi]==2026.12.12

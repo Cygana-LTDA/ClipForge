@@ -189,6 +189,8 @@ export const LintCodes = {
   // sentence (lint/caption-tone.ts) (warnings).
   captionObjectOverlap: 'lint.caption.object_overlap',
   captionToneMidSentence: 'lint.caption.tone_mid_sentence',
+  // Letters of a keyword against its pill (lint/caption-tone.ts) (warning).
+  captionKeywordContrast: 'lint.caption.keyword_contrast',
   // What goes wrong only on the horizontal screen (lint/wide-screen.ts) (warnings).
   pictureCropped: 'lint.picture.cropped',
   textTouching: 'lint.text.touching',

@@ -29,28 +29,15 @@ public sealed partial class SequenceReviewTests
         Assert.Equal("", canvas);
 
         var pictures = new List<string>();
-        for (var from = 0; from < 72; from += 24) pictures.AddRange(await HashesAsync(Whole with { StartFrame = from, EndFrame = from + 24 }, false));
-        Assert.Equal(await HashesAsync(Whole, false), pictures);
+        for (var from = 0; from < 72; from += 24) pictures.AddRange(await HashesAsync(plan, source, canvas, Whole with { StartFrame = from, EndFrame = from + 24 }, false));
+        Assert.Equal(await HashesAsync(plan, source, canvas, Whole, false), pictures);
         Assert.Equal(72, pictures.Distinct().Count());
 
         var windows = renderer.SoundWindows(plan.Document, Whole);
         Assert.Equal([(0L, 24L), (24L, 48L), (48L, 72L)], windows.Select(window => (window.StartFrame, window.EndFrame)));
         var sounds = new List<string>();
-        foreach (var window in windows) sounds.AddRange(await HashesAsync(window, true));
-        Assert.Equal(await HashesAsync(Whole, true), sounds);
-
-        async Task<string[]> HashesAsync(SequenceReviewSpec window, bool sound)
-        {
-            var folder = Directory.CreateDirectory(Path.Combine(_root, Guid.NewGuid().ToString("N"))).FullName;
-            var arguments = await SequenceReviewRenderer.PreparePieceAsync(plan, window, source, canvas, sound, folder, default);
-            if (!sound && window.StartFrame == 24) Assert.Contains("1.8", arguments);
-            // The same command, without the encoder. The sound is cut in frames of the video to be compared.
-            var graph = Path.Combine(folder, "sequence.ffgraph");
-            if (sound) await File.WriteAllTextAsync(graph, (await File.ReadAllTextAsync(graph)).Replace("[audio]", ",asetnsamples=1600[audio]", StringComparison.Ordinal));
-            await _runner.RunAsync("ffmpeg", [.. arguments.TakeWhile(value => value is not ("-c:v" or "-c:a")), "-f", "framehash", "-hash", "md5", "quadros.txt"], default, folder);
-            return (await File.ReadAllLinesAsync(Path.Combine(folder, "quadros.txt"))).Where(line => line.Length > 0 && line[0] != '#')
-                .Select(line => line.Split(',')[^1].Trim()).ToArray();
-        }
+        foreach (var window in windows) sounds.AddRange(await HashesAsync(plan, source, canvas, window, true));
+        Assert.Equal(await HashesAsync(plan, source, canvas, Whole, true), sounds);
 
         static SequenceRenderPlan LongPlan()
         {
@@ -70,6 +57,47 @@ public sealed partial class SequenceReviewTests
 
         static AssemblySegment Cut(int id, decimal from, decimal to, long at) => SequenceAssembler.FromCut(new(new Guid(id, 0, 0, new byte[8]), null, null,
             $"T{id}", from, to, null, [new("c", 0, .9m, "Legenda que atravessa a emenda", null, null)]), at, true, true);
+    }
+
+    /// <summary>The first and the last piece have the original, in the full range many phones record, and the one between them is black.
+    /// Each command of FFmpeg settles the colors by itself, and all of them have to settle the same.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheColorsOfAFullRangeOriginalDoNotChangeAtAJoint()
+    {
+        var source = Path.Combine(_root, "celular.mp4");
+        await _runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=1", "-vf", "scale=out_range=pc:out_color_matrix=bt709,format=yuv420p",
+            "-c:v", "libx264", "-color_range", "pc", "-colorspace", "bt709", source], default);
+        var described = new SequenceSource(Guid.NewGuid(), "celular.mp4", new string('a', 64), 0, 1_000_000, [new(0, "video", new(1, 15_360), 0, 15_360, null)]);
+        var assembly = new SequenceAssembly(30, SequenceAssembler.DefaultTracks, [Cut(1, 0), Cut(2, 20)], Format: "horizontal");
+        var renderer = new SequenceReviewRenderer(_runner);
+        var plan = await renderer.ReadRangeAsync(new(SequenceAssembler.Project(SequenceProjection.Build(Guid.NewGuid(), "Celular", described, [], "horizontal"),
+            "Celular", assembly), new Dictionary<Guid, EditDocument>()), source, default);
+        Assert.True(plan.FullRange);
+        var canvas = await renderer.CanvasColorAsync(plan, source, default);
+        Assert.Equal(",setparams=colorspace=bt709:range=pc", canvas);
+        var whole = Whole with { EndFrame = 30 };
+        var pieces = new List<string>();
+        for (var from = 0; from < 30; from += 10) pieces.AddRange(await HashesAsync(plan, source, canvas, whole with { StartFrame = from, EndFrame = from + 10 }, false));
+        Assert.Equal(await HashesAsync(plan, source, "", whole, false), pieces);
+        // Without the range of the whole video, the black piece would come out in another shade.
+        Assert.NotEqual(pieces[10], (await HashesAsync(plan, source, "", whole with { StartFrame = 10, EndFrame = 20 }, false))[0]);
+
+        static AssemblySegment Cut(int id, long at) => SequenceAssembler.FromCut(
+            new(new Guid(id, 0, 0, new byte[8]), null, null, $"T{id}", 0, 1 / 3m, null, []), at, false, false);
+    }
+
+    /// <summary>What the command of a piece draws or sounds, frame by frame, without the encoder.</summary>
+    private async Task<string[]> HashesAsync(SequenceRenderPlan plan, string source, string canvas, SequenceReviewSpec window, bool sound)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, Guid.NewGuid().ToString("N"))).FullName;
+        var arguments = await SequenceReviewRenderer.PreparePieceAsync(plan, window, source, canvas, sound, folder, default);
+        if (!sound && window.StartFrame == 24) Assert.Contains("1.8", arguments);
+        var graph = Path.Combine(folder, "sequence.ffgraph");
+        if (sound) await File.WriteAllTextAsync(graph, (await File.ReadAllTextAsync(graph)).Replace("[audio]", ",asetnsamples=1600[audio]", StringComparison.Ordinal));
+        await _runner.RunAsync("ffmpeg", [.. arguments.TakeWhile(value => value is not ("-c:v" or "-c:a")), "-f", "framehash", "-hash", "md5", "quadros.txt"], default, folder);
+        return (await File.ReadAllLinesAsync(Path.Combine(folder, "quadros.txt"))).Where(line => line.Length > 0 && line[0] != '#')
+            .Select(line => line.Split(',')[^1].Trim()).ToArray();
     }
 
     [Fact]

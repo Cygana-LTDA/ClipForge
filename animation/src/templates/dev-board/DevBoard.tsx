@@ -28,12 +28,14 @@ type Fonts = Record<DiagramFont, string>;
 interface StepContext {
   resolve: (value: string) => string;
   fonts: Fonts;
+  /** Version of the `diagram.icon-draw` shapes. */
+  iconVersion: number;
 }
 
 const fail = (index: number, step: DevBoardStep, message: string): Error => new Error(`runtime.render_failed: dev-board: passo ${index} ("${step.kind}"): ${message}`);
 
 /** One step at its local frame (>= 0). Payloads are guaranteed by planSteps; the checks here only narrow the types. */
-function renderStep(step: DevBoardStep, index: number, local: number, { resolve, fonts }: StepContext): ReactNode {
+function renderStep(step: DevBoardStep, index: number, local: number, { resolve, fonts, iconVersion }: StepContext): ReactNode {
   const base = joinPointer('/steps', index);
   const x = toFrameX(step.x);
   const y = toFrameY(step.y);
@@ -42,7 +44,7 @@ function renderStep(step: DevBoardStep, index: number, local: number, { resolve,
     case 'icon': {
       const p = step.icon;
       if (!p) throw fail(index, step, 'falta icon.');
-      return <IconDrawView props={{ ...p, x, y }} color={resolve(p.color)} fontFamily={fonts[p.font]} progress={drawProgress(local, p.drawFrames)} mark={{ prop: joinPointer(base, 'icon', 'label'), maxLines: 1 }} />;
+      return <IconDrawView props={{ ...p, x, y }} color={resolve(p.color)} fontFamily={fonts[p.font]} progress={drawProgress(local, p.drawFrames)} mark={{ prop: joinPointer(base, 'icon', 'label'), maxLines: 1 }} version={iconVersion} />;
     }
     case 'line': {
       const p = step.line;
@@ -184,7 +186,7 @@ function renderStep(step: DevBoardStep, index: number, local: number, { resolve,
 }
 
 /** dev-board.scene v1 ("Lousa dev"). */
-export function DevBoard({ props, captionVersion = 1 }: { props: DevBoardProps; captionVersion?: number }) {
+export function DevBoard({ props, captionVersion = 1, iconVersion = 1 }: { props: DevBoardProps; captionVersion?: number; iconVersion?: number }) {
   const frame = useFrame();
   const scene = useScene();
   const words = useNarrationWords();
@@ -194,7 +196,7 @@ export function DevBoard({ props, captionVersion = 1 }: { props: DevBoardProps; 
   const plan = planSteps(steps, words, scene.startFrame);
   if (!plan.ok) throw new Error(`runtime.render_failed: dev-board: ${plan.reason}`);
   const plans: StepPlan[] = plan.plans;
-  const pen = props.pen ? penAt(steps, plans, frame) : null;
+  const pen = props.pen ? penAt(steps, plans, frame, iconVersion) : null;
   return (
     <div style={{ position: 'absolute', inset: 0, background: resolve(props.background) }}>
       {props.label !== undefined && (
@@ -254,7 +256,7 @@ export function DevBoard({ props, captionVersion = 1 }: { props: DevBoardProps; 
         if (fade <= 0) return null;
         return (
           <div key={i} style={fade < 1 ? { opacity: fade } : undefined}>
-            {renderStep(step, i, local, { resolve, fonts })}
+            {renderStep(step, i, local, { resolve, fonts, iconVersion })}
           </div>
         );
       })}
@@ -277,4 +279,9 @@ export function DevBoard({ props, captionVersion = 1 }: { props: DevBoardProps; 
 /** dev-board.scene v2: the caption follows text.caption v5. */
 export function DevBoardV2({ props }: { props: DevBoardProps }) {
   return <DevBoard props={props} captionVersion={5} />;
+}
+
+/** dev-board.scene v3: v2 with the base of the laptop icon closed. */
+export function DevBoardV3({ props }: { props: DevBoardProps }) {
+  return <DevBoard props={props} captionVersion={5} iconVersion={2} />;
 }

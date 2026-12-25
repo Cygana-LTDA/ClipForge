@@ -3,9 +3,10 @@
 ## Unreleased
 
 - **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
+- **Nomes mais curtos na lista de operações (2026-12-25).** Na tela, «Tratar a voz e o áudio do trecho» e «Título com tempo próprio», para caberem no celular. Na API nada muda.
 - **Texto na tela deitada (2026-12-24).** Legenda, destaque, caixa e título funcionam na sequência deitada: por que informar `x` e `y`, o que acontece com a legenda de um corte e os dois avisos novos.
 - **Imagem de outra forma, a escolha na tela (2026-12-25).** Onde a tela pergunta como entra a gravação ou o B-roll que não é 16:9.
-- **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. O pedido já funciona pela API.
+- **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. O pedido funciona pela API e pela tela.
 - **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
 - **Imagem na tela deitada (2026-12-25).** Enquadramento, zoom, B-roll e layouts lado a lado já funcionam; gravação que não é 16:9 pede uma escolha da pessoa, com as três opções explicadas.

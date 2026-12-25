@@ -268,6 +268,7 @@ public sealed partial class SequenceReviewService
             await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, document.Graphics?.Items ?? [], deadline.Token);
             var plan = new SequenceRenderPlan(document, edits.ToDictionary(row => row.Key, row => EditRevisionService.Parse(row.Value)),
                 new SequenceFonts(), visual, graphics) { Kept = Sources.KeptSource.Of(project)?.Ranges };
+            plan = await renderer.ReadRangeAsync(plan, project.SourcePath, deadline.Token);
             return await read(plan, project.SourcePath, work, deadline.Token);
         }
         finally

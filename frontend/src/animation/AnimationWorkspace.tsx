@@ -17,6 +17,7 @@ import type { FontTokens } from './brandFonts'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
 import { draftSize, formatChange, formatLabel, formatOfText, limitLabel, manifestForFormat, sizeLabel } from './documentFormat'
+import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './documentHistory'
 import ExchangePanel from './ExchangePanel'
 import {
   asArr, asObj, clock, dataIds, entryKey, layersScene, locatePointer, parseDocument, pointerSegments, serializeDocument,
@@ -80,7 +81,17 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   const [loadError, setLoadError] = useState('')
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [opening, setOpening] = useState('')
-  const [text, setText] = useState('')
+  const [history, setHistory] = useState(() => startHistory(''))
+  const text = history.present
+  /** A change made by the person: one more step to undo. */
+  const setText = useCallback((next: string | ((current: string) => string)) => {
+    const gesture = gestureOf(document.activeElement)
+    setHistory(current => record(current, typeof next === 'string' ? next : next(current.present), gesture))
+  }, [])
+  const undoStep = useCallback(() => setHistory(undo), [])
+  const redoStep = useCallback(() => setHistory(redo), [])
+  /** Another document in the editor: there is nothing of it to undo. */
+  const openText = useCallback((next: string) => setHistory(startHistory(next)), [])
   const [sceneIndex, setSceneIndex] = useState(0)
   const [tab, setTab] = useState<Tab>('scene')
   const [frame, setFrame] = useState(0)
@@ -123,19 +134,19 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       const current = project.project.currentRevisionId
       if (!current) {
         setLoaded({ revisionId: null, text: '' })
-        setText(starterDocument(first.manifest))
+        openText(starterDocument(first.manifest))
         return
       }
       try {
         const document = await animationApi.document(projectId, current, signal)
         setLoaded({ revisionId: current, text: document })
-        setText(document)
+        openText(document)
       } catch (err) {
         if (!isAbort(err)) setLoadError(errorText(err))
       }
     }, () => { /* each failure is already shown by its own handler above */ })
     return () => controller.abort()
-  }, [projectId])
+  }, [projectId, openText])
 
   const dirty = !!loaded && (loaded.revisionId === null || text !== loaded.text)
   useEffect(() => {
@@ -219,14 +230,36 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       const seen = new Set<string>()
       return issues.filter(issue => issue.path === pointer && !seen.has(issue.code) && seen.add(issue.code))
     },
-  }), [documentBrand, doc, issues, assetList, assetError, importFile])
+    issuesUnder: pointer => {
+      const seen = new Set<string>()
+      return issues.filter(({ path, code }) => path.startsWith(pointer + '/') && !seen.has(code + path) && seen.add(code + path))
+    },
+    undo: { can: history.past.length > 0, run: undoStep },
+  }), [history.past.length, undoStep, documentBrand, doc, issues, assetList, assetError, importFile])
 
   const edit = useCallback((change: (doc: Obj) => void) => setText(current => {
     const next = parseDocument(current)
     if (!next.ok) return current
     change(next.doc)
     return serializeDocument(next.doc)
-  }), [])
+  }), [setText])
+
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || isTyped(document.activeElement)) return
+      const key = event.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      event.preventDefault()
+      if (key === 'y' || event.shiftKey) redoStep()
+      else undoStep()
+    }
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [undoStep, redoStep])
+  /** A drag, a held key and a field left behind each end their step. */
+  const endGesture = (event: { target: EventTarget }) => {
+    if ((event.target as Element).closest?.('[data-gesture]')) setHistory(seal)
+  }
 
   // Focus the field an issue points to, after the tab/scene switch rendered.
   useEffect(() => {
@@ -275,6 +308,12 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     if (scene) setFrame(scene.startFrame)
   }, [composition])
 
+  /** From a value that moves: where the picture is below the editor, as on a phone, the page goes to it. */
+  function showFrame(next: number) {
+    setFrame(next)
+    root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
+  }
+
   /** From the Player: the scene on screen opens in the editor, and the frame stays. */
   function editSceneOnScreen(id: string) {
     const index = scenes.findIndex(scene => asObj(scene).id === id)
@@ -289,7 +328,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     try {
       const document = await animationApi.document(projectId, revisionId)
       setLoaded({ revisionId, text: document })
-      setText(document)
+      openText(document)
       setServerCheck(null); setShot(null); setSaveMessage(null)
     } catch (err) {
       setLoadError(errorText(err))
@@ -408,7 +447,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     <p role="alert" className="animation-error">{loadError}</p>
   </main>
 
-  return <main className="animation-studio" ref={root}>
+  return <main className="animation-studio" ref={root} onBlur={() => setHistory(seal)} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyUp={endGesture}>
     <nav aria-label="Navegação do Studio"><a href="/animation">← Todas as animações</a></nav>
     <header className="animation-head">
       <div>
@@ -420,6 +459,8 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         </p>
       </div>
       <div className="animation-row">
+        <button type="button" disabled={history.past.length === 0} title="Ctrl+Z" onClick={undoStep}>Desfazer</button>
+        <button type="button" disabled={history.future.length === 0} title="Ctrl+Y" onClick={redoStep}>Refazer</button>
         <button type="button" className="animation-primary" disabled={!dirty || saving || !parsed.ok || !detail || !!otherFormat} onClick={() => void save()}>
           {saving ? 'Salvando…' : 'Salvar revisão'}
         </button>
@@ -499,7 +540,8 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
           {!loaded && <p role="status" className="animation-muted">{opening ? 'Abrindo a revisão…' : 'Carregando o documento…'}</p>}
           {loaded && tab !== 'json' && tab !== 'exchange' && tab !== 'guide' && !doc && <p className="animation-error">O texto não é JSON válido ({parsed.ok ? '' : parsed.error}). Corrija na aba JSON.</p>}
           {loaded && tab === 'scene' && doc && manifest && (scenes.length
-            ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit} />
+            ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit}
+              preview={{ composition, frame, onSeek: showFrame }} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
           {loaded && tab === 'data' && doc && <DataEditor data={doc.data} context={fieldContext} referenced={referenced}
             onChange={next => edit(target => { if (next === undefined) delete target.data; else target.data = next })} />}

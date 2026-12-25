@@ -31,8 +31,6 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-120. **Ray tracing do EEVEE.** Um comentário de `scene3d/builder/procedural.py` (`_lens`) diz que ele está desligado, e
-    `engines.py` liga (`use_raytracing = True`). Ver qual vale, porque a lente foi feita sem refração por causa disso.
 
 ### Decisões do usuário
 
@@ -93,8 +91,6 @@ O que falta: `docs/melhorias-producao.md`.
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som. (PRO S9)
-146. **Erro ao importar uma peça não diz o campo.** `invalid_asset_metadata` só pede um JSON válido; com a data errada, nada aponta `accessedAt`.
-147. **Limite do roteiro em vídeo longo.** São até 40 blocos e 200 parágrafos; o teste de 10 min usou 187, e um vídeo maior pode estourar.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
@@ -216,11 +212,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-138. **Ícone de notebook com a base torta.** No `diagram.icon-draw`, o `laptop` desenha a linha de baixo na diagonal, porque falta um
-    canto no traço. Corrigir muda um desenho já publicado: precisa de versão nova.
-139. **Faltas que o vídeo de prova deitado mostrou.** `data.bar-reveal` enche a barra com o maior valor, então 70% parece 100%: falta
-    uma opção de máximo. `basic.text` com `align: left` ainda usa `x` como o meio do bloco, e o texto corta. `text.caption` em
-    `pill` com destaque de cor clara fica sem contraste. Detalhes em `artifacts/horizontal-2026-12/relatorios/etapa2-prova.md`.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
 148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.
@@ -229,9 +220,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
 133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
     Falta uma regra única em `.gitattributes`.
-134. **Erros da API que não dizem a causa.** Serviço novo numa rota derruba os testes que montam a API à mão, com «The input does
-    not contain any JSON tokens» (a lista de serviços está em `SequenceReviewContextTests.cs`). E a API aberta com
-    `--contentRoot .` procura o manifesto da animação dentro de `bin/`; com o caminho completo funciona.
 
 ### Edição
 
@@ -239,18 +227,20 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     em vídeo longo e não roda com cerca de 170 cortes ou mais. Até lá, confira em janelas (`startFrame` e `endFrame`).
     As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
     A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
-    **Na tela do programa** falta mostrar os campos de `personFraming`, `message` e `enlargement` do reenquadramento: sem `size`, o
-    pedido é recusado.
+    Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
-141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
-    validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
-    Pacífico não ganha países com entrada animada.
-154. **Grupo e vínculo: o que falta.** O aviso de texto que treme não vê o tremor que chega por um vínculo com outra camada. E
-    a Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
+141. **Rota no mapa: o que falta.** A API já recusa a rota que cruza a borda no mundo inteiro ou com `centerLongitude`.
+    Parada fora do mapa, e cruzamento com `focus` sem `centerLongitude`, só o lint e o render recusam: levar isso à API pede
+    as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
+154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.
+156. **Celular em faixa cheia de cor, no vertical.** O MP4 vertical da Edição sai na faixa do original (`yuvj420p`, 0 a 255). A marca está
+    certa, mas o programa que a ignora mostra o contraste errado. O deitado já converte ([regra](index.html#faixa-de-cor)). Fazer o mesmo no
+    vertical muda uma exportação refeita: o arquivo passa a sair em 16 a 235 e os quadros não saem idênticos, com diferença de cor
+    pequena em quem lê a marca e contraste diferente em quem a ignora. Os MP4s já feitos não mudam.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

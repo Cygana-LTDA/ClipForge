@@ -15,6 +15,38 @@
   margin: 0;
 }
 
+.youtube-status {
+  color: var(--workspace-muted);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.youtube-status[data-tone="neutral"] {
+  color: var(--workspace-soft);
+}
+
+.youtube-status[data-tone="warning"] {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem .875rem;
+  border-radius: .5rem;
+  background: var(--workspace-warning-soft);
+  color: var(--workspace-ink);
+  font-size: .875rem;
+}
+
+.youtube-status > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+}
+
+.youtube-status > div > span {
+  color: var(--workspace-soft);
+  font-size: .8125rem;
+}
+
 .download-batch-paste, .download-batch-draft, .download-batch-history {
   display: grid;
   gap: .75rem;

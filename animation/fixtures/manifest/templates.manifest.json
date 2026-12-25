@@ -1094,6 +1094,80 @@
         "requiresGpu": false
       },
       "props": {}
+    },
+    {
+      "id": "map.route",
+      "version": 1,
+      "name": "Rota no mapa",
+      "description": "Só para a regra da borda do mapa.",
+      "category": "map",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "stops": {
+          "type": "list",
+          "required": true,
+          "min": 2,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "lat": {
+                "type": "number",
+                "required": true,
+                "min": -90,
+                "max": 90
+              },
+              "lon": {
+                "type": "number",
+                "required": true,
+                "min": -180,
+                "max": 180
+              }
+            }
+          }
+        },
+        "projection": {
+          "type": "enum",
+          "required": false,
+          "default": "equal-earth",
+          "values": [
+            "equal-earth",
+            "azimuthal-equal-area"
+          ]
+        },
+        "focus": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 8,
+          "of": {
+            "type": "text",
+            "minChars": 2,
+            "maxChars": 2,
+            "maxLines": 1
+          }
+        },
+        "centerLongitude": {
+          "type": "number",
+          "required": false,
+          "min": -180,
+          "max": 180
+        }
+      }
     }
   ]
 }

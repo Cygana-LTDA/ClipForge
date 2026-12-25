@@ -270,7 +270,7 @@ public sealed partial class SequenceReviewRenderer
     /// </summary>
     internal async Task<string> CanvasColorAsync(SequenceRenderPlan plan, string source, CancellationToken ct)
     {
-        string? matrix = null, range = null;
+        string? matrix = null, range = plan.FullRange ? "pc" : null;
         var pictures = plan.Document.Tracks.Where(track => track.Id == SequenceBroll.TrackId).SelectMany(track => track.Items)
             .Select(item => plan.VisualInputs!.PathFor(plan.Document.Broll!.Items.Single(broll => broll.Id == item.SegmentId).Asset.Media)).Distinct();
         foreach (var path in pictures.Prepend(source))

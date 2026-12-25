@@ -55,6 +55,16 @@ export const mapRevealEntry = defineEntry({
   },
 });
 
+/** `map.reveal` v2: v1 with the longitude in the middle of the map, as in map.route. Without it, the same pixels as v1. */
+export const mapRevealEntryV2 = defineEntry({
+  ...mapRevealEntry,
+  version: 2,
+  props: {
+    ...mapRevealEntry.props,
+    centerLongitude: { type: 'number', required: false, min: -180, max: 180, label: 'Longitude do meio', description: 'Gira o mapa, para mostrar o Pacífico inteiro ou ficar por baixo de uma rota que passa por ele. Sem valor, o enquadramento de sempre.' },
+  },
+});
+
 export interface MapHighlight {
   code: string;
   color: string;
@@ -71,4 +81,6 @@ export interface MapRevealProps extends MapBoxProps {
   landColor: string;
   borderColor: string;
   borderWidth: number;
+  /** From v2 on. */
+  centerLongitude?: number;
 }

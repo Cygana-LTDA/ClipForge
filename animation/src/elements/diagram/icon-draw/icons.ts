@@ -109,13 +109,19 @@ export type IconName = keyof typeof ICONS;
 /** Enum values for manifests (sorted, stable). */
 export const ICON_NAMES = (Object.keys(ICONS) as IconName[]).slice().sort();
 
+/** Shapes redrawn after version 1 was published: only version 2 of the element draws them. */
+const REDRAWN: Partial<Record<IconName, IconStrokes>> = {
+  // v1 lacks a corner of the base (the join ate it), so its lower edge runs diagonally.
+  laptop: [ICONS.laptop[0], line([8, 68], [92, 68], [88, 78], [12, 78], [8, 68])],
+};
+
 /** The icon's strokes placed with its top-left corner at (x, y) in a `size` x `size` square. */
-export function iconStrokes(name: IconName, x: number, y: number, size: number): IconStrokes {
+export function iconStrokes(name: IconName, x: number, y: number, size: number, version = 1): IconStrokes {
   const k = size / 100;
-  return ICONS[name].map((stroke) => stroke.map((p) => ({ x: x + p.x * k, y: y + p.y * k })));
+  return ((version >= 2 && REDRAWN[name]) || ICONS[name]).map((stroke) => stroke.map((p) => ({ x: x + p.x * k, y: y + p.y * k })));
 }
 
 /** The icon's strokes drawn up to `progress` (0..1), with the pencil tip. */
-export function iconDrawing(props: { name: IconName; x: number; y: number; size: number }, progress: number): Sequence {
-  return drawSequence(iconStrokes(props.name, props.x, props.y, props.size), progress);
+export function iconDrawing(props: { name: IconName; x: number; y: number; size: number }, progress: number, version = 1): Sequence {
+  return drawSequence(iconStrokes(props.name, props.x, props.y, props.size, version), progress);
 }

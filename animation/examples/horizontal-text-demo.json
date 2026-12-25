@@ -109,7 +109,7 @@
           "id": "f2d00000-0000-4000-8000-000000000008",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 0,
           "endFrame": 51,
@@ -122,7 +122,7 @@
           "id": "f2d00000-0000-4000-8000-000000000009",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 0,
           "endFrame": 51,
@@ -136,7 +136,7 @@
           "id": "f2d00000-0000-4000-8000-000000000010",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 51,
           "endFrame": 117,
@@ -153,7 +153,7 @@
           "id": "f2d00000-0000-4000-8000-000000000011",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 51,
           "endFrame": 117,
@@ -171,7 +171,7 @@
           "id": "f2d00000-0000-4000-8000-000000000012",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 117,
           "endFrame": 213,
@@ -191,7 +191,7 @@
           "id": "f2d00000-0000-4000-8000-000000000013",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 117,
           "endFrame": 213,
@@ -206,7 +206,7 @@
           "id": "f2d00000-0000-4000-8000-000000000014",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 213,
           "endFrame": 270,

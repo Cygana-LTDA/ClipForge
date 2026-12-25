@@ -6,7 +6,7 @@ Conteúdo:
 - [Fontes locais: Caveat e JetBrains Mono](#fontes-locais-caveat-e-jetbrains-mono)
 - [Como o traço é desenhado (vale para todos os `diagram.*`)](#como-o-traço-é-desenhado-vale-para-todos-os-diagram)
 - [`diagram.line-draw` v1](#diagramline-draw-v1)
-- [`diagram.icon-draw` v1](#diagramicon-draw-v1)
+- [`diagram.icon-draw` v2](#diagramicon-draw-v2)
 - [`diagram.curved-arrow` v1](#diagramcurved-arrow-v1)
 - [`diagram.tree` v1](#diagramtree-v1)
 - [`diagram.flowchart` v1](#diagramflowchart-v1)
@@ -125,7 +125,7 @@ Polilinha que se desenha do primeiro ao último ponto. Props: `points`
 0 é sem contorno) e `outlineColor` (`fg`). É o traço de cabo e de fita: o contorno separa um traço de cor
 parecida com a do fundo. Vale também para tracejado e seta. A lousa continua com os campos da v1.
 
-## `diagram.icon-draw` v1
+## `diagram.icon-draw` v2
 
 Ícone de traço do próprio motor, desenhado linha a linha (não estava na lista
 P2: a lousa precisa de "ícones por traço", e `data.ghost-icon` é um fundo
@@ -135,7 +135,8 @@ fraco e sem desenho). `name` (obrigatório): `bug`, `browser`, `cloud`, `code`,
 240), `label` (até 16, manuscrito, centrado sob o ícone, aparece nos últimos
 25% do desenho), `labelSize` (44), `font` (`hand`), `color`, `strokeWidth` (6),
 `drawFrames` (36; 0 ou 1 mostra o ícone pronto desde o primeiro quadro). Os ícones são formas originais numa grade 100 × 100; mudar
-uma forma muda os quadros de revisões que a usam (versão nova do elemento).
+uma forma muda os quadros de revisões que a usam (versão nova do elemento). A v2 fecha a base do `laptop`, que na v1
+saía na diagonal; o resto é igual. Na lousa (`dev-board.scene`) e no `flow.handoff`, quem fecha a base é a v3 de cada um.
 
 ## `diagram.curved-arrow` v1
 

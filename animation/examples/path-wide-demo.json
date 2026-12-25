@@ -22,7 +22,7 @@
         },
         {
           "id": "f1f30001-0000-4000-8000-000100000002",
-          "element": {"id": "basic.text", "version": 1},
+          "element": {"id": "basic.text", "version": 2},
           "startFrame": 0,
           "endFrame": 120,
           "z": 1,

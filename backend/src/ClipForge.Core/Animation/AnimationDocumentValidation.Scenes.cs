@@ -246,6 +246,11 @@ internal sealed partial class AnimationDocumentValidation
         environment.EntryId = entry.Id;
         environment.Tracks = [];
         var resolved = AnimationPropValidator.ValidateProps(props, entry.Props, path, environment, sink);
+        foreach (var (at, message, hint) in AnimationRouteCheck.Wrong(entry.Id, props))
+        {
+            sink.Error(AnimationIssueCodes.PropsRouteCrossesBorder, path + at, message, hint: hint);
+        }
+
         foreach (var hit in AnimationTex.Invalid(entry, resolved))
         {
             sink.Error(AnimationIssueCodes.PropsTexInvalid, path + hit.Pointer,

@@ -23,16 +23,16 @@ export function useSvgId(prefix: string): string {
   return `${prefix}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 }
 
-/** Projection fitted to the box, memoized on its inputs (focus compared by value). `drawn`: the countries the map colors, all of them in view. */
-export function useProjection(kind: ProjectionKind, focus: readonly string[] | undefined, box: Box, padding = 0, drawn: readonly { code: string }[] = []): GeoProjection {
+/** Projection fitted to the box, memoized on its inputs (focus compared by value). `drawn`: the countries the map colors, all of them in view. `center`: the longitude in the middle. */
+export function useProjection(kind: ProjectionKind, focus: readonly string[] | undefined, box: Box, padding = 0, drawn: readonly { code: string }[] = [], center?: number): GeoProjection {
   // The vertical keeps the framing it always had, by the mainland alone.
   const { horizontal } = useScreen();
   const framing: Framing = !horizontal ? 'mainland' : drawn.some(({ code }) => code.toUpperCase() === 'AQ') ? 'globe' : 'islands';
   const focusKey = (focus ?? []).map((c) => c.toUpperCase()).join(',');
   return useMemo(
-    () => fitProjection(kind, focusKey === '' ? [] : focusKey.split(','), box, padding, framing),
+    () => fitProjection(kind, focusKey === '' ? [] : focusKey.split(','), box, padding, framing, center),
     // The box is compared field by field (a new object every render).
-    [kind, focusKey, box.left, box.top, box.right, box.bottom, padding, framing],
+    [kind, focusKey, box.left, box.top, box.right, box.bottom, padding, framing, center],
   );
 }
 
