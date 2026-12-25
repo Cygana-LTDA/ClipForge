@@ -311,7 +311,9 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   /** From a value that moves: where the picture is below the editor, as on a phone, the page goes to it. */
   function showFrame(next: number) {
     setFrame(next)
-    root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
+    const stage = root.current?.querySelector('.animation-stage-box')?.getBoundingClientRect()
+    // In sight already, the page stays still: a drag is asking for this frame.
+    if (stage && (stage.top < 0 || stage.bottom > window.innerHeight)) root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
   }
 
   /** From the Player: the scene on screen opens in the editor, and the frame stays. */

@@ -1023,6 +1023,7 @@ python scripts/run_tests.py api -- --filter FullyQualifiedName~NarrativeParity</
         <li>o palco descarta as regras de estilo do app com <code>all: revert-layer</code>, que mantém os atributos de apresentação do SVG (<code>d</code>, <code>transform</code>, <code>fill</code>); por isso nenhum CSS do app usa camadas de cascata (<code>@layer</code>);</li>
         <li>importação de assets no próprio campo, Lottie (<code>.json</code>) inclusive: a animação chega ao Player em <code>data</code>, e um arquivo recusado mostra cada motivo com o caminho dentro dele;</li>
         <li>curva de cada trecho de um valor animado, escolhida por desenho, arrastada ou digitada: o desenho vem de <code>parseCurve</code> e <code>fitCurve</code>, do motor, e a tela só escreve o texto da curva no documento;</li>
+        <li>pontos de um valor animado arrastados no tempo e no valor, criados e apagados, sobre o desenho que <code>resolveTrack</code> e <code>trackAt</code> dão quadro a quadro. A tela troca só o número, na mesma chave: ponto por palavra, por nó ou contado do fim continua como foi escrito até a pessoa pedir para soltar;</li>
         <li>desfazer e refazer guardam o texto do documento, e não a mudança: desfazer tudo devolve os bytes abertos. Um arraste, ou a digitação num campo, é um passo só;</li>
         <li>guias de área segura sobrepostas só na prévia;</li>
         <li>o Player só desenha quando chegam todos os assets que a composição usa; com o texto inválido, a última versão válida continua com os assets dela;</li>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SIMPLE_CURVES, fitCurve, parseCurve } from '@clipforge/animation'
 import type { MotionCurve } from '@clipforge/animation'
+import DragHandle from '../DragHandle'
 import { CurveNumberFields } from '../SequenceCurveField'
 import { curveKind, curveNames, curveNumbers, curveOfKind } from '../sequenceCurves'
 import { HANDLE_STEP, curveHandles, curveOutline, curveView, moveHandle } from './curveHandles'
@@ -57,19 +58,15 @@ export default function CurveEditor({ name, value, pointer, stretch, onChange }:
 
 function CurveGraph({ curve, stretch, onChange }: { curve: MotionCurve; stretch: CurveStretch; onChange: (curve: string) => void }) {
   const plot = useRef<HTMLDivElement>(null)
-  // The place of the handle minus the place of the finger, kept while it is dragged, with the scale of its start.
-  const [drag, setDrag] = useState<{ index: number; grip: CurvePlace; view: ReturnType<typeof curveView> } | null>(null)
+  // The scale of the start of a drag: it stands still, or the curve would run from the finger.
+  const [held, setHeld] = useState<ReturnType<typeof curveView> | null>(null)
   // What the video shows: with the frames of the stretch, each hit falls on a whole one.
   const fitted = useMemo(() => (stretch.frames ? fitCurve(curve, stretch.frames) : curve), [curve, stretch.frames])
   const handles = curveHandles(fitted)
-  const view = drag?.view ?? curveView(fitted)
+  const view = held ?? curveView(fitted)
   const across = (u: number) => `${u * 100}%`
   const down = (share: number) => `${(view.high - share) / (view.high - view.low) * 100}%`
 
-  function under(event: { clientX: number; clientY: number }): CurvePlace {
-    const box = plot.current!.getBoundingClientRect()
-    return { u: (event.clientX - box.left) / box.width, value: view.high - (event.clientY - box.top) / box.height * (view.high - view.low) }
-  }
   function move(index: number, to: CurvePlace) {
     const next = moveHandle(fitted, index, to)
     if (next !== curve.text) onChange(next)
@@ -92,40 +89,18 @@ function CurveGraph({ curve, stretch, onChange }: { curve: MotionCurve; stretch:
         <span className="animation-curve-end" style={{ top: down(1), right: 0 }}>{stretch.to}</span>
         <span className="animation-curve-end is-start" style={{ top: down(0), left: 0 }}>{stretch.from}</span>
         {stretch.now !== null && <span className="animation-curve-now" style={{ left: across(stretch.now), top: down(fitted.at(stretch.now)) }} aria-hidden="true" />}
-        {handles.map((handle, index) => {
-          const { numbers, u, value } = handle
+        {handles.map(({ label, numbers, u, value }, index) => {
           const both = numbers.u !== undefined && numbers.value !== undefined
-          const shown = both ? `${number(u)} no tempo, ${number(value)} no caminho` : numbers.u !== undefined ? number(u) : number(Math.abs(value - 1))
-          return <div key={index} className="animation-curve-handle" role="slider" tabIndex={0} data-gesture="" data-dragging={drag?.index === index || undefined}
-            data-shape={curve.kind} aria-label={handle.label} aria-orientation={numbers.u === undefined ? 'vertical' : 'horizontal'}
-            aria-valuemin={0} aria-valuemax={numbers.u === undefined ? .5 : 1}
-            aria-valuenow={numbers.u === undefined ? Math.abs(value - 1) : u} aria-valuetext={shown}
-            style={{ left: across(u), top: down(value) }}
-            onPointerDown={event => {
-              if (event.button !== 0) return
-              event.preventDefault()
-              event.currentTarget.focus({ preventScroll: true })
-              event.currentTarget.setPointerCapture(event.pointerId)
-              const at = under(event)
-              setDrag({ index, grip: { u: u - at.u, value: value - at.value }, view })
-            }}
-            onPointerMove={event => {
-              if (drag?.index !== index) return
-              const at = under(event)
-              move(index, { u: at.u + drag.grip.u, value: Math.min(view.high, Math.max(view.low, at.value + drag.grip.value)) })
-            }}
-            onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}
-            onKeyDown={event => {
-              const step = HANDLE_STEP * (event.shiftKey ? 10 : 1)
-              const [x, y] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key] ?? []
-              if (x === undefined || y === undefined || event.ctrlKey || event.altKey || event.metaKey) return
-              event.preventDefault()
-              // A handle of one direction takes the four arrows, as any slider does.
-              move(index, both ? { u: u + x * step, value: value + y * step }
-                : { u: u + (x + y) * step, value: value + (x + y) * step })
-            }}>
-            <output aria-hidden="true">{both ? number(u) + ' · ' + number(value) : shown}</output>
-          </div>
+          const size = Math.abs(value - 1)
+          const text = both ? `${number(u)} no tempo, ${number(value)} no caminho` : number(numbers.u === undefined ? size : u)
+          return <DragHandle key={index} box={plot} at={{ x: u, y: (view.high - value) / (view.high - view.low) }} label={label}
+            shape={both ? undefined : numbers.u === undefined ? 'down' : 'across'}
+            now={numbers.u === undefined ? size : u} min={0} max={numbers.u === undefined ? .5 : 1} text={text} bubble={both ? number(u) + ' · ' + number(value) : text}
+            onStart={() => setHeld(view)} onEnd={() => setHeld(null)}
+            onDrag={at => move(index, { u: at.x, value: Math.min(view.high, Math.max(view.low, view.high - at.y * (view.high - view.low))) })}
+            // A handle of one direction takes the four arrows, as any slider does.
+            onNudge={(right, up) => move(index, both ? { u: u + right * HANDLE_STEP, value: value + up * HANDLE_STEP }
+              : { u: u + (right + up) * HANDLE_STEP, value: value + (right + up) * HANDLE_STEP })} />
         })}
       </div>
     </div>

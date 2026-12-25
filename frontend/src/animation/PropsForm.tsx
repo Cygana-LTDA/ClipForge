@@ -8,7 +8,9 @@ import type { BlankContext, Obj } from './documentModel'
 import { describeAsset, refusalReasons } from './playerAssets'
 import type { RefusalReason } from './playerAssets'
 import TrackField from './TrackField'
-import type { LayerClock, UndoButton } from './TrackField'
+import { layerFrame } from './layerClock'
+import type { LayerClock } from './layerClock'
+import { movementFrom } from './trackPoints'
 
 /**
  * Props form generated from the manifest schema of a template or element.
@@ -31,7 +33,7 @@ export type FieldContext = BlankContext & {
   assets?: AssetFieldContext
   /** When the values of the layer being edited happen (LayersEditor); absent outside a layer. */
   clock?: LayerClock
-  undo?: UndoButton
+  undo?: { can: boolean; run: () => void }
 }
 
 export type AssetFieldContext = {
@@ -282,12 +284,15 @@ function ValueControl(props: ValueProps) {
     }
     case 'track': {
       const track = asObj(value)
+      // What a movement is exchanged for: the value it starts from, or the one it wobbles around.
+      const fixed = 'points' in track ? asObj(asArr(track.points)[0]).value : track.value
       // The number field is only for a fixed value: typed over points, a wobble or a link it would silently throw the movement away.
       if ('points' in track || 'wobble' in track || 'link' in track) return <>
-        <TrackField value={track} pointer={pointer} label={label} clock={context.clock} undo={context.undo} onChange={onChange}
-          onFix={() => onChange(blankValue(schema, context))} />
+        <TrackField value={track} schema={schema} pointer={pointer} label={label} clock={context.clock} undo={context.undo} onChange={onChange}
+          onFix={() => onChange(typeof fixed === 'number' ? { value: fixed } : blankValue(schema, context))} />
         <Issues pointer={pointer} context={context} inside />
       </>
+      const starting = typeof track.value === 'number' ? track.value : value === undefined ? asObj(fallback).value : undefined
       return <div className="animation-row">
         <input {...common} type="number" min={schema.min} max={schema.max} step="any" value={typeof track.value === 'number' ? track.value : ''}
           placeholder={describeDefault(fallback === undefined ? undefined : asObj(fallback).value)}
@@ -296,6 +301,7 @@ function ValueControl(props: ValueProps) {
             else if (Number.isFinite(event.target.valueAsNumber)) onChange({ value: event.target.valueAsNumber })
           }} />
         <span className="animation-muted">{schema.min} a {schema.max}, valor fixo</span>
+        {typeof starting === 'number' && <button type="button" onClick={() => onChange(movementFrom(track, starting, layerFrame(context.clock) ?? 0))}>Fazer se mover</button>}
       </div>
     }
     case 'list':

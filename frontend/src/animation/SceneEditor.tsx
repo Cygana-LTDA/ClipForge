@@ -1,12 +1,12 @@
-import { wordFrameFrom } from '@clipforge/animation'
-import type { AnimationManifest, ResolvedComposition } from '@clipforge/animation'
+import type { AnimationManifest } from '@clipforge/animation'
 import type { FrameFormat } from '../frameFormats'
 import { asArr, asObj, describeRule, elementLayer, entryKey, findEntry, requiredBlanks } from './documentModel'
 import type { Obj } from './documentModel'
 import { EntryOptions, UnavailableNote } from './EntryOptions'
 import PropsForm from './PropsForm'
 import type { FieldContext } from './PropsForm'
-import type { LayerClock } from './TrackField'
+import { layerClock } from './layerClock'
+import type { Preview } from './layerClock'
 
 /**
  * Editor of one scene: name, timing, template choice and its generated props
@@ -23,24 +23,6 @@ type Props = {
   context: FieldContext
   onEdit: (change: (doc: Obj) => void) => void
   preview: Preview
-}
-
-/** What the Player shows, for the values that move. */
-export type Preview = { composition: ResolvedComposition | null; frame: number; onSeek: (frame: number) => void }
-
-/**
- * When a layer happens. Its length is the one written; where its scene starts, and where the words fall, only the resolved
- * composition knows.
- */
-function layerClock(scene: Obj, layer: Obj, { composition, frame, onSeek }: Preview): LayerClock {
-  const { startFrame, endFrame } = layer
-  const known = typeof startFrame === 'number' && typeof endFrame === 'number'
-  const resolved = composition?.scenes.find(item => item.id === scene.id)
-  const start = known && resolved ? resolved.startFrame + startFrame : null
-  return {
-    timing: { durationFrames: known ? endFrame - startFrame : null, wordFrame: composition?.words && start !== null ? wordFrameFrom(composition.words, start) : null },
-    start, frame, onSeek,
-  }
 }
 
 function FieldIssues({ pointer, context }: { pointer: string; context: FieldContext }) {
