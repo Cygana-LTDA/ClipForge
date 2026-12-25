@@ -22,7 +22,13 @@ public sealed class AnimationLintQueueTests : IClassFixture<AnimationLintQueueTe
         {
             using var sandbox = new AnimationSandbox();
             var (project, revision) = sandbox.SavedAsync(30).GetAwaiter().GetResult();
-            sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default).GetAwaiter().GetResult();
+            sandbox.Processes.Renderer = Answer([]);
+            var job = sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default).GetAwaiter().GetResult();
+            // The queue too: starting it for the first time doubled the time of whichever test did it.
+            var queue = AnimationRenderingTests.Queue(sandbox);
+            queue.StartAsync(default).GetAwaiter().GetResult();
+            try { Assert.Equal(JobStatus.Completed, AnimationRenderingTests.WaitForStatusAsync(sandbox, job.Id).GetAwaiter().GetResult()); }
+            finally { queue.StopAsync(default).GetAwaiter().GetResult(); }
         }
     }
 
@@ -38,7 +44,11 @@ public sealed class AnimationLintQueueTests : IClassFixture<AnimationLintQueueTe
 
     /// <summary>A renderer that writes down the profiles it ran and gives the lint these issues.</summary>
     private void Renderer(string issues = "[]", Func<string, CancellationToken, Task>? before = null) =>
-        sandbox.Processes.Renderer = async (input, stdout, stderr, ct) =>
+        sandbox.Processes.Renderer = Answer(profiles, issues, before);
+
+    private static FakeAnimationProcesses.RendererBehavior Answer(List<string> profiles, string issues = "[]",
+        Func<string, CancellationToken, Task>? before = null) =>
+        async (input, stdout, stderr, ct) =>
         {
             var profile = input["profile"]!.GetValue<string>();
             lock (profiles) profiles.Add(profile);
