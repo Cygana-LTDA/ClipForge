@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BatchLink, BatchSummary, DownloadBatch, DownloadFormat } from './downloadBatchApi'
-import { audioDownloadHref, beginBatch, cancelDownloadJob, downloadAuthorizationTypes, listBatches, maxBatchLinks, readBatch, retryLink, videoQualities } from './downloadBatchApi'
+import { audioDownloadHref, beginBatch, cancelDownloadJob, downloadAuthorizationTypes, listBatches, listDependencies, maxBatchLinks, readBatch, retryLink, videoQualities } from './downloadBatchApi'
 import { projectPath } from './navigation'
 import { formatTime } from './projectMedia'
 import { intervalProblem, readClock } from './sourceTime'
+import { youtubeNotice } from './youtubeHealth'
+import type { YoutubeNotice } from './youtubeHealth'
 import './DownloadBatchPanel.css'
 
 type DraftLink = BatchLink & { key: string; from: string; to: string }
@@ -25,7 +27,30 @@ const isActive = (status: string) => activeStatuses.includes(status)
 const isReadyVideo = (item: DownloadBatch['items'][number]) =>
   item.format === 'video' && !!item.projectId && ['completed', 'existing'].includes(item.status)
 
-export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvailable: () => void | Promise<void> }) {
+/** If YouTube is downloading. Read when the window opens and after each batch: a real download shows it before the daily check. */
+function YoutubeStatus({ open, batchesEnded, onImportFile }: { open: boolean; batchesEnded: number; onImportFile: () => void }) {
+  const [notice, setNotice] = useState<YoutubeNotice | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    void listDependencies(controller.signal).then(found => setNotice(youtubeNotice(found))).catch(() => {
+      if (!controller.signal.aborted) setNotice({ tone: 'neutral', text: 'Não foi possível saber como está o YouTube.' })
+    })
+    return () => controller.abort()
+  }, [open, batchesEnded])
+  if (!notice) return null
+  const at = notice.at && new Date(notice.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  if (notice.tone !== 'warning') return <p role="status" className="youtube-status" data-tone={notice.tone}>{notice.text}{at && (notice.tone === 'quiet' ? ` · visto em ${at}` : ` Visto em ${at}.`)}</p>
+  return <div role="status" className="youtube-status" data-tone="warning">
+    <p>{notice.text}</p>
+    {notice.more && <p>{notice.more}</p>}
+    <div><button type="button" className="secondary" onClick={onImportFile}>Importar um arquivo</button>{at && <span>Visto em {at}</span>}</div>
+  </div>
+}
+
+export default function DownloadBatchPanel({ open, onVideoAvailable, onImportFile }: {
+  open: boolean; onVideoAvailable: () => void | Promise<void>; onImportFile: () => void
+}) {
   const [pasted, setPasted] = useState('')
   const [draft, setDraft] = useState<DraftLink[]>([])
   const [error, setError] = useState('')
@@ -36,7 +61,9 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
   const [selectedId, setSelectedId] = useState('')
   const [batch, setBatch] = useState<DownloadBatch | null>(null)
   const [changing, setChanging] = useState<number | null>(null)
+  const [batchesEnded, setBatchesEnded] = useState(0)
   const submitted = useRef<{ id: string; items: BatchLink[] } | null>(null)
+  const running = useRef(false)
   const reportedVideos = useRef(new Set<string>())
   const refreshProjects = useRef(onVideoAvailable)
 
@@ -70,7 +97,13 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
           newProjects.forEach(id => reportedVideos.current.add(id))
           void refreshProjects.current()
         }
-        if (current.items.some(item => isActive(item.status))) timer = window.setTimeout(poll, 1200)
+        if (current.items.some(item => isActive(item.status))) {
+          running.current = true
+          timer = window.setTimeout(poll, 1200)
+        } else if (running.current) {
+          running.current = false
+          setBatchesEnded(count => count + 1)
+        }
       } catch (reason) {
         if (controller.signal.aborted) return
         setStatusError((reason as Error).message)
@@ -118,6 +151,7 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
       submitted.current ??= { id: crypto.randomUUID(), items }
       const next = await beginBatch(submitted.current.id, submitted.current.items)
       submitted.current = null
+      running.current = true
       setDraft([])
       setHistory(previous => [{ id: next.id, createdAt: next.createdAt, itemCount: next.items.length }, ...previous.filter(item => item.id !== next.id)])
       setSelectedId(next.id)
@@ -134,8 +168,10 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
     setChanging(item.index)
     setStatusError('')
     try {
-      if (action === 'retry') await retryLink(visibleBatch.id, item.index)
-      else if (item.job) await cancelDownloadJob(item.job.id)
+      if (action === 'retry') {
+        await retryLink(visibleBatch.id, item.index)
+        running.current = true
+      } else if (item.job) await cancelDownloadJob(item.job.id)
       setBatch(await readBatch(visibleBatch.id))
     } catch (reason) {
       setStatusError((reason as Error).message)
@@ -145,6 +181,7 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
   }
 
   return <section aria-label="Importação por links" className="download-batch">
+    <YoutubeStatus open={open} batchesEnded={batchesEnded} onImportFile={onImportFile} />
     <div className="download-batch-paste">
       <label>Links de vídeo (um por linha)
         <textarea rows={4} value={pasted} disabled={saving} onChange={event => setPasted(event.target.value)}
@@ -232,6 +269,7 @@ export default function DownloadBatchPanel({ onVideoAvailable }: { onVideoAvaila
             {item.format === 'audio' && item.status === 'completed' && item.job && <a className="secondary" href={audioDownloadHref(item.job.id)}>Salvar MP3</a>}
             {item.job && isActive(item.status) && <button type="button" className="mini-button" disabled={changing !== null} onClick={() => void updateLink('cancel', item)}>Cancelar</button>}
             {item.canRetry && <button type="button" className="mini-button" disabled={changing !== null} onClick={() => void updateLink('retry', item)}>Tentar novamente</button>}
+            {['failed', 'unavailable'].includes(item.status) && <button type="button" className="mini-button" onClick={onImportFile}>Importar um arquivo</button>}
           </div>
         </li>)}
       </ul>}
