@@ -1,0 +1,295 @@
+{
+ "video": "atomx-historia-v1",
+ "dur": 50.0,
+ "falas": [
+  {
+   "id": "atomx-f01",
+   "quem": "estoquista_a",
+   "texto": "Esse X é pequeno demais pra nós dois.",
+   "ini": 1.703,
+   "dur": 3.33
+  },
+  {
+   "id": "atomx-f02",
+   "quem": "estoquista_b",
+   "texto": "Cheguei primeiro. E meu pedido não carrega.",
+   "ini": 5.287,
+   "dur": 2.94
+  },
+  {
+   "id": "atomx-f03",
+   "quem": "estoquista_b",
+   "texto": "Caiu. De novo.",
+   "ini": 12.37,
+   "dur": 1.4
+  },
+  {
+   "id": "atomx-f04",
+   "quem": "atomx",
+   "texto": "Quem chamou a visita técnica?",
+   "ini": 16.083,
+   "dur": 2.17
+  },
+  {
+   "id": "atomx-f05",
+   "quem": "atomx",
+   "texto": "Podem baixar os braços.",
+   "ini": 18.453,
+   "dur": 1.79
+  },
+  {
+   "id": "atomx-f06",
+   "quem": "atomx",
+   "texto": "A internet chega. Só não anda até vocês.",
+   "ini": 20.767,
+   "dur": 3.33
+  },
+  {
+   "id": "atomx-f07",
+   "quem": "estoquista_a",
+   "texto": "Pegou aqui no fundo!",
+   "ini": 30.92,
+   "dur": 1.79
+  },
+  {
+   "id": "atomx-f08",
+   "quem": "atomx",
+   "texto": "O X da questão era esse.",
+   "ini": 33.1,
+   "dur": 2.56
+  },
+  {
+   "id": "atomx-f09",
+   "quem": "estoquista_b",
+   "texto": "E agora a gente briga por quê?",
+   "ini": 38.017,
+   "dur": 2.94
+  },
+  {
+   "id": "atomx-f10",
+   "quem": "estoquista_a",
+   "texto": "Esse pão de queijo é pequeno demais pra nós dois.",
+   "ini": 41.35,
+   "dur": 4.1
+  },
+  {
+   "id": "atomx-f11",
+   "quem": "atomx",
+   "texto": "Já resolvi.",
+   "ini": 46.5,
+   "dur": 1.02
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 1.583,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 1.583,
+   "dur": 1.917,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 3.5,
+   "dur": 1.667,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 5.167,
+   "dur": 1.167,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 6.333,
+   "dur": 2.0,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 8.333,
+   "dur": 0.5,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 8.833,
+   "dur": 0.417,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 9.25,
+   "dur": 0.333,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 9.583,
+   "dur": 0.333,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 9.917,
+   "dur": 0.167,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 10.083,
+   "dur": 0.167,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 10.25,
+   "dur": 1.5,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 13,
+   "ini": 11.75,
+   "dur": 2.333,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 14.083,
+   "dur": 1.75,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 15.833,
+   "dur": 2.5,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 18.333,
+   "dur": 2.333,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 20.667,
+   "dur": 3.583,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 18,
+   "ini": 24.25,
+   "dur": 0.75,
+   "sala": "atomx",
+   "entra": null
+  },
+  {
+   "plano": 19,
+   "ini": 25.0,
+   "dur": 1.583,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 26.583,
+   "dur": 2.083,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 21,
+   "ini": 28.667,
+   "dur": 1.833,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 30.5,
+   "dur": 2.25,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 23,
+   "ini": 32.75,
+   "dur": 3.0,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 24,
+   "ini": 35.75,
+   "dur": 1.917,
+   "sala": "patio",
+   "entra": null
+  },
+  {
+   "plano": 25,
+   "ini": 37.667,
+   "dur": 3.583,
+   "sala": "galpao",
+   "entra": null
+  },
+  {
+   "plano": 26,
+   "ini": 41.25,
+   "dur": 2.0,
+   "sala": "cafe",
+   "entra": null
+  },
+  {
+   "plano": 27,
+   "ini": 43.25,
+   "dur": 1.167,
+   "sala": "cafe",
+   "entra": null
+  },
+  {
+   "plano": 28,
+   "ini": 44.417,
+   "dur": 1.083,
+   "sala": "cafe",
+   "entra": null
+  },
+  {
+   "plano": 29,
+   "ini": 45.5,
+   "dur": 2.75,
+   "sala": "cafe",
+   "entra": null
+  },
+  {
+   "plano": 30,
+   "ini": 48.25,
+   "dur": 1.75,
+   "sala": null,
+   "entra": "iris"
+  }
+ ]
+}

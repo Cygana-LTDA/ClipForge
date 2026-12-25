@@ -10,7 +10,7 @@ namespace ClipForge.Api.Services.Editing;
 
 public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext> factory, AppPaths paths,
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
-    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null)
+    SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
 {
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
@@ -24,7 +24,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         // change must still recover the original execution and its frozen values.
         var spec = input.Resolve(document, reference?.Document.DurationFrames,
             input.Mode == SequenceReviewRequest.AudioLevelMode && input.AudioLevel?.Profile is null
-                ? previous is null ? SequenceAudioDeliveryProfile.Local(configuration)
+                ? previous is null ? SequenceAudioDeliveryProfile.Local(configuration, document.Format)
                     : SequenceReviewJson.Read<SequenceReviewSpec>(previous.SpecJson).AudioLevel?.Profile
                 : null);
         var specJson = SequenceReviewJson.Write(spec);
@@ -130,13 +130,14 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 "O MP4 de exportação está ausente ou alterado.", ct);
             // The confirmed export already binds all render dependencies. Measurement must
             // follow those bytes even when the original media is no longer online.
-            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.AudioLevelRecipe,
+            var scored = document.Assembly?.Music is not null;
+            var audioInputs = export.Inputs with { Recipe = SequenceReviewRenderer.RecipeFor(document, SequenceReviewRenderer.AudioLevelRecipe) + (scored ? SequenceReviewRenderer.MusicRecipe : ""),
                 ReferenceSha256 = export.Signature, ReferenceArtifactSha256 = export.Artifact.Sha256,
                 ToolsSha256 = Hash(await renderer.ToolIdentityAsync(ct)) };
             await PublishAsync(audioInputs, async (signature, publish) =>
             {
-                var report = await renderer.ReviewAudioLevelAsync(spec, document.DurationFrames, work.RevisionId,
-                    signature, export, exportPath, scratch, publish, Progress, ct);
+                var report = await renderer.ReviewAudioLevelAsync(spec, document, work.RevisionId,
+                    signature, export, exportPath, scratch, publish, Progress, ct, scored);
                 movie.Position = 0;
                 if (await HashAsync(movie, ct) != export.Artifact.Sha256)
                     throw new SequenceMediaException("O MP4 de exportação foi alterado durante a leitura.");
@@ -160,7 +161,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (actualHash != document.Source.Sha256)
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
         var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
-            SequenceReviewRequest.TextLegibilityMode;
+            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode;
         var visual = pictureless ? [] :
             (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
         await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
@@ -168,8 +169,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         var graphics = pictureless ? [] :
             (document.Graphics?.Items ?? []).Concat(reference?.Document.Graphics?.Items ?? []).ToArray();
         await using var graphicsInputs = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets, graphics, ct);
+        await using var music = await OpenMusicAsync(db, projectId, document, spec, ct);
         var fonts = new SequenceFonts();
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges };
+        var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
@@ -181,20 +183,29 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         }
         foreach (var title in (document.Assembly?.Titles ?? []).Concat(reference?.Document.Assembly?.Titles ?? []))
             fonts.Resolve(title.Style);
-        var recipe = spec.Mode switch
+        var recipe = SequenceReviewRenderer.RecipeFor(document, spec.Mode switch
         {
             "perception" => SequenceReviewRenderer.PerceptionRecipe,
             SequenceReviewRequest.ReframingMode => SequenceReviewRenderer.ReframingRecipe,
             SequenceReviewRequest.TextLegibilityMode => SequenceReviewRenderer.TextLegibilityRecipe,
             SequenceReviewRequest.AudioRecoveryMode => SequenceReviewRenderer.AudioRecoveryRecipe,
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
+            SequenceReviewRequest.VoiceComparisonMode => SequenceReviewRenderer.VoiceComparisonRecipe,
             _ => SequenceReviewRenderer.Recipe
-        };
+        });
+        // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
+        // already made with it, stay as they were.
+        var voiced = SequenceReviewRequest.HasSound(spec.Mode) && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Count > 0;
+        var cleaned = voiced && plan.Voices(trackId: spec.TrackId, itemId: spec.ItemId).Keys.Any(key => key.Voice.Clean is not null);
+        if (voiced) recipe += SequenceReviewRenderer.VoiceRecipe;
+        if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
+        if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
         // The report gained a measure and the recipe is shared with the export, whose bytes did not change.
         if (spec.Mode == "qc") tools += "\n" + SequenceCaptionContrast.Recipe;
+        if (cleaned) tools += "\n" + VoiceCleaner.Sha256;
         SequenceReviewReceipt? perception = null;
         SequencePausePlan? pausePlan = null;
         SequenceRenderPlan? pauseProposed = null;
@@ -217,12 +228,28 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 .Select(t => new SequenceDependency(t.RevisionId, t.ContentHash)).Distinct().OrderBy(t => t.Id).ToArray(),
             reference?.Hash ?? perception?.Signature, Hash(detector is null ? tools : tools + "\n" + detector.Identity),
             hasText ? FontEnvironment(fonts.Digests()) : null, perception?.Artifact.Sha256,
-            visual.Length == 0 && graphics.Length == 0 ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
+            visual.Length == 0 && graphics.Length == 0 && music is null ? null : visual.Select(item => new SequenceVisualDependency(item.Asset.Id, item.Asset.Media.Sha256))
                 .Concat(graphics.Select(item => new SequenceVisualDependency($"graphics:{item.Overlay.RenderJobId:N}", item.Overlay.Sha256)))
+                .Concat(music is null ? [] : [new SequenceVisualDependency($"music:{document.Assembly!.Music!.AssetId}", music.Media.Sha256)])
                 .Distinct().OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray());
         await PublishAsync(inputs, async (signature, publish) =>
         {
             string name, type;
+            // Only the picture of a whole stretch pays for looking at the file. The pixels are the same with or without it, so
+            // it stays out of the signature.
+            if (!pictureless) plan = await renderer.ReadPictureAsync(plan, spec, project.SourcePath, ct);
+            if (voiced)
+            {
+                // The pause has its own window. The others hear a little of what is around theirs.
+                var (from, to, track, item) = spec.Mode == SequenceReviewRequest.PauseMode ? (0, document.DurationFrames, null, null)
+                    : (spec.StartFrame - SequenceReviewRenderer.ContextFrames, spec.EndFrame + SequenceReviewRenderer.ContextFrames,
+                        spec.TrackId, spec.ItemId);
+                plan = await CleanAsync(plan, from, to, track, item);
+                plan = await renderer.MeasureVoicesAsync(plan, from, to, track, item, project.SourcePath, scratch, ct);
+                // The same numbers on both sides: a cut in a pause is not a change of treatment.
+                if (pauseProposed is not null)
+                    pauseProposed = await CleanAsync(pauseProposed with { VoiceLevels = plan.VoiceLevels }, 0, pauseProposed.Document.DurationFrames, null, null);
+            }
             if (spec.Mode == "perception")
             {
                 name = "percepcao.json";
@@ -237,7 +264,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 type = "application/json";
                 var assembly = SequenceService.AssemblyBasis(document, edits, document.Source.Streams.Any(stream => stream.Kind == "audio"));
                 var report = await renderer.ReframeAsync(plan, assembly, spec, detector, work.RevisionId, signature,
-                    project.SourcePath, scratch, publish, Progress, ct);
+                    project.SourcePath, scratch, publish, Progress, ct, spec.PersonFraming);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
             else if (spec.Mode == SequenceReviewRequest.TextLegibilityMode)
@@ -255,6 +282,11 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                     scratch, publish, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
+            else if (spec.Mode == SequenceReviewRequest.VoiceComparisonMode)
+            {
+                var report = await renderer.CompareVoiceAsync(plan, spec, work.RevisionId, signature, project.SourcePath, scratch, publish, Progress, ct);
+                (name, type) = await WriteReportAsync(publish, SequenceReviewRenderer.VoiceComparisonManifest, report, ct);
+            }
             else if (pausePlan is not null)
             {
                 var report = await renderer.ComparePauseAsync(plan, pauseProposed!, spec, pausePlan, perception!,
@@ -271,8 +303,15 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 throw new SequenceMediaException("O original foi alterado durante a leitura.");
             await visualInputs.RecheckAsync(ct);
             await graphicsInputs.RecheckAsync(ct);
+            if (music is not null) await music.RecheckAsync(ct);
             return (name, type);
         });
+
+        // Shared by the revisions and the modes of the project, so what is heard in one is what goes to the others.
+        Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
+            renderer.CleanVoicesAsync(side, from, to, track, item, project.SourcePath,
+                paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "voices")), scratch,
+                share => Progress(20 + (int)(20 * share)), ct);
 
         async Task PublishAsync(SequenceReviewInputs executionInputs, Func<string, string, Task<(string Name, string Type)>> generate)
         {
@@ -339,7 +378,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             return new(other, Hash(reference.DocumentJson));
         }
         var original = SequenceProjection.Build(document.SequenceId, "Original", document.Source,
-            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])]);
+            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])], document.Format, document.Original);
         return new(original, Hash(SequenceReviewJson.Write(original)));
     }
 
@@ -375,6 +414,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
                 await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
             }
+            else if (receipt.Spec.Mode == SequenceReviewRequest.VoiceComparisonMode)
+            {
+                var report = await ReadVoiceComparisonAsync(file, receipt, ct);
+                await using (await OpenRecoveryWaveAsync(receipt, report.Before, ct)) { }
+                await using (await OpenRecoveryWaveAsync(receipt, report.After, ct)) { }
+            }
             else if (receipt.Spec.Mode == SequenceReviewRequest.ReframingMode)
             {
                 var report = await ReadReframeReportAsync(file, receipt, ct);
@@ -406,7 +451,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
             "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
-            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest))
+            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
@@ -442,7 +487,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private static string Signature(Guid projectId, Guid revisionId, SequenceReviewInputs inputs, SequenceReviewSpec spec) =>
         Hash(SequenceReviewJson.Write(new { projectId, revisionId, inputs, spec }));
     internal static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-    private static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
+    internal static async Task<string> HashAsync(Stream stream, CancellationToken ct) => Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     internal static async Task<SequenceReviewArtifact> DescribeArtifactAsync(string path, string name, string type, CancellationToken ct)
     {
         await using var stream = File.OpenRead(path);

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { DiagramFont } from '../../diagram/draw.ts';
 import { fontField } from '../../diagram/fields.ts';
@@ -39,11 +39,22 @@ export const typewriterEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Âncora horizontal (x)' },
     y: { type: 'integer', required: false, default: 384, min: 0, max: 1920, label: 'Centro vertical (y)' },
     ...TYPEWRITER_FIELDS,
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        x: { default: 960, max: 1920 },
+        y: { default: 392, max: 1080 },
+        maxWidth: { default: 1440, max: 1728 },
+        size: { default: 88, min: 40, max: 220 },
+      },
+    },
   },
 });
 

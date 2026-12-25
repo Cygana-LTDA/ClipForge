@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request } from './projectMedia'
 import type { BrollAsset, SequenceRevision } from './sequenceAssembly'
-import { BrollCredits } from './SequenceBrollEditor'
+import { AssetCredits } from './SequenceAssetImport'
 import { jsonPost } from './sequenceReviewApi'
 import type { ReviewJob } from './sequenceReviewApi'
 
@@ -261,7 +261,7 @@ function VariantFields({ plan, version }: { plan: VariantPlan; version: number }
     {!!plan.brollCredits?.length && <details className="finish-details">
       <summary>Créditos vinculados ao B-roll</summary>
       {plan.brollCredits.map(asset => <div key={asset.id}>
-        <strong>{asset.credit.title}</strong><BrollCredits asset={asset} />
+        <strong>{asset.credit.title}</strong><AssetCredits credit={asset.credit} />
       </div>)}
     </details>}
     <h5>Tags gravadas no MP4</h5>

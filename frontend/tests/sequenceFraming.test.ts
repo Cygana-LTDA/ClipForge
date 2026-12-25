@@ -41,6 +41,13 @@ test('the form sends the framing or the edges, never both', () => {
   assert.equal('crop' in moving.settings, false)
   data.delete('framing')
   data.set('left', '.1')
+  // Repetition and tremble come from an agent: saving the form keeps them, unless the box is cleared.
+  const live = { x: { wobble: { amount: 8, hz: 0.7, smooth: 0.8, seed: 11 }, frames: 90 } }
+  data.set('live', JSON.stringify(live))
+  const shaken = readFinishing('finish-video', 'a', data)
+  assert.ok(shaken.op === 'finish-video')
+  assert.deepEqual(shaken.settings?.live, live)
+  data.delete('live')
   const edges = readFinishing('finish-video', 'a', data)
   assert.ok(edges.op === 'finish-video' && edges.settings)
   assert.deepEqual(edges.settings.crop, { left: .1, top: 0, right: 0, bottom: 0 })

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `text.number-badge` v1: a round or rounded-square badge with a short number
@@ -14,7 +14,7 @@ export const numberBadgeEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 6, maxLines: 1, label: 'Texto' },
     background: { type: 'color', required: false, default: 'accent' },
@@ -24,6 +24,16 @@ export const numberBadgeEntry = defineEntry({
     pop: { type: 'boolean', required: false, default: true, label: 'Entrada em mola' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080 },
     y: { type: 'integer', required: false, default: 960, min: 0, max: 1920 },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        size: { min: 136, default: 200 },
+        x: { default: 960, max: 1920 },
+        y: { default: 400, max: 1080 },
+      },
+    },
   },
 });
 

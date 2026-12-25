@@ -1,0 +1,48 @@
+{
+  "document": "path.json",
+  "context": "../../context/templates.context.json",
+  "note": "Nó que não existe, nó no lugar do anterior, campo d de SVG, caminho em texto, sem caminho, sem camada, node fora de um caminho e camada de fundo na fila.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.layer_ref.ground",
+      "path": "/scenes/0/layers/2/props/layers/1/content"
+    },
+    {
+      "severity": "error",
+      "code": "track.node",
+      "path": "/scenes/0/layers/2/props/progress/points/0/node"
+    },
+    {
+      "severity": "error",
+      "code": "path.same_point",
+      "path": "/scenes/0/layers/3/props/path/nodes/1"
+    },
+    {
+      "severity": "error",
+      "code": "path.unknown_key",
+      "path": "/scenes/0/layers/3/props/path/nodes/1/d"
+    },
+    {
+      "severity": "error",
+      "code": "props.type",
+      "path": "/scenes/0/layers/4/props/path"
+    },
+    {
+      "severity": "error",
+      "code": "props.list.length",
+      "path": "/scenes/0/layers/5/props/layers"
+    },
+    {
+      "severity": "error",
+      "code": "props.required",
+      "path": "/scenes/0/layers/5/props/path"
+    },
+    {
+      "severity": "error",
+      "code": "track.node",
+      "path": "/scenes/0/layers/6/props/opacity/points/0/node"
+    }
+  ]
+}

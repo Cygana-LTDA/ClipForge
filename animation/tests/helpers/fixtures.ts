@@ -27,6 +27,9 @@ export interface ExpectedFixture {
   issues: ExpectedIssue[];
   resolved?: {
     destination?: string;
+    /** Compared when present: the fixtures of the formats. */
+    width?: number;
+    height?: number;
     durationFrames: number;
     /** v2 fixtures: the document version and the resolved audio (compared when present). */
     version?: number;

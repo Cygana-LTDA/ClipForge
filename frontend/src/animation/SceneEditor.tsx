@@ -1,6 +1,8 @@
 import type { AnimationManifest } from '@clipforge/animation'
+import type { FrameFormat } from '../frameFormats'
 import { asArr, asObj, describeRule, elementLayer, entryKey, findEntry, requiredBlanks } from './documentModel'
 import type { Obj } from './documentModel'
+import { EntryOptions, UnavailableNote } from './EntryOptions'
 import PropsForm from './PropsForm'
 import type { FieldContext } from './PropsForm'
 
@@ -13,7 +15,9 @@ import type { FieldContext } from './PropsForm'
 type Props = {
   doc: Obj
   index: number
+  /** The catalogue as the format of the document sees it (manifestForFormat). */
   manifest: AnimationManifest
+  format: FrameFormat
   context: FieldContext
   onEdit: (change: (doc: Obj) => void) => void
 }
@@ -32,7 +36,7 @@ function IntegerInput({ label, value, pointer, onChange, min }: { label: string;
   </label>
 }
 
-export default function SceneEditor({ doc, index, manifest, context, onEdit }: Props) {
+export default function SceneEditor({ doc, index, manifest, format, context, onEdit }: Props) {
   const scene = asObj(asArr(doc.scenes)[index])
   const base = '/scenes/' + index
   const timing = asObj(scene.timing)
@@ -93,9 +97,10 @@ export default function SceneEditor({ doc, index, manifest, context, onEdit }: P
             })
           }}>
           {!template && <option value="">{String(asObj(scene.template).id ?? '?')}@{String(asObj(scene.template).version ?? '?')} (fora do manifesto)</option>}
-          {manifest.templates.map(entry => <option key={entryKey(entry)} value={entryKey(entry)}>{entry.name} · {entryKey(entry)}</option>)}
+          <EntryOptions entries={manifest.templates} format={format} />
         </select>
         {template && <span className="animation-muted">{template.description}</span>}
+        <UnavailableNote entries={manifest.templates} format={format} one="modelo" many="modelos" />
       </label>
       <FieldIssues pointer={base + '/template'} context={context} />
       {template && <PropsForm schema={template.props} value={asObj(scene.props)} pointer={base + '/props'} context={context}
@@ -103,11 +108,11 @@ export default function SceneEditor({ doc, index, manifest, context, onEdit }: P
       <FieldIssues pointer={base + '/props'} context={context} />
     </>}
 
-    {scene.kind === 'layers' && <LayersEditor scene={scene} base={base} manifest={manifest} context={context} editScene={editScene} />}
+    {scene.kind === 'layers' && <LayersEditor scene={scene} base={base} manifest={manifest} format={format} context={context} editScene={editScene} />}
   </div>
 }
 
-function LayersEditor({ scene, base, manifest, context, editScene }: { scene: Obj; base: string; manifest: AnimationManifest; context: FieldContext; editScene: (change: (scene: Obj) => void) => void }) {
+function LayersEditor({ scene, base, manifest, format, context, editScene }: { scene: Obj; base: string; manifest: AnimationManifest; format: FrameFormat; context: FieldContext; editScene: (change: (scene: Obj) => void) => void }) {
   const layers = asArr(scene.layers)
   const duration = typeof asObj(scene.timing).durationFrames === 'number' ? asObj(scene.timing).durationFrames as number : 90
   const editLayer = (index: number, change: (layer: Obj) => void) => editScene(target => {
@@ -151,7 +156,7 @@ function LayersEditor({ scene, base, manifest, context, editScene }: { scene: Ob
               editLayer(index, target => { target.element = { id: entry.id, version: entry.version }; target.props = requiredBlanks(entry.props, context) })
             }}>
             {!element && <option value="">(fora do manifesto)</option>}
-            {manifest.elements.map(entry => <option key={entryKey(entry)} value={entryKey(entry)}>{entry.name} · {entryKey(entry)}</option>)}
+            <EntryOptions entries={manifest.elements} format={format} />
           </select>
         </label>
         <div className="animation-grid-3">
@@ -173,8 +178,9 @@ function LayersEditor({ scene, base, manifest, context, editScene }: { scene: Ob
         editScene(target => { target.layers = [...asArr(target.layers), elementLayer(entry, duration, context, Math.min(100, top + 1))] })
       }}>
         <option value="">— escolha um elemento —</option>
-        {manifest.elements.map(entry => <option key={entryKey(entry)} value={entryKey(entry)}>{entry.name} · {entryKey(entry)}</option>)}
+        <EntryOptions entries={manifest.elements} format={format} />
       </select>
+      <UnavailableNote entries={manifest.elements} format={format} one="elemento" many="elementos" />
     </label>
   </div>
 }

@@ -7,7 +7,6 @@ namespace ClipForge.Api.Services.Opportunities;
 internal static class OpportunityEndpoints
 {
     private const int MaximumCommandBytes = 16 * 1024;
-    private const int MaximumImportBytes = 256 * 1024;
 
     public static IServiceCollection AddOpportunities(this IServiceCollection services, IConfiguration configuration)
     {
@@ -38,17 +37,20 @@ internal static class OpportunityEndpoints
         group.MapPost("/{id:guid}/review", (Guid id, HttpRequest request, OpportunityService service, CancellationToken ct) =>
             ExecuteAsync(async () => await service.ReviewAsync(id, await ReadAsync<OpportunityReviewInput>(request, ct), Key(request), ct)))
             .Accepts<OpportunityReviewInput>("application/json");
-        group.MapPost("/imports/preview", (HttpRequest request, OpportunityService service, CancellationToken ct) =>
-            ExecuteAsync(async () => await service.ImportAsync(await ReadBytesAsync(request, MaximumImportBytes, ct), key: null, ct)))
-            .Accepts<OpportunityImportInput>("application/json");
-        group.MapPost("/imports/apply", (HttpRequest request, OpportunityService service, CancellationToken ct) =>
-            ExecuteAsync(async () => await service.ImportAsync(await ReadBytesAsync(request, MaximumImportBytes, ct), Key(request), ct)))
-            .Accepts<OpportunityImportInput>("application/json");
+        // The vidIQ package (clipforge.opportunity-import v1) is no longer accepted. The two routes stay to say what replaced it.
+        group.MapPost("/imports/preview", RefuseImport);
+        group.MapPost("/imports/apply", RefuseImport);
         group.MapGet("/trends/status", (TrendsDiscoveryService service) => Results.Ok(service.Status));
         group.MapPost("/trends/collect", (HttpRequest request, TrendsDiscoveryService service, CancellationToken ct) =>
             ExecuteAsync(async () => await service.CollectAsync((await ReadAsync<TrendsCollectionInput>(request, ct)).Region, ct)))
             .Accepts<TrendsCollectionInput>("application/json");
     }
+
+    private static IResult RefuseImport() => Results.Json(new
+    {
+        code = "opportunity_import_removed",
+        error = "A importação de pacotes do vidIQ saiu do programa. Cadastre o tema manualmente, com o link da fonte e a data da consulta.",
+    }, statusCode: StatusCodes.Status410Gone);
 
     private static bool HasValidRegions(TrendsDiscoveryOptions options) => options.ConfiguredRegions.Length is >= 1 and <= 20
         && options.ConfiguredRegions.All(region => region is { Length: 2 } && region.All(char.IsAsciiLetter));

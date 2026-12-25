@@ -6,11 +6,14 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Scheduling;
 using ClipForge.Core.Editing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 
@@ -233,28 +236,26 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = _root, EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
+        // The API's own list, so a service a route starts to need is already here; below, only what this test replaces.
         var services = builder.Services;
+        var own = services.Count;
+        services.AddClipForgeServices(builder.Configuration, _root);
+        // No background work of the real API (the web server, already registered, stays) and no seat in the machine
+        // scheduler: the queue of this test runs alone.
+        foreach (var background in services.Skip(own).Where(added => added.ServiceType == typeof(IHostedService)).ToArray())
+            services.Remove(background);
+        services.RemoveAll<MachineScheduler>();
         services.AddSingleton(paths);
         services.AddSingleton<IDbContextFactory<AppDbContext>>(factory);
         services.AddSingleton<IExternalProcessRunner>(_runner);
         services.AddSingleton(sequences);
         services.AddSingleton(OpenBroll(factory, paths));
         services.AddSingleton(Service(factory, paths));
-        services.AddSingleton<SequenceAccountVariantMedia>();
-        services.AddSingleton<SequenceAccountVariantService>();
-        services.AddSingleton<MediaService>();
-        services.AddSingleton<TranscriptService>();
-        services.AddSingleton<TranscriptRevisionService>();
-        services.AddSingleton<YoutubeDownloadService>();
-        services.AddSingleton<DownloadedVideoStorage>();
-        services.AddSingleton<TranscriptionAudioCache>();
-        services.AddSingleton<RenderValidationService>();
-        services.AddSingleton<DownloadProgressStore>();
-        services.AddSingleton<TimeProvider>(TimeProvider.System);
-        services.AddSingleton<JobQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 
         var app = builder.Build();
+        // The only background work is the queue above: nothing here asks YouTube (YtDlpHealthMonitor).
+        Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), background => background is YtDlpHealthMonitor);
         app.MapEditingSequences();
         await app.StartAsync();
         return app;

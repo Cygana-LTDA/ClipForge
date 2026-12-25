@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { API, request } from './projectMedia'
 import { navigate } from './navigation'
+import { useSequenceScreen } from './useSequenceScreen'
 
 const kinds = { scene_cut: 'Mudança de cena', silence: 'Silêncio', video_gap: 'Lacuna de vídeo', audio_gap: 'Lacuna de áudio' }
 const priorities = { high: 'Alta', medium: 'Média', low: 'Baixa' }
@@ -110,6 +111,7 @@ function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, 
   prepareAudio: (start: number, end: number, recoverNoise?: boolean) => void; onDecision: (id: string, entry?: Entry) => void
   proposePause: (id: string, marginFrames: number) => Promise<void>
 }) {
+  const { format } = useSequenceScreen()
   const [view, setView] = useState<AlertView | null>(null)
   const [failure, setFailure] = useState('')
   const [saveFailure, setSaveFailure] = useState('')
@@ -182,13 +184,13 @@ function AlertDetails({ path, report, back, follow, prepareAudio, proposePause, 
     <a href={back} onClick={follow}>Voltar aos alertas</a>
     <p>{alert.annotation.text}</p>
     <p>Método <code>{alert.method}</code>{alert.sceneScore != null && ` · escore ${numbers.format(alert.sceneScore)}`}</p>
-    <div className="sequence-perception-frames">{alert.frames.map(frame => {
+    <div className="sequence-perception-frames" data-format={format.name}>{alert.frames.map(frame => {
       const evidence = report.frames.find(entry => entry.frame === frame)
       const url = API + path + '/frames/' + frame
       return <figure key={frame}>
         {broken.includes(frame)
           ? <p role="alert">Quadro {frame} indisponível. Execute novamente a análise desta janela.</p>
-          : <img src={url} alt={`Quadro ${frame} da composição`} width="270" height="480"
+          : <img src={url} alt={`Quadro ${frame} da composição`} width={format.width / 4} height={format.height / 4}
             onError={() => setBroken(frames => [...frames, frame])} />}
         <figcaption><a href={url}>Quadro {frame}</a>
           <details className="sequence-review-receipt"><summary>SHA-256</summary><code>{evidence?.sha256}</code></details>

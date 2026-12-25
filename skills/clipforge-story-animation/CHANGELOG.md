@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Movimento (25/12/2026).** `direcao.md` aponta as curvas de movimento, o `Caminho`, o `Tremor` e a curva no texto que cai, do estúdio. Tudo como opção.
+- **Cortar falas e toque de robô (24/12/2026).** `voz.py cortar` separa o bloco de um personagem em um áudio por fala e `voz.py robo` põe o toque de robô, com a dose como opção. Seção 1 de `voz-e-som.md`.
+- **Fontes no repositório (24/12/2026).** O código, as falas, o roteiro e os tempos de um vídeo aprovado vão para `pixelstudio/historias/`; em produção, a história continua em `artifacts/`. Decisão do usuário.
+- **Lugar da voz (24/12/2026).** A seção 3 de `voz-e-som.md` ensina a pôr uma fala ou um personagem ao ouvido, numa sala, na rua ou numa estação, perto ou longe. É opção.
+
+## 0.7.0 — 24/12/2026
+
+- **Vídeo deitado.** A história pode ser vertical ou horizontal (1920 × 1080, até 20 minutos): `references/horizontal.md` diz como escolher, as duas lentes, o que muda nos textos, o que é recusado, o vídeo longo e como a cena entra na produção narrativa. O formato e a lente são opção.
+
 ## 0.6.0 — 24/12/2026
 
 - **Vozes de verdade.** A seção 1 de `voz-e-som.md` traz o que as duas primeiras histórias com voz ensinaram: licença, sotaque, marcas de direção, bloco por personagem e corte.

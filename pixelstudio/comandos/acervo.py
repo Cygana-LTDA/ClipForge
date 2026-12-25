@@ -6,12 +6,14 @@
   python comandos/acervo.py ficha ID...              tudo o que se sabe do item; numa música, leia antes de escolher: que música é, para que cena, trecho por trecho
   python comandos/acervo.py exemplo ID...            uma chamada que funciona, com o nome de cada argumento, para copiar
 T: personagem, lugar, objeto, acao, efeito (o de imagem), som, musica. Som e música não entram na folha: ouça com comandos/sons.py. C: o dono (lotus, pixel...) ou livre. --canal mostra o que é do canal e o que é livre; «só livre» é --canal livre.
-A folha grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio.
+A folha sai no formato da pasta em que o comando roda: dentro de uma história horizontal, lugares e efeitos saem deitados.
+Ela grava uma imagem com cada item e o nome embaixo; ela não sobrescreve e não grava dentro do estúdio.
 O json é a lista inteira num arquivo só, para outro programa ler; também não sobrescreve."""
 import os,sys,json,argparse,importlib,unicodedata,textwrap
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # o estúdio
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)      # rodado direto, comandos/ é a primeira do caminho e `import acervo` acharia o comando
-import numpy as np, estudio
+if __name__=='__main__': from comandos import daqui; daqui.formato()
+import numpy as np, estudio, formato
 from acervo import TIPOS,fichas,exemplos
 FUNDO,CELA,TINTA,FRACO,LINHA=[np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255 for h in ('#1B1D29','#5B6478','#F3ECD6','#A9A6A0','#3A3E50')]
 
@@ -116,25 +118,31 @@ def _chama(d,larg,alt):
 def _lugar(d,larg,alt):
     import salas
     if '/sala_' not in d['arquivo']: modulo(d)      # as cinco aprovadas entram pelo nome (motor/salas_.py)
-    e=exemplo(d); S=salas.sala(codigo(d)); I=S.render(cam=S.cam0.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
+    e=exemplo(d); S=salas.sala(codigo(d)); I=S.render(cam=S.abertura.com(**e.get('camera',{})),estado=e.get('estado',{}),estavel=True); return _reduz(I,larg,alt)
 _V=[]
 def _filme():
     """Um plano neutro, de um ator, para mostrar os efeitos do jeito que o vídeo os desenha."""
-    _V or _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A)); return _V[0]
+    if not _V:
+        confere,formato.confere=formato.confere,lambda *a:None      # o estúdio não é a pasta de uma história: não há projeto.json nele a comparar com o formato deste processo
+        try: _V.append(estudio.Video('lotus',falas=[],nome='acervo',pasta=A))
+        finally: formato.confere=confere
+    return _V[0]
+CORTE=slice(*formato.escolhe((20,300),(0,formato.H)))      # as linhas da cena que cabem na imagem de um efeito
+def _plano_neutro(quem,**k): return estudio.Plano('_acervo',dur=1.5,atores=[estudio.Ator(quem,pos=(0,3.4),acao='segurar',objeto='lanterna')],camera=dict(z=1.1,y=1.35,hz=formato.escolhe(138,110)),legenda=False,**k)
 def _efeito(d,larg,alt):
     import efeitos,salas
     e=exemplo(d); n=codigo(d)
     if d['id'].startswith('cartela_'): return _chama(d,larg,alt)
     modulo(d)
     if '_acervo' not in salas.AMBIENTES:
-        def monta(): C=Cenario(); S=C.nova(); C.fundo(S); return S
+        def monta(): C=Cenario(); S=C.nova(); C.fundo(S); S.deitada=dict(cx=formato.CX); return S
         salas.AMBIENTES['_acervo']=monta
     if e.get('lugar'): import acervo; acervo.todas('lugares'); return _reduz(_cena(_filme(),estudio.Plano(e['lugar'],dur=1.5,legenda=False,camera=e.get('camera'),efeitos=[estudio.Efeito(n,**e.get('kw',{}))])),larg,alt)
-    v=_filme(); P=lambda quem,**k:estudio.Plano('_acervo',dur=1.5,atores=[estudio.Ator(quem,pos=(0,3.4),acao='segurar',objeto='lanterna')],camera=dict(z=1.1,y=1.35,hz=138),legenda=False,**k)
+    v=_filme(); P=_plano_neutro
     if d['id'].startswith('transicao_'): I=efeitos.TRANSICOES[n](_cena(v,P('florista')),_cena(v,P('padeira'),1.)*np.array([1.,.72,.6],np.float32),.4,np.array([.79,.19,.23],np.float32),5)
     elif d['id'].startswith('moldura_'): I=_cena(v,P('florista',moldura=n))
     else: I=_cena(v,P('florista',efeitos=[estudio.Efeito(n,em=None if n in ('chuva','respingo','linhas','tremor','clarao','particulas','confete') else (0,1.25,3.2) if n in('farelo','plim','feixe') else (.2,0,3.2) if n=='poeira' else 'florista',**e.get('kw',{}))]),.12 if n=='plim' else .9 if n in('clarao','confete') else .5)
-    return _reduz(I[20:300],larg,alt)
+    return _reduz(I[CORTE],larg,alt)
 def _cena(v,p,t=.5): p.monta({}); p.i=0; p.ini=0.; return v.cena(p,t)
 def desenho(d,larg,alt):
     """Imagem do item para a cela (altura, largura, 3), ou None quando ele não tem figura própria."""
@@ -146,7 +154,7 @@ def desenho(d,larg,alt):
     return _na_mao(d,larg,alt) if d['id'].startswith('mao_') else _chama(d,larg,alt) if d['id'].startswith('desenho_') and 'codigo' in d else _objeto(d,larg,alt)
 
 # folha -----------------------------------------------------------------------------------------------------------------------
-CELAS=dict(personagem=(84,134),lugar=(90,160),objeto=(96,90),acao=(84,120),efeito=(90,140)); COLUNAS=12; SEM_FIGURA=('som','musica')
+CELAS=dict(personagem=(84,134),lugar=(formato.W//2,formato.H//2),objeto=(96,90),acao=(84,120),efeito=formato.escolhe((90,140),(160,90))); COLUNAS=formato.escolhe(12,6); SEM_FIGURA=('som','musica')
 def _escreve(img,s,x,y,cor,neg=False):
     import fonte
     M=[]      # a fonte não tem sublinhado: ele entra como um traço embaixo da letra

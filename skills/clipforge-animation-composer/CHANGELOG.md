@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Roteiro maior (2026-12-25).** O `narrate` passa a caber em 80 seções e 400 parágrafos.
+
+- **Conferência no formato do documento (2026-12-24).** `render` compara o MP4 com o tamanho do documento, vertical ou horizontal, no rascunho e na entrega. Antes, uma entrega horizontal certa saía como tamanho errado. As referências dizem o tamanho, os limites e as margens dos dois formatos.
+
+- **Vídeo de 10 min medido (2026-12-24).** Tempo do lint em vídeo longo, retomada quando a API cai, limite de seções e parágrafos do `narrate` e o que muda numa peça que entra na produção narrativa.
+
+- **Lint na fila da máquina (2026-12-24).** `lint` espera o trabalho da API e lê o resultado (`--timeout`). `render --profile delivery` mostra os problemas também quando é o próprio trabalho que confere o lint.
+
+- **Vídeo longo e horizontal (2026-12-24).** O render interrompido continua dos trechos prontos, e o pacote de intercâmbio segue o formato do projeto (`references/exchange.md`).
+
 - **0.5.1 (2026-12-23, sem o crédito do pinguim).** O personagem saiu do motor, e o aviso `lint.credit.required` com ele.
 
 - **0.5.0 (2026-12-23, as versões novas do motor como opção).** `references/document.md` diz o que cada versão nova de legenda, template e cena permite escolher, sem trocar nenhuma por padrão; o destino de anúncio no documento e o comando que lista quadros e áreas livres.

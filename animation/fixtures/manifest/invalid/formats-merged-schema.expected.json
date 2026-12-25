@@ -1,0 +1,22 @@
+{
+  "manifest": "formats-merged-schema.json",
+  "note": "A prop já com a mudança passa pelas mesmas regras: restrição de outro tipo, padrão que deixou de valer e padrão em prop obrigatória.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.prop_schema_invalid",
+      "path": "/templates/0/formats/horizontal/props/background/max"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/formats/horizontal/props/align/default"
+    },
+    {
+      "severity": "error",
+      "code": "manifest.default_invalid",
+      "path": "/templates/0/formats/horizontal/props/title/default"
+    }
+  ]
+}

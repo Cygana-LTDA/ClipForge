@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import textwrap
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -223,14 +227,19 @@ def lane(plan: dict, quick: bool = False, root: Path = run_tests.ROOT) -> tuple[
 
 
 def test_what_was_asked_for_chooses_the_lane(no_switch):
-    quick, general = run_tests.QUICK, run_tests.GENERAL
-    assert lane({"scripts": ["test_run_tests.py"]}) == (quick, True)
-    assert lane({"api": ["--filter", "FullyQualifiedName~Scheduler"]}) == (quick, True)
+    light, quick, general = run_tests.LIGHT, run_tests.QUICK, run_tests.GENERAL
+    assert lane({"scripts": ["test_run_tests.py"]}) == (light, True)
+    assert lane({"api": ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]}) == (light, True)
     assert lane({"library": []}) == (quick, True)
-    assert lane({"pixelstudio": []}) == (quick, False)                  # under two minutes, after the shorter ones
+    assert lane({"scene3d": []}) == (quick, False)                      # under two minutes, after the shorter ones
+    assert lane({"pixelstudio": []}) == (general, False)
+    assert lane({"pixelstudio": []}, quick=True) == (general, True)     # over them, and under five
     assert lane({"api": [], "scripts": []}, quick=True) == (general, True)
     assert lane({"vertical-ad": []}) == (general, False)
     assert lane({"scene3d": ["test_e2e_cancel.py"]}) == (general, True)     # draws for real: never beside another run
+    # a few tests by name do not wait for whole suites, even in a file marked `render`; Blender still does
+    assert lane({"pixelstudio": ["test_comandos.py", "-k", "medir"]}) == (quick, True)
+    assert lane({"pixelstudio": ["test_comandos.py"]})[0] == general == lane({"scene3d": ["test_e2e_cancel.py", "-k", "x"]})[0]
     assert lane({"nova": []}) == (general, False)                       # nobody knows how long it takes
     # one test of a render suite passes ahead of the long runs, the whole suite does not
     assert lane({"animation-integration": ["--test-name-pattern=software"]}) == (general, True)
@@ -238,7 +247,7 @@ def test_what_was_asked_for_chooses_the_lane(no_switch):
 
 
 def test_the_lane_follows_what_the_same_request_took_before(no_switch):
-    ask = {"scene3d": ["test_plan.py"]}
+    ask = {"scene3d": ["test_plan.py"]}                                 # its suite is too big for the light lane
     assert lane(ask) == (run_tests.QUICK, True)
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 400, 0)
     assert lane(ask) == (run_tests.GENERAL, False)
@@ -247,6 +256,230 @@ def test_the_lane_follows_what_the_same_request_took_before(no_switch):
     run_tests.keep_seconds("scene3d", ask["scene3d"], False, 50, 0)
     assert lane(ask) == (run_tests.QUICK, False)
     assert lane({"scene3d": ["test_plan.py", "-q"]}) == (run_tests.QUICK, True)
+
+
+def test_only_a_small_focused_run_that_renders_nothing_is_light(no_switch, monkeypatch, tmp_path):
+    seconds, keep = run_tests.expected_seconds, run_tests.keep_seconds
+    light = lambda plan: run_tests.light_ram_mib(plan, seconds(plan, False))
+    file = {"scripts": ["test_run_tests.py"]}
+    assert 0 < light(file) <= run_tests.LIGHT_RAM_MIB
+    assert light({"scripts": []}) is None                               # a whole suite never is
+    keep("scripts", ["test_run_tests.py"], False, 20, 0, 5000, 100)     # what it used, not what it committed
+    assert light(file) == 110
+    keep("scripts", ["test_other.py"], False, 20, 0, 5000, 3000)
+    assert light(file) == 110 and light({"scripts": ["test_new.py"]}) is None   # never seen: the largest of its suite
+    keep("scripts", ["test_run_tests.py"], False, run_tests.LIGHT_S + 1, 0, 100, 100)
+    assert light(file) is None
+    # a render mark, unless the run leaves those tests out
+    assert light({"pixelstudio": ["test_sons.py"]}) is None
+    keep("pixelstudio", ["test_sons.py", "-m", "not render"], False, 20, 0, 900, 700)
+    assert light({"pixelstudio": ["test_sons.py", "-m", "not render"]}) == 770
+    # .NET: a filter that names a class with render tests, and the compiler when there is something to compile
+    named = "FullyQualifiedName~SequenceReviewTests"
+    assert light({"api": ["--filter", named]}) is None
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "api")
+    assert light({"api": ["--filter", f"{named}&{run_tests.NOT_RENDER_DOTNET}"]}) == round(run_tests.DOTNET_BUILD_MIB["api"] * 1.1)
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    ask = ["--filter", "FullyQualifiedName~MachineSchedulerFixture"]
+    keep("api", ask, False, 20, 0, 985, 850, compiled=True)             # says nothing of a run that does not compile
+    assert light({"api": ask}) == round(run_tests.DOTNET_TEST_MIB * 1.1)
+    keep("api", ask, False, 4, 0, 208, 180)
+    assert light({"api": ask}) == 198
+
+
+def test_a_run_compiles_when_a_source_is_newer_than_what_the_lane_built(tmp_path):
+    source = tmp_path / "backend" / "src" / "A.cs"
+    source.parent.mkdir(parents=True)
+    source.write_text("class A;", encoding="utf-8")
+    assert run_tests.compiles("api", run_tests.LIGHT, tmp_path) and not run_tests.compiles("scripts", run_tests.LIGHT, tmp_path)
+    built = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin" / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
+    built.parent.mkdir(parents=True)
+    built.write_bytes(b"")
+    os.utime(source, (1000, 1000))
+    assert not run_tests.compiles("api", run_tests.LIGHT, tmp_path)
+    assert run_tests.compiles("api", run_tests.QUICK, tmp_path)
+    os.utime(source, (time.time() + 60,) * 2)
+    assert run_tests.compiles("api", run_tests.LIGHT, tmp_path)
+
+
+@contextmanager
+def somebody_with_the_machine(slots: int, ram_mib: int):
+    """Another process, not a parent of the run under test: a child of who has the machine goes on inside its turn."""
+    code = """
+        import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
+        with r.machine_place("outro", need=r.scheduler.Need(int(sys.argv[2]), False, float(sys.argv[3]), 0.0, 50.0)):
+            print("tenho", flush=True); sys.stdin.read()
+    """
+    holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(code), str(SCRIPTS), str(slots), str(ram_mib)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                              env={**os.environ, "CLIPFORGE_SCHEDULER_USAGE": "off"})
+    try:
+        while "tenho" not in (line := holder.stdout.readline()):
+            assert line, "o dono das vagas morreu"
+        yield
+    finally:
+        holder.communicate(timeout=20)
+
+
+def test_a_light_run_goes_beside_a_whole_suite_with_every_slot_taken(tmp_path, monkeypatch, capfd):
+    """What an agent asks for all day: seconds of test that waited 8 minutes behind a suite (24/12/2026)."""
+    own_root(tmp_path)
+    machine(monkeypatch, tmp_path, ramUsedMiB=11000, cpuPercent=99)
+    case = script(tmp_path, "test_sample.py", "def test_ok(): pass\n")
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    run_tests.keep_seconds("amostra", [str(case)], False, 5, 0, 300, 200)
+    with run_tests.test_turn("suíte inteira", False), run_tests.test_turn("outra", False, run_tests.QUICK), \
+            somebody_with_the_machine(run_tests.scheduler.load_profile().cpu_slots, 3000):
+        started = time.monotonic()
+        assert run_tests.main(["amostra", "--", str(case)]) == 0, capfd.readouterr()
+        assert time.monotonic() - started < 15
+
+
+LANE_RUN = """
+    import sys; sys.path.insert(0, sys.argv[1]); import run_tests as r
+    from functools import partial
+    r.WAITS_S = 0.3
+    r.test_turn, r.scheduler.machine_turn = partial(r.test_turn, poll=0.1), partial(r.scheduler.machine_turn, poll=0.1)
+    r.SUITES = {sys.argv[4]: (r.Step("pytest", sys.argv[2]),)}
+    r.lane_of = lambda *a: (r.QUICK, True)
+    r.expected_seconds = lambda *a: 5.0
+    r.light_ram_mib = lambda *a: None
+    r.machine_need = lambda *a: {"need": r.scheduler.Need(1, False, float(sys.argv[3]), 0.0, 5.0)}
+    sys.exit(r.main([sys.argv[4], "--no-reuse"]))
+"""
+
+
+def test_a_run_that_finds_no_room_in_the_machine_gives_its_lane_to_the_next(tmp_path, monkeypatch):
+    """47 s of test that needed 1.8 GB held the lane for 6 minutes, with one that fitted behind it (24/12/2026)."""
+    own_root(tmp_path)
+    ran = tmp_path / "ordem.txt"
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    machine(monkeypatch, tmp_path, ramUsedMiB=11000)                    # the limit is 13175
+    folder = Path(os.environ["CLIPFORGE_SCHEDULER_DIR"])
+    folder.mkdir()
+    (folder / "machine.json").write_text(json.dumps({"schema": "clipforge.machine-profile", "version": 1, "cpuSlots": 2}))
+
+    def ask(name: str, ram: int) -> subprocess.Popen:
+        case = script(tmp_path, f"test_{name}.py", f"def test_ok(): open({str(ran)!r}, 'a').write('{name} ')\n")
+        return subprocess.Popen([sys.executable, "-c", textwrap.dedent(LANE_RUN), str(SCRIPTS), str(case), str(ram), name],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+
+    queue = run_tests.lane_queue(run_tests.QUICK)
+    with somebody_with_the_machine(1, 100):
+        big = ask("grande", 4000)
+        try:
+            wait_for(lambda: run_tests.jq.read_running(queue), "a rodada grande com a faixa")
+            small = ask("pequena", 100)
+            said, _ = small.communicate(timeout=40)
+            assert small.returncode == 0, said
+            assert ran.read_text() == "pequena " and big.poll() is None
+            machine(monkeypatch, tmp_path, ramUsedMiB=5000)             # room at last
+            said, _ = big.communicate(timeout=40)
+            assert big.returncode == 0 and ran.read_text() == "pequena grande ", said
+            assert "vai para o próximo" in said
+        finally:
+            big.kill()
+
+
+def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatch, capfd):
+    monkeypatch.setattr(run_tests, "OVERRUNS_S", {run_tests.QUICK: 0.1})
+    queue, said = run_tests.lane_queue(run_tests.QUICK), []
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, True, run_tests.QUICK, poll=0.05) as ticket, \
+                run_tests.lane_for_who_waits(ticket, run_tests.QUICK, name, poll=0.05) as machine_given:
+            machine_given(True)
+            yield ticket
+
+    with run("demorada") as first:
+        time.sleep(0.4)
+        assert (queue / first).is_file()                                # nobody waits: it keeps the lane
+        same, handle = run_tests.jq.enqueue(queue, "demorada")
+        time.sleep(0.4)
+        assert (queue / first).is_file()                                # the same request waits, to reuse this one
+        run_tests.jq.release(queue, same, handle)
+        with run("seguinte") as second:                                 # would wait for ever if the first kept the lane
+            assert second != first
+            other, handle = run_tests.jq.enqueue(queue, "terceira")
+            time.sleep(0.4)
+            assert (queue / second).is_file()                           # one at a time out of the lane
+            run_tests.jq.release(queue, other, handle)
+            monkeypatch.setenv(run_tests.HELD_ENV, first)               # what a test of the first run would start
+            with run_tests.test_turn("filha", True, run_tests.QUICK) as inner:
+                assert inner == first and inner.let_go is None
+            monkeypatch.delenv(run_tests.HELD_ENV)
+    assert capfd.readouterr().out.count("vai para o próximo") == 1
+    assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
+
+
+def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_out(monkeypatch, capfd):
+    """One run waited 33 minutes out of the lane, and the next two kept it 20 minutes each with short ones behind (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "WAITS_S", 0.05)
+    lane, queue = run_tests.QUICK, run_tests.lane_queue(run_tests.QUICK)
+    until = time.monotonic() + 5                                        # without a place out, the next would wait for ever
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, True, lane, poll=0.02, leave=lambda: time.monotonic() > until) as ticket, \
+                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.02):
+            yield ticket
+
+    job = run_tests.scheduler.Job(run_tests.jq.parse_ticket(Path(f"{time.time_ns():020d}-{os.getpid()}-long-{time.time_ns():020d}-0.ticket")),
+                                  {"state": "waiting", "waitReason": "RAM: faltam 0,5 GB"})
+    monkeypatch.setattr(run_tests.scheduler, "live_jobs", lambda *_: [job])
+    with run("primeira"), run("segunda"), run("terceira") as third:
+        assert (queue / third).is_file()                                # nobody behind it: it keeps the lane
+        run_tests.lane_status(lane)
+    out = "".join(capfd.readouterr())
+    assert out.count("vai para o próximo") == 2
+    for said in ("cedeu a faixa, há 0 s", ": primeira — espera a máquina: RAM: faltam 0,5 GB", ": segunda — espera", "tem a vez, pid"):
+        assert said in out
+
+
+def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
+    """Six whole suites waited one by one with half of the memory free (24/12/2026). What fits is for the scheduler."""
+    lane, queue = run_tests.GENERAL, run_tests.lane_queue(run_tests.GENERAL)
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, False, lane, poll=0.05) as ticket, \
+                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.05) as machine_given:
+            yield ticket, machine_given
+
+    with run("primeira") as (first, given):
+        other, handle = run_tests.jq.enqueue(queue, "segunda")
+        time.sleep(0.3)
+        assert (queue / first).is_file()                                # it has no place in the machine yet
+        run_tests.jq.release(queue, other, handle)
+        given(True)
+        with run("segunda") as (second, given_too):
+            given_too(True)
+            other, handle = run_tests.jq.enqueue(queue, "terceira")
+            time.sleep(0.3)
+            assert (queue / second).is_file() and not (queue / first).exists()
+            run_tests.jq.release(queue, other, handle)
+
+
+def test_two_runs_of_one_lane_never_write_in_the_same_folder(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: True)     # not what this checkout has compiled
+    quick, second = run_tests.QUICK, f"{run_tests.QUICK}-2"
+    with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
+            run_tests.output_folder("vertical-ad", quick) as ad:
+        assert (api, core, ad) == (quick, second, quick)                # the .NET suites build the same projects
+    with run_tests.output_folder("core", quick) as core:
+        assert core == quick
+    entered = threading.Event()
+
+    def golden():
+        with run_tests.output_folder("animation-golden", quick, poll=0.02):
+            entered.set()
+    with run_tests.output_folder("animation-golden", quick):            # a program that writes where it wants: alone
+        (other := threading.Thread(target=golden)).start()
+        assert not entered.wait(0.2)
+    other.join(5)
+    assert entered.is_set()
 
 
 def test_every_suite_has_a_first_guess_of_its_time():
@@ -267,6 +500,25 @@ def test_a_long_run_is_passed_a_limited_number_of_times(monkeypatch):
         assert [t.name for t in jq.ahead_of(late, jq.live_tickets(queue), jq.shorts_first(queue))] == [name]
     finally:
         jq.release(queue, name, handle)
+
+
+def test_the_run_with_priority_passes_the_short_ones_and_the_long_one_keeps_its_turn():
+    queue, jq, second = run_tests.lane_queue(run_tests.QUICK), run_tests.jq, 10**9
+    now = time.time_ns()
+    assert run_tests.first_place(queue) is None                         # nobody waits
+    seats = [jq.enqueue(queue, name, priority=kind, seniority_ns=now - age * second)
+             for name, kind, age in (("curta", jq.SHORT, 5), ("longa", jq.LONG, 9), ("outra curta", jq.SHORT, 3))]
+    try:
+        mine = jq.enqueue(queue, "minha", priority=jq.SHORT, seniority_ns=run_tests.first_place(queue))
+        seats.append(mine)
+        ticket, live = jq.parse_ticket(queue / mine[0]), jq.live_tickets(queue)
+        assert jq.ahead_of(ticket, live, True) == []
+        assert [t.name for t in jq.ahead_of(ticket, live, False)] == [seats[1][0]]      # after three passes: the long one
+        seats.append(jq.enqueue(queue, "curta de antes da longa", priority=jq.SHORT, seniority_ns=now - 20 * second))
+        assert run_tests.first_place(queue) == now - 9 * second + 1     # still behind the long one
+    finally:
+        for name, handle in seats:
+            jq.release(queue, name, handle)
 
 
 def test_each_lane_compiles_dotnet_into_its_own_folder():
@@ -422,6 +674,8 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["canais/lotus.md"], {"scripts": []}),
     (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "pixelstudio": ["test_organizacao.py"]}),
     (["pixelstudio/README.md"], {"pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
+    (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
     (["skills/clipforge-publication-packager/fixtures/a.json"],
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
@@ -442,6 +696,11 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["animation/scripts/preview.ts"], {"animation": [], "library": []}),
     (["skills/clipforge-clip-producer/tests/test_produce_clips.py"], {"scripts": [], "clip-producer": []}),
     (["verticalad/README.md"], {"scripts": []}),
+    # the shared video formats: only the tests that compare the copies, never a whole suite
+    (["formats/formats.json"], run_tests.FORMAT_PARITY),
+    (["formats/__init__.py"], {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}),
+    (["formats/formats.json", "pixelstudio/motor/motor.py"], {**run_tests.FORMAT_PARITY, "pixelstudio": []}),
+    (["animation/src/frame-formats.ts"], {"animation": [], "frontend": ["tests/frameFormats.test.ts"]}),
     (["README.md"], {}),
 ])
 def test_changed_files_choose_their_suites(files, expected):
@@ -451,7 +710,8 @@ def test_changed_files_choose_their_suites(files, expected):
 
 
 def test_every_versioned_file_has_a_rule_or_is_on_the_list_of_what_nothing_tests():
-    files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z")
+    # the new ones too: whoever creates a file finds out before the commit
+    files = run_tests.git_lines(run_tests.ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     _, unmapped = run_tests.plan_changed(files)
     lost = [f for f in unmapped if not run_tests.NO_SUITE.match(f)]
     assert not lost, f"dê uma regra em CHANGE_RULES (ou NO_SUITE, se for só texto) a: {lost[:10]}"
@@ -552,6 +812,7 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
         (folder / name).write_text(trx.format('<UnitTestResult testName="x"/>' * found[suite]), encoding="utf-8")
         return 0
 
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)            # no build ahead of the queue
     monkeypatch.setattr(run_tests, "run_process", run_process)
     ask = ["core", "api", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]
     assert run_tests.main(ask) == run_tests.NO_TEST_FOUND
@@ -559,6 +820,103 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
     found["api"] = 2                                        # one of the two suites is enough, and the other is named
     assert run_tests.main(ask) == 0
     assert "core: o filtro não achou NENHUM teste" in capfd.readouterr().out
+
+
+@pytest.fixture
+def node_suite(tmp_path, monkeypatch):
+    """A repository of its own with a node suite and a pytest one."""
+    for name in ("web/tests/captions.test.ts", "web/tests/caption-look.test.ts", "web/tests/sub/time.test.ts", "web/tests/helpers/tool.ts",
+                 "py/tests/test_fit.py", "py/tests/shapes/test_round.py", "captions/other.txt", "shapes/other.txt"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("test('one thing', () => {});\n" if name.endswith(".ts") else "def test_one_thing(): pass\n", encoding="utf-8")
+    monkeypatch.setattr(run_tests, "SUITES", {"web": (run_tests.Step("node", "tests/**/*.test.ts", "web"),),
+                                              "py": (run_tests.Step("pytest", "py/tests"),),
+                                              "both": (run_tests.Step("pytest", "py/tests"), run_tests.Step("node", "tests/captions.test.ts", "web")),
+                                              "quadros": (run_tests.Step("script", "run.ts", "web"),)})
+    return lambda suite, *args: run_tests.short_names(suite, list(args), tmp_path)[0]
+
+
+def test_a_short_name_becomes_the_one_file_it_names(node_suite):
+    # a folder of the repository with the same name and no test of the suite inside does not count
+    assert node_suite("web", "captions", "-x") == ["web/tests/captions.test.ts", "-x"]
+    assert node_suite("web", "Time", "tests/captions.test.ts") == ["web/tests/sub/time.test.ts", "tests/captions.test.ts"]
+    assert node_suite("web", "look") == node_suite("web", "tests/caption-l*") == ["web/tests/caption-look.test.ts"]
+    assert node_suite("web", "tests/sub") == ["web/tests/sub/time.test.ts"]                         # node does not open a folder
+    assert node_suite("py", "fit::test_one_thing", "-k", "nada") == ["py/tests/test_fit.py::test_one_thing", "-k", "nada"]
+    assert node_suite("py", "shapes") == ["py/tests/shapes"]
+
+
+@pytest.mark.parametrize("suite, args, says", [
+    ("web", ["captions.test.ts", "legendas"], "«legendas» não é nenhum arquivo de teste de web"),
+    ("web", ["captoins"], "Parecidos: web/tests/captions.test.ts"),
+    ("web", ["caption"], "serve para 2 arquivos"),
+    ("web", ["zz*.test.ts"], "não é nenhum arquivo"),
+    ("web", ["tests/helpers/tool.ts"], "não é um arquivo de teste"),
+    ("web", ["captions.test.ts::one"], "--test-name-pattern=one"),
+    ("quadros", ["story"], "--suite"),
+])
+def test_a_name_of_no_test_file_is_refused(node_suite, suite, args, says):
+    with pytest.raises(run_tests.UsageError, match=re.escape(says)):
+        node_suite(suite, *args)
+
+
+def test_each_tool_of_a_suite_gets_only_its_own_files(node_suite, monkeypatch):
+    pytest_step, node_step = run_tests.SUITES["both"]
+    assert [run_tests.meant_for(step, ["test_fit.py", "-q"]) for step in (pytest_step, node_step)] == [True, False]
+    assert [run_tests.meant_for(step, ["captions.test.ts"]) for step in (pytest_step, node_step)] == [False, True]
+    assert run_tests.meant_for(pytest_step, ["-q"]) and run_tests.meant_for(node_step, ["-q"])
+
+
+def test_every_spelling_of_a_filter_is_the_same_filter():
+    assert run_tests.one_spelling(["--filter=A=b", "-q", "--test-name-pattern", "x y"]) == ["--filter", "A=b", "-q", "--test-name-pattern=x y"]
+    with pytest.raises(run_tests.UsageError, match="sem valor"):
+        run_tests.one_spelling(["--test-name-pattern"])
+
+
+def test_what_ran_is_counted_without_the_skipped_and_the_empty_files(tmp_path):
+    lines = tmp_path / "times.jsonl"
+    node, py = run_tests.Step("node", "x"), run_tests.Step("pytest", "x")
+    assert run_tests.focused_count(node, lines) is None
+    write = lambda *events: lines.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+    empty = {"file": "C:\\a\\tests\\b.test.ts", "path": ["tests\\b.test.ts"], "seconds": 0.1}
+    write(empty)
+    assert run_tests.focused_count(node, lines) == (0, 0)
+    write(empty, {**empty, "path": ["grupo", "um"]}, {**empty, "path": ["dois"], "skipped": True})
+    assert run_tests.focused_count(node, lines) == (1, 1)
+    write({"collected": ["a"]}, {"ended": "a", "seconds": 0}, {"ended": "b", "seconds": 0, "skipped": True})
+    assert run_tests.focused_count(py, lines) == (1, 1)
+
+
+@pytest.mark.parametrize("events, code", [([], 5), ([{"ended": "a", "seconds": 0, "skipped": True}], 5), ([{"ended": "a", "seconds": 0}], 0)])
+def test_a_focused_run_where_nothing_ran_is_not_an_ok_nor_reused(sample, monkeypatch, capfd, events, code):
+    def run_process(cmd, cwd, env, *args):
+        Path(env[run_tests.suite_parts.RECORD_ENV]).write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(run_tests, "run_process", run_process)
+    assert run_tests.main(["amostra", "--", "-q"]) == code
+    out = capfd.readouterr().out
+    assert ("NADA RODOU" in out and "NENHUM teste rodou" in out) == bool(code)
+    assert run_tests.main(["amostra", "--", "-q"]) == code
+    assert ("REAPROVEITADO" in capfd.readouterr().out) == (not code)
+
+
+def test_a_filter_that_finds_nothing_suggests_names():
+    step = run_tests.SUITES["scripts"][0]
+    asked = ["test_run_tests.py", "-k", "every_spelling_of_the_filter"]
+    assert "test_every_spelling_of_a_filter_is_the_same_filter" in run_tests.alike_tests("scripts", step, asked)
+
+
+def test_the_contract_filters_of_the_quick_level_still_name_something():
+    """`--changed` runs them beside whole suites, so one that finds nothing would not be seen there."""
+    backend = "".join(path.read_text(encoding="utf-8-sig") for path in (run_tests.ROOT / "backend" / "tests").glob("*/*.cs"))
+    for _, suites in run_tests.CHANGE_RULES:
+        for suite, args in suites.items():
+            if args and args[0] == "--filter":
+                assert all(re.search(rf"\b(?:class|namespace|void|Task) \w*{word}", backend) for word in re.findall(r"~(\w+)", args[1])), args
+            elif args:
+                files = run_tests.suite_files(suite)
+                assert all(any(f"/{arg}" in f"/{file}" for file in files) for arg in args), (suite, args)
 
 
 def test_changed_and_full_do_not_mix_with_other_selections():
@@ -673,6 +1031,45 @@ def test_a_render_suite_takes_the_whole_machine(monkeypatch):
     assert run_tests.takes_heavy_lock({"api": []})
 
 
+def test_the_browser_that_compares_its_own_frames_takes_the_card_and_one_slot():
+    moved, whole = "test/integration/moved-layer/moved-layer.test.mjs", "test/integration/run.mjs"
+    need = run_tests.machine_need({"animation-integration": [moved]}, True)["need"]
+    assert (need.cpu_slots, need.gpu, need.whole) == (1, True, False)
+    for args in ([], [whole], [moved, whole], ["--test-name-pattern=retomado"]):
+        assert run_tests.machine_need({"animation-integration": args}, True)["need"].whole
+
+
+def test_the_class_of_a_run_in_the_machine_queue(monkeypatch):
+    focused = {"scripts": ["test_x.py"]}
+    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: True)
+    assert run_tests.job_class(focused, 30.0, False, False) is None                 # nobody knows that it is short
+    assert run_tests.job_class(focused, 30.0, False, True) == 4
+    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: False)
+    assert run_tests.job_class(focused, 30.0, False, False) == 1
+    assert run_tests.job_class(focused, 300.0, False, False) is None
+    assert run_tests.job_class({"scripts": []}, 30.0, False, False) is None
+    assert run_tests.job_class(focused, 30.0, True, False) is None                  # --changed is a delivery
+    assert run_tests.job_class(focused, 30.0, False, True) == 4
+
+
+def test_a_focused_run_declares_the_cpu_it_uses_not_the_whole_suite(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
+    row = run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage="api").cpu_percent
+    cpu = lambda name: need["need"].cpu_percent if "need" in (need := run_tests.machine_need({"api": ["--filter", name]}, False)) else row
+    keep = lambda name, used: run_tests.keep_seconds("api", ["--filter", name], False, 30, 0, 900, 800, cpu_percent=used)
+    assert cpu("A") == row                                                      # nothing is known
+    keep("Render", 40)
+    assert cpu("A") == row and cpu("Render") == 50 and cpu("OtherRender") == row
+    keep("B", 16)
+    assert cpu("A") == cpu("B") == 20 and cpu("OtherRender") == row             # another render says nothing
+    keep("A", 2)
+    assert cpu("A") == run_tests.CPU_FLOOR
+    keep("A", 90)
+    assert cpu("A") == row                                                      # never more than the whole suite
+
+
 def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     row = {"cpuSlots": 1, "gpu": False, "ramMiB": 900, "vramMiB": 90, "cpuPercent": 50,
            "stages": {"core": {"ramMiB": 400, "vramMiB": 0, "cpuPercent": 20},
@@ -687,14 +1084,23 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     # a focused run declares what such runs have used here, never more than the suite's row
     focused = {"core": ["--filter", "Name~X"]}
     assert run_tests.machine_need(focused, False) == {}
-    run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 200)
-    run_tests.keep_seconds("core", [], False, 9, 0, 5000)                       # the whole suite says nothing about it
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 500, 200)
+    run_tests.keep_seconds("core", [], False, 9, 0, 5000, 5000)                       # the whole suite says nothing about it
     assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 220}}
     assert run_tests.machine_need({"core": []}, False) == {}
-    run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 390)
+    run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 500, 390)
     assert run_tests.machine_need(focused, False) == {}
     assert peaks("core", "scripts") == (1, False, 400, 5, 20)
     assert peaks("core", "api") == (1, False, 900, 90, 50)
+    # --changed leaves the render tests out: it declares what it used the last time, and only then
+    quick = lambda *suites: run_tests.machine_need({suite: [] for suite in suites}, False, quick=True)
+    assert quick("scripts") == {}
+    run_tests.keep_seconds("scripts", [], True, 9, 0, 500, 100)
+    run_tests.keep_seconds("core", [], True, 9, 0, 500, 100)
+    assert quick("scripts") == {"declare": {"ramMiB": 125}} and run_tests.machine_need({"scripts": []}, False) == {}
+    assert quick("core") == {}                                                        # what it compiles changes it
+    assert quick("core", "scripts")["need"].ram_mib == 400 and quick("scripts", "animation")["need"].ram_mib == 900
 
 
 def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
@@ -704,10 +1110,88 @@ def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
     ordinary = [s for s in run_tests.SUITES if s not in run_tests.GPU_SUITES]
     assert set(ordinary) <= set(table[run_tests.MACHINE_KIND]["stages"])
     need = {s: scheduler.resolve_need(run_tests.MACHINE_KIND, desktop, table, s) for s in ordinary}
+    # the row of a suite in parts is all of them together; beside another suite it opens, and declares, what fits
+    need["api"] = run_tests.at_once_need("api", 1, desktop)
     idle = scheduler.Usage(cpu_percent=5, ram_used_mib=7500, ram_total_mib=15500, vram_used_mib=0, vram_total_mib=8000)
     for small in ("scripts", "core", "api", "library"):
         assert scheduler.admission(need[small], [need["vertical-ad"]], idle, desktop)[0], small
         assert scheduler.admission(need[small], [need["animation-golden"]], idle, desktop)[0], small
+
+
+# --- suites in parts -----------------------------------------------------------------------------
+
+def machine(monkeypatch, tmp_path, **usage) -> None:
+    (tmp_path / "uso.json").write_text(json.dumps({"cpuPercent": 5, "ramTotalMiB": 15500, "vramUsedMiB": 0,
+                                                   "vramTotalMiB": 8000, **usage}), encoding="utf-8")
+    monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", f"file:{tmp_path / 'uso.json'}")
+
+
+def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(monkeypatch, tmp_path):
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 4000, "vramMiB": 0, "cpuPercent": 40, "stages": {}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.setitem(run_tests.SPLITS, "scripts", run_tests.Split(4, 1000, 10))
+    fit = lambda **usage: (machine(monkeypatch, tmp_path, **usage), run_tests.parts_that_fit("scripts"))[1]
+    assert fit(ramUsedMiB=5000) == (4, [])                  # the limit is 85%: 13175 MiB
+    parts, why = fit(ramUsedMiB=10500)
+    assert parts == 2 and "RAM" in why[0]
+    assert fit(ramUsedMiB=15000)[0] == 1                    # never none: one at a time
+    # declared for one part while the machine was full; it starts with room for all, and the others get to know
+    machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+    with run_tests.machine_place("minha", need=run_tests.at_once_need("scripts", 1, run_tests.scheduler.load_profile())) as ticket:
+        declared = lambda: [job.info["need"]["ramMiB"] for job in run_tests.scheduler.live_jobs(run_tests.scheduler.scheduler_dir() / "queue")]
+        machine(monkeypatch, tmp_path, ramUsedMiB=15000)
+        assert run_tests.parts_to_open("scripts", ticket)[0] == 1 and declared() == [1000]
+        machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+        assert run_tests.parts_to_open("scripts", ticket)[0] == 4 and declared() == [4000]
+    assert fit(ramUsedMiB=5000, cpuPercent=60)[0] == 2
+    # what a run of the scheduler declared counts too, and not this run's own ticket
+    machine(monkeypatch, tmp_path, ramUsedMiB=5000)
+    with run_tests.machine_place("outro", need=run_tests.scheduler.Need(1, False, 11000.0, 0.0, 5.0)) as ticket:
+        assert run_tests.parts_that_fit("scripts")[0] == 2
+        assert run_tests.parts_that_fit("scripts", ticket)[0] == 4
+    # what is declared is what will run
+    need = lambda parts: run_tests.machine_need({"scripts": [], "core": ["x"]}, False, {"scripts": parts})["need"]
+    assert (need(4).ram_mib, need(4).cpu_percent) == (4000, 40)
+    alone = run_tests.machine_need({"scripts": []}, False, {"scripts": 2})["need"]
+    assert (alone.ram_mib, alone.cpu_percent, alone.cpu_slots) == (2000, 20, 1)
+
+
+def test_the_golden_frames_run_several_suites_at_a_time_and_a_focused_run_does_not(monkeypatch):
+    ran = []
+    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *args, **kwargs: ran.append(cmd[1:]) or 0)
+    run_tests.run_suite("animation-golden", [], None, 0, {}, None, at_once=3)
+    run_tests.run_suite("animation-golden", ["--suite", "story"], None, 0, {}, None, at_once=3)
+    assert ran == [["tests/golden/run.ts", "--jobs", "3"], ["tests/golden/tilted-text.ts"], ["tests/golden/run.ts", "--suite", "story"]]
+
+
+def test_golden_sets_are_expected_to_take_what_each_one_took():
+    expected = lambda *args: run_tests.expected_seconds({"animation-golden": list(args)}, False)
+    run_tests.keep_seconds("animation-golden", ["--suite", "story"], False, 15, 0)
+    assert expected("--suite", "nova") == run_tests.GOLDEN_SET_S
+    assert expected("--suite", "story,nova,story", "--update") == 15 + run_tests.GOLDEN_SET_S
+    assert expected("--suite", "story,nova", "--jobs", "2") == 15               # never less than the longest one
+    assert expected("--suite", "nova", "--frames", ",".join("1" * 100)) == 100 * run_tests.GOLDEN_FRAME_S
+    assert expected("--jobs", "2") == expected() == run_tests.SUITE_SECONDS["animation-golden"][1]
+
+
+def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    row = lambda suite: run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage=suite)
+    declared = lambda suite, *args: run_tests.machine_need({suite: list(args)}, False).get("need", row(suite)).ram_mib
+    split = run_tests.SPLITS["vertical-ad"]
+    ask = ["test_scene_mask.py"]
+    assert declared("vertical-ad", *ask) == row("vertical-ad").ram_mib - (split.parts - 1) * split.ram_mib
+    golden = run_tests.SPLITS["animation-golden"]
+    assert declared("animation-golden", "--suite", "a,b") == row("animation-golden").ram_mib - 3 * golden.ram_mib
+    assert declared("animation-golden", "--suite", "a,b", "--jobs", "4") == row("animation-golden").ram_mib
+    # a suite that is one process: the row until this same request went to the end here
+    ask = ["test_comandos.py"]
+    assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
+    run_tests.keep_seconds("pixelstudio", ask, False, 1, 1, 50, 40)             # died at the first line
+    run_tests.keep_seconds("pixelstudio", ["test_sons.py"], False, 30, 0, 50, 40)
+    assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
+    run_tests.keep_seconds("pixelstudio", ask, False, 30, 0, 900, 800)
+    assert declared("pixelstudio", *ask) == 1000
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------
@@ -735,8 +1219,8 @@ def test_a_golden_that_fails_does_not_hide_the_next_program_but_a_failed_build_s
     codes, ran = {}, []
 
     def run_process(cmd, *args, **kwargs):
-        ran.append(cmd[-1])
-        return codes.get(cmd[-1], 0)
+        ran.append(cmd[2] if cmd[1] == "run" else cmd[1])
+        return codes.get(ran[-1], 0)
 
     monkeypatch.setattr(run_tests, "run_process", run_process)
     run = lambda suite: run_tests.run_suite(suite, [], None, 0, {}, None)
@@ -866,11 +1350,32 @@ def test_the_tree_hash_sees_everything_a_test_can_see(tmp_path):
     (repo / "artifacts" / "log.txt").write_text("x", encoding="utf-8")
     assert run_tests.tree_state(repo) == after              # what the tests only write
 
+    # what the frontend's build writes is not a reason to run anything again; its sources are
+    built = repo / "frontend" / "dist"
+    built.mkdir(parents=True)
+    (built / "index.html").write_text("1", encoding="utf-8")
+    assert run_tests.tree_state(repo) == after
+    (repo / "frontend" / "app.ts").write_text("1", encoding="utf-8")
+    changed("fonte do frontend")
+    after = run_tests.tree_state(repo)
+
     lock = repo / "package-lock.json"                       # edited and put back during a run: same content, other time
     os.utime(lock, ns=(1, 1))
     back = run_tests.tree_state(repo)
     assert back.content == after.content and back.stamps != after.stamps
     assert run_tests.tree_state(tmp_path / "nada") is None
+
+
+def test_nothing_reads_the_folder_the_tree_hash_leaves_out():
+    """A test that starts to read frontend/dist has to take it out of WRITTEN_ONLY: its result depends on it."""
+    assert run_tests.WRITTEN_ONLY == ("frontend/dist",)
+    found = subprocess.run(["git", "-C", str(run_tests.ROOT), "grep", "-l", "-i", "-E", "--untracked", r"""frontend[]/\\"', )(]+dist""",
+                            "--", "*.py", "*.cs", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs", "*.json", "*.ps1", "*.csproj"],
+                           capture_output=True, text=True).stdout.split()
+    assert "scripts/run_tests.py" in found, "a busca não acha nem o que está lá"
+    assert set(found) <= {"scripts/run_tests.py", "scripts/tests/test_run_tests.py"}, found
+    inside = [p for p in (run_tests.ROOT / "frontend" / "tests").rglob("*.ts") if "/dist" in p.read_text(encoding="utf-8")]
+    assert not inside, inside
 
 
 @pytest.fixture
@@ -1022,3 +1527,176 @@ def test_a_catalogue_the_library_reads_also_runs_the_library():
         plan, _ = run_tests.plan_changed([path])
         assert plan["library"] == [] and suite in plan, path
     assert "library" not in run_tests.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]
+
+
+# --- what a focused run nobody made before should take ------------------------------------------
+
+def timed(group: str, **tests: float) -> list:
+    return [run_tests.time_limit.Timed(group, name.removesuffix("_render"), {"": seconds}, "render" if name.endswith("_render") else "logic")
+            for name, seconds in tests.items()]
+
+
+def foresee(suite: str, *args: str) -> tuple[float, bool]:
+    seconds, guess = run_tests.foresee(suite, list(args), False)
+    return seconds - (run_tests.START_S[run_tests.SUITES[suite][-1 if suite != "animation" else 1].kind]), guess
+
+
+def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
+    """404 s of `Sequence|Editing|Montage` went in as 30 (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    run_tests.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
+    ask = lambda expression: foresee("api", "--filter", expression)
+    assert ask("FullyQualifiedName~Sequence|FullyQualifiedName~Editing") == (360, False)    # two classes at a time, never less than one
+    assert ask("FullyQualifiedName~Sequence&Category!=Render") == (300, False)
+    assert ask("(FullyQualifiedName~Editing|ClassName=N.Outra)&FullyQualifiedName!~Quatro") == (40, False)
+    assert ask("Name=Tres") == ask("editingtests") == (40, False)
+    assert ask("FullyQualifiedName~Editing|FullyQualifiedName~Nova")[1]             # one of the two was never timed
+    assert ask("FullyQualifiedName~(")[1] and ask("Name=")[1]                       # nor is what does not parse
+
+
+def test_a_class_counts_by_the_last_run_in_parts_until_its_tests_are_timed(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    monkeypatch.setattr(run_tests, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
+    run_tests.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Editing") == (70, False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Outra") == (9, False)
+
+
+def test_a_file_of_pytest_or_of_node_is_expected_to_take_its_tests():
+    file = "scripts/tests/test_run_tests.py"
+    run_tests.keep_test_seconds("scripts", [*timed(file, test_a=20, test_b=5, test_c_render=70), *timed("scripts/tests/test_deliveries.py", test_a=3)], True)
+    assert foresee("scripts", "test_run_tests.py") == (95, False)
+    assert foresee("scripts", f"{file}::test_a") == (20, False)
+    assert foresee("scripts", "test_run_tests.py", "-k", "test_a or test_c", "-m", "not render") == (20, False)
+    assert foresee("scripts", "-k", "not test_c") == (28, False)
+    assert foresee("scripts", "test_run_tests.py", "test_commit_paths.py")[1]
+    node = sorted((run_tests.ROOT / "animation" / "tests").glob("*.test.ts"))[0].relative_to(run_tests.ROOT).as_posix()
+    run_tests.keep_test_seconds("animation", [*timed(node, um=2), *timed(node, **{"grupo > dois": 4})], True)
+    assert foresee("animation", node) == (6, False) and foresee("animation", node, "--test-name-pattern=^grupo dois$") == (4, False)
+
+
+def test_what_nobody_timed_is_a_guess_as_long_as_the_long_runs_of_its_suite():
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (run_tests.UNKNOWN_FOCUS_S, True)
+    for index, seconds in enumerate((5, 10, 50, 70)):
+        run_tests.keep_seconds("scripts", [f"test_{index}.py"], False, seconds, 0)
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (70, True)
+    assert run_tests.foresee("scripts", ["test_1.py"], False) == (10, False)        # this same request, the last time
+    assert not run_tests.only_a_guess({"scripts": []}, False) and run_tests.only_a_guess({"scripts": [], "core": ["x"]}, False)
+
+
+def test_the_time_of_each_test_is_kept_from_the_ones_that_passed():
+    run_tests.keep_test_seconds("scripts", timed("a.py", test_a=1, test_b=2), True)
+    failed, skipped = timed("a.py", test_a=9, test_b=9)
+    failed.failed, skipped.skipped = True, True
+    run_tests.keep_test_seconds("scripts", [failed, skipped, *timed("b.py", test_c=3)], False)
+    assert {test: took[0] for test, took in run_tests.known_tests("scripts").items()} == {"a.py::test_a": 1, "a.py::test_b": 2, "b.py::test_c": 3}
+    run_tests.keep_test_seconds("scripts", timed("b.py", test_c=4), True)           # the whole suite: the others are gone
+    assert list(run_tests.known_tests("scripts")) == ["b.py::test_c"]
+
+
+# --- what does not compile is said before the queue ---------------------------------------------
+
+@pytest.fixture
+def compiler(monkeypatch):
+    """The commands of the builds, with nothing compiled yet and a compiler that only answers `code`."""
+    ran = SimpleNamespace(code=0, commands=[], stale={"api", "core"})
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane, *a: suite in ran.stale)
+    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *a, **k: ran.commands.append(cmd) or ran.code)
+    return ran
+
+
+def test_what_does_not_compile_never_enters_the_queue(compiler, monkeypatch, capfd):
+    """Three agents waited for the whole queue to read an error of C# (24/12/2026)."""
+    compiler.code = 1
+    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    assert run_tests.main(["core", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]) == 1
+    assert [cmd[:2] for cmd in compiler.commands] == [["dotnet", "build"]]
+    assert "não compila. Parei antes da fila" in capfd.readouterr().out
+
+
+def test_the_build_ahead_of_the_queue_goes_where_the_tests_look_and_only_when_needed(compiler):
+    ahead = lambda plan: run_tests.compile_first(plan, run_tests.QUICK, {}, 0)
+    assert ahead({"scripts": [], "api": []}) == {} and len(compiler.commands) == 1
+    cmd = compiler.commands.pop()
+    assert "-m:2" in cmd and cmd[-1] == str(run_tests.ROOT / run_tests.DOTNET_OUTPUT / run_tests.QUICK)
+    compiler.stale.clear()
+    assert ahead({"api": []}) == {} == ahead({"core": []}) and not compiler.commands
+
+
+def test_no_build_goes_ahead_beside_a_measurement_or_another_build(compiler, monkeypatch):
+    ahead = lambda: run_tests.compile_first({"api": []}, run_tests.QUICK, {}, 0)
+    with monkeypatch.context() as patch:
+        patch.setattr(run_tests.scheduler, "measure_lock_holder", lambda: {"pid": 1})
+        assert ahead() == {} and not compiler.commands
+    monkeypatch.setattr(run_tests, "BUILD_WAIT_S", 0.1)
+    with run_tests.only_compiler() as first:
+        assert first and ahead() == {} and not compiler.commands
+    assert ahead() == {} and compiler.commands
+
+
+def test_the_types_are_checked_ahead_only_for_the_whole_suite(compiler, tmp_path):
+    tsc = tmp_path / "animation" / "node_modules" / "typescript" / "bin" / "tsc"
+    ahead = lambda args: run_tests.compile_first({"animation": args}, run_tests.QUICK, {}, 0, tmp_path)
+    compiler.code = 2
+    assert ahead([]) == {}                                              # no packages here: its build will say so
+    tsc.parent.mkdir(parents=True)
+    tsc.write_text("")
+    assert ahead(["tests/a.test.ts"]) == {} and not compiler.commands   # node runs them without the types
+    assert ahead([]) == {"animation": 2} and compiler.commands[0][1] == str(tsc)
+
+
+def test_a_net_suite_takes_the_folder_of_any_lane_where_nothing_is_left_to_compile(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: lane != run_tests.LIGHT)
+    with run_tests.output_folder("api", run_tests.GENERAL) as one, run_tests.output_folder("core", run_tests.GENERAL) as two, \
+            run_tests.output_folder("core", run_tests.GENERAL) as three, run_tests.output_folder("api", run_tests.GENERAL, wait=False) as none:
+        assert (one, two, three, none) == (run_tests.LIGHT, run_tests.GENERAL, f"{run_tests.GENERAL}-2", None)
+
+
+def test_a_source_saved_during_the_build_is_compiled_by_the_next_one(tmp_path, capfd):
+    """MSBuild looks at dates: the DLL came out newer than a file it did not have, and the lane kept the old code."""
+    lane, output = run_tests.QUICK, tmp_path / run_tests.DOTNET_OUTPUT / run_tests.QUICK
+    api, core = (tmp_path / "backend" / "src" / f"ClipForge.{name}" / "A.cs" for name in ("Api", "Core"))
+    shared = tmp_path / "backend" / "tests" / "Shared" / "B.cs"
+    dlls = [output / "obj" / name / "debug" / f"{name}.dll" for name in ("ClipForge.Api", "ClipForge.Core", *run_tests.DOTNET_TESTS)]
+
+    def save(path, at, text="class A;"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        os.utime(path, (at, at))
+
+    def build(at):
+        """What MSBuild writes: only the DLLs that are missing. Gives the projects compiled again."""
+        run_tests.before_the_build(lane, tmp_path)
+        again = [dll.stem for dll in dlls if not dll.is_file()]
+        for dll in dlls:
+            if not dll.is_file():
+                save(dll, at)
+        return again
+    for path in (api, core, shared):
+        save(path, 1000)
+    assert len(build(1010)) == 4 and build(1020) == []                  # nothing changed, nothing is compiled
+    save(api, 1005, "class Outra;")                                     # saved after the compiler read it
+    assert run_tests.compiles("api", lane, tmp_path)
+    assert build(1030) == ["ClipForge.Api"] and "ClipForge.Api: compilo de novo" in "".join(capfd.readouterr())
+    assert build(1040) == []
+    save(shared, 500, "class Antiga;")                                  # an old date, as a copied file brings
+    assert build(1050) == list(run_tests.DOTNET_TESTS)
+    save(core, 2000)                                                    # newer than the DLL: MSBuild sees it by itself
+    assert build(1060) == [] and run_tests.outdated_dlls(lane, tmp_path) == {}
+    (output / run_tests.SOURCES_SEEN).unlink()                          # a folder of before: once, all of it
+    os.utime(core, (1000, 1000))
+    assert len(build(1070)) == 4
+
+
+def test_what_the_other_net_suite_compiled_does_not_count(tmp_path):
+    output = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin"
+    tests = tmp_path / "backend" / "tests" / "ClipForge.Core.Tests" / "A.cs"
+    for path in (tests, output / "ClipForge.Core.Tests" / "debug" / "ClipForge.Core.dll"):
+        path.parent.mkdir(parents=True)
+        path.write_text("")
+    assert not run_tests.compiles("core", run_tests.LIGHT, tmp_path)
+    dll = output / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_text("")
+    os.utime(tests, (time.time() + 60,) * 2)
+    assert run_tests.compiles("core", run_tests.LIGHT, tmp_path) and not run_tests.compiles("api", run_tests.LIGHT, tmp_path)

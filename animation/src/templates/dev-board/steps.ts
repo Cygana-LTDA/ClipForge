@@ -162,7 +162,7 @@ export function sceneSpan(plan: StepPlan): number {
 }
 
 /** Pencil tip of a step at a local frame, in FRAME coordinates; null for kinds that do not draw strokes (terminal, menu, text) or before the start. */
-export function stepHead(step: DevBoardStep, local: number): PointOn | null {
+export function stepHead(step: DevBoardStep, local: number, iconVersion = 1): PointOn | null {
   if (local < 0) return null;
   const at = (p: Pt): Pt => ({ x: toFrameX(p.x), y: toFrameY(p.y) });
   const shift = (points: readonly Pt[]): Pt[] => points.map(at);
@@ -171,7 +171,7 @@ export function stepHead(step: DevBoardStep, local: number): PointOn | null {
   switch (step.kind) {
     case 'icon': {
       const p = step.icon!;
-      return iconDrawing({ name: p.name, x, y, size: p.size }, drawProgress(local, p.drawFrames)).head;
+      return iconDrawing({ name: p.name, x, y, size: p.size }, drawProgress(local, p.drawFrames), iconVersion).head;
     }
     case 'line': {
       const p = step.line!;
@@ -231,7 +231,7 @@ export interface PenState {
  * over PEN_FADE_FRAMES. Steps without strokes do not take the pencil (it
  * keeps following the last stroke step until its fade ends).
  */
-export function penAt(steps: readonly DevBoardStep[], plans: readonly StepPlan[], sceneFrame: number): PenState | null {
+export function penAt(steps: readonly DevBoardStep[], plans: readonly StepPlan[], sceneFrame: number, iconVersion = 1): PenState | null {
   let chosen = -1;
   steps.forEach((step, i) => {
     const local = localFrame(sceneFrame, plans[i]);
@@ -244,6 +244,6 @@ export function penAt(steps: readonly DevBoardStep[], plans: readonly StepPlan[]
   const plan = plans[chosen];
   const opacity = penOpacity(sceneFrame - plan.start, sceneSpan(plan), PEN_HOLD_FRAMES, PEN_FADE_FRAMES);
   if (opacity <= 0) return null;
-  const tip = stepHead(steps[chosen], localFrame(sceneFrame, plan));
+  const tip = stepHead(steps[chosen], localFrame(sceneFrame, plan), iconVersion);
   return tip ? { tip, opacity, step: chosen } : null;
 }

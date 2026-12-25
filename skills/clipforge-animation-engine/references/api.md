@@ -25,11 +25,12 @@ Todo erro tem o mesmo corpo:
 | 409 | `animation.revision_conflict` | `expectedCurrentRevisionId` diferente do ponteiro atual; o corpo traz `expected` e `actual`. |
 | 413 | `animation.document_too_large` | Corpo acima de 4 MiB (o contrato admite até 2 MiB; acima disso o Core responde `json.invalid`). |
 | 422 | `animation.document_invalid` | O Core recusou o documento. `issues` é a lista do Core sem alteração. |
+| 422 | `animation.format_fixed` | O documento é de outro formato que o do projeto (`expected`, `actual`; na importação, também `issues`). Nada foi gravado: refaça no formato do projeto ou crie outra animação. |
 | 422 | `animation.lint_blocking` | Render `delivery` recusado: o lint de layout da revisão tem erros. Traz `errors`, `warnings` e `issues` (veja [`lint.md`](lint.md)); nenhum job foi criado. |
 | 413 | `animation.asset_too_large` | Asset acima de 2 GiB (Lottie: 2 MiB). |
 | 415 | `animation.asset_unsupported` | Extensão de `fileName` fora da lista de imagem, vídeo, áudio e Lottie. |
 | 422 | `animation.asset_invalid` | Conteúdo vazio ou que não é do tipo da extensão (imagem sem bytes de JPEG/PNG/WebP; vídeo ou áudio sem a faixa no ffprobe). Num Lottie recusado, `issues` traz `code` e `path` dentro do arquivo ([`elements-lottie.md`](elements-lottie.md)). |
-| 422 | `animation.video_frames_limit` | Os vídeos da composição pedem mais de 10 800 quadros extraídos (render ou Player); nenhum job foi criado. |
+| 422 | `animation.video_frames_limit` | Os vídeos da composição pedem mais de 10 800 quadros extraídos, ou 72 000 na horizontal (render ou Player); nenhum job foi criado. |
 | 422 | `animation.video_start_after_end` | `startSeconds` depois do fim do vídeo (`assetId` no corpo). |
 | 500 | `animation.video_frames_failed` | O FFmpeg saiu sem erro mas não produziu os quadros que a composição mostra. |
 | 503 | `environment.*` | Falta algo na máquina; `hint` diz o comando. |
@@ -57,6 +58,7 @@ Cada item de `issues` tem `severity` (`error` ou `warning`), `code`, `path`
 | `environment.ffmpeg_missing` | FFmpeg ou ffprobe fora do PATH. | Instale o FFmpeg ou configure `Animation:Ffmpeg`/`Animation:Ffprobe`. |
 | `environment.gpu_unavailable`, `environment.gpu_mode_invalid` | Sem adaptador DXGI utilizável no modo `gpu`. | `Animation:GpuMode = software` ou confira `node animation/render/tools/gpu-adapter.mjs`. |
 | `environment.font_missing` | Fonte de marca ausente ou alterada (só no relatório). | Restaure o arquivo pelo Git. |
+| `environment.disk_space` | O pior caso do trabalho não cabe no disco (só na horizontal). | Libere o que `hint` diz e peça de novo; os trechos prontos continuam guardados. |
 | `environment.brand_guides_missing`, `environment.brand_guides_invalid` | `animation/dist/animation.brand-guides.json` não existe ou cita token, valor, fonte ou template que o manifesto atual não tem (`issues`). | `npm run build` em `animation/`. |
 
 Configuração opcional (`appsettings`, seção `Animation`): `Node`, `Ffmpeg`,
@@ -198,6 +200,8 @@ A resposta do autor é:
   (`import.brand_mismatch`).
 - `import.project_mismatch` (outro projeto) dá 422; `import.revision_stale` e
   `import.manifest_changed` dão 409: exporte um pacote novo.
+- `import.format_mismatch` (documento de outro formato) aparece na prévia; o `apply`
+  responde 422 `animation.format_fixed`.
 - A validação do documento é a mesma do `POST …/revisions`, com o contexto do
   projeto; os erros voltam com o caminho prefixado por `/document`.
 - Idempotente pelo SHA-256 do arquivo: repetir o mesmo arquivo devolve a mesma
@@ -217,7 +221,7 @@ Invoke-RestMethod "$api/projects/$id/imports/apply" -Method Post -ContentType "a
 
 | Rota | Resposta |
 |---|---|
-| `GET /projects/{id}/revisions/{rev}/frames/{frame}` | PNG 1080 × 1920, `ETag` com o SHA-256. |
+| `GET /projects/{id}/revisions/{rev}/frames/{frame}` | PNG no tamanho do documento, `ETag` com o SHA-256. |
 | `GET /projects/{id}/revisions/{rev}/frames?at=0,45,89` | `{ frames: [{ frame, sha256, url }] }` (1 a 32 quadros; renderiza o que faltar numa chamada). |
 | `GET /projects/{id}/revisions/{rev}/contact-sheet?samples=6` | PNG da folha de contato; cabeçalho `X-Animation-Frames`. |
 
@@ -234,12 +238,15 @@ Invoke-RestMethod "$api/projects/$id/imports/apply" -Method Post -ContentType "a
 
 ### Lint de layout
 
-`POST /projects/{id}/revisions/{rev}/lint` (sem corpo) → 200 `{ blocking,
+`POST /projects/{id}/revisions/{rev}/lint` (sem corpo) → com o resultado em
+cache, 200 `{ blocking,
 errors, warnings, layoutFrames, motionFrames, captureMethod, lintedAt, cached,
 issues, next }`. Área segura, tamanho de texto, traço, corte de texto,
 contraste no quadro renderizado, flash, trecho parado e gancho; cada issue tem
-`frame`. Em cache por revisão e ambiente; um navegador por vez, como os
-quadros. Códigos e correções em [`lint.md`](lint.md).
+`frame`. Sem cache, 202 com um job `animation_lint` na fila da máquina: siga
+como um render (`/renders/{jobId}/wait`, `/cancel`) e, quando ele terminar,
+peça o lint de novo para ler o resultado. Pedir duas vezes devolve o mesmo job.
+O cache é por revisão e ambiente. Códigos e correções em [`lint.md`](lint.md).
 
 ### Render
 
@@ -247,8 +254,11 @@ quadros. Códigos e correções em [`lint.md`](lint.md).
 `{ "profile": "delivery" }` → 202 (`Location: /api/animation/renders/{jobId}`)
 ou 200 se já concluído. A revisão é validada de novo e o ambiente é resolvido
 antes de criar o job: documento que não valida mais dá 422 e máquina
-incompleta dá 503, sem job. Um job `delivery` novo exige lint sem erros (roda
-o lint ou usa o cache; com erro, 422 `animation.lint_blocking`); o `draft` sai
+incompleta dá 503, sem job. Um job `delivery` só renderiza com lint sem erros.
+Se o cache já tem erros, 422 `animation.lint_blocking`. Se ninguém rodou o lint,
+o job o roda primeiro (`stage: "lint"`), numa vez pequena; com erro, falha com
+`failure.code: "animation.lint_blocking"` e as mesmas issues em `lint.issues`;
+sem erro, volta para a fila e espera a vez do render. O `draft` sai
 mesmo com erros de lint, e a resposta traz `lint` quando há lint em cache. Repetir o pedido devolve o mesmo job enquanto ele
 estiver na fila, rodando, ou concluído com o MP4 presente.
 
@@ -272,7 +282,7 @@ e a resposta do POST):
 }
 ```
 
-- `stage`: `preparing`, `capture`, `concat`, `mux`, `probing`.
+- `stage`: `lint` (só na entrega e no job de lint), `preparing`, `capture`, `concat`, `mux`, `probing`.
 - `/wait` volta quando o status muda ou termina, ou no prazo (padrão 20 s).
 - Concluído, `output` traz `video`, `frameHashes`, `sha256`, `bytes`,
   `probe` (codec, tamanho, `pixelFormat`, `frameRate`, `averageFrameRate`,
@@ -296,12 +306,12 @@ Tudo em `data/animation/`:
   recebidos) e `revision.json`;
 - `projects/{id}/imports/{sha256}.json`: recibo de cada importação aplicada
   (SHA-256 do arquivo → revisão), que torna a repetição idempotente;
-- `projects/{id}/renders/{rev}-{perfil}.json`: ponteiro do job da revisão;
+- `projects/{id}/renders/{rev}-{perfil}.json`: ponteiro do job da revisão (também `lint`);
 - `projects/{id}/previews/{rev}/{chave}/frame-{n}.png` e
   `contact-sheet-{samples}.png`;
 - `renders/{jobId}/`: `request.json`, `render-input.json`, `work/` (só durante
-  o render), `animation.mp4`, `result.json`, `frame-hashes.json` e, em falha,
-  `failure.json`.
+  o render), `animation.mp4`, `result.json`, `frame-hashes.json`, `lint.json`
+  (quando o job rodou o lint) e, em falha, `failure.json`.
 - `scratch/{id}/`: pasta curta e temporária de cada pedido de quadros (os
   perfis do Chromium ficam nela e precisam caber no limite de 260 caracteres
   do Windows); apagada ao fim do pedido.

@@ -10,6 +10,7 @@ import { MAX_DOCUMENT_BYTES, validateDocument } from '../src/validate/document.t
 import { parseRichText } from '../src/validate/props.ts';
 import { sha256Hex } from '../src/validate/sha256.ts';
 import { createHash } from 'node:crypto';
+import { MAX_SCENES } from '../src/composition/types.ts';
 import { fixturesRoot, loadContext } from './helpers/fixtures.ts';
 
 const context = () => loadContext(join(fixturesRoot, 'context', 'default.context.json'));
@@ -128,5 +129,29 @@ describe('rich text markup', () => {
     assert.deepEqual(parseRichText('O mar [[guarda]] [[90%]]'), { ok: true, visible: 'O mar guarda 90%', keywords: 2 });
     assert.deepEqual(parseRichText('[a] e ]b['), { ok: true, visible: '[a] e ]b[', keywords: 0 });
     for (const bad of ['[[a [[b]] c]]', '[[]]', 'a]]', '[[a', '[[a\nb]]']) assert.equal(parseRichText(bad).ok, false, bad);
+  });
+});
+
+describe('horizontal document', () => {
+  const formats = () => loadContext(join(fixturesRoot, 'context', 'formats.context.json'));
+  const document = (name: string) => JSON.parse(readFileSync(join(fixturesRoot, 'documents', name), 'utf8'));
+  const check = (value: unknown) => validateDocument(JSON.stringify(value), formats()).issues;
+  const pairs = (value: unknown) => check(value).map((i) => [i.code, i.path]);
+
+  test('takes more scenes than the vertical, up to its own limit', () => {
+    const base = document('valid/horizontal-20min.json');
+    const scenes = (count: number) => Array.from({ length: count }, (_, i) => {
+      const id = (letter: string) => `${letter}0000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`;
+      return { ...base.scenes[1], id: id('a'), name: `Cena ${i}`, timing: { durationFrames: 30 }, layers: [{ ...base.scenes[1].layers[0], id: id('b'), endFrame: 30 }] };
+    });
+    assert.deepEqual(pairs({ ...base, scenes: scenes(MAX_SCENES.horizontal) }), []);
+    assert.deepEqual(pairs({ ...base, scenes: scenes(MAX_SCENES.horizontal + 1) }), [['schema.array_length', '/scenes']]);
+    assert.deepEqual(pairs({ ...base, width: 1080, height: 1920, scenes: scenes(121) }), [['schema.array_length', '/scenes']]);
+  });
+
+  test('a refused element says what to do', () => {
+    const [issue] = check(document('invalid/horizontal-vertical-only.json'));
+    assert.match(issue.message, /"basic\.text" v1 ainda não tem arranjo para 1920 × 1080/);
+    assert.match(issue.hint!, /outro elemento que declare 1920 × 1080 .*ou faça a peça em 1080 × 1920/);
   });
 });

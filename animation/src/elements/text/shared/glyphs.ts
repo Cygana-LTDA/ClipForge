@@ -105,6 +105,23 @@ export function placeWords(face: TypeFace, words: readonly string[], size: numbe
   return lines;
 }
 
+/**
+ * The lines `breakAt` gives at the narrowest width that keeps their number. For the wide screen, where a greedy break
+ * leaves one word alone under a full line. `breakAt` never gives fewer lines for less width.
+ */
+export function balanced<Line>(width: number, breakAt: (width: number) => Line[]): Line[] {
+  const { length } = breakAt(width);
+  if (length < 2) return breakAt(width);
+  let low = 0;
+  let high = width;
+  for (let step = 0; step < 14; step++) {
+    const middle = (low + high) / 2;
+    if (breakAt(middle).length > length) low = middle;
+    else high = middle;
+  }
+  return breakAt(high);
+}
+
 /** Largest size at which the words fit `width` in at most `maxLines` lines, from `max` down to `min` in steps of 2 px. */
 export function fitLines(face: TypeFace, words: readonly string[], width: number, maxLines: number, max: number, min = 32): number {
   for (let size = max; size > min; size -= 2) {

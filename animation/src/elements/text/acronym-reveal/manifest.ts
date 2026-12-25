@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 
 /**
@@ -15,7 +15,7 @@ export const acronymRevealEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 45, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     items: {
       type: 'list',
@@ -36,6 +36,14 @@ export const acronymRevealEntry = defineEntry({
     cueWords: cueWordsField(6, 'palavra por extenso'),
     y: { type: 'integer', required: false, default: 760, min: 400, max: 1200, label: 'Centro (px)' },
     size: { type: 'integer', required: false, default: 160, min: 80, max: 200, label: 'Tamanho da sigla (px)' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        y: { default: 400, min: 200, max: 880 },
+        size: { max: 240, default: 180 },
+      },
+    },
   },
 });
 

@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-size-missing.json",
+  "note": "Medidas de um formato que a entrada não aceita nunca seriam usadas.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.format_invalid",
+      "path": "/templates/0/formats/horizontal"
+    }
+  ]
+}

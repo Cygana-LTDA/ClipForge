@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { DiagramFont } from '../draw.ts';
 import { fontField, strokeWidthField } from '../fields.ts';
@@ -57,13 +57,19 @@ export const bitBoxesEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: false, default: 70, min: 0, max: 1080, label: 'Esquerda da área (x)' },
     y: { type: 'integer', required: false, default: 700, min: 0, max: 1920, label: 'Topo (y)' },
     areaWidth: { type: 'integer', required: false, default: 880, min: 200, max: 1080, label: 'Largura da área (as fileiras quebram nela)' },
     ...BIT_BOXES_FIELDS,
   },
+  formats: { horizontal: { props: {
+        x: { default: 96, max: 1920 },
+        y: { default: 330, max: 1080 },
+        areaWidth: { default: 1728, max: 1920 },
+        boxSize: { default: 92, description: 'Com 92 px, 16 quadrados cabem numa fileira da tela deitada.' },
+      } } },
 });
 
 export interface BitBoxesContentProps {

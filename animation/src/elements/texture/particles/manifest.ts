@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `texture.particles` v1: specks that leave a point and vanish on the way (Shiva Labs: the dust that comes out of
@@ -14,7 +14,7 @@ export const particlesEntry = defineEntry({
   category: 'texture',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     count: { type: 'integer', required: false, default: 40, min: 1, max: 60, label: 'Quantidade' },
     seed: { type: 'integer', required: false, default: 1, min: 0, max: 2147483647, label: 'Semente' },
@@ -28,6 +28,12 @@ export const particlesEntry = defineEntry({
     color: { type: 'color', required: false, label: 'Cor', description: 'Sem valor, a cor de texto secundário da superfície.' },
     clearAt: { type: 'integer', required: false, min: 0, max: 5390, label: 'Quadro da limpeza', description: 'Depois dele nenhuma sai, e as que estão no ar vão embora em 12 quadros.' },
     cueWord: { type: 'integer', required: false, min: 0, max: 99999, label: 'Palavra da limpeza (índice)', description: 'Limpa nesta palavra da transcrição, no lugar de clearAt.' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: { x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 }, clearAt: { max: 35_990 } },
+    },
   },
 });
 

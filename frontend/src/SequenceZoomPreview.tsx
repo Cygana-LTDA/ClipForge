@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestResponse } from './projectMedia'
+import { boardWidth } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 import type { ZoomPreview } from './sequenceAssembly'
 
 export default function SequenceZoomPreview({ path, body, previews }: {
   path: string; body: string; previews: ZoomPreview[]
 }) {
+  const { format } = useSequenceScreen()
   const [operationIndex, setOperationIndex] = useState(previews[0]?.operationIndex ?? -1)
   const [image, setImage] = useState('')
   const [error, setError] = useState('')
@@ -52,7 +55,7 @@ export default function SequenceZoomPreview({ path, body, previews }: {
       </div>}
       {busy && <p role="status">Renderizando a proposta do lote…</p>}
       {error && <p role="alert">{error}</p>}
-      {image && <figure style={{ maxWidth: 4 + available.length * 274 }}>
+      {image && <figure style={{ maxWidth: boardWidth(format, available.length) }}>
         <img src={image} alt={available.map(sample => `${sample.name}, quadro ${sample.frame}`).join('. ')} />
         <figcaption style={{ gridTemplateColumns: `repeat(${available.length}, minmax(0, 1fr))` }}>
           {available.map(sample => <span key={sample.name}>{sample.name} · {sample.frame}</span>)}

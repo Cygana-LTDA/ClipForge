@@ -1,0 +1,116 @@
+{
+  "document": "track.json",
+  "context": "../../context/templates.context.json",
+  "note": "Valores animados numa camada, numa lista de objetos e numa cena de template. O documento passa intacto: a curva fica como foi escrita e o default só entra quando a prop falta. Quadros contados da camada (de 0 a 29 na primeira). Dois avisos: trecho de 3 quadros e rampa de 1,2 quadro.",
+  "valid": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "track.segment_short",
+      "path": "/scenes/0/layers/1/props/opacity/points/0/curve"
+    },
+    {
+      "severity": "warning",
+      "code": "track.ramp_short",
+      "path": "/scenes/1/props/x/points/0/curve"
+    }
+  ],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 60,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000010",
+            "props": {
+              "x": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": -300,
+                    "curve": "speed(0.2,0.4)"
+                  },
+                  {
+                    "frame": 18,
+                    "value": 0
+                  },
+                  {
+                    "frame": 0,
+                    "from": "end",
+                    "value": 0.5
+                  }
+                ]
+              },
+              "copies": [
+                {
+                  "scale": {
+                    "value": 1
+                  }
+                },
+                {
+                  "scale": {
+                    "points": [
+                      {
+                        "frame": 0,
+                        "value": 0.05,
+                        "curve": "bezier(.34,1.56,.64,1)"
+                      },
+                      {
+                        "frame": 19,
+                        "value": 3
+                      }
+                    ]
+                  }
+                }
+              ],
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000011",
+            "props": {
+              "opacity": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": 0,
+                    "curve": "ease-out"
+                  },
+                  {
+                    "frame": 3,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 60,
+        "endFrame": 90,
+        "props": {
+          "x": {
+            "points": [
+              {
+                "frame": 0,
+                "value": 0,
+                "curve": "speed(0.1,0.3)"
+              },
+              {
+                "frame": 12,
+                "value": 300
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

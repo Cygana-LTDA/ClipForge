@@ -1,0 +1,218 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 3,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 20,
+          "endFrame": 40,
+          "z": 5,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "motion.path",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "path": {
+              "nodes": [
+                {
+                  "x": 100,
+                  "y": 100
+                },
+                {
+                  "x": 900,
+                  "y": 900
+                }
+              ]
+            },
+            "progress": {
+              "value": 50
+            },
+            "layers": [
+              {
+                "content": "a1000000-0000-4000-8000-000000000003",
+                "anchorX": 0,
+                "anchorY": 0
+              },
+              {
+                "content": "a1000000-0000-4000-8000-000000000004",
+                "anchorX": 0,
+                "anchorY": 0
+              },
+              {
+                "content": "a1000000-0000-4000-8000-000000000004",
+                "anchorX": 0,
+                "anchorY": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000001",
+              "a1000000-0000-4000-8000-000000000002",
+              "a1000000-0000-4000-8000-000000000002",
+              "a1000000-0000-4000-8000-000000000005"
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 10,
+          "endFrame": 50,
+          "z": 9,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000007"
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 10,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 11,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 12,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000010",
+              "a1000000-0000-4000-8000-000000000011"
+            ],
+            "squash": 0.1,
+            "pivotY": 900,
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "bounce(2,0.25)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

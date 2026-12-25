@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.VerticalAds;
 
@@ -111,7 +112,7 @@ public sealed record VerticalAdCaptionKeyword(string Look, string? Color, string
 
 /// <summary>
 /// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
-/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding 0-40 px, radius 0-40 px}</c>, all
+/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding and radius 0-1080 px}</c>, all
 /// optional (null keeps capstyle.BOX_DEFAULTS: black, 0.55, 8 px, 12 px). engine.js sets it inline on each plain word
 /// span; keyword pills keep their own background.
 /// </summary>
@@ -163,6 +164,8 @@ public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 /// <summary>
 /// <c>grade</c>: a preset name, or an object <c>{preset, exposure, temperature, tint, contrast, saturation, vignette}</c>
 /// whose adjustments are applied after the preset (<c>adlib.grade_filter</c>). Absent adjustments are null.
+/// <c>Preset</c> is <c>lotus-dark</c>, <c>neutral</c>, <c>kit:&lt;name&gt;</c> (a starting point of the brand kit) or
+/// <c>custom</c>, for one written in the video itself.
 /// </summary>
 public sealed record VerticalAdGrade(string Preset, double? Exposure, double? Temperature, double? Tint, double? Contrast,
     double? Saturation, double? Vignette);
@@ -182,8 +185,8 @@ public sealed record VerticalAdHook(
 
 /// <summary>
 /// Validated <c>clipforge.vertical-ad-edit</c> v1 or v2. Paths keep the exact text of the document: <c>sources</c>,
-/// <c>music.file</c> and <c>overlay.*</c> are relative to the edit.json folder, while <c>output</c> and
-/// <c>cover.output</c> are relative to the repository root (the Skill's <c>repo_path</c>).
+/// <c>music.file</c>, <c>overlay.*</c>, <c>output</c> and <c>cover.output</c> are relative to the edit.json folder
+/// (the last two were relative to the repository root until 24/12/2026).
 /// </summary>
 public sealed record VerticalAdEdit(
     int Version,
@@ -268,6 +271,11 @@ public static class VerticalAdEditContract
     // adlib.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
+    // adlib.GRADE_START: the adjustments, plus the parts of an own starting point. Brightness has the range of the Edição area.
+    private const string GradeKit = "kit:";
+    private static readonly (string Key, double Min, double Max)[] GradeStart =
+        [.. GradeAdjust, ("brightness", SequenceFinishing.Video["brightness"].Min, SequenceFinishing.Video["brightness"].Max), ("gamma", 0.1, 10)];
+    private static readonly string[] GradeBalance = ["shadows", "midtones", "highlights"];
     private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
@@ -280,7 +288,10 @@ public static class VerticalAdEditContract
     private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
     private static readonly string[] CaptionStyleKeys =
         ["y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword"];
-    private static readonly string[] CaptionCases = ["upper", "none"];
+    // The frame is the limit of a caption (capstyle.py): 1920 px of letter, 1080 px of stroke, shadow or box. What only
+    // makes it hard to read is a warning of the build.
+    private const double CaptionPixels = 1080;
+    private static readonly string[] CaptionCases = ["upper", "lower", "none"];
     private static readonly string[] CaptionAligns = ["center", "left", "right"];
     private static readonly string[] CaptionEnters = ["pop", "fade", "cut", "group"];
     private static readonly string[] ReviewKeys = ["rhythm", "glitchMax", "musicUnderVoiceDb"];
@@ -299,7 +310,7 @@ public static class VerticalAdEditContract
     public const int SiteMaxKeys = 50;
     public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
-    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
     private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
@@ -313,16 +324,6 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// <c>colors</c> may only override keys that the brand kit (<c>brands/&lt;brand&gt;/brand.json</c>) already
-    /// defines: an unknown key would become a CSS variable no template rule reads (same rule as
-    /// <c>build.apply_color_overrides</c>).
-    /// </summary>
-    public static IReadOnlyList<VerticalAdContractError> ValidateColorKeys(VerticalAdEdit edit, IReadOnlyCollection<string> kitKeys) =>
-        edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
-            .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
-                $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
-
-    /// <summary>
     /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
     /// than <c>onDark</c>), the same rule as <c>build.overlay_logo_key</c>.
     /// </summary>
@@ -331,6 +332,21 @@ public static class VerticalAdEditContract
             ? []
             : [new VerticalAdContractError("unknown_logo", "$.logo",
                 $"O kit \"{edit.Brand}\" não tem o logotipo \"{edit.Logo}\" (logotipos do kit: {string.Join(", ", kitLogos.Order(StringComparer.Ordinal))}).")];
+
+    /// <summary>
+    /// A <c>grade</c> that starts from the kit must name one of <c>grades</c> of its brand.json, and that one must be valid
+    /// (<c>adlib.kit_grade</c>). <paramref name="grades"/> is null when the kit has none.
+    /// </summary>
+    public static IReadOnlyList<VerticalAdContractError> ValidateKitGrade(VerticalAdEdit edit, JsonElement? grades)
+    {
+        if (!edit.Grade.StartsWith(GradeKit, StringComparison.Ordinal)) return [];
+        var name = edit.Grade[GradeKit.Length..];
+        if (grades is not { ValueKind: JsonValueKind.Object } known || !known.TryGetProperty(name, out var start))
+            return [new VerticalAdContractError("unknown_grade", "$.grade", $"O kit \"{edit.Brand}\" não tem o ponto de partida de cor \"{name}\".")];
+        var reader = new ContractReader();
+        ReadGradeStart(reader, start, $"brand.json grades.{name}");
+        return reader.Errors;
+    }
 
     /// <summary>Frame-exact output positions: each take is rounded to whole frames and the end is re-derived from them.</summary>
     public static VerticalAdTimeline ComputeTimeline(VerticalAdEdit edit)
@@ -469,6 +485,9 @@ public static class VerticalAdEditContract
                 reader.OptionalNumber(mix, key, $"$.mix.{key}", -60, 20);
             reader.OptionalNumber(mix, "duckThreshold", "$.mix.duckThreshold", 0, 1, exclusiveMinimum: true);
             reader.OptionalNumber(mix, "duckRatio", "$.mix.duckRatio", 1, 20);
+            // build.voice_chain: true gives back the 30 ms the voice filters hold; absent, the voice of the videos already made.
+            if (mix.TryGetProperty("voiceSync", out var sync) && sync.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                reader.Error("invalid_type", "$.mix.voiceSync", "mix.voiceSync deve ser true ou false.");
         }
         if (reader.OptionalArray(root, "sfx", "$.sfx") is { } effects)
         {
@@ -482,7 +501,8 @@ public static class VerticalAdEditContract
                     continue;
                 }
                 // Synthesis parameters belong to sfx.py; the contract only pins the type and the anchors.
-                reader.RequiredString(effect, "type", path + ".type", 40);
+                // The exception is a recording, which only enters with a safe path, an owner and a licence.
+                if (reader.RequiredString(effect, "type", path + ".type", 40) == "file") ReadSfxFile(reader, effect, path);
                 ReadAnchor(reader, effect, "at", path + ".at", takesById, required: true);
                 ReadAnchor(reader, effect, "until", path + ".until", takesById, required: false);
             }
@@ -508,8 +528,8 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s), take any
-    /// length up to 60 s, or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
+    /// An ad says what it wants: <c>endCard.seconds</c> or <c>"endCard": "none"</c>, where the last take is the last frame.
+    /// Organic videos default to a short card (2.0 s) and take any length up to 60 s, or <c>"none"</c> (<c>adlib.end_card_seconds</c>).
     /// </summary>
     private static (double Seconds, string Mode) ReadEndCard(ContractReader reader, JsonElement root, string variant)
     {
@@ -520,15 +540,10 @@ public static class VerticalAdEditContract
             reader.Error("missing_property", "$.endCard", "Campo obrigatório ausente.");
             return (0, "card");
         }
-        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none")
-        {
-            if (!organic)
-                reader.Error("end_card_none_requires_organic", "$.endCard", "endCard \"none\" só existe com \"variant\": \"organic\"; anúncios mantêm a tela final.");
-            return (0, "none");
-        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none") return (0, "none");
         if (value.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", "$.endCard", organic ? "endCard deve ser {\"seconds\": ...} ou \"none\"." : "endCard deve ser {\"seconds\": ...}.");
+            reader.Error("invalid_type", "$.endCard", "endCard deve ser {\"seconds\": ...} ou \"none\".");
             return (0, "card");
         }
         var seconds = reader.RequiredNumber(value, "seconds", "$.endCard.seconds", 0, 60) ?? 0;
@@ -571,14 +586,40 @@ public static class VerticalAdEditContract
         var fitSafe = false;
         foreach (var property in scenes.EnumerateObject())
         {
-            if (property.Name != "fitSafe")
-                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe.");
+            if (property.Name == "shape")
+                ReadScenesShape(reader, property.Value);
+            else if (property.Name != "fitSafe")
+                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe e shape.");
             else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 fitSafe = property.Value.GetBoolean();
             else
                 reader.Error("invalid_type", "$.scenes.fitSafe", "scenes.fitSafe deve ser true ou false.");
         }
         return fitSafe;
+    }
+
+    /// <summary>
+    /// <c>scenes.shape</c> (<c>adlib.SCENE_SHAPE</c>): multipliers of the letters, corners, lines and shadows of every scene,
+    /// where 1 is the look without the field, and the form of the round pieces.
+    /// </summary>
+    private static void ReadScenesShape(ContractReader reader, JsonElement shape)
+    {
+        const string path = "$.scenes.shape";
+        if (shape.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "scenes.shape deve ser um objeto {text, corners, lines, shadow, discs}.");
+            return;
+        }
+        foreach (var property in shape.EnumerateObject())
+        {
+            var field = $"{path}.{property.Name}";
+            if (property.Name is "text" or "corners" or "lines" or "shadow")
+                reader.ReadNumber(property.Value, field, property.Name == "text" ? 0.1 : 0, 10, false, allowNull: false);
+            else if (property.Name != "discs")
+                reader.Error("unknown_field", field, "scenes.shape aceita text, corners, lines, shadow e discs.");
+            else if (reader.ReadString(property.Value, field, 20, allowNull: false) is not (null or "round" or "square"))
+                reader.Error("invalid_value", field, "discs deve ser \"round\" ou \"square\".");
+        }
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)
@@ -634,16 +675,71 @@ public static class VerticalAdEditContract
         if (!root.TryGetProperty("grade", out var value) || value.ValueKind == JsonValueKind.Null)
             return new(absent, null, null, null, null, null, null);
         if (value.ValueKind == JsonValueKind.String)
-            return new(ReadEnum(reader, root, "grade", "$.grade", Grades) ?? absent, null, null, null, null, null, null);
+            return new(ReadGradePreset(reader, root, "grade", "$.grade") ?? absent, null, null, null, null, null, null);
         if (value.ValueKind != JsonValueKind.Object)
         {
             reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
             return new(absent, null, null, null, null, null, null);
         }
         RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
-        var preset = ReadEnum(reader, value, "preset", "$.grade.preset", Grades) ?? absent;
+        var preset = ReadGradePreset(reader, value, "preset", "$.grade.preset") ?? absent;
         var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
         return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
+    }
+
+    private static string? ReadGradePreset(ContractReader reader, JsonElement obj, string name, string path)
+    {
+        if (!obj.TryGetProperty(name, out var value)) return null;
+        // only `preset` may hold one: `grade` as an object is the list of adjustments
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            ReadGradeStart(reader, value, path);
+            return "custom";
+        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() is { } kit && kit.StartsWith(GradeKit, StringComparison.Ordinal))
+        {
+            if (LogoKeyRegex.IsMatch(kit[GradeKit.Length..])) return kit;
+            reader.Error("invalid_value", path, "Depois de kit: vem o nome de um ponto de partida do kit (letras, números, _ e -).");
+            return null;
+        }
+        return ReadEnum(reader, obj, name, path, Grades);
+    }
+
+    /// <summary><c>adlib.validate_grade_start</c>: an own starting point, as numbers and never as text of a filter.</summary>
+    private static void ReadGradeStart(ContractReader reader, JsonElement start, string path)
+    {
+        if (start.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "O ponto de partida deve ser um objeto.");
+            return;
+        }
+        RejectUnknownProperties(reader, start, path, [.. GradeStart.Select(item => item.Key), .. GradeBalance, "curve"]);
+        foreach (var (key, min, max) in GradeStart)
+            if (start.TryGetProperty(key, out var number))
+                reader.ReadNumber(number, $"{path}.{key}", min, max, exclusiveMinimum: false, allowNull: false);
+        foreach (var key in GradeBalance)
+        {
+            if (!start.TryGetProperty(key, out var balance)) continue;
+            if (balance.ValueKind != JsonValueKind.Array || balance.GetArrayLength() != 3)
+                reader.Error("invalid_value", $"{path}.{key}", $"{key} deve ser [vermelho, verde, azul], de -1 a 1.");
+            else
+                foreach (var channel in balance.EnumerateArray()) reader.ReadNumber(channel, $"{path}.{key}", -1, 1, false, allowNull: false);
+        }
+        if (!start.TryGetProperty("curve", out var curve)) return;
+        if (curve.ValueKind != JsonValueKind.Array || curve.GetArrayLength() is < 2 or > 16
+            || curve.EnumerateArray().Any(point => point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2))
+        {
+            reader.Error("invalid_value", path + ".curve", "curve deve ter de 2 a 16 pontos [entrada, saída], de 0 a 1.");
+            return;
+        }
+        double? last = null;
+        foreach (var point in curve.EnumerateArray())
+        {
+            var input = reader.ReadNumber(point[0], path + ".curve", 0, 1, false, allowNull: false);
+            reader.ReadNumber(point[1], path + ".curve", 0, 1, false, allowNull: false);
+            if (input <= last) reader.Error("invalid_value", path + ".curve", "Os pontos de curve vêm em ordem de entrada, sem repetir.");
+            last = input;
+        }
     }
 
     /// <summary>
@@ -1413,6 +1509,49 @@ public static class VerticalAdEditContract
         return new(scale, cropX, cropY, faceX, faceY);
     }
 
+    // adlib.SFX_FILE_EXT, SFX_FILE_KEYS, SFX_FILE_RANGES and SFX_LIBRARY_ID.
+    private static readonly string[] SfxFileExtensions = [".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac"];
+    private static readonly string[] SfxFileKeys = ["type", "at", "until", "file", "library", "owner", "license", "gain", "pan", "start", "dur"];
+    private static readonly (string Key, double Min, double Max)[] SfxFileRanges =
+        [("gain", 0, 1), ("pan", -1, 1), ("start", 0, 600), ("dur", 0.001, 600)];
+    private static readonly Regex SfxLibraryId = new(@"^[a-z0-9-]+/(sound|track)/[A-Za-z0-9][A-Za-z0-9._:@-]*\z", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// An effect that is a recording (<c>"type": "file"</c>, <c>adlib.validate_sfx_file</c>): a path inside the folder of
+    /// edit.json with <c>owner</c> and <c>license</c>, or the id of a library sound, whose card already says both.
+    /// </summary>
+    private static void ReadSfxFile(ContractReader reader, JsonElement effect, string path)
+    {
+        foreach (var property in effect.EnumerateObject().Where(property => !SfxFileKeys.Contains(property.Name)))
+            reader.Error("unknown_field", $"{path}.{property.Name}", $"O efeito de arquivo aceita {string.Join(", ", SfxFileKeys)}.");
+        if (ContractReader.Has(effect, "file") == ContractReader.Has(effect, "library"))
+            reader.Error("invalid_value", path, "O efeito de arquivo precisa de file (dentro da pasta do edit.json) ou de library (um id), um dos dois.");
+        else if (ContractReader.Has(effect, "library"))
+        {
+            if (reader.RequiredString(effect, "library", path + ".library", 300) is { } id && !SfxLibraryId.IsMatch(id))
+                reader.Error("invalid_value", path + ".library", "library deve ser o id de um som da biblioteca, como pixelstudio/sound/trovao.");
+            foreach (var key in new[] { "owner", "license" })
+                if (ContractReader.Has(effect, key))
+                    reader.Error("invalid_value", $"{path}.{key}", "Dono e licença de um som da biblioteca vêm dela.");
+        }
+        else
+        {
+            if (reader.RequiredString(effect, "file", path + ".file", 1000) is { } file)
+            {
+                var parts = file.Split('/', '\\');
+                if (parts[0].Length == 0 || file.Contains(':') || parts.Contains(".."))
+                    reader.Error("invalid_path", path + ".file", "file deve ficar dentro da pasta do edit.json, sem unidade de disco nem \"..\".");
+                else if (!SfxFileExtensions.Any(extension => file.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
+                    reader.Error("invalid_value", path + ".file", $"file deve terminar em {string.Join(", ", SfxFileExtensions)}.");
+            }
+            reader.RequiredString(effect, "owner", path + ".owner", 1000);
+            reader.RequiredString(effect, "license", path + ".license", 1000);
+        }
+        foreach (var (key, min, max) in SfxFileRanges)
+            if (effect.TryGetProperty(key, out var value))
+                reader.ReadNumber(value, $"{path}.{key}", min, max, exclusiveMinimum: false, allowNull: false);
+    }
+
     private static VerticalAdMusic? ReadMusic(ContractReader reader, JsonElement root, IReadOnlyDictionary<string, VerticalAdTake> takes)
     {
         // Optional: without music the build mixes voice and effects only and the track is added later.
@@ -1449,9 +1588,10 @@ public static class VerticalAdEditContract
         foreach (var property in map.EnumerateObject())
         {
             var path = $"$.colors.{property.Name}";
-            if (!ColorKeyRegex.IsMatch(property.Name))
+            // adlib.COLOR_KEY: brand.css writes --<key> and --<key>Rgb next to --font. A key the kit lacks is a colour of this video.
+            if (!ColorKeyRegex.IsMatch(property.Name) || property.Name == "font" || property.Name.EndsWith("Rgb", StringComparison.Ordinal))
             {
-                reader.Error("invalid_color_key", path, "A chave de cor deve ser um nome de cor do brand.json.");
+                reader.Error("invalid_color_key", path, "A chave de cor deve ter só letras, números, _ e -, começar por letra e não ser \"font\" nem terminar em Rgb.");
                 continue;
             }
             var value = reader.ReadString(property.Value, path, 7, allowNull: false);
@@ -1592,7 +1732,7 @@ public static class VerticalAdEditContract
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
         var size = element.TryGetProperty("size", out var sizeValue)
-            ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
+            ? reader.ReadNumber(sizeValue, path + ".size", 1, 1920, false, allowNull: false) : null;
         VerticalAdCaptionOutline? outline = null;
         if (element.TryGetProperty("outline", out var outlineValue))
         {
@@ -1602,7 +1742,7 @@ public static class VerticalAdEditContract
             else
             {
                 RejectUnknownProperties(reader, outlineValue, path + ".outline", ["width", "color"]);
-                var w = reader.ReadNumber(width, path + ".outline.width", 0, 12, exclusiveMinimum: true, allowNull: false);
+                var w = reader.ReadNumber(width, path + ".outline.width", 0, CaptionPixels, exclusiveMinimum: true, allowNull: false);
                 var color = ReadCaptionColor(reader, outlineValue, path + ".outline.color");
                 if (w is not null) outline = new(false, w.Value, color);
             }
@@ -1621,9 +1761,9 @@ public static class VerticalAdEditContract
             {
                 RejectUnknownProperties(reader, shadowValue, path + ".shadow", ["x", "y", "blur", "color"]);
                 double? Offset(string name) => shadowValue.TryGetProperty(name, out var v)
-                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -40, 40, false, allowNull: false) : null;
+                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -CaptionPixels, CaptionPixels, false, allowNull: false) : null;
                 var blur = shadowValue.TryGetProperty("blur", out var blurValue)
-                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, 60, false, allowNull: false) : null;
+                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, CaptionPixels, false, allowNull: false) : null;
                 shadow = new(null, Offset("x"), Offset("y"), blur, ReadCaptionColor(reader, shadowValue, path + ".shadow.color"));
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
@@ -1669,7 +1809,7 @@ public static class VerticalAdEditContract
                     reader.Error("missing_property", where + ".color", "Com look \"text\", diga a cor: sem ela a palavra-chave fica igual às outras.");
                 keyword = new(look, Hex(keywordValue, "color", where), look == "pill" ? Hex(keywordValue, "ink", where) : null,
                     look == "pill" && keywordValue.TryGetProperty("radius", out var radius)
-                        ? reader.ReadNumber(radius, where + ".radius", 0, 40, false, allowNull: false) : null);
+                        ? reader.ReadNumber(radius, where + ".radius", 0, CaptionPixels, false, allowNull: false) : null);
             }
         }
         return color is null && weight is null && letters is null && align is null && x is null && enter is null && keyword is null
@@ -1695,9 +1835,9 @@ public static class VerticalAdEditContract
         var opacity = element.TryGetProperty("opacity", out var opacityValue)
             ? reader.ReadNumber(opacityValue, path + ".opacity", 0, 1, exclusiveMinimum: true, allowNull: false) : null;
         var padding = element.TryGetProperty("padding", out var paddingValue)
-            ? reader.ReadNumber(paddingValue, path + ".padding", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(paddingValue, path + ".padding", 0, CaptionPixels, false, allowNull: false) : null;
         var radius = element.TryGetProperty("radius", out var radiusValue)
-            ? reader.ReadNumber(radiusValue, path + ".radius", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(radiusValue, path + ".radius", 0, CaptionPixels, false, allowNull: false) : null;
         return new(false, color, opacity, padding, radius);
     }
 

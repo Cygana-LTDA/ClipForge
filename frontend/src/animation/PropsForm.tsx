@@ -265,6 +265,32 @@ function ValueControl(props: ValueProps) {
         {layers.map(layer => <option key={layer.id} value={layer.id}>{layer.label}</option>)}
       </select>
     }
+    case 'path': {
+      const path = asObj(value)
+      return <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{value === undefined ? 'Sem caminho.' : `Caminho${path.closed === true ? ' fechado' : ''} de ${asArr(path.nodes).length} nós, escrito no documento.`}</span>
+    }
+    case 'pattern': {
+      const rule = asObj(value)
+      return <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{value === undefined ? 'Sem regra.' : `Regra de ${String(rule.count)} cópias, semente ${String(rule.seed)}, escrita no documento.`}</span>
+    }
+    case 'track': {
+      const track = asObj(value)
+      const points = asArr(track.points).length
+      // The form only edits a fixed value: a number typed over points or a wobble would silently throw the movement away.
+      if ('points' in track || 'wobble' in track) return <div className="animation-row">
+        <span className="animation-muted" data-pointer={pointer} tabIndex={-1}>{'points' in track ? `Movimento em ${points} ${points === 1 ? 'ponto' : 'pontos'}${'repeat' in track ? ', que se repete' : ''}${'wobble' in track ? ', com tremor' : ''}` : `Tremor em volta de ${String(track.value)}`}, escrito no documento.</span>
+        <button type="button" className="animation-link" onClick={() => onChange(blankValue(schema, context))}>trocar por valor fixo</button>
+      </div>
+      return <div className="animation-row">
+        <input {...common} type="number" min={schema.min} max={schema.max} step="any" value={typeof track.value === 'number' ? track.value : ''}
+          placeholder={describeDefault(fallback === undefined ? undefined : asObj(fallback).value)}
+          onChange={event => {
+            if (event.target.value === '') onChange(undefined)
+            else if (Number.isFinite(event.target.valueAsNumber)) onChange({ value: event.target.valueAsNumber })
+          }} />
+        <span className="animation-muted">{schema.min} a {schema.max}, valor fixo</span>
+      </div>
+    }
     case 'list':
       return <ListControl {...props} schema={schema} />
     case 'object':

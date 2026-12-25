@@ -3,11 +3,14 @@
 Cada trecho do `esqueleto` tem um andamento alvo e uma faixa; ao compor, blocos com min < max entram ou saem até o
 andamento cair nela. Naipe de cordas são 3 ou 4 músicos simulados, cada um um pouco fora do outro.
 As peças comuns, os marcos e a entrada `compor()` estão em som/compor.py."""
+import os
+
 import numpy as np
 
 from som import base as B
 from som import instrumentos as S
-from som.compor import acaba, balanca, em_processos, entre, eq, escolhe, frases, realca, seg
+from som.compor import Faixa, balanca, curva, em_processos, entre, eq, escolhe, frases, realca, seg
+from som.fita import Fita, janelas_de_filtro, passo, so_dentro, volume
 
 SR = B.SR
 GRUPOS = {"violinos1": ("violino", 4), "violinos2": ("violino", 3), "violas": ("viola", 3), "cellos": ("cello", 3)}
@@ -79,15 +82,13 @@ def agenda(part, T, semente=1):
     return ev, mapa, avisos
 
 
-def toca(inst, ks, n, semente):
-    """Sinal seco de um instrumento, em 1 ou 2 posições de palco."""
+def toca(inst, ks, y, semente):
+    """Sinal seco de um instrumento, somado nota por nota na fita de cada posição de palco: 1 ou 2."""
     rng = np.random.default_rng([semente, sum(map(ord, inst))])
-    canais = 2 if inst in GRUPOS else 1
-    y = np.zeros((canais, n + SR * 6))
 
     def soma(x, t, c=0):
         i = int(round(t * SR))
-        y[c, i:i + len(x)] += x[:y.shape[1] - i]
+        y[c].soma(x, i)
     if inst in GRUPOS:
         base, q = GRUPOS[inst]
         for p in range(q):
@@ -125,48 +126,62 @@ def toca(inst, ks, n, semente):
             if inst in ("violao7", "guitarra2", "contrabaixo") and ant and abs(m - ant) >= 5 and m < 57 and rng.random() < .3:
                 soma(S.guincho(rng) * k["forca"], max(0, k["t0"] - .1))
             ant = m
-    return y[:, :n]
 
 
-def portao(n, mapa):
+def portao(mapa):
     """Silêncio de verdade: a cauda da sala cai em 0,35 s e só volta no próximo trecho."""
-    g = np.ones(n)
-    t = np.arange(n) / SR
-    for a, b in zip(mapa, mapa[1:]):
-        if a["cala"]:
-            queda = np.cos(np.pi / 2 * np.clip((t - a["fim"] - .03) / .35, 0, 1)) ** 2
-            g = np.where((t > a["fim"]) & (t < b["ini"] - .002), queda, g)
-    return g
+    cala = [(a["fim"], b["ini"]) for a, b in zip(mapa, mapa[1:]) if a["cala"]]
+
+    def janela(i, j):
+        g = np.ones(j - i)
+        t = np.arange(i, j) / SR
+        for fim, volta in cala:
+            if fim < j / SR and volta > i / SR:
+                queda = np.cos(np.pi / 2 * np.clip((t - fim - .03) / .35, 0, 1)) ** 2
+                g = np.where((t > fim) & (t < volta - .002), queda, g)
+        return g
+    return curva(janela)
 
 
 def _faixa(arg):
-    inst, ks, n, mesa, rt60, ar, semente = arg
-    seco = toca(inst, ks, n, semente)
+    inst, ks, n, mesa, rt60, ar, semente, pasta = arg
     x0, d0 = mesa["pos"]
-    out = 0
-    for c, s in enumerate(seco):
-        lado = x0 + (0 if len(seco) == 1 else (-.35, .35)[c])
-        tam = (8.4, 6.6, 3.5) if rt60 < .8 else (11.5, 9.0, 5.0)
-        out = out + B.convolve(s, B.sala((lado, d0), rt60, tam, difuso=.30 if inst != "contrabaixo" else .16))
-    return inst, eq(out, 3.0, ar).astype(np.float32)
+    tam = (8.4, 6.6, 3.5) if rt60 < .8 else (11.5, 9.0, 5.0)
+    salas = [B.sala((x0 + lado, d0), rt60, tam, difuso=.30 if inst != "contrabaixo" else .16) for lado in ((-.35, .35) if inst in GRUPOS else (0,))]
+    seco = [Fita(os.path.join(pasta, f"{inst}-seco{c}"), 1, n, np.float64) for c in range(len(salas))]
+    try:
+        toca(inst, ks, seco, semente)
+        with Fita(os.path.join(pasta, inst), 2, n) as f:
+            for a, b, i, j in janelas_de_filtro(n, passo(n), 3 * SR + salas[0].shape[1]):      # a sala inteira antes da janela, e um resto para o filtro
+                out = 0
+                for s, ir in zip(seco, salas):
+                    out = out + B.convolve(s.le(i, j)[0], ir)
+                f.poe(eq(so_dentro(out, i, n), 3.0, ar)[:, a - i:b - i], a)
+        return inst, f.arquivo
+    finally:
+        for s in seco:
+            s.f.close()
+            os.remove(s.arquivo)
 
 
-def toca_tudo(part, T, alvo, teto_db, proc, semente):
-    ev, mapa, avisos = agenda(part, T, semente)
-    mesa, n = part["mesa"], int(round(T.dur * SR))
+FIM = (4, .97, 1)      # voltas do limitador, folga dele e margem do pico real
+
+
+def toca_tudo(part, ev, mapa, n, pasta, proc, semente):
+    """{instrumento: arquivo da faixa}."""
     # as filas mais pesadas primeiro, para os processos terminarem juntos
-    tarefas = sorted(((i, k, n, mesa[i], part["sala"], part["ar_db"], semente) for i, k in ev.items()), key=lambda a: -len(a[1]) * (8 if a[0] in GRUPOS else 1))
-    faixas = em_processos(_faixa, tarefas, proc)
-    port = portao(n, mapa)
-    fim = np.clip((n - np.arange(n)) / (.03 * SR), 0, 1)
-    for i in faixas:
-        x = faixas[i] * 10 ** ((mesa[i]["nivel_db"] - 20 - B.lufs(faixas[i])) / 20)
-        faixas[i] = x * port * fim
+    return em_processos(_faixa, sorted(((i, k, n, part["mesa"][i], part["sala"], part["ar_db"], semente, pasta) for i, k in ev.items()), key=lambda a: -len(a[1]) * (8 if a[0] in GRUPOS else 1)), proc)
+
+
+def mesa_de_som(part, fitas, mapa, n, pasta):
+    """As faixas no nível da partitura, com quem canta na frente."""
+    fim = curva(lambda i, j: np.clip((n - np.arange(i, j)) / (.03 * SR), 0, 1))
+    port = portao(mapa)
+    faixas = {i: Faixa(f, 10 ** ((part["mesa"][i]["nivel_db"] - 20 - volume(f.le, n, passo(n))) / 20), port, fim) for i, f in fitas.items()}
     tocam = {m["id"] for m in mapa}
     canta = {t: [i for i in L if i in faixas] for t, L in part["canta"].items() if t in tocam}
-    realca(faixas, mapa, {t: L for t, L in canta.items() if L}, n, sobe=7)
-    mix, faixas, info = acaba(faixas, mapa, alvo, teto_db, 4, .97, 1)
-    return mix, faixas, dict(info, nome=part["nome"], avisos=avisos)
+    realca(faixas, mapa, {t: L for t, L in canta.items() if L}, n, pasta, sobe=7)
+    return faixas
 
 
 def quebras(part, T, mapa):

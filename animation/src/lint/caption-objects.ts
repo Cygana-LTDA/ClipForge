@@ -4,7 +4,7 @@
  * Pure and streaming, like analyze.ts.
  */
 import { intersect, isEmptyRect, union, FRAME_RECT } from './math.ts';
-import { placePath, textPath, VISIBLE_ALPHA } from './analyze.ts';
+import { copyKey, placePath, textPath, VISIBLE_ALPHA } from './analyze.ts';
 import { LintCodes, type FrameMeasurement, type LintIssue, type Rect } from './types.ts';
 
 /** Overlap with what matters or with a text, as a share of the smaller of the two boxes: one line across a face is little of the face. */
@@ -54,6 +54,11 @@ export class CaptionObjectsLint {
   /** By caption, then by what it is over: the worst sample. */
   private readonly found = new Map<string, Map<string, Found>>();
   private before: { frame: number; things: Map<string, Thing> } | null = null;
+  private readonly frame: Rect;
+
+  constructor(frame: Rect = FRAME_RECT) {
+    this.frame = frame;
+  }
 
   add({ frame, texts, objects = [] }: FrameMeasurement): void {
     const boxes = new Map<string, Rect[]>();
@@ -61,7 +66,7 @@ export class CaptionObjectsLint {
     for (const text of texts) {
       const drawn = union(text.lines);
       if (!drawn || text.color[3] * text.opacity < VISIBLE_ALPHA) continue;
-      const box = intersect(text.clip ? intersect(drawn, text.clip) : drawn, FRAME_RECT);
+      const box = intersect(text.clip ? intersect(drawn, text.clip) : drawn, this.frame);
       if (isEmptyRect(box)) continue;
       if (text.role === 'caption') boxes.set(placePath(text), [...(boxes.get(placePath(text)) ?? []), box]);
       else if (text.role !== 'decorative') others.push({ name: `o texto "${text.text}" (${textPath(text)})`, box });
@@ -70,9 +75,9 @@ export class CaptionObjectsLint {
 
     const things = new Map<string, Thing>();
     for (const object of objects) {
-      const box = intersect(object.bounds, FRAME_RECT);
+      const box = intersect(object.bounds, this.frame);
       if (object.opacity < VISIBLE_ALPHA || isEmptyRect(box)) continue;
-      const id = `${object.scene}|${object.layer}|${object.name}`;
+      const id = `${object.scene}|${object.layer}|${object.name}${copyKey(object)}`;
       const known = things.get(id);
       const behind = { ...known?.behind };
       // A caption that is still invisible covers nothing.

@@ -34,7 +34,8 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
         if (edit is null)
             return new(workspace.Slug, null, null, null, null, false, hasStems, hasSpeakers, hasPreview, listening,
                 VerticalAdWorkspaceStore.Describe("edit.json", errors));
-        return new(workspace.Slug, edit.Title, edit.Brand, edit.Version, edit.Output, store.OutputExists(edit),
+        var output = store.DescribeOutput(workspace, edit);
+        return new(workspace.Slug, edit.Title, edit.Brand, edit.Version, output.Path, output.Exists,
             hasStems, hasSpeakers, hasPreview, listening, null);
     }
 
@@ -72,7 +73,7 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
 
         return new VerticalAdDetail(workspace.Slug, edit.Title, edit.Brand, edit.Version, edit.Fps, edit.Language,
             store.Guard.ToRelative(workspace.WorkFolder), VerticalAdFrameDto.From(edit.Frame), sources, takes, music, edit.Colors,
-            new VerticalAdOutputDto(edit.Output, store.OutputExists(edit)), stemsDto, stemsError,
+            store.DescribeOutput(workspace, edit), stemsDto, stemsError,
             Project(await store.LoadListeningAsync(workspace, ct)), store.FindSpeakerMaps(workspace).Count > 0,
             File.Exists(workspace.PreviewPath),
             new VerticalAdTimelineDto(timeline.Fps, timeline.Intro, timeline.EndCard, timeline.Total, timeline.TotalFrames));
@@ -146,7 +147,7 @@ public sealed class VerticalAdQueryService(VerticalAdWorkspaceStore store, Verti
     public async Task<string> GetOutputVideoAsync(string slug, CancellationToken ct)
     {
         var loaded = await store.LoadEditAsync(store.Find(slug), ct);
-        var path = store.Guard.Resolve(loaded.Edit.Output);
+        if (!store.TryResolveOutput(loaded.Workspace, loaded.Edit, out var path)) throw RepositoryPathGuard.Outside();
         if (!path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
             throw new VerticalAdRequestException(StatusCodes.Status404NotFound, "video_not_found", "O MP4 deste anúncio ainda não foi gerado.");
         return path;

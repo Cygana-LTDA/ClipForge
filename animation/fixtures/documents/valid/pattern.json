@@ -1,0 +1,161 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 10,
+          "endFrame": 40,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000001",
+              "a1000000-0000-4000-8000-000000000002"
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000003",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 60,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "delay",
+                "frames": 59,
+                "order": "center"
+              },
+              "vary": {
+                "x": 20,
+                "scale": 0.2
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 5,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000005",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 60,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "phase",
+                "cycle": 30,
+                "frames": 30,
+                "order": "random"
+              },
+              "except": [
+                {
+                  "index": 3,
+                  "hidden": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {}
+        }
+      ]
+    }
+  ]
+}

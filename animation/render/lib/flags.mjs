@@ -3,8 +3,7 @@
 // Pure: the list built here is also recorded in environment.flags, so two
 // renders with the same inputs record the same flags.
 
-export const LAYOUT_WIDTH = 1080;
-export const LAYOUT_HEIGHT = 1920;
+import { VERTICAL } from './format.mjs';
 
 // Network egress the browser starts by itself (component updates, DNS
 // prefetch, pings) goes to a dead proxy. The page's own requests are handled by
@@ -19,13 +18,13 @@ const NETWORK_ARGS = [
   '--proxy-bypass-list=<-loopback>',
 ];
 
-const BASE_ARGS = [
+const baseArgs = layout => [
   // The runtime page is file:// and loads fonts, assets and its bundle from
   // other file:// folders. Chromium blocks that by default; the allow-list in
   // the Fetch handler is what limits which files are reachable.
   '--allow-file-access-from-files',
   ...NETWORK_ARGS,
-  '--window-size=' + LAYOUT_WIDTH + ',' + LAYOUT_HEIGHT,
+  '--window-size=' + layout.width + ',' + layout.height,
   '--hide-scrollbars',
   '--mute-audio',
   // Deterministic compositing, as HyperFrames does: no off-main-thread
@@ -59,8 +58,8 @@ export const BEGIN_FRAME_ARGS = ['--enable-begin-frame-control', '--run-all-comp
 // `adapterLuid` is "HighPart,LowPart" in DECIMAL as read from DXGI. Chromium
 // rejects the hex form ("0x0,0x14ce9") silently and turns the GPU off
 // entirely; validate.mjs already refuses it, this only passes it through.
-export function chromiumArgs({ gpuMode, adapterLuid = null, beginFrame, deviceScaleFactor = 1 }) {
-  const args = [...BASE_ARGS];
+export function chromiumArgs({ gpuMode, adapterLuid = null, beginFrame, deviceScaleFactor = 1, layout = VERTICAL }) {
+  const args = baseArgs(layout);
   if (gpuMode === 'gpu') {
     args.push(...GPU_ARGS);
     if (adapterLuid) args.push('--use-adapter-luid=' + adapterLuid);

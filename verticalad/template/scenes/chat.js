@@ -8,12 +8,12 @@
   NS.chat = function (root, data, opts) {
     const o = NS.opts(opts, { x: 44, y: 290, width: 470, typing: .4 });
     const d = data || {}, msgs = d.messages || [], av = d.avatar || {};
-    const avatar = d.logo ? '<img src="logo-symbol.svg" style="width:44px">'
-      : `<div class="scn-av" style="width:54px;height:54px;font-size:21px;background:${av.color || '#3A3F47'}">${txt(av.initials)}</div>`;
+    const avatar = d.logo ? NS.logo(d.logo, 44)
+      : `<div class="scn-av" style="width:54px;height:54px;font-size:calc(21px*var(--scnText,1));background:${av.color || '#3A3F47'}">${txt(av.initials)}</div>`;
     const bubble = mm => mm.from === 'day' ? `<div class="scn-chat-day">${txt(mm.text)}</div>`
       : `<div class="scn-bub ${mm.from === 'out' ? 'scn-out' : 'scn-in'}">${mm.label ? `<div class="scn-bub-lbl">${txt(mm.label)}</div>` : ''}${txt(mm.text)}${mm.time ? `<div class="scn-bub-t">${txt(mm.time)}</div>` : ''}</div>`;
     const html = `<div class="scn-card">
-      <div class="scn-head" style="gap:12px;padding:18px 20px 12px">${avatar}<div><div style="font-size:24px;font-weight:800">${txt(d.title)}</div><div class="scn-muted" style="font-size:18px;font-weight:600">${txt(d.sub)}</div></div>${d.status ? `<span class="scn-pill">${txt(d.status)}</span>` : ''}</div>
+      <div class="scn-head" style="gap:12px;padding:18px 20px 12px">${avatar}<div><div style="font-size:calc(24px*var(--scnText,1));font-weight:800">${txt(d.title)}</div><div class="scn-muted" style="font-size:calc(18px*var(--scnText,1));font-weight:600">${txt(d.sub)}</div></div>${d.status ? `<span class="scn-pill">${txt(d.status)}</span>` : ''}</div>
       <div class="scn-chat-list" style="height:${num(d.height) ? d.height : 300}px">
         ${msgs.map(mm => `<div class="scn-chat-w${mm.from === 'out' ? ' scn-r' : ''}">
           <div class="scn-bub ${mm.from === 'out' ? 'scn-out' : 'scn-in'} scn-chat-typing"><div class="scn-dots"><i></i><i></i><i></i></div></div>${bubble(mm)}</div>`).join('')}

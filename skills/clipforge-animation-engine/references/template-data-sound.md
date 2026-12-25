@@ -74,6 +74,10 @@ bloqueia (§6.10): a entrega fica bloqueada. Por isso a v2 usa `safe` por padrã
 (todo texto acima de 1580, gráfico mais baixo). `reference` continua como opção
 para prévias que imitam a referência, sabendo que não passa no lint de entrega.
 
+**Na tela deitada** (só a v3): título, valor e ano à esquerda, gráfico à direita e fonte embaixo. `safe` termina acima da
+faixa da legenda; `reference` é para vídeo sem legenda e desce o gráfico até a fonte. A unidade vai embaixo do número,
+menos `%`.
+
 ## Passo a passo
 
 1. **Séries com fonte.** Para cada métrica, uma série em `data[]`: `id`

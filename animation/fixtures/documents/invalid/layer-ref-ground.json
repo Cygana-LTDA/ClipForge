@@ -1,0 +1,85 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "x": {
+              "value": 10
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "first": "a1000000-0000-4000-8000-000000000001",
+            "second": "a1000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    }
+  ]
+}

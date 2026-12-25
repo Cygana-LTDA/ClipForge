@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { DiagramFont } from '../draw.ts';
 import { drawFramesField, fontField, strokeWidthField } from '../fields.ts';
@@ -46,13 +46,22 @@ export const tableDrawEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: false, default: 70, min: 0, max: 1080, label: 'Esquerda (x)' },
     y: { type: 'integer', required: false, default: 600, min: 0, max: 1920, label: 'Topo (y)' },
     tableWidth: { type: 'integer', required: false, default: 880, min: 200, max: 1080, label: 'Largura da tabela' },
     ...TABLE_DRAW_FIELDS,
   },
+  formats: { horizontal: { props: {
+        x: { default: 96, max: 1920 },
+        y: { default: 100, max: 1080 },
+        tableWidth: { default: 1728, max: 1920, description: 'A largura se divide pelo texto mais longo de cada coluna.' },
+        columns: { max: 6 },
+        rows: { of: { fields: { cells: { max: 6 } } } },
+        size: { default: 44, min: 40 },
+        rowHeight: { default: 88, description: 'Com 88 px, seis linhas e o cabeçalho ficam acima da faixa da legenda.' },
+      } } },
 });
 
 export interface TableContentProps {

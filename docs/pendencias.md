@@ -13,6 +13,9 @@ As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 
 Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/fora-dos-planos.md`.
 
+Escolha criativa ou de marca (estilo, cor, texto, padrão dos vídeos novos) não é pendência daqui: o ClipForge é a ferramenta, e
+quem decide é o pedido ou o repositório da marca (usuário, 24/12/2026). Aqui só entra o que falta para o sistema permitir a escolha.
+
 Quem lê com o Markdown formatado vê a numeração seguida, sem os saltos. Ao responder, vale citar o nome do item.
 
 ## Cenário 3D
@@ -79,17 +82,11 @@ O que falta: `docs/melhorias-producao.md`.
 
 ### Produção narrativa
 
-1. **MVP numa produção real.** As decisões humanas foram feitas sobre fixtures sintéticas. Pronto quando
-   uma produção real exportar o ZIP com a aprovação do usuário registrada. (PRO, «A conferir»)
 2. **Paridade em vídeos longos.** Passou em 1 e 5 min. Faltam 30, 60 e 120 min, com o computador livre
    por cerca de 1 h 30. (PRO, «A conferir»)
-3. **Consultas autenticadas.** Quer usar Pexels e Pixabay? Se sim, criar as duas chaves gratuitas e pôr
-   só no ambiente do Windows (`VisualAssetProviders__PexelsApiKey` e
-   `VisualAssetProviders__PixabayApiKey`). O download continua sujeito à autorização por asset. O vidIQ
-   entra por arquivo e nunca foi usado com uma conta real. (PRO S2 e «A conferir»)
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
    «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. (PRO S3)
-5. **Publicação e analytics (futuro, depende do item 1).** OAuth fora do repositório; upload privado ou
+5. **Publicação e analytics (futuro).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
@@ -97,40 +94,17 @@ O que falta: `docs/melhorias-producao.md`.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
-Decisões em aberto: duração e nicho do primeiro canal piloto; catálogo e licença da música de fundo;
-retenção dos assets baixados e dos caches de modelo; limite mensal de créditos do vidIQ; aviso de conteúdo
-sintético e de voz gerada; formato de intercâmbio com outro editor, se um dia for preciso; retenção de
-`agentRunId`, versão da Skill e trilha de auditoria. (PRO S29)
+Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
+O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
 
-### Anúncios verticais
-
-7. **Material de 30/11 fora desta máquina.** Onde estão os brutos (`IMG_0034` da Cygana entre eles), o
-   IRISAC 003 aprovado (MP4 ou pasta de trabalho) e a pasta da peça da Shiva? Sem eles não dá para rodar a
-   revisão automática da Shiva, comparar os quadros 481 a 486 do IRISAC 003 nem testar o 4K60 real. (PRO S5)
-11. **MediaPipe para dizer se a pessoa olha para a câmera.** O pacote envia ao Google métricas de uso, e o
-    aviso não diz como desligar. Instalar mesmo assim? Indicação: não. Se sim, faltam 5 palavras olhando
-    e 5 não olhando, marcadas por ele. (PRO S4)
-16. **Interface do anúncio desenhada por software.** À espera da resposta: vira o padrão dos vídeos novos?
-    Cerca de 2 min 20 s contra 14 min 40 s nessa etapa, num vídeo de 40 s (estimativa a partir de 592
-    quadros, com a GPU medida em máquina ocupada). Vídeo aprovado fica como foi feito. (PRO S1)
-85. **Opções de legenda do anúncio.** Oito, em `artifacts/melhorias-ondas/anuncios-2/folha-legendas.png`. Sai alguma, falta
-    outra? São pontos de partida, não estilos aprovados.
-17. **Desenho do fluxo de ar (`Scenes.airflow`).** À espera da resposta. (PRO S28)
-18. **Endereço no fim dos vídeos:** `lotussquad.com/<braço>` ou o domínio de cada braço? As marcas já usam o primeiro
-    desde 30/11, com domínio próprio só no IRISAC: confirmar que vale. (PRO S26)
-74. **Onde cai o vídeo quando o caminho de saída é relativo.** Hoje parte da raiz do projeto. Passar para a pasta da peça, com
-    aviso? Indicação: sim. (PRO S16)
-94. **Marrom sobre o rosa.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) escrevem em marrom `#1B1200`, e o resto da
-    peça usa o preto do kit. Nos vídeos novos, trocar pelo preto? Indicação: sim.
-19. **Sobretítulo da Pixel:** «Terceirização de T.I.», como no site, ou «Suporte de T.I.», como no manual? (PRO S27)
 
 ### Clipes verticais de live
 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
 intervalo e arrastar a janela no celular. (PRO S37)
 
-96. **Duas ideias dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
-    inteira (PRO S38), e pôr música no clipe dentro do ClipForge (PRO S39). Fazer alguma?
+96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
+    inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
 
 ## Motor de animação
@@ -152,29 +126,17 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Marcas em movimento
 
-8. **Jeito de cada marca se mover (gestos).** À espera da resposta sobre os seis vídeos. (MOT S62)
-9. **Transições entre cenas.** À espera da resposta sobre as cinco. Quer uma própria por marca? (MOT S62 e S5)
 10. **Lottie e fórmula.** À espera da resposta sobre os exemplos. Um arquivo Lottie real precisa ter a
     licença conferida antes. (MOT S62)
-11. **Regras de marca que o documento de identidade assume**, até ele dizer outra coisa: logotipo com corte
-    seco, sem animação; Rosa Destaque como cor do problema também na Lotus; título com peso 600 no motor
-    (o anúncio usa 800); texto cinético até 200 px, acima do teto de 120 do manual; título em degradê
-    fora; andamento da trilha de cada braço (a da Cygana pode soar como «música de elevador», que ele vetou no
-    carrossel). (MOT S63)
 12. **Trajetória da Lotus (2020, 2022, 2024, 2026).** Confirmar as datas antes de virar peça. (MOT S64)
 13. **Arquivos que faltam:** os seis PDFs dos manuais 2027; o logotipo da Lotus Squad em vetor, sem o qual
     o fecho da Lotus não sai; a versão certa do logotipo da Cygana, AtomX, Shiva e IRISAC em cada fundo; um
     PNG aprovado, com fundo transparente, de peças da Shiva; medidas reais para os gráficos. Os manuais iriam para uma
     pasta única fora do Git, com SHA-256, citada pelos kits. (MOT S6 e S66)
 14. **Conferência técnica** dos desenhos do cooler, da placa e do rack, por alguém da bancada. (MOT, «A conferir»)
-15. **IRISAC na mesa da Lotus.** A mesa tem quatro abas, sem o IRISAC, por proposta do documento de identidade. Confirmar.
-    (MOT S65)
 
 ### Personagens
 
-16. **Personagens principais em pixel art.** Em 22/12: «aprovo apenas  o 1 e o 2» (bonequinho e corpo inteiro). Falta dizer
-    onde usar cada um (indicação: o 2 nas salas e o 1 quando aparece pequeno) e o nome, a mania, a frase e a voz de cada
-    personagem. Com os nomes, falta a busca de marca registrada. (MOT S67)
 84. **Desenhos novos em pixel art.** Em 23/12: «A arte em si esta legal, mas o posicionamento das mãos está bem esquisito.
     Tipo, o braço fica grandao do nada». Os braços foram refeitos, com ombro e cotovelo: falta ele ver e aprovar
     `artifacts/melhorias-ondas/bracos-4/gestos-novos.mp4`. Nenhum vídeo
@@ -185,12 +147,12 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     palavra, que é nova, a cor já sai certa. Corrigir também as outras? Um clipe antigo exportado de novo mudaria um pouco de cor.
 19. **Salas em pixel art.** Aprovadas em 22/12 (`pixel-salas-as-cinco.png` e `pixel-sala-<marca>.png`, em
     `artifacts/melhorias-2026-12/marcas/ambientes/`), com o personagem dentro. São imagens paradas.
-    As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.» (MOT S68)
+    As salas e cenas atuais ficam guardadas: «da  pra gente  deixar como assets pra usar dps.»
 20. **Roupas.** Falta aprovar a polo da Lotus, com calça e sapato pretos, e a segunda roupa, de maçom (foi assim que
     «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco? (MOT S67)
 23. **Vídeos das histórias.** Os cinco, um por marca e ainda sem voz, foram aprovados em 22/12: «e sim aprovo os videos».
     Ficam como estão: a abertura da Shiva Labs, a placa da Lotus dentro da padaria e o logotipo da AtomX. Estão em
-    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`. Falta a voz (item 24).
+    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`; o que os gera, em `pixelstudio/historias/`. Falta a voz (item 24).
 24. **Vozes das histórias.** São três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. Quem grava? Os
     vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte. (MOT S69)
 25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original? (MOT S6)
@@ -206,8 +168,6 @@ O que falta: `docs/melhorias-skills-contexto.md`.
    roteador do `AGENTS.md`.
 3. **Testes a remover (fase J).** A lista está no plano. Indicação: não tirar nenhum, porque o ganho é de cerca de
    um minuto e cada um confere uma regra que nenhum outro confere. Nada foi apagado.
-78. **Regras que passaram a valer só para a Lotus.** No máximo 2 glitches, trilha 18 dB abaixo da voz, pílula laranja proibida e
-    zoom só na troca de trecho. Alguma devia valer para todo canal?
 79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
     Git ignora. Enquanto não houver resposta, `canais/`.
 4. **`check_skills.py` antes do commit.** Hoje roda só nos testes. Quer um hook? (SKI S27)
@@ -222,40 +182,65 @@ O que falta: `docs/melhorias-organizacao.md`.
     depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
     `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
-68. **Arquivos que geram os cinco vídeos aprovados.** Só existem em `artifacts/melhorias-2026-12/historias/`, fora do Git. O
-    repositório é público: guardar aqui, no `lotus-brain`, que é privado, ou deixar como está? (ORG)
-91. **Pasta única das marcas.** Cor e fonte de cada marca ficam em quatro lugares, e agora um teste avisa quando um deles muda
-    sozinho. Juntar tudo numa pasta só mexeria em 88 arquivos para ganhar pouco. Deixar como está? Indicação: sim. (ORG S12)
-92. **Vermelho da Lotus no pixel art.** O estúdio usa `#C9303A`; o manual, `#BE1622`. Fica, ou os desenhos novos passam ao do
-    manual? Os vídeos aprovados não mudam.
 
 ## Melhorias pedidas pelos agentes
 
-O que atrapalhou os agentes que implementaram os planos, em 21 e 22/12, e ainda não foi resolvido. O usuário pediu para
+O que atrapalhou os agentes que implementaram os planos, de 21 a 24/12, e ainda não foi resolvido. O usuário pediu para
 manter aqui, com o código do plano que traz a solução. Quando uma for feita, apague aqui e lá.
 
 ### Fila e testes
 
-45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
+45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
+    foi aprovado; as fontes dos testes da Edição não são 9:16 e ainda pagam o desfoque inteiro. Guardar o resultado do FFmpeg e
+    conferir o plano do anúncio sem gerar vídeo ficaram de fora. (SKI fase J)
+117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
+    26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
+    segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s
+    de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
+    ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
+    total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
+    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
+119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
+    curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
+    vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
 
 ### Estúdio em pixel art
 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-60. Os vídeos foram conferidos só por folhas de quadros. Em 23/12 ele abriu o da AtomX no celular («Deu boa»). Falta ver os
-    outros quatro tocando.
-64. O ajuste de volume por fala só foi testado com som sintético. (MOT S60)
-98. **«Não pisca» (Cygana): robô leve ou médio na voz do olho?** Ele vai decidir com o pessoal. As duas versões estão em
-    `artifacts/historias/cygana-sexta/entrega-v2/`, com a receita no `LEIA.md`.
-99. **«Casa comigo?» (IRISAC): a versão 3 com vozes está boa?** `artifacts/melhorias-ondas/irisac-final/irisac-casa-comigo-teste-v3.mp4`.
-100. **Vozes para publicar.** O áudio dos dois vídeos é do plano grátis do ElevenLabs, só para teste. Falta o usuário assinar o
-    Starter, na conta que escolher; depois, gerar as falas de novo e montar as versões finais.
-101. **Ouvir os temas sozinhos.** Ninguém ouviu `sons.py tema` das duas músicas. Há 20 s de cada em `artifacts/melhorias-ondas/sons-acervo/`.
-102. O efeito de robô e o corte das falas são scripts da história da Cygana (`vozes/robo.py`, `vozes/cortar.py`). Levar ao estúdio
-    se a voz com robô for aprovada ou outra história precisar deles.
-103. **Acabamento do olho da Cygana: linha lisa ou com luz?** Os vídeos usam «com luz», escolha provisória do agente.
 
+### Motor de animação
+
+140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
+    oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
+148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
+133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
+    Falta uma regra única em `.gitattributes`.
+
+### Edição
+
+135. **Edição na tela deitada: falta o resto.** Faltam a capa das variantes, recusada com mensagem, e a
+    exportação acima de 20 min, em pedaços e com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa) e que
+    a capa da variante é recusada. A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
+    Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
+137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
+    os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
+    também não olham os vídeos da Edição.
+141. **Rota no mapa: o que falta.** A API já recusa a rota que cruza a borda no mundo inteiro ou com `centerLongitude`.
+    Parada fora do mapa, e cruzamento com `focus` sem `centerLongitude`, só o lint e o render recusam: levar isso à API pede
+    as projeções e o atlas de países em C#, ou a API chamar o programa em Node ao validar.
+154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
+155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
+    a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.
+106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
+    decidir na etapa de J-cut e L-cut.
+107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído
+    artificiais. Falta conferir com três gravações reais do usuário (rua, vento e gente em volta, de 30 a 60 s cada), que ele
+    não pode fazer agora. Até lá, os valores são provisórios.
+108. **«Rua», «Vento» e «Multidão» devem usar o limpador de voz?** O som do limpador na Edição foi aprovado pelo usuário em 24/12
+    («Aprovada»). Os três pontos de partida continuam na redução simples, porque nem toda máquina tem o programa.

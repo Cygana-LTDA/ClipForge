@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { FIT_VALUES, MEDIA_RECT_FIELDS, type MediaFit, type MediaRectProps } from '../shared.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
+import { FIT_VALUES, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type MediaFit, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.lottie` v1 (LottieLayer): a project asset of kind `lottie` (After Effects/Bodymovin JSON accepted by
@@ -14,7 +14,7 @@ export const lottieEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: true because the box has no background: only what the animation draws covers the video in overlay mode.
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     asset: { type: 'asset', required: true, kinds: ['lottie'], label: 'Animação Lottie' },
     ...MEDIA_RECT_FIELDS,
@@ -22,6 +22,12 @@ export const lottieEntry = defineEntry({
     speed: { type: 'number', required: false, default: 1, min: 0.1, max: 10, label: 'Velocidade', description: '1 é o tempo real do arquivo, seja qual for a taxa de quadros dele.' },
     startSeconds: { type: 'number', required: false, default: 0, min: 0, max: 600, label: 'Início na animação (s)' },
     loop: { type: 'boolean', required: false, default: false, label: 'Repetir', description: 'Desligado, o último quadro fica na tela.' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: MEDIA_RECT_HORIZONTAL,
+    },
   },
 });
 

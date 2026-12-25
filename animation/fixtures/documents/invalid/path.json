@@ -1,0 +1,225 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "motion.path",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "path": {
+              "nodes": [
+                {
+                  "x": 120,
+                  "y": 900
+                },
+                {
+                  "id": "ponte",
+                  "x": 540,
+                  "y": 700,
+                  "in": [
+                    -180,
+                    0
+                  ],
+                  "out": [
+                    180,
+                    0
+                  ]
+                },
+                {
+                  "x": 960,
+                  "y": 900,
+                  "corner": true
+                }
+              ]
+            },
+            "progress": {
+              "points": [
+                {
+                  "frame": 0,
+                  "node": "rio"
+                },
+                {
+                  "frame": 30,
+                  "value": 101
+                }
+              ]
+            },
+            "layers": [
+              {
+                "content": "a1000000-0000-4000-8000-000000000002",
+                "anchorX": 540,
+                "anchorY": 960
+              },
+              {
+                "content": "a1000000-0000-4000-8000-000000000001",
+                "anchorX": 540,
+                "anchorY": 960
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.path",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "path": {
+              "nodes": [
+                {
+                  "x": 1,
+                  "y": 1
+                },
+                {
+                  "x": 1,
+                  "y": 1,
+                  "d": "M0 0"
+                }
+              ]
+            },
+            "progress": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 30,
+                  "node": "ponte"
+                }
+              ]
+            },
+            "layers": [
+              {
+                "content": "a1000000-0000-4000-8000-000000000003",
+                "anchorX": 540,
+                "anchorY": 960
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "motion.path",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "path": "M0 0L10 10",
+            "progress": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 30,
+                  "node": "ponte"
+                }
+              ]
+            },
+            "layers": [
+              {
+                "content": "a1000000-0000-4000-8000-000000000004",
+                "anchorX": 540,
+                "anchorY": 960
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.path",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "progress": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 30,
+                  "node": "ponte"
+                }
+              ]
+            },
+            "layers": []
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "node": "ponte"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

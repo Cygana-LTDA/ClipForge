@@ -8,7 +8,7 @@
  */
 
 import type { Brand } from '../brand/types.ts';
-import type { AnimationManifest, CatalogEntry, ItemSchema, ManifestBrand, PropSchema } from './types.ts';
+import type { AnimationManifest, CatalogEntry, EntryFormat, ItemSchema, ManifestBrand, PropChange, PropSchema } from './types.ts';
 import { MANIFEST_CONTRACT, MANIFEST_VERSION } from './types.ts';
 
 export interface BuildManifestInput {
@@ -32,6 +32,7 @@ const PROP_KEY_ORDER = [
   'maxKeywords',
   'min',
   'max',
+  'along',
   'values',
   'brandSurface',
   'kinds',
@@ -39,7 +40,7 @@ const PROP_KEY_ORDER = [
   'fields',
 ];
 
-function orderedProp(schema: PropSchema | ItemSchema): Record<string, unknown> {
+function orderedProp(schema: PropSchema | ItemSchema | PropChange): Record<string, unknown> {
   const source = schema as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const key of PROP_KEY_ORDER) {
@@ -54,7 +55,7 @@ function orderedProp(schema: PropSchema | ItemSchema): Record<string, unknown> {
 }
 
 // Props keep declaration order: it is the order the Studio shows the form in.
-function orderedProps(props: Record<string, PropSchema>): Record<string, unknown> {
+function orderedProps(props: Record<string, PropSchema | PropChange>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [name, schema] of Object.entries(props)) out[name] = orderedProp(schema);
   return out;
@@ -77,6 +78,15 @@ function orderedEntry(entry: CatalogEntry): CatalogEntry {
       ...(entry.constraints.perspective ? { perspective: true } : {}),
     },
     props: orderedProps(entry.props) as Record<string, PropSchema>,
+    // Written only when there is one, so the entries of the vertical keep their bytes.
+    ...(entry.formats?.horizontal ? { formats: { horizontal: orderedFormat(entry.formats.horizontal) } } : {}),
+  };
+}
+
+function orderedFormat({ durationRule, props }: EntryFormat): EntryFormat {
+  return {
+    ...(durationRule ? { durationRule: { ...durationRule } } : {}),
+    ...(props ? { props: orderedProps(props) as Record<string, PropChange> } : {}),
   };
 }
 

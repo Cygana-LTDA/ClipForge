@@ -15,7 +15,8 @@ lives in the Skills and in the sections of `docs/index.html#conteudo`.
 - `animation`: animation engine (validator, frame runtime, templates, manifest); Node
   renderer in `animation/render`; fixtures shared with C# in `animation/fixtures`.
 - `scene3d`: Cenário 3D, rooms built by code in Blender with the filmed person cut out.
-- `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands and `acervo/`, the reusable library (one file per subject).
+- `pixelstudio`: pixel-art studio in Python for story videos with characters: engine, people, commands, `acervo/`, the reusable library (one file per subject), and `historias/`, the sources of each approved video.
+- `formats`: the video formats shared by the pixel art, the animation and Edição, vertical and horizontal (`docs/index.html#formato-video`).
 - `library`: one list of what every module has to reuse, read from its own catalogue (`docs/index.html#biblioteca`).
 - `verticalad`: the program that builds the vertical ads (scripts by subject, Node renderer, template, tests).
 - `worker`: Python transcription and narration worker.
@@ -85,7 +86,7 @@ compatibility path and that section.
 - Stage and commit only the current task's files, and commit only when asked.
 - In a worktree shared by several agents, commit with `python scripts/commit_paths.py`
   (private index; only your files and your hunks of shared files).
-- There, `scheduler.py`, `jobqueue.py` and `run_tests.py` are live: edit a copy, check it, then swap it in at once.
+- There, `scheduler.py`, `jobqueue.py`, `run_tests.py` and `suite_parts.py` are live: edit a copy, check it, then swap it in at once.
 
 ## Downloads, models and approvals
 
@@ -160,11 +161,10 @@ Skill gets a row here.
 
 ## Validation
 
-Run tests only through `python scripts/run_tests.py` (a quick lane and a general one, low
-priority, RAM ceiling; it finds the `.venv`, also from a worktree). Two levels:
+Run tests only through `python scripts/run_tests.py` (three lanes, low priority, RAM ceiling; finds the `.venv`, also from a worktree). Two levels:
 
 ```powershell
-python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused
+python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
 python scripts/run_tests.py --changed              # every agent: the suites of what changed
 python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating
 ```
@@ -183,6 +183,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
 - Add or update tests for behavior changes; never weaken an assertion to make a change pass.
+- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation
 
@@ -195,5 +196,5 @@ reference, and create no phase, status or roadmap documents unless asked.
 
 1. Review the final diff and confirm that no unrelated user files are included.
 2. Run the appropriate validation; update documentation and comments where needed.
-3. Report the tests run and any validation not performed.
-4. Commit only when explicitly requested.
+3. Every asset of an approved video, brand-only ones too, is in the library (`python -m library`) with owner and license; client data never is.
+4. Report the tests run and any validation not performed. Commit only when explicitly requested.

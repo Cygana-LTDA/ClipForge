@@ -1,7 +1,9 @@
 // Scaffold of a new template or element of the animation engine.
 //
-//   npm run new -- template <family>.<name>     e.g.  npm run new -- template weather.scene
-//   npm run new -- element  <group>.<name>      e.g.  npm run new -- element  label.pulse-tag
+//   npm run new -- template <family>.<name> --format <format>     e.g.  npm run new -- template weather.scene --format vertical
+//   npm run new -- element  <group>.<name>  --format <format>     e.g.  npm run new -- element  label.pulse-tag --format both
+//   --format vertical|horizontal|both: the screen of the piece. Without it, the command asks when there is somebody at the
+//            terminal and stops when there is not: which screen a piece is for is never decided here.
 //   options: --help, --dry-run (lists what would change), --root <dir> (another copy of the animation/ package; the tests use it)
 //            --skeleton text|media|shape (an element starts from the one of its group; see SKELETON_OF_GROUP)
 //
@@ -9,6 +11,7 @@
 //   src/<templates|elements>/<family>/<name>/{manifest.ts, <Component>.tsx, logic.ts}   the entry and the component
 //   tests/<family>-<name>.test.ts                                                       pure logic + render purity + example
 //   examples/<family>-<name>-demo.json                                                  document that exercises it
+//   examples/horizontal-<family>-<name>-demo.json                                       the same on the horizontal screen
 // and registers it, by inserting a line above the `scaffold:*` marker lines of:
 //   src/catalog/entries.ts, src/catalog/components.ts, tests/golden/run.ts (suite) and, for a template, the id list
 //   of tests/manifest.test.ts.
@@ -19,9 +22,17 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { FRAME_FORMATS, frameFormat, type FrameFormatName } from '../src/frame-formats.ts';
 
 export type Kind = 'template' | 'element';
+
+/** The screens an entry can be born for: one of the formats of formats/formats.json, or all of them. */
+export const FORMAT_CHOICES = ['vertical', 'horizontal', 'both'] as const;
+export type FormatChoice = (typeof FORMAT_CHOICES)[number];
+
+const screensOf = (choice: FormatChoice): FrameFormatName[] => (choice === 'both' ? FRAME_FORMATS.map((format) => format.name) : [choice]);
 
 /** What an element starts as: a line of text, a project image in a box, or a drawing with neither. */
 export const SKELETONS = ['text', 'media', 'shape'] as const;
@@ -185,7 +196,7 @@ export function insertManifestTestId(text: string, entryKey: string): string | n
   return parts.join(eol);
 }
 
-export function planScaffold(kind: Kind, id: string, root: string, skeleton?: Skeleton): Plan {
+export function planScaffold(kind: Kind, id: string, root: string, format: FormatChoice, skeleton?: Skeleton): Plan {
   validateId(id);
   if (kind === 'template' && skeleton) throw new ScaffoldError('--skeleton só vale para elemento.');
   const taken = declaredIds(root);
@@ -194,7 +205,8 @@ export function planScaffold(kind: Kind, id: string, root: string, skeleton?: Sk
   }
   const { components, vars } = catalogIdentifiers(root);
   const names = namesFor(kind, id, components, vars);
-  const files = kind === 'template' ? templateFiles(names) : elementFiles(names, SKELETON_PARTS[skeleton ?? skeletonFor(id)]);
+  const files = kind === 'template' ? templateFiles(names, format) : elementFiles(names, SKELETON_PARTS[skeleton ?? skeletonFor(id)], format);
+  const suites = screensOf(format).map((screen) => suiteOf(names, screen));
   const existing = files.filter((file) => existsSync(join(root, file.path)));
   if (existing.length > 0) throw new ScaffoldError(`não sobrescrevo arquivos existentes: ${existing.map((file) => file.path).join(', ')}`);
 
@@ -234,12 +246,12 @@ export function planScaffold(kind: Kind, id: string, root: string, skeleton?: Sk
   );
   edit(
     'tests/golden/run.ts',
-    `registra a suíte golden "${names.slug}" (sem hashes até gravar com --update)`,
+    `registra a suíte golden ${suites.map((suite) => `"${suite}"`).join(' e ')} (sem hashes até gravar com --update)`,
     (text) => {
-      const withSuite = insertAboveMarker(text, 'suites', [`'${names.slug}': { frames: [${GOLDEN_FRAMES.join(', ')}], hashes: '${names.slug}.hashes.json', doc: '${names.slug}-demo.json' },`]);
-      return withSuite === null ? null : insertAboveMarker(withSuite, 'suite-docs', [`//   ${names.slug.padEnd(14)} examples/${names.slug}-demo.json`]);
+      const withSuite = insertAboveMarker(text, 'suites', suites.map((suite) => `'${suite}': { frames: [${GOLDEN_FRAMES.join(', ')}], hashes: '${suite}.hashes.json', doc: '${suite}-demo.json' },`));
+      return withSuite === null ? null : insertAboveMarker(withSuite, 'suite-docs', suites.map((suite) => `//   ${suite.padEnd(14)} examples/${suite}-demo.json`));
     },
-    `acrescente a suíte '${names.slug}' em SUITES.`,
+    `acrescente a suíte ${suites.map((suite) => `'${suite}'`).join(' e ')} em SUITES.`,
   );
   if (kind === 'template') {
     edit('tests/manifest.test.ts', `acrescenta ${id}@1 à lista esperada de templates`, (text) => insertManifestTestId(text, `${id}@1`), `acrescente '${id}@1' à lista de ids de templates, na ordem do manifesto.`);
@@ -261,12 +273,76 @@ export function applyPlan(plan: Plan, root: string): void {
 const GOLDEN_FRAMES = [0, 6, 12, 30, 60, 89];
 const EXAMPLE_FRAMES = 90;
 
-function exampleHeader(): string {
-  return `  "contract": "clipforge.animation-document",\n  "version": 2,\n  "width": 1080,\n  "height": 1920,\n  "fps": 30,\n  "brand": "pixel",\n`;
+/** Name of the golden suite, and of the example without `-demo.json`, for one screen. */
+const suiteOf = (n: Names, screen: FrameFormatName) => (screen === 'vertical' ? n.slug : `${screen}-${n.slug}`);
+
+/** The document that exercises the entry on one screen. */
+function exampleFile(n: Names, screen: FrameFormatName, scene: object): PlannedFile {
+  const { width, height, fps } = frameFormat(screen);
+  const header = `  "contract": "clipforge.animation-document",\n  "version": 2,\n  "width": ${width},\n  "height": ${height},\n  "fps": ${fps},\n  "brand": "pixel",\n`;
+  return { path: `examples/${suiteOf(n, screen)}-demo.json`, content: `{\n${header}  "scenes": [\n${indent(JSON.stringify(scene, null, 2), 4)}\n  ]\n}\n` };
 }
 
-function templateFiles(n: Names): PlannedFile[] {
-  const manifest = `import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+/** `constraints.sizes` of the manifest, and what define.ts exports for it. */
+const SIZES: Record<FormatChoice, { name: string; value: string }> = {
+  vertical: { name: 'VERTICAL_1080', value: '[VERTICAL_1080]' },
+  horizontal: { name: 'HORIZONTAL_1080', value: '[HORIZONTAL_1080]' },
+  both: { name: 'BOTH_SIZES', value: 'BOTH_SIZES' },
+};
+
+const catalogImports = (...names: string[]) => ['defineEntry', ...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)).join(', ');
+
+/** The box of the template skeleton on each screen; `useScreen()` picks one when the entry has both. */
+const VERTICAL_BOX = `{
+    position: 'absolute',
+    top: SAFE.top,
+    bottom: SAFE.bottom,
+    left: SAFE.left,
+    right: SAFE.right,
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 36,
+    textAlign: 'center',
+  }`;
+const HORIZONTAL_BOX = `{
+    position: 'absolute',
+    top: textArea.top,
+    height: captionArea.top - textArea.top,
+    left: textArea.left,
+    width: textArea.right - textArea.left,
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignContent: 'center',
+    alignItems: 'center',
+    gap: '36px 64px',
+  }`;
+const deeper = (box: string) => box.replaceAll('\n', '\n  ');
+const TEMPLATE_BOX: Record<FormatChoice, string> = {
+  vertical: VERTICAL_BOX,
+  horizontal: HORIZONTAL_BOX,
+  both: `horizontal
+    ? ${deeper(deeper(HORIZONTAL_BOX))}
+    : ${deeper(deeper(VERTICAL_BOX))}`,
+};
+
+const SAFE_CONST = `/**
+ * Conservative safe area of the layout lint (docs/index.html#animacao-lint): the main text never sits under the
+ * platform UI. Read from the lint itself, so a revised area (15/12/2026) reaches new templates without edits here.
+ */
+const SAFE = CONSERVATIVE_MARGINS;
+
+`;
+const HORIZONTAL_NOTE = ` * On the horizontal screen the title and the support go side by side, inside the text area and above the caption band.
+`;
+
+function templateFiles(n: Names, format: FormatChoice): PlannedFile[] {
+  const wide = format !== 'vertical';
+  const tall = format !== 'horizontal';
+  // The transform goes away once the text rests, which lint:determinism asks (no-resting-transform).
+  const entering = (name: string) => `    ...(${name} !== 0 && { transform: \`translateY(\${${name}.toFixed(3)}px)\` }),`;
+  const manifest = `import { ${catalogImports(SIZES[format].name)} } from '../../../catalog/define.ts';
 
 /**
  * \`${n.id}\` v1 — [scaffold] one sentence on the story this template serves and the reference it follows.
@@ -282,7 +358,7 @@ export const ${n.entryVar} = defineEntry({
   category: '${n.family}',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 900 },
   // alpha: false because the template paints its own full-frame background; true only if it draws just its own shapes.
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: ${SIZES[format].value}, alpha: false, requiresGpu: false },
   props: {
     title: { type: 'text', required: true, maxChars: 60, maxLines: 3, label: 'Título' },
     subtitle: { type: 'text', required: false, maxChars: 80, maxLines: 2, label: 'Subtítulo' },
@@ -325,44 +401,27 @@ export function barWidth(motion: BrandMotion, frame: number): number {
   const component = `import type { CSSProperties } from 'react';
 import { useBrandMotion, useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
-import { textMark } from '../../../runtime/text-marks.ts';
-import { CONSERVATIVE_MARGINS } from '../../../lint/math.ts';
-import { barWidth, enterOffset, titleFontSize } from './logic.ts';
+${wide ? "import { useScreen } from '../../../runtime/screen.tsx';\n" : ''}import { textMark } from '../../../runtime/text-marks.ts';
+${tall ? "import { CONSERVATIVE_MARGINS } from '../../../lint/math.ts';\n" : ''}import { barWidth, enterOffset, titleFontSize } from './logic.ts';
 import { ${n.entryVar}, type ${n.propsType} } from './manifest.ts';
 
-/**
- * Conservative safe area of the layout lint (docs/index.html#animacao-lint): the main text never sits under the
- * platform UI. Read from the lint itself, so a revised area (15/12/2026) reaches new templates without edits here.
- */
-const SAFE = CONSERVATIVE_MARGINS;
-
-/**
+${tall ? SAFE_CONST : ''}/**
  * ${n.id} v1 — [scaffold] starting point: the title is readable on frame 0 (hook rule), nothing animates by
  * opacity (translucent text next to other effects breaks the double-render determinism, references/new-template.md)
  * and every text carries a \`textMark\` so the layout lint can point at the prop to change.
- */
+${wide ? HORIZONTAL_NOTE : ''} */
 export function ${n.component}({ props }: { props: ${n.propsType} }) {
   const frame = useFrame();
-  const motion = useBrandMotion();
+${wide ? `  const { ${tall ? 'horizontal, ' : ''}textArea, captionArea } = useScreen();\n` : ''}  const motion = useBrandMotion();
   const background = useColor(props.background);
   const textColor = useColor(props.textColor);
   const accent = useColor('accent');
   const display = useFontFamily('display');
   const body = useFontFamily('body');
+  const titleY = enterOffset(motion, frame);
+  const subtitleY = enterOffset(motion, frame, 6);
 
-  const box: CSSProperties = {
-    position: 'absolute',
-    top: SAFE.top,
-    bottom: SAFE.bottom,
-    left: SAFE.left,
-    right: SAFE.right,
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 36,
-    textAlign: 'center',
-  };
+  const box: CSSProperties = ${TEMPLATE_BOX[format]};
   const title: CSSProperties = {
     margin: 0,
     color: textColor,
@@ -373,7 +432,7 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     letterSpacing: '-0.01em',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
-    transform: \`translateY(\${enterOffset(motion, frame).toFixed(3)}px)\`,
+${entering('titleY')}
   };
   const subtitle: CSSProperties = {
     margin: 0,
@@ -382,13 +441,13 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     fontWeight: 500,
     fontSize: 48,
     lineHeight: 1.2,
-    transform: \`translateY(\${enterOffset(motion, frame, 6).toFixed(3)}px)\`,
+${wide ? "    gridArea: '1 / 2 / 3 / 3',\n" : ''}${entering('subtitleY')}
   };
   return (
     <div style={{ position: 'absolute', inset: 0, background }}>
       <div style={box}>
         <h1 {...textMark({ prop: '/title', maxLines: ${n.entryVar}.props.title.maxLines })} style={title}>{props.title}</h1>
-        <div style={{ width: Number(barWidth(motion, frame).toFixed(3)), height: 10, borderRadius: 5, background: accent }} />
+        <div style={{ ${wide ? 'gridColumn: 1, ' : ''}width: Number(barWidth(motion, frame).toFixed(3)), height: 10, borderRadius: 5, background: accent }} />
         {props.subtitle !== undefined && (
           <p {...textMark({ prop: '/subtitle', role: 'secondary', maxLines: ${n.entryVar}.props.subtitle.maxLines })} style={subtitle}>{props.subtitle}</p>
         )}
@@ -405,27 +464,32 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     timing: { durationFrames: EXAMPLE_FRAMES },
     props: { title: 'Título de exemplo', subtitle: 'Troque pelo conteúdo real da história, com a fonte.' },
   };
-  const example = `{\n${exampleHeader()}  "scenes": [\n${indent(JSON.stringify(scene, null, 2), 4)}\n  ]\n}\n`;
   return [
     { path: `${n.folder}/manifest.ts`, content: manifest },
     { path: `${n.folder}/logic.ts`, content: logic },
     { path: `${n.folder}/${n.component}.tsx`, content: component },
-    { path: `tests/${n.slug}.test.ts`, content: testFile('template', n, TEMPLATE_TEST) },
-    { path: `examples/${n.slug}-demo.json`, content: example },
+    { path: `tests/${n.slug}.test.ts`, content: testFile('template', n, TEMPLATE_TEST, format) },
+    ...screensOf(format).map((screen) => exampleFile(n, screen, scene)),
   ];
 }
 
 /** What changes from one skeleton of element to another; the rest of the files is the same. */
 interface ElementParts {
+  /** Names from elements/media/shared.ts, for the skeletons that take some. */
   manifestImports: string;
   manifestProps: string;
-  /** The `constraints` line with the reason of its alpha. */
-  alpha: string;
+  /** What the horizontal screen changes: names for the import, and lines of `formats.horizontal.props`. */
+  horizontalImports: string;
+  horizontalProps: string;
+  /** The reason of the alpha, above the `constraints` line, and its value. */
+  alphaReason: string;
+  alpha: boolean;
   propsExtends: string;
   propsType: string;
   logic: string;
-  component(n: Names): string;
-  example: Record<string, unknown>;
+  /** `anyScreen`: the entry also has a horizontal, so it asks the size of the screen instead of writing the vertical one. */
+  component(n: Names, anyScreen: boolean): string;
+  example: Record<FrameFormatName, Record<string, unknown>>;
   test: TestParts;
 }
 
@@ -441,9 +505,11 @@ interface TestParts {
   asset?: string;
 }
 
-const OWN_BOX_ALPHA = `  // alpha: true because it draws only its own box, never a full-frame background, so it can go over video in the
-  // overlay mode (references/overlay.md). Set false if it paints the whole frame.
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },`;
+const OWN_BOX_ALPHA = {
+  alphaReason: `  // alpha: true because it draws only its own box, never a full-frame background, so it can go over video in the
+  // overlay mode (references/overlay.md). Set false if it paints the whole frame.`,
+  alpha: true,
+};
 
 /** An image of examples/assets, the same the other media examples show. */
 const EXAMPLE_IMAGE = 'f5a00000-0000-4000-8000-000000000001';
@@ -456,7 +522,10 @@ const SKELETON_PARTS: Record<Skeleton, ElementParts> = {
     background: { type: 'color', required: false, default: 'fg', label: 'Fundo' },
     textColor: { type: 'color', required: false, default: 'bg', label: 'Cor do texto' },
 `,
-    alpha: OWN_BOX_ALPHA,
+    horizontalImports: '',
+    horizontalProps: `        y: { default: 540, max: 1080 },
+`,
+    ...OWN_BOX_ALPHA,
     propsExtends: '',
     propsType: `  text: string;
   y: number;
@@ -508,7 +577,7 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
   );
 }
 `,
-    example: { text: 'Texto de exemplo' },
+    example: { vertical: { text: 'Texto de exemplo' }, horizontal: { text: 'Texto de exemplo' } },
     test: {
       logicImport: 'labelFontSize',
       usesBrands: false,
@@ -520,14 +589,18 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     },
   },
   media: {
-    manifestImports: `import { MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRectProps } from '../../media/shared.ts';\n`,
+    manifestImports: 'MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRectProps',
     manifestProps: `    // Only the id of a project asset: never a path or a URL. A Lottie needs \`kinds: ['lottie']\` and media/lottie as the model.
     asset: { type: 'asset', required: true, kinds: ['image'], label: 'Imagem' },
     ...MEDIA_RECT_FIELDS,
     ...MEDIA_LOOK_FIELDS,
 `,
-    alpha: `  // alpha: false because the box paints its background behind the picture.
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },`,
+    horizontalImports: ', MEDIA_LOOK_HORIZONTAL, MEDIA_RECT_HORIZONTAL',
+    horizontalProps: `        ...MEDIA_RECT_HORIZONTAL,
+        ...MEDIA_LOOK_HORIZONTAL,
+`,
+    alphaReason: '  // alpha: false because the box paints its background behind the picture.',
+    alpha: false,
     propsExtends: 'extends MediaRectProps, MediaLookProps ',
     propsType: `  asset: string;
 `,
@@ -562,7 +635,10 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
   );
 }
 `,
-    example: { asset: EXAMPLE_IMAGE, x: 140, y: 480, width: 800, height: 800 },
+    example: {
+      vertical: { asset: EXAMPLE_IMAGE, x: 140, y: 480, width: 800, height: 800 },
+      horizontal: { asset: EXAMPLE_IMAGE, x: 560, y: 140, width: 800, height: 800 },
+    },
     test: {
       logicImport: 'settleScale',
       usesBrands: true,
@@ -584,7 +660,11 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
     size: { type: 'integer', required: false, default: 360, min: 40, max: 1080, label: 'Tamanho (px)' },
     color: { type: 'color', required: false, default: 'accent', label: 'Cor' },
 `,
-    alpha: OWN_BOX_ALPHA,
+    horizontalImports: '',
+    horizontalProps: `        x: { default: 960, max: 1920 },
+        y: { default: 540, max: 1080 },
+`,
+    ...OWN_BOX_ALPHA,
     propsExtends: '',
     propsType: `  x: number;
   y: number;
@@ -600,9 +680,9 @@ export function radiusAt(motion: BrandMotion, frame: number, size: number): numb
   return (size / 2) * interpolate(frame, [0, motion.enterFrames], [0.5, 1], { easing: cubicBezier(...motion.enterCurve) });
 }
 `,
-    component: (n) => `import { useBrandMotion, useColor } from '../../../runtime/environment.tsx';
+    component: (n, anyScreen) => `import { useBrandMotion, useColor } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
-import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
+${anyScreen ? "import { useScreen } from '../../../runtime/screen.tsx';\n" : ''}import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { radiusAt } from './logic.ts';
 import type { ${n.propsType} } from './manifest.ts';
 
@@ -614,9 +694,9 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
   const frame = useFrame();
   const motion = useBrandMotion();
   const color = useColor(props.color);
-  return (
+${anyScreen ? '  const { width, height } = useScreen();\n' : ''}  return (
     <>
-      <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
+      <svg ${anyScreen ? 'width={width} height={height} viewBox={\`0 0 \${width} \${height}\`}' : 'width={1080} height={1920} viewBox="0 0 1080 1920"'} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0 }}>
         <circle cx={props.x} cy={props.y} r={radiusAt(motion, frame, props.size).toFixed(3)} fill={color} />
       </svg>
       {/* A moving curve re-rastered in part keeps the antialiasing of the frame drawn before (StrokeLayer.tsx). */}
@@ -625,7 +705,7 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
   );
 }
 `,
-    example: { size: 480 },
+    example: { vertical: { size: 480 }, horizontal: { size: 480 } },
     test: {
       logicImport: 'radiusAt',
       usesBrands: true,
@@ -641,9 +721,21 @@ export function ${n.component}({ props }: { props: ${n.propsType} }) {
   },
 };
 
-function elementFiles(n: Names, part: ElementParts): PlannedFile[] {
-  const manifest = `import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-${part.manifestImports}
+function elementFiles(n: Names, part: ElementParts, format: FormatChoice): PlannedFile[] {
+  const wide = format !== 'vertical';
+  const shared = part.manifestImports && `import { ${(part.manifestImports + (wide ? part.horizontalImports : '')).split(', ').sort().join(', ')} } from '../../media/shared.ts';\n`;
+  // The base of an entry is the vertical by contract (docs/index.html#animacao-manifesto), also when only the horizontal is in `sizes`.
+  const formats = `  // What the 1920 × 1080 screen changes in the props above, whose measures are the ones of the vertical.
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+${part.horizontalProps}      },
+    },
+  },
+`;
+  const manifest = `import { ${catalogImports(SIZES[format].name, ...(wide ? ['WHOLE_HORIZONTAL'] : []))} } from '../../../catalog/define.ts';
+${shared}
 /**
  * \`${n.id}\` v1 — [scaffold] one sentence on what this layer draws and where a template or a document uses it.
  *
@@ -657,10 +749,11 @@ export const ${n.entryVar} = defineEntry({
   description: '[scaffold] descreva em uma frase o que a camada desenha.',
   category: '${n.family}',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-${part.alpha}
+${part.alphaReason}
+  constraints: { sizes: ${SIZES[format].value}, alpha: ${part.alpha}, requiresGpu: false },
   props: {
 ${part.manifestProps}  },
-});
+${wide ? formats : ''}});
 
 /** Props as the component receives them: the validator already applied the defaults. */
 export interface ${n.propsType} ${part.propsExtends}{
@@ -669,23 +762,22 @@ ${part.propsType}}
   const logic = `/** Pure helpers of ${n.id} (no React): any frame is computed directly, in any seek order. */
 ${part.logic}`;
   const ids = [randomUUID(), randomUUID(), randomUUID()];
-  const scene = {
+  const scene = (screen: FrameFormatName) => ({
     id: ids[0],
     name: `${n.title} (exemplo)`,
     kind: 'layers',
     timing: { durationFrames: EXAMPLE_FRAMES },
     layers: [
       { id: ids[1], element: { id: 'basic.solid', version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 0, props: { color: 'bg' } },
-      { id: ids[2], element: { id: n.id, version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 1, props: part.example },
+      { id: ids[2], element: { id: n.id, version: 1 }, startFrame: 0, endFrame: EXAMPLE_FRAMES, z: 1, props: part.example[screen] },
     ],
-  };
-  const example = `{\n${exampleHeader()}  "scenes": [\n${indent(JSON.stringify(scene, null, 2), 4)}\n  ]\n}\n`;
+  });
   return [
     { path: `${n.folder}/manifest.ts`, content: manifest },
     { path: `${n.folder}/logic.ts`, content: logic },
-    { path: `${n.folder}/${n.component}.tsx`, content: part.component(n) },
-    { path: `tests/${n.slug}.test.ts`, content: testFile('element', n, part.test) },
-    { path: `examples/${n.slug}-demo.json`, content: example },
+    { path: `${n.folder}/${n.component}.tsx`, content: part.component(n, wide) },
+    { path: `tests/${n.slug}.test.ts`, content: testFile('element', n, part.test, format) },
+    ...screensOf(format).map((screen) => exampleFile(n, screen, scene(screen))),
   ];
 }
 
@@ -711,7 +803,13 @@ const TEMPLATE_TEST: TestParts = {
   drawnCheck: `first.includes('data-cf-text="/title"'), 'o texto precisa de textMark'`,
 };
 
-function testFile(kind: Kind, n: Names, part: TestParts): string {
+function testFile(kind: Kind, n: Names, part: TestParts, format: FormatChoice): string {
+  const screens = screensOf(format).map(frameFormat);
+  const sizes = screens.map(({ width, height }) => `{ width: ${width}, height: ${height} }`).join(', ');
+  const suites = screensOf(format).map((screen) => suiteOf(n, screen));
+  // One example: its name goes straight into the two tests. Two: the same tests run once for each.
+  const [example] = suites.length === 1 ? [`'${suites[0]}-demo.json'`] : ['example'];
+  const title = (text: string) => (suites.length === 1 ? `'${text}'` : `\`\${example}: ${text}\``);
   const listName = kind === 'template' ? 'templateEntries' : 'elementEntries';
   const { logicImport, logicChecks } = part;
   // Only an element that shows an asset needs the page that takes the assets of the project.
@@ -726,8 +824,23 @@ function testFile(kind: Kind, n: Names, part: TestParts): string {
         entry: 'tests/helpers/render-entry.tsx',
         frame: (frame: string) => `render.renderFrame(composition, ${frame})`,
       };
+  const examples = `  test(${title('the example validates against the real manifest')}, () => {
+    const result = validateExample(manifest, ${example});
+    assert.deepEqual(result.issues.filter((issue) => issue.severity === 'error'), []);
+    assert.ok(result.composition);
+  });
+
+  test(${title(`draws ${part.drawn}, and any seek order gives the same markup`)}, () => {
+    const composition = validateExample(manifest, ${example}).composition!;
+    const first = ${draw.frame('0')};
+    assert.ok(${part.drawnCheck});
+    const frames = [0, 6, 30, 89];
+    const forward = frames.map((frame) => ${draw.frame('frame')});
+    const backward = [...frames].reverse().map((frame) => ${draw.frame('frame')}).reverse();
+    assert.deepEqual(forward, backward);
+  });`;
   return `// ${n.id}: catalog registration, pure logic, example validation and the purity of the static render.
-// Pixels belong to the golden suite \`${n.slug}\` (npm run test:golden -- --suite ${n.slug}), recorded on the GPU machine.
+// Pixels belong to the golden suite${suites.length > 1 ? 's' : ''} ${suites.map((suite) => `\`${suite}\``).join(' and ')} (npm run test:golden -- --suite ${suites.join(',')}), recorded on the GPU machine.
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateManifestText } from '../scripts/build-manifest.ts';
@@ -748,29 +861,17 @@ before(async () => {
 });
 
 describe('${n.id}', () => {
-  test('is in the catalog once, vertical 1080 x 1920', () => {
+  test('is in the catalog once, ${screens.map(({ name, width, height }) => `${name} ${width} x ${height}`).join(' and ')}', () => {
     assert.equal(${listName}.filter((entry) => entry.id === '${n.id}' && entry.version === 1).length, 1);
-    assert.deepEqual(${n.entryVar}.constraints.sizes, [{ width: 1080, height: 1920 }]);
+    assert.deepEqual(${n.entryVar}.constraints.sizes, [${sizes}]);
     assert.ok(manifest.${kind === 'template' ? 'templates' : 'elements'}.some((entry) => entry.id === '${n.id}'));
   });
 
 ${logicChecks}
 
-  test('the example validates against the real manifest', () => {
-    const result = validateExample(manifest, '${n.slug}-demo.json');
-    assert.deepEqual(result.issues.filter((issue) => issue.severity === 'error'), []);
-    assert.ok(result.composition);
-  });
-
-  test('draws ${part.drawn}, and any seek order gives the same markup', () => {
-    const composition = validateExample(manifest, '${n.slug}-demo.json').composition!;
-    const first = ${draw.frame('0')};
-    assert.ok(${part.drawnCheck});
-    const frames = [0, 6, 30, 89];
-    const forward = frames.map((frame) => ${draw.frame('frame')});
-    const backward = [...frames].reverse().map((frame) => ${draw.frame('frame')}).reverse();
-    assert.deepEqual(forward, backward);
-  });
+${suites.length === 1 ? examples : `  for (const example of [${suites.map((suite) => `'${suite}-demo.json'`).join(', ')}]) {
+${indent(examples, 2).replace(/^ +$/gm, '')}
+  }`}
 });
 `;
 }
@@ -779,19 +880,20 @@ export function describePlan(plan: Plan): string[] {
   return [...plan.files.map((file) => `cria   ${file.path}`), ...plan.edits.map((edit) => `edita  ${edit.path}: ${edit.summary}`), ...plan.manual.map((line) => `MANUAL ${line}`)];
 }
 
-function nextSteps(kind: Kind, n: Names): string[] {
+function nextSteps(kind: Kind, n: Names, format: FormatChoice): string[] {
+  const suites = screensOf(format).map((screen) => suiteOf(n, screen));
   return [
     '',
     'Próximos passos (guia completo: skills/clipforge-animation-engine/references/new-template.md):',
     `  1. Troque os trechos "[scaffold]" (descrição, comentários) e o texto do exemplo pelo conteúdo real; o teste "no scaffold placeholder survives" falha até não sobrar nenhum`,
     '  2. npm run build && npm test && npm run lint:determinism',
-    `  3. npm run lint:example -- examples/${n.slug}-demo.json   (lint de layout no renderer real; 0 erros)`,
-    `  4. npm run test:golden -- --suite ${n.slug} --update       (grava os hashes na máquina com GPU/software de referência; determinismo nos dois sentidos)`,
+    ...suites.map((suite, i) => `  ${i === 0 ? '3.' : '  '} npm run lint:example -- examples/${suite}-demo.json   (lint de layout no renderer real; 0 erros)`),
+    `  4. npm run test:golden -- --suite ${suites.join(',')} --update       (grava os hashes na máquina com GPU/software de referência; determinismo nos dois sentidos)`,
     `  5. Escreva references/${kind === 'template' ? 'template' : 'elements'}-${n.slug}.md, ligue-o no SKILL.md e registre no CHANGELOG.md.`,
   ];
 }
 
-const USAGE = `uso: npm run new -- <template|element> <grupo>.<nome> [opções]
+const USAGE = `uso: npm run new -- <template|element> <grupo>.<nome> --format <${FORMAT_CHOICES.join('|')}> [opções]
 
   template weather.scene       uma cena inteira: título, barra e subtítulo
   element  label.pulse-tag     uma camada; o ponto de partida vem do grupo do id:
@@ -800,14 +902,19 @@ const USAGE = `uso: npm run new -- <template|element> <grupo>.<nome> [opções]
                                                               uma forma desenhada (sem texto)
                                  qualquer outro               uma linha de texto numa pílula
 
+  --format <${FORMAT_CHOICES.join('|')}>   a tela da peça; sem ela, o comando pergunta
+                                 vertical     1080 × 1920
+                                 horizontal   1920 × 1080
+                                 both         as duas, cada uma com o seu arranjo, exemplo e suíte golden
   --skeleton <${SKELETONS.join('|')}>   escolhe o ponto de partida do elemento, seja qual for o grupo
   --dry-run                     só lista o que faria
   --root <pasta>                outra cópia do pacote animation/
   --help                        esta ajuda`;
 
-export function parseArgs(argv: string[]): { kind: Kind; id: string; root: string; dryRun: boolean; skeleton?: Skeleton } | 'help' {
+export function parseArgs(argv: string[]): { kind: Kind; id: string; root: string; dryRun: boolean; format?: FormatChoice; skeleton?: Skeleton } | 'help' {
   if (argv.includes('--help')) return 'help';
   let skeleton: Skeleton | undefined;
+  let format: FormatChoice | undefined;
   const positional: string[] = [];
   let root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   let dryRun = false;
@@ -817,6 +924,10 @@ export function parseArgs(argv: string[]): { kind: Kind; id: string; root: strin
       const value = argv[++i];
       if (!value) throw new ScaffoldError('--root precisa de uma pasta.');
       root = resolve(value);
+    } else if (argv[i] === '--format') {
+      format = FORMAT_CHOICES.find((name) => name === argv[i + 1]);
+      if (!format) throw new ScaffoldError(`--format precisa ser ${FORMAT_CHOICES.join(', ')}.`);
+      i++;
     } else if (argv[i] === '--skeleton') {
       skeleton = SKELETONS.find((name) => name === argv[i + 1]);
       if (!skeleton) throw new ScaffoldError(`--skeleton precisa ser ${SKELETONS.join(', ')}.`);
@@ -828,7 +939,46 @@ export function parseArgs(argv: string[]): { kind: Kind; id: string; root: strin
   if ((kind !== 'template' && kind !== 'element') || !id || positional.length !== 2) {
     throw new ScaffoldError(USAGE);
   }
-  return { kind, id, root, dryRun, skeleton };
+  return { kind, id, root, dryRun, format, skeleton };
+}
+
+/** The words a person may answer with, besides the names of the option. */
+const ANSWERS: Record<string, FormatChoice> = { v: 'vertical', h: 'horizontal', b: 'both', a: 'both', ambos: 'both', ambas: 'both', 'as duas': 'both', 'os dois': 'both' };
+
+export const FORMAT_MISSING = `falta dizer a tela da peça, e não há ninguém no terminal para responder. Pergunte a quem pediu a peça, ou leia o formato do projeto, e rode de novo com uma destas:
+  --format vertical     1080 × 1920
+  --format horizontal   1920 × 1080
+  --format both         as duas, cada uma com o seu arranjo`;
+
+/**
+ * The screen of the piece from whoever is at the terminal. `ask` shows a question and gives the line typed, or null when
+ * the terminal closed; `ask` null: nobody is there. No answer is taken as a default, not even an empty line.
+ */
+export async function askFormat(ask: ((question: string) => Promise<string | null>) | null): Promise<FormatChoice> {
+  if (!ask) throw new ScaffoldError(FORMAT_MISSING);
+  for (;;) {
+    const line = await ask('A peça é vertical (v), horizontal (h) ou as duas (both, b)? ');
+    if (line === null) throw new ScaffoldError('sem resposta sobre a tela da peça; nada foi criado.');
+    const answer = line.trim().toLowerCase();
+    const choice = FORMAT_CHOICES.find((name) => name === answer) ?? ANSWERS[answer];
+    if (choice) return choice;
+  }
+}
+
+/** Asks on the terminal. Null when the input or the output is not one: an agent, a test, a pipe. */
+function terminalQuestion(): ((question: string) => Promise<string | null>) | null {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  return (question) =>
+    new Promise((done) => {
+      const terminal = createInterface({ input: process.stdin, output: process.stdout });
+      let answer: string | null = null;
+      // Ctrl+C and Ctrl+D close it without a line.
+      terminal.once('close', () => done(answer));
+      terminal.question(question, (line) => {
+        answer = line;
+        terminal.close();
+      });
+    });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -837,12 +987,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (args === 'help') console.log(USAGE);
     else {
       const { kind, id, root, dryRun, skeleton } = args;
-      const plan = planScaffold(kind, id, root, skeleton);
+      validateId(id);
+      const format = args.format ?? (await askFormat(terminalQuestion()));
+      const plan = planScaffold(kind, id, root, format, skeleton);
       if (dryRun) {
         console.log([`(simulação em ${root}; nada foi gravado)`, ...describePlan(plan)].join('\n'));
       } else {
         applyPlan(plan, root);
-        console.log([`${kind} ${id} criado em ${relative(process.cwd(), root) || '.'}`, ...describePlan(plan), ...nextSteps(kind, plan.names)].join('\n'));
+        console.log([`${kind} ${id} criado em ${relative(process.cwd(), root) || '.'}`, ...describePlan(plan), ...nextSteps(kind, plan.names, format)].join('\n'));
       }
     }
   } catch (error) {

@@ -1,5 +1,6 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import { drawProgress } from '../draw.ts';
@@ -23,6 +24,8 @@ export interface CurvedArrowViewProps {
 
 /** The arrow and its counter badge at a progress (0..1). */
 export function CurvedArrowView({ props, color, counterColor, counterTextColor, fontFamily, progress, mark }: CurvedArrowViewProps) {
+  const { horizontal } = useScreen();
+  const radius = horizontal ? 36 : COUNTER_RADIUS;
   const path = linePath(curvePath(props, props.bend), props.hand, `arrow:${props.seed}`);
   const layers = lineLayers(path, props.style, props.strokeWidth, props.arrow, progress);
   const middle = curveMiddle(path);
@@ -40,10 +43,10 @@ export function CurvedArrowView({ props, color, counterColor, counterTextColor, 
         <div
           style={{
             position: 'absolute',
-            left: middle.x - COUNTER_RADIUS,
-            top: middle.y - COUNTER_RADIUS,
-            width: COUNTER_RADIUS * 2,
-            height: COUNTER_RADIUS * 2,
+            left: middle.x - radius,
+            top: middle.y - radius,
+            width: radius * 2,
+            height: radius * 2,
             borderRadius: '50%',
             background: counterColor,
             opacity: badge,
@@ -52,7 +55,7 @@ export function CurvedArrowView({ props, color, counterColor, counterTextColor, 
             justifyContent: 'center',
           }}
         >
-          <span {...textMark(mark)} style={{ color: counterTextColor, fontFamily, fontSize: 28, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
+          <span {...textMark(mark)} style={{ color: counterTextColor, fontFamily, fontSize: horizontal ? 40 : 28, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
             {props.counter}
           </span>
         </div>

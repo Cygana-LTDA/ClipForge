@@ -17,19 +17,22 @@ import {
 import { pngColor } from './image.mjs';
 import { opaqueToRgba } from './png.mjs';
 import { chromiumArgs } from './flags.mjs';
+import { formatOf } from './format.mjs';
 import { checkGpu } from './gpu.mjs';
+import { clearGpuNotes } from './gpu-notes.mjs';
 import { chooseEncoder, ffmpegVersion, ffprobeFor, runProcess, startChunkEncoder } from './encode.mjs';
-import { chunkFileName, chunksForWorker } from './plan.mjs';
+import { chunkFileName, chunksForWorker, longLimitMs } from './plan.mjs';
 import { ProgressCounter } from './protocol.mjs';
 import { withLottieData } from './lottie.mjs';
 import { PINNED_BROWSER_VERSION } from './preflight.mjs';
+import { CONCAT_LIST, openChunkStore } from './resume.mjs';
 import { withVideoFrames } from './video-frames.mjs';
 
 export const STALL_TIMEOUT_MS = 60_000;
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export async function render(input, { protocol, cleanup, signal, forceFallback = false, promote = false, rendererVersion, now = () => Date.now() }) {
+export async function render(input, { protocol, cleanup, signal, forceFallback = false, promote = false, resumeDir = null, rendererVersion, now = () => Date.now() }) {
   const startedAt = now();
   const ctx = { aborted: null };
   const abortWith = error => {
@@ -45,6 +48,10 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
     // Video assets become pre-extracted frames before any browser starts (lib/video-frames.mjs); no video, no change.
     input = await withLottieData(input);
     input = await withVideoFrames(input, { dir: path.join(job.privateDir, 'video-frames'), cleanup });
+    if (input.browser.gpu.mode === 'gpu' || input.encoder?.preference.includes('h264_amf')) {
+      await clearGpuNotes({ browser: input.browser.executablePath, dir: job.privateDir, signal });
+      if (ctx.aborted) throw ctx.aborted;
+    }
     if (input.profile === 'lint') {
       // Loaded on demand: the lint analyzers are TypeScript modules (lib/lint.mjs).
       const { renderLint } = await import('./lint.mjs');
@@ -55,7 +62,7 @@ export async function render(input, { protocol, cleanup, signal, forceFallback =
     }
     return input.profile === 'frame'
       ? await renderFrames(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, rendererVersion, startedAt, now })
-      : await renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now });
+      : await renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, resumeDir, rendererVersion, startedAt, now });
   } catch (error) {
     // A cancellation or an earlier worker failure explains the follow-up
     // errors (closed sessions, broken pipes); report the cause.
@@ -91,9 +98,10 @@ export function captureSettings(input) {
 // method (one method per render, reported in `started` and `result`).
 export async function startBrowsers(input, job, count, { cleanup, protocol, ctx, forceFallback }) {
   const settings = captureSettings(input);
+  const layout = formatOf(input.composition);
   const gpu = input.browser.gpu;
   const launchAll = async (beginFrame, tag) => {
-    const args = chromiumArgs({ gpuMode: gpu.mode, adapterLuid: gpu.adapterLuid, beginFrame, deviceScaleFactor: settings.deviceScaleFactor });
+    const args = chromiumArgs({ gpuMode: gpu.mode, adapterLuid: gpu.adapterLuid, beginFrame, deviceScaleFactor: settings.deviceScaleFactor, layout });
     await mkdir(job.privateDir, { recursive: true });
     const settled = await Promise.allSettled(Array.from({ length: count }, async (_, worker) => {
       const browser = await launchBrowser({ executablePath: input.browser.executablePath, args, userDataDir: path.join(job.privateDir, 'profile-' + tag + worker) });
@@ -112,7 +120,7 @@ export async function startBrowsers(input, job, count, { cleanup, protocol, ctx,
         throw new RenderError('render.browser_mismatch', 'O navegador se identificou como ' + untrustedTail(version, 80) + '; esperado ' + PINNED_BROWSER_VERSION + '.');
       }
     }
-    const probes = await Promise.all(browsers.map(browser => probeBrowser(browser, { beginFrame, ...settings })));
+    const probes = await Promise.all(browsers.map(browser => probeBrowser(browser, { beginFrame, ...settings, layout })));
     let gpuRenderer = null;
     probes.forEach((probe, worker) => {
       const verdict = checkGpu(probe.webgl, { mode: gpu.mode, expectedAdapter: gpu.expectedAdapter });
@@ -175,7 +183,7 @@ export async function writeFrameHashes(input, job, environment, frames) {
 // frame's history a function of the static plan (#animacao-determinismo).
 export async function openRuntimePage(input, browser, method, where) {
   const beginFrame = method === 'beginFrame';
-  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor, transparent: input.profile === 'overlay' });
+  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor: input.capture.deviceScaleFactor, transparent: input.profile === 'overlay', layout: formatOf(input.composition) });
   const state = await guardPage(session, input.allowedRoots);
   await loadRuntime(session, { entry: input.runtime.entry, boot: buildBoot(input), beginFrame, durationFrames: input.composition.durationFrames, state, where });
   return { page, session, state };
@@ -212,7 +220,7 @@ export function startWatchdog(activity, abortWith) {
   return () => clearInterval(timer);
 }
 
-async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, rendererVersion, startedAt, now }) {
+async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forceFallback, promote, resumeDir, rendererVersion, startedAt, now }) {
   const ffmpeg = input.ffmpeg.executablePath;
   const settings = captureSettings(input);
   const durationFrames = input.composition.durationFrames;
@@ -227,16 +235,24 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   const environment = environmentOf(input, { args: started.args, gpuRenderer: started.gpuRenderer, ffmpeg: version, rendererVersion });
   protocol.started({ profile: input.profile, captureMethod: started.method, encoder, environment });
 
+  // Chunks of an interrupted render of this same input (lib/resume.mjs); null without --resume-dir.
+  const store = resumeDir ? await openChunkStore(resumeDir, { input, started, encoder, ...settings, protocol, cleanup }) : null;
+  const resumed = { chunks: store?.ready.size ?? 0, frames: store?.frames ?? 0 };
+
   protocol.phase('capture');
   await mkdir(job.chunksDir, { recursive: true });
   const progress = new ProgressCounter(protocol, durationFrames);
+  progress.add(resumed.frames);
   progress.flush();
   const hashes = new Array(durationFrames).fill(null);
+  for (const chunk of plan.chunks) store?.ready.get(chunk.index)?.forEach((hash, offset) => { hashes[chunk.startFrame + offset] = hash; });
   const activity = started.browsers.map(() => now());
   const stopWatchdog = startWatchdog(activity, abortWith);
 
   const runWorker = async worker => {
-    for (const [position, chunk] of chunksForWorker(plan, worker).entries()) {
+    // The plan stays the one of the whole video: a chunk keeps its worker, its page and its frames when others are ready.
+    const pending = chunksForWorker(plan, worker).filter(chunk => !store?.ready.has(chunk.index));
+    for (const [position, chunk] of pending.entries()) {
       if (ctx.aborted) return;
       const browser = await browserForChunk(input, job, started, worker, position, chunk, { cleanup, protocol, ctx, forceFallback });
       activity[worker] = now();
@@ -245,7 +261,8 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
       const { page, session, state } = await openRuntimePage(input, browser, started.method, where);
       activity[worker] = now();
       if (ctx.aborted) return;
-      const chunkEncoder = startChunkEncoder({ ffmpeg, profile: input.profile, encoder, imageFormat: settings.format, output: path.join(job.chunksDir, chunkFileName(chunk.index)), cleanup, chunk: chunk.index });
+      const chunkFile = path.join(job.chunksDir, chunkFileName(chunk.index));
+      const chunkEncoder = startChunkEncoder({ ffmpeg, profile: input.profile, encoder, imageFormat: settings.format, output: chunkFile, cleanup, chunk: chunk.index });
       for (let frame = chunk.startFrame; frame < chunk.endFrame; frame++) {
         if (ctx.aborted) return;
         const at = { chunk: chunk.index, frame };
@@ -259,6 +276,7 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
         activity[worker] = now();
       }
       await chunkEncoder.finish();
+      await store?.keep(chunk, chunkFile, hashes.slice(chunk.startFrame, chunk.endFrame));
       await page.close().catch(() => {});
       activity[worker] = now();
     }
@@ -278,24 +296,25 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   if (missing !== -1) throw new RenderError('render.capture_failed', 'O quadro ' + missing + ' não foi capturado.', { frame: missing });
 
   protocol.phase('concat');
+  const chunksDir = store?.dir ?? job.chunksDir;
   const names = plan.chunks.map(chunk => chunkFileName(chunk.index));
   for (const name of names) {
     try {
-      await stat(path.join(job.chunksDir, name));
+      await stat(path.join(chunksDir, name));
     } catch {
       throw new RenderError('render.concat_failed', 'Chunk ausente: ' + name + '.');
     }
   }
-  const list = path.join(job.chunksDir, 'concat.txt');
+  const list = path.join(chunksDir, CONCAT_LIST);
   await writeFile(list, concatList(names));
   const concatOutput = hasAudio ? path.join(job.privateDir, 'video.mp4') : job.partialPath;
-  const concat = await runProcess(ffmpeg, concatArgs({ list, output: concatOutput, faststart: !hasAudio }), { cleanup, timeoutMs: 300_000 });
+  const concat = await runProcess(ffmpeg, concatArgs({ list, output: concatOutput, faststart: !hasAudio }), { cleanup, timeoutMs: longLimitMs(300_000, durationFrames) });
   if (ctx.aborted) throw ctx.aborted;
   if (concat.code !== 0) throw new RenderError('render.concat_failed', 'FFmpeg falhou ao concatenar os chunks (código ' + concat.code + ').', { detail: { stderr: untrustedTail(concat.stderr) } });
 
   if (hasAudio) {
     protocol.phase('mux');
-    const mux = await runProcess(ffmpeg, muxArgs({ video: concatOutput, audio: audioTrack(input.audio).path, durationSeconds: durationFrames / FPS, profile: input.profile, output: job.partialPath }), { cleanup, timeoutMs: 300_000 });
+    const mux = await runProcess(ffmpeg, muxArgs({ video: concatOutput, audio: audioTrack(input.audio).path, durationSeconds: durationFrames / FPS, profile: input.profile, output: job.partialPath }), { cleanup, timeoutMs: longLimitMs(300_000, durationFrames) });
     if (ctx.aborted) throw ctx.aborted;
     if (mux.code !== 0) throw new RenderError('render.encoder_failed', 'FFmpeg falhou ao acrescentar o áudio (código ' + mux.code + ').', { detail: { phase: 'mux', stderr: untrustedTail(mux.stderr) } });
   }
@@ -305,14 +324,16 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
   let probe = null;
   const ffprobe = ffprobeFor(ffmpeg);
   if (ffprobe) {
-    const result = await runProcess(ffprobe, probeArgs(job.partialPath), { cleanup, timeoutMs: 60_000 });
+    const result = await runProcess(ffprobe, probeArgs(job.partialPath), { cleanup, timeoutMs: longLimitMs(60_000, durationFrames) });
     if (result.code !== 0) throw new RenderError('render.concat_failed', 'ffprobe não leu o MP4 montado.', { detail: { stderr: untrustedTail(result.stderr) } });
     try {
       probe = parseProbe(result.stdout);
     } catch {
       throw new RenderError('render.concat_failed', 'ffprobe devolveu JSON ilegível para o MP4 montado.');
     }
-    const problems = probeMismatches(probe, { width: settings.width, height: settings.height, frames: durationFrames, hasAudio });
+    const problems = probeMismatches(probe, { width: settings.width, height: settings.height, frames: durationFrames, hasAudio, mixed: Boolean(input.audio?.mix) });
+    // Chunks that do not add up to the video would fail the same way in every resumed render.
+    if (problems.length > 0) await store?.discard();
     if (problems.length > 0) throw new RenderError('render.concat_failed', 'O MP4 montado não passou na conferência: ' + problems.join('; ') + '.', { detail: { problems, probe } });
   } else if (promote) {
     throw new RenderError('render.ffmpeg_missing', '--promote exige ffprobe ao lado do FFmpeg (' + path.dirname(ffmpeg) + ').');
@@ -334,8 +355,11 @@ async function renderVideo(input, job, { protocol, cleanup, ctx, abortWith, forc
     environment,
   };
   if (probe) result.probe = probe;
+  if (store) result.resumed = resumed;
   if (promote) {
     await promotePartial(job.partialPath, input.output.finalPath);
+    // Without --promote whoever asked still has to accept the partial, and only then deletes the chunks.
+    await store?.discard();
     cleanup.forgetPath(job.partialPath);
     result.finalPath = input.output.finalPath;
   }
@@ -446,7 +470,7 @@ async function renderOverlay(input, job, { protocol, cleanup, ctx, abortWith, fo
     } catch {
       throw new RenderError('render.concat_failed', 'ffprobe devolveu JSON ilegível para o MOV do overlay.');
     }
-    const problems = overlayProbeMismatches(probe, { frames: total });
+    const problems = overlayProbeMismatches(probe, { width: settings.width, height: settings.height, frames: total });
     if (problems.length > 0) throw new RenderError('render.concat_failed', 'O MOV do overlay não passou na conferência: ' + problems.join('; ') + '.', { detail: { problems, probe } });
   } else if (promote) {
     throw new RenderError('render.ffmpeg_missing', '--promote exige ffprobe ao lado do FFmpeg (' + path.dirname(ffmpeg) + ').');

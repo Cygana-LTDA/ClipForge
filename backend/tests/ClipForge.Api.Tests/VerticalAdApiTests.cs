@@ -188,8 +188,12 @@ public sealed class VerticalAdApiTests
         // An edit whose output points outside the repository is never served, even though the file exists.
         var outside = Path.Combine(sandbox.OutsideFolder, "fora.mp4");
         await File.WriteAllBytesAsync(outside, new byte[512]);
-        sandbox.WriteWorkspace("escape", VerticalAdSandbox.EditJson(output: Path.GetRelativePath(sandbox.Root, outside).Replace('\\', '/')));
+        string From(string folder) => VerticalAdSandbox.EditJson(output: Path.GetRelativePath(folder, outside).Replace('\\', '/'));
+        sandbox.WriteWorkspace("escape", From(Path.Combine(sandbox.WorkspaceRoot, "escape")));
         await sandbox.AssertErrorAsync(await sandbox.Client.GetAsync("/api/vertical-ads/escape/video"), HttpStatusCode.Forbidden, "path_outside_repository");
+        // Written from the repository root, where a relative output started until 24/12/2026: the old place does not open it either.
+        sandbox.WriteWorkspace("escape", From(sandbox.Root));
+        await sandbox.AssertErrorAsync(await sandbox.Client.GetAsync("/api/vertical-ads/escape/video"), HttpStatusCode.NotFound, "video_not_found");
 
         // A junction (or symlink) inside the workspace root that leads outside is neither listed nor readable.
         var target = Path.Combine(sandbox.OutsideFolder, "linked");
@@ -402,6 +406,29 @@ public sealed class VerticalAdApiTests
         Assert.Empty(Directory.EnumerateFiles(folder, ".*"));
         Assert.False(File.Exists(Path.Combine(folder, "002 - Falha.mp4")));
         Assert.False(File.Exists(Path.Combine(folder, "002 - Outro.mp4")));
+    }
+
+    [Fact]
+    public async Task A_relative_output_starts_at_the_edit_folder_and_an_old_delivery_is_still_found()
+    {
+        await using var sandbox = await VerticalAdSandbox.StartAsync();
+        async Task<(string? Path, long? Length)> DeliveredAsync(string output)
+        {
+            sandbox.WriteWorkspace(Slug, VerticalAdSandbox.EditJson(output));
+            using var detail = await sandbox.GetJsonAsync($"/api/vertical-ads/{Slug}");
+            var video = await sandbox.Client.GetAsync($"/api/vertical-ads/{Slug}/video");
+            return (detail.RootElement.GetProperty("output").GetProperty("path").GetString(),
+                video.IsSuccessStatusCode ? (await video.Content.ReadAsByteArrayAsync()).Length : null);
+        }
+
+        const string old = "Clips/Lote/001 - Demo.mp4";
+        Assert.Equal((old, 4096), await DeliveredAsync("../../../" + old));
+        Assert.Equal((old, 4096), await DeliveredAsync(old));                       // delivered before 24/12/2026, from the root
+        Assert.Equal(("artifacts/vertical-ad/demo/novo.mp4", null), await DeliveredAsync("novo.mp4"));
+        var here = Path.Combine(sandbox.WorkspaceFolder, "Clips", "Lote", "001 - Demo.mp4");
+        Directory.CreateDirectory(Path.GetDirectoryName(here)!);
+        await File.WriteAllBytesAsync(here, new byte[7]);
+        Assert.Equal(("artifacts/vertical-ad/demo/" + old, 7), await DeliveredAsync(old));
     }
 
     [Fact]

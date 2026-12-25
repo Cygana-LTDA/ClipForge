@@ -24,17 +24,13 @@ public sealed class SequenceGraphicsAssets(AnimationStore store, AnimationRender
             throw SequenceGraphics.Error(SequenceGraphics.RevisionNotFound, "A revisão de animação não valida mais com o manifesto atual.");
         }
         var composition = revision.Composition;
-        // Range and fps errors win over a missing overlay: they cannot be fixed by rendering.
-        if (operation.FromFrame < 0 || operation.ToFrame <= operation.FromFrame || operation.ToFrame > composition.DurationFrames ||
-            composition.Fps != SequenceRenderPlan.Fps)
-            return new(operation.AnimationProjectId, operation.AnimationRevisionId, revision.Revision.DocumentSha256, composition.Fps,
-                composition.DurationFrames, -1, -1, new(Guid.Empty, "", 0));
+        // A missing overlay is the Core's to refuse, after the range, the fps and the size: rendering does not fix those.
         var overlay = await rendering.FindOverlayAsync(operation.AnimationProjectId, operation.AnimationRevisionId,
-            operation.FromFrame, operation.ToFrame, ct)
-            ?? throw SequenceGraphics.Error(SequenceGraphics.OverlayMissing,
-                "Renderize o overlay deste trecho da animação antes de inseri-lo (POST …/renders com profile overlay).");
+            operation.FromFrame, operation.ToFrame, ct);
         return new(operation.AnimationProjectId, operation.AnimationRevisionId, revision.Revision.DocumentSha256, composition.Fps,
-            composition.DurationFrames, overlay.StartFrame, overlay.EndFrame, new(overlay.JobId, overlay.Sha256, overlay.Bytes));
+            composition.DurationFrames, overlay?.StartFrame ?? -1, overlay?.EndFrame ?? -1,
+            overlay is null ? new(Guid.Empty, "", 0) : new(overlay.JobId, overlay.Sha256, overlay.Bytes),
+            SequenceFormat.Stored(composition.GetFormat().Name));
     }
 
     /// <summary>

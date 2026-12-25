@@ -3,12 +3,12 @@
 //
 // Two passes, one Chromium at a time (the API runs a lint like a frame
 // request, never in parallel with another browser of its own):
-//   1. layout, device scale 1 (1080 × 1920): for each sampled frame
+//   1. layout, device scale 1 (the size of the composition): for each sampled frame
 //      (input.frames, chosen by the API: scene start/middle/end, layer edges
 //      and every 10th frame), seek, measure texts and strokes through
 //      window.__clipforgeLint, hide the glyphs and capture a PNG of what is
 //      behind them for the contrast rule.
-//   2. motion, device scale 0.25 (270 × 480): every frame in order, PNG,
+//   2. motion, device scale 0.25 (270 × 480, or 480 × 270 in the horizontal): every frame in order, PNG,
 //      reduced to 10 × 10 luminance blocks for the flash, static-segment and
 //      first-frame rules. Flashes and stills need consecutive frames; a
 //      quarter-size capture keeps that affordable (a 25 s piece is 750
@@ -23,14 +23,13 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertPageHealthy, captureFrame, evaluate, seekFrame } from './browser.mjs';
 import { RenderError } from './errors.mjs';
+import { captureSize, formatOf } from './format.mjs';
 import { decodePng } from './png.mjs';
 import { ProgressCounter } from './protocol.mjs';
 import { captureSettings, environmentOf, openRuntimePage, startBrowsers, startWatchdog, writeFrameHashes } from './render.mjs';
 
-// Fixed by the contract: the API's cache of lint results depends on them.
+// Fixed by the contract: the API's cache of lint results depends on it.
 export const MOTION_DEVICE_SCALE = 0.25;
-export const MOTION_WIDTH = 270;
-export const MOTION_HEIGHT = 480;
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -41,7 +40,9 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, math, motion, templates, lottie, transition, objects, tone, place] = await Promise.all([
+    const wide = await import('../../src/lint/wide-screen.ts');
+    const pattern = await import('../../src/lint/pattern.ts');
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage, wobble, light] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
@@ -49,9 +50,10 @@ async function loadAnalyzers() {
       import('../../src/lint/transition.ts'),
       import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'),
       import('../../src/lint/horizontal-place.ts'),
+      import('../../src/lint/passage.ts'), import('../../src/lint/text-wobble.ts'), import('../../src/lint/light.ts'),
     ]);
-    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace };
+    return { ...wide, ...pattern, ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts, TextWobbleLint: wobble.TextWobbleLint, LightLint: light.LightLint };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -105,7 +107,7 @@ function decode(bytes, at) {
 
 // The input of the motion pass: same composition and browser, smaller device scale.
 export function motionInput(input) {
-  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, outputWidth: MOTION_WIDTH, outputHeight: MOTION_HEIGHT } };
+  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, ...captureSize(formatOf(input.composition), MOTION_DEVICE_SCALE) } };
 }
 
 async function closeBrowsers(started, cleanup) {
@@ -118,9 +120,18 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
-  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination);
-  const captions = new analyzers.CaptionObjectsLint();
-  const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
+  const ruler = analyzers.lintRuler(composition);
+  const carried = analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA);
+  const moved = new analyzers.MovedTexts(composition, analyzers.VISIBLE_ALPHA);
+  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination,
+    text => moved.motionOf(text) ?? carried(text), ruler);
+  const captions = new analyzers.CaptionObjectsLint(ruler.frame);
+  const wide = new analyzers.WideScreenLint(composition);
+  const wobbling = new analyzers.TextWobbleLint(composition);
+  const patterns = new analyzers.PatternLint(composition);
+  const spans = composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame }));
+  const motion = new analyzers.MotionLint(composition.fps, spans);
+  const light = new analyzers.LightLint(composition.fps, spans);
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
   const hashes = [];
   let environment = null;
@@ -158,8 +169,12 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
         assertPageHealthy(state, at);
         hashes.push({ frame, sha256: sha256(bytes) });
+        moved.expect(texts);
         layout.add({ frame, texts, strokes }, decode(bytes, at));
+        wobbling.add(frame, texts);
+        patterns.add(frame, measured.copies);
         captions.add({ frame, texts, strokes, objects: measured.objects });
+        wide.add(frame, texts, await evaluate(session, analyzers.PICTURES_EXPRESSION));
         progress.add(1);
         activity[0] = now();
       }
@@ -182,9 +197,13 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
         if (ctx.aborted) throw ctx.aborted;
         const at = { frame };
         await seekFrame(session, frame, { beginFrame: second.method === 'beginFrame', where: at });
+        // Every frame passes here, so this is where a text carried by its own element is followed (src/lint/passage.ts).
+        if (moved.needs(frame)) moved.add(frame, (await evaluate(session, 'window.__clipforgeLint.measure()')).texts);
         const bytes = await captureFrame(session, { method: second.method, ...motionSettings, where: at });
         assertPageHealthy(state, at);
-        motion.add(frame, analyzers.blockLuminance(decode(bytes, at)));
+        const image = decode(bytes, at);
+        motion.add(frame, analyzers.blockLuminance(image));
+        light.add(frame, image);
         progress.add(1);
         activity[0] = now();
       }
@@ -198,18 +217,20 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   }
   if (ctx.aborted) throw ctx.aborted;
 
-  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
+  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...light.issues(motion.flashFrames), ...analyzers.templateStaticIssues(composition),
     ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
-    ...captions.issues(), ...analyzers.captionToneIssues(composition)]);
+    ...wide.issues(),
+    ...captions.issues(), ...wobbling.issues(), ...patterns.issues(), ...analyzers.captionToneIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
+  const motionSize = captureSize(formatOf(composition), MOTION_DEVICE_SCALE);
   const document = {
     revisionId: input.revisionId,
     documentSha256: composition.documentSha256,
     profile: 'lint',
     environment,
     layoutFrames,
-    motion: { frames: motion.frames, width: MOTION_WIDTH, height: MOTION_HEIGHT, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
+    motion: { frames: motion.frames, width: motionSize.outputWidth, height: motionSize.outputHeight, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
     summary,
     issues,
   };

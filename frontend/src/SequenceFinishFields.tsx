@@ -1,16 +1,21 @@
 import { useState } from 'react'
 import { trackName } from './sequenceAssembly'
+import SequenceCurveField from './SequenceCurveField'
+import { curveNames } from './sequenceCurves'
 import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
-import type { FinishOperation } from './sequenceFinishForm'
+import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
+import { currentMix, soundTrackOf, voiceChoice } from './sequenceVoice'
+import { currentFinish } from './sequenceFinishForm'
+import type { CurrentFinish, FinishOperation } from './sequenceFinishForm'
+import { useSequenceScreen } from './useSequenceScreen'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
-  Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
+  Operation, Segment, SequenceDocument, TextFinish, TrackMix, VideoFinish } from './sequenceAssembly'
 
 const names: Record<string, string> = {
   x: 'Posição X', y: 'Posição Y', scaleX: 'Escala X', scaleY: 'Escala Y', anchorX: 'Âncora X', anchorY: 'Âncora Y',
   rotation: 'Rotação', opacity: 'Opacidade', brightness: 'Brilho', contrast: 'Contraste', saturation: 'Saturação',
-  gain: 'Ganho', pan: 'Balanço', hold: 'Manter valor', linear: 'Linear', 'ease-in': 'Acelerar',
-  'ease-out': 'Desacelerar', 'ease-in-out': 'Acelerar e desacelerar',
+  gain: 'Ganho', pan: 'Balanço', ...curveNames,
   dissolve: 'Dissolução', 'slide-left': 'Deslizar à esquerda', 'slide-right': 'Deslizar à direita',
   'dip-black': 'Passar pelo preto', 'dip-white': 'Passar pelo branco',
   sans: 'Sem serifa', serif: 'Serifada', mono: 'Monoespaçada', 'blurred-fit': 'Encaixar com fundo desfocado',
@@ -20,25 +25,28 @@ const names: Record<string, string> = {
 const unitNames: Record<string, string> = { factor: 'fator', deg: '°', offset: 'offset', balance: '−1 a +1' }
 const options = (values: string[]) => values.map(value => <option key={value} value={value}>{names[value] ?? value}</option>)
 
-export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length, path }: {
+export default function SequenceFinishFields({ operation, capabilities, entry, document, segment, length, path, batch }: {
   operation: FinishOperation['op']; capabilities: FinishCapabilities; entry?: AssemblyEntry; document: SequenceDocument
   segment?: Segment; length: number
   /** Address of the saved version. */
   path: string
+  /** Operations already in the batch that `document` does not show yet. */
+  batch: Operation[]
 }) {
   const [clear, setClear] = useState(false)
   const audioTracks = document.tracks.filter(track => track.kind === 'audio')
   const [trackId, setTrackId] = useState(audioTracks[0]?.id ?? '')
-  const mix = document.assembly?.tracks.find(track => track.id === trackId)?.mix
-  const timed = operation === 'finish-video' ? entry?.videoFinish : operation === 'finish-text' ? entry?.textFinish : entry?.audioFinish
+  const image = currentFinish('finish-video', document, segment?.id, batch)
+  const text = currentFinish('finish-text', document, segment?.id, batch)
+  const timed: CurrentFinish<VideoFinish | TextFinish> | undefined = operation === 'finish-video' ? image : text
   const inheritedKeys = timed?.settings.keys
   const keys = timed?.offset ? {} : Object.fromEntries(Object.entries(inheritedKeys ?? {})
     .map(([name, points]) => [name, points.filter(point => point.frame < length)]).filter(([, points]) => points.length > 0))
   const changedClock = Boolean(inheritedKeys && (timed?.offset ||
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
-  const videoKeyExtent = Math.max(length + (entry?.videoFinish?.offset ?? 0),
-    ...Object.values(entry?.videoFinish?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
-    ...(entry?.videoFinish?.settings.framing?.points ?? []).map(point => point.frame + 1))
+  const videoKeyExtent = Math.max(length + (image?.offset ?? 0),
+    ...Object.values(image?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
+    ...(image?.settings.framing?.points ?? []).map(point => point.frame + 1))
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -46,15 +54,16 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
       {audioTracks.map(track => <option key={track.id} value={track.id}>{trackName(document, track.id, 'audio')}</option>)}
     </select></label>}
     <label className="assembly-check"><input name="clearFinish" type="checkbox" checked={clear}
-      onChange={event => setClear(event.target.checked)} /> Remover ajustes desta operação</label>
+      onChange={event => setClear(event.target.checked)} /> {operation === 'finish-audio' ? 'Remover todos os ajustes de som deste trecho: volume, balanço e voz'
+        : operation === 'mix-track' ? 'Remover todos os ajustes desta faixa: volume, balanço, silêncio e voz' : 'Remover ajustes desta operação'}</label>
     {!clear && <div className="assembly-fields">
-      {changedClock && operation !== 'finish-video' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
+      {changedClock && operation === 'finish-text' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
         Os novos quadros-chave começam no trecho atual.</p>}
-      {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={entry?.videoFinish?.settings}
-        length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
-      {operation === 'finish-audio' && <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={length} />}
-      {operation === 'mix-track' && <MixFields key={trackId} initial={mix} capabilities={capabilities} />}
-      {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length}
+      {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={image?.settings}
+        length={length} offset={image?.offset ?? 0} keyExtent={videoKeyExtent} />}
+      {operation === 'finish-audio' && <SoundFields document={document} segment={segment} length={length} batch={batch} capabilities={capabilities} />}
+      {operation === 'mix-track' && <MixFields key={trackId} document={document} trackId={trackId} batch={batch} capabilities={capabilities} />}
+      {operation === 'finish-text' && <TextFields entry={entry} text={text?.settings} capabilities={capabilities} initialKeys={keys} length={length}
         background={segment && `${path}/segments/${segment.id}/caption-background`} />}
     </div>}
   </>
@@ -79,19 +88,26 @@ function VideoFields({ segment, projectId, capabilities, initial, length, offset
   </>
 }
 
+const liveNames = (live: NonNullable<VideoFinish['live']>) => [
+  Object.values(live).some(item => item.repeat) && 'a repetição', Object.values(live).some(item => item.wobble) && 'o tremor',
+].filter(Boolean).join(' e ')
+
 function VideoParameters({ segment, projectId, offset, settings, keys, capabilities, length, keyExtent, preserveClock }: {
   segment: Segment; projectId: string; offset: number
   settings?: VideoFinish; keys: FinishKeys; capabilities: FinishCapabilities; length: number; keyExtent: number; preserveClock: boolean
 }) {
   const [transition, setTransition] = useState(settings?.transition?.kind ?? '')
   const [moving, setMoving] = useState(Boolean(settings?.framing))
+  // The horizontal has no fit or background of its own to start from: left out, the API takes the choice of the sequence, or asks.
+  const { limits } = useSequenceScreen()
+  const inherited = limits && <option value="">O da sequência</option>
   return <>
     <div className="assembly-pair">
-      <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? 'fit'}>
-        <option value="fit">Encaixar</option><option value="fill">Preencher</option>
+      <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? (limits ? '' : 'fit')}>
+        {inherited}<option value="fit">Encaixar</option><option value="fill">Preencher</option>
       </select></label>
-      <label>Fundo<select name="background" defaultValue={settings?.background ?? 'blur'}>
-        <option value="blur">Desfocado</option><option value="black">Preto</option><option value="transparent">Transparente</option>
+      <label>Fundo<select name="background" defaultValue={settings?.background ?? (limits ? '' : 'blur')}>
+        {inherited}<option value="blur">Desfocado</option><option value="black">Preto</option><option value="transparent">Transparente</option>
       </select></label>
     </div>
     <NumberField label="Desfoque da imagem (px)" name="blur" initial={settings?.blur ?? 0} min={0} max={16} />
@@ -100,7 +116,7 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
         <option value="edges">Fixo, por bordas</option><option value="framing">Enquadramento que se move na fonte</option>
       </select></label>
       {moving ? <SequenceFramingFields initial={settings?.framing} capabilities={capabilities.framing} segment={segment} projectId={projectId}
-        offset={offset} length={length} extent={keyExtent} curves={options(capabilities.curves)} />
+        offset={offset} length={length} extent={keyExtent} curves={capabilities.curves} shapes={capabilities.motion.curves} />
         : <div className="assembly-pair">{([['left', 'Esquerda'], ['top', 'Topo'], ['right', 'Direita'], ['bottom', 'Base']] as const)
         .map(([name, label]) => <NumberField key={name} label={`${label} (fração)`} name={name}
           initial={settings?.crop?.[name] ?? 0} min={0} max={.9} />)}</div>}
@@ -116,12 +132,41 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
         {options(capabilities.curves)}
       </select></label>
     </div>}
-    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent}
+    {settings?.live && <label className="assembly-check"><input name="live" type="checkbox" value={JSON.stringify(settings.live)} defaultChecked />
+      {' '}Manter {liveNames(settings.live)}</label>}
+    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent} shapes={capabilities.motion.curves}
       frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
   </>
 }
 
-function MixFields({ initial, capabilities }: { initial?: TrackMix; capabilities: FinishCapabilities }) {
+/** Volume, balance and voice go in the same operation, which replaces the whole group: the form always shows and sends the three. */
+function SoundFields({ document, segment, length, batch, capabilities }: {
+  document: SequenceDocument; segment?: Segment; length: number; batch: Operation[]; capabilities: FinishCapabilities
+}) {
+  const sound = currentFinish('finish-audio', document, segment?.id, batch)
+  const trackId = soundTrackOf(document, segment?.id)
+  const keys = sound?.settings.keys ?? {}
+  const extent = Math.max(length + (sound?.offset ?? 0), ...Object.values(keys).flatMap(points => points.map(point => point.frame + 1)))
+  // A trimmed segment keeps the clock of its keys: starting it again would lose the volume of who only changed the voice.
+  const preserveClock = Object.keys(keys).length > 0 && extent > length
+  return <>
+    <SegmentVoiceFields own={sound?.settings.voice} track={currentMix(document, trackId, batch)?.voice}
+      trackLabel={trackId && trackName(document, trackId, 'audio')} capabilities={capabilities.voice} />
+    {preserveClock && <>
+      <input type="hidden" name="preserveClock" value="true" />
+      <p>O trecho foi aparado e começa no quadro {sound?.offset ?? 0} do relógio da animação. O volume e o balanço continuam como estavam.</p>
+    </>}
+    <Keyframes parameters={capabilities.audio} initial={keys} capabilities={capabilities} length={preserveClock ? extent : length}
+      frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
+  </>
+}
+
+function MixFields({ document, trackId, batch, capabilities }: {
+  document: SequenceDocument; trackId: string; batch: Operation[]; capabilities: FinishCapabilities
+}) {
+  const initial: TrackMix | undefined = currentMix(document, trackId, batch)
+  const choices = document.segments.filter(segment => soundTrackOf(document, segment.id) === trackId)
+    .map(segment => voiceChoice(currentFinish('finish-audio', document, segment.id, batch)?.settings.voice))
   const [preset, setPreset] = useState('')
   const mix = capabilities.mixPresets[preset] ?? initial
   return <>
@@ -133,13 +178,15 @@ function MixFields({ initial, capabilities }: { initial?: TrackMix; capabilities
       <NumberField label="Balanço da faixa" name="trackPan" initial={mix?.pan ?? 0} min={-1} max={1} />
       <label className="assembly-check"><input name="trackMuted" type="checkbox" defaultChecked={mix?.muted ?? false} /> Silenciar faixa</label>
     </div>
+    {/* Outside the preset: choosing a volume preset never touches the voice. */}
+    <TrackVoiceFields initial={initial?.voice} own={choices.filter(choice => choice === 'own').length}
+      off={choices.filter(choice => choice === 'off').length} capabilities={capabilities.voice} />
   </>
 }
 
-function TextFields({ entry, capabilities, initialKeys, length, background }: {
-  entry?: AssemblyEntry; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
+function TextFields({ entry, text, capabilities, initialKeys, length, background }: {
+  entry?: AssemblyEntry; text?: TextFinish; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
 }) {
-  const text = entry?.textFinish?.settings
   const [title, setTitle] = useState(text?.title ?? '')
   const [captions, setCaptions] = useState(Boolean(text?.captionStyle))
   const [highlight, setHighlight] = useState(Boolean(text?.highlight))
@@ -148,7 +195,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
     {title.trim() && <>
       <Typography prefix="title" label="Tipografia do título" capabilities={capabilities}
         initial={text?.titleStyle ?? capabilities.textPresets['safe-title']} />
-      <Keyframes parameters={capabilities.title} initial={initialKeys} capabilities={capabilities} length={length}
+      <Keyframes parameters={capabilities.title} initial={initialKeys} capabilities={capabilities} length={length} shapes={capabilities.motion.curves}
         single={length > capabilities.maxAnimatedTitle} />
     </>}
     <label className="assembly-check"><input type="checkbox" name="customCaptions" checked={captions}
@@ -159,7 +206,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
       onChange={event => setHighlight(event.target.checked)} /> Destacar a palavra que está sendo falada</label>
     {highlight && <>
       {!entry?.input.captions.some(cue => cue.words) && <p>O destaque só aparece em legendas com o tempo de cada palavra. Use «Legendar por palavra» neste trecho.</p>}
-      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} styled={captions} background={background}
+      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} resting={capabilities.textPresets['clean-caption']} styled={captions} background={background}
         cues={entry?.input.captions.filter(cue => cue.words).map(cue => cue.text) ?? []} />
     </>}
   </>
@@ -167,6 +214,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
 
 export function Typography({ prefix, label, capabilities, initial }: { prefix: string; label: string; capabilities: FinishCapabilities; initial: FinishType }) {
   const { fonts, heavyFonts } = capabilities
+  const { format } = useSequenceScreen()
   const [font, setFont] = useState(initial.font)
   return <details className="finish-details" open>
     <summary>{label}</summary>
@@ -182,8 +230,8 @@ export function Typography({ prefix, label, capabilities, initial }: { prefix: s
       <NumberField label="Contorno (px)" name={prefix + 'Outline'} initial={initial.outline} min={0} max={12} />
       <NumberField label="Sombra (px)" name={prefix + 'Shadow'} initial={initial.shadow} min={0} max={12} />
       <NumberField label="Espaçamento (px)" name={prefix + 'Tracking'} initial={initial.tracking} min={-4} max={16} />
-      <NumberField label="Posição horizontal (px)" name={prefix + 'X'} initial={initial.x} min={0} max={1080} />
-      <NumberField label="Posição vertical (px)" name={prefix + 'Y'} initial={initial.y} min={0} max={1920} />
+      <NumberField label="Posição horizontal (px)" name={prefix + 'X'} initial={initial.x} min={0} max={format.width} />
+      <NumberField label="Posição vertical (px)" name={prefix + 'Y'} initial={initial.y} min={0} max={format.height} />
       <label className="assembly-check"><input name={prefix + 'Bold'} type="checkbox" defaultChecked={initial.bold} /> Negrito</label>
       {(heavyFonts.includes(font) || initial.weight) && <label className="assembly-check"><input name={prefix + 'Heavy'} type="checkbox"
         defaultChecked={initial.weight === 'heavy'} /> Peso acima do negrito</label>}
@@ -192,9 +240,10 @@ export function Typography({ prefix, label, capabilities, initial }: { prefix: s
   </details>
 }
 
-function Keyframes({ parameters, initial, capabilities, length, single = false, frameLabel = 'Quadro no trecho' }: {
+export function Keyframes({ parameters, initial, capabilities, length, shapes, single = false, frameLabel = 'Quadro no trecho' }: {
   parameters: Record<string, FinishParameter>; initial: FinishKeys; capabilities: FinishCapabilities; length: number; single?: boolean
-  frameLabel?: string
+  /** Curves with numbers, where the parameters take them. */
+  shapes?: string[]; frameLabel?: string
 }) {
   const [keys, setKeys] = useState<FinishKeys>(initial)
   const [parameter, setParameter] = useState(Object.keys(parameters)[0])
@@ -234,8 +283,8 @@ function Keyframes({ parameters, initial, capabilities, length, single = false, 
         <label>Valor ({unitNames[parameters[name].unit] ?? parameters[name].unit})<input type="number" step="any" required
           min={parameters[name].min} max={parameters[name].max} value={point.value}
           onChange={event => edit(name, index, 'value', Number(event.target.value))} /></label>
-        <label>Curva até a próxima chave<select value={point.curve}
-          onChange={event => edit(name, index, 'curve', event.target.value)}>{options(capabilities.curves)}</select></label>
+        <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={shapes}
+          onChange={curve => edit(name, index, 'curve', curve)} />
         <button type="button" className="mini-button" aria-label={`Remover quadro-chave ${index + 1} de ${names[name]}`}
           onClick={() => remove(name, index)}>Remover</button>
       </div>)}

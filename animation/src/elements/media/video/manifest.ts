@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRectProps } from '../shared.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
+import { MEDIA_LOOK_FIELDS, MEDIA_LOOK_HORIZONTAL, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type MediaLookProps, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.video` v1 (VideoLayer): a project video drawn from FRAMES PRE-EXTRACTED
@@ -17,13 +17,19 @@ export const videoEntry = defineEntry({
   category: 'media',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     asset: { type: 'asset', required: true, kinds: ['video'], label: 'Vídeo' },
     startSeconds: { type: 'number', required: false, default: 0, min: 0, max: 3600, label: 'Início no vídeo (s)' },
     loop: { type: 'boolean', required: false, default: true, label: 'Repetir' },
     ...MEDIA_RECT_FIELDS,
     ...MEDIA_LOOK_FIELDS,
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: { ...MEDIA_RECT_HORIZONTAL, ...MEDIA_LOOK_HORIZONTAL },
+    },
   },
 });
 

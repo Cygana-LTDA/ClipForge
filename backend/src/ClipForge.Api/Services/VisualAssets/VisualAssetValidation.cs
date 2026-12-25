@@ -14,11 +14,7 @@ internal static partial class VisualAssetValidation
         "with", "would", "your",
     };
 
-    public const string Pexels = "pexels";
-    public const string Pixabay = "pixabay";
     public const string Local = "local";
-    public const string PexelsSite = "https://www.pexels.com/";
-    public const string PixabaySite = "https://pixabay.com/";
 
     public static void ConfirmAcquisition(bool authorized, string? authorization, ProductionActor? actor, string? restrictions,
         IReadOnlyList<string>? flags)
@@ -26,8 +22,8 @@ internal static partial class VisualAssetValidation
         if (!authorized)
             throw Error(400, "authorization_required", "Confirme a autorização do arquivo com authorized=true.");
         ProductionProjectService.ValidateActor(actor);
-        RequireText(authorization, 1000, "autorização de uso");
-        OptionalText(restrictions, 1000, "restrições de uso");
+        RequireText(authorization, 1000, "autorização de uso (authorization)");
+        OptionalText(restrictions, 1000, "restrições de uso (restrictions)");
         if (flags is not null && (flags.Count > 3 || flags.Any(flag => flag is not ("brand" or "identifiable_person" or "sensitive"))
             || flags.Distinct().Count() != flags.Count))
             throw Error(400, "invalid_review_flags", "Use alertas distintos dentre brand, identifiable_person e sensitive.");
@@ -36,14 +32,14 @@ internal static partial class VisualAssetValidation
     public static void ValidateLocal(LocalVisualAssetInput input, DateTimeOffset now)
     {
         ConfirmAcquisition(input.Authorized, input.Authorization, input.Actor, input.Restrictions, input.ReviewFlags);
-        RequireText(input.Title, 200, "título");
-        RequireText(input.Creator, 200, "autor ou responsável");
-        RequireText(input.License, 300, "licença ou autorização");
+        RequireText(input.Title, 200, "título (title)");
+        RequireText(input.Creator, 200, "autor ou responsável (creator)");
+        RequireText(input.License, 300, "licença ou autorização (license)");
         if (input.AccessedAt == default || input.AccessedAt > DateOnly.FromDateTime(now.UtcDateTime))
-            throw Error(400, "invalid_asset_date", "Informe uma data de consulta válida, sem data futura.");
-        foreach (var url in new[] { input.SourceUrl, input.LicenseUrl })
+            throw Error(400, "invalid_asset_date", "Informe em accessedAt a data da consulta (AAAA-MM-DD), sem data futura.");
+        foreach (var (field, url) in new[] { ("sourceUrl", input.SourceUrl), ("licenseUrl", input.LicenseUrl) })
             if (url is not null && !HttpUri(url, out _))
-                throw Error(400, "invalid_asset_url", "Endereços de origem e licença precisam ser HTTP(S) sem credenciais.");
+                throw Error(400, "invalid_asset_url", $"O campo {field} precisa ser um endereço HTTP(S) sem credenciais, ou null.");
     }
 
     public static bool HttpUri(string? value, out Uri? uri)

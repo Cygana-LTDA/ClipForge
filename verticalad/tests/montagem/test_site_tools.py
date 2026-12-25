@@ -83,7 +83,7 @@ def test_probe_count_reads_the_trailing_comma_of_ffprobe_9():
 
 # ------------------------------------------------------------------ map: the page measured still
 
-def test_map_measures_the_still_page_with_header_and_targets(tmp_path):
+def test_map_measures_the_still_page_with_header_and_targets(tmp_path, common_chrome):
     _skip_without_browser()
     out = tmp_path / "map.json"
     r = _site("map", FIXTURE.as_uri(), "--text-rects", "--select", ".cta", "--find", "Sobre nós", "--out", out)
@@ -160,7 +160,7 @@ def test_scroll_redoes_only_what_changed(tmp_path):
 
 
 @pytest.mark.render
-def test_scroll_refuses_to_replace_a_changed_video_without_overwrite(tmp_path):
+def test_scroll_refuses_to_replace_a_changed_video_without_overwrite(tmp_path, common_chrome):
     _skip_without_browser()
     page = _page_copy(tmp_path)
     a = _spec(tmp_path, page, fps=2)

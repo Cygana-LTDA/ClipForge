@@ -71,13 +71,25 @@
       "description": "Render do motor de animação: 5 workers headless-shell na RX e FFmpeg",
       "cpuSlots": "all",
       "gpu": true,
-      "ramMiB": 2620,
+      "ramMiB": 3400,
       "vramMiB": 3482,
       "cpuPercent": 73,
       "threads": 5,
       "render": true,
       "estimate": null,
-      "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido)"
+      "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido). RAM: 3,2 GB privados no pico da API com todos os processos dela, num render de 18.710 quadros 1920x1080 (24/12/2026, com outros trabalhos na máquina), mais ~4% de folga"
+    },
+    "animation-lint": {
+      "description": "Lint do motor de animação: 1 headless-shell na RX, sem FFmpeg",
+      "cpuSlots": 1,
+      "gpu": true,
+      "ramMiB": 1418,
+      "vramMiB": 558,
+      "cpuPercent": 7,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "scheduler.py --measure-turn -- node scripts/lint-example.ts (24/12/2026, um navegador por vez, outros programas abertos): o pior dos exemplos server-room-demo (salas em perspectiva, 38,9 s), horizontal-data-demo (69,4 s) e narrative-demo (64,0 s); a RAM é a reservada (commit), maior que a em uso"
     },
     "narration-gpu": {
       "description": "Narração na GPU (Qwen3-TTS ou VoxCPM2, ROCm); vale o maior dos dois motores",
@@ -149,32 +161,32 @@
       "description": "Suítes e testes focados do scripts/run_tests.py (pytest, dotnet, node e npm, com o que os testes iniciam); a etapa é a suíte",
       "cpuSlots": 1,
       "gpu": false,
-      "ramMiB": 2258,
+      "ramMiB": 4160,
       "vramMiB": 418,
-      "cpuPercent": 50,
+      "cpuPercent": 52,
       "threads": null,
       "render": true,
       "estimate": null,
       "stages": {
         "scripts": {"cpuPercent": 9, "ramMiB": 153, "vramMiB": 0},
         "scheduler": {"cpuPercent": 18, "ramMiB": 224, "vramMiB": 0},
-        "vertical-ad": {"cpuPercent": 22, "ramMiB": 2258, "vramMiB": 418},
+        "vertical-ad": {"cpuPercent": 28, "ramMiB": 3700, "vramMiB": 418},
         "scene3d": {"cpuPercent": 19, "ramMiB": 1358, "vramMiB": 0},
-        "pixelstudio": {"cpuPercent": 8, "ramMiB": 561, "vramMiB": 0},
-        "library": {"cpuPercent": 5, "ramMiB": 85, "vramMiB": 0},
+        "pixelstudio": {"cpuPercent": 9, "ramMiB": 3165, "vramMiB": 0},
+        "library": {"cpuPercent": 8, "ramMiB": 126, "vramMiB": 0},
         "clip-producer": {"cpuPercent": 4, "ramMiB": 41, "vramMiB": 0},
-        "animation-golden": {"cpuPercent": 11, "ramMiB": 1475, "vramMiB": 0},
+        "animation-golden": {"cpuPercent": 33, "ramMiB": 1475, "vramMiB": 0},
         "worker": {"cpuPercent": 10, "ramMiB": 135, "vramMiB": 0},
         "animation-composer": {"cpuPercent": 4, "ramMiB": 96, "vramMiB": 0},
         "motion-composer": {"cpuPercent": 12, "ramMiB": 201, "vramMiB": 0},
         "animation-benchmarks": {"cpuPercent": 7, "ramMiB": 91, "vramMiB": 0},
         "core": {"cpuPercent": 17, "ramMiB": 455, "vramMiB": 0},
-        "api": {"cpuPercent": 16, "ramMiB": 1613, "vramMiB": 181},
+        "api": {"cpuPercent": 52, "ramMiB": 4160, "vramMiB": 181},
         "animation": {"cpuPercent": 50, "ramMiB": 1596, "vramMiB": 0},
         "animation-render": {"cpuPercent": 23, "ramMiB": 393, "vramMiB": 0},
         "frontend": {"cpuPercent": 18, "ramMiB": 599, "vramMiB": 0}
       },
-      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas pixelstudio, library, clip-producer e animation-golden são de 23/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros. Uma execução focada declara a suíte inteira, ou a maior memória que as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
+      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas clip-producer e animation-golden são de 23/12/2026 e as pixelstudio e library de 24/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros: a pixelstudio foi de 561 a 3.165 MiB quando os testes passaram a sintetizar músicas inteiras. As linhas vertical-ad, api e animation-golden valem todas as partes da suíte juntas (run_tests.py, SPLITS; 24/12/2026: duas partes do anúncio usaram 2.959 MiB, e quatro conjuntos dourados, 1.141 MiB sem o que os processos dividem; a api, uma parte por vez, usou até 1.161 MiB e 13% da CPU, e a linha soma quatro); a rodada declara só as partes que vai abrir. Uma execução focada declara a suíte inteira, ou a memória que ela mesma ou as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
     }
   }
 }

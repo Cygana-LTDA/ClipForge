@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- **1.26.0 — os quatro pontos que ainda eram fixos (25/12/2026).** Sem escolha, tudo sai igual.
+  - **Efeito de arquivo.** `sfx` com `"type": "file"` toca uma gravação da pasta do vídeo ou um som da biblioteca, com dono e licença ([edit-json-extras.md](references/edit-json-extras.md#efeito-de-arquivo-sfx-com-type-file)).
+  - **Trilha gerada.** `--scale` aceita qualquer lista de semitons, `--chords` qualquer número de acordes, por grau ou nota por nota, e o andamento vai até 400 BPM; fora de 50 a 200, aviso. `cadence` e `final` no `clima.json` ([trilha.md](references/trilha.md)).
+  - **Cor da imagem.** `grade` parte também de um objeto do vídeo ou de `kit:<nome>`, com brilho, gama, balanço por tom e curva ([edit-json.md](references/edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto)).
+  - **Formas das cenas.** `scenes.shape`, ou `opts.shape` numa cena: `text`, `corners`, `lines`, `shadow` e `discs`, os mesmos em todas ([scenes.md](references/scenes.md#formas-das-cenas)).
+  - **Voz no tempo da boca.** `"mix": {"voiceSync": true}` desconta os 30 ms que os filtros da voz atrasam, em qualquer taxa de amostragem. Peça nova nasce com o campo; sem ele, a voz sai como em todo vídeo já feito.
+
+- **Classe do trabalho na fila (24/12/2026).** `references/fila-da-maquina.md`: `CLIPFORGE_JOB_CLASS` e `--class` (teste, entrega, video, pesquisa), a subida a cada 10 min de espera, o `--measure` que não segura mais a fila e a recomendação para quem coordena.
+
+- **1.25.0 — mais escolhas no anúncio e na capa (24/12/2026).** Sem escolha, tudo sai igual.
+  - **Capa.** `title`, `pillInk`, `backgroundColor`, `shade`, `edge`, `textArea` e `logoAlign` no `capa.json` ([capa.md](references/capa.md#aparência-à-escolha)). Aviso novo quando o título entra na coluna de botões do Reels.
+  - **Cores.** `colors` aceita uma cor que o kit não tem, só para aquele vídeo, e o build a nomeia no log. `font` e nomes terminados em `Rgb` são recusados.
+  - **Tela final.** `"endCard": "none"` vale também em `variant: "ad"`; a ausência do campo continua erro.
+  - **Legenda.** `case: "lower"`. Os limites em px passam a ser os do quadro; o que só atrapalha a leitura vira aviso do build.
+  - **Efeitos.** `gain: 0` é mudo; antes, tocava no volume do tipo.
+  - **Cenas.** `logo: "<chave>"` usa outro logotipo do kit no card, como uma versão escura do símbolo.
+
+- **Compilação antes da fila (24/12/2026).** `references/fila-da-maquina.md`: o `run_tests.py` compila o C# antes de pedir a vez e termina na hora se não compila.
+
+- **Tempo previsto dos testes (24/12/2026).** `references/fila-da-maquina.md`: um pedido focado novo vale a soma dos testes que escolhe, e o que ninguém mediu é dito palpite.
+
+- **1.24.0 — cores das cenas à escolha, e a saída parte da pasta do `edit.json` (24/12/2026).**
+  - **Cores das cenas.** `opts.colors` (uma cena) e `Scenes.colors` (o vídeo) trocam as cores das `Scenes.*`, inclusive o `#1B1200` que estava fixo no texto sobre a cor do problema, e a faixa clara do glitch. Novos dados: `mark` na esteira e no card de serviço, `color` e `letter` por arquivo no explorador, `logo: false` na planta. Sem escolha, o desenho não muda.
+  - **`output` e `cover.output` relativos partem da pasta do `edit.json`,** como os outros caminhos do documento; antes partiam da raiz do repositório. Build e `--plan` avisam quando já existe arquivo no lugar antigo, que fica como está; revisão, `music.py apply` e app ainda acham a entrega antiga. Caminho absoluto, `--output` e `--cover-output` não mudam. `migrate_edit.py` recalcula os dois, e os exemplos seguem a regra nova.
+
+- **Tamanho do lote e medição na vez (24/12/2026).** `whisper_lock.py --audios` e `--media-seconds` nos comandos da SKILL.md e em `references/fila-da-maquina.md`, para um lote longo não entrar na fila como curto; `scheduler.py --measure-turn` mede um trabalho com outros na máquina.
+
+- **Teste só com os seus trechos (24/12/2026).** `references/fila-da-maquina.md`: `run_tests.py --alone` aceita `--take`, `--take-lines` e `--patch`, com o mesmo efeito do commit.
+
+- **Commit pelo número da lista (24/12/2026).** `references/fila-da-maquina.md`: `commit_paths.py --pick` leva um trecho, ou só linhas dele, pelo código do `--list`, e as opções por trecho dizem também a linha apagada que vai junto e o que ficou de fora.
+- **Faixa licenciada só do usuário (24/12/2026).** `references/trilha.md` não aponta mais o Pixabay: a música é feita por nós ou é um arquivo que o usuário trouxe ou autorizou.
 - **1.23.0 — a cor pedida na interface (23/12/2026).** **Campo opcional `overlay.color` no `edit.json` (23/12/2026).** `"bt709"` põe no MP4 a cor pedida na interface, qualquer que seja: antes, `#BE1622`, por exemplo, aparecia como `#CB261E`, porque a conversão usava a matriz BT.601 num arquivo marcado BT.709. Sem o campo nada muda: mesmos bytes e mesmas chaves de cache. A imagem da câmera não muda. Lido também pelo Core, com a fixture `verticalad/tests/fixtures/overlay/color.json`. O anúncio novo já nasce com o campo (texto da Skill e `verticalad/tests/fixtures/ad/`), que continua opcional; `migrate_edit.py` e `sample_ad.py` não o acrescentam a uma peça que não o tem. Saem duas frases que mandavam usar só cor do manual (`edit-json.md` e `brands/README.md`): quem escolhe a cor é o canal ou o usuário.
 
 - **1.22.0 — fila, commit e testes com vários agentes (23/12/2026).**

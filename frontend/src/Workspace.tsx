@@ -35,7 +35,7 @@ const groups: { label: string; sections: WorkspaceSection[] }[] = [
   { label: 'Produção', sections: ['editing', 'radar', 'narrative', 'opportunities', 'planning', 'ads', 'motion', 'animation'] },
 ]
 
-type IconName = WorkspaceSection | 'brand' | 'menu' | 'storage'
+type IconName = WorkspaceSection | 'menu' | 'storage'
 
 const iconPaths: Record<IconName, string> = {
   projects: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
@@ -49,8 +49,7 @@ const iconPaths: Record<IconName, string> = {
   ads: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 14h4',
   motion: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
   animation: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 6v6l5-3-5-3Z',
-  brand: 'M4 10h16v9H4zM4 10l-1-4 15-3 1 4-15 3Zm3-5 3 3m4-4 3 3m-7 7 4 2-4 2z',
-  menu: 'M4 5h16v14H4zM9 5v14',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   storage: 'M6 5h12l3 9v5H3v-5l3-9Zm-3 9h18m-14 3h.01m4 0h.01',
 }
 
@@ -167,17 +166,17 @@ export default function Workspace() {
     }
   }}>
     <a className="workspace-skip" href="#conteudo-principal">Ir para o conteúdo</a>
-    <aside className="workspace-rail">
-      <div className="workspace-rail-head">
-        <a className="workspace-brand" href={workspacePaths.projects}>
-          <span className="workspace-mark"><WorkspaceIcon name="brand" /></span>
-          ClipForge
-        </a>
-        <button ref={toggle} type="button" className="workspace-menu" aria-label="Menu do ClipForge"
-          aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuPath(menuOpen ? '' : url.pathname)}>
-          <WorkspaceIcon name="menu" />
-        </button>
-      </div>
+    <header className="workspace-bar">
+      <a className="workspace-brand" href={workspacePaths.projects}>
+        {/* The same mark as public/favicon.svg. */}
+        <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#38383a" /><rect x="9" y="12" width="30" height="7" rx="2.5" fill="#8d8d92" /><rect x="9" y="22" width="19" height="14" rx="3" fill="#ffb224" /><rect x="31" y="22" width="8" height="14" rx="3" fill="#8d8d92" /></svg>
+        ClipForge
+      </a>
+      <span className="workspace-here" aria-hidden="true">{title}</span>
+      <button ref={toggle} type="button" className="workspace-menu" aria-label="Menu do ClipForge"
+        aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuPath(menuOpen ? '' : url.pathname)}>
+        <WorkspaceIcon name="menu" />
+      </button>
       <nav id="workspace-navigation" aria-label="Navegação principal" className="workspace-nav" data-open={menuOpen}>
         {groups.map(group => <div className="workspace-nav-group" key={group.label}>
           <p>{group.label}</p>
@@ -189,7 +188,7 @@ export default function Workspace() {
         </div>)}
       </nav>
       <div className="workspace-local"><WorkspaceIcon name="storage" /> Armazenamento local</div>
-    </aside>
+    </header>
     <div className="workspace-content" id="conteudo-principal" tabIndex={-1} ref={main}>
       <ContentBoundary entry={url.pathname + url.search}>
         <Suspense fallback={<p className="workspace-loading" role="status">Carregando {title}…</p>}>

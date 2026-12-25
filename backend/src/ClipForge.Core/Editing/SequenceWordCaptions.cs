@@ -17,7 +17,7 @@ public sealed record CaptionHighlight([property: JsonRequired] string Color, [pr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionWordBox? Box = null);
 
 /// <summary>A box around the word being spoken, and how both come in (docs/index.html#legenda-caixa). It goes from word to word on
-/// the clock of the transcript. Measures are in pixels of the 1080 × 1920 canvas at the size of a word at rest.</summary>
+/// the clock of the transcript. Measures are in pixels of the finished video at the size of a word at rest.</summary>
 /// <param name="MoveFrames">Length of the entrance, at 30 frames per second. Zero has no movement.</param>
 /// <param name="Overshoot">How far past its final scale the word goes before it settles.</param>
 /// <param name="Border">Thickness of a hollow box. Null is a filled one.</param>

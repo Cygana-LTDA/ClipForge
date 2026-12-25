@@ -487,6 +487,44 @@ test('processo morto à força (como o ProcessTreeKiller sem árvore) não deixa
   record('hard-kill', run, { killedAt, leftoversBeforeApiCleanup: leftovers });
 });
 
+test('render morto no meio e retomado dá o mesmo MP4 de um render sem parada', async () => {
+  // libx264: with B-frames the splice is the harder one, and opening the AMF encoder may take seconds per chunk.
+  const shape = { profile: 'draft', durationFrames: 72, chunkFrames: 24, workers: 1, encoder: ['libx264'] };
+  // A name of its own each time: run_tests.py may run this file again over the same folder to time a slow test.
+  const name = 'resume-' + Date.now();
+  const whole = await makeInput(name + '-whole', shape);
+  const uninterrupted = await runCli(whole.inputPath);
+  assert.equal(uninterrupted.code, 0, JSON.stringify(uninterrupted.last) + uninterrupted.stderr);
+
+  const chunks = path.join(env.outRoot, name + '-chunks');
+  await mkdir(chunks);
+  const killed = await makeInput(name + '-killed', shape);
+  // The process dies as soon as the second chunk is signed: its only worker is then on the third.
+  let watch;
+  const stopped = await runCli(killed.inputPath, ['--resume-dir', chunks], {
+    onProgress: (_, child) => {
+      watch ??= setInterval(() => { if (existsSync(path.join(chunks, 'chunk-0001.json'))) child.kill('SIGKILL'); }, 20);
+    },
+  });
+  clearInterval(watch);
+  assert.notEqual(stopped.code, 0);
+  assert.deepEqual(await waitForNoProcesses(name + '-killed', 10_000), []);
+  assert.deepEqual((await readdir(chunks)).filter(file => file.endsWith('.json')).sort(), ['chunk-0000.json', 'chunk-0001.json']);
+  // One of them half written, as a power cut would leave it.
+  const half = path.join(chunks, 'chunk-0000.mp4');
+  await writeFile(half, (await readFile(half)).subarray(0, 5000));
+
+  const again = await makeInput(name + '-again', shape);
+  const resumed = await runCli(again.inputPath, ['--resume-dir', chunks]);
+  assert.equal(resumed.code, 0, JSON.stringify(resumed.last) + resumed.stderr);
+  assertProtocol(resumed, 72);
+  assert.deepEqual(resumed.last.resumed, { chunks: 1, frames: 24 });
+  assert.equal(resumed.progress[0], 24);
+  assert.equal(await readFile(resumed.last.frameHashesPath, 'utf8'), await readFile(uninterrupted.last.frameHashesPath, 'utf8'));
+  assert.equal(sha256File(resumed.last.partialPath), sha256File(uninterrupted.last.partialPath), 'o MP4 retomado difere');
+  record('resume', resumed, { resumed: resumed.last.resumed });
+});
+
 for (const [profile, encoder] of [['draft', ['h264_amf', 'libx264']], ['delivery', ['h264_amf', 'libx264']], ['delivery', ['libx264']]]) {
   const name = 'perf-' + profile + '-' + encoder[0];
   test('desempenho: ' + profile + ' de 60 s com o plano padrão (300 quadros, 5 workers), ' + encoder[0], async () => {

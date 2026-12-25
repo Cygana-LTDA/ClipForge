@@ -1,17 +1,18 @@
 # Estúdio: como fazer um vídeo
 
-Histórias em pixel art para qualquer canal. Tudo em pixels de 180×320, 12 desenhos por segundo, entregue em 1080×1920 a 30 quadros. Só Python,
-numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
+Histórias em pixel art para qualquer canal. 12 desenhos por segundo, num MP4 de 30 quadros por segundo: em pé, 180×320 entregue em 1080×1920;
+deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tela)). Só Python, numpy e FFmpeg. Personagens: `GENTE.md`. Closes: `ROSTO.md`. Exemplos que funcionam: `demo.py` (vídeo) e `exemplo_ambiente.py` (lugar novo).
 
 | Onde | O que tem |
 |---|---|
 | `estudio.py` | a porta de entrada: `from estudio import *` traz tudo o que um vídeo usa. `salas.py` é só o nome antigo dos lugares |
-| `motor/` | câmera, tela, luz, letra, legenda, conferência e render |
+| `motor/` | formato da tela, câmera, luz, letra, legenda, conferência e render |
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons` e `musicas`, um arquivo por assunto |
 | `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
-| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py`, `imagens.py` (uma imagem por item, para a biblioteca) e `daqui.py` (o formato da pasta em que `acervo.py` e `imagens.py` rodam) |
 | `modelos/` | os arquivos com que uma história nova começa |
+| `historias/` | as fontes de cada história aprovada, uma pasta por vídeo, com `LEIA.md`: o que é preciso para gerar o vídeo de novo |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
 `__init__.py` nessas três pastas nem dois arquivos com o mesmo nome. O acervo é importado pelo nome inteiro: `from acervo.lugares import padaria`.
@@ -22,7 +23,8 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 |---|---|
 | Personagem, lugar, objeto, objeto na mão, ação, efeito, transição, moldura ou cartela | **arquivo novo** na pasta certa de `acervo/`, ou no arquivo do mesmo assunto |
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `som/` |
-| Só de uma história | na pasta da história, não aqui |
+| Só de uma história | na pasta da história, nunca no acervo nem no motor |
+| Fontes de uma história **aprovada** | `historias/<canal>-<nome-curto>/` ([história aprovada](#história-aprovada)) |
 | Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
 | Aviso de `confere` | `motor/render_.py` |
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
@@ -39,12 +41,24 @@ desenha. As duas são lidas como texto, então só aceitam valores escritos por 
 - O que `from estudio import *` já traz são os arquivos que `motor/` e `gente/` importam no fim. Arquivo novo é importado pelo vídeo que o usa: assim ele não
   refaz o cache dos outros.
 
-O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
-o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` mede e mistura as vozes.
+Enquanto está em produção, o vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Aprovado,
+as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` corta, mede e mistura as vozes.
 `python comandos/esqueleto.py <pasta>` lê «Elenco», «Ações por personagem», «Planos» e «Falas em ordem» de `roteiro.md` e grava `video-do-roteiro.py`, um plano por linha, que já roda em `planos` e `quadros`.
 O que ele não resolve (câmera, som, peça que ainda não existe) fica em comentário, com `FALTA:`. `--falas` grava a próxima versão das falas com o texto do roteiro. Nunca escreve por cima.
 `comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
 Na mistura, `{"fala": "x-f03", "volume_db": 4}` na lista de efeitos ajusta uma gravação só; nada é igualado sozinho, para não achatar sussurro.
+
+### História aprovada
+
+Quando o usuário aprova o vídeo, copie para `historias/<canal>-<nome-curto>/` o que o gera de novo, e só isso:
+
+- **Entra:** `video.py` e os módulos que ele importa, `<nome>.falas.json`, `roteiro.md`, `tempos.json` (o `-tempos.json` do vídeo aprovado) e `LEIA.md` (canal, título, vídeo e
+  data da aprovação com a frase do usuário, estúdio, como gerar). O caminho do estúdio é relativo: veja as primeiras linhas de um `video.py` daqui.
+- **Não entra:** MP4, cache, folhas, prévias, áudio, prova, rascunho, o que ainda não foi aprovado, foto, nome ou traço de pessoa real, dado de cliente e caminho de computador. O repositório é público.
+- **O que já está em `acervo/`** é importado de lá se for igual; se não, a história fica com o dela. Peça do vídeo que falta no acervo entra nele. A música e a lista de efeitos feitas aqui também moram no acervo, e o `LEIA.md` aponta.
+- **Confira antes** que o estúdio de hoje desenha igual, em alguns quadros por plano. Se não desenhar, não mude o estúdio: escreva no `LEIA.md` o que mudou e o commit que serve.
+
+Depois disso a pasta não acompanha o estúdio: ninguém a edita para «modernizar» o vídeo. `tests/test_historias.py` abre cada uma, sem desenhar, e cobra os tempos aprovados.
 
 ## Comandos
 
@@ -55,15 +69,15 @@ python video.py planos                   # onde cada plano começa e as falas de
 python video.py quadros                  # um quadro por plano, para aprovar antes de animar
 python video.py folha 3 8 n=24           # folha de 3 s a 8 s; passo=1 mostra todos os desenhos; zoom=2
 python video.py quadro 4.2               # um desenho grande
-python video.py previa                   # mp4 pequeno, 720×1280, para mandar e ver no celular; `previa 0 10` faz um trecho
+python video.py previa                   # mp4 pequeno, 720×1280 (1440×810 na horizontal), para mandar e ver no celular; `previa 0 10` faz um trecho
 python video.py confere                  # avisos
-python video.py final                    # mp4 1080×1920; também grava <nome>-tempos.json para a voz
+python video.py final                    # mp4 1080×1920 (1920×1080 na horizontal); também grava <nome>-tempos.json para a voz
 ```
 
 - `planos` termina em erro se houver nome que não existe em efeito, transição, moldura, câmera, curva ou `estado` (também parâmetro e chave), e diz o parecido: `'poera' não existe. Quis dizer 'poeira'?`. Rode-o antes de desenhar.
-- `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão).
+- `previa` diz o tamanho do arquivo no fim. `numeros=1` escreve plano e segundo no canto, para quem vê dizer onde mexer; `som=voz.wav` põe um áudio (rascunho de voz, trilha) desde o começo do vídeo; `mega=8` limita o tamanho em MB; `escala=3` a `6` muda a imagem (4 é o padrão; na horizontal, de 2 a 4, e o padrão é 3).
 - `procs=` vale em todos os que desenham: padrão 2; no `final`, 5. `saida=arquivo` troca o nome.
-- Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali.
+- Antes de desenhar, o comando diz quantos desenhos faltam. O que já ficou pronto está no cache: parou no meio, continua dali. Desenho gravado pela metade (falta de luz, disco cheio) é feito de novo.
 - `final` nunca escreve por cima: se `<nome>.mp4` existe, sai `<nome>-2.mp4`. Só um `final` por vez na máquina (trava na pasta temporária), e ele pede a vez ao agendador (`docs/index.html#fila-recursos`): espera dizendo por quê.
 - **`quadros`** grava `<nome>-quadros.png` (ou `-1`, `-2`... de 9 em 9 planos): número do plano, começo, duração e a fala escrita embaixo, legível no
   celular. `quadros 4 9` faz só os planos 4 a 9; `cols=2` aumenta tudo. O instante é escolhido sozinho (fala no meio, ação feita, longe da transição);
@@ -82,6 +96,57 @@ O que é de propósito se cala no próprio vídeo, para o aviso que sobra ser se
 - `Plano(..., letra_ok=True)`: a placa é só cenário, ninguém precisa ler.
 
 Ele não vê feiura nem ritmo: olhe as folhas.
+
+## Formato da tela
+
+| Formato | Desenho | Ampliação | Vídeo | Como pedir |
+|---|---|---|---|---|
+| vertical | 180×320 | 6 | 1080×1920 | nada: é o padrão, e nenhum arquivo o escreve |
+| horizontal | 480×270 | 4 | 1920×1080 | `comandos/novo.py <pasta> --nome <nome> --canal <canal> --formato horizontal` |
+
+Quem diz é o `projeto.json` da pasta da história, `{"formato": "horizontal"}`; vale também para as subpastas dela. O formato é escolhido antes do primeiro desenho e não muda:
+a história que já tem desenhos ou vídeo no outro formato, ou que mistura pastas de dois formatos, é recusada. Para ter as duas versões, abra duas pastas. O cache do horizontal fica em
+`cache-horizontal/`. Um processo desenha um formato só; quem importa o estúdio de fora da pasta da história define `PIXELSTUDIO_FORMATO=horizontal` antes do `import`.
+
+O vídeo horizontal vai até 20 minutos (36.000 quadros, em `formats/formats.json`); acima disso, qualquer comando recusa antes de desenhar. O vertical não tem limite aqui.
+
+**No código, ninguém escreve 180, 320 nem 90.** As medidas da tela estão em `motor/formato.py`, em pixels da grade, e os números vêm de `formats/formats.json`, na raiz:
+
+```python
+import formato
+formato.W, formato.H, formato.ZOOM      # 180, 320, 6 ou 480, 270, 4
+formato.HORIZONTAL                      # True ou False
+formato.CX, formato.CY                  # o centro
+formato.TEXTO, formato.LEGENDA          # áreas: .x0 .y0 .x1 .y1 .larg .alt .cx .cy
+formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
+```
+
+- **O que ainda não tem arranjo na horizontal é recusado** quando o plano é montado, com tudo o que falta e o que fazer. A lista está em `FALTA`, `FALTA_EFEITO`, `FALTA_TRANSICAO`, `FALTA_MOLDURA` e
+  `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
+- **Efeitos, transições, molduras e desenhos de tela** (`acervo/efeitos` e `acervo/objetos/na_tela.py`) valem nos dois formatos. Na horizontal, chuva, respingo, partículas, confete, vento, gotas no vidro e linhas de velocidade
+  têm mais elementos quando ninguém diz `n=`, para ficarem tão juntos quanto na vertical (um `n=` dito vale como está); o que tinha lugar fixo (`escuro`, `sombra_de_cima`, íris, `facho`, linhas, faixa dos olhos) ganha o da tela deitada;
+  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py folha` e `imagens.py`, que não recebem um `video.py`, desenham no
+  formato da pasta em que rodam: dentro de uma história horizontal, lugares e efeitos saem deitados. A biblioteca guarda uma imagem por item, a vertical.
+- **Letra, close, balão, tela dividida e cartelas têm arranjo próprio na horizontal.** O vídeo diz as mesmas coisas; o que ele não disser (`x`, `y`, `larg`, `escala`, `pos`, `centro`) é calculado para a tela deitada:
+  - **Letra:** `tam='p'` e `'g'` saem com a maiúscula de 14 e 21 pixels, e não 7 e 14: num celular deitado, com 7 cm de altura, é o tamanho que a vertical tem no celular em pé. `efeitos.LETRA`, `MEDIDA` e `LEG` guardam as medidas.
+  - **Legenda:** no meio, a partir da linha 189, dentro da área de legenda do formato, até duas linhas de 296 pixels. As opções são as mesmas. Sem `y`, se ali estiver o rosto de alguém durante a fala, ela vai para a linha livre.
+  - **`Texto`:** sem `y`, no alto; sem `larg`, até 400 pixels e nunca além da margem. Num quadro da tela dividida, o meio e a margem são os do pedaço dele. As linhas saem parecidas em largura.
+  - **`Balao`:** acha lugar ao lado do rosto, ou em cima, sem cobrir rosto, mão, letra nem a legenda, e fica parado; se a pessoa anda, vai com ela. Com `dx` ou `dy`, vale o que o vídeo disse, contado do alto da cabeça.
+    Até 5 linhas de 200 pixels (uns 85 caracteres).
+  - **`Close`:** rosto 1,5 vez maior, com o queixo acima da legenda. Dois ou mais no mesmo plano dividem a largura, na ordem da lista.
+  - **`mira=` sem `na_tela`:** o ponto fica em (240, 120). **`Sobre` sem `pos`:** no meio ou, com legenda e cabendo, acima dela.
+  - **Cartelas:** o celular fica deitado, seguro pelos dois lados (`h=160` deixa lugar para a legenda embaixo); o papel comprido vai para duas colunas; `tela_cheia` tem 392×220.
+  - **O que não cabe é recusado** ao montar o plano ou a cartela, com o tamanho e o que fazer: texto maior que a área, balão de mais de 5 linhas, palavra mais larga que a legenda, papel que não cabe em duas colunas, mensagem maior que o celular.
+    `confere` avisa da letra que passa da margem.
+- **Câmera de um lugar na horizontal:** `S.deitada=dict(cx=240, hz=..., f=...)` na função do lugar, com as chaves de `camera=` (o que faltar é o da vertical). `S.abertura` é a câmera com que o lugar aparece no formato em uso;
+  `S.cam0` continua a da vertical, porque as texturas se ancoram no que ela via. Lugar sem `deitada` aparece com o enquadramento da vertical, puxado para a esquerda, e `planos` e `confere` avisam.
+- **As salas de marca têm a mesma lente:** `f=335` (`LENTE_DEITADA`, em `motor/salas_.py`) e `z=0`; `cx` e `hz` (82 a 92) variam por sala. Uma pessoa a 3,6 m ocupa cerca de 60% da altura, com os pés na tela, e não muda de
+  tamanho ao trocar de sala. Meio corpo: `camera=dict(z=1.5)`.
+- **Lugares fora das salas de marca:** os fechados usam `f=335`; os abertos ou altos (`praia`, `rua_*`, `galpao`, `galpao_patio`, `terraco`) e a padaria usam `f=252`, `hz=130` (142 na rua de lojas), porque de perto perdem letreiro, telhado, copa ou
+  varal; neles a pessoa ocupa cerca de 45% da altura. Para ela ter o tamanho das salas: `camera=dict(f=335, hz=90)`. Em `floricultura` e `casa`, quem fica na frente do balcão ou da mesa pede `camera=dict(f=252, hz=100)`, senão os pés saem da tela.
+  Em `casa`, a câmera em `z=0` e `x` perto de `.5` fica dentro da cortina da janela da frente: use `z=.3` ou mais. Em `atomx`, `x=-.5` mostra o gaveteiro cortado na borda. Os enquadramentos fechados das `CAMERAS` da Cygana cortam os pés. O efeito `aviao` cobre o rosto em plano médio.
+  Móvel de primeiro plano que ficaria cortado na borda muda de lugar com `formato.escolhe(vertical, horizontal)`. `CAMERAS` da Cygana e da praia já vêm com o horizonte da tela em uso.
+- **O vertical não muda.** `tests/test_vertical.py` compara desenho, legenda, chave de cache e comando do FFmpeg com o registro de antes da horizontal.
 
 ## O arquivo do vídeo
 
@@ -108,23 +173,31 @@ O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama
 Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor), (quando, valor, 'curva'), ...]`.
 - `quando`: segundos do plano; negativo conta do fim (`-.01` = fim); `'50%'`; `'pixel-f03'` = começo da fala; `'pixel-f03.fim-.2'`.
 - Curvas: `suave` (padrão), `linear`, `entra`, `sai`, `forte`, `mola`, `corta`. A posição do `Ator` é linear.
+- Também vale uma curva de movimento em texto, a mesma da animação (abaixo, «Movimento»).
 - Ação que troca por quadros-chave conta do instante da troca. `t0=` no `Ator` fixa o começo de TODAS as ações dele: `t0=-.5` já começa meio segundo adiantada. Uma só: `(1.2, ('acenar', .3))`, ou `('levantar_objeto', 'emenda')` para o braço continuar de onde a ação anterior o deixou.
 - Texto (ação, expressão, tela) troca no instante. Dicionários podem ter chaves animadas por dentro.
 - `falas=[...]` manda na duração: `antes` (.12) + falas com `pausa` (.15) + `folga` (.3). `dur=` junto vira mínimo. Mudou `dur_s` no JSON, tudo se ajusta.
 - A fala passa por cima do corte com `falas=['x-f08#1/2']` num plano e `['x-f08#2/2']` no seguinte (ou `'x-f08#0-.4'`, `'x-f08#.4-1'`): quebra entre palavras.
 - Quando a voz existir, ponha no JSON `dur_s` e, se tiver, `palavras: [[ini,fim],...]` (uma por palavra do texto). Legenda e boca seguem.
 
+### Movimento (opção)
+Nada disto entra sozinho: sem pedir, o vídeo sai como sempre.
+- **Curva em texto** no terceiro lugar do quadro-chave (ou em `Ator(modo=...)`): `bezier(x1,y1,x2,y2)`, `speed(a,b)` (acelera até `a`, freia de `b` ao fim), `elastic(n,força)` (passa do ponto e volta), `bounce(n,altura)` (bate e quica), `ease-in`, `ease-out`, `ease-in-out`, `hold`. Sem espaços, ponto decimal, até 4 casas. `[(0,(40,100)), (.9,(40,170),'bounce(2,0.25)')]`. Com 12 desenhos por segundo, percurso curto (menos de 12 px) quase não mostra a diferença.
+- **`Caminho(pontos, ini=0, fim='100%', paradas=None, curva='linear', mundo=False)`**: anda por linhas retas entre os pontos, com a mesma velocidade no comprimento. `paradas={1: .8}` = 0,8 s parado no segundo ponto. `curva` vale em cada trecho entre paradas. Pontos em pixels da tela para `Sobre`, `Close` e câmera (`c.eixo(0)` e `c.eixo(1)` para `x=` e `y=` separados); `mundo=True` = metros, para `Ator` e `Solto`. `'100%'` é o fim do plano: o último desenho ainda está a um passo da chegada; para vê-lo parado, ponha `fim=-.5`.
+- **`Tremor(base, quanto, hz, semente, segura=2, maciez=1, ini=0, fim=None)`**: treme até `quanto` em volta de `base`; `hz` até 1.5; a mesma semente dá o mesmo tremor, e desenhos com a mesma semente tremem juntos. Em metros, `mundo=True`. O `treme=` da câmera e o efeito `tremor` continuam como são.
+- **`Texto(..., entra='cai', curva='elastic(1,0.2)', dura=.6)`**: outra chegada e outra duração da queda (0,2 s sem pedir). Em `cai_livre`, curva que passa do ponto é recusada.
+
 ### Câmera
 `camera=dict(x, y, z, giro, incl, f, cx, hz, mira, na_tela, treme)`; o que faltar vem da câmera aprovada da sala.
 - metros: x para a direita, y altura (1,63 = olho), z para dentro. `giro` + vira à direita, `incl` + olha para cima (graus).
-- Movimentos: travelling = x; aproximação = z; panorâmica = giro; grua = y com incl; perseguição = `mira='pixel', na_tela=(90,150)` (segue sem girar).
+- Movimentos: travelling = x; aproximação = z; panorâmica = giro; grua = y com incl; perseguição = `mira='pixel', na_tela=(90,150)` (segue sem girar; na horizontal, sem `na_tela`, o ponto fica em (240,120)).
 - Pan mais limpo de todos: `cx` ou `hz` em pixels (o cenário corre inteiro, sem redesenhar).
 - Um movimento por plano, com começo e fim. Menos de 1 pixel por desenho parece tremor: mova mais ou deixe parado.
 - `f` maior = teleobjetiva; prefira chegar com z.
 
 ### Atores: `Ator(quem, pos, acao, vista, expressao, olhar, objeto, y, espelho, visivel, escala, dz, **extra)`
 - `pos=(x,z)` com quadros-chave: entre lugares diferentes a pessoa anda sozinha, com o passo no ritmo do chão e a vista certa; acima de 1,9 m/s corre. Andar natural = 1 a 1,3 m/s.
-- `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro.
+- `z` de 3 a 4,5 dá corpo inteiro; abaixo de 2,4 o corpo sai do quadro. Na horizontal, com a lente de perto, os pés saem abaixo de uns 3,4.
 - `acao` com quadros-chave reinicia a ação em cada troca e faz a passagem. Ações de uma vez param no fim. Lista em `GENTE.md`.
 - `vista`: `frente`, `lado` (olha para a ESQUERDA; `espelho=True` olha para a direita), `costas`, `3q_costas`.
 - `vista='cima'`: o corpo visto de cima, virado para onde anda (`girar=` manda), para câmera com `incl` perto de -60. `deita='dir'` ou `'esq'`: o desenho de pé, deitado. De lado, na cama: ações `deitado` e `deitado_brucos` (`GENTE.md`).
@@ -138,7 +211,7 @@ Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor)
 O fundo é a própria sala, mais escura e sem miudeza (`fundo` 0, 1, 2). O corpo acompanha a legenda na altura do peito. `**rosto.gesto_close('negar', ini=.3)` para gestos. Lustre ou luminária atrás do rosto perde o fio e vira pedaços soltos: `lustre='inteiro'` guarda o fio, `lustre='sem'` tira a peça e deixa a luz. `mao='queixo'` põe a mão na frente e `deitado='dir'` deita o rosto (`ROSTO.md`, «Mãos»). O `y` padrão (180) já serve: o que falta da roupa embaixo é completado, então o aviso de y=188 em `ROSTO.md` não vale aqui.
 
 ### Letra
-- Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188), `dict(x=..., nome='Zelador')`.
+- Legenda automática, até 2 linhas, palavra atual na cor da marca. `legenda=False`, ou `legenda=dict(y=270)` (linha da tela, 0 a 319; padrão 188; na horizontal, 0 a 269 e padrão 189), `dict(x=..., nome='Zelador')`.
 - `legenda='auto'` escolhe a linha: mede rosto, mão, texto, balão e `Sobre` durante as falas do plano e fica numa linha só, a mais perto de 188 que não cobre nada, entre as linhas 26 e 265. `Video(..., legenda='auto')` vale para todo plano que não disser a sua; `dict(y='auto', x=..., nome=...)` combina. Vê também a mão do close, as placas de `letreiro` e o que se lê em telas, cartazes e folhas (`q.imagem`, `telas.Quadro.escreve`; numa textura sua, `q.ocupa(máscara, 'nome')`). Se a linha do plano anterior cobre tão pouco quanto a melhor, fica ela: a legenda não pula à toa. Tela que toma quase metade do quadro conta como fundo.
 - `Texto('Sexta, 17h40', x, y, tam='g'|'p', cor, fundo, ini, fim, entra='letras'|'cai'|'cai_livre'|'corta')`; `|` quebra linha. `cai` desce 40 px e atravessa o que houver em cima; `cai_livre` desce só o que couber sem passar por um rosto, ou sobe de baixo, ou aparece no lugar. Letra escura em fundo claro: `contorno=False`.
 - `Balao('Corre!', alvo='pixel', ini, fim, tipo='fala'|'pensa'|'grito')`: alvo é nome de ator, ponto do mundo ou pixel.
@@ -174,13 +247,31 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 
 - A lista de efeitos (formato no começo de `som/pista.py`) prende cada som a um plano ou a uma fala. Mudou a duração das vozes, componha e misture de novo com o `-tempos.json` novo: a lista não muda. As duas listas
   aprovadas, em `acervo/sons/listas/`, servem de exemplo.
+- **Lugar da voz (opção, desligada):** `{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}}` na lista de `mixar` vale para todas as falas dele; `{"fala": "x-f03", "voz": {"lugar": "ouvido"}}` vence numa fala.
+  Lugares: `ouvido`, `sala pequena`, `sala média`, `rua`, `estação`, e `nenhum`, a voz como foi gravada. Distância: `perto` (padrão), `média`, `longe` ou metros. Lado: de -1 a 1, só se percebe no fone. A fala que não diz o lugar completa o do
+  personagem. O eco passa do fim da fala; boca, legenda e as outras falas não mudam de tempo, e o nível da música continua o da voz gravada.
+  Por isso uma fala longe pode sumir embaixo de música ou chuva: `mixar` avisa qual e quanto falta. Os números de cada lugar estão em `som/espaco.py`.
 - `--cama` mantém a relação de volume entre a música e os efeitos que foram acertados com ela. Sem `--cama`, a trilha é uma faixa qualquer.
+- A mistura anda de dez em dez segundos, com o som em arquivos provisórios: a memória não cresce com o vídeo, e a pasta temporária precisa de uns 45 MB por minuto de vídeo com música, 70 com `--cama`. Um vídeo com mais de 3 minutos espera a vez da máquina.
+- Música composta com mais de 3 minutos espera a vez da máquina, como a mistura. Dez minutos levam de 7 a 10 minutos para compor, com cerca de 450 MB de memória, e pedem até 4,6 GB livres na pasta temporária do Windows enquanto compõem.
+  O comando confere o espaço antes de começar e apaga os provisórios no fim, também se for cancelado.
 - **Efeito novo:** uma função `nome(rng)` que devolve `(som, segundo do ataque)`, com a ficha ao lado: `semente`, `ataque`, `dura`, `volume_db`, `soa` (fraco, médio ou forte nesse volume, conferido por teste) e `direitos`, ou `variantes` com esses números para cada uma. `cena` diz onde ele cabe, quando o resumo não basta. `fundo` é laço.
   Depois, `python tests/test_sons.py grava`, que também recusa mudança em som já aprovado: para mudar um, crie uma variante.
 - **Escolher música:** leia a ficha antes (`acervo.py ficha <música>`): gênero, clima, energia, tom, andamento, instrumentos, cada trecho com a cena para que serve, e como reusar. Quem escolhe não ouve; a ficha diz.
 - **Música nova:** um arquivo com `partitura()`, em notas (`som/notas.py`), presa aos planos e às falas da história, e `tema(segundos)`, para outro vídeo da mesma marca. `sons.py provar` simula falas mais curtas e mais longas antes de gerar som. Música sem ficha completa
   não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
 - `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
+
+### Vozes: cortar um bloco e toque de robô
+
+```
+python comandos/voz.py cortar <pasta do vídeo> bloco.wav ouvido.json <quem> <pasta nova> --dose 0.25
+python comandos/voz.py robo entrada.wav saida.wav --dose 0.45
+```
+
+- `cortar` separa o áudio com todas as falas de um personagem, em ordem, em `<id>.wav` e `<id>.palavras.json`, prontos para `medir`. `ouvido.json` é o que o Whisper ouviu no bloco, `[["palavra", ini, fim], ...]` em segundos.
+  Palavra que não bate com o roteiro para tudo, e nada é gravado. O corte cai no silêncio mais longo entre duas falas, e silêncio curto demais vira aviso. O bloco recebe um volume só.
+- **Toque de robô (opção, desligada):** a mesma voz com a altura presa numa nota e um brilho de metal, por cima da original, que continua clara. `--dose` vai de 0 a 1: 0.25 é leve, 0.45 é médio. Duração e força não mudam. A conta está em `som/robo.py`.
 
 ## As cinco salas
 
@@ -192,7 +283,7 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 | shiva | painel bancada notebook multimetro bandeja frasco luminaria gaveteiro prateleira banco estante porta | -1,9 a 1,4 | até 5,6 | direita é azulejo sem peças |
 | irisac | poltrona planta sino interfone planta_balcao relogio anel tapete balcao porta | -2,0 a 2,0 | até 6,0 | não passe de 30° à esquerda nem vire de costas: a parede é vazia |
 
-`giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva. `confere` avisa se a câmera sai do lugar.
+`giro` até uns 25° para cada lado fica bom em todas. Contraplano (`giro=180, z=3.2`) funciona em lotus, pixel, atomx e shiva, nos dois formatos. `confere` avisa se a câmera sai do lugar.
 
 ## Lugares em arquivo à parte
 
@@ -212,7 +303,7 @@ uma função que põe as peças da história.
 - Nome em tudo o que vai mexer: `with S.nome('caixa'): caixa_papelao(S,...)`.
 - Cor nova: `rampa('minha', '#escuro', ..., '#claro')` com 6 tons, dentro da função.
 - `Sala(..., limpa=True)`, para lugar novo: parede lisa sem manchas de tom e fio de 1 px que não some. Sem ela o desenho é o de sempre, para lugar já aprovado não mudar.
-- Olhe de três ângulos antes de filmar: `S.render(cam=S.cam0.mais(giro=15),estavel=True)`.
+- Olhe de três ângulos antes de filmar: `S.render(cam=S.abertura.mais(giro=15),estavel=True)`.
 
 ### Peças (`acervo/objetos/`; a linha de cada função diz os parâmetros)
 Técnica: cabo, cabo_marca, rack, bobina, escada, caixa_ferramentas, multimetro, frasco, roteador, wifi_teto, cone, gabinete, hd.
@@ -225,12 +316,14 @@ De volume, giram em qualquer ângulo (`volume.py`): boia_pato, coco, colirio, vi
 Na tela, por cima da cena (`na_tela.py`): suor, gota, respingo, avião com faixa e celular em chamada.
 Rua: exterior, fachada, interior, reflexos, toldo, poste, arvore, banco_praca, guarda_corpo, poca, van, caminhao, carro, palete, caixa_dagua, antena.
 
+As peças de perto dos seis vídeos aprovados estão em `acervo/objetos/` (`maos.py`, `pao_de_perto.py`, `papel_de_perto.py`, `consultorio_de_perto.py`, `flores_de_perto.py`, `conversas.py`, `marcas.py`), `acervo/efeitos/de_perto.py` e `acervo/lugares/salas_vestidas.py` (as salas das marcas com o que a história pôs nelas; a sala aprovada não muda).
+
 ### Peça nova
 Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,z,larg,alt,prof,'rampa',tom,tex)` ou `S.cilindro(x,y,z,raio,alt,'rampa')` (y = base). `with S.junto():` tira o contorno entre partes. Na textura `t(q)`: `q.face` (frente, topo, dir, esq, tras, lado), `q.u q.v` em metros, `q.w q.h` tamanho da face, `q.fu q.fv` = um pixel naquele ponto (linha fina: `np.abs(q.v-.3)<q.fv`), `fx(q, máscara, 'rampa', nível 0 a 5)` para cor fixa, `letreiro(q, máscara, 'TEXTO', ('papel',5), alt=.2)`.
 
 ## Armadilhas
 - Letra em placa só se lê com `alt*252/z >= 7` pixels (14 com `tam='g'`), e quase de frente: `confere` mede toda placa feita com `letreiro`. Logotipo na cena: `placa_marca` avisa quando está pequena.
-- A `lotus` não tem símbolo em vetor no repositório: o fecho e a placa dela escrevem só o nome.
+- A `lotus` não tem símbolo em vetor no repositório: o fecho escreve só o nome. A flor existe em pixels, em 46 e 24 de largura (`acervo/objetos/flor_lotus.py`), para a placa: `placa_lotus(..., simbolo=flor_lotus())`.
 - Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use `vista='cima'`; móveis e plantas em recorte continuam com o defeito.
 - Plantas, árvores e pessoas são recortes: sempre de frente para a câmera.
 - Não use `escala` em close nem aproxime além de 1,5× da distância original nas salas aprovadas: a textura mostra blocos.

@@ -49,10 +49,76 @@ GRADE_ADJUST = {
     "vignette": (0.0, 1.0, 0.0),          # extra `vignette`, angle = v * PI/3 (0.75 ~ the lotus-dark one)
 }
 GRADE_KEYS = ("preset",) + tuple(GRADE_ADJUST)
+# A starting point of the video's own (2026-12-25): `preset` as an object, or "kit:<name>" for one written in `grades` of the
+# brand's brand.json. It takes the adjustments above plus what "lotus-dark" is made of, and starts from the image as it is.
+# brightness, contrast and saturation are the ones of the Edição area, with its ranges (SequenceFinishing.Video in Core).
+GRADE_START = {**GRADE_ADJUST, "brightness": (-0.5, 0.5, 0.0), "gamma": (0.1, 10.0, 1.0)}
+GRADE_BALANCE = {"shadows": "s", "midtones": "m", "highlights": "h"}     # [red, green, blue], each -1 to 1 (`colorbalance`)
+GRADE_START_KEYS = (*GRADE_START, *GRADE_BALANCE, "curve")
+GRADE_CURVE_MAX = 16
+GRADE_KIT = "kit:"
 # iPhone HLG/Dolby Vision footage looks flat and grey if decoded as SDR; hable at npl=100 gave the
 # most natural skin in the IRISAC pilot.
 TONEMAP_HDR = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+
+
+def validate_grade_start(p, where: str) -> None:
+    if not isinstance(p, dict):
+        raise ValueError(f"{where} must be an object {{{', '.join(GRADE_START_KEYS)}}}")
+    unknown = sorted(set(p) - set(GRADE_START_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_START_KEYS)}")
+    for key, (lo, hi, _) in GRADE_START.items():
+        if key in p and not (_is_number(p[key]) and lo <= p[key] <= hi):
+            raise ValueError(f"{where}.{key} must be {lo:g} to {hi:g}, got {p[key]!r}")
+    for key in GRADE_BALANCE:
+        v = p.get(key, [0, 0, 0])
+        if not isinstance(v, list) or len(v) != 3 or not all(_is_number(x) and -1 <= x <= 1 for x in v):
+            raise ValueError(f"{where}.{key} must be [red, green, blue], each -1 to 1, got {v!r}")
+    c = p.get("curve", [[0, 0], [1, 1]])
+    if (not isinstance(c, list) or not 2 <= len(c) <= GRADE_CURVE_MAX
+            or not all(isinstance(q, list) and len(q) == 2 and all(_is_number(x) and 0 <= x <= 1 for x in q) for q in c)
+            or any(b[0] <= a[0] for a, b in zip(c, c[1:]))):
+        raise ValueError(f"{where}.curve must be 2 to {GRADE_CURVE_MAX} points [input, output] from 0 to 1, in order of input, got {c!r}")
+
+
+def kit_grade(name: str, brand) -> dict:
+    """The starting point "kit:<name>" names, from `grades` of the brand kit."""
+    known = {}
+    if isinstance(brand, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", brand):
+        try:
+            known = json.loads((BRANDS_DIR / brand / "brand.json").read_text(encoding="utf-8")).get("grades") or {}
+        except OSError:
+            raise ValueError(f"edit.json grade.preset {GRADE_KIT}{name}: the brand kit {brand!r} was not found") from None
+    if name not in known:
+        raise ValueError(f"edit.json grade.preset {GRADE_KIT}{name}: the kit {brand!r} has no such grade; it has {', '.join(known) or 'none'}")
+    validate_grade_start(known[name], f"brand.json grades.{name}")
+    return known[name]
+
+
+def grade_start_parts(p: dict) -> list[str]:
+    """FFmpeg filters of an own starting point, in one fixed order: light, white balance, tone and colour, balance of
+    each range, curve, vignette. What is neutral adds no filter."""
+    def asked(*keys):
+        return {k: float(p[k]) for k in keys if k in p and abs(p[k] - GRADE_START[k][2]) > 1e-9}
+
+    parts = []
+    if (v := asked("exposure")):
+        parts.append(f"exposure=exposure={v['exposure']:g}")
+    if (v := asked("temperature")):
+        parts.append(f"colortemperature=temperature={6500 - 30 * v['temperature']:g}")
+    if (v := asked("tint")):
+        parts.append(f"colorchannelmixer=gg={1 - 0.1 * v['tint'] / 100:.4f}")
+    if (v := asked("contrast", "saturation", "gamma", "brightness")):
+        parts.append("eq=" + ":".join(f"{k}={x:g}" for k, x in v.items()))
+    if (v := [f"{c}{end}={x:g}" for key, end in GRADE_BALANCE.items() for c, x in zip("rgb", p.get(key, ())) if x]):
+        parts.append("colorbalance=" + ":".join(v))
+    if "curve" in p:
+        parts.append("curves=all='" + " ".join(f"{x:g}/{y:g}" for x, y in p["curve"]) + "'")
+    if (v := asked("vignette")):
+        parts.append(f"vignette=angle={v['vignette'] * 3.141592653589793 / 3:.4f}")
+    return parts
 
 
 def validate_grade(g) -> None:
@@ -67,8 +133,11 @@ def validate_grade(g) -> None:
     unknown = sorted(set(g) - set(GRADE_KEYS))
     if unknown:
         raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_KEYS)}")
-    if g.get("preset", "lotus-dark") not in GRADES:
-        raise ValueError(f"edit.json grade.preset must be one of {', '.join(GRADES)}, got {g.get('preset')!r}")
+    if isinstance(g.get("preset"), dict):
+        validate_grade_start(g["preset"], "edit.json grade.preset")
+    elif not isinstance(g.get("preset", ""), str) or g.get("preset", "lotus-dark") not in GRADES:
+        raise ValueError(f"edit.json grade.preset must be one of {', '.join(GRADES)}, \"{GRADE_KIT}<name>\" or an object, "
+                         f"got {g.get('preset')!r}")
     for key, (lo, hi, _) in GRADE_ADJUST.items():
         if key in g and not (_is_number(g[key]) and lo <= g[key] <= hi):
             raise ValueError(f"edit.json grade.{key} must be a number in [{lo:g}, {hi:g}], got {g[key]!r}")
@@ -81,7 +150,8 @@ def grade_filter(g) -> str:
         g = "lotus-dark"
     if isinstance(g, str):
         return GRADES[g]
-    parts = [GRADES[g.get("preset", "lotus-dark")]]
+    preset = g.get("preset", "lotus-dark")
+    parts = grade_start_parts(preset) if isinstance(preset, dict) else [GRADES[preset]]
 
     def val(k):
         v = g.get(k, GRADE_ADJUST[k][2])
@@ -99,7 +169,7 @@ def grade_filter(g) -> str:
                                                   f"saturation={s:g}" if s is not None else "") if x))
     if (v := val("vignette")) is not None:
         parts.append(f"vignette=angle={v * 3.141592653589793 / 3:.4f}")
-    return ",".join(parts)
+    return ",".join(parts) or "null"            # an empty starting point: the filter that changes nothing
 
 
 def _main_checkout(start: Path) -> Path | None:
@@ -388,7 +458,12 @@ NEUTRAL_FRAME = {"scale": 1, "cropX": 0, "cropY": 0}
 
 def apply_defaults(d: dict) -> dict:
     """The edit with the absent `grade` and `frame` fields written as `defaults` asks. Every reader of the loaded edit
-    then sees explicit values, so none has to know the field. Validates `defaults` itself."""
+    then sees explicit values, so none has to know the field. Validates `defaults` itself. A `grade` that starts from the
+    brand kit is written out here too, for the same reason."""
+    asked = d.get("grade")
+    name = asked.get("preset") if isinstance(asked, dict) else asked
+    if isinstance(name, str) and name.startswith(GRADE_KIT):
+        d = {**d, "grade": {**(asked if isinstance(asked, dict) else {}), "preset": kit_grade(name[len(GRADE_KIT):], d.get("brand"))}}
     mode = d.get("defaults", DEFAULTS[0])
     if mode not in DEFAULTS:
         raise ValueError(f"edit.json defaults must be one of {', '.join(DEFAULTS)}, got {mode!r}")
@@ -513,7 +588,7 @@ class Edit:
     version: int = 1
     sources: dict = field(default_factory=dict)  # id -> Source (v1: {"main": ...})
     variant: str = "ad"                          # "ad" | "organic"
-    end_card_mode: str = "card"                  # "card" | "none" (organic loop ending, no end card)
+    end_card_mode: str = "card"                  # "card" | "none" (ends on the last take)
     destinations: tuple = ()                     # zones.DEFAULT_DESTINATIONS when absent
     hook: dict | None = None                     # {"id", "title"} when loaded with load_edit(path, hook=id)
     hook_ids: tuple = ()                         # ids of hooks[] declared in the edit
@@ -547,13 +622,18 @@ HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 def validate_optional_fields(d: dict) -> None:
     """Types of the optional additive fields (contract clipforge.vertical-ad-edit, accepted in v1
     and v2): `colors` and `overlay.html` / `overlay.css`. Edits without them load exactly as before.
-    Invalid values are rejected, never repaired. Whether a colour key exists in the brand kit and
-    whether the scene files exist is checked by build.py's overlay stage, which reads the kit."""
+    Invalid values are rejected, never repaired. A colour key the brand kit does not have is a colour of
+    this video, and build.py's overlay stage names it in the log; that stage also checks that the scene
+    files exist."""
     if "colors" in d:
         c = d["colors"]
         if not isinstance(c, dict):
-            raise ValueError("edit.json colors must be an object {\"<brand colour key>\": \"#RRGGBB\"}")
+            raise ValueError("edit.json colors must be an object {\"<colour key>\": \"#RRGGBB\"}")
         for k, v in c.items():
+            # the key becomes the CSS variables --<key> and --<key>Rgb of brand.css, next to its --font
+            if not COLOR_KEY.match(k) or k == "font" or k.endswith("Rgb"):
+                raise ValueError(f"edit.json colors: {k!r} cannot name a colour (letters, digits, _ and -, starting with a "
+                                 "letter; not \"font\" nor a name ending in Rgb, which brand.css already uses)")
             if not isinstance(v, str) or not HEX_COLOR.match(v):
                 raise ValueError(f"edit.json colors.{k} must be a \"#RRGGBB\" string, got {v!r}")
     ov = d.get("overlay")
@@ -570,6 +650,9 @@ def validate_optional_fields(d: dict) -> None:
         raise ValueError(f"edit.json overlay.color must be \"{OVERLAY_COLORS[0]}\" when present, got {ov['color']!r}")
     if "grade" in d:
         validate_grade(d["grade"])
+    mix = d.get("mix")
+    if isinstance(mix, dict) and "voiceSync" in mix and not isinstance(mix["voiceSync"], bool):
+        raise ValueError(f"edit.json mix.voiceSync must be true or false, got {mix['voiceSync']!r}")
     m = d.get("music")
     if isinstance(m, dict):
         if "ending" in m and not (isinstance(m["ending"], dict) or m["ending"] == "outro"):
@@ -599,6 +682,45 @@ def validate_optional_fields(d: dict) -> None:
         validate_scenes(d["scenes"])
     if "review" in d:
         validate_review(d["review"])
+    for i, ev in enumerate(d.get("sfx") or []):
+        if isinstance(ev, dict) and ev.get("type") == "file":
+            validate_sfx_file(ev, f"edit.json sfx[{i}]")
+
+
+# An effect that is a recording (2026-12-25, v1 and v2): {"type": "file", "file": "<path inside the folder of edit.json>",
+# "owner", "license"} or {"type": "file", "library": "<id>"}, whose card already says both. sfxfile.py opens it.
+SFX_FILE_EXT = (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac")
+SFX_FILE_KEYS = ("type", "at", "until", "file", "library", "owner", "license", "gain", "pan", "start", "dur")
+SFX_FILE_RANGES = {"gain": (0.0, 1.0), "pan": (-1.0, 1.0), "start": (0.0, 600.0), "dur": (0.001, 600.0)}
+SFX_LIBRARY_ID = re.compile(r"[a-z0-9-]+/(sound|track)/[A-Za-z0-9][A-Za-z0-9._:@-]*")
+
+
+def validate_sfx_file(ev: dict, where: str) -> None:
+    """Shape of a `"type": "file"` effect. Mirrored by VerticalAdEditContract.ReadSfxFile."""
+    unknown = sorted(set(ev) - set(SFX_FILE_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(SFX_FILE_KEYS)}")
+    if ("file" in ev) == ("library" in ev):
+        raise ValueError(f"{where}: an effect of type \"file\" needs `file` (inside the folder of edit.json) or `library` (an id), one of them")
+    if "library" in ev:
+        if not isinstance(ev["library"], str) or len(ev["library"]) > 300 or not SFX_LIBRARY_ID.fullmatch(ev["library"]):
+            raise ValueError(f"{where}.library must be the id of a sound of the library, like pixelstudio/sound/trovao, got {ev['library']!r}")
+        if "owner" in ev or "license" in ev:
+            raise ValueError(f"{where}: owner and license of a library sound come from the library; do not write them here")
+    else:
+        f = ev["file"]
+        parts = re.split(r"[\\/]", f) if isinstance(f, str) else []
+        if not parts or not f.strip() or len(f) > 1000 or "\0" in f or ":" in f or parts[0] == "" or ".." in parts:
+            raise ValueError(f"{where}.file must be a path inside the folder of edit.json, with no drive and no \"..\", got {f!r}")
+        if not f.lower().endswith(SFX_FILE_EXT):
+            raise ValueError(f"{where}.file must be one of {', '.join(SFX_FILE_EXT)}, got {f!r}")
+        for key in ("owner", "license"):
+            v = ev.get(key)
+            if not isinstance(v, str) or not v.strip() or len(v) > 1000 or "\0" in v:
+                raise ValueError(f"{where}.{key} is required: a sound file only enters a video with its owner and its license written")
+    for key, (lo, hi) in SFX_FILE_RANGES.items():
+        if key in ev and not (_is_number(ev[key]) and lo <= ev[key] <= hi):
+            raise ValueError(f"{where}.{key} must be {lo:g} to {hi:g}, got {ev[key]!r}")
 
 
 # How the browser paints the interface frames (overlay.browser, 2026-12-22). Without the field it is "gpu", and that
@@ -655,18 +777,43 @@ def validate_review(v) -> dict:
     return v
 
 
+# scenes.shape: field -> (CSS variable, lowest value); template/scenes/core.js has the same names for `opts.shape`.
+SCENE_SHAPE = {"text": ("scnText", 0.1), "corners": ("scnCorner", 0.0), "lines": ("scnLine", 0.0), "shadow": ("scnShadow", 0.0)}
+SCENE_SHAPE_MAX = 10.0
+SCENE_DISCS = {"round": "50%", "square": "calc(10px*var(--scnCorner,1))"}
+SCENE_TEXT_EASY = (0.8, 1.25)       # outside it the texts of the cards of fixed size may be cut or hard to read: a warning
+
+
 def validate_scenes(v) -> dict:
-    """edit.json `scenes` (2026-12-10, v1 and v2): {"fitSafe": true|false}. With fitSafe the overlay
-    stage loads renderer/fitsafe.js, which keeps the cards of the Scenes library inside the safe area
-    of the destinations. Mirrored by VerticalAdEditContract (scenes.fitSafe)."""
+    """edit.json `scenes` (v1 and v2). `fitSafe` (2026-12-10): the overlay stage loads renderer/fitsafe.js, which keeps
+    the cards of the Scenes library inside the safe area of the destinations. `shape` (2026-12-25): one small set of
+    multipliers for the letters, corners, lines and shadows of every scene. Mirrored by VerticalAdEditContract."""
     if not isinstance(v, dict):
         raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
-    unknown = sorted(set(v) - {"fitSafe"})
+    unknown = sorted(set(v) - {"fitSafe", "shape"})
     if unknown:
-        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
+        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe, shape")
     if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
         raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    if "shape" in v:
+        s = v["shape"]
+        if not isinstance(s, dict) or set(s) - {*SCENE_SHAPE, "discs"}:
+            raise ValueError(f"edit.json scenes.shape must be an object {{{', '.join((*SCENE_SHAPE, 'discs'))}}}, got {s!r}")
+        for key, (_, lo) in SCENE_SHAPE.items():
+            if key in s and not (_is_number(s[key]) and lo <= s[key] <= SCENE_SHAPE_MAX):
+                raise ValueError(f"edit.json scenes.shape.{key} must be {lo:g} to {SCENE_SHAPE_MAX:g} (1 is today's look), got {s[key]!r}")
+        if "discs" in s and s["discs"] not in SCENE_DISCS:
+            raise ValueError(f"edit.json scenes.shape.discs must be one of {', '.join(SCENE_DISCS)}, got {s['discs']!r}")
     return v
+
+
+def scene_shape_css(scenes) -> str:
+    """The rule of brand.css for `scenes.shape`; empty without it, so the page stays byte for byte the same."""
+    s = (scenes or {}).get("shape") or {}
+    css = [f"--{var}:{s[key]:g}" for key, (var, _) in SCENE_SHAPE.items() if key in s]
+    if "discs" in s:
+        css.append(f"--scnDisc:{SCENE_DISCS[s['discs']]}")
+    return f":root{{{';'.join(css)}}}\n" if css else ""
 
 
 OVERLAY_DATA_MAX = 64
@@ -691,6 +838,7 @@ def validate_overlay_data(v) -> dict:
     return v
 
 
+COLOR_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 
 
@@ -723,21 +871,20 @@ def validate_destinations(v) -> tuple:
 
 
 def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
-    """(seconds, mode) of the end card. Ads keep the CTA end card (`endCard.seconds`, required).
-    Organic videos default to a short card (2.0 s) and take any length, or `"endCard": "none"`, a
-    loop-friendly ending where the last take runs to the last frame. Until 23/12/2026 an organic card
+    """(seconds, mode) of the end card. An ad says what it wants: `endCard.seconds`, the CTA card, or
+    `"endCard": "none"`, where the last take runs to the last frame; saying nothing is an error, so an
+    ad never loses the card by a slip. Organic videos default to a short card (2.0 s) and take any
+    length or `"none"`. Until 23/12/2026 an organic card
     had to last 1.5-2.5 s: that is a choice of style, and the style is the channel's."""
     ec = d.get("endCard")
     if ec == "none":
-        if variant != "organic":
-            raise ValueError("edit.json endCard \"none\" is only allowed with \"variant\": \"organic\" (ads keep the CTA end card)")
         return 0.0, "none"
     if ec is None and "endCard" not in d:
         if variant == "organic":
             return ORGANIC_END_CARD, "card"
-        raise ValueError("edit.json needs endCard {\"seconds\": ...}")
+        raise ValueError("edit.json needs endCard {\"seconds\": ...}, or \"none\" for no end card")
     if not isinstance(ec, dict) or not _is_number(ec.get("seconds")) or ec["seconds"] < 0:
-        raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>}" + (" or \"none\"" if variant == "organic" else ""))
+        raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>} or \"none\"")
     s = float(ec["seconds"])
     if variant == "organic" and not 0 < s <= END_CARD_MAX:
         raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "

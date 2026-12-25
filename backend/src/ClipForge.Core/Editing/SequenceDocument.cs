@@ -31,17 +31,22 @@ public sealed record SequenceItem(string Id, Guid SegmentId, long Start, long En
 public sealed record SequenceTrack(string Id, string Kind, string Unit, IReadOnlyList<SequenceItem> Items);
 
 /// <summary>An immutable projection of ordered segments, with half-open intervals in each track's unit.</summary>
-/// <remarks>Null <see cref="Broll"/> and <see cref="Graphics"/> are not written, so v1–v4 documents keep their bytes.</remarks>
+/// <remarks>Null <see cref="Broll"/>, <see cref="Graphics"/>, <see cref="Format"/> and <see cref="Original"/> are not written, so older
+/// documents keep their bytes. A null format is the vertical (<see cref="SequenceFormat"/>), which never has an <see cref="Original"/>.</remarks>
 public sealed record SequenceDocument(string Schema, int Version, Guid SequenceId, string Name,
     SequenceRate FrameRate, int AudioSampleRate, long DurationFrames, SequenceSource Source,
     IReadOnlyList<SequenceSegment> Segments, IReadOnlyList<SequenceTrack> Tracks,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAssembly? Assembly = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceBrollDocument? Broll = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceGraphicsDocument? Graphics = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceGraphicsDocument? Graphics = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Format = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceOriginal? Original = null)
 {
     // The projection whose clocks and rules the visual layers preserve (1–3): B-roll records it under v4 and graphics
     // under v5; with both, graphics.baseVersion is 4 and broll.baseVersion holds the assembly version.
-    [JsonIgnore] public int BaseVersion => Broll?.BaseVersion ?? Graphics?.BaseVersion ?? Version;
+    [JsonIgnore] public int BaseVersion => Broll?.BaseVersion ?? Graphics?.BaseVersion ??
+        (Format is null ? Version : SequenceFormat.BaseVersion(this));
+    [JsonIgnore] public SequenceGeometry Geometry => SequenceGeometry.For(Format);
 }
 
 public sealed record CaptionPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);
@@ -62,7 +67,7 @@ public static class SequenceProjection
     private const decimal Microseconds = 1_000_000m;
 
     public static SequenceDocument Build(Guid sequenceId, string name, SequenceSource source,
-        IReadOnlyList<SequenceSegmentInput> inputs)
+        IReadOnlyList<SequenceSegmentInput> inputs, string? format = null, SequenceOriginal? original = null)
     {
         var segments = new List<SequenceSegment>(inputs.Count);
         var video = new List<SequenceItem>();
@@ -95,9 +100,9 @@ public static class SequenceProjection
             cursor = endFrame;
         }
 
-        return new(Schema, Version, sequenceId, name, FrameRate, AudioRate.Numerator, cursor, source, segments,
+        return SequenceFormat.Wrap(new(Schema, Version, sequenceId, name, FrameRate, AudioRate.Numerator, cursor, source, segments,
             [new("video", "video", "frame", video), new("audio", "audio", "sample", audio),
-                new("captions", "captions", "frame", captions)]);
+                new("captions", "captions", "frame", captions)], Original: original), format);
     }
 
     internal static SequenceItem? MapStream(SequenceSource source, SequenceSourceStream stream,

@@ -17,8 +17,12 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 |---|---|
 | Pensar em aberturas e estruturas, ou achar onde o vídeo perde quem assiste | [Gancho e roteiro](references/gancho-e-roteiro.md) |
 | Ajustar zoom, legibilidade, rosto e tela, inserir B-roll ou sobrepor gráficos do motor de animação | [Enquadramento](references/enquadramento.md) |
+| Gravação em pé ou 4:3, B-roll e partes lado a lado numa sequência deitada | [A imagem na tela deitada](references/imagem-na-tela-deitada.md) |
+| Aproximar ou seguir a pessoa numa sequência deitada | [A pessoa na tela deitada](references/pessoa-na-tela-deitada.md) |
 | Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
+| Limpar a voz gravada: vento, barulho, «s», fala desigual | [Tratamento de voz](references/tratamento-de-voz.md) |
+| Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 
 Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.
@@ -39,10 +43,11 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 ## O que entra na sequência
 
 - **Uma gravação por sequência.** Todos os trechos vêm do original do projeto. Uma gravação nova entra como projeto novo: **Projetos** na tela, ou `POST /api/projects` com `file`, `name`, `authorizationType` e `authorizationConfirmed`. Transcreva antes de editar pela fala.
+- **Vertical ou deitada, a primeira versão decide** e as outras mantêm. Sem escolha, é vertical. Escolha em **Formato**, na tela, ou com `format: "horizontal"` na API. Na deitada, [legenda e título](references/legenda-e-titulo.md#na-tela-deitada) têm lugar próprio, e imagem que não é 16:9 pede uma [escolha](references/imagem-na-tela-deitada.md). Ela ainda recusa a capa das variantes e exportação acima de 20 minutos: confira a [regra e a lista](../../docs/index.html#formato-sequencia) antes de prometer.
 - **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.
-- **Música e som externo não entram.** A sequência só tem o som da própria gravação. Se o pedido incluir trilha, diga isso antes de montar.
+- **Música só entra se o usuário quiser**, uma por sequência, de um arquivo local que ele autorizou. [Música sob a fala](references/musica-sob-a-fala.md). Outro som externo, como efeito, não entra: se o pedido incluir, diga isso antes de montar.
 
 ## Retome ou monte uma versão da sequência
 
@@ -55,8 +60,8 @@ Quadros de vídeo e legenda usam a grade de 30 fps. Áudio de saída usa amostra
 
 ## Aplique acabamento à sequência
 
-1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Título e legendas ficam na área segura, no estilo aprovado: [Legenda e título](references/legenda-e-titulo.md).
-2. Use **Automatizar áudio do trecho** para ajustar ganho e balanço ao longo da fala. Use **Mixar faixa de áudio** para o nível, o balanço ou o silêncio da faixa inteira. Confira o WAV e os picos do QC. Repita a escuta no MP4 para verificar a entrada de fala ou pulsos após aparos e fades.
+1. Use **Compor e tratar imagem** para encaixe, recorte, fundo, enquadramento, efeitos e transições. Aplique a janela sobreposta em uma faixa de vídeo superior. Confira a borda da janela, a legibilidade do rosto e da tela e os quadros antes, durante e depois da transição. Título e legendas ficam na área segura, no estilo aprovado: [Legenda e título](references/legenda-e-titulo.md). Se a exportação com fades demorar, há a [transparência rápida](references/enquadramento.md#escolha-a-transparência-exata-ou-rápida).
+2. Use **Tratar a voz e automatizar áudio do trecho** para ajustar ganho e balanço ao longo da fala. Use **Tratar a voz e mixar faixa de áudio** para o nível, o balanço ou o silêncio da faixa inteira. Nas duas fica o [tratamento de voz](references/tratamento-de-voz.md), que é opcional. Confira o WAV e os picos do QC. Repita a escuta no MP4 para verificar a entrada de fala ou pulsos após aparos e fades.
 3. Pela API, consulte `capabilities.finishing` e envie `finish-video`, `finish-audio`, `finish-text` ou `mix-track` no mesmo fluxo de simulação e aplicação. Confira os grupos na revisão v3 e registre o ID e a receita no recibo. Compare o mesmo quadro com a versão anterior e isole a faixa ou o título quando precisar localizar a diferença. Consulte os [limites e unidades](../../docs/index.html#acabamento-sequencia) e os [exemplos de operações](../../docs/index.html#api-acabamento-sequencia).
 4. Use **Aplicar preset de zoom** quando o pedido definir uma mudança de enquadramento em um ponto da sequência. Consulte [Enquadramento e zoom](references/enquadramento.md#aplique-um-preset-de-zoom-na-sequência) para escolher a âncora, revisar a prancha do lote e conferir a saída.
 5. Use [Reenquadramento assistido](references/enquadramento.md#revise-o-reenquadramento-assistido) para revisar uma pessoa por tomada em 9:16, propor um recorte que a segue ou proteger um detalhe fixo da fonte. Compare a origem com o enquadramento atual e a proposta. Preserve o ajuste manual quando o relatório mostrar uma lacuna.
@@ -97,4 +102,4 @@ Use [Nível do MP4 e escuta A/B](references/revisao-do-audio.md#nível-do-mp4-e-
 3. Quando autorizado a registrar a decisão, escolha **Confirmar alerta**, **Descartar alerta** ou **Marcar como pendente**, inclua a nota necessária e use **Registrar decisão**. Confirme o registro em **Histórico de decisões** e guarde o link do alerta para retomar a mesma revisão.
 4. Pela API, agende `mode: "perception"` com `clipforge.sequence-review` v1. Em `completed`, consulte `/alerts` na rota do job, cada `/alerts/{alertId}` e seus `/frames/{frame}`. Compare os hashes com o manifesto. Para decidir, envie `clipforge.sequence-alert-decision` v1 a `/alerts/{alertId}/decisions` com UUID, versão esperada e decisão. Leia o alerta novamente para conferir o histórico. Um 409 pede nova leitura antes de outro registro. A janela, o método, a revisão, a assinatura e as evidências identificam a análise retomada. [Contratos e métodos](../../docs/index.html#api-percepcao-sequencia)
 
-Para ouvir o efeito de um tratamento sobre ruído estacionário, use [Escuta A/B na sequência](references/revisao-do-audio.md#escuta-ab-na-sequência).
+Para ouvir o tratamento de voz que vai para o vídeo, use [Compare antes e depois](references/tratamento-de-voz.md#compare-antes-e-depois). A [redução de ruído A/B](references/revisao-do-audio.md#escuta-ab-na-sequência) é uma experiência à parte, que não entra no vídeo.

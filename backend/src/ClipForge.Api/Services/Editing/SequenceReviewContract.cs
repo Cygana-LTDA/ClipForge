@@ -11,7 +11,8 @@ public sealed record SequenceReviewRequest(
     long? StartFrame, long? EndFrame, int? BoardCount, string? TrackId, string? ItemId, Guid? ReferenceRevisionId,
     SequenceReelsProfile? TextProfile = null, SequenceReframeRegion? ReframeRegion = null,
     SequenceAudioLevelRequest? AudioLevel = null, SequencePauseRequest? Pause = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PersonFramingOptions? PersonFraming = null)
 {
     public const string Contract = "clipforge.sequence-review";
     public const int MaxPreviewFrames = 900;
@@ -21,8 +22,12 @@ public sealed record SequenceReviewRequest(
     internal const string AudioRecoveryMode = "audio-recovery";
     internal const string AudioLevelMode = "audio-level";
     internal const string PauseMode = "pause-cut";
+    internal const string VoiceComparisonMode = "voice-comparison";
     internal static readonly string[] Modes = ["frame", "segment", "board", "audio", "comparison", "qc", "export",
-        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode];
+        "perception", AudioRecoveryMode, TextLegibilityMode, ReframingMode, AudioLevelMode, PauseMode, VoiceComparisonMode];
+    /// <summary>The modes that render the sound of the document. The final volume reads the exported file instead.</summary>
+    internal static bool HasSound(string mode) => mode is "segment" or "audio" or "qc" or "export" or "perception" or
+        AudioRecoveryMode or PauseMode or VoiceComparisonMode;
     internal static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
@@ -41,6 +46,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("Informe clipforge.sequence-review v1 e um requestId válido.");
         if (!Modes.Contains(Mode, StringComparer.Ordinal))
             throw new ArgumentException("Modo de revisão desconhecido.");
+        SequenceHorizontal.RequireReview(document.Format, Mode);
+        if (Mode == "export" && SequenceHorizontal.TooLong(document.Format, document.DurationFrames) is { } tooLong) throw new ArgumentException(tooLong);
         if ((Mode == AudioLevelMode) != (AudioLevel is not null) || (Mode == PauseMode) != (Pause is not null))
             throw new ArgumentException("Informe os parâmetros de áudio correspondentes ao modo de revisão.");
         // The loudness chosen with the clip (docs/index.html#montagem-clipe) comes before the machine's own profile. It only fills
@@ -48,18 +55,19 @@ public sealed record SequenceReviewRequest(
         var audioLevel = AudioLevel is { Profile: null } && document.Assembly?.Loudness is { } chosen
             ? (AudioLevel with { Limiter = AudioLevel.Limiter || chosen.Limiter && AudioLevel.Adjustment == "normalize" })
                 .Resolve(new(chosen.TargetLufs, chosen.ToleranceLufs, chosen.MaxTruePeakDbtp))
-            : AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.Default);
+            : AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.For(document.Format));
         Pause?.Validate();
         if (Mode == PauseMode && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A janela de escuta é definida pelas bordas da pausa.");
         if (TextProfile is not null && Mode != TextLegibilityMode)
             throw new ArgumentException("O perfil de texto só se aplica à revisão de legibilidade.");
-        var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.Default : null;
-        profile?.Validate();
+        var profile = Mode == TextLegibilityMode ? TextProfile ?? SequenceReelsProfile.For(document.Geometry) : null;
+        profile?.Validate(document.Geometry);
         if (ReframeRegion is not null && (Mode != ReframingMode || ItemId is null || !ReframeRegion.IsValid))
             throw new ArgumentException("Uma região de interesse válida exige o modo reenquadramento e um item de vídeo.");
         if (FollowPerson == true && Mode != ReframingMode)
             throw new ArgumentException("Seguir a pessoa exige o modo reenquadramento.");
+        var framing = SequenceHorizontalPerson.Require(document.Format, Mode == ReframingMode, FollowPerson == true, PersonFraming);
         if (document.DurationFrames <= 0)
             throw new SequenceMediaException("A sequência vazia não tem quadros para revisar.");
         if ((Mode != "comparison" && ReferenceRevisionId is not null) || ReferenceRevisionId == Guid.Empty)
@@ -76,7 +84,8 @@ public sealed record SequenceReviewRequest(
                 ?? throw new ArgumentException("A faixa isolada não pertence à revisão.");
             if (ItemId is not null && !track.Items.Any(item => item.Id == ItemId))
                 throw new ArgumentException("O item isolado não pertence à faixa.");
-            if (Mode is ("audio" or AudioRecoveryMode) && track.Kind != "audio")
+            if (Mode is ("audio" or AudioRecoveryMode or VoiceComparisonMode) && track.Kind != "audio" &&
+                !(Mode == "audio" && track.Kind == SequenceMusic.TrackKind))
                 throw new ArgumentException("Selecione a mixagem ou uma faixa de áudio.");
             if (Mode == ReframingMode && (track.Kind != "video" || track.Id == SequenceBroll.TrackId))
                 throw new ArgumentException("Selecione um item ou uma faixa de vídeo do original para o reenquadramento.");
@@ -89,7 +98,8 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O quadro inicial está fora da janela disponível.");
         if (Mode is ("frame" or "comparison") && EndFrame is not null)
             throw new ArgumentException("Informe apenas o quadro inicial para uma imagem.");
-        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode or AudioLevelMode;
+        var limited = Mode is "audio" or "segment" or "perception" or AudioRecoveryMode or TextLegibilityMode or ReframingMode or AudioLevelMode or
+            VoiceComparisonMode;
         var end = Mode switch
         {
             "frame" or "comparison" => start + 1,
@@ -100,11 +110,14 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("O fim exclusivo deve ficar depois do início e dentro da revisão.");
         if (limited && end - start > MaxPreviewFrames)
             throw new ArgumentException("Este modo de revisão aceita até 900 quadros por pedido.");
+        if (Mode == VoiceComparisonMode && !new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>())
+                .Voices(start, end, TrackId, ItemId).Any())
+            throw new ArgumentException("Nenhum som desta janela tem tratamento de voz. Ligue o tratamento em um trecho ou na faixa antes de comparar.");
         var count = (int)Math.Min(end - start, BoardCount ?? 6);
         var frames = Mode == "board" && count > 1
             ? Enumerable.Range(0, count).Select(index => start + index * (end - start - 1) / (count - 1)).ToArray()
             : Mode is "board" or "frame" or "comparison" ? [start] : Array.Empty<long>();
-        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion, audioLevel, Pause, FollowPerson == true ? true : null);
+        return new(Mode, start, end, frames, TrackId, ItemId, ReferenceRevisionId, profile, ReframeRegion, audioLevel, Pause, FollowPerson == true ? true : null, framing);
     }
 }
 
@@ -114,7 +127,8 @@ public sealed record SequenceReviewSpec(string Mode, long StartFrame, long EndFr
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceReframeRegion? ReframeRegion = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceAudioLevelSpec? AudioLevel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequencePauseRequest? Pause = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FollowPerson = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PersonFramingOptions? PersonFraming = null);
 
 public sealed record SequenceReviewInputs(string Recipe, string RevisionSha256, string SourceSha256,
     IReadOnlyList<SequenceDependency> Cuts, IReadOnlyList<SequenceDependency> Transcripts,

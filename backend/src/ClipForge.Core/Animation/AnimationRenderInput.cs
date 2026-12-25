@@ -60,7 +60,7 @@ public sealed record AnimationRenderOverlay(int StartFrame, int EndFrame)
 }
 
 /// <summary>
-/// Render profiles: <c>draft</c> (720 × 1280 scale), <c>delivery</c> (1080 × 1920), one-off <c>frame</c> PNGs, the
+/// Render profiles: <c>draft</c> (2/3 of the frame), <c>delivery</c> (the whole frame), one-off <c>frame</c> PNGs, the
 /// layout <c>lint</c> (no video: sampled frames are measured and a lint file is written; <see cref="AnimationLintPlan"/>)
 /// and <c>overlay</c> (render-input v3: a frame range captured as RGBA PNG with a transparent page, packed without
 /// re-encoding in a MOV, no audio; composed over a sequence by FFmpeg).
@@ -106,19 +106,24 @@ public sealed record AnimationRenderCapture(
     /// <summary>
     /// JPEG q92 for video profiles (F0: same cost as q80 and SSIM 0.987/0.971 on the worst text
     /// crop) and PNG for one-off frames. The draft is captured at device scale 0.6666667 instead
-    /// of being downscaled later; delivery is always rendered again from the same document.
+    /// of being downscaled later; delivery is always rendered again from the same document. The output is the frame of the
+    /// document (<paramref name="format"/>; null is the vertical) at that scale.
     /// </summary>
-    public static AnimationRenderCapture ForProfile(string profile) => profile switch
+    public static AnimationRenderCapture ForProfile(string profile, FrameFormat? format = null)
     {
-        AnimationRenderProfiles.Draft => new("beginFrame", "captureScreenshot", "jpeg", 92, 0.6666667, 720, 1280),
-        AnimationRenderProfiles.Delivery => new("beginFrame", "captureScreenshot", "jpeg", 92, 1, 1080, 1920),
-        AnimationRenderProfiles.Frame => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
-        // The lint's layout pass; its motion pass runs at a fixed 0.25 scale chosen by the renderer (docs, #animacao-lint).
-        AnimationRenderProfiles.Lint => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
-        // Alpha needs PNG (F0 decision: PNG only with alpha); the page and the default background are transparent.
-        AnimationRenderProfiles.Overlay => new("beginFrame", "captureScreenshot", "png", null, 1, 1080, 1920),
-        _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Perfil de render desconhecido."),
-    };
+        var (width, height) = format is null ? (FrameFormat.Default.Width, FrameFormat.Default.Height) : (format.Width, format.Height);
+        return profile switch
+        {
+            AnimationRenderProfiles.Draft => new("beginFrame", "captureScreenshot", "jpeg", 92, 0.6666667, width * 2 / 3, height * 2 / 3),
+            AnimationRenderProfiles.Delivery => new("beginFrame", "captureScreenshot", "jpeg", 92, 1, width, height),
+            AnimationRenderProfiles.Frame => new("beginFrame", "captureScreenshot", "png", null, 1, width, height),
+            // The lint's layout pass; its motion pass runs at a fixed 0.25 scale chosen by the renderer (docs, #animacao-lint).
+            AnimationRenderProfiles.Lint => new("beginFrame", "captureScreenshot", "png", null, 1, width, height),
+            // Alpha needs PNG (F0 decision: PNG only with alpha); the page and the default background are transparent.
+            AnimationRenderProfiles.Overlay => new("beginFrame", "captureScreenshot", "png", null, 1, width, height),
+            _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Perfil de render desconhecido."),
+        };
+    }
 }
 
 /// <summary>

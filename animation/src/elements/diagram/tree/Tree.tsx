@@ -1,9 +1,11 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
 import { drawSequence } from '../draw.ts';
 import { toPathData } from '../path.ts';
 import { StrokeLayer, type SvgPath } from '../StrokeLayer.tsx';
+import { lyingEdgePath, wideTreeLayout } from './horizontal.ts';
 import { boxPath, edgePath, nodeProgress, treeArea, treeLayout } from './layout.ts';
 import type { TreeContentProps, TreeProps } from './manifest.ts';
 
@@ -23,15 +25,18 @@ export interface TreeViewProps {
 
 /** The tree at a frame: connectors, boxes and labels. Throws on a node list the layout rejects (never repairs it). */
 export function TreeView({ props, x, y, width, color, nodeColor, fontFamily, frame, base }: TreeViewProps) {
-  const layout = treeLayout(props.nodes, treeArea(props, x, y, width));
+  const { horizontal, captionArea } = useScreen();
+  const area = treeArea(props, x, y, width);
+  const layout = horizontal ? wideTreeLayout(props.nodes, area, captionArea.top) : treeLayout(props.nodes, area);
   if (!layout.ok) throw new Error(`runtime.render_failed: diagram.tree: ${layout.reason}`);
   const timing = { stagger: props.stagger, edgeFrames: props.edgeFrames, nodeFrames: props.nodeFrames };
+  const connector = 'lying' in layout && layout.lying ? lyingEdgePath : edgePath;
   const paths: SvgPath[] = [];
   const labels: { index: number; opacity: number }[] = [];
   layout.nodes.forEach((node, i) => {
     const progress = nodeProgress(frame, i, node.parent !== null, timing);
     if (node.parent !== null) {
-      paths.push({ d: toPathData(drawSequence([edgePath(layout.nodes[node.parent], node)], progress.edge).strokes), color, width: props.strokeWidth });
+      paths.push({ d: toPathData(drawSequence([connector(layout.nodes[node.parent], node)], progress.edge).strokes), color, width: props.strokeWidth });
     }
     paths.push({ d: toPathData(drawSequence([boxPath(node)], progress.box).strokes), color: nodeColor, width: props.strokeWidth });
     labels.push({ index: i, opacity: progress.label });

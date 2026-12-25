@@ -2,14 +2,18 @@
   python comandos/imagens.py --lista                      {item, stamp} de cada item, um JSON por linha
   python comandos/imagens.py --pasta PASTA [--item T/ID]  desenha e diz cada arquivo, um JSON por linha; sem --item, tudo
 O `stamp` muda quando muda a ficha, o arquivo do item ou o código que o desenha: é ele que diz qual imagem ficou velha.
+As imagens saem no formato da pasta em que o comando roda. A biblioteca guarda uma por item, a vertical.
 Item que declara não ter figura própria ({'sem_imagem': True} no exemplo) sai com o motivo, em `why`; som e música também, já na lista."""
 import os,sys,json,re,argparse,hashlib
 A=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__=='__main__' or A not in sys.path: sys.path.insert(0,A)
+if __name__=='__main__': from comandos import daqui; daqui.formato()
 import numpy as np
 from comandos import acervo as C
+import formato
+from motor import W,H
 VERSAO=1      # some um quando este comando passar a desenhar de outro jeito: todas as imagens são refeitas
-CELAS=dict(personagem=(100,150),lugar=(180,320),objeto=(170,170),acao=(110,150),efeito=(180,280)); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
+CELAS=dict(personagem=(100,150),lugar=(W,H),objeto=(170,170),acao=(110,150),efeito=formato.escolhe((180,280),(W,H))); ZOOM=dict(lugar=2,efeito=2)      # pixels da tela do estúdio; o zoom é inteiro, para o pixel não borrar
 SEM='a ficha diz que este item não tem figura própria'; SEM_SOM='som e música não têm imagem'
 COMPARA=dict(raio_ceu=1,tremor=1)      # efeitos que um quadro só não mostra, e a versão de como são mostrados: some um ao mudar
 SO_TEXTO=('resumo','nome','canal','arquivo','exemplo')      # o que se lê na ficha e não muda o desenho
@@ -40,11 +44,9 @@ def nome(d): return f"{d['tipo']}/{d['id']}"
 def _diz(**k): print(json.dumps(k,ensure_ascii=False),flush=True)
 def _de_perto(d,I):
     """Efeito pequeno (uma gota, um brilho) some ao lado da pessoa inteira: a imagem é cortada em volta do que ele muda."""
-    import estudio
     if C.exemplo(d).get('lugar') or d['id'].split('_')[0] in('cartela','transicao','moldura'): return I
     t=.12 if d['id']=='plim' else .9 if d['id'] in('clarao','confete') else .5      # o mesmo instante de acervo._efeito
-    p=estudio.Plano('_acervo',dur=1.5,atores=[estudio.Ator('florista',pos=(0,3.4),acao='segurar',objeto='lanterna')],camera=dict(z=1.1,y=1.35,hz=138),legenda=False)
-    m=np.abs(I-C._reduz(C._cena(C._filme(),p,t)[20:300],*CELAS['efeito'])).max(-1)>.03
+    m=np.abs(I-C._reduz(C._cena(C._filme(),C._plano_neutro('florista'),t)[C.CORTE],*CELAS['efeito'])).max(-1)>.03
     if not m.any(): return I
     H,L=m.shape; l=np.where(m.any(1))[0]; c=np.where(m.any(0))[0]; w=max(96,c[-1]-c[0]+40,(l[-1]-l[0]+40)*2//3); h=max(96,l[-1]-l[0]+40,w*2//3)
     if w*h>.4*H*L: return I

@@ -172,6 +172,19 @@ public sealed class AnimationFixtureTests
             Plan(AnimationRenderPlan.ForVideo(300, Cuts(false, false))));
     }
 
+    /// <summary>The overlay is of the format of its document. The sequence is who compares sizes (SequenceGraphicsTests).</summary>
+    [Theory]
+    [InlineData("horizontal-own-measures", 1920)]
+    [InlineData("vertical-base-measures", 1080)]
+    public void The_size_of_the_document_never_refuses_an_overlay(string document, int width)
+    {
+        var context = AnimationFixtures.LoadContext(AnimationFixtures.FullPath("context", "formats.context.json"));
+        var composition = AnimationDocumentValidator.Validate(
+            AnimationFixtures.ReadText(AnimationFixtures.FullPath("documents", "valid", document + ".json")), context).Composition!;
+        Assert.Equal(width, composition.Width);
+        Assert.DoesNotContain(AnimationOverlay.Check(composition, context.Manifest, 0, 30), issue => issue.Path is "/width" or "/height");
+    }
+
     private static void AssertIssues(JsonElement expectedRoot, IReadOnlyList<AnimationIssue> actual)
     {
         var expected = expectedRoot.GetProperty("issues").EnumerateArray()
@@ -209,6 +222,11 @@ public sealed class AnimationFixtureTests
         if (resolved.TryGetProperty("version", out var version))
         {
             Assert.Equal(version.GetInt32(), composition.Version);
+        }
+
+        if (resolved.TryGetProperty("width", out var width))
+        {
+            Assert.Equal((width.GetInt32(), resolved.GetProperty("height").GetInt32()), (composition.Width, composition.Height));
         }
 
         // Only when the document has it, so a composition from before the field keeps its bytes.

@@ -1,0 +1,68 @@
+{
+  "document": "links.json",
+  "context": "../../context/templates.context.json",
+  "note": "Vínculos com outra camada: ela existe e não é a própria, a prop é um valor animado do elemento, e o lugar só se sabe por motion.move, motion.path e map.route. Os círculos contam quem leva a camada: 6 segue a 5, que ele mesmo leva, e os grupos 11 e 13 seguem um a filha do outro.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "track.range",
+      "path": "/scenes/0/layers/14/props/x/to/1"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/0/props/opacity/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/0/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/1/props/opacity/prop"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/1/props/x/prop"
+    },
+    {
+      "severity": "error",
+      "code": "track.link_circle",
+      "path": "/scenes/0/layers/2/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link_circle",
+      "path": "/scenes/0/layers/3/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link_circle",
+      "path": "/scenes/0/layers/5/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/6/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link",
+      "path": "/scenes/0/layers/6/props/copies/0/scale/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link_circle",
+      "path": "/scenes/0/layers/10/props/x/of"
+    },
+    {
+      "severity": "error",
+      "code": "track.link_circle",
+      "path": "/scenes/0/layers/12/props/y/of"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ café) e galpao_patio (o portão visto de fora, com caminhão, van e pôr do sol
 Móveis soltos: porta_paletes, empilhadeira, palete_filme, placa_balde, plataforma, ponto_wifi, cabo_grosso, cacto (chame cores() antes) e ceu_poente (céu).
 Estados do galpao: portao 0..1, piso dict(xis=1) (um X de fita no chão), ap0..ap3 dict(luz=), plataforma, escadinha, empilhadeira, cabo, calha, pilar, teto
 (esconda o teto nas câmeras do alto). SalaSol: o sol entra por buracos no teto e no portão e faz sombra das pessoas."""
-import motor
+import motor,formato
 from salas import *
 from motor import acaso_v,hexs
 from acervo.objetos.galpao import *
@@ -89,7 +89,7 @@ def _casca(S,portao=True):
     S.livre=dict(x=(-LADO+.4,LADO-.4),y=(.08,13.),z=(FRENTE-5,FUNDO+9))
 @ambiente('galpao')
 def _():
-    cores(); S=SalaSol(cx=90,horiz=160,olho=1.5); S.amb,S.forca=.235,.50; S.alcance=3.2; S.luz_ator=(1.,.96,.90)
+    cores(); S=SalaSol(cx=90,horiz=160,olho=1.5); S.deitada=dict(cx=240,hz=130,f=252); S.amb,S.forca=.235,.50; S.alcance=3.2; S.luz_ator=(1.,.96,.90)
     _casca(S); S.ceu=ceu_poente(90,160,(0,16),16); S.sol=dict(dir=(-.3,.9,.25),panos=[],forca=.42)
     hx,hz_=XIS[0]-.36*TETO,XIS[1]+.30*TETO; S.sois=[dict(dir=(-.36,1.,.30),eixo=1,plano=TETO,ret=(hx-1.55,hz_-1.25,hx+1.55,hz_+1.25),ripas=((hx-.53,hx-.47),(hx+.47,hx+.53)),ate=6.),dict(dir=(.0,.24,1.),eixo=2,plano=FUNDO,ret=(-1.8,0.,1.8,3.5),chave='portao',ate=14.)]
     # portão de enrolar e o lado de fora
@@ -130,7 +130,7 @@ def _():
 # canto do café --------------------------------------------------------------------------------------------------------
 @ambiente('galpao_cafe')
 def _():
-    cores(); S=SalaSol(cx=90,horiz=160,olho=1.5); S.amb,S.forca=.24,.50; S.luz_ator=(1.,.96,.90)
+    cores(); S=SalaSol(cx=90,horiz=160,olho=1.5); S.deitada=dict(cx=240,hz=95,f=335); S.amb,S.forca=.24,.50; S.luz_ator=(1.,.96,.90)
     def par(q):
         f=(q.face=='frente')|(q.face=='tras')|(q.face=='esq')|(q.face=='dir'); a=np.where((q.face=='frente')|(q.face=='tras'),q.x,q.z); b=f&(q.y<1.25); q.pinta(b,'compensado',soma=-.06); q.pinta(b&(np.mod(a,.30)<np.maximum(q.fu,.012)),nivel=-1); q.pinta(f&(np.abs(q.y-1.27)<.04),'ocre',soma=.1); q.pinta(f&(q.y>1.31)&(np.mod(a,.36)<np.maximum(q.fu,.05)),nivel=-1)
     def piso(q): f=q.face=='topo'; q.pinta(f&(q.grade(q.x+.6,q.fu,1.2)|q.grade(q.z,q.fv,1.2)),nivel=-1); i,j=np.floor(q.x/1.2+.5).astype(int),np.floor(q.z/1.2).astype(int); q.pinta(f,soma=np.array([-.03,0,.0,.03])[(acaso_v(i,j,5)*4).astype(int)])
@@ -159,13 +159,13 @@ def _():
     with S.nome('geladeira'): S.caixa(2.75,0,7.6,.72,1.72,.70,'caixa_c',.12,tex=lambda q:(q.pinta((q.face=='frente')&(np.abs(q.v-1.16)<q.fv),nivel=-2),fx(q,(q.face=='frente')&q.ret(.06,.8,.10,1.08),'preto',2),fx(q,(q.face=='frente')&q.ret(.30,1.34,.42,1.48),'fita',4),fx(q,(q.face=='frente')&q.ret(.46,.86,.56,.98),'ocre',4)))
     S.caixa(2.75,1.72,7.6,.5,.3,.45,'caixa_a',.05,tex=tex_caixa(3))
     quadro(S,-3.4,1.35,5.6,-90,w=1.7,h=1.05,mat='caixa_b',moldura='compensado',tex=lambda q:[fx(q,(q.face=='frente')&q.ret(a,b,a+.22,b+.26),m,n) for a,b,m,n in ((.12,.6,'fita',4),(.45,.52,'faixa',4),(.8,.62,'fita',3),(1.2,.5,'caixa_d',4),(.25,.18,'fita',3),(.7,.16,'poente',4),(1.15,.14,'fita',4))])
-    porta_paletes(S,4.5,5.4,90,sem=71,fim=True); porta_paletes(S,4.5,2.8,90,sem=72,leve=True); palete_filme(S,-2.7,3.0,8,1.1)
+    porta_paletes(S,4.5,5.4,90,sem=71,fim=True); porta_paletes(S,4.5,2.8,90,sem=72,leve=True); palete_filme(S,-2.7,formato.escolhe(3.0,1.1),8,1.1)
     banco(S,-1.9,6.7,h=.6,mat='azulao'); banco(S,1.7,7.1,h=.6,mat='azulao'); planta(S,1.95,7.75,alt=.0+1.35,pote='ocre',semente=4)
     lampada_pendente(S,0.,5.,3.0,teto=4.4,forca=.10,raio=2.6)
     return S
 @ambiente('galpao_patio')
 def _():
-    cores(); S=SalaSol(cx=90,horiz=172,olho=1.55); S.amb,S.forca=.27,.52; S.alcance=7.; S.luz_ator=(1.02,.93,.82)
+    cores(); S=SalaSol(cx=90,horiz=172,olho=1.55); S.deitada=dict(cx=240,hz=130,f=252,x=.45); S.amb,S.forca=.27,.52; S.alcance=7.; S.luz_ator=(1.02,.93,.82)
     S.ceu=ceu_poente(90,172,(56,37),19)
     def chao(q):
         f=q.face=='topo'; q.pinta(f,soma=np.array([-.03,0,0,.03])[(acaso_v(np.floor(q.x/1.3+q.z*.2).astype(int),np.floor(q.z/.9).astype(int),2)*4).astype(int)]); q.pinta(f&(acaso_v(np.floor(q.x*9).astype(int),np.floor(q.z*9).astype(int),4)>.985)&(q.z<9),nivel=-1)

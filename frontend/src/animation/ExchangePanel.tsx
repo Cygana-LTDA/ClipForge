@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { ValidationIssue } from '@clipforge/animation'
+import type { FrameFormat } from '../frameFormats'
 import { animationApi, isAbort } from './animationApi'
 import type { AnimationProject, AnimationRevision } from './animationApi'
 import {
@@ -8,6 +9,7 @@ import {
   packageLanguages, parseApplyResult, parseImportPreview, previewVerdict, staleReasons,
 } from './animationExchange'
 import type { ApplyResult, ExchangeError, ImportPreview } from './animationExchange'
+import { importFormatChange } from './documentFormat'
 
 /**
  * GPT/Claude exchange of the animation engine (docs/index.html#animacao-intercambio) on screen: export the
@@ -18,6 +20,8 @@ import type { ApplyResult, ExchangeError, ImportPreview } from './animationExcha
 
 type Props = {
   projectId: string
+  /** Format of the project: a file made for the other one is refused before the API is asked. */
+  format: FrameFormat
   project: AnimationProject | null
   /** The project's current revision (the one the package carries); null before the first save. */
   currentRevision: AnimationRevision | null
@@ -65,6 +69,7 @@ function download(blob: Blob, fileName: string) {
 }
 
 function ExportCard({ projectId, project, currentRevision, brands, editorDocument, dirty }: Pick<Props, 'projectId' | 'project' | 'currentRevision' | 'brands' | 'editorDocument' | 'dirty'>) {
+  // The package asks for a vertical piece unless the brief says otherwise, so the horizontal starts written there.
   const [form, setForm] = useState({ language: 'pt-BR', brief: '', brand: '', narrationRevisionId: '', transcriptRevisionId: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ExchangeError | null>(null)
@@ -149,7 +154,7 @@ function ExportCard({ projectId, project, currentRevision, brands, editorDocumen
 
 type Chosen = { name: string; bytes: ArrayBuffer }
 
-function ImportCard({ projectId, currentRevision, dirty, onApplied, onOpenRevision }: Pick<Props, 'projectId' | 'currentRevision' | 'dirty' | 'onApplied' | 'onOpenRevision'>) {
+function ImportCard({ projectId, format, currentRevision, dirty, onApplied, onOpenRevision }: Pick<Props, 'projectId' | 'format' | 'currentRevision' | 'dirty' | 'onApplied' | 'onOpenRevision'>) {
   const [chosen, setChosen] = useState<Chosen | null>(null)
   const [phase, setPhase] = useState<'idle' | 'reading' | 'previewing' | 'applying'>('idle')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
@@ -175,6 +180,11 @@ function ImportCard({ projectId, currentRevision, dirty, onApplied, onOpenRevisi
     try {
       const bytes = await file.arrayBuffer()
       if (current.signal.aborted) return
+      const otherFormat = importFormatChange(bytes, format)
+      if (otherFormat) {
+        setError({ tone: 'invalid', issues: [], title: 'Arquivo de outro formato', message: otherFormat + ' Nada foi gravado.' })
+        return
+      }
       setChosen({ name: file.name, bytes })
       setPhase('previewing')
       const next = parseImportPreview(await animationApi.previewImport(projectId, bytes, current.signal))
@@ -278,6 +288,6 @@ export default function ExchangePanel(props: Props) {
   return <div className="animation-props animation-exchange">
     <p className="animation-muted">Intercâmbio por arquivos com o ChatGPT ou o Claude: o ClipForge exporta um pacote e importa a resposta; nenhuma IA é chamada daqui. Aprovar ou aplicar uma importação não autoriza publicar a peça.</p>
     <ExportCard projectId={props.projectId} project={props.project} currentRevision={props.currentRevision} brands={props.brands} editorDocument={props.editorDocument} dirty={props.dirty} />
-    <ImportCard projectId={props.projectId} currentRevision={props.currentRevision} dirty={props.dirty} onApplied={props.onApplied} onOpenRevision={props.onOpenRevision} />
+    <ImportCard projectId={props.projectId} format={props.format} currentRevision={props.currentRevision} dirty={props.dirty} onApplied={props.onApplied} onOpenRevision={props.onOpenRevision} />
   </div>
 }

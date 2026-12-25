@@ -1,0 +1,38 @@
+{
+  "document": "track-not-finite.json",
+  "context": "../../context/templates.context.json",
+  "note": "1e400 dentro de um valor animado: number.not_finite onde se lê um número; na curva, que é texto, o erro do próprio campo. Um número finito grande demais é track.value.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/layers/0/props/opacity/value"
+    },
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/layers/0/props/x/points/0/frame"
+    },
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/layers/0/props/x/points/0/value"
+    },
+    {
+      "severity": "error",
+      "code": "track.type",
+      "path": "/scenes/0/layers/0/props/x/points/0/curve"
+    },
+    {
+      "severity": "error",
+      "code": "number.not_finite",
+      "path": "/scenes/0/layers/0/props/x/points/1/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.value",
+      "path": "/scenes/0/layers/1/props/x/value"
+    }
+  ]
+}

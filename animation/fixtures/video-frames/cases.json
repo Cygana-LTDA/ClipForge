@@ -1,6 +1,7 @@
 {
-  "description": "Range rule of the pre-extracted video frames (docs/index.html#animacao-runtime, 'Video como quadros extraidos'). Each case is run by animation/render/lib/video-frames.mjs (test/unit/video-frames.test.mjs) and by ClipForge.Core AnimationVideoFrames (AnimationVideoFramesTests) with a simulated FFmpeg: extracting [s, s + L) of a video of N frames produces clamp(N - s, 0, L) frames. `composition` is a minimal resolved composition (only the fields the rule reads); `videoFrames` is N per asset; `known` are earlier extraction results (the API frame cache); `windows` are absolute frame ranges [start, end) (overlay range, frame requests); a case may give `request` instead ({ profile, frames } or { profile, overlay: { startFrame, endFrame } }, as in the render input), whose windows both implementations compute with their profile-window rule (profileWindows / AnimationVideoFrames.ProfileWindows: the requested frames plus the mount frame [0, 1) the runtime settles in ready, merged; null for the whole-composition profiles) and compare with `expected.windows`. Expected: `usages` compared as a set sorted by (assetId, start, length, loop), `primaryRanges`, `plannedFrames`, `extractions` ([start, length] in call order, per asset) and `count` per asset, or `error` ({ code, assetId }) and nothing else.",
+  "description": "Range rule of the pre-extracted video frames (docs/index.html#animacao-runtime, 'Video como quadros extraidos'). Each case is run by animation/render/lib/video-frames.mjs (test/unit/video-frames.test.mjs) and by ClipForge.Core AnimationVideoFrames (AnimationVideoFramesTests) with a simulated FFmpeg: extracting [s, s + L) of a video of N frames produces clamp(N - s, 0, L) frames. `composition` is a minimal resolved composition (only the fields the rule reads); `videoFrames` is N per asset; `known` are earlier extraction results (the API frame cache); `windows` are absolute frame ranges [start, end) (overlay range, frame requests); a case may give `request` instead ({ profile, frames } or { profile, overlay: { startFrame, endFrame } }, as in the render input), whose windows both implementations compute with their profile-window rule (profileWindows / AnimationVideoFrames.ProfileWindows: the requested frames plus the mount frame [0, 1) the runtime settles in ready, merged; null for the whole-composition profiles) and compare with `expected.windows`. Expected: `usages` compared as a set sorted by (assetId, start, length, loop), where `first` is the index the usage plays from, written only when a window cut its beginning, `primaryRanges`, `plannedFrames`, `extractions` ([start, length] in call order, per asset) and `count` per asset, or `error` ({ code, assetId }) and nothing else.",
   "limit": 10800,
+  "limitHorizontal": 72000,
   "cases": [
     {
       "name": "layer-basic",
@@ -229,7 +230,7 @@
         ] }
       ] },
       "expected": {
-        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 40, "length": 30, "loop": true }],
+        "usages": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "start": 40, "length": 30, "loop": true, "first": 0 }],
         "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[40, 70]] },
         "plannedFrames": 30,
         "extractions": { "e2000000-0000-4000-8000-000000000001": [[40, 30]] },
@@ -251,8 +252,8 @@
       ] },
       "expected": {
         "usages": [
-          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 1, "length": 1, "loop": true },
-          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 140, "length": 1, "loop": true }
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 1, "length": 1, "loop": true, "first": 0 },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 140, "length": 1, "loop": true, "first": 0 }
         ],
         "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[1, 2], [140, 141]] },
         "plannedFrames": 2,
@@ -369,9 +370,9 @@
         "windows": [[0, 1], [10, 11], [40, 41], [70, 71]],
         "usages": [
           { "assetId": "", "start": 60, "length": 1, "loop": true },
-          { "assetId": "", "start": 70, "length": 1, "loop": true },
-          { "assetId": "", "start": 100, "length": 1, "loop": true },
-          { "assetId": "", "start": 130, "length": 1, "loop": true }
+          { "assetId": "", "start": 70, "length": 1, "loop": true, "first": 60 },
+          { "assetId": "", "start": 100, "length": 1, "loop": true, "first": 60 },
+          { "assetId": "", "start": 130, "length": 1, "loop": true, "first": 60 }
         ],
         "primaryRanges": { "": [[60, 61], [70, 71], [100, 101], [130, 131]] },
         "plannedFrames": 4,
@@ -395,7 +396,7 @@
         "windows": [[0, 1], [100, 130]],
         "usages": [
           { "assetId": "", "start": 0, "length": 1, "loop": true },
-          { "assetId": "", "start": 100, "length": 30, "loop": true }
+          { "assetId": "", "start": 100, "length": 30, "loop": true, "first": 0 }
         ],
         "primaryRanges": { "": [[0, 1], [100, 130]] },
         "plannedFrames": 31,
@@ -418,7 +419,7 @@
       ] },
       "expected": {
         "windows": [[0, 1], [61, 63]],
-        "usages": [{ "assetId": "", "start": 1, "length": 2, "loop": true }],
+        "usages": [{ "assetId": "", "start": 1, "length": 2, "loop": true, "first": 0 }],
         "primaryRanges": { "": [[1, 3]] },
         "plannedFrames": 2,
         "extractions": { "": [[1, 2]] },
@@ -442,7 +443,7 @@
         "windows": [[0, 1], [55, 56], [60, 61]],
         "usages": [
           { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 1, "loop": true },
-          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 49, "length": 1, "loop": true }
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 49, "length": 1, "loop": true, "first": 0 }
         ],
         "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 1], [49, 50]] },
         "plannedFrames": 2,
@@ -491,6 +492,103 @@
         "plannedFrames": 30,
         "extractions": { "": [[0, 30]] },
         "count": { "": 30 }
+      }
+    },
+    {
+      "name": "frame-alone-after-the-end-holds-the-last",
+      "note": "The video (120 frames) plays from index 105 and ends at frame 15 of the layer. Frame 29 alone wants index 134, which does not exist: the start is good, so the end is looked for behind it, from the last frame known to exist (105, the mount frame).",
+      "request": { "profile": "frame", "frames": [29] },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 120 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 30, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 30,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 3.5, "loop": false } }
+        ] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [29, 30]],
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 105, "length": 1, "loop": false },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 134, "length": 1, "loop": false, "first": 105 }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[105, 106], [134, 135]] },
+        "plannedFrames": 2,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[105, 1], [134, 1], [105, 30]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 120 }
+      }
+    },
+    {
+      "name": "frame-alone-after-the-end-wraps",
+      "note": "The same without a video on frame 0 and with loop: index 600 of a video of 120 frames. The search goes back 60, 120, 240 and 480 frames, stops at the start of the layer and finds N; index 600 mod 120 is already there.",
+      "request": { "profile": "frame", "frames": [610] },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 120 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 700, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 10, "endFrame": 700,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [610, 611]],
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 600, "length": 1, "loop": true, "first": 0 }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[600, 601]] },
+        "plannedFrames": 1,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[600, 1], [540, 61], [420, 121], [180, 241], [0, 181]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 120 }
+      }
+    },
+    {
+      "name": "frame-alone-of-a-start-past-the-end",
+      "note": "A start past the end is still the error, also in a frame alone: nothing exists from index 300 on.",
+      "request": { "profile": "frame", "frames": [50] },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 120 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 90, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 90,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 10, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [50, 51]],
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 300, "length": 1, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 350, "length": 1, "loop": true, "first": 300 }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[300, 301], [350, 351]] },
+        "plannedFrames": 2,
+        "error": { "code": "start_after_end", "assetId": "e2000000-0000-4000-8000-000000000001" }
+      }
+    },
+    {
+      "name": "frame-alone-with-a-bad-start-beside-a-good-one",
+      "note": "Frame 200 shows a layer that already wrapped (index 200 of 120) and one that starts past the end (index 150). The whole composition crosses the end and lets the second one wrap, so the frame alone does the same.",
+      "request": { "profile": "frame", "frames": [200] },
+      "assets": [{ "assetId": "e2000000-0000-4000-8000-000000000001", "kind": "video" }],
+      "videoFrames": { "e2000000-0000-4000-8000-000000000001": 120 },
+      "composition": { "scenes": [
+        { "kind": "layers", "startFrame": 0, "durationFrames": 300, "layers": [
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 0, "endFrame": 300,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 0, "loop": true } },
+          { "element": { "id": "media.video", "version": 1 }, "startFrame": 200, "endFrame": 300,
+            "props": { "asset": "e2000000-0000-4000-8000-000000000001", "startSeconds": 5, "loop": true } }
+        ] }
+      ] },
+      "expected": {
+        "windows": [[0, 1], [200, 201]],
+        "usages": [
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 0, "length": 1, "loop": true },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 200, "length": 1, "loop": true, "first": 0 },
+          { "assetId": "e2000000-0000-4000-8000-000000000001", "start": 150, "length": 1, "loop": true }
+        ],
+        "primaryRanges": { "e2000000-0000-4000-8000-000000000001": [[0, 1], [150, 151], [200, 201]] },
+        "plannedFrames": 3,
+        "extractions": { "e2000000-0000-4000-8000-000000000001": [[0, 1], [150, 1], [200, 1], [90, 61], [30, 1], [80, 1]] },
+        "count": { "e2000000-0000-4000-8000-000000000001": 120 }
       }
     }
   ]

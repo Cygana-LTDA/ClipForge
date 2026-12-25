@@ -65,17 +65,27 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
     {
         ValidateActor(input.Actor);
         var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
-        var candidate = Candidate(Manual, input.Term, input.Region, input.Language, now);
-        var identity = Identity(candidate);
-        return MutateAsync("manual", key, new { identity }, input.Actor, async (db, token) =>
+        var source = ManualSource(input, now);
+        var candidate = Candidate(Manual, input.Term, input.Region, input.Language, source?.ObservedAtMs ?? now) with
         {
-            var old = await db.Set<Opportunity>().AsNoTracking().SingleOrDefaultAsync(row => row.Fingerprint == identity, token);
-            if (old is not null)
-                return old.Id;
+            SourceReference = source?.Url,
+        };
+        var identity = Identity(candidate);
+        // Without a source, request and observation keep the fingerprints from before the field existed: an old key still replays.
+        object effect = source is null ? new { identity } : new { identity, input.SourceUrl, input.ObservedAt };
+        var fingerprint = source is { } seen ? Hash(new { identity, seen.Url, seen.ObservedAtMs }) : identity;
+        return MutateAsync("manual", key, effect, input.Actor, async (db, token) =>
+        {
+            var entry = await db.Set<Opportunity>().AsNoTracking().SingleOrDefaultAsync(row => row.Fingerprint == identity, token);
+            if (entry is null)
+            {
+                entry = NewOpportunity(candidate, identity, now);
+                db.Set<Opportunity>().Add(entry);
+            }
+            else if (source is null || await db.Set<OpportunityObservation>().AnyAsync(row => row.Fingerprint == fingerprint, token))
+                return entry.Id;
 
-            var entry = NewOpportunity(candidate, identity, now);
-            db.Set<Opportunity>().Add(entry);
-            db.Set<OpportunityObservation>().Add(NewObservation(entry.Id, identity, candidate, now, null));
+            db.Set<OpportunityObservation>().Add(NewObservation(entry.Id, fingerprint, candidate, now, null));
             return entry.Id;
         }, ct);
     }
@@ -132,30 +142,14 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         return detail;
     }
 
-    public Task<OpportunityIngestResult> ImportAsync(byte[] bytes, string? key, CancellationToken ct)
-    {
-        var parsed = JsonSerializer.Deserialize<OpportunityImportInput>(bytes, ProductionJson.Options)
-            ?? throw Invalid("invalid_json", "O arquivo precisa conter um objeto JSON.");
-        ValidateActor(parsed.Producer);
-        var candidates = ValidateImport(parsed);
-        return IngestAsync(VidIq, candidates, bytes, key is null, key, ct, parsed.Producer);
-    }
-
     internal async Task<OpportunityIngestResult> IngestAsync(string source, IReadOnlyList<ObservationCandidate> candidates,
-        byte[] bytes, bool dryRun, string? key, CancellationToken ct, ProductionActor? actor = null)
+        byte[] bytes, CancellationToken ct)
     {
         var payloadHash = ProductionArtifactStore.GetHash(bytes);
-        var fingerprint = Hash(new { action = "import", source, payloadHash });
-        if (key is not null)
-            RequireKey(key);
-
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Database.OpenConnectionAsync(ct);
-        await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: dryRun);
+        await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: false);
         await db.Database.UseTransactionAsync(transaction, ct);
-        if (key is not null && await ReceiptAsync(db, key, fingerprint, ct) is { } receipt)
-            return JsonSerializer.Deserialize<OpportunityIngestResult>(receipt.ReceiptJson, ProductionJson.Options)
-                ?? throw new InvalidOperationException("O recibo de importação persistido está incompleto.");
 
         var entries = candidates.Select(row =>
         {
@@ -174,41 +168,35 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
         foreach (var (candidate, identity, observationFingerprint) in entries)
         {
-            var rank = Rank(source, candidate.SearchVolume, candidate.CompetitionScore, candidate.ProviderOverallScore);
+            var rank = Rank(source, candidate.SearchVolume, null, null);
             var knownOpportunity = opportunities.TryGetValue(identity, out var opportunity);
             if (!knownOpportunity)
             {
-                opportunity = NewOpportunity(candidate, identity, now, dryRun);
+                opportunity = NewOpportunity(candidate, identity, now);
                 opportunities.Add(identity, opportunity);
                 createdOpportunities++;
-                if (!dryRun)
-                    db.Set<Opportunity>().Add(opportunity);
+                db.Set<Opportunity>().Add(opportunity);
             }
 
             var knownObservation = observations.TryGetValue(observationFingerprint, out var observation);
             if (!knownObservation)
             {
-                observation = NewObservation(opportunity!.Id, observationFingerprint, candidate, now, payloadHash, dryRun);
+                observation = NewObservation(opportunity!.Id, observationFingerprint, candidate, now, payloadHash);
                 observations.Add(observationFingerprint, observation);
                 createdObservations++;
-                if (!dryRun)
-                    db.Set<OpportunityObservation>().Add(observation);
+                db.Set<OpportunityObservation>().Add(observation);
             }
 
             items.Add(new OpportunityIngestItem(candidate.Term, candidate.Region, candidate.Language,
-                PublicId(opportunity!.Id), PublicId(observation!.Id),
+                opportunity!.Id, observation!.Id,
                 knownObservation ? "duplicate" : knownOpportunity ? "new_observation" : "new_opportunity",
-                rank, candidate.ObservedCredits, candidate.ObservedCost, candidate.Currency));
+                rank));
         }
 
-        var result = new OpportunityIngestResult(source, dryRun, payloadHash, createdOpportunities, createdObservations,
+        var result = new OpportunityIngestResult(source, payloadHash, createdOpportunities, createdObservations,
             entries.Length - createdObservations, items);
-        if (dryRun)
-            return result;
         if (createdObservations > 0)
             await StorePayloadAsync(source, payloadHash, bytes, ct);
-        if (key is not null)
-            RecordReceipt(db, key, fingerprint, "vidiq_import", result, actor);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return result;
@@ -309,12 +297,10 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
     private static string PayloadPath(string source, string hash) =>
         $"production/opportunity-payloads/{hash}.{(source == Trends ? "xml" : "json")}";
 
-    private static Guid? PublicId(Guid id) => id == Guid.Empty ? null : id;
-
-    private static Opportunity NewOpportunity(ObservationCandidate candidate, string identity, long now, bool dryRun = false) =>
+    private static Opportunity NewOpportunity(ObservationCandidate candidate, string identity, long now) =>
         new()
         {
-            Id = dryRun ? Guid.Empty : Guid.NewGuid(),
+            Id = Guid.NewGuid(),
             Fingerprint = identity,
             Source = candidate.Source,
             Term = candidate.Term,
@@ -326,21 +312,16 @@ public sealed class OpportunityService(IDbContextFactory<AppDbContext> dbFactory
         };
 
     private static OpportunityObservation NewObservation(Guid id, string fingerprint, ObservationCandidate candidate, long now,
-        string? payloadHash, bool dryRun = false) => new()
+        string? payloadHash) => new()
         {
-            Id = dryRun ? Guid.Empty : Guid.NewGuid(),
+            Id = Guid.NewGuid(),
             OpportunityId = id,
             Fingerprint = fingerprint,
             ObservedAtMs = candidate.ObservedAtMs,
             RecordedAtMs = now,
             SearchVolume = candidate.SearchVolume,
-            CompetitionScore = candidate.CompetitionScore,
-            ProviderOverallScore = candidate.ProviderOverallScore,
-            ObservedCredits = candidate.ObservedCredits,
-            ObservedCost = candidate.ObservedCost,
-            Currency = candidate.Currency,
             SourceReference = candidate.SourceReference,
             PayloadSha256 = payloadHash,
-            RankScore = Rank(candidate.Source, candidate.SearchVolume, candidate.CompetitionScore, candidate.ProviderOverallScore).Score,
+            RankScore = Rank(candidate.Source, candidate.SearchVolume, null, null).Score,
         };
 }

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 
 export const SIGN_OFF_LOGOS = ['primary', 'symbol'] as const;
 
@@ -18,12 +18,19 @@ export const signOffEntry = defineEntry({
   category: 'cta',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 180 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     logo: { type: 'enum', required: false, default: 'primary', values: [...SIGN_OFF_LOGOS], label: 'Versão do logotipo' },
     slogan: { type: 'text', required: false, maxChars: 60, maxLines: 2, label: 'Assinatura' },
     site: { type: 'text', required: false, maxChars: 32, maxLines: 1, label: 'Site' },
     y: { type: 'integer', required: false, default: 800, min: 420, max: 1100, label: 'Centro do logotipo (px)' },
+  },
+  formats: {
+    horizontal: {
+      // The end screen of a long video stays longer.
+      durationRule: { kind: 'range', minFrames: 20, maxFrames: 600 },
+      props: { y: { default: 480, min: 240, max: 840 } },
+    },
   },
 });
 

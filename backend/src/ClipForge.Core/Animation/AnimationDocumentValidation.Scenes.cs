@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -16,6 +17,15 @@ internal sealed partial class AnimationDocumentValidation
     private readonly HashSet<string> sceneNames = new(StringComparer.Ordinal);
     private readonly HashSet<Guid> layerIds = [];
     private bool scenesUsable;
+
+    /// <summary>Good track props of the whole document, for their warnings.</summary>
+    private readonly List<(string Path, MotionTrack Track)> tracks = [];
+
+    /// <summary>Links to another layer of the scene being read (<see cref="CheckLinks"/>).</summary>
+    private readonly List<AnimationLinkUse> links = [];
+
+    /// <summary>Those of them that wobble, with the time they are on screen.</summary>
+    private readonly List<MotionPlacedWobble> wobbles = [];
 
     /// <summary>
     /// Absolute start of the next scene. It becomes null as soon as one scene has no duration;
@@ -36,6 +46,7 @@ internal sealed partial class AnimationDocumentValidation
         public AnimationEntryReference? TemplateReference { get; set; }
         public AnimationCatalogEntry? Template { get; set; }
         public JsonObject? Props { get; set; }
+        public IReadOnlyList<AnimationTrackUse> Tracks { get; set; } = [];
         public List<LayerState> Layers { get; } = [];
         public AnimationSceneTiming? Timing { get; set; }
         public AnimationTransition Transition { get; set; } = new(AnimationTransition.Cut);
@@ -65,18 +76,19 @@ internal sealed partial class AnimationDocumentValidation
 
     private void ReadScenes(JsonElement root)
     {
-        if (!reader.TryGetRequired(root, "scenes", "", out var array, hint: "Informe de 1 a 120 cenas.") ||
+        if (!reader.TryGetRequired(root, "scenes", "", out var array, hint: $"Informe de 1 a {AnimationComposition.MaxScenes(format)} cenas.") ||
             !reader.RequireArray(array, "/scenes", "scenes"))
         {
             return;
         }
 
         var count = array.GetArrayLength();
-        if (count is < 1 or > AnimationDocumentValidator.MaxScenes)
+        var maxScenes = AnimationComposition.MaxScenes(format);
+        if (count < 1 || count > maxScenes)
         {
             sink.Error(AnimationIssueCodes.SchemaArrayLength, "/scenes",
-                $"O documento tem {count} cenas; o aceito é de 1 a {AnimationDocumentValidator.MaxScenes}.",
-                expected: AnimationFieldReader.Range(1, AnimationDocumentValidator.MaxScenes), actual: JsonValue.Create(count));
+                $"O documento tem {count} cenas; o aceito é de 1 a {maxScenes}.",
+                expected: AnimationFieldReader.Range(1, maxScenes), actual: JsonValue.Create(count));
         }
 
         scenesUsable = count >= 1;
@@ -124,8 +136,11 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         ReadTransition(scene, state);
+        var sceneStart = cursor; // ReadTiming moves it to the next scene
         ReadTiming(scene, state);
         CheckTransitionFits(state);
+        CheckTracks(state.Path, state.Tracks, state.DurationFrames, sceneStart);
+        CheckLinks([], []);
 
         if (state.DurationFrames is not { } duration)
         {
@@ -221,6 +236,7 @@ internal sealed partial class AnimationDocumentValidation
         if (state.Template is { } template)
         {
             state.Props = ValidateEntryProps(props, template, state.Path + "/props");
+            state.Tracks = environment.Tracks;
         }
     }
 
@@ -228,7 +244,13 @@ internal sealed partial class AnimationDocumentValidation
     private JsonObject ValidateEntryProps(JsonElement props, AnimationCatalogEntry entry, string path)
     {
         environment.EntryId = entry.Id;
+        environment.Tracks = [];
         var resolved = AnimationPropValidator.ValidateProps(props, entry.Props, path, environment, sink);
+        foreach (var (at, message, hint) in AnimationRouteCheck.Wrong(entry.Id, props))
+        {
+            sink.Error(AnimationIssueCodes.PropsRouteCrossesBorder, path + at, message, hint: hint);
+        }
+
         foreach (var hit in AnimationTex.Invalid(entry, resolved))
         {
             sink.Error(AnimationIssueCodes.PropsTexInvalid, path + hit.Pointer,
@@ -238,6 +260,49 @@ internal sealed partial class AnimationDocumentValidation
         }
 
         return resolved;
+    }
+
+    /// <param name="owner">Path of the layer or template scene.</param>
+    /// <param name="uses">Its track props.</param>
+    /// <param name="durationFrames">Of that layer or scene; null when it is not known.</param>
+    /// <param name="startFrame">Its absolute start; null when it is not known.</param>
+    private void CheckTracks(string owner, IReadOnlyList<AnimationTrackUse> uses, int? durationFrames, int? startFrame)
+    {
+        // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
+        var timing = narrationState == NarrationState.Absent ? new MotionTiming(durationFrames, Links: true)
+            : narrationState == NarrationState.Ok && startFrame is { } start
+                ? new(durationFrames, word => word < transcript!.Words.Count ? AnimationTiming.WordStartFrame(transcript.Words[word]) - start : null, Links: true)
+                : new(durationFrames, WordsUnknown: true, Links: true);
+        foreach (var use in uses)
+        {
+            if (AnimationPropValidator.CheckTrack(use, timing, sink) is { } track)
+            {
+                tracks.Add((use.Path, track));
+                if (track.Follows is { } source) links.Add(new(use.Path, owner, source));
+                if (track.Wobble is { } wobble)
+                {
+                    var from = startFrame ?? 0;
+                    wobbles.Add(new(use.Path, owner, use.Prop, from, from + (durationFrames ?? 0), wobble));
+                }
+            }
+        }
+    }
+
+    /// <summary>The links of a scene, once every layer of it was read.</summary>
+    /// <param name="ids">Of every layer; null where one is not readable, and then nobody can tell what is missing.</param>
+    private void CheckLinks(IReadOnlyList<AnimationHostingLayer> layers, IReadOnlyList<string?> ids)
+    {
+        if (!ids.Contains(null))
+        {
+            foreach (var issue in AnimationLinks.Wrong(links, layers, ids.Select(id => id!).ToHashSet(), layer =>
+                [.. context.Manifest.Elements.First(entry => entry.Id == layer.Element && entry.Version == layer.Version)
+                    .Props.Where(prop => prop.Value.Type == AnimationPropSchema.Track).Select(prop => prop.Key)]))
+            {
+                sink.Error(issue.Code, issue.Path, issue.Message);
+            }
+        }
+
+        links.Clear();
     }
 
     private void ReadLayersScene(JsonElement scene, SceneState state)
@@ -283,7 +348,8 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayer(layer, layerState);
             if (layerState is { Id: { } id, Element: not null, FramesValid: true })
             {
-                hosting.Add(new(id.ToLowerInvariant(), layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs));
+                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.Element.Version, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
+                    layer.TryGetProperty("props", out var props) ? props : default));
             }
         }
 
@@ -295,6 +361,40 @@ internal sealed partial class AnimationDocumentValidation
                 "As camadas se hospedam em círculo enquanto estão na tela juntas: nenhuma apareceria no quadro.", actual: JsonValue.Create(reference.Target),
                 hint: "Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.");
         }
+
+        foreach (var reference in AnimationLayerHosting.Grounds(hosting))
+        {
+            sink.Error(AnimationIssueCodes.PropsLayerRefGround, reference.Path,
+                "Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.", actual: JsonValue.Create(reference.Target),
+                hint: "Aponte a camada que se move e deixe o fundo como camada comum, parado.");
+        }
+
+        foreach (var (reference, child, host, owner) in AnimationLayerHosting.WrongMembers(hosting))
+        {
+            if (owner is not null)
+            {
+                sink.Error(AnimationIssueCodes.PropsLayerRefOwner, reference.Path,
+                    "Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.", actual: JsonValue.Create(reference.Target),
+                    hint: "Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.");
+                continue;
+            }
+
+            sink.Error(AnimationIssueCodes.PropsLayerRefInterval, reference.Path,
+                $"A camada vai do quadro {child.StartFrame} ao {child.EndFrame}, e o elemento que a leva, do {host.StartFrame} ao {host.EndFrame}: fora dele ela saltaria para o lugar dela.",
+                expected: AnimationFieldReader.Range(host.StartFrame, host.EndFrame),
+                actual: new JsonObject { ["startFrame"] = child.StartFrame, ["endFrame"] = child.EndFrame },
+                hint: "Aumente o tempo de quem leva, ou diminua o da camada.");
+        }
+
+        foreach (var (code, at, message) in AnimationLayerHosting.WrongPatterns(hosting)) sink.Error(code, at, message);
+
+        foreach (var (at, lacks) in AnimationLayerHosting.Squashes(hosting))
+        {
+            sink.Error(AnimationIssueCodes.PropsSquashUnsupported, at, $"Para amassar no quique é preciso que {string.Join("; que ", lacks)}.",
+                hint: "Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.");
+        }
+
+        CheckLinks(hosting, sceneIds);
     }
 
     private void KindMismatch(string path, string field, string kind) =>
@@ -365,6 +465,8 @@ internal sealed partial class AnimationDocumentValidation
             state.Element is { } element)
         {
             state.Props = ValidateEntryProps(props, element, path + "/props");
+            // Layers are read before the timing of their scene, so the cursor is still the start of the scene.
+            CheckTracks(path, environment.Tracks, state.FramesValid ? state.EndFrame - state.StartFrame : null, cursor + state.StartFrame);
         }
 
         // The layer rule applies to endFrame − startFrame and does not depend on the scene duration.
@@ -378,8 +480,8 @@ internal sealed partial class AnimationDocumentValidation
 
     /// <summary>
     /// Reads <c>{ id, version }</c> and resolves it in the manifest. Any problem leaves the entry
-    /// unknown, which suppresses prop and duration-rule validation of that node. A missing
-    /// 1080 × 1920 size is reported but suppresses nothing.
+    /// unknown, which suppresses prop and duration-rule validation of that node. An entry
+    /// without the size of the document is reported but suppresses nothing.
     /// </summary>
     private (AnimationEntryReference? Reference, AnimationCatalogEntry? Entry) ReadEntryReference(
         JsonElement parent, string field, string parentPath, bool isTemplate)
@@ -443,16 +545,20 @@ internal sealed partial class AnimationDocumentValidation
             return (null, null);
         }
 
-        if (!match.SupportsSize(AnimationComposition.RequiredWidth, AnimationComposition.RequiredHeight))
+        if (!match.SupportsSize(format.Width, format.Height))
         {
+            var other = candidates.LastOrDefault(entry => entry.SupportsSize(format.Width, format.Height));
+            var alternative = other is null
+                ? $"outro {noun} que declare {SizeText(format)} em constraints.sizes no manifesto"
+                : $"\"{id}\" v{other.Version}";
             sink.Error(AnimationIssueCodes.ConstraintSizeUnsupported, path,
-                $"O {noun} \"{id}\" v{version} não aceita 1080 × 1920.",
+                $"O {noun} \"{id}\" v{version} ainda não tem arranjo para {SizeText(format)}.",
                 expected: new JsonArray(match.Constraints.Sizes.Select(size => (JsonNode?)JsonValue.Create($"{size.Width}x{size.Height}")).ToArray()),
-                actual: JsonValue.Create("1080x1920"),
-                hint: $"Escolha um {noun} que declare 1080 × 1920 em constraints.sizes.");
+                actual: JsonValue.Create($"{format.Width}x{format.Height}"),
+                hint: $"Use {alternative}, ou faça a peça em {string.Join(" ou ", match.Constraints.Sizes.Select(size => $"{size.Width} × {size.Height}"))}.");
         }
 
-        return (new(id, version.Value), match);
+        return (new(id, version.Value), match.ForFormat(format));
     }
 
     /// <summary>
@@ -577,8 +683,8 @@ internal sealed partial class AnimationDocumentValidation
 
         if (hasFrames)
         {
-            if (reader.TryInteger(framesElement, path + "/durationFrames", 1, AnimationComposition.MaxDurationFrames, out var frames,
-                    hint: "durationFrames vai de 1 a 5400 (30 quadros = 1 s).") &&
+            if (reader.TryInteger(framesElement, path + "/durationFrames", 1, format.MaxFrames, out var frames,
+                    hint: $"durationFrames vai de 1 a {format.MaxFrames} (30 quadros = 1 s).") &&
                 sink.ErrorCount == errors)
             {
                 state.Timing = new(frames, null, null);

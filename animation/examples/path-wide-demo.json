@@ -1,0 +1,149 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f30001-0000-4000-8000-000100000000",
+      "name": "Andar por um caminho, deitado",
+      "kind": "layers",
+      "timing": {"durationFrames": 120},
+      "layers": [
+        {
+          "id": "f1f30001-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {"text": "Pelo caminho", "x": 960, "y": 150, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000003",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "points": [
+              {"x": 1032, "y": 540},
+              {"x": 904, "y": 490},
+              {"x": 933, "y": 540},
+              {"x": 904, "y": 590},
+              {"x": 1032, "y": 540}
+            ],
+            "strokeWidth": 14,
+            "drawFrames": 0,
+            "color": "#FFC94D"
+          }
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000004",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 3,
+          "props": {
+            "points": [
+              {"x": 1032, "y": 540},
+              {"x": 904, "y": 490},
+              {"x": 933, "y": 540},
+              {"x": 904, "y": 590},
+              {"x": 1032, "y": 540}
+            ],
+            "strokeWidth": 14,
+            "drawFrames": 0,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000005",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 4,
+          "props": {
+            "points": [
+              {"x": 1032, "y": 540},
+              {"x": 904, "y": 490},
+              {"x": 933, "y": 540},
+              {"x": 904, "y": 590},
+              {"x": 1032, "y": 540}
+            ],
+            "strokeWidth": 14,
+            "drawFrames": 0,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000006",
+          "element": {"id": "motion.path", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 5,
+          "props": {
+            "path": {"nodes": [{"x": -160, "y": 560}, {"x": 620, "y": 360}, {"x": 1240, "y": 620}, {"x": 2080, "y": 340}]},
+            "progress": {"points": [{"frame": 0, "value": 0, "curve": "speed(0.2,0.2)"}, {"frame": 90, "value": 1}]},
+            "layers": [
+              {"content": "f1f30001-0000-4000-8000-000100000003", "anchorX": 960, "anchorY": 540},
+              {"content": "f1f30001-0000-4000-8000-000100000004", "anchorX": 960, "anchorY": 540},
+              {"content": "f1f30001-0000-4000-8000-000100000005", "anchorX": 960, "anchorY": 540}
+            ],
+            "spacing": 9,
+            "spacingIn": "frames",
+            "direction": "rotate",
+            "turnReach": 60,
+            "line": "follow",
+            "lineColor": "#6FC3FF",
+            "lineStyle": "dashed"
+          }
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000007",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 6,
+          "props": {
+            "points": [
+              {"x": 1050, "y": 540},
+              {"x": 890, "y": 478},
+              {"x": 926, "y": 540},
+              {"x": 890, "y": 602},
+              {"x": 1050, "y": 540}
+            ],
+            "strokeWidth": 14,
+            "drawFrames": 0,
+            "color": "#FF7A6B"
+          }
+        },
+        {
+          "id": "f1f30001-0000-4000-8000-000100000008",
+          "element": {"id": "motion.path", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 7,
+          "props": {
+            "path": {"nodes": [{"x": 420, "y": 860}, {"x": 960, "y": 760}, {"x": 1500, "y": 860}]},
+            "progress": {
+              "points": [{"frame": 0, "value": 0, "curve": "ease-in-out"}, {"frame": 40, "value": 1}],
+              "repeat": {"mode": "ping-pong", "finish": "lap"}
+            },
+            "layers": [{"content": "f1f30001-0000-4000-8000-000100000007", "anchorX": 960, "anchorY": 540}],
+            "direction": "flip"
+          }
+        }
+      ]
+    }
+  ]
+}

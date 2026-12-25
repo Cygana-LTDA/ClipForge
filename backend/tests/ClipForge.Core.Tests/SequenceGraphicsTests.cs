@@ -98,6 +98,8 @@ public sealed class SequenceGraphicsTests
             { SequenceGraphics.RevisionNotFound, [Put(id, 0, 30, 0)], null },
             { SequenceGraphics.RevisionNotFound, [Put(id, 0, 30, 0)], source with { AnimationRevisionId = Guid.NewGuid() } },
             { SequenceGraphics.FpsMismatch, [Put(id, 0, 30, 0)], source with { Fps = 60 } },
+            // Said before the missing overlay: rendering one would not help.
+            { SequenceGraphics.SizeMismatch, [Put(id, 0, 20, 0)], source with { Format = "horizontal" } },
             { SequenceGraphics.RangeInvalid, [Put(id, 30, 30, 0)], source },
             { SequenceGraphics.RangeInvalid, [Put(id, 0, 400, 0)], source with { OverlayEndFrame = 400 } },
             { SequenceGraphics.OverlayMissing, [Put(id, 0, 20, 0)], source },
@@ -123,6 +125,20 @@ public sealed class SequenceGraphicsTests
             new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), graphicsSources: sources));
         Assert.EndsWith($"({code})", error.Message, StringComparison.Ordinal);
         Assert.Equal(batch.Length - 1, error.Index);
+    }
+
+    /// <summary>The overlay covers the screen exactly, so only an animation of the same format enters.</summary>
+    [Fact]
+    public void A_horizontal_sequence_takes_a_horizontal_overlay_and_says_the_two_sizes_when_it_refuses()
+    {
+        var put = Put(Guid.NewGuid(), 0, 30, 0);
+        var basis = new SequenceAssembly(120, SequenceAssembler.DefaultTracks, [], Format: "horizontal");
+        Assert.Equal(put.Id, Assert.Single(Change("horizontal").Graphics!).Id);
+        var error = Assert.Throws<AssemblyOperationException>(() => Change(null));
+        Assert.StartsWith("A animação é vertical (1080 × 1920) e a sequência é deitada (1920 × 1080).", error.Message, StringComparison.Ordinal);
+
+        SequenceAssembly Change(string? format) => SequenceAssembler.Apply(basis, [put], true, new Dictionary<int, AssemblySegment>(),
+            new Dictionary<int, AssemblyTranscript>(), graphicsSources: new Dictionary<int, SequenceGraphicsSource> { [0] = Source30(0, 30) with { Format = format } });
     }
 
     [Fact]

@@ -20,6 +20,15 @@ export function bandFontSize(text: string): number {
   return 48;
 }
 
+/** The same in the horizontal, where the band has 1600 px: one line at every length the manifest takes (48 × 48 px × ~0.68 em). */
+export const WIDE_BAND_TEXT = 1600;
+export function wideBandFontSize(text: string): number {
+  const length = [...text].length;
+  if (length <= 26) return 84;
+  if (length <= 36) return 64;
+  return 48;
+}
+
 /** Entrance: slides down 60 px and fades in over `enterFrames` (0 = static). */
 export function bandEntrance(frame: number, enterFrames: number): { opacity: number; dy: number } {
   if (enterFrames <= 0) return { opacity: 1, dy: 0 };

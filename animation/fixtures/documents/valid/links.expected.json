@@ -1,0 +1,221 @@
+{
+  "document": "links.json",
+  "context": "../../context/templates.context.json",
+  "note": "Vínculos ao tempo da camada, da cena e do vídeo, a um valor de outra camada (com o grupo e quem gira ao contrário dentro dele) e ao lugar de outra, com atraso e com tremor. Passam intactos.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {
+              "opacity": {
+                "link": "video.progress",
+                "from": [
+                  0,
+                  0.2
+                ],
+                "curve": "ease-out"
+              },
+              "x": {
+                "link": "scene.progress",
+                "to": [
+                  0,
+                  880
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000002",
+            "props": {
+              "opacity": {
+                "value": 1
+              },
+              "x": {
+                "link": "other.value",
+                "of": "a1000000-0000-4000-8000-000000000001",
+                "prop": "x",
+                "from": [
+                  0,
+                  880
+                ],
+                "to": [
+                  0,
+                  1
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000003",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000004",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000003",
+                "a1000000-0000-4000-8000-000000000005"
+              ],
+              "rotation": {
+                "link": "layer.progress",
+                "to": [
+                  0,
+                  90
+                ]
+              },
+              "squash": 0,
+              "x": {
+                "value": 0
+              },
+              "y": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000005",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000006"
+              ],
+              "rotation": {
+                "link": "other.value",
+                "of": "a1000000-0000-4000-8000-000000000004",
+                "prop": "rotation",
+                "from": [
+                  0,
+                  90
+                ],
+                "to": [
+                  0,
+                  -90
+                ]
+              },
+              "squash": 0,
+              "x": {
+                "value": 0
+              },
+              "y": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000006",
+            "props": {
+              "opacity": {
+                "value": 1
+              },
+              "x": {
+                "link": "other.x",
+                "of": "a1000000-0000-4000-8000-000000000003",
+                "at": [
+                  540,
+                  960
+                ],
+                "from": [
+                  0,
+                  1080
+                ],
+                "to": [
+                  0,
+                  1080
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000007",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000008"
+              ],
+              "rotation": {
+                "value": 0
+              },
+              "squash": 0,
+              "x": {
+                "link": "other.x",
+                "of": "a1000000-0000-4000-8000-000000000003",
+                "at": [
+                  540,
+                  960
+                ],
+                "from": [
+                  0,
+                  1080
+                ],
+                "to": [
+                  0,
+                  1080
+                ],
+                "offsetFrames": 5
+              },
+              "y": {
+                "link": "other.y",
+                "of": "a1000000-0000-4000-8000-000000000003",
+                "at": [
+                  540,
+                  960
+                ],
+                "from": [
+                  0,
+                  1080
+                ],
+                "to": [
+                  0,
+                  1080
+                ],
+                "wobble": {
+                  "amount": 3,
+                  "hz": 1,
+                  "smooth": 0.5,
+                  "seed": 4
+                }
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000008",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000009",
+            "props": {
+              "copies": [
+                {
+                  "scale": {
+                    "link": "layer.progress",
+                    "to": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              ],
+              "opacity": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

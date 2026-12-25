@@ -1,6 +1,6 @@
 /** Prop fields shared by the `diagram.*` manifests and the "Lousa dev" template. */
 
-import type { ItemSchema, PropSchema } from '../../manifest/types.ts';
+import type { ItemSchema, PropChange, PropSchema } from '../../manifest/types.ts';
 import { DIAGRAM_FONTS, LINE_STYLES, type DiagramFont } from './draw.ts';
 import { ARROW_MODES } from './line.ts';
 
@@ -12,6 +12,10 @@ export const POINT_ITEM = {
     y: { type: 'integer', required: true, min: 0, max: 1920, label: 'y' },
   },
 } satisfies ItemSchema;
+
+/** `formats.horizontal` of a list of points and of the ends of an arrow. */
+export const WIDE_POINTS: PropChange = { of: { fields: { x: { max: 1920 }, y: { max: 1080 } } } };
+export const WIDE_ENDS: Record<string, PropChange> = { x1: { max: 1920 }, y1: { max: 1080 }, x2: { max: 1920 }, y2: { max: 1080 } };
 
 export const fontField = (fallback: DiagramFont, label = 'Fonte'): PropSchema => ({
   type: 'enum',

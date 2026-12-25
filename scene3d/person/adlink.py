@@ -29,20 +29,21 @@ def adlib():
 
 def start_edit(edit: dict, path: Path) -> dict:
     """The edit a command is about to write at `path` from a model. A new one asks for the interface colours as
-    written (`overlay.color`). When the file already exists, its own choice stands: a piece made before the field, or
-    whose author took it out, never changes colour because the command ran again."""
+    written (`overlay.color`) and for the voice on the mouth (`mix.voiceSync`). When the file already exists, its own
+    choices stand: a piece made before a field, or whose author took it out, never changes because the command ran again."""
     path = Path(path)
-    overlay = edit.setdefault("overlay", {})
-    if not path.exists():
-        overlay["color"] = adlib().OVERLAY_COLORS[0]
-        return edit
+    new = not path.exists()
     try:
-        kept = json.loads(path.read_text(encoding="utf-8"))["overlay"].get("color")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        kept = None
-    overlay.pop("color", None)
-    if kept is not None:
-        overlay["color"] = kept
+        old = {} if new else json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    for block, field, value in (("overlay", "color", adlib().OVERLAY_COLORS[0]), ("mix", "voiceSync", True)):
+        there = old.get(block) if isinstance(old, dict) else None
+        kept = value if new else there.get(field) if isinstance(there, dict) else None
+        if isinstance(edit.get(block), dict):
+            edit[block].pop(field, None)
+        if kept is not None:
+            edit.setdefault(block, {})[field] = kept
     return edit
 
 

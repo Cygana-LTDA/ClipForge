@@ -1,0 +1,86 @@
+[
+  {
+    "id": "lotus-f01",
+    "quem": "fornecedor",
+    "texto": "Isso aí é com ele.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Tranquilo, sem culpa nenhuma, já apontando para o lado."
+  },
+  {
+    "id": "lotus-f02",
+    "quem": "padeira",
+    "texto": "E eu falo com quem?",
+    "dur_estimada_s": 2.17,
+    "intencao": "Perdida, para o alto, como quem pergunta ao teto."
+  },
+  {
+    "id": "lotus-f03",
+    "quem": "padeira",
+    "texto": "Ninguém se entende, e eu abro em quinze dias.",
+    "dur_estimada_s": 3.71,
+    "intencao": "Desabafo rápido; respira e pesa em «quinze dias»."
+  },
+  {
+    "id": "lotus-f04",
+    "quem": "lotus",
+    "texto": "Então agora é uma conversa só.",
+    "dur_estimada_s": 2.56,
+    "intencao": "Calmo e seguro, juntando as pastas enquanto fala."
+  },
+  {
+    "id": "lotus-f05",
+    "quem": "lotus",
+    "texto": "Cada um sabe a sua parte. Vamos?",
+    "dur_estimada_s": 2.94,
+    "intencao": "Tom de plano de filme, sem exagerar. Sorriso no «vamos»."
+  },
+  {
+    "id": "lotus-f06",
+    "quem": "padeira",
+    "texto": "Vai dar tempo?",
+    "dur_estimada_s": 1.4,
+    "intencao": "Aflita, baixinho, atrás de quem trabalha."
+  },
+  {
+    "id": "lotus-f07",
+    "quem": "lotus",
+    "texto": "Se um souber do outro, dá.",
+    "dur_estimada_s": 2.56,
+    "intencao": "Tranquilizador, como quem já fez isso antes."
+  },
+  {
+    "id": "lotus-f08",
+    "quem": "lotus",
+    "texto": "Rede, caixa, computador. Tudo conversando.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Orgulho contido, uma pausa em cada item."
+  },
+  {
+    "id": "lotus-f09",
+    "quem": "padeira",
+    "texto": "Gente... e o pão?",
+    "dur_estimada_s": 1.79,
+    "intencao": "Primeiro feliz, depois a ficha cai. Pausa longa nas reticências."
+  },
+  {
+    "id": "lotus-f10",
+    "quem": "lotus",
+    "texto": "Aí é com todo mundo.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Decidido, arregaçando a manga. É a resposta para o começo."
+  },
+  {
+    "id": "lotus-f11",
+    "quem": "fornecedor",
+    "texto": "Quem fez esse pão?",
+    "dur_estimada_s": 1.79,
+    "intencao": "Boca cheia, encantado."
+  },
+  {
+    "id": "lotus-f12",
+    "quem": "lotus",
+    "texto": "Foi ele!",
+    "dur_estimada_s": 1.02,
+    "intencao": "Rápido e alegre, apontando para o colega."
+  }
+]

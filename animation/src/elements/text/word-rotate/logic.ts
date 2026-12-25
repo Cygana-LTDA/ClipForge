@@ -5,6 +5,15 @@ import type { Brand } from '../../../brand/types.ts';
 
 export const LINE_HEIGHT = 1.16;
 
+/** Below this the sentence and its word go one above the other: larger letters are worth more than one line. */
+const ONE_LINE_MIN = 88;
+
+/** Size at which `units` em fit one line of `width` px, at most `max`; null when they only fit too small. */
+export function oneLineSize(units: number, width: number, max: number): number | null {
+  const size = Math.min(max, Math.floor(width / units));
+  return size >= Math.min(max, ONE_LINE_MIN) ? size : null;
+}
+
 export interface Swap {
   /** Word that is (or is becoming) the current one. */
   current: number;

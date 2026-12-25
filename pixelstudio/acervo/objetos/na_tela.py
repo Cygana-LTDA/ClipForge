@@ -1,7 +1,8 @@
 """Desenhos que vão por cima da cena, na tela: Sobre(suor, pos=...), Sobre(gota, pos=...), Sobre(respingo_pes, pos=...) e, já prontos como Sobre, sobre=[aviao_alto(linhas=(...))] e sobre=[chamada('Ana')].
 Os que recebem t são desenhados a cada instante; Sobre e Solto aceitam a própria função."""
 import numpy as np
-import fonte,gente,logo
+import fonte,gente,logo,formato
+from formato import W,H
 from estudio import Sobre
 from gente_volume import F,NOME,Tela,Junta,hexs,rx,ry,rz,cone,caixa,elipse,esfera,fio,une
 from acervo.efeitos.pisca import palpebras_img
@@ -75,51 +76,56 @@ def faixa_img(t=0.,grande=True,vento=0.,alto=119,marca='cygana',linhas=('CHEGA D
     return I,M
 def aviao_alto(y=112,ini=-.2,dur=2.2,y_aviao=36,alto=106,**faixa):
     """Sobre(...): o avião por cima, a faixa pendurada atrás e abaixo dele por dois cabos. Os dois entram pela direita, freiam juntos e ficam INTEIROS na tela
-    a partir de ini+dur: a câmera acompanha o avião. y = linha do meio da faixa. **faixa: marca, linhas e cor de faixa_img."""
-    fw=faixa_img(0,alto=alto,**faixa)[1].shape
+    a partir de ini+dur: a câmera acompanha o avião. y = linha do meio da faixa. **faixa: marca, linhas e cor de faixa_img. Na horizontal param no meio da tela."""
+    fw=faixa_img(0,alto=alto,**faixa)[1].shape; x0,x1=formato.escolhe((200,4),(W+20,(W-fw[1])//2))      # de fora, pela direita, até onde a faixa para
     def faz(t):
-        I=np.zeros((320,180,3),F); M=np.zeros((320,180),bool); u=np.clip((t-ini)/dur,0,1); s_=1-(1-u)**2.2; x=int(round(200+(4-200)*s_)); bal=int(round(1.4*np.sin(t*3))); ya=y_aviao-16+bal; ve=float(np.clip(1.4*(1-u),0,1)); fi,fm=faixa_img(t,alto=alto,vento=ve,**faixa); yy=y-fw[0]//2; gx,gy=x+4+53,ya+17
+        I=np.zeros((H,W,3),F); M=np.zeros((H,W),bool); u=np.clip((t-ini)/dur,0,1); s_=1-(1-u)**2.2; x=int(round(x0+(x1-x0)*s_)); bal=int(round(1.4*np.sin(t*3))); ya=y_aviao-16+bal; ve=float(np.clip(1.4*(1-u),0,1)); fi,fm=faixa_img(t,alto=alto,vento=ve,**faixa); yy=y-fw[0]//2; gx,gy=x+4+53,ya+17
         for fx_ in (x+72,x+150):
             for k in range(gx,fx_+1):
                 z=int(round(gy+(yy+2-gy)*((k-gx)/(fx_-gx))**1.25))
-                if 0<=k<180: I[z:z+1,k]=hexs('#3A4358')[0]; M[z:z+1,k]=True
+                if 0<=k<W: I[z:z+1,k]=hexs('#3A4358')[0]; M[z:z+1,k]=True
         ai,am=aviao_img(t); _poe(I,M,ai,am,x+4,ya); _poe(I,M,fi,fm,x,yy); return I,M
-    return Sobre(faz,pos=(90,160))
+    return Sobre(faz,pos=(W//2,H//2))
 def aviao(y=70,ini=-.2,dur=2.6,grande=True,cabo=14,**faixa):
     """Sobre(...) do avião puxando a faixa, da direita para a esquerda, em cima da cena. y = linha do meio da faixa. Ela entra, freia e fica inteira no meio da tela a partir de ini+dur;
-    o avião segue e some. **faixa: marca, linhas e cor de faixa_img."""
-    fw=faixa_img(0,grande=grande,**faixa)[1].shape
+    o avião segue e some. Na horizontal os dois cabem: o avião continua na tela, puxando, e o conjunto para no meio. **faixa: marca, linhas e cor de faixa_img."""
+    fw=faixa_img(0,grande=grande,**faixa)[1].shape; some=formato.escolhe(70,0); x0,x1=formato.escolhe((240,8),(W+60+54+cabo,(W-54-cabo-fw[1])//2+54+cabo))      # a faixa entra em x0 e para em x1
     def faz(t):
-        I=np.zeros((320,180,3),F); M=np.zeros((320,180),bool); u=np.clip((t-ini)/dur,0,1); s_=1-(1-u)**2.2; x=180+60+(8-240)*s_; x=int(round(x)); sai=max(0.,t-ini-dur*.55); xa=x-54-cabo-int(round(70*sai**1.6)); ve=float(np.clip(1.4*(1-u),0,1)); fi,fm=faixa_img(t,grande=grande,vento=ve,**faixa); yy=y-fw[0]//2
-        for k in range(max(0,min(180,xa+52)),max(0,min(180,x+1))): z=int(round(yy+fw[0]/2-1+(np.interp(k,[xa+52,x],[-2,0])))); (I.__setitem__((z,k),hexs('#3A4358')[0]),M.__setitem__((z,k),True)) if 0<=z<320 else None
-        if x<182:
+        I=np.zeros((H,W,3),F); M=np.zeros((H,W),bool); u=np.clip((t-ini)/dur,0,1); s_=1-(1-u)**2.2; x=x0+(x1-x0)*s_; x=int(round(x)); sai=max(0.,t-ini-dur*.55); xa=x-54-cabo-int(round(some*sai**1.6)); ve=float(np.clip(1.4*(1-u),0,1)); fi,fm=faixa_img(t,grande=grande,vento=ve,**faixa); yy=y-fw[0]//2
+        for k in range(max(0,min(W,xa+52)),max(0,min(W,x+1))): z=int(round(yy+fw[0]/2-1+(np.interp(k,[xa+52,x],[-2,0])))); (I.__setitem__((z,k),hexs('#3A4358')[0]),M.__setitem__((z,k),True)) if 0<=z<H else None
+        if x<W+2:
             for a in range(fw[0]-4): 
                 d=abs(a+2-fw[0]//2); k=x-1-int((1-d/(fw[0]/2))*5) if a%1==0 else x
-                if 0<=k<180: I[yy+2+a,k]=hexs('#3A4358')[0]; M[yy+2+a,k]=d>1 or True
+                if 0<=k<W: I[yy+2+a,k]=hexs('#3A4358')[0]; M[yy+2+a,k]=d>1 or True
         ai,am=aviao_img(t); _poe(I,M,ai,am,xa,y-18+int(round(1.4*np.sin(t*3)))); _poe(I,M,fi,fm,x,yy); return I,M
-    return Sobre(faz,pos=(90,160))
-def chamada(nome='',mini=None,ini_relogio=17,y_botoes=292,quem='cygana'):
-    """Sobre(...) com o celular em volta da tela: chamada de vídeo. mini = f(t) -> (img, m) no quadrinho de quem assiste (52 x 62, canto de cima à direita); sem ele, `quem`, parado: a Cygana inteira ou o rosto de uma pessoa."""
+    return Sobre(faz,pos=(W//2,H//2))
+def chamada(nome='',mini=None,ini_relogio=17,y_botoes=None,quem='cygana'):
+    """Sobre(...) com o celular em volta da tela: chamada de vídeo. mini = f(t) -> (img, m) no quadrinho de quem assiste (52 x 62, canto de cima à direita); sem ele, `quem`, parado: a Cygana inteira ou o rosto de uma pessoa.
+    Na horizontal o celular está deitado: o recorte da câmera fica no lado esquerdo. y_botoes = linha dos botões (sem dizer, rente à borda de baixo)."""
+    y_botoes=H-formato.escolhe(28,24) if y_botoes is None else y_botoes      # deitado, o botão fica abaixo da área da legenda
     def olho(t):
         if quem!='cygana': import rosto; d=rosto.busto(quem); i,m,a=d['img'],d['m'],d['ancora']; I=np.zeros((62,52,3),F)+hexs('#1C2030')[0]; o=np.ones((62,52),bool); i,m=i[::2,::2],m[::2,::2]; _poe(I,o,i,m,26-a[0]/2,34-a[1]/2); return I,o
         d=gente.desenha('cygana',acao='parado',t=round(t*12)/12,escala=.65,expressao='neutro',maos=False,pes=False); I=np.zeros((62,52,3),F)+hexs('#1C2030')[0]; m=d['m']; o=np.ones((62,52),bool); _poe(I,o,d['img'],m,26-m.shape[1]/2,31-m.shape[0]/2); return I,o
     mini=mini or olho
+    # o aparelho: a margem, o recorte da câmera, a hora e o quadrinho. Deitado, o que ficava em cima vai para a esquerda
+    mx,my=formato.escolhe((6,8),(8,6)); xt=formato.escolhe(14,26); yn,yh=formato.escolhe((17,28),(16,27)); mx0,my0=formato.escolhe((114,20),(W-66,18))
     def faz(t):
-        I=np.zeros((320,180,3),F); M=np.zeros((320,180),bool); j,i=np.mgrid[0:320,0:180]
+        I=np.zeros((H,W,3),F); M=np.zeros((H,W),bool); j,i=np.mgrid[0:H,0:W]
         def rr(x0,y0,x1,y1,r): qx=np.maximum(np.maximum(x0+r-i,i-(x1-1-r)),0); qy=np.maximum(np.maximum(y0+r-j,j-(y1-1-r)),0); return (i>=x0)&(i<x1)&(j>=y0)&(j<y1)&(np.hypot(qx,qy)<=r+.3)
-        fora=rr(0,0,180,320,14); tela=rr(6,8,174,312,9); q=~tela; I[q]=hexs('#14161F')[0]; M|=q; b=rr(1,1,179,319,14)&~rr(2,2,178,318,13); I[b]=hexs('#4A5066')[0]; b=rr(5,7,175,313,10)&~tela; I[b]=hexs('#05060A')[0]; I[~fora]=hexs('#07080C')[0]
-        k=rr(70,8,110,17,4); I[k]=hexs('#05060A')[0]; M|=k; I[12,84:93]=hexs('#2A2F3D')[0]; I[11:13,97:99]=hexs('#33506A')[0]
+        fora=rr(0,0,W,H,14); tela=rr(mx,my,W-mx,H-my,9); q=~tela; I[q]=hexs('#14161F')[0]; M|=q; b=rr(1,1,W-1,H-1,14)&~rr(2,2,W-2,H-2,13); I[b]=hexs('#4A5066')[0]; b=rr(mx-1,my-1,W-mx+1,H-my+1,10)&~tela; I[b]=hexs('#05060A')[0]; I[~fora]=hexs('#07080C')[0]
+        if formato.HORIZONTAL: k=rr(8,H//2-20,17,H//2+20,4); I[k]=hexs('#05060A')[0]; M|=k; I[H//2-6:H//2+3,12]=hexs('#2A2F3D')[0]; I[H//2+7:H//2+9,11:13]=hexs('#33506A')[0]
+        else: k=rr(70,8,110,17,4); I[k]=hexs('#05060A')[0]; M|=k; I[12,84:93]=hexs('#2A2F3D')[0]; I[11:13,97:99]=hexs('#33506A')[0]
         s0=ini_relogio+int(t); g=fonte.escreve(f'{s0//60:02d}:{s0%60:02d}','p'); 
         def txt(g,x,y): c=fonte.contorna(g); _poe(I,M,np.broadcast_to(hexs('#14161F')[0],(*c.shape,3)),c,x-1,y-1); _poe(I,M,np.broadcast_to(hexs('#F3ECD6')[0],(*g.shape,3)),g,x,y)
-        txt(g,14,28); [txt(fonte.escreve(nome,'p',True),14,17)] if nome else None
-        a,o=mini(t); c=rr(114,20,168,84,5); d=rr(115,21,167,83,4); I[c]=hexs('#F3ECD6')[0]; M|=c; k=np.zeros_like(I); k[21:83,115:167]=a[:62,:52]; I[d]=k[d]
-        for n,cx in enumerate((54,90,126)):
+        txt(g,xt,yh); [txt(fonte.escreve(nome,'p',True),xt,yn)] if nome else None
+        a,o=mini(t); c=rr(mx0,my0,mx0+54,my0+64,5); d=rr(mx0+1,my0+1,mx0+53,my0+63,4); I[c]=hexs('#F3ECD6')[0]; M|=c; k=np.zeros_like(I); k[my0+1:my0+63,mx0+1:mx0+53]=a[:62,:52]; I[d]=k[d]
+        for n,cx in enumerate((W//2-36,W//2,W//2+36)):
             cy=y_botoes; e=np.hypot(i-cx+.5,j-cy+.5)<=12.2; I[e]=hexs('#F3ECD6' if n==1 else '#343849')[0]; M|=e; I[e&(np.hypot(i-cx+.5,j-cy+.5)>11.2)]=hexs('#CFC3A6' if n==1 else '#4B5065')[0]
             for l,r in enumerate(ICONES[n]):
                 for m_,ch in enumerate(r):
                     if ch=='x': I[cy-len(ICONES[n])//2+l,cx-len(r)//2+m_]=hexs('#14161F' if n==1 else '#F3ECD6')[0]
         return I,M
-    return Sobre(faz,pos=(90,160))
+    return Sobre(faz,pos=(W//2,H//2))
 ICONES=(('...xxx...','...xxx...','...xxx...','...xxx...','.x.xxx.x.','.x.xxx.x.','..x...x..','...xxx...','....x....','...xxx...'),('...xxxxxxx...','.xxxxxxxxxxx.','xxxxxxxxxxxxx','xxxx.....xxxx','xxxx.....xxxx','.xx.......xx.'),('xxxxxxxx....','xxxxxxxx..xx','xxxxxxxx.xxx','xxxxxxxxxxxx','xxxxxxxxxxxx','xxxxxxxx.xxx','xxxxxxxx..xx','xxxxxxxx....'))
 ICONES=(('...xxx...','...xxx...','...xxx...','...xxx...','.x.xxx.x.','.x.xxx.x.','..x...x..','...xxx...','....x....','...xxx...'),('...xxxxxxx...','.xxxxxxxxxxx.','xxxxxxxxxxxxx','xxxx.....xxxx','xxxx.....xxxx','.xx.......xx.'),('xxxxxxxx....','xxxxxxxx..xx','xxxxxxxx.xxx','xxxxxxxxxxxx','xxxxxxxxxxxx','xxxxxxxx.xxx','xxxxxxxx..xx','xxxxxxxx....'))
 def _gota_parada(): return gota(.2)

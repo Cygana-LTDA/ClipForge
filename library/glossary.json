@@ -2,7 +2,7 @@
   "about": "Portuguese word -> words a catalogue may use for the same thing, most of them English (Poly Haven and Sketchfab titles). It only widens a search; it never changes a card.",
   "words": {
     "aco": ["steel", "metal"], "almofada": ["pillow"], "armario": ["cabinet"], "arvore": ["tree"], "balcao": ["counter", "reception"],
-    "banco": ["bench", "stool"], "bancada": ["bench", "workbench"], "banqueta": ["stool"], "bule": ["kettle", "tea"], "cabo": ["cable"],
+    "banco": ["bench", "stool", "database"], "bancada": ["bench", "workbench"], "banqueta": ["stool"], "bule": ["kettle", "tea"], "cabo": ["cable"],
     "cadeira": ["chair"], "caixa": ["box", "crate"], "caixote": ["crate"], "calculadora": ["calculator"], "calma": ["lofi", "tranquilo", "calm"],
     "carpete": ["carpet"], "carrinho": ["cart", "trolley"], "cesta": ["basket"], "chaleira": ["kettle"], "chao": ["floor", "flooring", "piso"],
     "computador": ["computer", "notebook", "laptop"], "concreto": ["concrete"], "duto": ["airduct", "duct"], "engradado": ["crate"], "escrivaninha": ["desk"],
@@ -13,6 +13,15 @@
     "parede": ["wall", "plaster"], "persiana": ["shutter"], "pia": ["sink"], "piso": ["floor", "flooring", "chao", "carpet"], "placa": ["sign"], "planta": ["plant", "potted"],
     "poltrona": ["armchair", "arm", "lounge"], "porta": ["door"], "prateleira": ["shelf", "shelves"], "projetor": ["projector"], "quadro": ["frame", "picture", "chalkboard"],
     "reboco": ["plaster"], "recepcao": ["reception"], "relogio": ["clock"], "sofa": ["couch"], "suporte": ["support"], "tabua": ["board"], "tapete": ["carpet", "rug"],
-    "teto": ["ceiling"], "tijolo": ["brick"], "vaso": ["vase", "potted"], "vassoura": ["broom"], "vidro": ["glass"]
+    "teto": ["ceiling"], "tijolo": ["brick"], "vaso": ["vase", "potted"], "vassoura": ["broom"], "vidro": ["glass"],
+
+    "agricultura": ["wheat"], "arquivo": ["file"], "aviao": ["plane", "airplane"], "bandeira": ["flag"], "barco": ["ship", "boat"], "bebe": ["baby"],
+    "cadeado": ["lock", "padlock"], "carro": ["car"], "casa": ["house"], "caveira": ["skull"], "celular": ["phone", "smartphone"], "chama": ["flame"],
+    "chave": ["key"], "codigo": ["code"], "coracao": ["heart"], "dados": ["database"], "dinheiro": ["coin", "money"], "energia": ["lightning"],
+    "engrenagem": ["gear"], "fabrica": ["factory"], "fogo": ["flame", "fire"], "gente": ["people"], "globo": ["globe"], "gota": ["drop"],
+    "grafico": ["chart"], "inseto": ["bug"], "livro": ["book"], "moeda": ["coin"], "mundo": ["globe"], "navegador": ["browser"], "navio": ["ship"],
+    "nuvem": ["cloud"], "pasta": ["folder"], "pessoa": ["person", "people", "user"], "processador": ["cpu"], "raio": ["lightning"],
+    "registradora": ["register"], "roteador": ["router"], "servidor": ["server"], "telefone": ["phone", "telephone"], "trigo": ["wheat"],
+    "usuario": ["user"]
   }
 }

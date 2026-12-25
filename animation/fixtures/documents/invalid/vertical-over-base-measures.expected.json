@@ -1,0 +1,23 @@
+{
+  "document": "vertical-over-base-measures.json",
+  "context": "../../context/formats.context.json",
+  "note": "O que cabe na horizontal não passa a caber na vertical.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/0/layers/0/props/x"
+    },
+    {
+      "severity": "error",
+      "code": "props.text.too_long",
+      "path": "/scenes/0/layers/0/props/items/0/label"
+    },
+    {
+      "severity": "error",
+      "code": "props.list.length",
+      "path": "/scenes/0/layers/0/props/items"
+    }
+  ]
+}

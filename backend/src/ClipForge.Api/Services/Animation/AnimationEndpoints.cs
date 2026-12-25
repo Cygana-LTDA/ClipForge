@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Models;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Api.Services.Animation;
@@ -152,18 +153,23 @@ public static class AnimationEndpoints
             // The job row is committed by CreateAsync before it is dispatched.
             if (job.Status == JobStatus.Queued) queue.Enqueue(job.Id);
             var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de render não encontrado.");
-            // Drafts run without waiting for a lint; the cached one (if any) comes along so its warnings are visible.
+            // Nobody waits for a lint here: the cached one (if any) comes along so its warnings are visible.
             var lint = await renderer.CachedLintAsync(project, revision, ct);
             return job.Status == JobStatus.Completed
                 ? Results.Ok(StatusBody(status, progress, lint))
                 : Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress, lint));
         }));
-        // Layout lint (docs/index.html#animacao-lint): runs the renderer's lint profile once per revision and environment.
+        // Layout lint (docs/index.html#animacao-lint): 200 with the result when it is known; otherwise 202 with the job that
+        // makes it, followed and cancelled like a render. Asking again after the job ends reads the result.
         routes.MapPost("/projects/{project:guid}/revisions/{revision:guid}/lint", (Guid project, Guid revision, AnimationRendering renderer,
-            CancellationToken ct) => Handle(async () =>
+            JobQueue queue, DownloadProgressStore progress, CancellationToken ct) => Handle(async () =>
         {
-            var (report, cached) = await renderer.LintAsync(project, revision, ct);
-            return Results.Ok(LintBody(report, cached));
+            var (report, job) = await renderer.RequestLintAsync(project, revision, ct);
+            if (report is not null) return Results.Ok(LintBody(report));
+            // The job row is committed by RequestLintAsync before it is dispatched.
+            if (job!.Status == JobStatus.Queued) queue.Enqueue(job.Id);
+            var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de lint não encontrado.");
+            return Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress));
         }));
         routes.MapGet("/renders/{job:guid}", (Guid job, AnimationRendering renderer, DownloadProgressStore progress, CancellationToken ct) =>
             Handle(async () => await renderer.GetStatusAsync(job, ct) is { } status
@@ -265,11 +271,11 @@ public static class AnimationEndpoints
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(assets.ContentPath(found), found.MediaType, enableRangeProcessing: true);
         }));
-        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name,
+        routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name, string? format,
             AnimationAssetStore assets, AnimationVideoFrameCache frames, HttpResponse response, CancellationToken ct) => Handle(async () =>
         {
             await assets.RequireAsync(project, asset, ct);
-            if (frames.FramePath(project, asset, name) is not { } file)
+            if (frames.FramePath(project, asset, name, FrameFormat.Get(format)) is not { } file)
                 return NotFound("Quadro não extraído: peça os assets do Player (POST …/player-assets) com o documento antes.");
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(file, "image/jpeg");
@@ -369,10 +375,10 @@ public static class AnimationEndpoints
     }
 
     /// <summary>The lint of a revision as agents read it; <c>blocking</c> means a delivery render would get 422.</summary>
-    private static object LintBody(AnimationLintReport report, bool cached) => new
+    private static object LintBody(AnimationLintReport report) => new
     {
         report.ProjectId, report.RevisionId, report.DocumentSha256, report.Blocking, report.Errors, report.Warnings, report.LayoutFrames,
-        report.MotionFrames, report.CaptureMethod, report.LintedAt, Cached = cached, report.Issues,
+        report.MotionFrames, report.CaptureMethod, report.LintedAt, Cached = true, report.Issues,
         Next = report.Blocking
             ? "Corrija os erros (path aponta o campo; frame, o quadro: GET …/frames/{frame}) e salve uma revisão nova. O rascunho continua permitido."
             : "Sem erros de lint: o render de entrega está liberado. Avisos não bloqueiam.",
@@ -393,10 +399,10 @@ public static class AnimationEndpoints
                 Video = $"/api/animation/renders/{id}/video",
                 FrameHashes = $"/api/animation/renders/{id}/frame-hashes",
                 output.Sha256, output.Bytes, output.Probe, output.Encoder, output.CaptureMethod, output.ElapsedMs, output.Warnings,
-                output.Environment, output.CompletedAt,
+                output.Environment, output.CompletedAt, output.ResumedFrames,
             } : null,
             status.Failure,
-            Lint = lint is null ? null : new { lint.Blocking, lint.Errors, lint.Warnings, lint.Issues },
+            Lint = (lint ?? status.Lint) is { } known ? new { known.Blocking, known.Errors, known.Warnings, known.Issues } : null,
             Next = Next(status),
         };
     }
@@ -404,13 +410,17 @@ public static class AnimationEndpoints
     /// <summary>What an agent should do next, by status and failure code family.</summary>
     private static string Next(AnimationRenderStatus status) => status.Job.Status switch
     {
-        JobStatus.Queued or JobStatus.Running => $"Aguarde com GET /api/animation/renders/{status.Job.Id}/wait.",
+        JobStatus.Queued or JobStatus.Running => $"Aguarde com GET /api/animation/renders/{status.Job.Id}/wait." +
+            (status.LintPending ? " O lint roda primeiro, e a entrega só segue sem erros." : ""),
+        JobStatus.Completed when status.Profile == AnimationRenderProfiles.Lint => "Lint pronto: peça POST …/lint de novo para ler o resultado.",
         JobStatus.Completed when status.Overlay is not null =>
             "Overlay pronto: insira-o numa sequência com a operação put-graphics (mesma revisão e mesmo trecho).",
         JobStatus.Completed => "Baixe o MP4 em output.video. Aprovar ou publicar continua sendo decisão humana.",
         JobStatus.Cancelled => "Cancelado; os parciais foram apagados. Peça o render de novo quando quiser.",
         _ => status.Failure?.Code switch
         {
+            AnimationLintBlockedException.Code =>
+                "Corrija os erros de lint.issues (path aponta o campo; frame, o quadro) e salve uma revisão nova. O rascunho continua permitido.",
             "animation.document_invalid" => "A revisão não valida mais: rode POST /api/animation/validate, corrija e salve uma revisão nova.",
             { } code when code.StartsWith("environment.", StringComparison.Ordinal) || code is "render.browser_missing" or "render.browser_mismatch"
                 or "render.gpu_unexpected" or "render.ffmpeg_missing" or "render.encoder_unavailable" or "render.bundle_mismatch" =>
@@ -480,7 +490,7 @@ public static class AnimationEndpoints
             var report = error.Report;
             return Results.Json(new
             {
-                code = "animation.lint_blocking", error = error.Message,
+                code = AnimationLintBlockedException.Code, error = error.Message,
                 hint = "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
                 report.Errors, report.Warnings, issues = report.Issues,
             }, statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -500,6 +510,14 @@ public static class AnimationEndpoints
                 }, statusCode: StatusCodes.Status409Conflict)
                 : Results.Json(new { code = "animation.import_invalid", error = error.Message, issues = error.Issues },
                     statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (AnimationFormatFixedException error)
+        {
+            const string code = "animation.format_fixed";
+            var (expected, actual) = (error.Expected.Name, error.Actual.Name);
+            return error.Issues is { } issues
+                ? Results.Json(new { code, error = error.Message, expected, actual, issues }, statusCode: StatusCodes.Status422UnprocessableEntity)
+                : Results.Json(new { code, error = error.Message, expected, actual }, statusCode: StatusCodes.Status422UnprocessableEntity);
         }
         catch (AnimationPackageRefusedException error)
         {

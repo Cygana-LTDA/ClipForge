@@ -42,3 +42,8 @@ data/*
 !/voices/README.md
 # Cenário 3D: aprovações do usuário (clipforge.scene3d-approval) são arquivos locais, nunca versionados
 *.approval.json
+# Histórias aprovadas (pixelstudio/historias): entram as fontes; o que elas geram, não.
+/pixelstudio/historias/*/cache*/
+/pixelstudio/historias/*/provas/
+/pixelstudio/historias/*/*.png
+/pixelstudio/historias/*/*-tempos.json

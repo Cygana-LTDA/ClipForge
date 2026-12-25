@@ -33,6 +33,7 @@ PDH_MORE_DATA = 0x800007D2
 PDH_FMT_LARGE = 0x00000400
 DXGI_ADAPTER_FLAG_SOFTWARE = 2
 VRAM_COUNTER = r"\GPU Adapter Memory(*)\Dedicated Usage"
+PROCESS_VRAM_COUNTER = r"\GPU Process Memory(*)\Dedicated Usage"      # bytes, one instance per process and adapter
 GPU_TIME_COUNTER = r"\GPU Engine(*)\Running Time"      # 100 ns, one instance per process and engine
 
 
@@ -292,6 +293,34 @@ def gpu_seconds() -> dict[int, float]:
         return out
     finally:
         counter.close()
+
+
+class ProcessVram:
+    """Video memory of some processes on one card. None when Windows does not say; never the whole card instead."""
+
+    def __init__(self, gpu_hint: str | None = None):
+        self._adapter = pick_adapter(list_adapters(), gpu_hint)
+        self._counter = None
+        if self._adapter is not None and RawCounter is not None:
+            try:
+                self._counter = RawCounter(PROCESS_VRAM_COUNTER)
+            except OSError:
+                pass
+
+    def read_mib(self, pids) -> float | None:
+        values = self._counter.read() if self._counter is not None else None
+        return None if values is None else vram_of(values, pids, self._adapter.luid_token)
+
+    def close(self) -> None:
+        if self._counter is not None:
+            self._counter.close()
+
+
+def vram_of(values: list[tuple[str, int]], pids, luid_token: str) -> float:
+    """MiB of `pids` on one adapter, from instances named pid_1234_luid_0x…_0x…_phys_0."""
+    mine = {f"pid_{pid}" for pid in pids}
+    return sum(value for name, value in values
+               if luid_token.lower() in name and "_".join(name.split("_")[:2]) in mine) / MIB
 
 
 def cpu_busy(before: tuple[int, int, int], after: tuple[int, int, int]) -> float | None:

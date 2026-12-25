@@ -1,7 +1,9 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFillOn, useTextOn } from '../../text-on.ts';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
+import { repaintKey } from '../shared/repaint.ts';
 import { selectionReveal } from './geometry.ts';
 import { selectionBoxEntry, type SelectionBoxProps } from './manifest.ts';
 import { SelectionOutline } from './SelectionOutline.tsx';
@@ -11,11 +13,12 @@ function Box({ props, tagText }: { props: SelectionBoxProps; tagText: string }) 
   const color = useFillOn(props.color);
   const background = useColor('bg');
   const family = useFontFamily('body');
+  const { horizontal } = useScreen();
   const reveal = selectionReveal(frame, props.enterFrames);
   if (!reveal.visible) return null;
   return (
     <div style={{ position: 'absolute', left: props.x, top: props.y, width: props.width, height: props.height }}>
-      <SelectionOutline color={color} pad={props.pad} scale={reveal.scale} opacity={reveal.opacity} handles={props.handles} handleFill={background} />
+      <SelectionOutline key={repaintKey(horizontal, reveal.scale, reveal.opacity)} color={color} pad={props.pad} scale={reveal.scale} opacity={reveal.opacity} handles={props.handles} handleFill={background} />
       {props.tag !== undefined && (
         <div
           {...textMark({ prop: '/tag', role: 'secondary', maxLines: selectionBoxEntry.props.tag.maxLines })}
@@ -27,7 +30,7 @@ function Box({ props, tagText }: { props: SelectionBoxProps; tagText: string }) 
             background: color,
             color: tagText,
             fontFamily: family,
-            fontSize: 24,
+            fontSize: horizontal ? 40 : 24,
             fontWeight: 700,
             lineHeight: 1.1,
             whiteSpace: 'nowrap',

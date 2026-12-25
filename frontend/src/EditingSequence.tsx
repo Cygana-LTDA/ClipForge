@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { navigate, projectPath, readLocation, subscribeLocation } from './navigation'
-import { isRefusal, request } from './projectMedia'
+import { API, isRefusal, request } from './projectMedia'
 import type { Clip } from './projectMedia'
 import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SegmentInput, SequenceDocument, SequenceRevision, TrackItem } from './sequenceAssembly'
@@ -10,10 +11,19 @@ import type { RecordActivity } from './editorActivity'
 import EditorActivityStatus from './EditorActivityStatus'
 import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
+import SequencePictureFit from './SequencePictureFit'
 import SequenceReview from './SequenceReview'
 import SequenceReviewContext from './SequenceReviewContext'
 import SourcePiecesPanel from './SourcePiecesPanel'
-import { BrollCredits } from './SequenceBrollEditor'
+import { AssetCredits } from './SequenceAssetImport'
+import { describeMusic, musicSeconds, musicTrackId, secondsOf } from './sequenceMusic'
+import type { MusicAsset } from './sequenceMusic'
+import { formatLabel } from './animation/documentFormat'
+import { DEFAULT_FRAME_FORMAT, frameFormat } from './frameFormats'
+import type { FrameFormatName } from './frameFormats'
+import { formatUses, offeredFormats, pictureChoices, pictureKey, sequenceScreen } from './sequenceFormat'
+import { SequenceScreenContext, useSequenceCapabilities } from './useSequenceScreen'
+import type { CapabilitiesState } from './useSequenceScreen'
 import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
@@ -28,8 +38,11 @@ function revisionLink(projectId: string, id?: string) {
   return projectPath(projectId) + (id ? '?sequenceRevision=' + encodeURIComponent(id) : '') + '#editing-sequence'
 }
 
-export default function EditingSequence({ projectId, clips, onInspectSource }: {
-  projectId: string; clips: Clip[]; onInspectSource: (start: number, end: number) => void
+/** Places of the editing desk, outside this panel, for the timeline of the version on screen and its selected piece. */
+export type SequenceDocks = { timeline: HTMLElement | null; inspector: HTMLElement | null; sourceSeconds: number }
+
+export default function EditingSequence({ projectId, clips, docks, onInspectSource }: {
+  projectId: string; clips: Clip[]; docks: SequenceDocks; onInspectSource: (start: number, end: number) => void
 }) {
   const path = `/projects/${projectId}/sequence`
   const location = useSyncExternalStore(subscribeLocation, readLocation)
@@ -40,6 +53,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const [notice, setNotice] = useState('')
   const panel = useRef<HTMLElement>(null)
   const record = useEditorActivity('sequence', projectId)
+  const capabilities = useSequenceCapabilities(path)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -93,6 +107,9 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const history = new Map(state?.history.map(version => [version.id, version]))
   const knownRevision = history.has(viewed)
   useActivityArea(panel, 'sequence', projectId, knownRevision ? viewed : null)
+  // The docks are outside the panel, and work on them is work on the sequence too.
+  useActivityArea(useMemo(() => ({ current: docks.timeline }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
+  useActivityArea(useMemo(() => ({ current: docks.inspector }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
   let effective = history.get(viewed)
   while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
 
@@ -127,11 +144,11 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       {pending && <p role="status">Selecionando versão…</p>}
       {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
       {viewed && knownRevision && <RevisionView key={viewed} path={path} id={viewed}
-        projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} canUndo={Boolean(effective?.parentRevisionId)}
+        projectId={projectId} docks={docks} current={state.currentRevisionId} clips={clips} history={state.history} capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)}
         onReload={load} onSaved={save} onActivity={record} onInspectSource={onInspectSource} />}
       {!viewed && <>
         <p>Ainda não há versões da sequência.</p>
-        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onActivity={record} onSaved={save} />
+        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} capabilities={capabilities} onActivity={record} onSaved={save} />
       </>}
       <SourcePiecesPanel projectId={projectId} />
       <EditorActivityStatus surface="sequence" projectId={projectId} />
@@ -139,15 +156,17 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   </section>
 }
 
-function RevisionView({ path, id, projectId, current, clips, history, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
-  path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
-  canUndo: boolean; history: RevisionInfo[]
+function RevisionView({ path, id, projectId, docks, current, clips, history, capabilities, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
+  path: string; id: string; projectId: string; docks: SequenceDocks; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
+  canUndo: boolean; history: RevisionInfo[]; capabilities: CapabilitiesState
   onReload: () => Promise<void>
   onActivity: RecordActivity
   onInspectSource: (start: number, end: number) => void
 }) {
   const [data, setData] = useState<SequenceRevision | null>(null)
   const [failure, setFailure] = useState('')
+  const formats = capabilities.value?.formats
+  const screen = useMemo(() => sequenceScreen(data?.document.format, formats), [data, formats])
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await request<SequenceRevision>(`${path}/revisions/${id}`, { signal })
@@ -165,27 +184,27 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
   if (failure) return <div className="sequence-feedback"><p role="alert">{failure}</p>
     <button type="button" className="secondary" onClick={() => void load()}>Recarregar versão</button></div>
   if (!data) return <p role="status">Carregando versão…</p>
-  return <>
-    <SequenceTimeline document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
+  return <SequenceScreenContext value={screen}>
+    <SequenceTimeline path={path} projectId={projectId} docks={docks} document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
     <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
     {id !== current && <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />}
     {id === current ? <>
       <SequenceAssemblyEditor renderReview={(stageCaption, stageReframe, stagePause) => <SequenceReview path={path + '/revisions/' + id + '/reviews'}
         revision={data} history={history} stageCaptionLayout={stageCaption} stageReframe={stageReframe}
-        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
+        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} capabilities={capabilities} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
-      }} renderPlan={document => <SequenceTimeline document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
+      }} renderPlan={document => <SequenceTimeline path={path} projectId={projectId} document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
       <details className="sequence-new">
         <summary>Montar nova versão a partir das fontes</summary>
-        <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onActivity={onActivity} onSaved={onSaved} />
+        <VersionForm path={path} projectId={projectId} current={current} clips={clips} capabilities={capabilities} document={data.document} onActivity={onActivity} onSaved={onSaved} />
       </details>
     </> : <p>Defina a versão como atual no histórico para editar esta montagem.</p>}
-  </>
+  </SequenceScreenContext>
 }
 
-function SequenceTimeline({ document, title, onInspectSource }: {
-  document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
+function SequenceTimeline({ path, projectId, docks, document, title, onInspectSource }: {
+  path: string; projectId: string; docks?: SequenceDocks; document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
 }) {
   const titleId = useId()
   const [trackId, setTrackId] = useState(document.tracks[0].id)
@@ -204,29 +223,13 @@ function SequenceTimeline({ document, title, onInspectSource }: {
   const labels = new Map(document.segments.map(segment => [segment.id, segment.label]))
   const brollLabels = new Map(document.broll?.items.map(item => [item.id, item.asset.credit.title]))
   const graphicsLabels = new Map(document.graphics?.items.map(item => [item.id, `Animação ${item.fromFrame}–${item.toFrame}`]))
-  const label = (item: TrackItem) => item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
+  const music = document.assembly?.music
+  const musicAsset = useMusicAsset(path, music?.assetId)
+  const label = (item: TrackItem) => music && item.id === musicTrackId
+    ? `${musicAsset?.credit.title ?? 'Música'} · ${describeMusic(music)}` : item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
     graphicsLabels.get(item.segmentId) ?? ''
 
-  return <section className="sequence-timeline" aria-labelledby={titleId}>
-    <header className="sequence-heading">
-      <h3 id={titleId}>{title}</h3>
-      <p>{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
-    </header>
-    {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
-    <div className="sequence-chart" aria-hidden="true">
-      <div className="sequence-ruler"><span>0 s</span><span>{seconds.format(duration / 2)} s</span><span>{seconds.format(duration)} s</span></div>
-      {document.tracks.map(track => {
-        const units = track.unit === 'sample' ? duration * document.audioSampleRate : document.durationFrames
-        return <div key={track.id} className="sequence-lane" data-kind={track.kind}>
-          <span>{trackName(document, track.id, track.kind)}</span>
-          <div className="sequence-lane-body">
-            {track.items.map(item => <div key={item.id} className="sequence-bar" title={label(item)} data-selected={item.id === selectedItem?.id}
-              style={{ left: `${100 * item.start / units}%`, width: `${100 * (item.end - item.start) / units}%` }}>{label(item)}</div>)}
-          </div>
-        </div>
-      })}
-    </div>
-    <div className="sequence-inspector">
+  const inspector = <div className="sequence-inspector">
       <label>Inspecionar faixa
         <select value={selectedTrack.id} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
           {document.tracks.map(track => <option value={track.id} key={track.id}>{trackName(document, track.id, track.kind)}</option>)}
@@ -248,24 +251,86 @@ function SequenceTimeline({ document, title, onInspectSource }: {
         {selectedItem.text && <div><dt>{selectedTrack.kind === 'titles' ? 'Título' : 'Legenda'}</dt><dd>{selectedItem.text}</dd></div>}
         {selectedTrack.kind === 'video' && transition && <div><dt>Transição de entrada</dt><dd>{transition.frames} quadros · {transition.kind}</dd></div>}
         {mix && <div><dt>Mixagem da faixa</dt><dd>{mix.muted ? 'Silenciada' : `${mix.gain} dB · balanço ${mix.pan}`}</dd></div>}
+        {music && selectedTrack.id === musicTrackId && <>
+          <div><dt>Música</dt><dd>{describeMusic(music)}</dd></div>
+          <div><dt>Ponto de entrada na música</dt><dd>{musicSeconds(music.fromSeconds)}</dd></div>
+          <div><dt>Entrada e saída suaves</dt><dd>{musicSeconds(secondsOf(music.fadeInFrames))} e {musicSeconds(secondsOf(music.fadeOutFrames))}</dd></div>
+        </>}
       </dl>}
-      {selectedBroll && <BrollCredits asset={selectedBroll.asset} />}
+      {musicAsset && selectedTrack.id === musicTrackId && <AssetCredits credit={musicAsset.credit} />}
+      {selectedBroll && <AssetCredits credit={selectedBroll.asset.credit} />}
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
         onClick={() => onInspectSource(relatedSegment.sourceStartSeconds, relatedSegment.sourceEndSeconds)}>Ver trecho no original</button>}
     </div>
+
+  const timeline = <section className="sequence-timeline" aria-labelledby={titleId}>
+    <header className="sequence-heading">
+      <h3 id={titleId}>{title}</h3>
+      <p>{document.format && formatLabel(frameFormat(document.format)) + ' · '}{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
+    </header>
+    {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
+    <div className="sequence-chart" aria-hidden="true">
+      <div className="sequence-ruler"><span>0 s</span><span>{seconds.format(duration / 2)} s</span><span>{seconds.format(duration)} s</span></div>
+      {document.tracks.map(track => {
+        const units = track.unit === 'sample' ? duration * document.audioSampleRate : document.durationFrames
+        return <div key={track.id} className="sequence-lane" data-kind={track.kind}>
+          <span>{trackName(document, track.id, track.kind)}</span>
+          <div className="sequence-lane-body">
+            {track.items.map(item => <div key={item.id} className="sequence-bar" title={label(item)} data-selected={item.id === selectedItem?.id}
+              onClick={() => { setTrackId(track.id); setItemId(item.id) }}
+              style={{ left: `${100 * item.start / units}%`, width: `${100 * (item.end - item.start) / units}%` }}>
+              {docks && track.kind === 'audio' && <Waveform projectId={projectId} sourceSeconds={docks.sourceSeconds} document={document} item={item} />}
+              <span>{label(item)}</span>
+            </div>)}
+          </div>
+        </div>
+      })}
+    </div>
+    {docks ? docks.inspector && createPortal(inspector, docks.inspector) : inspector}
     <details className="sequence-source">
       <summary>Identidade do original</summary>
       <p>{document.source.fileName}</p><code>{document.source.sha256}</code>
     </details>
   </section>
+  return docks ? docks.timeline && createPortal(timeline, docks.timeline) : timeline
 }
 
-function VersionForm({ path, projectId, current, clips, document, onActivity, onSaved }: {
-  path: string; projectId: string; current: string | null; clips: Clip[]; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
+/** The sound of a piece, cut from the waveform of the whole original. Only a drawing: without it the bar still says what it is. */
+function Waveform({ projectId, sourceSeconds, document, item }: { projectId: string; sourceSeconds: number; document: SequenceDocument; item: TrackItem }) {
+  const segment = item.assetId ? undefined : document.segments.find(candidate => candidate.id === item.segmentId)
+  const length = segment ? segment.sourceEndSeconds - segment.sourceStartSeconds : 0
+  if (!segment || !(sourceSeconds > 0) || !(length > 0)) return null
+  return <img alt="" src={`${API}/projects/${projectId}/waveform`} onError={event => { event.currentTarget.hidden = true }}
+    style={{ width: `${100 * sourceSeconds / length}%`, left: `${-100 * segment.sourceStartSeconds / length}%` }} />
+}
+
+/** The document keeps only the ID of the music; its name and credit come from the catalog of the project. */
+function useMusicAsset(path: string, id?: string) {
+  const [asset, setAsset] = useState<MusicAsset | null>(null)
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    void request<MusicAsset[]>(`${path}/music-assets`, { signal: controller.signal })
+      .then(assets => setAsset(assets.find(candidate => candidate.id === id) ?? null))
+      .catch(() => { /* The timeline still shows the volume, and the listening says what is wrong with the file. */ })
+    return () => controller.abort()
+  }, [path, id])
+  return asset?.id === id ? asset : null
+}
+
+function VersionForm({ path, projectId, current, clips, capabilities, document, onActivity, onSaved }: {
+  path: string; projectId: string; current: string | null; clips: Clip[]; capabilities: CapabilitiesState; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
 }) {
   const [mode, setMode] = useState(document?.segments[0]?.editRevisionId ? 'clips' : 'original')
   const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
   const [clipId, setClipId] = useState('')
+  const [format, setFormat] = useState<FrameFormatName>(DEFAULT_FRAME_FORMAT)
+  const savedPicture = pictureKey(document?.original)
+  const [picture, setPicture] = useState(savedPicture)
+  // Only the API knows how the recording is seen, so a first version asks after its refusal, which has the numbers.
+  const [asked, setAsked] = useState(false)
+  const pictures = (document?.format ?? format) === 'horizontal' ? pictureChoices(capabilities.value?.formats) : []
+  const original = picture !== savedPicture && pictures.find(item => item.key === picture)?.value
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const originalId = useRef(document?.segments.find(segment => !segment.editRevisionId)?.id)
@@ -278,7 +343,9 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
     originalId.current ??= crypto.randomUUID()
     const segments: SegmentInput[] = mode === 'clips'
       ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
-    const body = { expectedCurrentRevisionId: current, name, segments }
+    // Only the first version chooses, and the vertical is what the API makes when nothing is said.
+    const body = { expectedCurrentRevisionId: current, name, segments, ...(!document && format !== DEFAULT_FRAME_FORMAT && { format }),
+      ...(original && { original }) }
     const content = JSON.stringify(body)
     if (lastRequest.current?.content !== content) lastRequest.current = { content, id: crypto.randomUUID() }
     setFailure('')
@@ -290,7 +357,7 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
       await onSaved()
       navigate(revisionLink(projectId, saved.revision.id), from)
     } catch (reason) {
-      if (isRefusal(reason)) onActivity('refusal', 'save-version', current)
+      if (isRefusal(reason)) { onActivity('refusal', 'save-version', current); setAsked(true) }
       setFailure((reason as Error).message)
     }
     finally { setBusy(false) }
@@ -299,6 +366,8 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
   return <form className="sequence-form" onSubmit={submit}>
     <fieldset disabled={busy}>
       <label>Nome da versão<input name="versionName" required maxLength={120} /></label>
+      {document ? <p>Formato: {formatLabel(frameFormat(document.format))}, escolhido na primeira versão. Para o outro formato, use outro projeto.</p> :
+        <FormatChoice capabilities={capabilities} value={format} onChange={setFormat} />}
       <label>Conteúdo da versão<select value={mode} onChange={event => setMode(event.target.value)}>
         <option value="original">Original inteiro</option><option value="clips" disabled={!clips.length}>Revisões salvas de cortes</option>
       </select></label>
@@ -319,9 +388,29 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
           </li>)}
         </ol>}
       </>}
+      {pictures.length > 0 && (document || asked) && <SequencePictureFit label="Gravação que não tem a forma da tela"
+        none={savedPicture ? 'Manter a escolha da sequência' : 'Sem escolha'} choices={pictures} value={picture} onChange={setPicture} />}
       <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Salvar versão</button>
     </fieldset>
     {busy && <p role="status">Verificando o original e salvando a versão…</p>}
     {failure && <p role="alert">{failure}</p>}
   </form>
+}
+
+/** The screen of a new sequence. It starts on the vertical, as every sequence was before there was a choice. */
+function FormatChoice({ capabilities: { value, error, reload }, value: chosen, onChange }: {
+  capabilities: CapabilitiesState; value: FrameFormatName; onChange: (format: FrameFormatName) => void
+}) {
+  return <fieldset className="sequence-formats">
+    <legend>Formato</legend>
+    {offeredFormats(value?.formats).map(item => <label key={item.name} className="sequence-format">
+      <input type="radio" name="sequence-format" value={item.name} checked={chosen === item.name} onChange={() => onChange(item.name)} />
+      <span className="sequence-format-shape" data-format={item.name} aria-hidden="true" />
+      <span><strong>{formatLabel(item)}</strong><small>{formatUses[item.name]}</small></span>
+    </label>)}
+    {!value && !error && <p role="status">Carregando os outros formatos…</p>}
+    {error && <div className="assembly-actions"><p role="alert">Não foi possível ler os outros formatos. {error}</p>
+      <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>}
+    <p>O formato fica fixo depois da primeira versão.</p>
+  </fieldset>
 }

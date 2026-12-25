@@ -16,8 +16,15 @@ public sealed record SequenceAudioDeliveryProfile(
     /// <summary>Named choices offered next to the local profile. None of them is applied unless the request sends its values.</summary>
     internal static IReadOnlyList<SequenceAudioPreset> Presets { get; } = [new("clips", new(-14, 1, -1.5m))];
 
-    internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration) =>
-        configuration.GetSection("SequenceAudio:DeliveryProfile").Get<SequenceAudioDeliveryProfile>() ?? Default;
+    /// <summary>The long video of a computer or a TV starts louder than the vertical (docs/index.html#api-nivel-audio-sequencia).</summary>
+    internal static SequenceAudioDeliveryProfile Horizontal { get; } = new(-14, 1, -1.5m);
+
+    internal static SequenceAudioDeliveryProfile For(string? format) => SequenceHorizontal.Is(format) ? Horizontal : Default;
+
+    /// <summary>The profile of this machine for a screen. Each one has its own, so choosing the vertical never moves the horizontal.</summary>
+    internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration, string? format = null) =>
+        configuration.GetSection(SequenceHorizontal.Is(format) ? "SequenceAudio:HorizontalDeliveryProfile" : "SequenceAudio:DeliveryProfile")
+            .Get<SequenceAudioDeliveryProfile>() ?? For(format);
 
     internal void Validate() => SequenceFinishing.Validate(new SequenceLoudness(TargetLufs, ToleranceLufs, MaxTruePeakDbtp));
 }
@@ -72,13 +79,14 @@ public sealed partial class SequenceReviewRenderer
     private const decimal LimiterMargin = .6m;
     private const string LevelMethod = "ffmpeg-loudnorm-input-ebu-r128";
 
-    internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, long duration,
+    internal async Task<SequenceAudioLevelReport> ReviewAudioLevelAsync(SequenceReviewSpec spec, SequenceDocument document,
         Guid revisionId, string signature, SequenceReviewReceipt export, string source, string work, string publish,
-        Func<int, Task> progress, CancellationToken ct)
+        Func<int, Task> progress, CancellationToken ct, bool music = false)
     {
         var level = spec.AudioLevel!;
+        var duration = document.DurationFrames;
         var movieSpec = spec with { StartFrame = 0, EndFrame = duration };
-        ValidateMovie(movieSpec, await ProbeAsync(work, source, ct));
+        ValidateMovie(document.Geometry, movieSpec, await ProbeAsync(work, source, ct));
         var before = await MeasureLevelAsync(work, source, ct);
         var start = spec.StartFrame * SequenceRenderPlan.SamplesPerFrame;
         var end = spec.EndFrame * SequenceRenderPlan.SamplesPerFrame;
@@ -112,9 +120,9 @@ public sealed partial class SequenceReviewRenderer
                 $"aresample=192000,alimiter=limit={Math.Pow(10, (double)(profile.MaxTruePeakDbtp - LimiterMargin) / 20):0.######}:attack=5:release=50:level=disabled:latency=1,aresample=48000,") : "";
             var filter = FormattableString.Invariant($"volume={gain}dB,{limiter}apad,atrim=end_sample={samples},asetpts=N/SR/TB");
             await RunAudioLevelAsync(["-i", source, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", filter,
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", adjusted], work, ct);
+                .. SequenceRenderPlan.SoundCodec(music), "-movflags", "+faststart", adjusted], work, ct);
         }
-        ValidateMovie(movieSpec, await ProbeAsync(work, adjusted, ct));
+        ValidateMovie(document.Geometry, movieSpec, await ProbeAsync(work, adjusted, ct));
         // The estimate is measured input plus linear gain. Delivery checks only use the
         // re-decoded AAC, whose intersample peaks can differ from the estimate.
         var measured = gain == 0 ? before : await MeasureLevelAsync(work, adjusted, ct);

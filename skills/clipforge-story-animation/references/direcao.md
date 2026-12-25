@@ -30,6 +30,7 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 ## Câmera
 
 - Dê ao movimento um começo e um fim. Plano parado também é escolha.
+- Movimento com ritmo próprio é opção, só quando a cena pede: curva no quadro-chave (quique, passar do ponto, frear), `Caminho` para andar por uma linha com paradas, `Tremor` com semente e outra chegada no texto que cai ([Movimento](../../../pixelstudio/README.md#movimento-opção)). Olhe em movimento antes de aprovar.
 - O estúdio faz aberto, médio, close, detalhe, por cima do ombro, câmera baixa e câmera alta. Variar ou repetir é linguagem: decida.
 - Nos planos médios, suba a linha do horizonte: teto demais esvazia o quadro.
 - Gesto pequeno não se lê no plano aberto. Para objeto entregue, dedo apontando ou cartão na mão, há close, mão no close (`Close(..., mao='queixo')`, com meio segundo de `sobe` para o braço se ler), mão grande na frente da câmera e, no corpo inteiro, `mostra=True`, que ergue e aumenta o objeto.
@@ -47,7 +48,7 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 - Nunca sobre rosto nem sobre a mão que importa; a altura fica estável entre planos seguidos.
 - `legenda='auto'`, no plano ou no vídeo todo, escolhe a linha que não cobre rosto, mão (também a do close), placa, tela, cartaz nem texto, e fica na do plano anterior quando ela serve. É opção: quem prefere uma altura fixa põe o número.
 - Texto que cai e passa por um rosto: `entra='cai_livre'` desce só o que couber. Poeira forte sem virar fila de bolas: `Efeito('poeira', ponto, forca=2, cheia=True)`.
-- As linhas 0 a 25 e de 265 para baixo (de 320) ficam sem nada essencial: a interface da rede cobre.
+- Na vertical, as linhas 0 a 25 e de 265 para baixo (de 320) ficam sem nada essencial: a interface da rede cobre. Na horizontal, as margens e os lugares são outros ([tela deitada](horizontal.md#textos)).
 - Texto que conta a história precisa ser lido no tempo em que fica na tela, em letra grande: conte 1 s para umas cinco palavras.
 
 ## Sem som

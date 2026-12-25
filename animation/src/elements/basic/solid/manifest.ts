@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /** `basic.solid` v1: fills the frame with one color. */
 export const solidEntry = defineEntry({
@@ -9,10 +9,11 @@ export const solidEntry = defineEntry({
   category: 'background',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     color: { type: 'color', required: true },
   },
+  formats: { horizontal: { durationRule: WHOLE_HORIZONTAL } },
 });
 
 export interface SolidProps {

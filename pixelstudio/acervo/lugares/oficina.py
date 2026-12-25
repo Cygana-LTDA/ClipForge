@@ -1,6 +1,6 @@
 """Oficina de encanador: canos de cobre, pia velha, bancada com torno e ferramentas na parede. Lugar: oficina.
 Peça solta: cano(S, pontos, larg, mat), com cotovelo e luva nas juntas. Grupos: pia, bancada, ferramentas, lamp."""
-import motor
+import motor,formato
 from salas import *
 from acervo.lugares.floricultura import cores
 from acervo.objetos.oficina import *
@@ -10,7 +10,7 @@ FICHAS=[
 
 @ambiente('oficina')
 def _():
-    S=Sala(cx=90,horiz=160,olho=1.58); cores(); moveis.rampas(); S.amb,S.forca=.24,.44; k=dict(sombra=False)
+    S=Sala(cx=90,horiz=160,olho=1.58); S.deitada=dict(cx=240,hz=92,f=335); cores(); moveis.rampas(); S.amb,S.forca=.24,.44; k=dict(sombra=False)
     rampa('chaom','#1A1418','#2E2228','#4A3836','#6A5248','#8C705E','#AE927A')
     def par(q,a,f):
         q.pinta(f&(q.y<1.75),'agua',soma=.02); l=.155; j=np.floor(q.y/l); g=f&(q.y<1.75)&(q.grade(q.y,q.fv,l)|(np.mod(a+.155*np.mod(j,2),.31)<q.fu)); q.pinta(g,nivel=-1); q.pinta(f&(q.y<1.75)&(motor.acaso_v(np.floor((a+.155*np.mod(j,2))/.31).astype(int),j.astype(int),4)>.86),soma=.10); q.pinta(f&(np.abs(q.y-1.78)<.035),'cobre',tom=.6); q.pinta(f&(q.y<.12),'agua',soma=-.2)
@@ -43,6 +43,6 @@ def _():
     S.caixa(-1.42,1.42,5.26,.74,.52,.05,'clara',-.12,tex=fer)
     with S.em(1.95,3.9,1.3,90): S.caixa(0,0,-.12,1.5,.04,.24,'clara',.05); [S.cilindro(-.6+i*.24,.04,-.12,.075,.16+.05*(i%2),('cobre','zinco','azulao','cobre','rosado','zinco')[i],.05) for i in range(6)]
     caixa_papelao(S,1.55,3.6,-16,.52,.40,.42,aberta=True); [S.cilindro(1.46+i*.08,.10,3.6+.05*i,.035,.75+.12*i,'cobre',.05*i,tomba=-8+i*5) for i in range(3)]
-    S.cilindro(-.45,0,2.35,.15,.30,'azulao',.08,r2=.19); S.cilindro(-.45,.29,2.35,.17,.01,'agua',.2)
+    zb=formato.escolhe(2.35,3.05); S.cilindro(-.45,0,zb,.15,.30,'azulao',.08,r2=.19); S.cilindro(-.45,.29,zb,.17,.01,'agua',.2)
     with S.nome('lamp'): luminaria(S,.10,3.5,2.42,r=.27,h=.20,mat='agua',forca=.40,raio=3.2)
     S.lampada(-1.2,2.0,4.6,.20,2.2); return S

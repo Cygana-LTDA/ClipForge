@@ -11,10 +11,10 @@
     // currentColor is #fff, the historical tick, so kits without the key render unchanged
     const ink = o.tone === 'problem' ? ' style="color:var(--problemInk,#fff)"' : '';
     const html = `<div class="scn-card">
-      ${d.title ? `<div style="padding:16px 20px 12px;font-size:25px;font-weight:600">${txt(d.title)}</div>` : ''}
-      ${items.map(s => `<div class="scn-ck-row"><div class="scn-ck"${ink}>${NS.icon.check(o.tone === 'problem' ? 'currentColor' : '#fff', 22)}</div><span>${txt(s)}</span></div>`).join('')}
+      ${d.title ? `<div style="padding:16px 20px 12px;font-size:calc(25px*var(--scnText,1));font-weight:600">${txt(d.title)}</div>` : ''}
+      ${items.map(s => `<div class="scn-ck-row"><div class="scn-ck"${ink}>${NS.icon.check(o.tone === 'problem' ? 'currentColor' : 'var(--scnAccentInk,#fff)', 22)}</div><span>${txt(s)}</span></div>`).join('')}
       <div class="scn-foot">${txt(d.footnote)}</div></div>
-      ${d.badge ? `<div class="scn-chip scn-tone-light scn-ck-badge" style="position:absolute;left:76px;top:100%;margin-top:16px;font-size:24px">${NS.icon.check('#111', 26)}<span>${txt(d.badge)}</span></div>` : ''}`;
+      ${d.badge ? `<div class="scn-chip scn-tone-light scn-ck-badge" style="position:absolute;left:76px;top:100%;margin-top:16px;font-size:calc(24px*var(--scnText,1))">${NS.icon.check('var(--scnLightInk,#111)', 26)}<span>${txt(d.badge)}</span></div>` : ''}`;
     const el = NS.mount(root, 'checklist', html, o);
     const boxes = [...el.querySelectorAll('.scn-ck')], badge = el.querySelector('.scn-ck-badge');
     const col = o.tone === 'problem' ? 'var(--problem)' : 'var(--accent)';
@@ -27,7 +27,7 @@
       NS.beat(el, t, ck.slice(0, boxes.length));
       boxes.forEach((b, i) => {
         const k = num(ck[i]) ? P(t, ck[i], .16) : 0;
-        b.style.background = k > .5 ? col : 'transparent'; b.style.borderColor = k > .5 ? col : 'rgba(255,255,255,.35)';
+        b.style.background = k > .5 ? col : 'transparent'; b.style.borderColor = k > .5 ? col : 'rgba(var(--scnInkRgb,255,255,255),.35)';
         b.firstChild.style.opacity = k; b.style.transform = `scale(${1 + Math.sin(k * Math.PI) * .25})`;
       });
       if (badge) NS.pop(badge, t, m.badge, null);

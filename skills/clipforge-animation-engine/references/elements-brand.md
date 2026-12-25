@@ -97,7 +97,7 @@ Fundo de cena da marca, no lugar do PNG de fundo. Pinta o quadro inteiro: ponha 
 | `glowCorner` | `brand` | canto do brilho; escolha o mais longe do texto. `none` apaga |
 | `glowRadius`, `glowAlpha`, `glowColor` | da marca | `glowAlpha` até 0,3 |
 | `drift` | 60 | quanto o brilho anda para o centro ao longo da camada, em px |
-| `cells` | — | células da grade que acendem (`column` 0 a 14, `row` 0 a 26, `at` em quadros) onde o próximo item entra |
+| `cells` | — | células da grade que acendem (`column` 0 a 14, `row` 0 a 26, `at` em quadros; na tela deitada, 0 a 25 e 0 a 14, com a coluna 0 em x 24) onde o próximo item entra |
 
 ## `brand.sign-off` v1
 
@@ -115,6 +115,8 @@ quadros depois e `site` 10 quadros depois, com o gesto. Não há prop de cor, op
 - Marca sem logotipo em vetor no repositório (a `lotus`) falha com `runtime.render_failed`: o nome
   escrito com a fonte não substitui o logotipo.
 - Dura de 45 a 75 quadros no orgânico. A peça pode terminar no auge, sem fecho.
+- Na tela deitada, o logotipo fica à esquerda e a frase e o site à direita, com o conjunto centrado (`y` 480), por até 600
+  quadros.
 
 ## Ver um gesto em vídeo
 

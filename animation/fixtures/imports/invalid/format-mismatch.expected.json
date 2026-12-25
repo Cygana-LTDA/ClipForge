@@ -1,0 +1,14 @@
+{
+  "import": "format-mismatch.import.json",
+  "expectation": "../expectation-horizontal.json",
+  "context": "../../context/default.context.json",
+  "note": "Documento vertical num projeto horizontal: o documento é válido, mas o formato não muda depois da primeira revisão.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "import.format_mismatch",
+      "path": "/document/width"
+    }
+  ]
+}

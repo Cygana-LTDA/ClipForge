@@ -1,5 +1,6 @@
 /**
- * Types of `clipforge.animation-manifest` v1 (docs/index.html#animacao-manifesto).
+ * Types of `clipforge.animation-manifest` v2 (docs/index.html#animacao-manifesto). v1 is the same without
+ * `CatalogEntry.formats`, and stays readable.
  *
  * The manifest describes code that already exists in this package: templates
  * and elements are React components reviewed in Git, and the manifest only
@@ -7,8 +8,11 @@
  * TypeScript validator can check documents without running any component.
  */
 
+import type { FrameFormatName } from '../frame-formats.ts';
+
 export const MANIFEST_CONTRACT = 'clipforge.animation-manifest';
-export const MANIFEST_VERSION = 1;
+export const MANIFEST_VERSION = 2;
+export const MANIFEST_VERSIONS: readonly number[] = [1, MANIFEST_VERSION];
 
 export type TextPropSchema = {
   type: 'text';
@@ -36,6 +40,13 @@ export type AssetPropSchema = { type: 'asset'; kinds: AssetKind[] };
 export type DataRefPropSchema = { type: 'dataRef' };
 /** Id of another layer of the same scene, drawn inside this one (runtime/hosted-layers.tsx). */
 export type LayerRefPropSchema = { type: 'layerRef' };
+/** Animated value: fixed or points in time (time/track.ts). `min` and `max` bound every value it reaches, curves included. `along` names the `path` prop beside
+ * it that the value walks: its points may then say `node` (time/path.ts). */
+export type TrackPropSchema = { type: 'track'; min: number; max: number; along?: string };
+/** A line drawn by nodes, in pixels of the document (time/path.ts). */
+export type PathPropSchema = { type: 'path' };
+/** A drawing repeated by a rule (time/pattern.ts). */
+export type PatternPropSchema = { type: 'pattern' };
 export type ListPropSchema = { type: 'list'; of: ItemSchema; min: number; max: number };
 export type ObjectPropSchema = { type: 'object'; fields: Record<string, PropSchema> };
 
@@ -51,6 +62,9 @@ export type ItemSchema = (
   | AssetPropSchema
   | DataRefPropSchema
   | LayerRefPropSchema
+  | TrackPropSchema
+  | PathPropSchema
+  | PatternPropSchema
   | ListPropSchema
   | ObjectPropSchema
 ) & { label?: string; description?: string };
@@ -68,6 +82,9 @@ export const PROP_TYPES: readonly PropType[] = [
   'asset',
   'dataRef',
   'layerRef',
+  'track',
+  'path',
+  'pattern',
   'list',
   'object',
 ];
@@ -95,6 +112,29 @@ export interface Constraints {
   perspective?: boolean;
 }
 
+/**
+ * What an entry changes of itself in one format (manifest/entry-formats.ts). A prop brings only the measures, the default
+ * or the description that differ: `{ x: { default: 960, max: 1920 } }`.
+ */
+export interface EntryFormat {
+  durationRule?: DurationRule;
+  props?: Record<string, PropChange>;
+}
+export interface PropChange {
+  default?: unknown;
+  description?: string;
+  min?: number;
+  max?: number;
+  minChars?: number;
+  maxChars?: number;
+  maxLines?: number;
+  maxKeywords?: number;
+  values?: string[];
+  kinds?: AssetKind[];
+  of?: PropChange;
+  fields?: Record<string, PropChange>;
+}
+
 /** Manifest entry of a template or an element. */
 export interface CatalogEntry {
   id: string;
@@ -110,6 +150,8 @@ export interface CatalogEntry {
   durationRule: DurationRule;
   constraints: Constraints;
   props: Record<string, PropSchema>;
+  /** Only for a format whose size is in `constraints.sizes`. Absent: the entry has the same measures in every size it takes. */
+  formats?: Partial<Record<Exclude<FrameFormatName, 'vertical'>, EntryFormat>>;
 }
 
 export interface ManifestBrandFont {
@@ -135,7 +177,8 @@ export interface ManifestBrand {
 
 export interface AnimationManifest {
   contract: typeof MANIFEST_CONTRACT;
-  version: typeof MANIFEST_VERSION;
+  /** 1 only in a file from before `formats`; the build writes 2. */
+  version: number;
   package: { name: string; version: string };
   runtime: { contractVersion: number };
   brands: ManifestBrand[];

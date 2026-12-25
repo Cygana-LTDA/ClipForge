@@ -93,12 +93,12 @@ internal static partial class SequenceQuality
             .Where(i => i.Start < window.EndFrame && i.End > window.StartFrame).ToArray();
         foreach (var cue in captions)
         {
-            var style = plan.CaptionStyle(segmentById[cue.SegmentId]);
+            var style = plan.DeliveredCaptionStyle(segmentById[cue.SegmentId]);
             var custom = plan.FinishedCaptionStyle(cue.SegmentId);
             var text = custom is null && style.Uppercase ? cue.Text!.ToUpperInvariant() : cue.Text!;
             var visibleCharacters = new StringInfo(text).LengthInTextElements;
             var cps = (double)visibleCharacters * SequenceRenderPlan.Fps / (cue.End - cue.Start);
-            var nominalWidth = SequenceRenderPlan.Width - 140;
+            var nominalWidth = plan.Geometry.CaptionWidth;
             var charsPerLine = (int)(nominalWidth / ((custom?.Size ?? style.FontSize) * 0.62 + (custom?.Tracking ?? 0)));
             var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
                 .Sum(line => Math.Max(1, (new StringInfo(line).LengthInTextElements + charsPerLine - 1) / charsPerLine));

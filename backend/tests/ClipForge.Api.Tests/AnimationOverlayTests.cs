@@ -77,7 +77,11 @@ public sealed class AnimationOverlayTests
         var (project, revision) = await SavedLayersAsync(sandbox, 90);
         var graphics = new SequenceGraphicsAssets(sandbox.Store, sandbox.Renderer);
         var put = new PutGraphics(Guid.NewGuid(), project.Id, revision.Id, 10, 40, 0);
-        var missing = await Assert.ThrowsAsync<ArgumentException>(() => graphics.ResolveAsync(put, default));
+        // Without the overlay the source still comes, with the size of the animation, and the sequence refuses the operation.
+        var without = await graphics.ResolveAsync(put, default);
+        var missing = Assert.Throws<AssemblyOperationException>(() => SequenceAssembler.Apply(
+            new SequenceAssembly(120, SequenceAssembler.DefaultTracks, []), [put], true, new Dictionary<int, AssemblySegment>(),
+            new Dictionary<int, AssemblyTranscript>(), graphicsSources: new Dictionary<int, SequenceGraphicsSource> { [0] = without! }));
         Assert.EndsWith($"({SequenceGraphics.OverlayMissing})", missing.Message);
 
         var job = await sandbox.Renderer.CreateOverlayAsync(project.Id, revision.Id, 10, 40, default);

@@ -45,8 +45,13 @@ export function metricWidth(face: TypeFace, text: string, size: number): number 
 
 const UNIT_SCALE = 0.6;
 
-export function unitWidth(face: TypeFace, unit: string | undefined, size: number): number {
-  return unit === undefined ? 0 : metricWidth(face, `${unit.startsWith('%') ? '' : ' '}${unit}`, size * UNIT_SCALE);
+/** `least`: smallest size of the unit, in px, whatever the size of the number. */
+export function unitSize(size: number, least = 0): number {
+  return Math.max(least, size * UNIT_SCALE);
+}
+
+export function unitWidth(face: TypeFace, unit: string | undefined, size: number, least?: number): number {
+  return unit === undefined ? 0 : metricWidth(face, `${unit.startsWith('%') ? '' : ' '}${unit}`, unitSize(size, least));
 }
 
 export interface MetricProps {
@@ -55,13 +60,15 @@ export interface MetricProps {
   text: string;
   unit?: string;
   size: number;
+  /** See unitSize. */
+  leastUnit?: number;
   color: string;
   mark: TextMark;
   style?: CSSProperties;
 }
 
-/** One line: each digit in a fixed box, so nothing shakes while it counts, and the unit at 60% of the size. */
-export function Metric({ face, fontFamily, text, unit, size, color, mark, style }: MetricProps) {
+/** One line: each digit in a fixed box, so nothing shakes while it counts, and the unit at 60% of the size or at `leastUnit`. */
+export function Metric({ face, fontFamily, text, unit, size, leastUnit, color, mark, style }: MetricProps) {
   const box = digitWidth(face) * size;
   return (
     <div {...textMark(mark)} style={{ display: 'flex', alignItems: 'baseline', fontFamily, fontWeight: face.weight, fontSize: size, lineHeight: 1.1, color, whiteSpace: 'pre', ...KERNING_OFF, ...style }}>
@@ -70,7 +77,7 @@ export function Metric({ face, fontFamily, text, unit, size, color, mark, style 
           {char}
         </span>
       ))}
-      {unit !== undefined && <span style={{ fontSize: size * UNIT_SCALE }}>{`${unit.startsWith('%') ? '' : ' '}${unit}`}</span>}
+      {unit !== undefined && <span style={{ fontSize: unitSize(size, leastUnit) }}>{`${unit.startsWith('%') ? '' : ' '}${unit}`}</span>}
     </div>
   );
 }

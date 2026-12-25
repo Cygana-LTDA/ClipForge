@@ -132,7 +132,7 @@ def ensure_timing(ed: adlib.Edit, edit_arg: str, root: Path, work: Path, hook: s
                 build.stage_overlay(ed, work)
         elif blocking:
             raise SystemExit(f"{why}, e {', '.join(missing)} não têm palavras em cache. Rode a etapa words pela fila do Whisper:\n  "
-                             + build.whisper_command(edit_arg, str(root)) + (f" --hook {hook}" if hook else ""))
+                             + build.whisper_command(edit_arg, str(root), len(missing)) + (f" --hook {hook}" if hook else ""))
         else:
             adlib.log(f"! prévia: {why}; {', '.join(missing)} sem palavras em cache: legendas desatualizadas "
                       "até rodar a etapa words pela fila do Whisper")

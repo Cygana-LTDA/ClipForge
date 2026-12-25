@@ -119,13 +119,15 @@ def queue_environment() -> dict:
 
 
 def whisper_batch(paths: list[Path], model: str = "small", language: str = "pt", cpu_threads: int = 10) -> dict:
-    """Uma carga do Whisper para todos os arquivos, pela fila do Whisper e pelo agendador da máquina."""
+    """Uma carga do Whisper para todos os arquivos, pela fila do Whisper e pelo agendador da máquina, que recebe
+    quantos são: um lote grande não entra na fila com o tempo de um arquivo."""
     lock = REPO / "scheduler" / "whisper_lock.py"
     with tempfile.TemporaryDirectory() as folder:
         request, result = Path(folder, "pedido.json"), Path(folder, "resultado.json")
         request.write_text(json.dumps({"model": model, "language": language, "cpuThreads": cpu_threads,
                                        "files": [str(path) for path in paths]}), encoding="utf-8")
-        subprocess.run([sys.executable, str(lock), "--log", "stdout", "--", sys.executable,
+        subprocess.run([sys.executable, str(lock), "--log", "stdout", "--audios", str(len(paths)), "--model", model,
+                        "--", sys.executable,
                         str(Path(__file__).with_name("transcribe_batch.py")), str(request), str(result)],
                        check=True, env=queue_environment(), stdout=sys.stderr)
         return json.loads(result.read_text(encoding="utf-8"))

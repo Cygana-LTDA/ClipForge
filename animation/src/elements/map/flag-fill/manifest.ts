@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { boxProps, colorProp, countryProp, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { boxProps, colorProp, countryProp, horizontalBox, projectionProp, STAGE_BOX, STAGE_BOX_HORIZONTAL, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
 
 export const FLAG_FILL_REVEALS = ['wipe', 'fade', 'none'] as const;
 export type FlagFillReveal = (typeof FLAG_FILL_REVEALS)[number];
@@ -19,7 +19,7 @@ export const mapFlagFillEntry = defineEntry({
   category: 'map',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     code: countryProp('País (ISO alpha-2)', true),
     projection: projectionProp('azimuthal-equal-area'),
@@ -30,6 +30,11 @@ export const mapFlagFillEntry = defineEntry({
     silhouetteColor: colorProp('#2E2E2E', 'Cor da silhueta antes da bandeira'),
     outlineColor: colorProp('fg', 'Cor do contorno'),
     outlineWidth: { type: 'integer', required: false, default: 4, min: 0, max: 16, label: 'Contorno (px; 0 = sem; mínimo 3)' },
+  },
+  formats: {
+    horizontal: {
+      props: horizontalBox(STAGE_BOX_HORIZONTAL),
+    },
   },
 });
 

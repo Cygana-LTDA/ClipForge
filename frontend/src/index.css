@@ -1,5 +1,71 @@
-:root { color: #e8e8ee; background: #090a0d; font-synthesis: none; text-rendering: optimizeLegibility; }
+/*
+ * The look of the app in one place: dark graphite, one amber accent and the system font. Every module reads
+ * these tokens. What is drawn inside a video preview (captions, brand colours) never uses them.
+ */
+:root {
+  --workspace-black: #0b0b0c;
+  --workspace-ground: #161617;
+  --workspace-surface: #1f1f20;
+  --workspace-raised: #2b2b2d;
+  --workspace-hover: #38383a;
+  --workspace-hover-strong: #48484b;
+  --workspace-input: #131314;
+  --workspace-line: #343436;
+  --workspace-line-strong: #545457;
+  --workspace-ink: #f2f2f2;
+  --workspace-soft: #d3d3d6;
+  --workspace-muted: #a8a8ac;
+  --workspace-accent: #ffb224;
+  --workspace-accent-hover: #ffc14d;
+  --workspace-accent-ink: #1b1200;
+  --workspace-accent-text: #ffc460;
+  --workspace-accent-soft: #ffb2241f;
+  --workspace-danger: #ff9d95;
+  --workspace-danger-soft: #3a1f1e;
+  --workspace-ok: #83d6a3;
+  --workspace-ok-soft: #1c3125;
+  --workspace-warning: #f0c674;
+  --workspace-warning-soft: #352a14;
+  --workspace-info: #93c0ff;
+  --track-video: #2559a8;
+  --track-audio: #23704a;
+  --track-music: #1f6873;
+  --track-captions: #85550f;
+  --track-titles: #7146b8;
+  --workspace-radius: .625rem;
+  --workspace-control-radius: .4375rem;
+  --workspace-gutter: clamp(1rem, 2vw, 2.25rem);
+  /* The widest a page of panels gets: past it, lines and fields are too long to read. */
+  --workspace-page: 170rem;
+  --workspace-bar: 3.5rem;
+  --workspace-font: "Segoe UI Variable Text", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --workspace-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--workspace-ink);
+  background: var(--workspace-ground);
+  accent-color: var(--workspace-accent);
+  color-scheme: dark;
+  font-family: var(--workspace-font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+@media (min-width: 1280px) { :root { --workspace-bar: 4.625rem; } }
+/* The bar of the app stays on top, so an anchor has to stop below it. */
+/*
+ * Everything is measured in rem, and the rem follows the window: 16 px up to a small notebook, about 19 px in Full HD,
+ * 23 px on a 4K screen. The height counts too, so an ultrawide window does not get letters too big for how low it is.
+ * The percentages keep the text size chosen in the browser.
+ */
+html { font-size: clamp(100%, 75% + min(.38vw, .7vh), 175%); }
+html { scroll-padding-top: calc(var(--workspace-bar) + .75rem); }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
+body { margin: 0; min-width: 20rem; min-height: 100vh; }
 button, input, textarea, select { font: inherit; }
+button { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
+::selection { background: #ffb22455; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell *, .workspace-shell *::before, .workspace-shell *::after { transition-duration: 0s !important; }
+}
+
+:where(small) { font-size: .75rem; }
+:where(sup) { font-size: .75rem; }

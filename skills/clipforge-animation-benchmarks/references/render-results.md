@@ -10,6 +10,7 @@ Conteúdo:
 - [5. GPU contra software](#5-gpu-contra-software)
 - [6. Encoders: libx264 contra h264_amf](#6-encoders-libx264-contra-h264_amf)
 - [7. Estabilidade do AMF (10 minutos)](#7-estabilidade-do-amf-10-minutos)
+- [8. Cópias de um padrão](#8-cópias-de-um-padrão)
 - [Recomendações](#recomendações)
 - [Limitações](#limitações)
 
@@ -360,6 +361,27 @@ Fatos:
   Mesmo assim os chunks continuam recomendados (paralelismo, recuperação).
 - O motor de vídeo da RX já mostra ~5% de uso "Video Codec Engine" com a máquina
   parada (outro programa); os números acima incluem esse piso.
+
+## 8. Cópias de um padrão
+
+Medido em 25/12/2026 para o limite do `motion.pattern` (`docs/index.html#animacao-padrao`). Renderer real, 1080 × 1920, JPEG
+q92, `beginFrame`, na RX, um navegador. Cada caso tem 3 s (90 quadros, sem contar os 10 primeiros) e foi medido duas vezes, na ida e
+na volta. Mediana em ms por quadro, do pedido do quadro à imagem pronta:
+
+| Desenho | 1 cópia | 30 | 60 | 120 |
+|---|---|---|---|---|
+| Ícone que balança | 16 a 32 | 32 | 32 | 48 |
+| Cartão de 3 camadas que balança | 16 | 32 | 47 | 64 |
+| Caixa | 30 a 32 | 32 | 31 a 32 | 32 |
+| Caixa com sombra | 30 a 32 | 32 | 47 | 48 a 51 |
+
+- **Precisão:** as duas passadas deram medianas a até 6% uma da outra, menos o ícone sozinho, que variou um degrau inteiro. O tempo anda em degraus de 16 ms, um quadro da tela, então uma
+  diferença menor que um degrau não quer dizer nada. A segunda metade dos 3 s repetiu a primeira nas medidas de 120 cópias (até 4%): por
+  isso 3 s, e não 10.
+- **120 cópias custam no máximo 4 vezes uma só** (cartão: 64 ms, 16 quadros por segundo num navegador). A sombra custa um degrau a mais
+  a partir de 60. Nada falhou, e 95% dos quadros ficaram abaixo de 80 ms.
+- **Limite: 120 cópias por cena**, o maior número medido. Acima dele não há medida; para subir, meça de novo.
+- Foi na vez da fila (`--measure-turn`), sem outro trabalho dela ao lado, mas com os programas do dia abertos.
 
 ## Recomendações
 

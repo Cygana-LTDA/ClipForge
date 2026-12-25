@@ -13,7 +13,7 @@ public sealed partial class SequenceReviewRenderer
         // Keep the preview graph, including captions and track processing. Replace only the output
         // sinks so scoring sees the composed frames and float mix before H.264/AAC encoding.
         await PassAsync(audio: true,
-            $"[video]scale=270:480:flags=area,settb=1/{SequenceRenderPlan.Fps},setpts=N,select='gte(scene,0)',metadata=print:file=scenes.txt[measured]",
+            $"[video]scale={plan.Width / 4}:{plan.Height / 4}:flags=area,settb=1/{SequenceRenderPlan.Fps},setpts=N,select='gte(scene,0)',metadata=print:file=scenes.txt[measured]",
             ["-map", "[measured]", "-fps_mode", "passthrough", "-f", "null", "-",
                 "-map", "[audio]", "-c:a", "pcm_f32le", "-f", "f32le", "mix.f32"]);
         await progress(55);
@@ -30,7 +30,7 @@ public sealed partial class SequenceReviewRenderer
         if (positions.Length == 0) return report;
 
         var selection = string.Join("+", positions.Select(frame => FormattableString.Invariant($"eq(n,{frame - spec.StartFrame})")));
-        await PassAsync(audio: false, $"[video]select='{selection}',scale=270:480:flags=area[evidence]",
+        await PassAsync(audio: false, $"[video]select='{selection}',scale={plan.Width / 4}:{plan.Height / 4}:flags=area[evidence]",
             ["-map", "[evidence]", "-fps_mode", "passthrough", "-c:v", "png", "-threads:v", "1", "event-%02d.png"]);
         if (Directory.EnumerateFiles(work, "event-*.png").Count() != positions.Length)
             throw new InvalidDataException("A quantidade de quadros de evidência diverge dos eventos.");

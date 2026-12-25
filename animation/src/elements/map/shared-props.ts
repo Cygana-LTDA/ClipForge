@@ -56,7 +56,7 @@ export const FOCUS_PROP: PropSchema = {
   description: 'O mapa se ajusta ao território principal destes países; vazio ou ausente = mundo inteiro.',
 };
 
-/** Pixel box of a map (1080 × 1920), defaults = the 25–72% stage. */
+/** Pixel box of a map in the vertical (1080 × 1920), defaults = the 25–72% stage. The horizontal has its own, in `horizontalBox`. */
 export function boxProps(defaults: Box): Record<'left' | 'top' | 'right' | 'bottom', PropSchema> {
   return {
     left: { type: 'integer', required: false, default: defaults.left, min: 0, max: 1080, label: 'Caixa: esquerda' },
@@ -67,6 +67,24 @@ export function boxProps(defaults: Box): Record<'left' | 'top' | 'right' | 'bott
 }
 
 export const STAGE_BOX: Box = { left: 60, top: 480, right: 1020, bottom: 1380 };
+
+/** Horizontal: a shape alone (flag, swarm, comparison) takes the text area above the caption band (y 728). */
+export const STAGE_BOX_HORIZONTAL: Box = { left: 96, top: 56, right: 1824, bottom: 704 };
+/** Horizontal: a map with land around runs to the edges of the screen and fades out just above the caption band. */
+export const LAND_BOX_HORIZONTAL: Box = { left: 0, top: 0, right: 1920, bottom: 728 };
+
+/** `formats.horizontal.props` of an entry with `boxProps`. */
+export function horizontalBox(defaults: Box): Record<'left' | 'top' | 'right' | 'bottom', { default: number; max: number }> {
+  return {
+    left: { default: defaults.left, max: 1920 },
+    top: { default: defaults.top, max: 1080 },
+    right: { default: defaults.right, max: 1920 },
+    bottom: { default: defaults.bottom, max: 1080 },
+  };
+}
+
+/** Feather of the map bands (px) and the fit padding that keeps the focus clear of it. */
+export const MAP_FEATHER = 56;
 
 /**
  * Land and border colors on the black stage. Borders are at least 3 px: the

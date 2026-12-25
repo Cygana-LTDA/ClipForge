@@ -31,7 +31,7 @@ Invariants kept here on purpose:
   * the user's own voice (a clone of a real person) narrates only when the user asked for it for a video
     of theirs: `narrate` never falls back to it, and says which voices exist instead;
   * nothing here publishes anything.
-Standard library only.
+Standard library only, plus the repository's own `formats`.
 """
 from __future__ import annotations
 
@@ -51,6 +51,11 @@ import uuid
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
+
+# At the end of sys.path, as formats/__init__.py asks: nothing at the root may win over the standard library.
+if (_ROOT := str(Path(__file__).resolve().parents[3])) not in sys.path:
+    sys.path.append(_ROOT)
+import formats  # noqa: E402
 
 DEFAULT_API = "http://127.0.0.1:5187"
 FPS = 30
@@ -490,8 +495,8 @@ def cmd_narrate(args: argparse.Namespace) -> int:
         # new production: a second narration would spend GPU minutes and give another take of the voice.
         return finish_narration(api, args, narrative, out, {"productionProjectId": args.resume})
     voice = choose_voice(api, narrative, args.owner_voice)
-    # The brief's `format` is the production pipeline's own field (it has no vertical value); the
-    # animation document always carries 1080x1920 regardless.
+    # The brief's `format` is the production pipeline's own field (it has no vertical value); the size of the
+    # video is the one of the animation document, vertical or horizontal.
     brief = {"title": narrative["title"], "language": narrative["language"], "audience": narrative.get("audience", "Público geral"),
              "format": "16:9", "targetDurationSeconds": int(narrative.get("targetSeconds", 25))}
     created = api.post_json(prod, {"brief": brief}, idempotent=True)
@@ -669,7 +674,8 @@ def revision_summary(api: Api, state: dict[str, Any], rev: str) -> dict[str, Any
     check = api.request("POST", f"/api/animation/validate?projectId={state['projectId']}", data=raw).json()
     if not check["valid"]:
         raise ComposerError("a revisão não valida mais:\n  " + "\n  ".join(format_issue(i) for i in check["issues"]))
-    return check["summary"]
+    document = json.loads(raw)
+    return {**check["summary"], "width": document.get("width"), "height": document.get("height")}
 
 
 def load_state_api(args: argparse.Namespace) -> tuple[dict[str, Any], Api, str]:
@@ -735,9 +741,32 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:48] or "cena"
 
 
+def wait_job(api: Api, status: dict[str, Any], timeout: float) -> dict[str, Any]:
+    """Follows a render or lint job of the machine queue until it ends."""
+    job = status["job"]["id"]
+    started = time.time()
+    while status["job"]["status"] in ("queued", "running"):
+        if time.time() - started > timeout:
+            raise ComposerError(f"o trabalho {job} passou de {timeout} s; ele continua na API (cancele com POST /api/animation/renders/{job}/cancel).")
+        status = api.get_json(f"/api/animation/renders/{job}/wait?timeoutSeconds=20")
+        print(f"\r{status['job']['status']} {status['job'].get('stage') or ''} {status['job'].get('progress', 0)}%   ",
+              end="", file=sys.stderr, flush=True)
+    print(file=sys.stderr)
+    return status
+
+
 def cmd_lint(args: argparse.Namespace) -> int:
     state, api, rev = load_state_api(args)
-    result = api.request("POST", f"/api/animation/projects/{state['projectId']}/revisions/{rev}/lint").json()
+    path = f"/api/animation/projects/{state['projectId']}/revisions/{rev}/lint"
+    result = api.request("POST", path).json()
+    # Not known yet: the answer is the job that makes it (202), and asking again reads the result.
+    if "job" in result:
+        status = wait_job(api, result, args.timeout)
+        if status["job"]["status"] != "completed":
+            raise ComposerError(f"lint {status['job']['status']}: {json.dumps(status.get('failure') or status['job'], ensure_ascii=False)[:1500]}")
+        result = api.request("POST", path).json()
+        if "job" in result:
+            raise ComposerError("as regras do lint mudaram enquanto ele rodava; rode de novo.")
     print(f"lint da revisão {rev}: {result['errors']} erros, {result['warnings']} avisos "
           f"(quadros de layout {result.get('layoutFrames')}, movimento {result.get('motionFrames')})")
     for issue in result.get("issues", []):
@@ -773,12 +802,23 @@ def cmd_preview(args: argparse.Namespace) -> int:
     return 0
 
 
-PROFILE_SIZE = {"draft": (720, 1280), "delivery": (1080, 1920)}
+# (numerator, denominator) of the document's size: a delivery has all of it, a draft two thirds (720 on the short side).
+PROFILE_SCALE = {"draft": (2, 3), "delivery": (1, 1)}
 
 
-def check_probe(probe: dict[str, Any], profile: str, expected_frames: int, narrated: bool) -> list[str]:
+def profile_size(summary: dict[str, Any], profile: str) -> tuple[int, int]:
+    """The size of the MP4 of a revision, from the format of its document (formats/formats.json)."""
+    size = (summary["width"], summary["height"])
+    found = formats.for_size(*size)
+    if found is None:
+        raise ComposerError(f"o documento é {size[0]}x{size[1]}, que não é um formato de vídeo conhecido")
+    part, whole = PROFILE_SCALE[profile]
+    return found.width * part // whole, found.height * part // whole
+
+
+def check_probe(probe: dict[str, Any], size: tuple[int, int], expected_frames: int, narrated: bool) -> list[str]:
     problems: list[str] = []
-    width, height = PROFILE_SIZE[profile]
+    width, height = size
     if (probe.get("width"), probe.get("height")) != (width, height):
         problems.append(f"tamanho {probe.get('width')}x{probe.get('height')} (esperado {width}x{height})")
     if probe.get("videoCodec") != "h264":
@@ -801,16 +841,14 @@ def cmd_render(args: argparse.Namespace) -> int:
         print(describe_error("POST", f"{base}/renders", resp), file=sys.stderr)
         print("Render recusado: corrija o lint e salve uma revisão nova (não force).", file=sys.stderr)
         return 1
-    status = resp.json()
+    status = wait_job(api, resp.json(), args.timeout)
     job = status["job"]["id"]
-    started = time.time()
-    while status["job"]["status"] in ("queued", "running"):
-        if time.time() - started > args.timeout:
-            raise ComposerError(f"render {job} passou de {args.timeout} s; ele continua na API (cancele com POST /renders/{job}/cancel).")
-        status = api.get_json(f"/api/animation/renders/{job}/wait?timeoutSeconds=20")
-        print(f"\r{status['job']['status']} {status['job'].get('stage') or ''} {status['job'].get('progress', 0)}%   ",
-              end="", file=sys.stderr, flush=True)
-    print(file=sys.stderr)
+    # A delivery whose lint nobody ran yet lints as the first step of the job: the same refusal of the 422, later.
+    if (status.get("failure") or {}).get("code") == "animation.lint_blocking":
+        for issue in (status.get("lint") or {}).get("issues", []):
+            print(format_issue(issue), file=sys.stderr)
+        print("Render recusado: corrija o lint e salve uma revisão nova (não force).", file=sys.stderr)
+        return 1
     if status["job"]["status"] != "completed":
         print(f"render {status['job']['status']}: {json.dumps(status.get('failure') or status['job'], ensure_ascii=False)[:1500]}", file=sys.stderr)
         return 1
@@ -822,7 +860,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     probe = status["output"]["probe"]
     narrated = bool(summary.get("narration"))
-    problems = check_probe(probe, args.profile, summary["durationFrames"], narrated)
+    problems = check_probe(probe, profile_size(summary, args.profile), summary["durationFrames"], narrated)
     print(f"{out}  {out.stat().st_size} bytes  sha256 {digest[:16]}…  {probe['width']}x{probe['height']} "
           f"{probe['frames']} quadros {probe['durationSeconds']} s  encoder {status['output'].get('encoder')}")
     if status["output"].get("audio"):
@@ -927,6 +965,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(p)
     p.add_argument("--revision")
     p.add_argument("--out", help="salva o resultado JSON")
+    p.add_argument("--timeout", type=float, default=1800, help="segundos de espera pelo trabalho na fila (padrão 1800)")
     p.set_defaults(func=cmd_lint)
 
     p = sub.add_parser("preview", help="PNG do meio de cada cena e folha de contato")
@@ -941,7 +980,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("render", help="renderiza, espera, baixa e confere")
     common(p)
     p.add_argument("--revision")
-    p.add_argument("--profile", choices=sorted(PROFILE_SIZE), default="delivery")
+    p.add_argument("--profile", choices=sorted(PROFILE_SCALE), default="delivery")
     p.add_argument("--out", required=True)
     p.add_argument("--check-dir", help="grava um PNG do MP4 no meio de cada cena")
     p.add_argument("--timeout", type=float, default=1800)

@@ -44,6 +44,8 @@ public static class AnimationImportCodes
     /// to another narration or transcript revision (or the package had none).
     /// </summary>
     public const string NarrationMismatch = "import.narration_mismatch";
+    /// <summary><c>document.width</c> × <c>height</c> is another video format than the project's, which never changes.</summary>
+    public const string FormatMismatch = "import.format_mismatch";
 }
 
 /// <summary>The narration and the immutable transcript revision whose word indexes the package exported.</summary>
@@ -74,8 +76,8 @@ public sealed record AnimationImportEnvelope(
     AnimationDeclaredAudio Declared);
 
 /// <summary>
-/// The brand and narration the document declares, read leniently (null when absent or of the wrong type) only to
-/// compare them with the basis; the document validator reports malformed values with their own codes.
+/// The brand, narration and video format the document declares, read leniently (null when absent, of the wrong type or a
+/// size of no format) only to compare them with the basis and the project; the document validator reports malformed values with their own codes.
 /// </summary>
 public sealed record AnimationDeclaredAudio(
     string? Brand,
@@ -83,10 +85,14 @@ public sealed record AnimationDeclaredAudio(
     bool HasNarration,
     string? NarrationRevisionId,
     string? TranscriptRevisionId,
-    string? TranscriptContentHash);
+    string? TranscriptContentHash,
+    FrameFormat? Format = null);
 
-/// <summary>The project's state the basis is compared with, read by the API at import time.</summary>
-public sealed record AnimationImportExpectation(Guid ProjectId, Guid? CurrentRevisionId, string ManifestSha256);
+/// <summary>
+/// The project's state the import is compared with, read by the API at import time. <see cref="Format"/> is null while
+/// no revision settled it: the first document may then be of either.
+/// </summary>
+public sealed record AnimationImportExpectation(Guid ProjectId, Guid? CurrentRevisionId, string ManifestSha256, FrameFormat? Format = null);
 
 public sealed record AnimationImportParseResult(bool Valid, IReadOnlyList<AnimationIssue> Issues, AnimationImportEnvelope? Envelope);
 
@@ -166,6 +172,7 @@ public static class AnimationImport
         var sink = new AnimationIssueSink();
         CheckBasis(envelope.Basis, expected, sink);
         CheckDeclared(envelope.Basis, envelope.Declared, sink);
+        CheckFormat(expected.Format, envelope.Declared.Format, sink);
         var document = AnimationDocumentValidator.Validate(envelope.Document, context);
         var issues = sink.Items.Concat(document.Issues.Select(issue => issue with { Path = "/document" + issue.Path })).ToArray();
         var valid = sink.ErrorCount == 0 && document.Valid;
@@ -238,13 +245,18 @@ public static class AnimationImport
     {
         static string? Text(JsonElement parent, string name) =>
             parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        // As a double: the document validator takes 1080.0 as 1080.
+        static int? Number(JsonElement parent, string name) =>
+            parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) &&
+            number == (int)number ? (int)number : null;
         var brand = Text(document, "brand");
+        var format = Number(document, "width") is { } width && Number(document, "height") is { } height ? FrameFormat.ForSize(width, height) : null;
         var hasAudio = document.TryGetProperty("audio", out var audio) && audio.ValueKind == JsonValueKind.Object;
         if (!hasAudio || !audio.TryGetProperty("narration", out var narration))
-            return new(brand, hasAudio, false, null, null, null);
+            return new(brand, hasAudio, false, null, null, null, format);
         return narration.ValueKind == JsonValueKind.Object
-            ? new(brand, true, true, Text(narration, "narrationRevisionId"), Text(narration, "transcriptRevisionId"), Text(narration, "transcriptContentHash"))
-            : new(brand, true, true, null, null, null);
+            ? new(brand, true, true, Text(narration, "narrationRevisionId"), Text(narration, "transcriptRevisionId"), Text(narration, "transcriptContentHash"), format)
+            : new(brand, true, true, null, null, null, format);
     }
 
     private static void CheckBasis(AnimationImportBasis basis, AnimationImportExpectation expected, AnimationIssueSink sink)
@@ -265,6 +277,23 @@ public static class AnimationImport
                 expected: JsonValue.Create(expected.ManifestSha256), actual: JsonValue.Create(basis.ManifestSha256),
                 hint: "Exporte um pacote novo: o catálogo que o autor leu pode não ser mais o atual.");
     }
+
+    /// <summary>Why a document of another format is refused; the same words for a saved revision and for an import.</summary>
+    public static string FixedFormatMessage(FrameFormat project, FrameFormat document)
+    {
+        static string Name(FrameFormat format) => $"{format.Name} ({format.Width} × {format.Height})";
+        return $"Esta animação é {Name(project)} e o documento está em {Name(document)}. O formato não muda depois da primeira revisão: para o outro, crie uma nova animação.";
+    }
+
+    private static void CheckFormat(FrameFormat? project, FrameFormat? document, AnimationIssueSink sink)
+    {
+        if (project is null || document is null || project == document) return;
+        sink.Error(AnimationImportCodes.FormatMismatch, "/document/width", FixedFormatMessage(project, document),
+            expected: SizeNode(project), actual: SizeNode(document),
+            hint: $"Refaça o documento em {project.Width} × {project.Height}, com as medidas e os limites de format no pacote.");
+    }
+
+    private static JsonObject SizeNode(FrameFormat format) => new() { ["width"] = format.Width, ["height"] = format.Height };
 
     /// <summary>
     /// The document must use the brand and exactly the narration of the basis. Values of the wrong type are left to

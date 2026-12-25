@@ -8,7 +8,7 @@ import type { CatalogComponent, ComponentRegistry } from '../runtime/composition
 import { Solid } from '../elements/basic/solid/Solid.tsx';
 import { solidEntry } from '../elements/basic/solid/manifest.ts';
 import { Text } from '../elements/basic/text/Text.tsx';
-import { textEntry } from '../elements/basic/text/manifest.ts';
+import { textEntry, textEntryV2 } from '../elements/basic/text/manifest.ts';
 import { GhostIcon } from '../elements/data/ghost-icon/GhostIcon.tsx';
 import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
 import { DataLineChart, DataLineChartV2 } from '../elements/data/line-chart/DataLineChart.tsx';
@@ -31,7 +31,7 @@ import { DataSoundMetric, DataSoundMetricV2, DataSoundMetricV3 } from '../templa
 import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2, DataSoundSequenceV3 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5, captionEntryV6 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -76,7 +76,9 @@ import { HookReveal, HookRevealV2 } from '../templates/story/HookReveal.tsx';
 import { MythTruth, MythTruthV2 } from '../templates/story/MythTruth.tsx';
 import { RapidFacts, RapidFactsV2 } from '../templates/story/RapidFacts.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
-import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRevealEntry, mapRevealEntryV2 } from '../elements/map/reveal/manifest.ts';
+import { mapRouteEntry } from '../elements/map/route/manifest.ts';
+import { MapRoute } from '../elements/map/route/MapRoute.tsx';
 import { MapReveal } from '../elements/map/reveal/MapReveal.tsx';
 import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
 import { FlagFill } from '../elements/map/flag-fill/FlagFill.tsx';
@@ -91,8 +93,8 @@ import { MapsCompare } from '../templates/maps/compare/MapsCompare.tsx';
 import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
 import { MapsTimeline } from '../templates/maps/timeline/MapsTimeline.tsx';
 
-import { devBoardEntry, devBoardEntryV2 } from '../templates/dev-board/manifest.ts';
-import { DevBoard, DevBoardV2 } from '../templates/dev-board/DevBoard.tsx';
+import { devBoardEntry, devBoardEntryV2, devBoardEntryV3 } from '../templates/dev-board/manifest.ts';
+import { DevBoard, DevBoardV2, DevBoardV3 } from '../templates/dev-board/DevBoard.tsx';
 import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
 import { BitBoxes } from '../elements/diagram/bit-boxes/BitBoxes.tsx';
 import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
@@ -101,8 +103,8 @@ import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
 import { Flowchart } from '../elements/diagram/flowchart/Flowchart.tsx';
 import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifest.ts';
 import { HandAnnotation } from '../elements/diagram/hand-annotation/HandAnnotation.tsx';
-import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
-import { IconDraw } from '../elements/diagram/icon-draw/IconDraw.tsx';
+import { iconDrawEntry, iconDrawEntryV2 } from '../elements/diagram/icon-draw/manifest.ts';
+import { IconDraw, IconDrawV2 } from '../elements/diagram/icon-draw/IconDraw.tsx';
 import { lineDrawEntry, lineDrawEntryV2 } from '../elements/diagram/line-draw/manifest.ts';
 import { LineDraw, LineDrawV2 } from '../elements/diagram/line-draw/LineDraw.tsx';
 import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
@@ -117,8 +119,8 @@ import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/m
 import { MenuCursor, MenuCursorV2 } from '../elements/ui/menu-cursor/MenuCursor.tsx';
 import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
 import { Terminal, TerminalV2 } from '../elements/ui/terminal/Terminal.tsx';
-import { handoffEntry, handoffEntryV2 } from '../templates/flow/handoff/manifest.ts';
-import { Handoff, HandoffV2 } from '../templates/flow/handoff/Handoff.tsx';
+import { handoffEntry, handoffEntryV2, handoffEntryV3 } from '../templates/flow/handoff/manifest.ts';
+import { Handoff, HandoffV2, HandoffV3 } from '../templates/flow/handoff/Handoff.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
@@ -143,6 +145,16 @@ import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title
 import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
+import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
+import { Move } from '../elements/motion/move/Move.tsx';
+import { followArrowEntry } from '../elements/diagram/follow-arrow/manifest.ts';
+import { FollowArrow } from '../elements/diagram/follow-arrow/FollowArrow.tsx';
+import { progressBarEntry } from '../elements/ui/progress-bar/manifest.ts';
+import { patternEntry } from '../elements/motion/pattern/manifest.ts';
+import { ProgressBar } from '../elements/ui/progress-bar/ProgressBar.tsx';
+import { Pattern } from '../elements/motion/pattern/Pattern.tsx';
+import { pathEntry } from '../elements/motion/path/manifest.ts';
+import { PathWalk } from '../elements/motion/path/PathWalk.tsx';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { ZoomPulse } from '../elements/motion/zoom-pulse/ZoomPulse.tsx';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -155,7 +167,7 @@ import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
 import { StatCard } from '../elements/data/stat-card/StatCard.tsx';
 import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
 import { ProgressRing } from '../elements/data/progress-ring/ProgressRing.tsx';
-import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
+import { barRevealEntry, barRevealEntryV2 } from '../elements/data/bar-reveal/manifest.ts';
 import { BarReveal } from '../elements/data/bar-reveal/BarReveal.tsx';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 import { TimelineScroll } from '../elements/data/timeline-scroll/TimelineScroll.tsx';
@@ -219,13 +231,16 @@ export const components: ComponentRegistry = {
     // F5 dev board (Lousa dev).
     [devBoardEntry, DevBoard],
     [devBoardEntryV2, DevBoardV2],
+    [devBoardEntryV3, DevBoardV3],
     [handoffEntry, Handoff],
     [handoffEntryV2, HandoffV2],
+    [handoffEntryV3, HandoffV3],
     // scaffold:templates
   ]),
   elements: register([
     [solidEntry, Solid],
     [textEntry, Text],
+    [textEntryV2, Text],
     [lineChartEntry, DataLineChart],
     [lineChartEntryV2, DataLineChartV2],
     [numberTickerEntry, NumberTicker],
@@ -241,6 +256,7 @@ export const components: ComponentRegistry = {
     [captionEntryV3, CaptionV3],
     [captionEntryV4, CaptionV3],
     [captionEntryV5, CaptionV5],
+    [captionEntryV6, CaptionV5],
     [selectionBoxEntry, SelectionBox],
     [selectionBoxEntryV2, SelectionBoxV2],
     [chipEntry, Chip],
@@ -269,6 +285,8 @@ export const components: ComponentRegistry = {
     [arrowEntry, Arrow],
     // F5 maps.
     [mapRevealEntry, MapReveal],
+    [mapRevealEntryV2, MapReveal],
+    [mapRouteEntry, MapRoute],
     [mapFlagFillEntry, FlagFill],
     [spriteSwarmEntry, SpriteSwarm],
     [scaleCompareEntry, ScaleCompare],
@@ -277,6 +295,7 @@ export const components: ComponentRegistry = {
     [lineDrawEntry, LineDraw],
     [lineDrawEntryV2, LineDrawV2],
     [iconDrawEntry, IconDraw],
+    [iconDrawEntryV2, IconDrawV2],
     [curvedArrowEntry, CurvedArrow],
     [treeEntry, Tree],
     [flowchartEntry, Flowchart],
@@ -309,6 +328,7 @@ export const components: ComponentRegistry = {
     [statCardEntry, StatCard],
     [progressRingEntry, ProgressRing],
     [barRevealEntry, BarReveal],
+    [barRevealEntryV2, BarReveal],
     [timelineScrollEntry, TimelineScroll],
     [acronymRevealEntry, AcronymReveal],
     [titlePopEntry, TitlePop],
@@ -338,6 +358,13 @@ export const components: ComponentRegistry = {
     [clientEntryV3, Client],
     [networkRoomEntry, NetworkRoom],
     [receptionCounterEntry, ReceptionCounter],
+    [moveEntry, Move],
+    [moveEntryV2, Move],
+    [moveEntryV3, Move],
+    [pathEntry, PathWalk],
+    [followArrowEntry, FollowArrow],
+    [progressBarEntry, ProgressBar],
+    [patternEntry, Pattern],
     // scaffold:elements
   ]),
 };

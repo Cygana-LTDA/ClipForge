@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { boxProps, COUNTRY_CODE, STAGE_BOX, type MapBoxProps } from '../shared-props.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { boxProps, COUNTRY_CODE, horizontalBox, STAGE_BOX, STAGE_BOX_HORIZONTAL, type MapBoxProps } from '../shared-props.ts';
 
 /**
  * `data.scale-compare` v1 (docs/index.html#animacao-catalogo, ScaleCompare): 2–5
@@ -17,7 +17,7 @@ export const scaleCompareEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     items: {
       type: 'list',
@@ -38,6 +38,11 @@ export const scaleCompareEntry = defineEntry({
     pullFrames: { type: 'integer', required: false, default: 60, min: 1, max: 1800, label: 'Quadros do afastamento' },
     startFraction: { type: 'number', required: false, default: 0.55, min: 0.1, max: 1, label: 'Tamanho do menor no início (fração da caixa)' },
     ...boxProps(STAGE_BOX),
+  },
+  formats: {
+    horizontal: {
+      props: horizontalBox(STAGE_BOX_HORIZONTAL),
+    },
   },
 });
 

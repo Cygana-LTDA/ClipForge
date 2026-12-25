@@ -26,6 +26,7 @@ public static class AnimationSceneFrames
         ["curiosity.scene@2"] = ["titleBand/at", "labels/*/at", "arrows/*/at", "speedBadge/at", "cta/at"],
         ["dev-board.scene@1"] = ["steps/*/from"],
         ["dev-board.scene@2"] = ["steps/*/from"],
+        ["dev-board.scene@3"] = ["steps/*/from"],
     };
 
     /// <summary>Values of the entry's scene-frame props that are at or after <paramref name="durationFrames"/>, with their pointer relative to the props.</summary>

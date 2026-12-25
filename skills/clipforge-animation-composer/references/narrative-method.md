@@ -10,7 +10,7 @@ Conteúdo:
 - [6. Checklist por cena (reprove a cena se alguma resposta for “não”)](#6-checklist-por-cena-reprove-a-cena-se-alguma-resposta-for-não)
 - [7. O que vale em qualquer estilo](#7-o-que-vale-em-qualquer-estilo)
 
-Vídeo vertical 1080 × 1920 a 30 fps, narrado, cujo tempo vem da transcrição da
+Vídeo a 30 fps, vertical (1080 × 1920) ou horizontal (1920 × 1080), narrado, cujo tempo vem da transcrição da
 narração. Cores, fontes, tom e templates que servem vêm do guia
 `GET /api/animation/brands/{marca}/guide`, que você lê antes de escrever. A
 estrutura vem do estilo aprovado do canal ([passo comum](../../../canais/README.md)).
@@ -110,7 +110,8 @@ fala, porque as vozes de GPU não mudam de velocidade; confira a amostra com alg
 do público. Se a primeira narração fugir da faixa de duração que a
 história pede, ajuste o texto (não a velocidade: vozes de GPU não aceitam
 `speed ≠ 1`) e gere outra. A duração é do estilo; o
-motor avisa acima de 90 s e recusa acima de 180 s.
+motor avisa acima de 90 s e recusa acima de 180 s na vertical; na horizontal, só
+recusa acima de 20 min.
 
 ## 5. Escrever a narração (TTS e Whisper)
 

@@ -9,8 +9,8 @@ usage: .venv/Scripts/python.exe verticalad/scripts/comum/migrate_edit.py IN.json
   applied; ffprobe reads it unless --source-width is given). cropX, cropY and face are pixels of the
   scaled plate / output frame and stay as they are. A 1080-wide raw keeps its scale untouched.
 - Relative paths that are relative to the edit.json folder (`source`, `music.file`,
-  `overlay.timeline/html/css`) are rebased when OUT lives in another folder; `output` and
-  `cover.output` are relative to the repository root and are copied unchanged.
+  `overlay.timeline/html/css`, `output`, `cover.output` and those of `hooks[]`) are rebased when OUT
+  lives in another folder.
 - OUT is never overwritten, and the migrated document is validated with adlib.load_edit before it
   is published. The input file is only read.
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 import adlib
 
 # Fields whose relative paths start at the edit.json folder (see references/edit-json.md).
-EDIT_RELATIVE = (("music", "file"), ("overlay", "timeline"), ("overlay", "html"), ("overlay", "css"))
+EDIT_RELATIVE = (("music", "file"), ("overlay", "timeline"), ("overlay", "html"), ("overlay", "css"), ("cover", "output"))
 
 
 def rebase(p: str, src_dir: Path, dst_dir: Path) -> str:
@@ -56,6 +56,11 @@ def migrate(d: dict, src_dir: Path, dst_dir: Path, source_width: int | None) -> 
     for parent, key in EDIT_RELATIVE:
         if isinstance(out.get(parent), dict) and isinstance(out[parent].get(key), str):
             out[parent][key] = rebase(out[parent][key], src_dir, dst_dir)
+    for doc in (out, *(out.get("hooks") or [])):
+        if isinstance(doc.get("output"), str):
+            doc["output"] = rebase(doc["output"], src_dir, dst_dir)
+        if doc is not out and isinstance((doc.get("cover") or {}).get("output"), str):
+            doc["cover"]["output"] = rebase(doc["cover"]["output"], src_dir, dst_dir)
     for t in out["takes"]:
         # "source" right after "id" so the take reads like the v2 examples
         items = list(t.items())

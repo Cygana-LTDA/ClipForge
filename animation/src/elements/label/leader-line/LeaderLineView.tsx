@@ -1,3 +1,4 @@
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import { LEADER_DOT_RADIUS, LEADER_STROKE, leaderLength, leaderSide, leaderTextPlacement } from './geometry.ts';
 
@@ -20,11 +21,12 @@ export interface LeaderLineViewProps {
 
 /** Dot, self-drawing guide line (stroke-dashoffset as a function of the frame) and uppercase label. */
 export function LeaderLineView({ text, anchorX, anchorY, labelX, labelY, size, color, textColor, fontFamily, line, textOpacity, mark }: LeaderLineViewProps) {
+  const { width, height } = useScreen();
   const length = leaderLength(anchorX, anchorY, labelX, labelY);
   const place = leaderTextPlacement(leaderSide(anchorX, anchorY, labelX, labelY), labelX, labelY);
   return (
     <>
-      <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
         <circle cx={anchorX} cy={anchorY} r={LEADER_DOT_RADIUS} fill={color} />
         {length > 0 && line > 0 && (
           <line

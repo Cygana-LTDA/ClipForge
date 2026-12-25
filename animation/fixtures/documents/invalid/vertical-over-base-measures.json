@@ -1,0 +1,44 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 5400
+      },
+      "layers": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "test.two-arrangements",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 5400,
+          "z": 0,
+          "props": {
+            "x": 1900,
+            "items": [
+              {
+                "label": "Dezesseis letras"
+              },
+              {
+                "label": "dois"
+              },
+              {
+                "label": "três"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

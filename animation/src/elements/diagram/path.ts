@@ -2,7 +2,7 @@
  * Pure stroke geometry shared by the `diagram.*` elements and the "Lousa dev"
  * template (no React, no DOM).
  *
- * Every drawn line is a POLYLINE: a list of points in 1080 x 1920 px. Curves
+ * Every drawn line is a POLYLINE: a list of points in px of the document's screen. Curves
  * (Bezier, ellipses, rounded corners) are sampled into points once, and the
  * "draw progress" of a line is a truncation of that polyline at a length.
  * That keeps the drawing a pure function of the frame without `getTotalLength`

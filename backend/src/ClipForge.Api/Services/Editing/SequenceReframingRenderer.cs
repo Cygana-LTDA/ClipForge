@@ -46,10 +46,13 @@ public sealed partial class SequenceReviewRenderer
         }
     }
 
-    internal async Task<SequenceReframeReport> ReframeAsync(SequenceRenderPlan plan, SequenceAssembly assembly,
-        SequenceReviewSpec spec, ReframeDetector detector, Guid revisionId, string signature, string sourcePath,
-        string work, string publish, Func<int, Task> progress, CancellationToken ct)
+    /// <summary>What was seen in each item and the operation proposed for it, without applying anything.</summary>
+    internal async Task<(List<ReframeFinding> Findings, int OmittedItems, int OmittedGaps)> MeasureAsync(SequenceRenderPlan plan, SequenceAssembly assembly,
+        SequenceReviewSpec spec, ReframeDetector detector, string sourcePath, string work, string publish,
+        Dictionary<long, SequenceReviewArtifact> sourceFiles, Func<int, Task> progress, PersonFramingOptions? framing, CancellationToken ct)
     {
+        framing = SequenceHorizontalPerson.Require(plan.Document.Format, reframing: true, spec.FollowPerson == true, framing);
+        var measured = new List<(int Finding, ReframeShot Shot, long[] Positions, string Folder, int Width, int Height)>();
         var document = plan.Document;
         var segments = document.Segments.ToDictionary(s => s.Id);
         var entries = assembly.Segments.ToDictionary(s => s.Input.Id);
@@ -60,8 +63,6 @@ public sealed partial class SequenceReviewRenderer
             .OrderBy(c => c.Item.Start).ThenBy(c => c.Item.Id, StringComparer.Ordinal).ToArray();
         var selected = candidates.Take(SequenceReframing.MaxItems).ToArray();
         var findings = new List<ReframeFinding>();
-        var sourceFiles = new Dictionary<long, SequenceReviewArtifact>();
-        var fullWindow = spec with { TrackId = null, ItemId = null };
         var gaps = SequencePerception.Gaps(allVideo, spec.StartFrame, spec.EndFrame);
         foreach (var gap in gaps.Take(SequenceReframing.MaxItems))
             findings.Add(new(null, null, null, null, gap.Start, gap.End, "gap", "video-gap", [], [],
@@ -117,28 +118,22 @@ public sealed partial class SequenceReviewRenderer
                     if (still) samples = anchors.Select(frame => new ReframeSample(start + frame, spec.ReframeRegion, null, null)).ToArray();
                     else samples = await DetectAsync(detector, start, bursts, positions, folder, spec.ReframeRegion, ct);
                     var edit = plan.Edits.GetValueOrDefault(segment.EditRevisionId ?? Guid.Empty);
-                    var cut = SequenceService.CutFraming(edit?.Layout ?? new(), edit?.Appearance);
+                    var cut = SequenceService.SegmentFraming(edit, document);
+                    if (framing is not null)
+                    {
+                        var stream = document.Source.Streams.Single(one => one.Index == item.Source!.StreamIndex);
+                        measured.Add((findings.Count, new(segment.Id, entry.VideoFinish, cut,
+                            start, end - start, item.Source!, (double)stream.TimeBase.Denominator / stream.TimeBase.Numerator / SequenceRenderPlan.Fps, samples),
+                            positions, folder, width, height));
+                        Add("gap", null, cuts, samples, evidence);
+                        await progress(15 + 45 * (index + 1) / selected.Length);
+                        continue;
+                    }
                     if (follow && SequenceReframing.Follow(segment.Id, entry.VideoFinish, cut, samples, start, end - start, width, height) is { } path)
                         (status, reason, operation, review) = ("proposal", null, path.Operation, path.Review);
                     else (status, reason, operation) = SequenceReframing.Suggest(segment.Id, entry.VideoFinish?.Settings, cut, samples,
                         width, height, still);
-                    var firstGap = samples.FirstOrDefault(sample => sample.Gap is not null ||
-                        !still && sample.Confidence < SequenceReframing.MinConfidence);
-                    if (review is not null)
-                    {
-                        // The widest swing of the path and one sampled frame of each marked stretch.
-                        var seen = samples.Where(sample => sample.Region is not null).ToArray();
-                        evidence = evidence.Append(seen.MinBy(s => s.Region!.X)!.Frame).Append(seen.MaxBy(s => s.Region!.Right)!.Frame)
-                            .Concat(review.Take(SequenceReframing.MaxItems).Select(mark => samples.MinBy(sample =>
-                                Math.Abs(sample.Frame - (mark.StartFrame + mark.EndFrame) / 2))!.Frame)).Distinct().Order().ToArray();
-                    }
-                    else if (firstGap is not null) evidence = evidence.Append(firstGap.Frame).Distinct().Order().ToArray();
-                    else if (samples.Length > 0)
-                    {
-                        var left = samples.MinBy(s => s.Region!.X)!.Frame;
-                        var right = samples.MaxBy(s => s.Region!.Right)!.Frame;
-                        evidence = new[] { start, left, right, end - 1 }.Distinct().Order().ToArray();
-                    }
+                    evidence = Evidence(evidence, samples, review, still);
                 }
                 Add(status, reason, cuts, samples, evidence, operation, review);
                 await SaveSourceEvidenceAsync(evidence, positions, start, folder, publish, sourceFiles, ct);
@@ -149,6 +144,58 @@ public sealed partial class SequenceReviewRenderer
                 SetVideoFinish? operation = null, FollowReview[]? review = null) =>
                 findings.Add(new(segment.Id, item.Id, track.Id, segment.Label, start, end, status, reason, cuts, samples, frames, operation, review));
         }
+
+        if (framing is not null && measured.Count > 0) await FrameAsync();
+        return (findings, candidates.Length - selected.Length, Math.Max(0, gaps.Length - SequenceReframing.MaxItems));
+
+        // The shots are framed together, because the camera goes on through a cut that the original does not have.
+        async Task FrameAsync()
+        {
+            var manual = spec.ReframeRegion is not null && spec.FollowPerson != true;
+            // The shape on the screen: the stored size is another one when the pixels are not square (SequenceOriginal).
+            var (width, height) = document.Original is { } shown ? (shown.Width, shown.Height)
+                : await SourceSizeAsync(sourcePath, measured[0].Width, measured[0].Height, ct);
+            var results = SequenceReframing.Frame(measured.Select(item => item.Shot).ToArray(), width, height, framing, manual);
+            for (var index = 0; index < results.Length; index++)
+            {
+                var (status, reason, message, operation, review) = results[index];
+                var (place, shot, positions, folder, _, _) = measured[index];
+                var window = operation?.Settings?.Framing;
+                if (window is not null) review = [.. review!, .. NeighbourJumps(shot, window, width, height)];
+                var evidence = Evidence(findings[place].EvidenceFrames, shot.Samples, status == "gap" ? null : review ?? [], manual);
+                double? enlargement = window is null ? null : Math.Round(plan.Height / SequenceFraming.Window(window, 0, width, height).Height, 2);
+                findings[place] = findings[place] with { Status = status, Reason = reason, Message = message, Operation = operation, Review = review,
+                    EvidenceFrames = evidence, Enlargement = enlargement };
+                await SaveSourceEvidenceAsync(evidence, positions, shot.Start, folder, publish, sourceFiles, ct);
+            }
+        }
+
+        // A neighbour that is not in this analysis keeps the window it has, and the cut to it may jump.
+        IEnumerable<FollowReview> NeighbourJumps(ReframeShot shot, SourceFraming window, int width, int height)
+        {
+            var offset = shot.Finish?.Offset ?? 0;
+            foreach (var other in allVideo.SelectMany(lane => lane.Items).Where(item => item.Source is not null &&
+                measured.All(one => one.Shot.SegmentId != item.SegmentId) && (item.End == shot.Start || item.Start == shot.Start + shot.Length)))
+            {
+                if (entries[other.SegmentId].VideoFinish is not { Settings.Framing: { } framed } finish) continue;
+                var piece = new ReframeShot(other.SegmentId, finish, finish.Settings, other.Start, other.End - other.Start, other.Source!, shot.FrameTicks, []);
+                var before = other.End == shot.Start;
+                if (SequenceReframing.Seam(before ? piece : shot, before ? shot : piece) != PersonSeam.Same) continue;
+                var at = before ? shot.Start : shot.Start + shot.Length - 1;
+                if (SequenceHorizontalPerson.Jumps(window, at - shot.Start + offset, framed, (before ? piece.Length - 1 : 0) + finish.Offset, width, height))
+                    yield return new(at, at + 1, SequenceHorizontalPerson.SeamJump);
+            }
+        }
+    }
+
+    internal async Task<SequenceReframeReport> ReframeAsync(SequenceRenderPlan plan, SequenceAssembly assembly,
+        SequenceReviewSpec spec, ReframeDetector detector, Guid revisionId, string signature, string sourcePath,
+        string work, string publish, Func<int, Task> progress, CancellationToken ct, PersonFramingOptions? framing = null)
+    {
+        var document = plan.Document;
+        var fullWindow = spec with { TrackId = null, ItemId = null };
+        var sourceFiles = new Dictionary<long, SequenceReviewArtifact>();
+        var (findings, omittedItems, omittedGaps) = await MeasureAsync(plan, assembly, spec, detector, sourcePath, work, publish, sourceFiles, progress, framing, ct);
 
         var operations = findings.Select(item => item.Operation).OfType<AssemblyOperation>().ToArray();
         SequenceRenderPlan? proposed = null;
@@ -167,7 +214,7 @@ public sealed partial class SequenceReviewRenderer
             {
                 proposed = null;
                 findings = findings.Select(item => item.Operation is null ? item :
-                    item with { Status = "gap", Reason = "historical-projection", Operation = null, Review = null }).ToList();
+                    item with { Status = "gap", Reason = "historical-projection", Operation = null, Review = null, Enlargement = null }).ToList();
             }
         }
 
@@ -183,7 +230,34 @@ public sealed partial class SequenceReviewRenderer
             current[frame], after.GetValueOrDefault(frame))).ToArray();
         return new(SequenceReframing.Schema, 1, revisionId, signature, document.Source.Sha256, spec.StartFrame, spec.EndFrame,
             spec.ReframeRegion is null ? "single-subject-numpy-v1" : "explicit-source-region-v1", SequenceReframing.MinConfidence,
-            candidates.Length - selected.Length, Math.Max(0, gaps.Length - SequenceReframing.MaxItems), textPreserved, ordered, artifacts);
+            omittedItems, omittedGaps, textPreserved, ordered, artifacts,
+            SequenceHorizontalPerson.Require(document.Format, reframing: true, spec.FollowPerson == true, framing));
+    }
+
+    /// <summary>The frames worth looking at: the ends, the widest swing, the first failure and, on a path, the middle of each marked stretch.</summary>
+    /// <param name="review">Null when there is no path.</param>
+    private static long[] Evidence(long[] ends, IReadOnlyList<ReframeSample> samples, FollowReview[]? review, bool still)
+    {
+        var firstGap = samples.FirstOrDefault(sample => sample.Gap is not null || !still && sample.Confidence < SequenceReframing.MinConfidence);
+        var seen = samples.Where(sample => sample.Region is not null).ToArray();
+        if (review is not null && seen.Length > 0)
+            return ends.Append(seen.MinBy(s => s.Region!.X)!.Frame).Append(seen.MaxBy(s => s.Region!.Right)!.Frame)
+                .Concat(review.Take(SequenceReframing.MaxItems).Select(mark => samples.MinBy(sample =>
+                    Math.Abs(sample.Frame - (mark.StartFrame + mark.EndFrame) / 2))!.Frame)).Distinct().Order().ToArray();
+        if (firstGap is not null) return ends.Append(firstGap.Frame).Distinct().Order().ToArray();
+        return samples.Count == 0 ? ends : new[] { ends[0], seen.MinBy(s => s.Region!.X)!.Frame, seen.MaxBy(s => s.Region!.Right)!.Frame, ends[^1] }
+            .Distinct().Order().ToArray();
+    }
+
+    /// <summary>The original in real pixels, with the orientation of the sample, which the decoder already turned.</summary>
+    private async Task<(int Width, int Height)> SourceSizeAsync(string sourcePath, int sampleWidth, int sampleHeight, CancellationToken ct)
+    {
+        var streams = await ProbeAsync(Path.GetDirectoryName(sourcePath)!, Path.GetFileName(sourcePath), ct);
+        // The sample is up to 240 pixels wide and even, so its shape is only close. A cover inside the file has another one.
+        var size = streams.Where(stream => stream is { Kind: "video", Width: > 0, Height: > 0 }).Select(stream => (Width: stream.Width!.Value, Height: stream.Height!.Value))
+            .Select(size => size.Width >= size.Height == sampleWidth >= sampleHeight ? size : (Width: size.Height, Height: size.Width))
+            .FirstOrDefault(size => Math.Abs((double)size.Width / size.Height * sampleHeight / sampleWidth - 1) < .05);
+        return size.Width > 0 ? size : throw new InvalidDataException("O tamanho informado pelo original não combina com a imagem decodificada.");
     }
 
     private static bool HasLegacyVideoFade(SequenceRenderPlan plan, EditDocument? edit) =>
@@ -275,7 +349,7 @@ public sealed partial class SequenceReviewRenderer
         var (args, graph) = plan.Compile(sourcePath, spec, "", video: true, audio: false, measure: false, image: false,
             wave: false, outputArguments: outputs);
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), graph +
-            $";\n[video]select='{Select(frames.Select(frame => frame - spec.StartFrame))}',scale=270:480:flags=area[stills]", ct);
+            $";\n[video]select='{Select(frames.Select(frame => frame - spec.StartFrame))}',scale={plan.Width / 4}:{plan.Height / 4}:flags=area[stills]", ct);
         await plan.WriteTextAsync(spec, work, ct);
         await runner.RunAsync("ffmpeg", args, ct, work, TimeSpan.FromMinutes(4));
         if (Directory.EnumerateFiles(work, side + "-*.png").Count() != frames.Length)

@@ -1,0 +1,19 @@
+{
+  "narrationRevisionId": "c2000000-0000-4000-8000-000000000061",
+  "transcript": {
+    "transcriptRevisionId": "d2000000-0000-4000-8000-000000000061",
+    "schemaVersion": 1,
+    "language": "pt",
+    "durationSeconds": 2.5,
+    "contentHash": "97269d06c5468aaa0945b1ddd6d821361f9ef17af961e623b211107280887861",
+    "isWordAnalysisCompatible": true,
+    "incompatibilityReason": null,
+    "words": [
+      {"index": 0, "startSeconds": 0.3, "endSeconds": 0.4, "text": "O", "probability": 0.98},
+      {"index": 1, "startSeconds": 0.42, "endSeconds": 0.98, "text": "ritmo", "probability": 0.98},
+      {"index": 2, "startSeconds": 1.2, "endSeconds": 1.62, "text": "guia", "probability": 0.98},
+      {"index": 3, "startSeconds": 1.66, "endSeconds": 1.74, "text": "o", "probability": 0.98},
+      {"index": 4, "startSeconds": 1.76, "endSeconds": 2.3, "text": "olhar.", "probability": 0.98}
+    ]
+  }
+}

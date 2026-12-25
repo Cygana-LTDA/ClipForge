@@ -110,7 +110,8 @@ def _pegboard(name: str, color, seed: int):
 
 def _lens(name: str, color, seed: int):
     """Clear lens: mostly see-through, with the reflections of polished glass. No refraction on purpose:
-    it needs ray tracing that EEVEE does not have on, and N6 has to look like N7."""
+    N6 has to look like N7, and a transparent mix does so in both engines. EEVEE only approximates
+    refraction from what is on screen (its ray tracing is on, engines.py), while Cycles traces it."""
     mat = M.plain(name, color, 0.04)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")

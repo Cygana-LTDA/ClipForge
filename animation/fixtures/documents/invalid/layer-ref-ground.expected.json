@@ -1,0 +1,13 @@
+{
+  "document": "layer-ref-ground.json",
+  "context": "../../context/templates.context.json",
+  "note": "motion.move não aceita a camada de fundo: dentro de outra ela deixa de dizer a cor das letras. Outra camada pode, e o split-screen, que já existia, continua aceitando o fundo.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.layer_ref.ground",
+      "path": "/scenes/0/layers/2/props/content"
+    }
+  ]
+}

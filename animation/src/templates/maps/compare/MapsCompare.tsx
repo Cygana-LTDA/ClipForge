@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { FootnoteView } from '../../../elements/label/source-footnote/FootnoteView.tsx';
 import { countryFeature } from '../../../elements/map/geo/atlas.ts';
 import { projectedPath } from '../../../elements/map/geo/projection.ts';
@@ -9,12 +9,14 @@ import { keyframeAt, keyframeStart, staggerProgress, swarmProgress } from '../..
 import { useDataSeries } from '../../../runtime/data.tsx';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { multiplierText, ratioOf, sourceLine, spriteCount } from './math.ts';
 import type { MapsCompareProps, MapsComparison } from './manifest.ts';
-import { COMPARE_LAYOUT as L } from './layout.ts';
+import { COMPARE_LAYOUT, COMPARE_LAYOUT_HORIZONTAL as H } from './layout.ts';
 
 function HeaderFlag({ code, progress }: { code: string; progress: number }) {
+  const L = useScreen().horizontal ? H : COMPARE_LAYOUT;
   const scale = 0.6 + 0.4 * progress;
   return (
     <div style={{ width: L.flagWidth, height: L.flagHeight, borderRadius: 10, overflow: 'hidden', opacity: progress, transform: `scale(${scale})`, flex: 'none' }}>
@@ -30,6 +32,8 @@ function HeaderFlag({ code, progress }: { code: string; progress: number }) {
 
 /** One comparison, drawn at its local frame (0 = first frame of its slot). */
 function Comparison({ item, index, local, length, props }: { item: MapsComparison; index: number; local: number; length: number; props: MapsCompareProps }) {
+  const { horizontal } = useScreen();
+  const L = horizontal ? H : COMPARE_LAYOUT;
   const a = useDataSeries(item.aData);
   const b = useDataSeries(item.bData);
   const accent = useColor(props.accent);
@@ -51,41 +55,81 @@ function Comparison({ item, index, local, length, props }: { item: MapsCompariso
   const multiplier = multiplierText(fill >= 1 ? ratio : ratio * fill, props.lang, ratio);
   const base = `/comparisons/${index}`;
   const textStyle = { fontFamily: display, fontSize: L.equationSize, fontWeight: 800, lineHeight: 1, color: fg, whiteSpace: 'nowrap' } as const;
+  // The × sign is drawn in the accent (decorative); the number is in the text color for contrast.
+  const times = (style: CSSProperties) => (
+    <span {...textMark({ prop: `${base}/aData`, role: 'decorative', maxLines: 1 })} style={{ ...style, color: accent }}>
+      ×
+    </span>
+  );
+  const number = (style: CSSProperties) => (
+    <span {...textMark({ prop: `${base}/aData`, maxLines: 1 })} style={style}>
+      {multiplier}
+    </span>
+  );
+  const footnote = props.footnote && (
+    <FootnoteView text={sourceLine(a, b, props.lang)} top={L.footnoteTop} size={L.footnoteSize} color={muted} fontFamily={body} mark={{ prop: `${base}/aData`, role: 'secondary', maxLines: 2 }} />
+  );
+  const map = (
+    <FullFrameSvg>
+      <g opacity={regionIn}>
+        <SwarmShape
+          projection={projection}
+          box={box}
+          region={item.a}
+          count={count}
+          icon={item.icon}
+          iconCode={item.b}
+          color={accent}
+          showRegion
+          regionColor={regionColor}
+          order="sweep"
+          seed={item.seed}
+          jitter={0.1}
+          iconScale={0.84}
+          progress={fill}
+        />
+        <path d={outline} fill="none" stroke={accent} strokeWidth={L.outlineWidth} strokeLinejoin="round" />
+      </g>
+    </FullFrameSvg>
+  );
+  if (horizontal) {
+    const bigStyle = { ...textStyle, fontSize: H.multiplierSize };
+    return (
+      <>
+        {map}
+        <div style={{ position: 'absolute', left: H.column.left, top: H.column.middle, width: H.column.width, transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: H.rowGap }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: H.headerGap }}>
+            <HeaderFlag code={item.a} progress={step(0)} />
+            <span {...textMark({ prop: `${base}/a`, maxLines: 1 })} style={{ ...textStyle, opacity: step(1) }}>=</span>
+            <HeaderFlag code={item.b} progress={step(2)} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: Math.round(H.multiplierSize * 0.16), opacity: step(3) }}>
+            {times(bigStyle)}
+            {number(bigStyle)}
+          </div>
+          {item.subtitle !== undefined && (
+            <div
+              {...textMark({ prop: `${base}/subtitle`, maxLines: 2 })}
+              style={{ fontFamily: display, fontSize: H.subtitleSize, fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.04em', textTransform: 'uppercase', color: fg, opacity: step(3) }}
+            >
+              {item.subtitle}
+            </div>
+          )}
+        </div>
+        {footnote}
+      </>
+    );
+  }
   return (
     <>
-      <FullFrameSvg>
-        <g opacity={regionIn}>
-          <SwarmShape
-            projection={projection}
-            box={box}
-            region={item.a}
-            count={count}
-            icon={item.icon}
-            iconCode={item.b}
-            color={accent}
-            showRegion
-            regionColor={regionColor}
-            order="sweep"
-            seed={item.seed}
-            jitter={0.1}
-            iconScale={0.84}
-            progress={fill}
-          />
-          <path d={outline} fill="none" stroke={accent} strokeWidth={L.outlineWidth} strokeLinejoin="round" />
-        </g>
-      </FullFrameSvg>
+      {map}
       <div style={{ position: 'absolute', left: 0, right: 0, top: L.headerY - L.flagHeight / 2, height: L.flagHeight, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: L.headerGap }}>
         <HeaderFlag code={item.a} progress={step(0)} />
         <span {...textMark({ prop: `${base}/a`, maxLines: 1 })} style={{ ...textStyle, opacity: step(1) }}>=</span>
         <HeaderFlag code={item.b} progress={step(2)} />
         <span style={{ display: 'flex', alignItems: 'center', gap: Math.round(L.equationSize * 0.2), opacity: step(3), minWidth: L.multiplierWidth }}>
-          {/* The × sign is drawn in the accent (decorative); the number is white for contrast. */}
-          <span {...textMark({ prop: `${base}/aData`, role: 'decorative', maxLines: 1 })} style={{ ...textStyle, color: accent }}>
-            ×
-          </span>
-          <span {...textMark({ prop: `${base}/aData`, maxLines: 1 })} style={textStyle}>
-            {multiplier}
-          </span>
+          {times(textStyle)}
+          {number(textStyle)}
         </span>
       </div>
       {item.subtitle !== undefined && (
@@ -96,9 +140,7 @@ function Comparison({ item, index, local, length, props }: { item: MapsCompariso
           {item.subtitle}
         </div>
       )}
-      {props.footnote && (
-        <FootnoteView text={sourceLine(a, b, props.lang)} top={L.footnoteTop} size={L.footnoteSize} color={muted} fontFamily={body} mark={{ prop: `${base}/aData`, role: 'secondary', maxLines: 2 }} />
-      )}
+      {footnote}
     </>
   );
 }

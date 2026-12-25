@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `text.formula-block` v1 (docs/index.html#animacao-catalogo): a formula drawn with KaTeX as DOM text, split in terms
@@ -14,7 +14,7 @@ export const formulaBlockEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only glyphs and rules over a transparent page.
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     terms: {
       type: 'list',
@@ -44,6 +44,17 @@ export const formulaBlockEntry = defineEntry({
     emphasisColor: { type: 'color', required: false, default: '#FF8A1F', label: 'Cor de destaque' },
     staggerFrames: { type: 'integer', required: false, default: 12, min: 0, max: 300, label: 'Quadros entre termos' },
     enterFrames: { type: 'integer', required: false, default: 12, min: 0, max: 60, label: 'Quadros da entrada de cada termo' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        terms: { of: { fields: { at: { max: 35_999 }, emphasisAt: { max: 35_999 }, emphasisEnd: { max: 36_000 } } } },
+        x: { default: 960, max: 1920 },
+        y: { default: 400, max: 1080 },
+        size: { default: 120 },
+      },
+    },
   },
 });
 

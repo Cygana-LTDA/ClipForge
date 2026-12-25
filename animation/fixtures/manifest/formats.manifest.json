@@ -1,0 +1,331 @@
+{
+  "contract": "clipforge.animation-manifest",
+  "version": 2,
+  "package": {
+    "name": "clipforge-animation",
+    "version": "0.1.0"
+  },
+  "runtime": {
+    "contractVersion": 1
+  },
+  "brands": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "colors": {
+        "bg": "#0A0A0A",
+        "fg": "#FFFFFF",
+        "accent": "#BE1622",
+        "muted": "#8A8A8A",
+        "accentHi": "#EB7B88",
+        "accentLight": "#F1A3AC",
+        "problem": "#0078D7",
+        "data.cyan": "#00E5FF"
+      },
+      "fonts": [
+        {
+          "token": "display",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        },
+        {
+          "token": "body",
+          "family": "Exo 2",
+          "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+          "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5",
+          "weight": {
+            "min": 100,
+            "max": 900
+          },
+          "style": "normal"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "basic.title-card",
+      "version": 1,
+      "name": "Cartão de título",
+      "description": "Título centralizado sobre fundo sólido. Template trivial da F1.",
+      "category": "basic",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 15,
+        "maxFrames": 900
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "title": {
+          "type": "text",
+          "required": true,
+          "maxChars": 80,
+          "maxLines": 3,
+          "label": "Título"
+        },
+        "background": {
+          "type": "color",
+          "required": false,
+          "default": "bg",
+          "label": "Fundo"
+        },
+        "textColor": {
+          "type": "color",
+          "required": false,
+          "default": "fg",
+          "label": "Cor do texto"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
+          "label": "Alinhamento"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "basic.solid",
+      "version": 1,
+      "name": "Fundo sólido",
+      "description": "Preenche o quadro com uma cor.",
+      "category": "background",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "color": {
+          "type": "color",
+          "required": true
+        }
+      },
+      "formats": {
+        "horizontal": {
+          "durationRule": {
+            "kind": "range",
+            "minFrames": 1,
+            "maxFrames": 36000
+          }
+        }
+      }
+    },
+    {
+      "id": "basic.text",
+      "version": 1,
+      "name": "Texto",
+      "description": "Bloco de texto posicionado pelo centro.",
+      "category": "text",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "text": {
+          "type": "text",
+          "required": true,
+          "maxChars": 200,
+          "maxLines": 6
+        },
+        "x": {
+          "type": "integer",
+          "required": false,
+          "default": 540,
+          "min": 0,
+          "max": 1080
+        },
+        "y": {
+          "type": "integer",
+          "required": false,
+          "default": 960,
+          "min": 0,
+          "max": 1920
+        },
+        "size": {
+          "type": "integer",
+          "required": false,
+          "default": 72,
+          "min": 24,
+          "max": 400
+        },
+        "color": {
+          "type": "color",
+          "required": false,
+          "default": "fg"
+        },
+        "align": {
+          "type": "enum",
+          "required": false,
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "test.horizontal-only",
+      "version": 1,
+      "name": "Teste: só horizontal",
+      "description": "Entrada só de fixture: aceita apenas 1920 × 1080.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "color": {
+          "type": "color",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "test.two-arrangements",
+      "version": 1,
+      "name": "Teste: dois arranjos",
+      "description": "Entrada só de fixture: na horizontal muda o padrão, a faixa, os itens e a duração.",
+      "category": "text",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "alpha": false,
+        "requiresGpu": false
+      },
+      "props": {
+        "x": {
+          "type": "integer",
+          "required": false,
+          "default": 540,
+          "min": 0,
+          "max": 1080
+        },
+        "items": {
+          "type": "list",
+          "required": true,
+          "of": {
+            "type": "object",
+            "fields": {
+              "label": {
+                "type": "text",
+                "required": true,
+                "maxChars": 10,
+                "maxLines": 1
+              },
+              "size": {
+                "type": "integer",
+                "required": false,
+                "default": 48,
+                "min": 24,
+                "max": 96
+              }
+            }
+          },
+          "min": 1,
+          "max": 2
+        }
+      },
+      "formats": {
+        "horizontal": {
+          "durationRule": {
+            "kind": "range",
+            "minFrames": 1,
+            "maxFrames": 36000
+          },
+          "props": {
+            "x": {
+              "default": 960,
+              "max": 1920
+            },
+            "items": {
+              "max": 3,
+              "of": {
+                "fields": {
+                  "label": {
+                    "maxChars": 20
+                  },
+                  "size": {
+                    "default": 40
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

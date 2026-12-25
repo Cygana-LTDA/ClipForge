@@ -278,7 +278,9 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
     queue = whisper_lock.lock_dir(args.lock_dir) / "queue"
     queue.mkdir(parents=True, exist_ok=True)
     tmp = work / "_ingest16k.wav"
-    with whisper_lock.fifo_turn(queue, "ingest.py " + str(work), label="ingest"):
+    heard = [t for t in takes if t["audio"]]
+    estimate = whisper_lock.batch_seconds(len(heard), sum(t.get("duration") or 0.0 for t in heard))
+    with whisper_lock.fifo_turn(queue, "ingest.py " + str(work), label="ingest", estimate_s=estimate):
         for t in takes:
             if not t["audio"]:
                 t.update(speech=False, peakDb=None, words=[])

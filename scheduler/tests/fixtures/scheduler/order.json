@@ -100,6 +100,19 @@
       "expectAhead": [
         "00000000000000000080-301-long-00000000000000000080-0.ticket"
       ]
+    },
+    {
+      "name": "the starvation guard is on: a preview asked for on the screen (source api) still goes first, a script's does not",
+      "fifo": true,
+      "tickets": [
+        {"name": "00000000000000000010-100-long-00000000000000000010-0.ticket", "state": "waiting", "estimateS": 30, "source": "python"},
+        {"name": "00000000000000000020-101-short-00000000000000000020-0.ticket", "state": "waiting", "estimateS": 5, "source": "python"},
+        {"name": "00000000000000000030-102-long-00000000000000000030-0.ticket", "state": "waiting", "estimateS": 30, "source": "api"},
+        {"name": "00000000000000000040-103-short-00000000000000000040-0.ticket", "state": "waiting", "estimateS": 5, "source": "api"}
+      ],
+      "expectOrder": ["00000000000000000040-103-short-00000000000000000040-0.ticket", "00000000000000000010-100-long-00000000000000000010-0.ticket", "00000000000000000020-101-short-00000000000000000020-0.ticket", "00000000000000000030-102-long-00000000000000000030-0.ticket"],
+      "me": "00000000000000000030-102-long-00000000000000000030-0.ticket",
+      "expectAhead": ["00000000000000000040-103-short-00000000000000000040-0.ticket", "00000000000000000010-100-long-00000000000000000010-0.ticket", "00000000000000000020-101-short-00000000000000000020-0.ticket"]
     }
   ]
 }

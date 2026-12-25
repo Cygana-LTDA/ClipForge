@@ -13,3 +13,9 @@ export function stepArc(index: number, count: number, gap: number): { start: num
   const slice = (Math.PI * 2) / count;
   return { start: -Math.PI / 2 + index * slice + gap / 2, sweep: slice - gap };
 }
+
+/** Height of each item and largest text of the list of the horizontal: eight items still end above the caption area. */
+export function listRows(count: number): { row: number; size: number } {
+  const row = Math.min(120, Math.floor(620 / count));
+  return { row, size: Math.min(64, Math.round(row * 0.6)) };
+}

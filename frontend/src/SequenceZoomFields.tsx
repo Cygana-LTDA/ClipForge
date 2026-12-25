@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { zoomNames } from './sequenceAssembly'
 import type { Segment, ZoomCapabilities, ZoomPreset } from './sequenceAssembly'
+import SequenceCurveField from './SequenceCurveField'
 import SequenceWordPicker from './SequenceWordPicker'
 
-export default function SequenceZoomFields({ segment, capabilities, path, usesWords, onAnchor }: {
-  segment: Segment; capabilities: ZoomCapabilities; path: string; usesWords: boolean; onAnchor: (word: boolean) => void
+export default function SequenceZoomFields({ segment, capabilities, curves, shapes, path, usesWords, onAnchor }: {
+  segment: Segment; capabilities: ZoomCapabilities; curves: string[]; shapes: string[]; path: string; usesWords: boolean; onAnchor: (word: boolean) => void
 }) {
   const [preset, setPreset] = useState<ZoomPreset>('in')
+  const [curve, setCurve] = useState('')
   const defaults = capabilities.presets[preset]
   const first = segment.startFrame
   const last = segment.endFrame - 1
@@ -31,6 +33,10 @@ export default function SequenceZoomFields({ segment, capabilities, path, usesWo
         <input type="number" name="returnFrame" min={first} max={last} required={defaults.requiresReturn}
           defaultValue={defaults.requiresReturn ? first + Math.floor((last - first) * 2 / 3) : undefined} /></label>
     </div>
+    {!defaults.requiresReturn && <div className="finish-key zoom-ramp">
+      <SequenceCurveField label="Curva da rampa" value={curve} none="A do preset" simple={curves.filter(name => name !== 'hold')} shapes={shapes} onChange={setCurve} />
+      <input type="hidden" name="zoomCurve" value={curve} />
+    </div>}
     <fieldset className="finish-keys">
       <legend>Região de interesse no quadro</legend>
       <p>Use valores de 0 a 1, a partir da esquerda e do topo da imagem.</p>

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { METRIC_FORMAT_FIELDS, POINT_FIELD, type MetricFormatProps } from '../metric-props.ts';
 
 /**
@@ -15,7 +15,7 @@ export const counterMetricEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     dataRef: { type: 'dataRef', required: true, label: 'Série' },
     point: POINT_FIELD,
@@ -29,6 +29,11 @@ export const counterMetricEntry = defineEntry({
     y: { type: 'integer', required: false, default: 800, min: 300, max: 1300, label: 'Centro do número (px)' },
     size: { type: 'integer', required: false, default: 200, min: 80, max: 280, label: 'Tamanho máximo (px)' },
     color: { type: 'color', required: false, label: 'Cor do número', description: 'Sem valor, a cor de texto da superfície.' },
+  },
+  formats: {
+    horizontal: {
+      props: { y: { default: 300, min: 200, max: 880 }, size: { default: 320, max: 420 } },
+    },
   },
 });
 

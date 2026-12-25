@@ -48,7 +48,7 @@ export function fillGrain(out: Uint8ClampedArray | Uint8Array, width: number, he
   }
 }
 
-/** Canvas size of the grain for a grain size in frame pixels. */
-export function grainCanvasSize(grainSize: number): { width: number; height: number } {
-  return { width: Math.ceil(1080 / grainSize), height: Math.ceil(1920 / grainSize) };
+/** Canvas size of the grain for a grain size in frame pixels: one value per grain, so a grain has the same size on both screens. */
+export function grainCanvasSize(grainSize: number, screen = { width: 1080, height: 1920 }): { width: number; height: number } {
+  return { width: Math.ceil(screen.width / grainSize), height: Math.ceil(screen.height / grainSize) };
 }

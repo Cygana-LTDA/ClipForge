@@ -10,9 +10,10 @@ Conteúdo:
 - [6. Exemplo e lint de layout](#6-exemplo-e-lint-de-layout)
 - [7. Overlay (alpha)](#7-overlay-alpha)
 - [8. Versões](#8-versões)
-- [9. Quadros dourados (golden)](#9-quadros-dourados-golden)
-- [10. Revisão no Git](#10-revisão-no-git)
-- [11. Checklist de qualidade (sem "cara de IA")](#11-checklist-de-qualidade-sem-cara-de-ia)
+- [9. Horizontal (1920 × 1080)](#9-horizontal-1920--1080)
+- [10. Quadros dourados (golden)](#10-quadros-dourados-golden)
+- [11. Revisão no Git](#11-revisão-no-git)
+- [12. Checklist de qualidade (sem "cara de IA")](#12-checklist-de-qualidade-sem-cara-de-ia)
 
 Guia para o Claude Code adicionar uma entrada ao catálogo do motor
 (`animation/`): manifesto, componente, testes, exemplo, lint, quadros dourados
@@ -51,11 +52,18 @@ instalado sem aprovação; fontes só locais, livres, com SHA-256).
 
 Tudo dentro de `animation/`.
 
+**Antes, a tela da peça.** Leia o formato do projeto que vai usá-la; sem projeto, ou
+com dúvida, pergunte ao usuário: vertical, horizontal ou as duas? Não escolha por ele.
+
 ```powershell
-npm run new -- template weather.scene        # template: <família>.<nome>
-npm run new -- element  label.pulse-tag      # elemento: <grupo>.<nome>
-npm run new -- template weather.scene --dry-run   # só lista o que faria
+npm run new -- template weather.scene --format vertical     # template: <família>.<nome>
+npm run new -- element  label.pulse-tag --format both       # elemento: <grupo>.<nome>
+npm run new -- template weather.scene --format horizontal --dry-run   # só lista o que faria
 ```
+
+`--format` aceita `vertical`, `horizontal` e `both`. Sem ele, o comando pergunta a quem
+está no terminal; sem ninguém para responder (agente, teste), para e mostra as três
+opções. Tamanhos, exemplo e suíte golden saem no formato pedido, e com `both`, nos dois.
 
 `npm run new -- --help` lista as opções. O ponto de partida do elemento vem do grupo: `media` começa com uma imagem do
 projeto; `background`, `character`, `diagram`, `layout`, `map`, `motion`, `scene` e `texture`, com uma forma sem texto; os
@@ -75,7 +83,7 @@ O que ele cria (`<slug>` = `<grupo>-<nome>`):
 | `…/<Componente>.tsx` | O componente: cores e fontes da marca, `useFrame()`, `textMark`. |
 | `…/logic.ts` | Funções puras (tamanho da fonte, progresso, posições). É o que se testa sem navegador. |
 | `tests/<slug>.test.ts` | Catálogo, lógica pura, exemplo contra o manifesto real, marca do lint e pureza do render estático (mesma saída em qualquer ordem de quadros). |
-| `examples/<slug>-demo.json` | Documento de exemplo (90 quadros, `pixel`). Elemento: cena de camadas com `basic.solid` + a camada. |
+| `examples/<slug>-demo.json`, `examples/horizontal-<slug>-demo.json` | Documento de exemplo de cada formato pedido (90 quadros, `pixel`). Elemento: cena de camadas com `basic.solid` + a camada. |
 
 E registra, inserindo uma linha acima das marcas `// scaffold:*`:
 `src/catalog/entries.ts`, `src/catalog/components.ts`, a suíte em
@@ -93,7 +101,7 @@ Depois do scaffold:
 2. `npm run build` (typecheck, runtime, manifesto) → `npm test` →
    `npm run lint:determinism`.
 3. `npm run lint:example -- examples/<slug>-demo.json` (seção 6): 0 erros.
-4. `npm run test:golden -- --suite <slug> --update` (seção 9).
+4. `npm run test:golden -- --suite <slug> --update` (seção 10).
 5. Confira os quadros (seção 10), escreva `references/template-<slug>.md` (ou
    `elements-<slug>.md`), ligue-o no `SKILL.md` e registre em `CHANGELOG.md`.
 
@@ -109,13 +117,18 @@ Convenções de props, as mesmas dos templates existentes:
 
 - Tipos: `text { maxChars, maxLines, minChars? }`, `richText` (com `[[palavra]]`
   e `maxKeywords`), `number`/`integer { min, max }`, `boolean`, `enum { values }`,
-  `color`, `asset { kinds }`, `dataRef`, `layerRef` (elemento com a estática `hosts`), `list { of, min, max }`,
+  `color`, `asset { kinds }`, `dataRef`, `layerRef` (elemento com a estática `hosts`),
+  `track { min, max, along? }` (valor animado, `docs/index.html#animacao-documento`), `path` (caminho por nós, que o
+  `track` ao lado percorre quando o nomeia em `along`: `docs/index.html#animacao-caminho`), `pattern` (`docs/index.html#animacao-padrao`), `list { of, min, max }`,
   `object { fields }`. Todo texto tem `maxChars` e `maxLines` realistas: o lint
   compara as linhas desenhadas com `maxLines`.
 - Prop obrigatória não tem `default`. Cor com default só em token base (`bg`,
   `fg`, `accent`, `muted`) ou hex; use token da marca, nunca hex solto no
-  componente. `asset`, `dataRef` e `layerRef` não têm default; `list.of` não tem `required`
+  componente. `asset`, `dataRef` e `layerRef` não têm default; o de `track` é fixo, `{ value: n }`; `list.of` não tem `required`
   nem `default`. Valor de posição/tempo em inteiros com `min`/`max`.
+- Elemento de fundo, o que declara `surface` no componente, entra em três listas iguais: `GROUND_ELEMENTS`
+  (`src/validate/layer-hosting.ts`), `GroundElements` (`AnimationLayerHosting.cs`) e
+  `fixtures/layer-hosting/cases.json`. Um teste de cada lado reprova enquanto faltar em alguma.
 - `label` e `description` em pt-BR em tudo que o usuário ajusta: o Studio monta
   o formulário a partir deles.
 - Reaproveite os campos compartilhados: `BROLL_FIELD`, `BACKGROUND_FIELD`,
@@ -216,8 +229,8 @@ há número ou afirmação (série em `data[]` com `source`), e B-roll de
 `fixtures/context/default.context.json`) e use `wordStart`/`wordEnd`.
 
 ```powershell
-npm run lint:example -- examples/<slug>-demo.json            # GPU (pega o lock pesado)
-npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem lock
+npm run lint:example -- examples/<slug>-demo.json            # GPU (espera a vez na fila)
+npm run lint:example -- examples/<slug>-demo.json --software # sem GPU nem fila
 npm run lint:example -- examples/<slug>-demo.json --out C:\temp\lint
 ```
 
@@ -262,7 +275,46 @@ mudaram (a suíte golden da v1 continua passando com os hashes antigos).
 
 Na dúvida entre corrigir no lugar e criar versão nova, crie a versão nova.
 
-## 9. Quadros dourados (golden)
+## 9. Horizontal (1920 × 1080)
+
+Com `--format horizontal` ou `both`, o esqueleto já sai com os passos 1, 2 e 4 abaixo.
+Eles servem também para dar a horizontal a uma entrada que só tem a vertical.
+
+A horizontal é um **arranjo próprio** para a mesma
+entrada e a mesma versão: nenhum documento vertical muda, então não é versão
+nova. Depois de publicada, mudar a horizontal segue a seção 8. No manifesto, a base é
+sempre a vertical, mesmo numa entrada que só aceita a horizontal.
+
+1. **Manifesto.** `constraints.sizes: BOTH_SIZES` (`catalog/define.ts`) e, em
+   `formats.horizontal`, só o que muda:
+
+   ```ts
+   formats: {
+     horizontal: {
+       durationRule: WHOLE_HORIZONTAL,                                // o que pode ficar a peça toda, como um fundo
+       props: { x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 } },
+     },
+   },
+   ```
+
+   Lista e objeto descem um nível: `{ points: { of: { fields: { x: { max: 1920 } } } } }`.
+   Toda prop em pixels precisa de revisão: o meio da vertical (540, 960) é um
+   canto da horizontal. Campo compartilhado com template (`fields.ts`) não muda;
+   a mudança fica na entrada.
+2. **Componente.** `useScreen()` no lugar de 1080 e 1920. `horizontal ? … : …`
+   escolhe o arranjo: na tela deitada, o que ficava empilhado vai lado a lado.
+   Não estique, não corte e não ponha a peça vertical no meio com barras. A
+   vertical precisa sair com o mesmo HTML e os mesmos pixels: não regrave os
+   quadros dela.
+3. **Leitura.** Apoio com 40 px ou mais e legenda com 56 px ou mais: a tela
+   deitada é vista menor. Texto dentro de `textArea`; a faixa da legenda fica livre.
+4. **Quadros.** Um exemplo por família, `examples/horizontal-<família>-demo.json`,
+   e uma suíte nova com o mesmo nome em `SUITES` (`tests/golden/run.ts`). A página
+   segue o tamanho do documento. Modelo: `horizontal-base`.
+5. **Teste.** `tests/horizontal.test.ts` já confere os padrões de `x` e `y` de
+   toda entrada que aceita a horizontal.
+
+## 10. Quadros dourados (golden)
 
 A suíte guarda o SHA-256 de quadros-chave do exemplo (`tests/golden/<slug>.hashes.json`)
 e, sempre, confere o **determinismo**: cada quadro é desenhado duas vezes em
@@ -271,7 +323,7 @@ ordens de seek opostas e os dois hashes precisam ser iguais.
 ```powershell
 npm run test:golden -- --suite <slug> --update     # grava (primeira vez, ou depois de mudança aprovada) e
                                                    # a folha artifacts/golden/<slug>.png: olhe antes do commit
-npm run test:golden -- --suite <slug>              # confere
+npm run test:golden -- --suite <slug>              # confere; --suite a,b,c confere (ou grava) só essas
 npm run test:golden -- --suite <slug> --out C:\temp\quadros   # também grava os PNGs
 npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros, só para ver
 ```
@@ -301,11 +353,11 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
   têm de bater com o passe normal. Corrija o caminho da página ou do runtime;
   nunca regrave para esconder. A página de teste decodifica as imagens antes do
   primeiro seek, como o `ready` do runtime.
-- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` pega.
+- O golden desenha pela CPU e não pega a trava da GPU. `lint:example` sem `--software` espera a vez na fila da máquina.
 - Superfície nova num kit já entra na suíte `surfaces-<marca>`: grave-a de novo. Para cobrir a versão nova de um
   template ou elemento com o exemplo da antiga, use `templateVersion` ou `elementVersion` em `SUITES`.
 
-## 10. Revisão no Git
+## 11. Revisão no Git
 
 1. `git status` antes de editar: arquivos já modificados são do usuário. Só
    toque no que é da tarefa.
@@ -324,7 +376,7 @@ npm run test:golden -- --suite <slug> --frames 0,45 --out …   # outros quadros
    (o template e seus testes, exemplo, golden, referência e changelog juntos),
    sem arquivos de outras tarefas.
 
-## 11. Checklist de qualidade (sem "cara de IA")
+## 12. Checklist de qualidade (sem "cara de IA")
 
 - [ ] A história pediu este template, e há uma referência visual ou um uso real
       em vez de um enfeite genérico.

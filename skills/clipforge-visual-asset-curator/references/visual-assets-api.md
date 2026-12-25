@@ -4,34 +4,37 @@ Endereços relativos a `/api/production-projects/{productionProjectId}/assets`. 
 
 | Método e caminho | Efeito |
 | --- | --- |
-| `GET /` | Biblioteca, cenas com seleção atual, capacidades, bloqueios, disponibilidade dos provedores e auditoria. |
+| `GET /` | Biblioteca, cenas com seleção atual, capacidades, bloqueios e auditoria. |
 | `GET /{assetId}/content` | Abre o arquivo local do asset. Vídeos aceitam requisições por intervalo de bytes. |
 | `GET /credits` | Lista de créditos e restrições das seleções atuais, agrupados por asset com seus IDs de cena. |
-| `GET /search` | Busca opcional em `pexels` ou `pixabay` com filtros de orientação, dimensões e duração. |
 | `POST /imports/local` | Copia uma mídia autorizada enviada em multipart, valida arquivo e proveniência e retorna `{asset,replayed}`. |
-| `POST /downloads` | Transfere um resultado específico autorizado e verifica o arquivo antes de confirmar `{asset,replayed}`. |
 | `POST /scenes/{sceneId}/selection` | Registra decisão humana para adicionar, trocar ou retirar um asset. Retorna `{selection,replayed}`. |
 
-As três mutações exigem `Idempotency-Key`. Após escrita, consulte o estado para confirmar a seleção ou asset pelo ID retornado e a auditoria por `requestId`. Use uma chave nova para outra intenção. A mesma chave permite recuperar o efeito original.
+As duas mutações exigem `Idempotency-Key`. Após escrita, consulte o estado para confirmar a seleção ou asset pelo ID retornado e a auditoria por `requestId`. Use uma chave nova para outra intenção. A mesma chave permite recuperar o efeito original.
 
 ### Biblioteca e proveniência
 
-Em `/imports/local`, use os campos multipart `file` e `metadata` (texto contendo JSON). O arquivo pode ser JPEG, PNG, WebP ou MP4/H.264 e ter até 256 MiB. `metadata` exige `title`, `creator`, `license`, `accessedAt` (data ISO), `authorization` e `authorized:true`. Inclua `sourceUrl` quando existir página de origem, `licenseUrl` quando houver termos públicos, `restrictions`, `reviewFlags` e `actor` conforme o caso. Use autoria conhecida ou responsável pelo acervo. Para mídia própria, informe a autorização de uso em `license` e seu contexto em `authorization`.
+Em `/imports/local`, use os campos multipart `file` e `metadata` (texto contendo JSON). O arquivo pode ser JPEG, PNG, WebP ou MP4/H.264 e ter até 256 MiB. `metadata` exige `title`, `creator`, `license`, `accessedAt` (só a data, `2026-12-24`, sem hora). `invalid_asset_metadata` diz o campo recusado e o que ele espera, ou a linha e a posição do erro de JSON; corrija só o que a mensagem aponta. A conta vale também para trilha e B-roll da Edição, que leem o mesmo `metadata`, `authorization` e `authorized:true`. Inclua `sourceUrl` quando existir página de origem, `licenseUrl` quando houver termos públicos, `restrictions`, `reviewFlags` e `actor` conforme o caso. Use autoria conhecida ou responsável pelo acervo. Para mídia própria, informe a autorização de uso em `license` e seu contexto em `authorization`.
 
 `reviewFlags` permite `brand`, `identifiable_person` e `sensitive`. Os alertas dependem de inspeção editorial do material. Guarde a justificativa da seleção de um item com alertas em `reason`. Os arquivos completos são materializados em `data/production/visual-assets/media/` pelo SHA-256 e a API confirma formato e dimensões pelo ffprobe.
 
-### Provedores opcionais
+### Peça deitada do ClipForge
 
-Configure `VisualAssetProviders__PexelsApiKey` ou `VisualAssetProviders__PixabayApiKey` no processo local quando o operador tiver acesso. Sem credencial, o provedor aparece como indisponível e as operações locais continuam. A interface indica crédito da fonte e colaborador. Trate chaves como segredos e acesse as consultas apenas na instância local.
+O MP4 de 1920 × 1080 do motor de animação ou do estúdio em pixel art aparece inteiro na cena, sem corte nem barra (`docs/index.html#acervo-peca-deitada`). Antes de importar:
 
-Busca exige `provider`, `kind=image|video` e `q`. Aceita `orientation=landscape|portrait|square`, `minWidth`, `minHeight` e, para vídeo, `minDurationSeconds` e `maxDurationSeconds`. A API guarda o primeiro conjunto de até 30 resultados do provedor em cache eletrônico por 24 horas por provedor, tipo e consulta normalizada. Filtros de orientação, resolução e duração refinam esse conjunto local. A resolução efetivamente salva é a lida do arquivo adquirido. A prévia remota é um link de consulta opcional.
+- Faça a peça sem legenda própria e deixe o pé livre, de y 780 para baixo: a produção põe a legenda dela ali. Com três linhas, ela começa perto de y 800.
+- O som da peça é ignorado. Não ponha nela efeito ou música de que a cena dependa.
+- Dê à peça pelo menos a duração da cena; se for mais curta, o último quadro fica parado até o fim.
+- Uma peça longa pode servir a várias cenas: cada uma começa no seu `sourceInMilliseconds`, na timeline.
+- Confira o tamanho. O teste de 10 min em `delivery` deu 492 MiB, acima do limite de 256 MiB por arquivo.
 
-Em `/downloads`, envie `{provider,resultId,authorized:true,authorization,reviewFlags?,restrictions?,actor?}`. O `resultId` veio da pesquisa e precisa estar válido no cache. Mantenha a mesma chave para uma repetição após timeout e confira o acervo antes de solicitar qualquer alternativa. O ClipForge adquire um único arquivo em cada solicitação e não vincula a seleção a uma URL remota.
+### Assets antigos de bancos de imagem
+
+A API não busca nem baixa mídia. `provider` é `local` em todo asset novo; `pexels` e `pixabay` só aparecem em assets gravados quando essa busca existia. Eles abrem, podem ser escolhidos numa cena e saem em `GET /credits` com autor, licença e página de origem.
 
 ### Gate e cenários de validação
 
-Quando houver roteiro atual aprovado e suas fontes estiverem vigentes, `scenes` usa o ID do parágrafo como ID de cena e informa palavras candidatas de busca. Para a escolha humana, a API recebe `{expectedScriptRevisionId,expectedSelectionId,assetId,confirmed:true,reason?}`. Use `null` explícito em `expectedSelectionId` na primeira escolha e em `assetId` para limpar uma escolha. O ID do evento de limpeza passa a ser a revisão esperada na ação seguinte.
+Quando houver roteiro atual aprovado e suas fontes estiverem vigentes, `scenes` usa o ID do parágrafo como ID de cena e informa palavras-chave do texto. Para a escolha humana, a API recebe `{expectedScriptRevisionId,expectedSelectionId,assetId,confirmed:true,reason?}`. Use `null` explícito em `expectedSelectionId` na primeira escolha e em `assetId` para limpar uma escolha. O ID do evento de limpeza passa a ser a revisão esperada na ação seguinte.
 
-- Em sandbox sem credenciais, importe uma mídia sintética autorizada. Releia biblioteca e conteúdo local após reinício. Verifique hash, dimensões, proveniência e repetição sem duplicidade.
+- Em sandbox, importe uma mídia sintética autorizada. Releia biblioteca e conteúdo local após reinício. Verifique hash, dimensões, proveniência e repetição sem duplicidade.
 - Em sandbox com roteiro aprovado, confirme a escolha humana, confira os créditos e substitua o arquivo. Uma segunda confirmação usando a seleção anterior deve retornar conflito. Confirmação identificada como agente deve retornar HTTP 403. Marcar alerta e omitir `reason` deve retornar erro.
-- Com fixture de provedor, repita uma consulta dentro de 24 horas e confira que o transporte externo foi chamado apenas uma vez. Recuse uma primeira transferência sem autorização explícita. Após salvar, desative o transporte externo e confira que o arquivo e o crédito continuam legíveis.

@@ -56,6 +56,14 @@ As vozes de GPU (Qwen3-TTS e VoxCPM2, pt-BR e inglês) usam
 `scripts/setup-narration.ps1 -Gpu`, que confere o SHA-256 dos pesos fixados e
 nunca baixa modelos.
 
+O limpador de voz da Edição é opcional e roda na CPU. Baixe
+`deep-filter-0.5.6-x86_64-pc-windows-msvc.exe` da
+[versão 0.5.6 do DeepFilterNet](https://github.com/Rikorose/DeepFilterNet/releases/tag/v0.5.6)
+(27 MB, MIT ou Apache-2.0) e ponha em `%USERPROFILE%\.cache\clipforge\voice-cleaner\`, com esse nome.
+`Get-FileHash` tem de dar `75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915`; outro arquivo
+é recusado. A origem não publica essa soma
+([detalhes](docs/index.html#tratamento-voz-limpador)).
+
 ### Atualizar uma instalação
 
 Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/scheduler.py --status`):

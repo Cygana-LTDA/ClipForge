@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `data.pagination-dots` v1: a row of dots marking the current segment
@@ -15,7 +15,7 @@ export const paginationDotsEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     count: { type: 'integer', required: true, min: 1, max: 12, label: 'Quantidade' },
     active: { type: 'integer', required: true, min: 1, max: 12, label: 'Ativo (1 = primeiro)' },
@@ -23,6 +23,13 @@ export const paginationDotsEntry = defineEntry({
     inactiveColor: { type: 'color', required: false, default: '#4A4A4A', label: 'Cor dos outros' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080 },
     y: { type: 'integer', required: false, default: 422, min: 0, max: 1920 },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      // Between the piece and the caption area.
+      props: { x: { default: 960, max: 1920 }, y: { default: 704, max: 1080 } },
+    },
   },
 });
 

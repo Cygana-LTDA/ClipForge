@@ -1,5 +1,7 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
+import { repaintKey } from '../../text/shared/repaint.ts';
 import { leaderProgress } from './geometry.ts';
 import { LeaderLineView } from './LeaderLineView.tsx';
 import { leaderLineEntry, type LeaderLineProps } from './manifest.ts';
@@ -10,6 +12,7 @@ export function LeaderLine({ props }: { props: LeaderLineProps }) {
   const progress = leaderProgress(frame, props.drawFrames);
   return (
     <LeaderLineView
+      key={repaintKey(useScreen().horizontal, progress.line, progress.text)}
       text={props.text}
       anchorX={props.anchorX}
       anchorY={props.anchorY}

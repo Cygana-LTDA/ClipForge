@@ -23,7 +23,8 @@ Depois de mexer aqui, rode tests/test_desenho.py: as cinco salas têm de continu
 """
 import sys, zlib, numpy as np
 from io_ import write
-W,H,ZOOM=180,320,6
+import formato
+from formato import W,H,ZOOM
 def hexs(*h): return np.array([[int(x[i:i+2],16) for i in (1,3,5)] for x in h],np.float32)/255
 # Rampas de 6 níveis: a sombra puxa ao roxo, a luz ao quente, como nas do personagem.
 RAMPAS={
@@ -251,6 +252,17 @@ class Sala:
     def tela(s,x,y,z): return s.cx+x*s.f/z, s.hz-(y-s.olho)*s.f/z
     @property
     def cam0(s): return Camera(0,s.olho,0,0,0,s.f,s.cx,s.hz)
+    deitada=None      # na tela horizontal, o que muda na câmera do lugar: S.deitada=dict(cx=240,hz=140,f=420,z=...). None = o lugar ainda não tem enquadramento próprio e usa o da vertical
+    @property
+    def abertura(s):
+        """A câmera com que o lugar aparece. Na vertical é cam0. Na horizontal, cam0 com o que `deitada` disser: cam0 não muda, porque é nela que se ancoram as texturas e os recortes."""
+        return s.cam0.com(**s.deitada) if formato.HORIZONTAL and s.deitada else s.cam0
+    @property
+    def _em_pe(s): return s.cx<formato.ORIGINAL[0]      # desenhada para a tela vertical: o ponto de fuga cai dentro dela
+    @property
+    def camera_emprestada(s):
+        """Verdadeiro na tela horizontal, no lugar que ainda aparece com a câmera da vertical."""
+        return formato.HORIZONTAL and s.deitada is None and s._em_pe
     # montagem ----------------------------------------------------------------------------------------------------
     def em(s,x=0,z=0,y=0,giro=0,incl=0,tomba=0):
         """Contexto: as peças criadas dentro ficam no referencial de um móvel posto em (x, y, z) e girado."""
@@ -443,14 +455,14 @@ class Sala:
     def apoio(s,x,z,de):
         """Altura da primeira superfície embaixo do ponto (x, de, z): tampo, bandeja ou chão. None se não há nada ali."""
         o,d=np.array([[x,de,z]],float),np.array([[0.,-1.,0.]]); t=min((float(p.hit(o,d)[0][0]) for p in s.pecas if not p.some and p.tipo!='cabo'),default=np.inf); return de-t if np.isfinite(t) else None
-    def _raios(s,cam,extra=()):
-        """Fase 1: que peça cada pixel vê. Devolve dirs, T, F, I."""
+    def _raios(s,cam,W=W,H=H):
+        """Fase 1: que peça cada pixel vê, numa tela de W x H. Devolve dirs, T, F, I."""
         yy,xx=np.mgrid[0:H,0:W]; loc=np.stack([(xx+.5-cam.cx)/cam.f,-(yy+.5-cam.hz)/cam.f,np.ones((H,W))],-1); R=cam.R; O=cam.O
         dirs=loc if not cam.giro and not cam.incl else loc@R.T
         T=np.full((H,W),np.inf); F=np.zeros((H,W),int); I=np.full((H,W),-1)
         for i,p in enumerate(s.pecas):
             if p.some: continue
-            a,b,c,d=_caixa_tela(p,cam,O,R)
+            a,b,c,d=_caixa_tela(p,cam,O,R,W,H)
             if a>=b or c>=d: continue
             t,f=p.hit(O[None],dirs[a:b,c:d].reshape(-1,3)); t=t.reshape(b-a,d-c); f=f.reshape(b-a,d-c)
             if p.so: t=np.where(np.isin(f,[LADOS.index(x) for x in p.so]),t,np.inf)
@@ -472,7 +484,7 @@ class Sala:
         if s._proj is None:
             guarda=[(p,p.c,p.R,p.some,p.est) for p in s.pecas]
             for p in s.pecas: p.c,p.R,p.some,p.est=p.c0,p.R0,False,{}
-            cam=s.cam0; O=cam.O; s._olho(O); dirs,T,F,I=s._raios(cam); P=O+np.where(np.isfinite(T),T,60.)[:,None]*dirs; s._proj={}
+            cam=s.cam0; O=cam.O; s._olho(O); dirs,T,F,I=s._raios(cam,*(formato.ORIGINAL if s._em_pe else (W,H))); P=O+np.where(np.isfinite(T),T,60.)[:,None]*dirs; s._proj={}
             for i in np.unique(I[I>=0]):
                 p=s.pecas[i]
                 if not p.tex: continue
@@ -485,8 +497,8 @@ class Sala:
             if hasattr(p,'olho'): p.olho=O
     def geometria(s,cam=None,estavel=True):
         """Fases 1 e 2: tudo que não depende de personagem nem da força das luzes. O resultado serve para muitos desenhos (ver compoe)."""
-        cam=cam or s.cam0; O=cam.O; R=None if not cam.giro and not cam.incl else cam.R; igual=cam.tupla()==s.cam0.tupla()
-        if not igual or any(p.c is not p.c0 or p.est for p in s.pecas): s._projeto()
+        cam=cam or s.abertura; O=cam.O; R=None if not cam.giro and not cam.incl else cam.R; igual=cam.tupla()==s.cam0.tupla()
+        if not igual or formato.HORIZONTAL or any(p.c is not p.c0 or p.est for p in s.pecas): s._projeto()
         s._olho(O); gordas=[]
         if estavel:      # peça fina demais para um pixel pisca quando a câmera anda: engorda até 1 px
             for p in s.pecas:
@@ -517,7 +529,7 @@ class Sala:
             if lz<.5: j=k[np.isin(ram[k],acesas)]; ram[j]=NOMES.index('cinza'); fixo[j]=.25+.2*lz
         for p,m in gordas: p.med=m
         ok=I>=0; Q=P+nor*2e-3; quem=[p for p in s.pecas if p.sombra and not p.some]; k=np.where(ok)[0]
-        cl=np.zeros(N,int); a,C,Rc=_nuvens(Q[k],(k//W//10)*40+(k%W)//10+I[k]*2000); cl[k]=a
+        cl=np.zeros(N,int); a,C,Rc=_nuvens(Q[k],(k//W//10)*max(40,W//10)+(k%W)//10+I[k]*2000); cl[k]=a
         # luz de cima e da esquerda, com sombra das peças
         nl=np.maximum(0,nor@s.chave); som=np.zeros(N,bool); kl=np.where(ok&(nl>0))[0]; som[kl]=s._oclui(Q[kl],s.chave,s.alcance,quem,(cl[kl],C,Rc))
         # contato: raios curtos em volta da normal; o mesmo leque em todo ponto, para o escuro cair em planos
@@ -650,7 +662,7 @@ class Sala:
             m=M[a-y0:b-y0,c-x0:d-x0]&livre; img[a:b,c:d][m]=I[a-y0:b-y0,c-x0:d-x0][m]; prof[a:b,c:d][m]=r['z']
         g['prof']=prof; return img
     def render(s,sem=(),cam=None,estado=None,atores=(),estavel=False):
-        """Devolve a imagem (320,180,3). Sem argumentos sai idêntica à aprovada. `sem` esconde recortes: sem=('pessoa',) dá a sala vazia.
+        """Devolve a imagem (H, W, 3). Sem argumentos, na vertical, sai idêntica à aprovada. `sem` esconde recortes: sem=('pessoa',) dá a sala vazia.
         cam = Camera; estado = {nome: ...}; estavel=True liga o que evita piscar com a câmera andando (é como o estúdio usa)."""
         s.ativa(); desfaz=s._aplica(estado or {})
         try: return s.compoe(s.geometria(cam,estavel),atores,sem)
@@ -659,7 +671,7 @@ def _nuvens(P,chave=None):
     """Junta pontos vizinhos em grupos com centro e raio: descarta de uma vez quem está longe de uma peça."""
     if chave is None: q=np.floor(P/.6).astype(int); chave=q[:,0]*1000003+q[:,1]*10007+q[:,2]
     u,cl,n=np.unique(chave,return_inverse=True,return_counts=True); cl=cl.ravel(); C=np.stack([np.bincount(cl,P[:,i]) for i in range(3)],-1)/n[:,None]; r=np.zeros(len(n)); np.maximum.at(r,cl,((P-C[cl])**2).sum(-1)); return cl,C,np.sqrt(r)+1e-6
-def _caixa_tela(p,cam,O,R):
+def _caixa_tela(p,cam,O,R,W=W,H=H):
     """Retângulo da tela (linhas a:b, colunas c:d) onde a peça pode aparecer."""
     q=(p.c+p.cantos()@p.R.T-O)@R; z=q[:,2]
     if z.max()<.02: return 0,0,0,0

@@ -1,4 +1,7 @@
 import type { AnimationManifest, CatalogEntry, DurationRule, EnumPropSchema, ItemSchema, PropSchema } from '@clipforge/animation'
+import { frameFormat } from '../frameFormats.ts'
+import type { FrameFormat } from '../frameFormats.ts'
+import { manifestForFormat, takesFormat } from './documentFormat.ts'
 
 /**
  * Editing helpers for `clipforge.animation-document` v1 in the Studio.
@@ -75,6 +78,11 @@ export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
     case 'dataRef': return context.dataIds[0] ?? ''
     // Which layer goes inside is the author's choice: the validator points at the empty one.
     case 'layerRef': return ''
+    // A line inside the screen in both formats: its shape is the author's choice.
+    case 'path': return { nodes: [{ x: 240, y: 540 }, { x: 840, y: 540 }] }
+    // One copy where the screen has its middle in both formats: how many, where and when is the author's choice.
+    case 'pattern': return { count: 1, seed: 0, place: { kind: 'line', from: { x: 540, y: 540 }, to: { x: 540, y: 540 } }, time: { kind: 'together' } }
+    case 'track': return { value: clamp(0, schema.min, schema.max) }
     case 'list': return Array.from({ length: schema.min }, () => blankValue(schema.of, context))
     case 'object': return requiredBlanks(schema.fields, context)
   }
@@ -145,20 +153,40 @@ export function layersScene(entry: CatalogEntry, name: string, context: BlankCon
   return { id: newId(), name, kind: 'layers', timing: { durationFrames: 90 }, layers: [elementLayer(entry, 90, context)] }
 }
 
-/** First document of a new project: one scene of the simplest template. */
-export function starterDocument(manifest: AnimationManifest): string {
-  const template = manifest.templates.find(entry => entry.id === 'basic.title-card') ?? manifest.templates[0]
-  const scenes = template ? [templateScene(template, 'Abertura', { dataIds: [], brandSurfaces: manifest.brands[0]?.surfaces })] : []
+/**
+ * First document of a new project: one scene of the simplest template that has the screen of the format, or a free scene
+ * with one element. A catalogue with nothing for it (built before the format existed) gives no scene.
+ */
+export function starterDocument(catalog: AnimationManifest, format: FrameFormat = frameFormat()): string {
+  const manifest = manifestForFormat(catalog, format)
+  const pick = (entries: CatalogEntry[], id: string) => {
+    const usable = entries.filter(entry => takesFormat(entry, format))
+    return usable.find(entry => entry.id === id) ?? usable[0]
+  }
+  const context = { dataIds: [], brandSurfaces: manifest.brands[0]?.surfaces }
+  const template = pick(manifest.templates, 'basic.title-card')
+  const element = pick(manifest.elements, 'basic.solid')
+  const scenes = template?.id === 'basic.title-card' || (template && !element) ? [templateScene(template, 'Abertura', context)]
+    : element ? [layersScene(element, 'Abertura', context)] : []
   return serializeDocument({
     contract: 'clipforge.animation-document',
     // v2 = v1 plus optional audio.music and audio.sonify; new projects start on the current version.
     version: 2,
-    width: 1080,
-    height: 1920,
-    fps: 30,
+    width: format.width,
+    height: format.height,
+    fps: format.fps,
     brand: manifest.brands[0]?.id ?? 'pixel',
     scenes,
   })
+}
+
+/** Time of a frame: seconds, or minutes and seconds in an animation of a minute or more. */
+export function clock(frames: number, fps: number, long: boolean): string {
+  const seconds = frames / fps
+  if (!long) return seconds.toFixed(2).replace('.', ',') + ' s'
+  // Cut, not rounded: 59,99 s must not show as 0:60,0.
+  const tenths = Math.floor(seconds * 10)
+  return Math.floor(tenths / 600) + ':' + String(Math.floor(tenths / 10) % 60).padStart(2, '0') + ',' + tenths % 10
 }
 
 /** Scene duration as written, for the scene list (frames or a word range). */

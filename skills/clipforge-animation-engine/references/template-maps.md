@@ -78,6 +78,11 @@ Territórios são uniões de **países atuais** do atlas 110m. Funciona para
 adesões e blocos (UE, OTAN, Mercosul) e para expansões que seguem fronteiras
 de hoje; não desenha fronteiras históricas que cortam países atuais.
 
+## Na tela deitada
+
+Os dois põem o texto à esquerda, o mapa à direita e a fonte abaixo da faixa da legenda. Cada comparação dura de 3 a 10 s
+(90 a 300 quadros), e cada ano, de 1,5 a 10 s (45 a 300). Exemplo: `animation/examples/horizontal-map-demo.json`.
+
 ## Exemplos e quadros dourados
 
 - `animation/examples/maps-compare-demo.json`: "Brasil = Portugal × 92"

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { DiagramFont } from '../draw.ts';
 import { fontField, strokeWidthField } from '../fields.ts';
@@ -56,13 +56,23 @@ export const treeEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: false, default: 70, min: 0, max: 1080, label: 'Esquerda (x)' },
     y: { type: 'integer', required: false, default: 560, min: 0, max: 1920, label: 'Topo (y)' },
     treeWidth: { type: 'integer', required: false, default: 880, min: 200, max: 1080, label: 'Largura da árvore' },
     ...TREE_FIELDS,
   },
+  formats: { horizontal: { props: {
+        x: { default: 96, max: 1920 },
+        y: { default: 120, max: 1080 },
+        treeWidth: { default: 1728, max: 1920 },
+        nodes: { description: 'Em ordem de aparição; cada nó se desenha depois do anterior, ligado ao pai. Com muitas folhas ou mais de 4 níveis, a árvore corre da esquerda para a direita.' },
+        size: { default: 44, min: 40 },
+        nodeHeight: { default: 96 },
+        levelGap: { default: 70 },
+        maxNodeWidth: { default: 320 },
+      } } },
 });
 
 export interface TreeContentProps {

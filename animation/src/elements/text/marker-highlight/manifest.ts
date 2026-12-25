@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { ALIGN_VALUES, type ColumnAlign } from '../shared/column.ts';
 
 /**
@@ -15,7 +15,7 @@ export const markerHighlightEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 600 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'richText', required: true, maxChars: 80, maxLines: 5, maxKeywords: 1, label: 'Frase', description: 'Marque com [[ ]] o trecho que ganha a faixa.' },
     startAt: { type: 'integer', required: false, default: 12, min: 0, max: 580, label: 'Quadro em que a faixa começa' },
@@ -27,6 +27,14 @@ export const markerHighlightEntry = defineEntry({
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor do texto' },
     bandColor: { type: 'color', required: false, label: 'Cor da faixa', description: 'Sem valor, a de bloco cheio da superfície.' },
     bandTextColor: { type: 'color', required: false, label: 'Cor do texto sobre a faixa', description: 'Sem valor, a tinta de bloco cheio da superfície.' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        y: { default: 400, min: 120, max: 960 },
+        size: { default: 112, max: 200 },
+      },
+    },
   },
 });
 

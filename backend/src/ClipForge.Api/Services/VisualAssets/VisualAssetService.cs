@@ -9,8 +9,7 @@ using static ClipForge.Api.Services.VisualAssets.VisualAssetValidation;
 
 namespace ClipForge.Api.Services.VisualAssets;
 
-public sealed class VisualAssetService(IDbContextFactory<AppDbContext> dbFactory, VisualAssetStorage storage,
-    VisualAssetProviderService providers, TimeProvider clock)
+public sealed class VisualAssetService(IDbContextFactory<AppDbContext> dbFactory, VisualAssetStorage storage, TimeProvider clock)
 {
     public Task<VisualAssetState> GetAsync(Guid id, CancellationToken ct) =>
         ReadSnapshotAsync(async (db, token) =>
@@ -21,7 +20,7 @@ public sealed class VisualAssetService(IDbContextFactory<AppDbContext> dbFactory
             var operations = await db.Set<VisualAssetOperation>().AsNoTracking().Where(row => row.ProductionProjectId == id).ToListAsync(token);
             return new VisualAssetState(id, scenes.RevisionId, scenes.Items,
                 library.OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id).Select(View).ToArray(),
-                providers.ListProviders(), new VisualAssetCapabilities(scenes.RevisionId is not null, project.Status == "active"),
+                new VisualAssetCapabilities(scenes.RevisionId is not null, project.Status == "active"),
                 scenes.Blocker is null ? [] : [scenes.Blocker],
                 operations.OrderBy(row => row.CreatedAt).ThenBy(row => row.IdempotencyKey).Select(row => new VisualAssetAudit(
                     row.Action, row.AssetId, row.SelectionId, row.RequestId, row.AgentRunId, row.Skill, row.SkillVersion, row.CreatedAt)).ToArray());
@@ -41,12 +40,6 @@ public sealed class VisualAssetService(IDbContextFactory<AppDbContext> dbFactory
                 asset.Provider, asset.Creator, asset.SourceUrl, asset.License, asset.LicenseUrl, asset.AccessedAt, asset.Sha256,
                 asset.Authorization, asset.Restrictions, ReadFlags(asset), sceneGroups[asset.Id])).ToArray());
         }, ct);
-
-    public async Task<VisualAssetSearchResult> SearchAsync(Guid id, VisualAssetSearchQuery input, CancellationToken ct)
-    {
-        await CheckActiveAsync(id, ct);
-        return await providers.SearchAsync(input, ct);
-    }
 
     public async Task<VisualAssetContent> GetContentAsync(Guid id, Guid assetId, CancellationToken ct)
     {
@@ -68,34 +61,6 @@ public sealed class VisualAssetService(IDbContextFactory<AppDbContext> dbFactory
         return await SaveAssetAsync(id, key, fingerprint, "import_local_asset", staged,
             new AssetProvenance(input.Title!, Local, input.Creator!, input.SourceUrl, input.License!, input.LicenseUrl,
                 input.AccessedAt, input.Authorization!, input.Restrictions, input.ReviewFlags ?? []), input.Actor, ct);
-    }
-
-    public async Task<VisualAssetMutation> DownloadAsync(Guid id, DownloadVisualAssetInput input, string key, CancellationToken ct)
-    {
-        RequireKey(key);
-        ConfirmAcquisition(input.Authorized, input.Authorization, input.Actor, input.Restrictions, input.ReviewFlags);
-        var provider = VisualAssetProviderService.ValidateProvider(input.Provider);
-        if (string.IsNullOrWhiteSpace(input.ResultId) || input.ResultId.Length > 100)
-            throw Error(400, "invalid_asset_result", "Informe o ID do resultado do provedor.");
-
-        var fingerprint = Fingerprint(new { version = 1, id, action = "download_asset", provider, input.ResultId,
-            input.Authorization, input.Restrictions, input.ReviewFlags });
-        await using (var db = await dbFactory.CreateDbContextAsync(ct))
-        {
-            if (await ReceiptAsync(db, key, fingerprint, ct) is { } receipt)
-                return new VisualAssetMutation(View(await FindAssetAsync(db, id, receipt.AssetId!.Value, ct)), true);
-            EnsureActive(await FindProjectAsync(db, id, ct));
-        }
-        var candidate = await providers.FindCandidateAsync(provider, input.ResultId, ct);
-        using var staged = await providers.DownloadAsync(candidate, storage.StageAsync, ct);
-        if (staged.Media.Kind != candidate.Item.Kind)
-            throw Error(502, "asset_provider_content_changed", "O arquivo retornado pelo provedor tem tipo diferente do resultado pesquisado.");
-
-        var item = candidate.Item;
-        return await SaveAssetAsync(id, key, fingerprint, "download_asset", staged,
-            new AssetProvenance(item.Title, provider, item.Creator, item.SourceUrl, item.License, item.LicenseUrl,
-                DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), input.Authorization!, input.Restrictions, input.ReviewFlags ?? []),
-            input.Actor, ct);
     }
 
     public async Task<VisualSelectionMutation> SelectAsync(Guid id, Guid sceneId, SelectVisualAssetInput input, string key,

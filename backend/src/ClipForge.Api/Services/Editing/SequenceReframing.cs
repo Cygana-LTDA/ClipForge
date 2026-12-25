@@ -18,20 +18,29 @@ internal sealed record ReframeSample(long Frame, SequenceReframeRegion? Region, 
 internal sealed record ReframeFinding(Guid? SegmentId, string? ItemId, string? TrackId, string? Label,
     long StartFrame, long EndFrame, string Status, string? Reason, long[] Cuts, ReframeSample[] Samples,
     long[] EvidenceFrames, AssemblyOperation? Operation,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FollowReview[]? Review = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FollowReview[]? Review = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Enlargement = null);
 internal sealed record ReframeEvidence(long Frame, SequenceReviewArtifact? Source,
     SequenceReviewArtifact Current, SequenceReviewArtifact? Proposed);
 internal sealed record SequenceReframeReport(string Schema, int Version, Guid RevisionId, string Signature,
     string SourceSha256, long StartFrame, long EndFrame, string Method, double MinConfidence,
-    int OmittedItems, int OmittedGaps, bool ExternalTextGeometryPreserved, ReframeFinding[] Findings, ReframeEvidence[] Evidence);
+    int OmittedItems, int OmittedGaps, bool ExternalTextGeometryPreserved, ReframeFinding[] Findings, ReframeEvidence[] Evidence,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PersonFramingOptions? PersonFraming = null);
+
+/// <summary>One segment of the horizontal with what was seen in it, on the frames of the sequence.</summary>
+/// <param name="Start">Of the segment. <paramref name="Range"/> says what part of the original it shows.</param>
+/// <param name="Cut">The framing of the saved cut, when the segment has no finishing of its own.</param>
+internal sealed record ReframeShot(Guid SegmentId, TimedFinish<VideoFinish>? Finish, VideoFinish Cut, long Start, long Length,
+    SequenceSourceRange Range, double FrameTicks, IReadOnlyList<ReframeSample> Samples);
 
 internal static class SequenceReframing
 {
     internal const string Schema = "clipforge.sequence-reframing";
     internal const int MaxItems = 8;
     internal const double MinConfidence = .70;
-    private const double W = SequenceRenderPlan.Width;
-    private const double H = SequenceRenderPlan.Height;
+    private const double W = SequenceRenderPlan.VerticalWidth;
+    private const double H = SequenceRenderPlan.VerticalHeight;
     private static readonly string[] Geometry = ["x", "y", "scaleX", "scaleY", "anchorX", "anchorY", "rotation"];
 
     // A person who turns or walks needs closer observations than a still frame does.
@@ -52,28 +61,61 @@ internal static class SequenceReframing
     {
         var existing = finish?.Settings ?? cut;
         if (HasManualGeometry(existing)) return null;
-        var path = SequenceFollow.Plan(samples.Select(sample => sample.Region is { } region && sample.Gap is null && sample.Confidence >= MinConfidence
+        var path = SequenceFollow.Plan(Observations(samples, start, manual: false), length, width, height);
+        return path is null ? null : (Travelling(segmentId, finish, existing, path.Framing), OnSequence(path.Review, start));
+    }
+
+    /// <summary>The 16:9 window of each shot of the horizontal, in the order of the screen (docs/index.html#pessoa-deitada).</summary>
+    /// <param name="width">Of the original as it is shown.</param>
+    /// <param name="manual">The region came from the user, so there is no confidence to weigh.</param>
+    internal static (string Status, string? Reason, string? Message, SetVideoFinish? Operation, FollowReview[]? Review)[] Frame(
+        IReadOnlyList<ReframeShot> shots, int width, int height, PersonFramingOptions options, bool manual)
+    {
+        // What someone framed by hand keeps its place in the list, so that the cameras around it do not join through it.
+        var byHand = shots.Select(shot => HasManualGeometry(shot.Finish?.Settings ?? shot.Cut)).ToArray();
+        var framings = new Queue<PersonFraming>(SequenceHorizontalPerson.Plan(shots.Select((shot, index) => (shot, index)).Where(item => !byHand[item.index])
+            .Select(item => new PersonShot(item.shot.Length, Observations(item.shot.Samples, item.shot.Start, manual),
+                item.index == 0 || byHand[item.index - 1] ? PersonSeam.Apart : Seam(shots[item.index - 1], item.shot))).ToArray(), width, height, options));
+        return shots.Select((shot, index) =>
+        {
+            if (byHand[index]) return ("gap", "manual-geometry", (string?)null, (SetVideoFinish?)null, (FollowReview[]?)null);
+            var framing = framings.Dequeue();
+            return framing.Framing is { } window
+                ? ("proposal", null, null, Travelling(shot.SegmentId, shot.Finish, shot.Finish?.Settings ?? shot.Cut, window), OnSequence(framing.Review, shot.Start))
+                : (framing.Reason is null ? "safe" : "gap", framing.Reason, framing.Message, null, null);
+        }).ToArray();
+    }
+
+    /// <summary>How a shot meets the one before it. Less than one frame of the original between them is the same movement going on.</summary>
+    internal static PersonSeam Seam(ReframeShot before, ReframeShot shot) => before.Start + before.Length != shot.Start ? PersonSeam.Apart
+        : before.Range.StreamIndex == shot.Range.StreamIndex && Math.Abs(shot.Range.StartPts - before.Range.EndPts) < shot.FrameTicks ? PersonSeam.Same : PersonSeam.Skip;
+
+    private static FollowObservation[] Observations(IReadOnlyList<ReframeSample> samples, long start, bool manual) =>
+        samples.Select(sample => sample.Region is { } region && sample.Gap is null && (manual || sample.Confidence >= MinConfidence)
             ? new FollowObservation(sample.Frame - start, region.X, region.Y, region.Right, region.Bottom)
             : new(sample.Frame - start, 0, 0, 0, 0, sample.Gap switch
             {
                 "multiple-candidates" => SequenceFollow.MoreThanOne, "discontinuous-subject" => SequenceFollow.FastMove, _ => SequenceFollow.PersonLost
-            })).ToArray(), length, width, height);
-        if (path is null) return null;
+            })).ToArray();
+
+    private static SetVideoFinish Travelling(Guid segmentId, TimedFinish<VideoFinish>? finish, VideoFinish existing, SourceFraming framing)
+    {
         var offset = finish?.Offset ?? 0;
-        var settings = existing with
+        return new(segmentId, existing with
         {
             Fit = "fill", Background = "black", Crop = null, Keys = existing.Keys?.Where(entry => !Geometry.Contains(entry.Key)).ToDictionary(),
             // The points share the clock of the keys that stay.
-            Framing = path.Framing with { Points = path.Framing.Points.Select(point => point with { Frame = point.Frame + offset }).ToArray() }
-        };
-        return (new(segmentId, settings, PreserveClock: finish is not null),
-            path.Review.Select(mark => mark with { StartFrame = mark.StartFrame + start, EndFrame = mark.EndFrame + start }).ToArray());
+            Framing = framing with { Points = framing.Points.Select(point => point with { Frame = point.Frame + offset }).ToArray() }
+        }, PreserveClock: finish is not null);
     }
+
+    private static FollowReview[] OnSequence(IReadOnlyList<FollowReview> review, long start) =>
+        review.Select(mark => mark with { StartFrame = mark.StartFrame + start, EndFrame = mark.EndFrame + start }).ToArray();
 
     private static double Value(VideoFinish finish, string key) =>
         finish.Keys?.GetValueOrDefault(key)?[0].Value ?? SequenceFinishing.Video[key].Default;
 
-    private static bool HasManualGeometry(VideoFinish finish) => finish.Framing is not null ||
+    private static bool HasManualGeometry(VideoFinish finish) => finish.Framing is not null || finish.Live is not null ||
         finish.Keys is { } keys && Geometry.Any(name => keys.TryGetValue(name, out var points) && points.Length > 1) ||
         Math.Abs(Value(finish, "rotation")) > .00001 || Math.Abs(Value(finish, "anchorX") - .5) > .00001 ||
         Math.Abs(Value(finish, "anchorY") - .5) > .00001 ||

@@ -69,6 +69,54 @@ public sealed class AnimationLintTests
         Assert.All(entering, scene => Assert.Contains(scene.StartFrame + scene.Transition.DurationFrames!.Value, frames));
     }
 
+    /// <summary>
+    /// The same frames as «the layout lint measures the points and the turns» in animation/tests/motion-move.test.ts and «the
+    /// ends of a link to a clock» in links.test.ts.
+    /// </summary>
+    // 72, 80 and 101 are measured anyway. The curve turns between 80 and 81.
+    [Theory]
+    [InlineData("track-word.json", new[] { 9, 28, 51, 55, 81, 117, 213 })]
+    [InlineData("links.json", new[] { 17, 18 })]
+    public void Sample_frames_include_the_points_and_turns_of_animated_values(string document, int[] expected)
+    {
+        var context = AnimationFixtures.LoadContext(AnimationFixtures.FullPath("context", "templates.context.json"));
+        var composition = AnimationDocumentValidator.Validate(File.ReadAllBytes(AnimationFixtures.FullPath("documents", "valid", document)), context).Composition!;
+        var plain = composition with
+        {
+            Scenes = composition.Scenes.Select(scene => scene with
+            {
+                Props = scene.Props is null ? null : [],
+                Layers = scene.Layers?.Select(layer => layer with { Props = [] }).ToArray(),
+            }).ToArray(),
+        };
+        Assert.Equal(expected, AnimationLint.SampleFrames(composition).Except(AnimationLint.SampleFrames(plain)));
+    }
+
+    /// <summary>
+    /// The renderer decides whether a text that crosses the edge of the safe area only passes by, from these frames
+    /// (animation/tests/lint-passage.test.ts runs the same cases to the end). Every place where the text stops is in them.
+    /// </summary>
+    [Fact]
+    public void Sample_frames_of_the_shared_passages_are_the_ones_the_lint_judges()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("lint", "passages.json")));
+        var duration = fixture.RootElement.GetProperty("durationFrames").GetInt32();
+        var composition = Composition("template-and-layers.json");
+        var scene = composition.Scenes.First(item => item.Layers is { Count: > 0 });
+        var layer = scene.Layers![0];
+        Assert.All(fixture.RootElement.GetProperty("cases").EnumerateArray().Concat(fixture.RootElement.GetProperty("walks").EnumerateArray()), item =>
+        {
+            var props = item.TryGetProperty("walk", out var walk) ? walk : item.GetProperty("move");
+            var move = layer with { StartFrame = 0, EndFrame = duration, Props = JsonNode.Parse(props.GetRawText())!.AsObject() };
+            var one = composition with
+            {
+                DurationFrames = duration,
+                Scenes = [scene with { StartFrame = 0, EndFrame = duration, DurationFrames = duration, Transition = composition.Scenes[0].Transition, Layers = [move] }],
+            };
+            Assert.Equal(item.GetProperty("frames").EnumerateArray().Select(frame => frame.GetInt32()), AnimationLint.SampleFrames(one));
+        });
+    }
+
     [Fact]
     public void The_lint_output_path_is_written_before_the_frame_hashes_and_only_when_set()
     {
@@ -155,9 +203,14 @@ public sealed class AnimationLintTests
     [Theory]
     [InlineData("lint.caption.object_overlap")]
     [InlineData("lint.caption.tone_mid_sentence")]
+    [InlineData("lint.caption.keyword_contrast")]
+    [InlineData("lint.picture.cropped")]
+    [InlineData("lint.text.touching")]
+    [InlineData("lint.pattern.text_covered")]
+    [InlineData("lint.pattern.copy_off_screen")]
     public void The_checks_that_only_advise_are_accepted_as_warnings_and_refused_as_errors(string code)
     {
-        // TS: LintCodes.captionObjectOverlap and captionToneMidSentence.
+        // TS: LintCodes.captionObjectOverlap, captionToneMidSentence, pictureCropped and textTouching.
         var composition = Composition();
         string Issue(string severity) => $$"""{"severity":"{{severity}}","code":"{{code}}","path":"/scenes/0/layers/1/props/y","message":"m","frame":0,"expected":"a","actual":"b","hint":"c"}""";
         var result = AnimationLint.ParseResult(Result(composition, Issue("warning")), composition);

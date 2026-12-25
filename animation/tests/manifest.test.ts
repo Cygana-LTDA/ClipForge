@@ -51,8 +51,10 @@ describe('manifest generation', () => {
         'data-sound.sequence@3',
         'dev-board.scene@1',
         'dev-board.scene@2',
+        'dev-board.scene@3',
         'flow.handoff@1',
         'flow.handoff@2',
+        'flow.handoff@3',
         'keyword-pill.scene@1',
         'keyword-pill.scene@2',
         'maps.compare@1',
@@ -95,14 +97,17 @@ describe('manifest generation', () => {
 
   test('entries shared with the fixture manifest are identical to it', () => {
     // The C# validator is tested against fixtures/manifest; the real manifest
-    // must describe basic.* exactly the same way.
+    // must describe basic.* exactly the same way. The fixture is a v1, which only knows the vertical: the
+    // horizontal of an entry is not there, and the shared fixtures of formats.manifest.json cover it.
     const fixture = JSON.parse(readFileSync(join(fixturesRoot, 'manifest', 'animation.manifest.json'), 'utf8')) as AnimationManifest;
     const real = JSON.parse(generateManifestText()) as AnimationManifest;
     for (const list of ['templates', 'elements'] as const) {
       for (const entry of real[list]) {
         const twin = fixture[list].find((e) => e.id === entry.id && e.version === entry.version);
-        const { owner: _owner, ...rules } = entry; // whose it is, which no rule of the validators reads
-        if (twin) assert.deepEqual(rules, twin, `${list} ${entry.id}`);
+        if (!twin) continue;
+        const { owner: _owner, formats: _formats, ...rules } = entry; // owner: whose it is, which no rule of the validators reads
+        const sizes = rules.constraints.sizes.filter(({ width }) => width === 1080);
+        assert.deepEqual({ ...rules, constraints: { ...rules.constraints, sizes } }, twin, `${list} ${entry.id}`);
       }
     }
   });
@@ -133,6 +138,31 @@ describe('manifest validator extras', () => {
       result.issues.map((i) => [i.code, i.path]),
       [['manifest.default_invalid', '/templates/0/props/picture/default']],
     );
+  });
+
+  // The same table as in MotionCurveTests.cs (Track_props_of_a_manifest).
+  test('track props: a range is required and the default is a fixed value inside it', () => {
+    const text = readFileSync(join(fixturesRoot, 'manifest', 'templates.manifest.json'), 'utf8');
+    const cases: [Record<string, unknown>, string[]][] = [
+      [{ min: 0, max: 1 }, []],
+      [{ min: 0, max: 1, default: { value: 1 } }, []],
+      [{ max: 1 }, ['manifest.prop_schema_invalid /min']],
+      [{ min: 2, max: 1 }, ['manifest.prop_schema_invalid /max']],
+      [{ min: 0, max: 1, unit: 'px' }, ['manifest.prop_schema_invalid /unit']],
+      [{ min: 0, max: 1, default: 1 }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, default: { value: 2 } }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, default: { points: [{ frame: 0, value: 1 }] } }, ['manifest.default_invalid /default']],
+      [{ min: 0, max: 1, along: 'road' }, []],
+      [{ min: 0, max: 1, along: 'sea' }, ['manifest.prop_schema_invalid /along']],
+      [{ min: 0, max: 1, along: 1 }, ['manifest.prop_schema_invalid /along']],
+    ];
+    for (const [fields, expected] of cases) {
+      const manifest = JSON.parse(text) as AnimationManifest;
+      const last = manifest.templates.length - 1;
+      Object.assign(manifest.templates[last].props, { x: { type: 'track', required: false, ...fields }, road: { type: 'path', required: true } });
+      const at = `/templates/${last}/props/x`;
+      assert.deepEqual(validateManifest(manifest).issues.map(({ code, path }) => `${code} ${path.replace(at, '')}`), expected, JSON.stringify(fields));
+    }
   });
 
   test('rejects required/default inside list.of', () => {
