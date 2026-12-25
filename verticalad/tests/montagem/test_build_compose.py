@@ -25,17 +25,22 @@ BASE_LEVEL = 128
 MARK = 32                                    # marker square size (top-left corner)
 
 
-def write_png(path: Path, pixels: np.ndarray) -> None:
+def png_bytes(pixels: np.ndarray) -> bytes:
     """Minimal PNG encoder: (H, W, 3) uint8 -> colour type 2 (rgb24), (H, W, 4) -> type 6 (rgba),
     the two formats Chrome's screenshots produce."""
     h, w, c = pixels.shape
     ctype = {3: 2, 4: 6}[c]
-    raw = b"".join(b"\x00" + pixels[y].tobytes() for y in range(h))
+    rows = np.zeros((h, w * c + 1), np.uint8)          # the 0 in front of each row: no filter
+    rows[:, 1:] = pixels.reshape(h, -1)
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    path.write_bytes(build.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
-                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return (build.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
+
+
+def write_png(path: Path, pixels: np.ndarray) -> None:
+    path.write_bytes(png_bytes(pixels))
 
 
 def level(i: int) -> int:
@@ -252,13 +257,34 @@ def test_compose_success_leaves_no_temp_files(tmp_path):
 def test_output_paths_overrides(tmp_path):
     ed, _ = make_workspace(tmp_path)
     out, cover = build.output_paths(ed)
-    assert out == build.REPO / "never/used.mp4" and cover == build.REPO / "never/used.png"
+    folder = ed.path.parent.resolve()
+    assert out == folder / "never/used.mp4" and cover == folder / "never/used.png"
     out, cover = build.output_paths(ed, str(tmp_path / "o.mp4"), str(tmp_path / "c.png"))
     assert (out, cover) == (tmp_path / "o.mp4", tmp_path / "c.png")
     del ed.data["cover"]
     assert build.output_paths(ed, str(tmp_path / "o.mp4"))[1] is None
     with pytest.raises(ValueError):
         build.output_paths(ed, None, str(tmp_path / "c.png"))
+
+
+def test_a_file_at_the_old_place_is_named_and_left_alone(tmp_path, monkeypatch):
+    """Until 2026-12-24 a relative output started at the repository root."""
+    ed, _ = make_workspace(tmp_path)
+    monkeypatch.setattr(build, "REPO", tmp_path / "repo")
+    old = tmp_path / "repo" / "never" / "used.mp4"
+    new = build.output_paths(ed)[0]
+    assert build.old_delivery_warnings(ed) == [] and build.delivered_path(ed).resolve() == new
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"entregue")
+    [warning] = build.old_delivery_warnings(ed)
+    assert str(old.resolve()) in warning and str(new) in warning
+    assert build.delivered_path(ed) == old                       # review.py and music.py still find it
+    assert build.old_delivery_warnings(ed, output="x.mp4") == []
+    new.parent.mkdir(parents=True)
+    new.write_bytes(b"novo")
+    assert build.delivered_path(ed).resolve() == new and old.read_bytes() == b"entregue"
+    ed.data["output"] = str(old)                                 # an absolute path is the same file as before
+    assert build.old_delivery_warnings(ed) == [] and build.output_paths(ed)[0] == old.resolve()
 
 
 # ------------------------------------------------------------------ colours (item 8)
@@ -275,9 +301,16 @@ def test_color_overrides_replace_kit_values_and_rgb_variables():
     assert build.brand_css(build.apply_color_overrides(KIT, None), "Font.ttf") == build.brand_css(KIT, "Font.ttf")
 
 
-def test_color_override_with_unknown_key_is_an_error():
-    with pytest.raises(ValueError, match="unknown key.*problme"):
-        build.apply_color_overrides(KIT, {"problme": "#F2A93B"})
+def test_a_colour_the_kit_lacks_is_accepted_and_named(monkeypatch):
+    said = []
+    monkeypatch.setattr(build.adlib, "log", said.append)
+    assert build.apply_color_overrides(KIT, {"mint": "#9FE8C7"}) == {**KIT, "mint": "#9FE8C7"}
+    assert len(said) == 1 and "mint" in said[0]
+    build.apply_color_overrides(KIT, {"problem": "#F2A93B"})
+    assert len(said) == 1
+    for key in ("font", "accentRgb", "a b", "1a", ""):
+        with pytest.raises(ValueError, match="cannot name a colour"):
+            build.adlib.validate_optional_fields({"colors": {key: "#F2A93B"}})
 
 
 def _edit(tmp_path, **extra):

@@ -50,16 +50,23 @@ public sealed class MediaService(IExternalProcessRunner runner)
             sampleRate);
     }
 
+    /// <summary>What lets a cut skip a background nobody sees. Null (nothing to gain, or a file that is not known for certain) draws
+    /// it as always.</summary>
+    public Task<SourcePicture?> ReadPictureAsync(string source, double start, double end, ClipAppearance? appearance, CancellationToken ct) =>
+        appearance is { FillsScreen: true } ? Task.FromResult<SourcePicture?>(null)
+            : SourcePicture.ReadAsync(runner, source, "v:0", [(start, end)], ct);
+
     public Task ExtractAudioAsync(string source, string output, CancellationToken ct) => runner.RunAsync("ffmpeg",
         ["-y", "-v", "error", "-i", source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output], ct).AsTask();
 
     public async Task RenderVerticalAsync(string source, string output, double start, double end, string? subtitlesPath, CancellationToken ct,
-        ClipAppearance? appearance = null)
+        ClipAppearance? appearance = null, SourcePicture? picture = null)
     {
         var duration = (end - start).ToString("0.###", CultureInfo.InvariantCulture);
         var filter = appearance is { FillsScreen: true }
             ? "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1[composed]"
-            : "[0:v]split=2[base][front];[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[bg];" +
+            : "[0:v]split=2[base][front];[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920," +
+                     $"{HiddenBackground.Blur(HiddenBackground.ByLayout(picture, new(), 0, 0, even: false, 1080, 1920))}[bg];" +
                      "[front]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[composed]";
         var outputLabel = "composed";
         if (subtitlesPath is not null)
@@ -82,7 +89,8 @@ public sealed class MediaService(IExternalProcessRunner runner)
         EditDocument edit,
         string? subtitlesPath,
         bool hasAudio,
-        CancellationToken ct)
+        CancellationToken ct,
+        SourcePicture? picture = null)
     {
         var durationValue = edit.EndSeconds - edit.StartSeconds;
         var duration = Number(durationValue);
@@ -98,7 +106,8 @@ public sealed class MediaService(IExternalProcessRunner runner)
         // would leave a non-square pixel aspect in the MP4, which players show lying down.
         var fills = edit.Appearance is { FillsScreen: true };
         var background = fills ? "scale=1080:1920,setsar=1,drawbox=color=black:t=fill"
-            : "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10";
+            : "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920," + HiddenBackground.Blur(HiddenBackground.ByLayout(picture,
+                new(Written(scale), CropWidth: Written(cropWidth), CropHeight: Written(cropHeight)), Written(x), Written(y), even: false, 1080, 1920));
         var fit = fills ? "increase,crop=1080:1920" : "decrease";
         var filter = "[0:v]split=2[base][front];" +
                      $"[base]{background}[bg];" +
@@ -152,6 +161,7 @@ public sealed class MediaService(IExternalProcessRunner runner)
 
     private static string EscapeFilterPath(string path) => Path.GetFullPath(path).Replace("\\", "/").Replace(":", "\\:").Replace("'", "\\'");
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static double Written(string number) => double.Parse(number, CultureInfo.InvariantCulture);
     private static double ParseRate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return 0;

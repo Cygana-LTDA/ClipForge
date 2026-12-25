@@ -75,6 +75,7 @@ public sealed class AnimationLintApiTests
         using var sandbox = new AnimationSandbox();
         var (project, revision) = await sandbox.SavedAsync(30);
         sandbox.Processes.Renderer = LintWith(SafeAreaError);
+        await sandbox.Renderer.LintAsync(project.Id, revision.Id, default);
 
         var blocked = await Assert.ThrowsAsync<AnimationLintBlockedException>(() => sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default));
 
@@ -86,7 +87,7 @@ public sealed class AnimationLintApiTests
 
         var draft = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
         Assert.Equal(JobStatus.Queued, draft.Status);
-        Assert.Equal(1, sandbox.Processes.RendererCalls); // the draft did not lint; the delivery attempt did, once
+        Assert.Equal(1, sandbox.Processes.RendererCalls); // only the lint above: neither the draft nor the refused delivery linted
 
         var response = await AnimationEndpoints.Handle(async () =>
         {
@@ -108,10 +109,10 @@ public sealed class AnimationLintApiTests
         var (project, revision) = await sandbox.SavedAsync(30);
         sandbox.Processes.Renderer = LintWith(StaticWarning);
 
+        var (report, _) = await sandbox.Renderer.LintAsync(project.Id, revision.Id, default);
         var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
-        var (report, cached) = await sandbox.Renderer.LintAsync(project.Id, revision.Id, default);
 
-        Assert.True(cached);
+        Assert.Null(await sandbox.Renderer.LintTurnAsync(job.Id, default)); // the lint is known: nothing to wait for
         Assert.Equal((false, 0, 1), (report.Blocking, report.Errors, report.Warnings));
         Assert.Equal(JobStatus.Queued, job.Status);
         var reused = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);

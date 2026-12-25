@@ -36,7 +36,7 @@ def test_box_resolves_to_inline_css_with_defaults(tmp_path):
     ({"opacity": 0}, r"box\.opacity"),
     ({"opacity": 1.2}, r"box\.opacity"),
     ({"opacity": True}, r"box\.opacity"),
-    ({"padding": 41}, r"box\.padding"),
+    ({"padding": 1081}, r"box\.padding"),
     ({"radius": -1}, r"box\.radius"),
 ])
 def test_invalid_boxes_are_rejected(tmp_path, box, match):

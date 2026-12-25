@@ -321,7 +321,7 @@ internal sealed partial class AnimationDocumentValidation
             ReadLayer(layer, layerState);
             if (layerState is { Id: { } id, Element: not null, FramesValid: true })
             {
-                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
+                hosting.Add(new(id.ToLowerInvariant(), layerState.Element.Id, layerState.Element.Version, layerState.StartFrame!.Value, layerState.EndFrame!.Value, refs, layerState.Path,
                     layer.TryGetProperty("props", out var props) ? props : default));
             }
         }
@@ -340,6 +340,23 @@ internal sealed partial class AnimationDocumentValidation
             sink.Error(AnimationIssueCodes.PropsLayerRefGround, reference.Path,
                 "Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.", actual: JsonValue.Create(reference.Target),
                 hint: "Aponte a camada que se move e deixe o fundo como camada comum, parado.");
+        }
+
+        foreach (var (reference, child, host, owner) in AnimationLayerHosting.WrongMembers(hosting))
+        {
+            if (owner is not null)
+            {
+                sink.Error(AnimationIssueCodes.PropsLayerRefOwner, reference.Path,
+                    "Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.", actual: JsonValue.Create(reference.Target),
+                    hint: "Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.");
+                continue;
+            }
+
+            sink.Error(AnimationIssueCodes.PropsLayerRefInterval, reference.Path,
+                $"A camada vai do quadro {child.StartFrame} ao {child.EndFrame}, e o elemento que a leva, do {host.StartFrame} ao {host.EndFrame}: fora dele ela saltaria para o lugar dela.",
+                expected: AnimationFieldReader.Range(host.StartFrame, host.EndFrame),
+                actual: new JsonObject { ["startFrame"] = child.StartFrame, ["endFrame"] = child.EndFrame },
+                hint: "Aumente o tempo de quem leva, ou diminua o da camada.");
         }
 
         foreach (var (at, lacks) in AnimationLayerHosting.Squashes(hosting))

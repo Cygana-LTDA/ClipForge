@@ -101,6 +101,32 @@ describe('text that crosses the edge of the safe area', () => {
   });
 });
 
+describe('text in a group', () => {
+  const { x } = cases[0].move;
+  const scene = (...holders: Record<string, unknown>[]) => {
+    const made = composed({}) as unknown as { scenes: { layers: unknown[] }[] };
+    made.scenes[0].layers = [layer('a', 'basic.text', {}), ...holders];
+    return made as unknown as ResolvedComposition;
+  };
+  const motionOf = (composition: ResolvedComposition) => layerMotion(composition, VISIBLE_ALPHA)({ scene: 0, layer: 0 });
+
+  test('it goes with the group, and with the group of the group, also from inside a window', () => {
+    const alone = motionOf(composed({ x }))!;
+    for (const composition of [scene(layer('b', 'motion.move', { content: ['z', 'A'], x })), scene(layer('b', 'ui.window', { content: { layer: 'A' } }), layer('c', 'motion.move', { content: ['B'], x }))]) {
+      for (const frame of [0, 10, 20, 50]) assert.deepEqual(motionOf(composition)!.at(frame), alone.at(frame));
+    }
+  });
+
+  test('a group that turns and grows takes the movement inside it along; opacities multiply', () => {
+    const half = { opacity: { value: 0.5 } };
+    const composition = scene(layer('b', 'motion.move', { content: ['a'], x: { points: [{ frame: 0, value: 100, curve: 'linear' }, { frame: 10, value: 200 }] }, ...half }),
+      layer('c', 'motion.move', { content: ['b'], y: { value: 7 }, rotation: { value: 90 }, scale: { value: 2 }, ...half }));
+    const { x: right, y: down, seen } = motionOf(composition)!.at(10);
+    assert.deepEqual([Math.round(right), Math.round(down), seen], [0, 407, true]);
+    assert.equal(layerMotion(composition, 0.3)({ scene: 0, layer: 0 })!.at(10).seen, false);
+  });
+});
+
 describe('text that its own element carries across the edge', () => {
   for (const { name, accepted, move } of cases.filter(({ carried }) => carried !== false)) {
     test(`${name}: ${accepted ? 'accepted' : 'refused'}`, () => {

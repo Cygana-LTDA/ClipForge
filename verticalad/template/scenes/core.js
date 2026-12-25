@@ -43,7 +43,36 @@
   // like the template's data-k fields). Missing values become empty strings, never "undefined".
   NS.txt = v => (v === undefined || v === null) ? '' : String(v);
 
+  // The brand's symbol in a card header, or '' without one (`logo: false`). `logo: "<key>"` is another logo of the
+  // kit, for a light card where the white symbol disappears; build.py copies them all to logos/. A key the kit lacks
+  // stops the render: an <img> that fails would only leave a hole in the video.
+  NS.logo = function (v, width) {
+    if (v === false) return '';
+    if (typeof v !== 'string') return `<img src="logo-symbol.svg" style="width:${width}px">`;
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v) || v === 'onDark') throw new Error(`Scenes: logo must be the name of a logo of the brand kit, got "${v}"`);
+    return `<img src="logos/${v}.svg" style="width:${width}px" onerror="throw new Error('Scenes: the brand kit has no logo ${v}')">`;
+  };
+
   NS.opts = function (opts, defaults) { return Object.assign({ exit: 'left' }, defaults || {}, opts || {}); };
+
+  // Colours the video picks: `opts.colors` paints one scene, `Scenes.colors({...})` at the top of
+  // timeline.js paints the whole page. One mechanism for every scene: each name becomes --<name> (a
+  // brand colour) or --scn<Name> (the rest) plus its Rgb triplet, and a name nobody picked keeps the
+  // fallback written where it is used, the look of the videos already approved. problemInk writes
+  // both: the kit's --problemInk never reached the pieces that had a fixed ink, and reading it there
+  // now would repaint those videos.
+  const BRAND_COLORS = ['accent', 'accentDeep', 'accentHi', 'accentLight', 'problem', 'problemInk', 'bg'];
+  const SCENE_COLORS = ['ink', 'card', 'surface', 'accentInk', 'problemInk', 'ok', 'light', 'lightInk', 'avatarInk', 'glitch'];
+  NS.colors = function (map, el) {
+    const style = (el || document.documentElement).style;
+    for (const [name, value] of Object.entries(map || {})) {
+      const vars = [BRAND_COLORS.includes(name) && name, SCENE_COLORS.includes(name) && 'scn' + name[0].toUpperCase() + name.slice(1)].filter(Boolean);
+      if (!vars.length) throw new Error(`Scenes.colors: unknown colour "${name}"; use ${[...new Set([...BRAND_COLORS, ...SCENE_COLORS])].join(', ')}`);
+      if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`Scenes.colors: ${name} must be #RRGGBB, got "${value}"`);
+      const rgb = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)).join(',');
+      vars.forEach(v => { style.setProperty('--' + v, value); style.setProperty(`--${v}Rgb`, rgb); });
+    }
+  };
 
   // Creates the scene root (absolute, top-left origin, hidden until its first render).
   NS.mount = function (root, name, html, o) {
@@ -52,6 +81,7 @@
     if (o.width) el.style.width = o.width + 'px';
     el.innerHTML = html;
     el.style.opacity = 0; el.style.visibility = 'hidden';
+    NS.colors(o.colors, el);
     NS.root(root).appendChild(el);
     if (o.slot) reserve(el, name, o);
     return el;
@@ -148,7 +178,7 @@
   // Icons shared by several scenes (stroke/fill follow currentColor unless a colour is given).
   NS.icon = {
     check: (c = 'currentColor', w = 26) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" stroke="${c}" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    alert: (c = 'var(--problem)', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M12 3L2 20h20z" fill="${c}"/><path d="M12 9v5" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="#111"/></svg>`,
+    alert: (c = 'var(--problem)', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><path d="M12 3L2 20h20z" fill="${c}"/><path d="M12 9v5" stroke="var(--scnProblemInk,#111)" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="var(--scnProblemInk,#111)"/></svg>`,
     clock: (c = 'var(--problem)', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M12 6.5v5.8l3.8 2.2" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`,
     error: (c = 'currentColor', w = 30) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M12 6.5v7M12 16.6v.6" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/></svg>`,
     thermo: (c = 'currentColor') => `<svg width="26" height="30" viewBox="0 0 24 28"><path d="M9 3a3 3 0 0 1 6 0v12.5a5.5 5.5 0 1 1-6 0z" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="12" cy="20.5" r="3" fill="${c}"/><path d="M12 9v11" stroke="${c}" stroke-width="2.4"/></svg>`,

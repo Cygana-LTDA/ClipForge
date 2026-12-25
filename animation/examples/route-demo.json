@@ -1,0 +1,81 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f30002-0000-4000-8000-000100000000",
+      "name": "Três cidades, com parada",
+      "kind": "layers",
+      "timing": {"durationFrames": 120},
+      "layers": [
+        {
+          "id": "f1f30002-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {"color": "bg"}
+        },
+        {
+          "id": "f1f30002-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {"text": "A viagem", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f30002-0000-4000-8000-000100000003",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "points": [{"x": 580, "y": 960}, {"x": 508, "y": 932}, {"x": 525, "y": 960}, {"x": 508, "y": 988}, {"x": 580, "y": 960}],
+            "strokeWidth": 12,
+            "drawFrames": 0,
+            "color": "#FFC94D"
+          }
+        },
+        {
+          "id": "f1f30002-0000-4000-8000-000100000004",
+          "element": {"id": "map.route", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 3,
+          "props": {
+            "stops": [
+              {"lat": -23.55, "lon": -46.63, "label": "São Paulo", "labelSide": "below"},
+              {"lat": 38.72, "lon": -9.14, "label": "Lisboa", "labelSide": "above"},
+              {"lat": -1.29, "lon": 36.82, "label": "Nairóbi", "labelSide": "below"}
+            ],
+            "shape": "great-circle",
+            "progressIn": "stops",
+            "progress": {
+              "points": [
+                {"frame": 6, "value": 0.22, "curve": "ease-in-out"},
+                {"frame": 50, "value": 1, "curve": "hold"},
+                {"frame": 62, "value": 1, "curve": "ease-in-out"},
+                {"frame": 105, "value": 2}
+              ]
+            },
+            "layers": [{"content": "f1f30002-0000-4000-8000-000100000003", "anchorX": 588, "anchorY": 960}],
+            "direction": "rotate",
+            "line": "stay",
+            "lineColor": "#6FC3FF",
+            "lineWidth": 10,
+            "stopSize": 26,
+            "stopsShow": "reached",
+            "highlights": [{"code": "BR", "color": "#24506B"}, {"code": "PT", "color": "#24506B"}, {"code": "KE", "color": "#24506B"}],
+            "focus": ["BR", "PT", "KE"],
+            "right": 860
+          }
+        }
+      ]
+    }
+  ]
+}

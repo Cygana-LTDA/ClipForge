@@ -4,8 +4,10 @@ import { useTracks } from '../../shared/tracks.ts';
 import { moveStyle, squashAt } from './logic.ts';
 import type { MoveProps } from './manifest.ts';
 
+const held = (props: MoveProps) => (typeof props.content === 'string' ? [props.content] : props.content);
+
 /**
- * motion.move v1 and v2. Two things keep a frame equal whatever was drawn before it (docs/index.html#animacao-determinismo): the
+ * motion.move, every version. Two things keep a frame equal whatever was drawn before it (docs/index.html#animacao-determinismo): the
  * guard is on every frame, at rest too, and there is no `will-change`, which keeps the pixels of an earlier scale.
  */
 export function Move({ props }: { props: MoveProps }) {
@@ -15,11 +17,11 @@ export function Move({ props }: { props: MoveProps }) {
   return (
     <>
       <div style={{ position: 'absolute', inset: 0, ...moveStyle(pose, props.pivotX, props.pivotY) }}>
-        <HostedLayer id={props.content} />
+        {held(props).map((id) => <HostedLayer key={id} id={id} />)}
       </div>
       <FullFrameGuard />
     </>
   );
 }
 
-Move.hosts = (props: MoveProps) => [props.content];
+Move.hosts = held;

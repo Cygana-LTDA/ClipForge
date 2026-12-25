@@ -1,0 +1,79 @@
+[
+  {
+    "id": "irisac-f01",
+    "quem": "florista",
+    "texto": "Já vai! Já vai! Quem pediu rosas?",
+    "dur_estimada_s": 2.94,
+    "intencao": "Correndo, um celular em cada orelha."
+  },
+  {
+    "id": "irisac-f02",
+    "quem": "florista",
+    "texto": "Abre o cartão.",
+    "dur_estimada_s": 1.4,
+    "intencao": "Tremendo de emoção, de joelho."
+  },
+  {
+    "id": "irisac-f03",
+    "quem": "florista",
+    "texto": "Esse... não era o seu.",
+    "dur_estimada_s": 2.17,
+    "intencao": "A alma saindo do corpo. Pausa nas reticências."
+  },
+  {
+    "id": "irisac-f04",
+    "quem": "encanador",
+    "texto": "Ninguém nunca me pediu assim.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Emocionado de verdade, voz embargada. Sem deboche."
+  },
+  {
+    "id": "irisac-f05",
+    "quem": "florista",
+    "texto": "Três celulares. Dois cartões. Uma cabeça só.",
+    "dur_estimada_s": 2.94,
+    "intencao": "Exausto, contando nos dedos."
+  },
+  {
+    "id": "irisac-f06",
+    "quem": "florista",
+    "texto": "Quase casei com o encanador.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Confessando, sério."
+  },
+  {
+    "id": "irisac-f07",
+    "quem": "irisac",
+    "texto": "Então vamos juntar essas conversas.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Acolhedor, sorriso na voz."
+  },
+  {
+    "id": "irisac-f08",
+    "quem": "irisac",
+    "texto": "Tudo num painel só. Cada cliente com a sua história.",
+    "dur_estimada_s": 4.1,
+    "intencao": "Simples e quente. Uma respiração entre as frases."
+  },
+  {
+    "id": "irisac-f09",
+    "quem": "florista",
+    "texto": "Rosas. Cartão certo. Cliente certo.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Concentrado, conferindo um por um."
+  },
+  {
+    "id": "irisac-f10",
+    "quem": "florista",
+    "texto": "Agora é o certo, né?",
+    "dur_estimada_s": 2.17,
+    "intencao": "Sussurro nervoso."
+  },
+  {
+    "id": "irisac-f11",
+    "quem": "encanador",
+    "texto": "Eu teria dito sim.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Suspiro sonhador, enxugando o olho."
+  }
+]

@@ -57,6 +57,10 @@
 //   server-room-v3 examples/server-room-demo.json with the scene in v3 (the racks begin below the title in the shot detail)
 //   move           examples/move-demo.json (three layers that move, one of them on the words of the narration)
 //   live           examples/live-demo.json (an icon that bounces and squashes, a badge with elastic, a repeated arrow and a sign that sways and wobbles)
+//   path, path-wide  examples/path-demo.json and path-wide-demo.json (a layer that turns along a curve, a queue around a closed line; lying down, a queue in frames and one that flips)
+//   route, route-wide  examples/route-demo.json and route-wide-demo.json (three cities with a stop; lying down, a turned map and an arc over a map.reveal)
+//   group, group-wide  examples/group-demo.json and group-wide-demo.json (a card of four layers moved as one, with a badge that
+//                  comes in inside it; lying down, two cards that change places)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -198,6 +202,12 @@ const SUITES: Record<string, Suite> = {
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
   'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
   'live': { frames: [15, 16, 28, 50, 89], hashes: 'live.hashes.json', doc: 'live-demo.json' },
+  'path': { frames: [6, 30, 46, 70, 119], hashes: 'path.hashes.json', doc: 'path-demo.json' },
+  'path-wide': { frames: [12, 45, 60, 88], hashes: 'path-wide.hashes.json', doc: 'path-wide-demo.json' },
+  'route': { frames: [6, 30, 55, 84, 119], hashes: 'route.hashes.json', doc: 'route-demo.json' },
+  'route-wide': { frames: [5, 40, 89, 120, 179], hashes: 'route-wide.hashes.json', doc: 'route-wide-demo.json' },
+  'group': { frames: [10, 20, 40, 55, 105], hashes: 'group.hashes.json', doc: 'group-demo.json' },
+  'group-wide': { frames: [8, 45, 61, 75, 119], hashes: 'group-wide.hashes.json', doc: 'group-wide-demo.json' },
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   'horizontal-map': { frames: [60, 89, 179, 220, 226, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
   'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },

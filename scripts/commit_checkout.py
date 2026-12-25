@@ -175,13 +175,12 @@ def put_bytes(content: bytes | None, target: Path) -> None:
         target.write_bytes(content)
 
 
-def put_parts(root: Path, copy: Path, commit: str, files: list[str], takes: list[list[str]], lines: list[list[str]],
-              patches: list[Path]) -> tuple[list[str], list[str]]:
+def put_parts(root: Path, copy: Path, commit: str, files: list[str], parts: commit_paths.Parts) -> tuple[list[str], list[str]]:
     """Over a copy of `commit`, what `commit_paths.py` with these options would commit: (the paths, what to say of them)."""
     with tempfile.TemporaryDirectory(prefix="run-tests-trechos-") as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
         # a patch goes over the whole files too; without one they are not read again
-        names, notes = commit_paths.fill_index(root, env, commit, files if patches else [], takes, lines, patches)
+        names, notes = commit_paths.fill_index(root, env, commit, files if parts.patches else [], parts)
         tree = commit_paths.text(root, "write-tree", env=env)
         there = commit_paths.git(root, "ls-files", "-z", env=env).stdout.decode("utf-8", "replace").split("\0")
     for name in names:

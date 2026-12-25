@@ -14,15 +14,15 @@ Fields (all optional; an absent field keeps the template or the scene.css value)
 - ``y``: output pixel row of the VERTICAL CENTRE of the caption line (#capLine is centred on the
   top of #cap with translateY(-50%)); the template default is 1180. 60-1860, so a line of the
   largest size stays inside the 1920 px frame.
-- ``size``: font size in px (template 64), 24-120.
-- ``outline``: ``"none"`` or ``{"width": 0-12 px (> 0), "color": "#RRGGBB" | "#RRGGBBAA"}``
+- ``size``: font size in px (template 64), 1-1920.
+- ``outline``: ``"none"`` or ``{"width": 0-1080 px (> 0), "color": "#RRGGBB" | "#RRGGBBAA"}``
   (colour default black at 85%), drawn with -webkit-text-stroke behind the fill. Keyword pills
   keep no stroke: they have their own background (the Cygana scene.css did the same).
 - ``shadow``: a preset (``"default"`` = the template's own shadow, ``"soft"``, ``"strong"`` =
   the Cygana v002 shadow approved for white text over a website, ``"none"``) or
-  ``{"x", "y": -40..40 px, "blur": 0..60 px, "color": "#RRGGBB" | "#RRGGBBAA"}``.
-- ``box`` (2026-12-10): ``"none"`` or ``{"color": "#RRGGBB", "opacity": 0-1 (> 0), "padding": 0-40 px,
-  "radius": 0-40 px}`` (defaults black, 0.55, 8 px, 12 px): a translucent box behind EACH caption
+  ``{"x", "y": -1080..1080 px, "blur": 0..1080 px, "color": "#RRGGBB" | "#RRGGBBAA"}``.
+- ``box`` (2026-12-10): ``"none"`` or ``{"color": "#RRGGBB", "opacity": 0-1 (> 0), "padding": 0-1080 px,
+  "radius": 0-1080 px}`` (defaults black, 0.55, 8 px, 12 px): a translucent box behind EACH caption
   word (engine.js sets it inline on the word spans), for a caption over a light or busy background
   that the outline did not fix (capcontrast.py suggests it). Keyword pills keep their own
   background. ``"none"`` in takes[].caption turns a box of captions.style off for the take.
@@ -31,7 +31,7 @@ The rest of the look (2026-12-23; before, white bold centred words that pop one 
 
 - ``color``: ``"#RRGGBB"`` of the words (template white). capcontrast.py measures with it.
 - ``weight``: font weight 100-900 (template 800); the kit's font must have it.
-- ``case``: ``"upper"`` or ``"none"``.
+- ``case``: ``"upper"``, ``"lower"`` or ``"none"`` (as written).
 - ``align``: ``"center"`` (template), ``"left"`` or ``"right"``, and ``x``: the output column of that edge or
   centre (0-1080; without it 540, 120 and 780, the sides of the area safe in every destination).
 - ``enter``: ``"pop"`` (template: each word grows in as it is spoken), ``"fade"`` and ``"cut"`` (each word, without
@@ -59,24 +59,30 @@ from __future__ import annotations
 import re
 
 STYLE_KEYS = ("y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword")
-CASES = ("upper", "none")
+CASES = ("upper", "lower", "none")
 ALIGN_X = {"center": 540, "left": 120, "right": 780}      # the default x of each
 ENTERS = ("pop", "fade", "cut", "group")
 WEIGHT_RANGE = (100, 900)
 X_RANGE = (0.0, 1080.0)
 KEYWORD_KEYS = {"pill": ("look", "color", "ink", "radius"), "text": ("look", "color")}
-KEYWORD_RADIUS = (0.0, 40.0)
+KEYWORD_RADIUS = (0.0, 1080.0)
 Y_RANGE = (60.0, 1860.0)
-SIZE_RANGE = (24.0, 120.0)
-OUTLINE_WIDTH = (0.0, 12.0)            # exclusive minimum: use "none" for no outline
-SHADOW_OFFSET = (-40.0, 40.0)
-SHADOW_BLUR = (0.0, 60.0)
+# The limits in px are the frame's: a letter taller than its 1920 rows, or a stroke, shadow or box wider than its
+# 1080 columns, has nothing left to show. What only makes the caption hard to read is a warning (reading_notes).
+SIZE_RANGE = (1.0, 1920.0)
+OUTLINE_WIDTH = (0.0, 1080.0)          # exclusive minimum: use "none" for no outline
+SHADOW_OFFSET = (-1080.0, 1080.0)
+SHADOW_BLUR = (0.0, 1080.0)
+READ_SIZE = (24.0, 120.0)              # below, too small on a phone; above, a word of 10 letters is wider than the frame
+READ_OUTLINE = 12.0                    # from here the strokes of neighbour letters meet and close the word
+READ_OFFSET = 40.0                     # from here the shadow leaves the letter and reads as a second text
+READ_PADDING = 40.0                    # from here the box of a word covers the words beside it
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 BOX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")       # the alpha is `opacity`
 BOX_KEYS = ("color", "opacity", "padding", "radius")
 BOX_OPACITY = (0.0, 1.0)               # exclusive minimum: use "none" for no box
-BOX_PADDING = (0.0, 40.0)
-BOX_RADIUS = (0.0, 40.0)
+BOX_PADDING = (0.0, 1080.0)
+BOX_RADIUS = (0.0, 1080.0)
 BOX_DEFAULTS = {"color": "#000000", "opacity": 0.55, "padding": 8, "radius": 12}
 DEFAULT_OUTLINE_COLOR = "#000000D9"
 DEFAULT_SHADOW_COLOR = "#000000BF"
@@ -266,6 +272,30 @@ def take_styles(ed) -> dict:
         if s:
             out[k.id] = s
     return out
+
+
+def reading_notes(ed) -> list[str]:
+    """What a chosen style may cost to who reads, one line per value and with its takes. Never an error: the size of a
+    caption is the video's choice."""
+    default = (ed.data.get("captions") or {}).get("style") or {}
+    found: dict[str, list[str]] = {}
+    for k in ed.takes:
+        st = {**default, **(getattr(k, "caption", None) or {})}
+        size, outline, shadow, box = (st.get(key) for key in ("size", "outline", "shadow", "box"))
+        notes = []
+        if size is not None and size < READ_SIZE[0]:
+            notes.append(f"size {_px(size)}: pequena demais para ler no celular (abaixo de {_px(READ_SIZE[0])})")
+        if size is not None and size > READ_SIZE[1]:
+            notes.append(f"size {_px(size)}: palavra longa sai do quadro (acima de {_px(READ_SIZE[1])})")
+        if isinstance(outline, dict) and outline["width"] > READ_OUTLINE:
+            notes.append(f"outline {_px(outline['width'])}: as letras se fecham (acima de {_px(READ_OUTLINE)})")
+        if isinstance(shadow, dict) and max(abs(shadow.get("x", 0)), abs(shadow.get("y", 0))) > READ_OFFSET:
+            notes.append(f"shadow a mais de {_px(READ_OFFSET)} da letra: parece um segundo texto")
+        if isinstance(box, dict) and box.get("padding", 0) > READ_PADDING:
+            notes.append(f"box.padding {_px(box['padding'])}: a caixa cobre a palavra vizinha (acima de {_px(READ_PADDING)})")
+        for note in notes:
+            found.setdefault(note, []).append(k.id)
+    return [f"legenda, {note}, em {', '.join(ids)}" for note, ids in found.items()]
 
 
 def take_at(ed, t: float):

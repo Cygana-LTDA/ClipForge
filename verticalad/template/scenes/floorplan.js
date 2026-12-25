@@ -6,10 +6,10 @@
   'use strict';
   const NS = window.Scenes, num = NS.num, txt = NS.txt;
   const EQUIP_ICON = {
-    printer: '<path d="M-16 -6h32v16h-32z M-10 -16h20v10h-20z" fill="#DDD"/>',
-    tv: '<path d="M-20 -12h40v24h-40z" fill="#DDD"/><path d="M-6 14h12" stroke="#DDD" stroke-width="3"/>',
-    wifi: '<path d="M-14 -4a20 20 0 0 1 28 0M-9 2a12 12 0 0 1 18 0" stroke="#DDD" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cy="8" r="3.5" fill="#DDD"/>',
-    camera: '<path d="M-16 -8h22v16h-22z M6 -4l10 -6v20l-10 -6z" fill="#DDD"/>',
+    printer: '<path d="M-16 -6h32v16h-32z M-10 -16h20v10h-20z" fill="var(--scnInk,#DDD)"/>',
+    tv: '<path d="M-20 -12h40v24h-40z" fill="var(--scnInk,#DDD)"/><path d="M-6 14h12" stroke="var(--scnInk,#DDD)" stroke-width="3"/>',
+    wifi: '<path d="M-14 -4a20 20 0 0 1 28 0M-9 2a12 12 0 0 1 18 0" stroke="var(--scnInk,#DDD)" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cy="8" r="3.5" fill="var(--scnInk,#DDD)"/>',
+    camera: '<path d="M-16 -8h22v16h-22z M6 -4l10 -6v20l-10 -6z" fill="var(--scnInk,#DDD)"/>',
   };
 
   NS.floorplan = function (root, data, opts) {
@@ -27,27 +27,27 @@
       ...roomPts.map(([dx, dy]) => [room.x + dx, room.y + dy, 'room']),
       ...equip.map(e => [e.at[0], e.at[1], 'equip']),
     ];
-    const deskSvg = desks.map(() => '<g class="scn-fp-desk"><rect width="70" height="44" rx="6" fill="#2A2A2E" stroke="rgba(255,255,255,.35)"/><rect x="22" y="48" width="26" height="10" rx="4" fill="#3A3A40"/></g>').join('');
+    const deskSvg = desks.map(() => '<g class="scn-fp-desk"><rect width="70" height="44" rx="6" fill="var(--scnSurface,#2A2A2E)" stroke="rgba(var(--scnInkRgb,255,255,255),.35)"/><rect x="22" y="48" width="26" height="10" rx="4" fill="var(--scnSurface,#3A3A40)"/></g>').join('');
     const oldPts = desks.map(k => `<rect class="scn-fp-op" x="${k.at[0] + 29}" y="${k.at[1] - 14}" width="12" height="12" rx="2" fill="#9A9AA0"/>`).join('');
-    const oldCables = desks.map(k => `<path class="scn-fp-oc" d="M${rack.x} ${rack.y} L${rack.x} ${k.at[1] - 8} L${k.at[0] + 35} ${k.at[1] - 8}" stroke="rgba(255,255,255,.28)" stroke-width="3" fill="none"/>`).join('');
-    const lost = desks.map(k => { if (!k.lost) return ''; const [x, y] = k.to || k.at; return `<g class="scn-fp-lx" transform="translate(${x + 35},${y + 22})"><circle r="20" fill="var(--problem)"/><path d="M-8 -8L8 8M8 -8L-8 8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`; }).join('');
+    const oldCables = desks.map(k => `<path class="scn-fp-oc" d="M${rack.x} ${rack.y} L${rack.x} ${k.at[1] - 8} L${k.at[0] + 35} ${k.at[1] - 8}" stroke="rgba(var(--scnInkRgb,255,255,255),.28)" stroke-width="3" fill="none"/>`).join('');
+    const lost = desks.map(k => { if (!k.lost) return ''; const [x, y] = k.to || k.at; return `<g class="scn-fp-lx" transform="translate(${x + 35},${y + 22})"><circle r="20" fill="var(--problem)"/><path d="M-8 -8L8 8M8 -8L-8 8" stroke="var(--scnProblemInk,#fff)" stroke-width="4" stroke-linecap="round"/></g>`; }).join('');
     // a CSS transform on an SVG <g> overrides its transform attribute, so each pin animates on an
     // inner <g> while the outer <g> keeps the position
-    const pins = targets.map(([x, y]) => `<g transform="translate(${x},${y})"><g class="scn-fp-pin"><path d="M0 0 C-12 -16 -12 -30 0 -30 C12 -30 12 -16 0 0Z" fill="var(--accent)" stroke="#fff" stroke-width="2"/><circle cy="-20" r="4.5" fill="#fff"/></g></g>`).join('');
+    const pins = targets.map(([x, y]) => `<g transform="translate(${x},${y})"><g class="scn-fp-pin"><path d="M0 0 C-12 -16 -12 -30 0 -30 C12 -30 12 -16 0 0Z" fill="var(--accent)" stroke="var(--scnAccentInk,#fff)" stroke-width="2"/><circle cy="-20" r="4.5" fill="var(--scnAccentInk,#fff)"/></g></g>`).join('');
     const newCables = targets.map(([x, y], i) => `<path class="scn-fp-nc" d="M${rack.x} ${rack.y} L${rack.x + 8 * (i % 4)} ${y} L${x} ${y}" stroke="var(--accent)" stroke-width="3.5" fill="none" stroke-dasharray="1000" stroke-dashoffset="1000"/>`).join('');
-    const equipSvg = equip.map(e => `<g class="scn-fp-eq" transform="translate(${e.at[0]},${e.at[1] + 24})">${EQUIP_ICON[e.icon] || e.icon || ''}<text y="34" text-anchor="middle" font-size="19" font-weight="800" fill="rgba(255,255,255,.85)">${txt(e.label)}</text></g>`).join('');
-    const roomSvg = room ? `<rect class="scn-fp-room" x="${room.x}" y="${room.y}" width="${room.w}" height="${room.h}" rx="6" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.45)" stroke-width="3"/>
-      <rect x="${room.x + room.w / 2 - 40}" y="${room.y + room.h / 2 - 25}" width="80" height="50" rx="20" fill="#2A2A2E" stroke="rgba(255,255,255,.3)"/>` : '';
+    const equipSvg = equip.map(e => `<g class="scn-fp-eq" transform="translate(${e.at[0]},${e.at[1] + 24})">${EQUIP_ICON[e.icon] || e.icon || ''}<text y="34" text-anchor="middle" font-size="19" font-weight="800" fill="rgba(var(--scnInkRgb,255,255,255),.85)">${txt(e.label)}</text></g>`).join('');
+    const roomSvg = room ? `<rect class="scn-fp-room" x="${room.x}" y="${room.y}" width="${room.w}" height="${room.h}" rx="6" fill="rgba(var(--scnInkRgb,255,255,255),.04)" stroke="rgba(var(--scnInkRgb,255,255,255),.45)" stroke-width="3"/>
+      <rect x="${room.x + room.w / 2 - 40}" y="${room.y + room.h / 2 - 25}" width="80" height="50" rx="20" fill="var(--scnSurface,#2A2A2E)" stroke="rgba(var(--scnInkRgb,255,255,255),.3)"/>` : '';
     const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">
-      <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="10" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.55)" stroke-width="4"/>
-      <defs><pattern id="scnFpGrid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0V23" fill="none" stroke="rgba(255,255,255,.05)"/></pattern></defs>
+      <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="10" fill="rgba(var(--scnInkRgb,255,255,255),.03)" stroke="rgba(var(--scnInkRgb,255,255,255),.55)" stroke-width="4"/>
+      <defs><pattern id="scnFpGrid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0V23" fill="none" stroke="rgba(var(--scnInkRgb,255,255,255),.05)"/></pattern></defs>
       <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="url(#scnFpGrid)"/>
       ${roomSvg}
-      <g transform="translate(${rack.x - 16},${rack.y - 30})"><rect width="32" height="44" rx="4" fill="#1A1A1E" stroke="#DDD" stroke-width="2"/><path d="M6 10h20M6 18h20M6 26h20M6 34h20" stroke="var(--accentHi)" stroke-width="2"/></g>
-      <text x="${rack.x + 26}" y="${rack.y + 6}" font-size="16" font-weight="800" fill="#DDD">${txt(rack.label)}</text>
+      <g transform="translate(${rack.x - 16},${rack.y - 30})"><rect width="32" height="44" rx="4" fill="var(--scnSurface,#1A1A1E)" stroke="var(--scnInk,#DDD)" stroke-width="2"/><path d="M6 10h20M6 18h20M6 26h20M6 34h20" stroke="var(--accentHi)" stroke-width="2"/></g>
+      <text x="${rack.x + 26}" y="${rack.y + 6}" font-size="16" font-weight="800" fill="var(--scnInk,#DDD)">${txt(rack.label)}</text>
       ${oldCables}${oldPts}${newCables}${equipSvg}${deskSvg}${lost}${pins}</svg>`;
     const html = `<div class="scn-card">
-      <div class="scn-head"><img src="logo-symbol.svg" style="width:34px"><div class="scn-title">${txt(d.title)}</div><div class="scn-pill scn-fp-note"></div></div>
+      <div class="scn-head">${NS.logo(d.logo, 34)}<div class="scn-title">${txt(d.title)}</div><div class="scn-pill scn-fp-note"></div></div>
       <div style="padding:0 20px">${svg}</div>
       <div class="scn-foot">${txt(d.footnote)}</div></div>`;
     const el = NS.mount(root, 'floorplan', html, o);
@@ -63,7 +63,7 @@
       const moved = num(m.move) && t >= m.move;
       note.innerHTML = txt(moved ? (d.note || {}).after : (d.note || {}).before);
       note.style.display = note.innerHTML ? 'block' : 'none';
-      note.style.color = moved ? 'var(--accentLight)' : '#fff';
+      note.style.color = moved ? 'var(--accentLight)' : 'var(--scnInk,#fff)';
       const mv = num(m.move) ? eIO(P(t, m.move, .6)) : 0;
       desks.forEach((k, i) => {
         const [x0, y0] = k.at, [x1, y1] = k.to || k.at, kk = eIO(clamp(mv * 1.6 - i * .12));
@@ -90,7 +90,7 @@
         ncEls[i].style.opacity = dc > 0 ? 1 : 0;
       });
       eqEls.forEach((g, i) => { g.style.opacity = num(m.equipment) ? clamp(P(t, m.equipment + i * .15 - .05, .2) * 3) : 0; });
-      if (roomEl) roomEl.setAttribute('stroke', num(m.room) && t >= m.room ? 'var(--accent)' : 'rgba(255,255,255,.45)');
+      if (roomEl) roomEl.setAttribute('stroke', num(m.room) && t >= m.room ? 'var(--accent)' : 'rgba(var(--scnInkRgb,255,255,255),.45)');
     }
     return { el, render };
   };

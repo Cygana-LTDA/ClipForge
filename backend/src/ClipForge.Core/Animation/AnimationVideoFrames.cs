@@ -4,7 +4,11 @@ using System.Text.Json.Nodes;
 namespace ClipForge.Core.Animation;
 
 /// <summary>One video usage: indexes <c>[Start, Start + Length)</c> of a video asset, at 30 fps.</summary>
-public sealed record AnimationVideoUsage(string AssetId, int Start, int Length, bool Loop);
+public sealed record AnimationVideoUsage(string AssetId, int Start, int Length, bool Loop)
+{
+    /// <summary>The index the usage plays from: before <see cref="Start"/> when a window cut its beginning.</summary>
+    public int First { get; init; } = Start;
+}
 
 /// <summary>One extraction of <c>[Start, Start + Length)</c> that produced <see cref="Produced"/> frames, contiguous from Start.</summary>
 public sealed record AnimationVideoExtraction(int Start, int Length, int Produced);
@@ -52,7 +56,9 @@ public sealed class AnimationVideoFramesException(string code, string message, s
 /// when known, otherwise the largest start + produced (a lower bound no usage reaches). A range that produced nothing
 /// while no range of the composition reveals N is <see cref="AnimationVideoFramesException.StartAfterEnd"/>; with a cache
 /// that already knows N, a range at or past N without any range crossing N is the same error (the renderer, which
-/// starts empty, would find nothing there).</para>
+/// starts empty, would find nothing there). A window may show only what comes after the end of a video that began well:
+/// <see cref="AnimationVideoUsage.First"/> says where it plays from, and the end is looked for backwards from the range,
+/// never before it.</para>
 /// <para>Windows (<see cref="ProfileWindows"/>): a profile that draws part of the composition (overlay, frame) counts only
 /// the usages visible in its frames plus frame 0, which the runtime mounts and settles in <c>ready</c> before any seek, and
 /// the last frame of a scene held by the transition of the next one (<see cref="WithHeldFrames"/>).</para>
@@ -67,6 +73,8 @@ public static class AnimationVideoFrames
     /// <summary>The same bound for a document of <paramref name="format"/>: twice its longest document (the horizontal has 72 000).</summary>
     public static int MaxExtractedFramesOf(FrameFormat format) => 2 * format.MaxFrames;
     public const string VideoElementId = "media.video";
+    /// <summary>How far back the first search for the end of a video goes; each next one goes twice as far (twin of END_SEARCH_FRAMES).</summary>
+    private const int EndSearchFrames = 60;
     /// <summary>The largest index the six-digit frame file name (<c>f-%06d.jpg</c>) can hold.</summary>
     public const int MaxIndex = 999_999;
 
@@ -139,7 +147,7 @@ public static class AnimationVideoFrames
             {
                 var k0 = Math.Max(0, from - firstFrame);
                 var k1 = Math.Min(length, to - firstFrame);
-                if (k1 > k0) usages.Add(new(id, start + k0, k1 - k0, loop));
+                if (k1 > k0) usages.Add(new(id, start + k0, k1 - k0, loop) { First = start });
             }
         }
         bool IsVideo(string assetId) => lowerKinds.TryGetValue(assetId.ToLowerInvariant(), out var kind) && kind == "video";
@@ -326,11 +334,26 @@ public static class AnimationVideoFrames
             foreach (var range in ranges)
                 foreach (var (s, e) in Missing([range], Present(results), Extent(results).Exact))
                     await RunAsync(s, e - s);
+            var own = usages.Where(usage => usage.AssetId == assetId).ToArray();
             var (exact, extent) = Extent(results);
+            // No range came up short, so every range must be complete; a hole means a range produced nothing.
+            var holes = exact is null ? Missing(ranges, Present(results), null) : [];
+            if (holes.Count > 0)
+            {
+                // Look for the end behind the hole. Each search ends on a frame known not to exist, so one that finds the video
+                // comes up short and fixes N. Without a window the usage plays from the hole itself, and there is nothing to look for.
+                var floor = Math.Max(own.Where(usage => holes.Any(hole => usage.Start < hole.End && hole.Start < usage.Start + usage.Length)).Min(usage => usage.First), extent - 1);
+                for (var (end, step) = (holes[0].Start, EndSearchFrames); exact is null && end > floor; step *= 2)
+                {
+                    var start = Math.Max(floor, end - step);
+                    await RunAsync(start, end - start + 1);
+                    (exact, extent) = Extent(results);
+                    end = start;
+                }
+            }
             if (exact is not { } n)
             {
-                // No range came up short, so every range must be complete; a hole means a range produced nothing.
-                if (Missing(ranges, Present(results), null).Count > 0)
+                if (holes.Count > 0)
                     throw new AnimationVideoFramesException(AnimationVideoFramesException.StartAfterEnd,
                         $"startSeconds depois do fim do vídeo {assetId}: o FFmpeg não extraiu nenhum quadro a partir do início pedido.", assetId);
                 resolved[assetId] = new(extent, results, extracted);
@@ -338,11 +361,12 @@ public static class AnimationVideoFrames
             }
             // N may come from the cache (API) without any range of THIS composition crossing it. Then a range at or past N is
             // what a fresh extraction (the renderer) would see produce nothing: the same error, so Player and render agree.
-            if (!ranges.Any(range => range.Start < n && n < range.End) && ranges.Any(range => range.Start >= n))
+            var crossed = ranges.Any(range => range.Start < n && n < range.End) || own.Any(usage => usage.First < n && n < usage.Start + usage.Length);
+            if (!crossed && own.Any(usage => usage.First >= n))
                 throw new AnimationVideoFramesException(AnimationVideoFramesException.StartAfterEnd,
                     $"startSeconds depois do fim do vídeo {assetId} ({n} quadros a 30 fps).", assetId);
             // Phase 2: wrap (loop) and hold (loop off) indexes not extracted yet.
-            var needed = Needed(usages.Where(usage => usage.AssetId == assetId), n);
+            var needed = Needed(own, n);
             var before = Present(results);
             foreach (var (s, e) in Runs(needed.Where(index => !Covers(before, index)))) await RunAsync(s, e - s);
             var after = Present(results);

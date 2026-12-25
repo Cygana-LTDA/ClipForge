@@ -11,12 +11,12 @@
     const d = data || {}, items = d.items || [];
     const html = `<div class="scn-card scn-lane-card">
       <div class="scn-head"><b class="scn-title" style="font-size:28px">${txt(d.title)}</b>${d.tag ? `<span class="scn-pill">${txt(d.tag)}</span>` : ''}</div>
-      <div class="scn-abs" style="left:24px;top:146px;width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.5)"></div>
-      <div class="scn-abs" style="left:14px;top:200px;font-size:15px;font-weight:700;color:rgba(255,255,255,.55)">${txt(d.startLabel)}</div>
-      <div class="scn-abs" style="left:70px;top:167px;width:450px;height:5px;border-radius:3px;background:rgba(255,255,255,.28)"></div>
+      <div class="scn-abs" style="left:24px;top:146px;width:46px;height:46px;border-radius:50%;border:3px solid rgba(var(--scnInkRgb,255,255,255),.5)"></div>
+      <div class="scn-abs" style="left:14px;top:200px;font-size:15px;font-weight:700;color:rgba(var(--scnInkRgb,255,255,255),.55)">${txt(d.startLabel)}</div>
+      <div class="scn-abs" style="left:70px;top:167px;width:450px;height:5px;border-radius:3px;background:rgba(var(--scnInkRgb,255,255,255),.28)"></div>
       <div class="scn-abs scn-lane-broken" style="left:330px;top:167px;width:190px;height:5px;background:repeating-linear-gradient(90deg,var(--problem) 0 14px,transparent 14px 26px)"></div>
-      <div class="scn-abs scn-lane-gap">!</div>
-      <div class="scn-node" style="left:520px;top:120px;width:100px;height:100px;flex-direction:column;gap:2px"><span style="font-size:15px;color:rgba(255,255,255,.6)">${txt(d.endLabel)}</span><span class="scn-lane-count" style="font-size:34px"></span></div>
+      <div class="scn-abs scn-lane-gap">${d.mark === undefined ? '!' : txt(d.mark)}</div>
+      <div class="scn-node" style="left:520px;top:120px;width:100px;height:100px;flex-direction:column;gap:2px"><span style="font-size:15px;color:rgba(var(--scnInkRgb,255,255,255),.6)">${txt(d.endLabel)}</span><span class="scn-lane-count" style="font-size:34px"></span></div>
       ${items.map(it => `<div class="scn-lane-item${it.exception ? ' x' : ''}"><b>${txt(it.label)}</b><span>${txt(it.sub)}</span></div>`).join('')}
       <div class="scn-foot scn-abs" style="left:0;bottom:0">${txt(d.footnote)}</div></div>`;
     const el = NS.mount(root, 'lane', html, o);

@@ -65,6 +65,23 @@ Só a pedido, na posição, no giro e na escala da imagem, em `settings.live` do
 - `wobble` treme de leve, e a mesma `seed` dá sempre o mesmo movimento. Em tela cheia precisa de folga na escala; a recusa diz quanto. `repeat` repete as chaves daquele parâmetro.
 - Confira a legenda por cima e mostre um trecho em vídeo antes de aplicar. Título não repete nem treme. [Campos e limites](../../../docs/index.html#ritmo-edicao-vivo)
 
+## Escolha a transparência exata ou rápida
+
+Fade, opacidade, dissolução e dip têm dois jeitos de desenho. A escolha é do projeto e de cada trecho, e o trecho vence. Sem escolha, sai a exata.
+
+| Opção | Quando ajuda |
+|---|---|
+| **Rápida** | Muitos trechos somem, aparecem ou se misturam, a transparência dura muito ou vem uma série de exportações para revisar. Nos testes, 10 s caíram de 44–91 s para 5–18 s. |
+| **Exata** | A versão precisa sair igual, ponto a ponto, a uma que já foi aprovada, ou a transparência é tão curta que o tempo não pesa. |
+
+A cor difere em no máximo 1 ponto de 255. Diga isso e o ganho à pessoa quando a exportação demorar, e siga o que o roteiro pedir. Em **Montagem**, use **Transparência exata ou rápida**. Pela API:
+
+```json
+{ "op": "fast-fade", "segmentId": null, "fast": true }
+```
+
+`segmentId: null` é o projeto inteiro; `fast: null` retira a escolha. [Regras e tempos](../../../docs/index.html#transparencia-rapida)
+
 ## Insira B-roll com fala contínua
 
 1. Em **Montagem → B-roll com fala contínua**, selecione um asset local autorizado ou abra **Importar arquivo autorizado**. Registre título, autoria, licença ou permissão, data e autorização. Confira as restrições antes de confirmar os créditos da inserção.
@@ -75,7 +92,7 @@ Só a pedido, na posição, no giro e na escala da imagem, em `settings.live` do
 
 ## Sobreponha gráficos do motor de animação
 
-1. Prepare o gráfico no **Estúdio de animação** e salve a revisão. Para entrar na sequência, o trecho usa só templates e elementos com alpha no manifesto, como a pílula, o chip, o número em destaque e a linha de chamada, e não tem narração, música nem Sonify: o overlay é mudo e não altera a mixagem da sequência.
+1. Prepare o gráfico no **Estúdio de animação** e salve a revisão. Para entrar na sequência, o trecho usa só templates e elementos com alpha no manifesto, como a pílula, o chip, o número em destaque e a linha de chamada, e não tem narração, música nem Sonify: o overlay é mudo e não altera a mixagem da sequência. A animação precisa ter o formato da sequência, vertical ou deitado; se for outro, ela é recusada em vez de esticada ou cortada.
 2. Em **Montagem → Gráficos do motor de animação (overlay)**, escolha o projeto, a revisão e o trecho de quadros da animação, com fim exclusivo. Use **Renderizar overlay do trecho** e acompanhe a fila, o progresso e o cancelamento. Um trecho recusado mostra o código e o caminho do elemento sem alpha.
 3. Com o overlay pronto, escolha o quadro inicial na sequência e a opacidade. Os quadros da animação entram um a um na grade de 30 fps da sequência; mover ou aparar trechos depois não move o gráfico. Use **Adicionar gráfico ao lote**, **Simular lote** e **Gerar quadros do gráfico** para conferir o quadro anterior, o primeiro, o último e o posterior. O gráfico fica acima do vídeo e do B-roll e abaixo de legendas e títulos: confira se não cobre a legenda nem rostos.
 4. Para trocar o trecho ou a posição, escolha o item existente e renderize o overlay do novo trecho antes de readicioná-lo. **Remover gráfico no lote** retira o item; sem gráficos, a revisão volta ao formato anterior.

@@ -77,6 +77,8 @@ import { MythTruth, MythTruthV2 } from '../templates/story/MythTruth.tsx';
 import { RapidFacts, RapidFactsV2 } from '../templates/story/RapidFacts.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
 import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRouteEntry } from '../elements/map/route/manifest.ts';
+import { MapRoute } from '../elements/map/route/MapRoute.tsx';
 import { MapReveal } from '../elements/map/reveal/MapReveal.tsx';
 import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
 import { FlagFill } from '../elements/map/flag-fill/FlagFill.tsx';
@@ -143,7 +145,7 @@ import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title
 import { SceneTitle } from '../elements/text/scene-title/SceneTitle.tsx';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
-import { moveEntry, moveEntryV2 } from '../elements/motion/move/manifest.ts';
+import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
 import { Move } from '../elements/motion/move/Move.tsx';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { PathWalk } from '../elements/motion/path/PathWalk.tsx';
@@ -273,6 +275,7 @@ export const components: ComponentRegistry = {
     [arrowEntry, Arrow],
     // F5 maps.
     [mapRevealEntry, MapReveal],
+    [mapRouteEntry, MapRoute],
     [mapFlagFillEntry, FlagFill],
     [spriteSwarmEntry, SpriteSwarm],
     [scaleCompareEntry, ScaleCompare],
@@ -344,6 +347,7 @@ export const components: ComponentRegistry = {
     [receptionCounterEntry, ReceptionCounter],
     [moveEntry, Move],
     [moveEntryV2, Move],
+    [moveEntryV3, Move],
     [pathEntry, PathWalk],
     // scaffold:elements
   ]),

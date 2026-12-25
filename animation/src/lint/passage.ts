@@ -1,5 +1,5 @@
 /**
- * Text that a motion.move or a motion.path brings from outside the screen, or takes there (docs/index.html#animacao-lint). It may cross
+ * Text that a motion.move or what makes it walk (motion.path, map.route) brings from outside the screen, or takes there (docs/index.html#animacao-lint). It may cross
  * the margins on the way, and only on the way (decision of the user, 24/12/2026): a text at rest outside the safe area,
  * or one that drags itself over the buttons of the network, is refused as before.
  *
@@ -9,11 +9,12 @@
  * A text that its own element carries has no such values in the document. The element marks it (`moves` of
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
-import type { ResolvedComposition } from '../composition/types.ts';
-import { layerWalk } from '../elements/shared/layer-walk.ts';
+import type { ResolvedComposition, ResolvedLayer } from '../composition/types.ts';
 import { walkerLength, walkOf } from '../elements/shared/walk.ts';
 import { pathAt } from '../time/path.ts';
 import { resolveTrack, trackAt, wordFrameFrom, type Track, type TrackTiming } from '../time/track.ts';
+import { allHoldersOf, holdersOf } from './holders.ts';
+import { layerWalk } from './layer-walk.ts';
 import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
 import type { MeasuredText, Rect } from './types.ts';
 
@@ -27,7 +28,7 @@ export const REST_PX = 0.5;
 /** It has stopped in the safe area when it rests there this long: 0.3 s, the shortest a caption stays on screen. */
 export const REST_MIN_FRAMES = 9;
 
-/** Where a motion.move or a motion.path puts a layer. Frames of the document. */
+/** Where a motion.move, a motion.path or a map.route puts a layer. Frames of the document. */
 export interface LayerMotion {
   /** Inclusive. */
   start: number;
@@ -55,26 +56,26 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
   const scene = composition.scenes[i];
   if (scene?.kind !== 'layers' || j === null || !scene.layers[j]) return null;
   const layer = scene.layers[j];
-  const hosts = scene.layers.flatMap((host) => {
+  const held = new Map([layer, ...allHoldersOf(scene, layer)].map((item) => [item, holdersOf(scene, item).map((host) => {
     const start = scene.startFrame + host.startFrame;
     const timing = { durationFrames: host.endFrame - host.startFrame, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined };
-    const carried = host.element.id === 'motion.move' ? moved(host.props, layer.id, timing) : walked(host, layer.id, timing);
-    return carried ? [{ ...carried, start, end: scene.startFrame + host.endFrame }] : [];
-  });
+    const carried = host.element.id === 'motion.move' ? moved(host.props, timing) : walked(host, item.id, timing, composition.width > composition.height);
+    return { ...(carried ?? STILL), layer: host, start, end: scene.startFrame + host.endFrame };
+  })]));
+  const hosts = [...held.values()].flat();
   if (!hosts.some(({ moves }) => moves)) return null;
-  // Outside the time of its host the layer is in its own place.
-  const hostAt = (frame: number) => hosts.find(({ start, end }) => frame >= start && frame < end);
-  const place = (frame: number, steady: boolean) => {
-    const host = hostAt(frame);
-    return host ? host.place(frame - host.start, steady) : { x: 0, y: 0 };
+  // From the inside out. Outside the time of its host a layer is in its own place.
+  const chainAt = (frame: number) => {
+    const chain = [];
+    const next = (item: ResolvedLayer) => held.get(item)!.find(({ start, end }) => frame >= start && frame < end);
+    for (let host = next(layer); host; host = next(host.layer)) chain.push(host);
+    return chain;
   };
+  const place = (frame: number, steady: boolean) => chainAt(frame).reduce((at, host) => host.place(frame - host.start, steady, at), { x: 0, y: 0 });
   return {
     start: scene.startFrame + layer.startFrame,
     end: Math.min(scene.startFrame + layer.endFrame, scene.endFrame),
-    at: (frame) => {
-      const host = hostAt(frame);
-      return { ...place(frame, false), seen: (host ? host.opacity(frame - host.start) : 1) >= seenFrom };
-    },
+    at: (frame) => ({ ...place(frame, false), seen: chainAt(frame).reduce((opacity, host) => opacity * host.opacity(frame - host.start), 1) >= seenFrom }),
     ...(hosts.some(({ wobbles }) => wobbles) && { steady: (frame: number) => place(frame, true) }),
   };
 }
@@ -84,42 +85,50 @@ interface Carried {
   /** The place changes. */
   moves: boolean;
   wobbles: boolean;
-  place(frame: number, steady: boolean): { x: number; y: number };
+  /** `inner`: where the layer already is, from its own place, by what carries it inside this one. */
+  place(frame: number, steady: boolean, inner: { x: number; y: number }): { x: number; y: number };
   opacity(frame: number): number;
 }
+
+/** A window, a frame: it holds the layer in its place, and may be carried itself. */
+const STILL: Carried = { moves: false, wobbles: false, place: (_frame, _steady, inner) => inner, opacity: () => 1 };
 
 const same = (id: unknown, layer: string) => typeof id === 'string' && id.toLowerCase() === layer.toLowerCase();
 const calm = (track: Track): Track => ({ ...track, wobble: undefined });
 
-function moved(props: Readonly<Record<string, unknown>>, layer: string, timing: TrackTiming): Carried | null {
-  if (!same(props.content, layer)) return null;
+function moved(props: Readonly<Record<string, unknown>>, timing: TrackTiming): Carried {
   const track = (prop: string) => (props[prop] === undefined ? null : resolveTrack(props[prop], { ...timing, prop }).track);
-  const [x, y, opacity] = [track('x'), track('y'), track('opacity')];
-  const value = (of: Track | null, frame: number, steady: boolean) => (of ? trackAt(steady ? calm(of) : of, frame) : 0);
+  const [x, y, scale, rotation, opacity] = [track('x'), track('y'), track('scale'), track('rotation'), track('opacity')];
+  const value = (of: Track | null, frame: number, steady: boolean, rest = 0) => (of ? trackAt(steady ? calm(of) : of, frame) : rest);
   return {
     moves: x?.kind === 'points' || y?.kind === 'points',
     wobbles: Boolean(x?.wobble || y?.wobble),
-    place: (frame, steady) => ({ x: value(x, frame, steady), y: value(y, frame, steady) }),
-    opacity: (frame) => (opacity ? trackAt(opacity, frame) : 1),
+    place: (frame, steady, inner) => {
+      const size = value(scale, frame, steady, 1);
+      const turn = (value(rotation, frame, steady) * Math.PI) / 180;
+      const [cos, sin] = [Math.cos(turn) * size, Math.sin(turn) * size];
+      return { x: value(x, frame, steady) + cos * inner.x - sin * inner.y, y: value(y, frame, steady) + sin * inner.x + cos * inner.y };
+    },
+    opacity: (frame) => value(opacity, frame, false, 1),
   };
 }
 
 /** By the point that touches the line: what the text turns by is in the boxes, like a scale. */
-function walked(host: { element: { id: string }; props: Readonly<Record<string, unknown>> }, layer: string, timing: TrackTiming): Carried | null {
-  const found = layerWalk(host, timing);
+function walked(host: { element: { id: string }; props: Readonly<Record<string, unknown>> }, layer: string, timing: TrackTiming, horizontal: boolean): Carried | null {
+  const found = layerWalk(host, timing, horizontal);
   if (!found) return null;
-  const { path, progress, queue } = found;
+  const { path, progress, length, queue } = found;
   const places = queue.layers.flatMap(({ content }, k) => (same(content, layer) ? [k] : []));
   // Drawn in two places of the queue, no box of it can be told from the other.
   if (places.length !== 1) return null;
   const { anchorX, anchorY } = queue.layers[places[0]];
-  const [walk, steadyWalk] = [walkOf(path, progress), walkOf(path, calm(progress))];
+  const [walk, steadyWalk] = [walkOf(path, progress, length), walkOf(path, calm(progress), length)];
   return {
     moves: progress.kind === 'points',
     wobbles: Boolean(progress.wobble),
-    place: (frame, steady) => {
+    place: (frame, steady, inner) => {
       const { x, y } = pathAt(path, walkerLength(steady ? steadyWalk : walk, queue, places[0], frame));
-      return { x: x - anchorX, y: y - anchorY };
+      return { x: x - anchorX + inner.x, y: y - anchorY + inner.y };
     },
     opacity: () => 1,
   };

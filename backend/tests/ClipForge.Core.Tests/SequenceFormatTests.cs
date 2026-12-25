@@ -84,7 +84,7 @@ public sealed class SequenceFormatTests
         AssemblyOperation[] refused =
         [
             new SetVideoFinish(Piece, new()), new ZoomSegment(Piece, "in", 10, null, new(.5, .5, .2, .2), 1.2, 6, null),
-            new PutBroll(Guid.NewGuid(), "asset", 0, 10, true), new PutGraphics(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, 10, 0)
+            new PutBroll(Guid.NewGuid(), "asset", 0, 10, true)
         ];
         foreach (var operation in refused)
         {

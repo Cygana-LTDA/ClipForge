@@ -13,6 +13,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -291,7 +292,7 @@ def test_a_run_compiles_when_a_source_is_newer_than_what_the_lane_built(tmp_path
     source.parent.mkdir(parents=True)
     source.write_text("class A;", encoding="utf-8")
     assert run_tests.compiles("api", run_tests.LIGHT, tmp_path) and not run_tests.compiles("scripts", run_tests.LIGHT, tmp_path)
-    built = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin" / "ClipForge.Api" / "debug" / "ClipForge.Api.dll"
+    built = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin" / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
     built.parent.mkdir(parents=True)
     built.write_bytes(b"")
     os.utime(source, (1000, 1000))
@@ -437,7 +438,8 @@ def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
             run_tests.jq.release(queue, other, handle)
 
 
-def test_two_runs_of_one_lane_never_write_in_the_same_folder():
+def test_two_runs_of_one_lane_never_write_in_the_same_folder(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: True)     # not what this checkout has compiled
     quick, second = run_tests.QUICK, f"{run_tests.QUICK}-2"
     with run_tests.output_folder("api", quick) as api, run_tests.output_folder("core", quick) as core, \
             run_tests.output_folder("vertical-ad", quick) as ad:
@@ -648,6 +650,8 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["canais/lotus.md"], {"scripts": []}),
     (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "pixelstudio": ["test_organizacao.py"]}),
     (["pixelstudio/README.md"], {"pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
+    (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
     (["skills/clipforge-publication-packager/fixtures/a.json"],
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),
@@ -784,6 +788,7 @@ def test_a_filter_that_finds_nothing_is_not_an_ok(monkeypatch, capfd):
         (folder / name).write_text(trx.format('<UnitTestResult testName="x"/>' * found[suite]), encoding="utf-8")
         return 0
 
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)            # no build ahead of the queue
     monkeypatch.setattr(run_tests, "run_process", run_process)
     ask = ["core", "api", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]
     assert run_tests.main(ask) == run_tests.NO_TEST_FOUND
@@ -1459,3 +1464,140 @@ def test_a_catalogue_the_library_reads_also_runs_the_library():
         plan, _ = run_tests.plan_changed([path])
         assert plan["library"] == [] and suite in plan, path
     assert "library" not in run_tests.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]
+
+
+# --- what a focused run nobody made before should take ------------------------------------------
+
+def timed(group: str, **tests: float) -> list:
+    return [run_tests.time_limit.Timed(group, name.removesuffix("_render"), {"": seconds}, "render" if name.endswith("_render") else "logic")
+            for name, seconds in tests.items()]
+
+
+def foresee(suite: str, *args: str) -> tuple[float, bool]:
+    seconds, guess = run_tests.foresee(suite, list(args), False)
+    return seconds - (run_tests.START_S[run_tests.SUITES[suite][-1 if suite != "animation" else 1].kind]), guess
+
+
+def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
+    """404 s of `Sequence|Editing|Montage` went in as 30 (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    run_tests.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
+    ask = lambda expression: foresee("api", "--filter", expression)
+    assert ask("FullyQualifiedName~Sequence|FullyQualifiedName~Editing") == (360, False)    # two classes at a time, never less than one
+    assert ask("FullyQualifiedName~Sequence&Category!=Render") == (300, False)
+    assert ask("(FullyQualifiedName~Editing|ClassName=N.Outra)&FullyQualifiedName!~Quatro") == (40, False)
+    assert ask("Name=Tres") == ask("editingtests") == (40, False)
+    assert ask("FullyQualifiedName~Editing|FullyQualifiedName~Nova")[1]             # one of the two was never timed
+    assert ask("FullyQualifiedName~(")[1] and ask("Name=")[1]                       # nor is what does not parse
+
+
+def test_a_class_counts_by_the_last_run_in_parts_until_its_tests_are_timed(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    monkeypatch.setattr(run_tests, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
+    run_tests.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Editing") == (70, False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Outra") == (9, False)
+
+
+def test_a_file_of_pytest_or_of_node_is_expected_to_take_its_tests():
+    file = "scripts/tests/test_run_tests.py"
+    run_tests.keep_test_seconds("scripts", [*timed(file, test_a=20, test_b=5, test_c_render=70), *timed("scripts/tests/test_deliveries.py", test_a=3)], True)
+    assert foresee("scripts", "test_run_tests.py") == (95, False)
+    assert foresee("scripts", f"{file}::test_a") == (20, False)
+    assert foresee("scripts", "test_run_tests.py", "-k", "test_a or test_c", "-m", "not render") == (20, False)
+    assert foresee("scripts", "-k", "not test_c") == (28, False)
+    assert foresee("scripts", "test_run_tests.py", "test_commit_paths.py")[1]
+    node = sorted((run_tests.ROOT / "animation" / "tests").glob("*.test.ts"))[0].relative_to(run_tests.ROOT).as_posix()
+    run_tests.keep_test_seconds("animation", [*timed(node, um=2), *timed(node, **{"grupo > dois": 4})], True)
+    assert foresee("animation", node) == (6, False) and foresee("animation", node, "--test-name-pattern=^grupo dois$") == (4, False)
+
+
+def test_what_nobody_timed_is_a_guess_as_long_as_the_long_runs_of_its_suite():
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (run_tests.UNKNOWN_FOCUS_S, True)
+    for index, seconds in enumerate((5, 10, 50, 70)):
+        run_tests.keep_seconds("scripts", [f"test_{index}.py"], False, seconds, 0)
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (70, True)
+    assert run_tests.foresee("scripts", ["test_1.py"], False) == (10, False)        # this same request, the last time
+    assert not run_tests.only_a_guess({"scripts": []}, False) and run_tests.only_a_guess({"scripts": [], "core": ["x"]}, False)
+
+
+def test_the_time_of_each_test_is_kept_from_the_ones_that_passed():
+    run_tests.keep_test_seconds("scripts", timed("a.py", test_a=1, test_b=2), True)
+    failed, skipped = timed("a.py", test_a=9, test_b=9)
+    failed.failed, skipped.skipped = True, True
+    run_tests.keep_test_seconds("scripts", [failed, skipped, *timed("b.py", test_c=3)], False)
+    assert {test: took[0] for test, took in run_tests.known_tests("scripts").items()} == {"a.py::test_a": 1, "a.py::test_b": 2, "b.py::test_c": 3}
+    run_tests.keep_test_seconds("scripts", timed("b.py", test_c=4), True)           # the whole suite: the others are gone
+    assert list(run_tests.known_tests("scripts")) == ["b.py::test_c"]
+
+
+# --- what does not compile is said before the queue ---------------------------------------------
+
+@pytest.fixture
+def compiler(monkeypatch):
+    """The commands of the builds, with nothing compiled yet and a compiler that only answers `code`."""
+    ran = SimpleNamespace(code=0, commands=[], stale={"api", "core"})
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane, *a: suite in ran.stale)
+    monkeypatch.setattr(run_tests, "run_process", lambda cmd, *a, **k: ran.commands.append(cmd) or ran.code)
+    return ran
+
+
+def test_what_does_not_compile_never_enters_the_queue(compiler, monkeypatch, capfd):
+    """Three agents waited for the whole queue to read an error of C# (24/12/2026)."""
+    compiler.code = 1
+    monkeypatch.setattr(run_tests, "test_turn", lambda *a, **k: pytest.fail("entrou na fila"))
+    assert run_tests.main(["core", "--no-reuse", "--", "--filter", "FullyQualifiedName~X"]) == 1
+    assert [cmd[:2] for cmd in compiler.commands] == [["dotnet", "build"]]
+    assert "não compila. Parei antes da fila" in capfd.readouterr().out
+
+
+def test_the_build_ahead_of_the_queue_goes_where_the_tests_look_and_only_when_needed(compiler):
+    ahead = lambda plan: run_tests.compile_first(plan, run_tests.QUICK, {}, 0)
+    assert ahead({"scripts": [], "api": []}) == {} and len(compiler.commands) == 1
+    cmd = compiler.commands.pop()
+    assert "-m:2" in cmd and cmd[-1] == str(run_tests.ROOT / run_tests.DOTNET_OUTPUT / run_tests.QUICK)
+    compiler.stale.clear()
+    assert ahead({"api": []}) == {} == ahead({"core": []}) and not compiler.commands
+
+
+def test_no_build_goes_ahead_beside_a_measurement_or_another_build(compiler, monkeypatch):
+    ahead = lambda: run_tests.compile_first({"api": []}, run_tests.QUICK, {}, 0)
+    with monkeypatch.context() as patch:
+        patch.setattr(run_tests.scheduler, "measure_lock_holder", lambda: {"pid": 1})
+        assert ahead() == {} and not compiler.commands
+    monkeypatch.setattr(run_tests, "BUILD_WAIT_S", 0.1)
+    with run_tests.only_compiler() as first:
+        assert first and ahead() == {} and not compiler.commands
+    assert ahead() == {} and compiler.commands
+
+
+def test_the_types_are_checked_ahead_only_for_the_whole_suite(compiler, tmp_path):
+    tsc = tmp_path / "animation" / "node_modules" / "typescript" / "bin" / "tsc"
+    ahead = lambda args: run_tests.compile_first({"animation": args}, run_tests.QUICK, {}, 0, tmp_path)
+    compiler.code = 2
+    assert ahead([]) == {}                                              # no packages here: its build will say so
+    tsc.parent.mkdir(parents=True)
+    tsc.write_text("")
+    assert ahead(["tests/a.test.ts"]) == {} and not compiler.commands   # node runs them without the types
+    assert ahead([]) == {"animation": 2} and compiler.commands[0][1] == str(tsc)
+
+
+def test_a_net_suite_takes_the_folder_of_any_lane_where_nothing_is_left_to_compile(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: lane != run_tests.LIGHT)
+    with run_tests.output_folder("api", run_tests.GENERAL) as one, run_tests.output_folder("core", run_tests.GENERAL) as two, \
+            run_tests.output_folder("core", run_tests.GENERAL) as three, run_tests.output_folder("api", run_tests.GENERAL, wait=False) as none:
+        assert (one, two, three, none) == (run_tests.LIGHT, run_tests.GENERAL, f"{run_tests.GENERAL}-2", None)
+
+
+def test_what_the_other_net_suite_compiled_does_not_count(tmp_path):
+    output = tmp_path / run_tests.DOTNET_OUTPUT / run_tests.LIGHT / "bin"
+    tests = tmp_path / "backend" / "tests" / "ClipForge.Core.Tests" / "A.cs"
+    for path in (tests, output / "ClipForge.Core.Tests" / "debug" / "ClipForge.Core.dll"):
+        path.parent.mkdir(parents=True)
+        path.write_text("")
+    assert not run_tests.compiles("core", run_tests.LIGHT, tmp_path)
+    dll = output / "ClipForge.Api.Tests" / "debug" / "ClipForge.Api.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_text("")
+    os.utime(tests, (time.time() + 60,) * 2)
+    assert run_tests.compiles("core", run_tests.LIGHT, tmp_path) and not run_tests.compiles("api", run_tests.LIGHT, tmp_path)

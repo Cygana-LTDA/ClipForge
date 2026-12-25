@@ -10,6 +10,7 @@
  */
 import type { CatalogEntry } from '../manifest/types.ts';
 import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRouteEntry } from '../elements/map/route/manifest.ts';
 import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
 import { spriteSwarmEntry } from '../elements/map/sprite-swarm/manifest.ts';
 import { scaleCompareEntry } from '../elements/map/scale-compare/manifest.ts';
@@ -78,7 +79,7 @@ import { perLetterScatterEntry } from '../elements/text/per-letter-scatter/manif
 import { markerHighlightEntry } from '../elements/text/marker-highlight/manifest.ts';
 import { sceneTitleEntry, sceneTitleEntryV2 } from '../elements/text/scene-title/manifest.ts';
 import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
-import { moveEntry, moveEntryV2 } from '../elements/motion/move/manifest.ts';
+import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -179,6 +180,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   arrowEntry,
   // F5 maps.
   mapRevealEntry,
+  mapRouteEntry,
   mapFlagFillEntry,
   spriteSwarmEntry,
   scaleCompareEntry,
@@ -250,6 +252,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   receptionCounterEntry,
   moveEntry,
   moveEntryV2,
+  moveEntryV3,
   pathEntry,
   // scaffold:elements
 ];

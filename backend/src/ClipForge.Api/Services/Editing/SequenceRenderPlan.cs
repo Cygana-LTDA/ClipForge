@@ -120,9 +120,12 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         {
                             var last = previous.End - segments[previous.SegmentId].StartFrame - 1;
                             var frozen = VideoLayer(previous, last, last + 1);
-                            var plate = $"hold{nodeIndex++}";
-                            var alpha = dip ? Alpha($"max(0,1-2*({Progress(transition, $"N+{localFrom}")}))") : "";
-                            graph.Add($"[{frozen}]tpad=stop={transitionLength - 1}:stop_mode=clone{alpha},setpts=PTS+{offset}[{plate}]");
+                            var holding = nodeIndex++;
+                            var plate = $"hold{holding}";
+                            // The frozen frame belongs to the previous segment, which may be see-through on its own.
+                            Fade(graph, holding, $"[{frozen}]tpad=stop={transitionLength - 1}:stop_mode=clone",
+                                dip ? $"max(0,1-2*({Progress(transition, $"N+{localFrom}")}))" : "1", transitionLength,
+                                FadesFast(entry), translucent: true, $",setpts=PTS+{offset}[{plate}]");
                             Overlay(plate);
                         }
                     }
@@ -235,21 +238,21 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             var finish = entry?.VideoFinish ?? (edit?.Appearance is { FillsScreen: true }
                 ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance, Geometry)) : null);
             if (finish is not null)
-                FinishVideo(graph, i, finish, from, to, opacity);
+                FinishVideo(graph, i, finish, from, to, opacity, FadesFast(entry));
             else if (SequenceHorizontal.Is(Document.Format))
                 // The original has the shape of the screen (SequenceHorizontalPicture.SourceProblem), give or take a few lines of
                 // coding: it fills the screen, with no blurred copy behind and no bars.
-                graph.Add($"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
-                    $"setsar=1,format=yuva420p{Alpha(opacity)}[layer{i}]");
+                Fade(graph, i, $"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
+                    "setsar=1,format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             else
             {
                 graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");
-                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},boxblur=20:10[b{i}]");
+                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},{HiddenBackground.Blur(Covers(layout))}[b{i}]");
                 graph.Add($"[fg{i}]crop=iw*{Num(layout.CropWidth)}:ih*{Num(layout.CropHeight)}:iw*{Num(layout.CropX)}:ih*{Num(layout.CropY)}," +
                     $"scale={Width}:{Height}:force_original_aspect_ratio=decrease," +
                     $"scale=trunc(iw*{Num(layout.Scale)}/2)*2:trunc(ih*{Num(layout.Scale)}/2)*2,setsar=1[f{i}]");
-                graph.Add($"[b{i}][f{i}]overlay=(W-w)/2+({Num(layout.PositionX * Width / 2)}):(H-h)/2+({Num(layout.PositionY * Height / 2)})," +
-                    $"format=yuva420p{Alpha(opacity)}[layer{i}]");
+                Fade(graph, i, $"[b{i}][f{i}]overlay=(W-w)/2+({Num(layout.PositionX * Width / 2)}):(H-h)/2+({Num(layout.PositionY * Height / 2)})," +
+                    "format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             }
             return $"layer{i}";
         }
@@ -327,6 +330,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 picture = next;
             }
         }
+
+        bool FadesFast(AssemblySegment? entry) => entry is not null && Document.Assembly!.FadesFast(entry);
 
         long HistoricalFade(double? seconds, int rate) =>
             Document.BaseVersion == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;

@@ -81,7 +81,7 @@ public sealed class VerticalAdEditCaptionBoxTests
     [InlineData("""{"color": "#00000080"}""", "$.takes[0].caption.box.color")]
     [InlineData("""{"opacity": 0}""", "$.takes[0].caption.box.opacity")]
     [InlineData("""{"opacity": 1.2}""", "$.takes[0].caption.box.opacity")]
-    [InlineData("""{"padding": 41}""", "$.takes[0].caption.box.padding")]
+    [InlineData("""{"padding": 1081}""", "$.takes[0].caption.box.padding")]
     [InlineData("""{"radius": -1}""", "$.takes[0].caption.box.radius")]
     [InlineData("""{"radius": null}""", "$.takes[0].caption.box.radius")]
     public void Invalid_boxes_are_rejected(string box, string path)

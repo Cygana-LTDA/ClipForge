@@ -25,7 +25,7 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 
 | Exigência | Como lidar |
 |---|---|
-| `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
+| `variant: "ad"` precisa do campo `endCard` | Com tela final, `{"seconds": x}`; sem ela, `"none"`. |
 | `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
 | Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
 | Os climas prontos do `musicgen.py` são três | Outro clima: `--mood-file` com [um clima próprio](trilha.md), ou faixa licenciada. |
@@ -42,6 +42,7 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 | `captions.style` | y 1180, 64 px, branco, negrito, centrado, com sombra; cada palavra salta | [as opções de legenda](edit-json.md#posição-e-estilo-da-legenda) |
 | `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
+| `colors` nas cenas `Scenes.*` | card escuro, texto branco e os tons dos vídeos aprovados | [`opts.colors` ou `Scenes.colors`](scenes.md#cores-das-cenas) |
 | palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
 O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; o `timeline.js` decide o que se vê e esconde o resto com `S($(id), 0)` em todo quadro (`examples/scenes-demo/` mostra como). Outro desenho vai em `overlay.html` e `overlay.css`.
@@ -53,7 +54,7 @@ As saídas que existem hoje, para misturar conforme o estilo escolhido:
 | Parte | Saídas |
 |---|---|
 | Abertura | `"intro": {"seconds": 0}` e nenhum `CONTENT.hook`: começa na gravação, sem título. Com título: outro tamanho, peso ou lugar para `#hook` em `overlay.css` (com `!important`, que o template também usa), sem `*` para não ter pílula. |
-| Final | `"variant": "organic"` com `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
+| Final | `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
 | Desenho próprio | `overlay.html` e `overlay.css`, com o `timeline.js` mostrando os seus elementos no lugar dos do template. |
 
 Vazio não esconde: sem `CONTENT.endButton`, o botão aparece sem texto. Confira num quadro do `preview.py`.

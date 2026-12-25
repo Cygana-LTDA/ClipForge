@@ -1,0 +1,274 @@
+{
+ "video": "lotus-historia-v1",
+ "dur": 49.5,
+ "falas": [
+  {
+   "id": "lotus-f01",
+   "quem": "fornecedor",
+   "texto": "Isso aí é com ele.",
+   "ini": 0.12,
+   "dur": 2.17
+  },
+  {
+   "id": "lotus-f02",
+   "quem": "padeira",
+   "texto": "E eu falo com quem?",
+   "ini": 2.87,
+   "dur": 2.17
+  },
+  {
+   "id": "lotus-f03",
+   "quem": "padeira",
+   "texto": "Ninguém se entende, e eu abro em quinze dias.",
+   "ini": 6.883,
+   "dur": 3.71
+  },
+  {
+   "id": "lotus-f04",
+   "quem": "lotus",
+   "texto": "Então agora é uma conversa só.",
+   "ini": 10.77,
+   "dur": 2.56
+  },
+  {
+   "id": "lotus-f05",
+   "quem": "lotus",
+   "texto": "Cada um sabe a sua parte. Vamos?",
+   "ini": 13.353,
+   "dur": 2.94
+  },
+  {
+   "id": "lotus-f06",
+   "quem": "padeira",
+   "texto": "Vai dar tempo?",
+   "ini": 18.803,
+   "dur": 1.4
+  },
+  {
+   "id": "lotus-f07",
+   "quem": "lotus",
+   "texto": "Se um souber do outro, dá.",
+   "ini": 20.27,
+   "dur": 2.56
+  },
+  {
+   "id": "lotus-f08",
+   "quem": "lotus",
+   "texto": "Rede, caixa, computador. Tudo conversando.",
+   "ini": 22.937,
+   "dur": 2.17
+  },
+  {
+   "id": "lotus-f09",
+   "quem": "padeira",
+   "texto": "Gente... e o pão?",
+   "ini": 26.783,
+   "dur": 1.79
+  },
+  {
+   "id": "lotus-f10",
+   "quem": "lotus",
+   "texto": "Aí é com todo mundo.",
+   "ini": 31.65,
+   "dur": 2.17
+  },
+  {
+   "id": "lotus-f11",
+   "quem": "fornecedor",
+   "texto": "Quem fez esse pão?",
+   "ini": 44.383,
+   "dur": 1.79
+  },
+  {
+   "id": "lotus-f12",
+   "quem": "lotus",
+   "texto": "Foi ele!",
+   "ini": 46.187,
+   "dur": 1.02
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 1.333,
+   "sala": "padaria_vazia",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 1.333,
+   "dur": 1.417,
+   "sala": "padaria_vazia",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 2.75,
+   "dur": 2.417,
+   "sala": "padaria_vazia",
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 5.167,
+   "dur": 1.667,
+   "sala": "rua_fria",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 6.833,
+   "dur": 1.917,
+   "sala": "lotus_mesa",
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 8.75,
+   "dur": 2.0,
+   "sala": "lotus_mesa",
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 10.75,
+   "dur": 2.583,
+   "sala": "lotus_mesa",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 13.333,
+   "dur": 3.0,
+   "sala": "lotus_mesa",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 16.333,
+   "dur": 1.75,
+   "sala": "rua_tarde",
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 18.083,
+   "dur": 2.167,
+   "sala": "padaria_obra",
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 20.25,
+   "dur": 2.667,
+   "sala": "padaria_obra",
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 22.917,
+   "dur": 2.25,
+   "sala": "padaria_pronta",
+   "entra": null
+  },
+  {
+   "plano": 13,
+   "ini": 25.167,
+   "dur": 1.417,
+   "sala": "rua_alva",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 26.583,
+   "dur": 1.5,
+   "sala": "padaria_pronta",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 28.083,
+   "dur": 2.167,
+   "sala": "padaria_pronta",
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 30.25,
+   "dur": 1.0,
+   "sala": "padaria_pronta",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 31.25,
+   "dur": 2.583,
+   "sala": "padaria_pronta",
+   "entra": null
+  },
+  {
+   "plano": 18,
+   "ini": 33.833,
+   "dur": 2.167,
+   "sala": "padaria_massa",
+   "entra": null
+  },
+  {
+   "plano": 19,
+   "ini": 36.0,
+   "dur": 1.417,
+   "sala": "padaria_massa",
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 37.417,
+   "dur": 1.333,
+   "sala": "padaria_massa",
+   "entra": null
+  },
+  {
+   "plano": 21,
+   "ini": 38.75,
+   "dur": 1.25,
+   "sala": "padaria_massa",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 40.0,
+   "dur": 1.917,
+   "sala": "padaria_pao",
+   "entra": null
+  },
+  {
+   "plano": 23,
+   "ini": 41.917,
+   "dur": 1.917,
+   "sala": "padaria_pao",
+   "entra": null
+  },
+  {
+   "plano": 24,
+   "ini": 43.833,
+   "dur": 2.333,
+   "sala": "padaria_pao",
+   "entra": null
+  },
+  {
+   "plano": 25,
+   "ini": 46.167,
+   "dur": 1.333,
+   "sala": "padaria_pao",
+   "entra": null
+  },
+  {
+   "plano": 26,
+   "ini": 47.5,
+   "dur": 2.0,
+   "sala": "padaria_pao",
+   "entra": null
+  }
+ ]
+}

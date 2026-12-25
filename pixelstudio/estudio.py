@@ -480,8 +480,7 @@ class Video:
             img=S.compoe(g,at,(),[valor(f,t,p) for f in p.focos if valor(f,t,p).get('forca',.5)>0]); info.update(cam=cam,movel=g['T'],prof=g['prof'],fora=~np.isfinite(g['prof']),S=S)
         for c in p.close:
             if not valor(c.visivel,t,p): continue
-            f=valor(c.fundo,t,p)
-            if formato.HORIZONTAL: f=0 if any(a.get('close') for a in info['atores']) else max(valor(q.fundo,t,p) or 0 for q in p.close if valor(q.visivel,t,p))      # uma vez só, antes do primeiro: senão o segundo close escurece o primeiro
+            f=0 if any(a.get('close') for a in info['atores']) else max(valor(q.fundo,t,p) or 0 for q in p.close if valor(q.visivel,t,p))      # uma vez só, antes do primeiro: senão o segundo close escurece o primeiro
             if f and p.sala:
                 if s.anota and not c.lustre: fios,_,recs=S.pendentes(); info['fio']=S.mascara(g,fios,recs)
                 if c.lustre=='inteiro': _,tudo,recs=S.pendentes(); img=efeitos.simplifica(img,f,S.mascara(g,tudo,recs))

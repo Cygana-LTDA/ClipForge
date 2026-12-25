@@ -242,6 +242,9 @@ class Plan:
                 base: dict | None, segments: list[dict] | None, frames: dict | None) -> dict:
         out, _ = build.output_paths(ed, self.args.output, self.args.cover_output)
         item = {"output": str(out), "remux": True}
+        warnings = build.old_delivery_warnings(ed, self.args.output, self.args.cover_output)
+        if warnings:
+            item["warnings"] = warnings
         if out.exists() and not self.args.overwrite:
             item["error"] = "a entrega já existe: o compose para; dê outro nome ou passe --overwrite"
         if timing is None:
@@ -436,6 +439,7 @@ def summary(doc: dict, path: Path) -> list[str]:
                     lines.append(f"    {item['note']}")
                 if item.get("error"):
                     lines.append(f"    ! {item['error']}")
+                lines += [f"    ! {w}" for w in item.get("warnings", [])]
                 lines.append(f"    remux da entrega: {item['output']}")
         est = ver["estimate"]
         parts = [f"{st} ~{s:.0f} s" for st, s in est["stages"].items()]

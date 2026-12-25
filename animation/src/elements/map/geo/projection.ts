@@ -101,13 +101,21 @@ export function focusFeatures(codes: readonly string[], islands = false): GeoFea
  * crossing the antimeridian, like Russia, stays in one piece); the azimuthal
  * one is centered on the focus centroid. `framing` other than `mainland`
  * takes the near islands too, and `islands` leaves Antarctica out of the world.
+ * `center` is another longitude for the middle, for a route that would cross the border of the map.
  */
-export function fitProjection(kind: ProjectionKind, focus: readonly string[], box: Box, padding = 0, framing: Framing = 'mainland'): GeoProjection {
+export function fitProjection(kind: ProjectionKind, focus: readonly string[], box: Box, padding = 0, framing: Framing = 'mainland', center?: number): GeoProjection {
   const projection = baseProjection(kind).precision(0.2);
   const extent: [Position, Position] = [
     [box.left + padding, box.top + padding],
     [box.right - padding, box.bottom - padding],
   ];
+  if (focus.length === 0 && center !== undefined) {
+    projection.rotate([-center, kind === 'azimuthal-equal-area' ? -20 : 0]);
+    // Just short of the border on each side: on it, a point may fall on the other one.
+    const around = (south: number, north: number) => ({ type: 'MultiPoint', coordinates: [[center - 179.9, 0], [center + 179.9, 0], [center, south], [center, north]] }) as GeoGeometry;
+    if (kind === 'mercator') return projection.fitExtent(extent, around(-58, 78));
+    return projection.fitExtent(extent, framing === 'islands' && kind !== 'azimuthal-equal-area' ? around(-56, 83.6) : SPHERE);
+  }
   if (focus.length === 0) {
     // Centered on Europe/Africa (10° E), like most reference world maps.
     projection.rotate([-10, kind === 'azimuthal-equal-area' ? -20 : 0]);
@@ -115,7 +123,8 @@ export function fitProjection(kind: ProjectionKind, focus: readonly string[], bo
     return projection.fitExtent(extent, kind === 'mercator' ? MERCATOR_WORLD : SPHERE);
   }
   const target = { type: 'FeatureCollection', features: focusFeatures(focus, framing !== 'mainland') } as GeoObject;
-  const [lon, lat] = geoCentroid(target);
+  const [middle, lat] = geoCentroid(target);
+  const lon = center ?? middle;
   projection.rotate(kind === 'azimuthal-equal-area' ? [-lon, -lat] : [-lon, 0]);
   return projection.fitExtent(extent, target);
 }

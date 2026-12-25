@@ -111,7 +111,7 @@ public sealed record VerticalAdCaptionKeyword(string Look, string? Color, string
 
 /// <summary>
 /// <c>box</c> of a caption style (capstyle.validate_style): <see cref="None"/> for <c>"none"</c> (a take turns the
-/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding 0-40 px, radius 0-40 px}</c>, all
+/// default's box off), else <c>{color "#RRGGBB", opacity &gt; 0 and &lt;= 1, padding and radius 0-1080 px}</c>, all
 /// optional (null keeps capstyle.BOX_DEFAULTS: black, 0.55, 8 px, 12 px). engine.js sets it inline on each plain word
 /// span; keyword pills keep their own background.
 /// </summary>
@@ -182,8 +182,8 @@ public sealed record VerticalAdHook(
 
 /// <summary>
 /// Validated <c>clipforge.vertical-ad-edit</c> v1 or v2. Paths keep the exact text of the document: <c>sources</c>,
-/// <c>music.file</c> and <c>overlay.*</c> are relative to the edit.json folder, while <c>output</c> and
-/// <c>cover.output</c> are relative to the repository root (the Skill's <c>repo_path</c>).
+/// <c>music.file</c>, <c>overlay.*</c>, <c>output</c> and <c>cover.output</c> are relative to the edit.json folder
+/// (the last two were relative to the repository root until 24/12/2026).
 /// </summary>
 public sealed record VerticalAdEdit(
     int Version,
@@ -280,7 +280,10 @@ public static class VerticalAdEditContract
     private static readonly string[] LayerFeatherEdges = ["left", "right", "top", "bottom"];
     private static readonly string[] CaptionStyleKeys =
         ["y", "size", "outline", "shadow", "box", "color", "weight", "case", "align", "x", "enter", "keyword"];
-    private static readonly string[] CaptionCases = ["upper", "none"];
+    // The frame is the limit of a caption (capstyle.py): 1920 px of letter, 1080 px of stroke, shadow or box. What only
+    // makes it hard to read is a warning of the build.
+    private const double CaptionPixels = 1080;
+    private static readonly string[] CaptionCases = ["upper", "lower", "none"];
     private static readonly string[] CaptionAligns = ["center", "left", "right"];
     private static readonly string[] CaptionEnters = ["pop", "fade", "cut", "group"];
     private static readonly string[] ReviewKeys = ["rhythm", "glitchMax", "musicUnderVoiceDb"];
@@ -299,7 +302,7 @@ public static class VerticalAdEditContract
     public const int SiteMaxKeys = 50;
     public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
-    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
     private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
@@ -311,16 +314,6 @@ public static class VerticalAdEditContract
         var edit = Read(document.RootElement, reader);
         return new(edit, reader.Errors);
     }
-
-    /// <summary>
-    /// <c>colors</c> may only override keys that the brand kit (<c>brands/&lt;brand&gt;/brand.json</c>) already
-    /// defines: an unknown key would become a CSS variable no template rule reads (same rule as
-    /// <c>build.apply_color_overrides</c>).
-    /// </summary>
-    public static IReadOnlyList<VerticalAdContractError> ValidateColorKeys(VerticalAdEdit edit, IReadOnlyCollection<string> kitKeys) =>
-        edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
-            .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
-                $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
 
     /// <summary>
     /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
@@ -508,8 +501,8 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s), take any
-    /// length up to 60 s, or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
+    /// An ad says what it wants: <c>endCard.seconds</c> or <c>"endCard": "none"</c>, where the last take is the last frame.
+    /// Organic videos default to a short card (2.0 s) and take any length up to 60 s, or <c>"none"</c> (<c>adlib.end_card_seconds</c>).
     /// </summary>
     private static (double Seconds, string Mode) ReadEndCard(ContractReader reader, JsonElement root, string variant)
     {
@@ -520,15 +513,10 @@ public static class VerticalAdEditContract
             reader.Error("missing_property", "$.endCard", "Campo obrigatório ausente.");
             return (0, "card");
         }
-        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none")
-        {
-            if (!organic)
-                reader.Error("end_card_none_requires_organic", "$.endCard", "endCard \"none\" só existe com \"variant\": \"organic\"; anúncios mantêm a tela final.");
-            return (0, "none");
-        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none") return (0, "none");
         if (value.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", "$.endCard", organic ? "endCard deve ser {\"seconds\": ...} ou \"none\"." : "endCard deve ser {\"seconds\": ...}.");
+            reader.Error("invalid_type", "$.endCard", "endCard deve ser {\"seconds\": ...} ou \"none\".");
             return (0, "card");
         }
         var seconds = reader.RequiredNumber(value, "seconds", "$.endCard.seconds", 0, 60) ?? 0;
@@ -1449,9 +1437,10 @@ public static class VerticalAdEditContract
         foreach (var property in map.EnumerateObject())
         {
             var path = $"$.colors.{property.Name}";
-            if (!ColorKeyRegex.IsMatch(property.Name))
+            // adlib.COLOR_KEY: brand.css writes --<key> and --<key>Rgb next to --font. A key the kit lacks is a colour of this video.
+            if (!ColorKeyRegex.IsMatch(property.Name) || property.Name == "font" || property.Name.EndsWith("Rgb", StringComparison.Ordinal))
             {
-                reader.Error("invalid_color_key", path, "A chave de cor deve ser um nome de cor do brand.json.");
+                reader.Error("invalid_color_key", path, "A chave de cor deve ter só letras, números, _ e -, começar por letra e não ser \"font\" nem terminar em Rgb.");
                 continue;
             }
             var value = reader.ReadString(property.Value, path, 7, allowNull: false);
@@ -1592,7 +1581,7 @@ public static class VerticalAdEditContract
             ? ReadFaceCheck(reader, faceCheckedValue, path + ".faceChecked") : null;
         var y = element.TryGetProperty("y", out var yValue) ? reader.ReadNumber(yValue, path + ".y", 60, 1860, false, allowNull: false) : null;
         var size = element.TryGetProperty("size", out var sizeValue)
-            ? reader.ReadNumber(sizeValue, path + ".size", 24, 120, false, allowNull: false) : null;
+            ? reader.ReadNumber(sizeValue, path + ".size", 1, 1920, false, allowNull: false) : null;
         VerticalAdCaptionOutline? outline = null;
         if (element.TryGetProperty("outline", out var outlineValue))
         {
@@ -1602,7 +1591,7 @@ public static class VerticalAdEditContract
             else
             {
                 RejectUnknownProperties(reader, outlineValue, path + ".outline", ["width", "color"]);
-                var w = reader.ReadNumber(width, path + ".outline.width", 0, 12, exclusiveMinimum: true, allowNull: false);
+                var w = reader.ReadNumber(width, path + ".outline.width", 0, CaptionPixels, exclusiveMinimum: true, allowNull: false);
                 var color = ReadCaptionColor(reader, outlineValue, path + ".outline.color");
                 if (w is not null) outline = new(false, w.Value, color);
             }
@@ -1621,9 +1610,9 @@ public static class VerticalAdEditContract
             {
                 RejectUnknownProperties(reader, shadowValue, path + ".shadow", ["x", "y", "blur", "color"]);
                 double? Offset(string name) => shadowValue.TryGetProperty(name, out var v)
-                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -40, 40, false, allowNull: false) : null;
+                    ? reader.ReadNumber(v, $"{path}.shadow.{name}", -CaptionPixels, CaptionPixels, false, allowNull: false) : null;
                 var blur = shadowValue.TryGetProperty("blur", out var blurValue)
-                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, 60, false, allowNull: false) : null;
+                    ? reader.ReadNumber(blurValue, path + ".shadow.blur", 0, CaptionPixels, false, allowNull: false) : null;
                 shadow = new(null, Offset("x"), Offset("y"), blur, ReadCaptionColor(reader, shadowValue, path + ".shadow.color"));
             }
             else reader.Error("invalid_type", path + ".shadow", "shadow deve ser o nome de um preset ou um objeto {x, y, blur, color}.");
@@ -1669,7 +1658,7 @@ public static class VerticalAdEditContract
                     reader.Error("missing_property", where + ".color", "Com look \"text\", diga a cor: sem ela a palavra-chave fica igual às outras.");
                 keyword = new(look, Hex(keywordValue, "color", where), look == "pill" ? Hex(keywordValue, "ink", where) : null,
                     look == "pill" && keywordValue.TryGetProperty("radius", out var radius)
-                        ? reader.ReadNumber(radius, where + ".radius", 0, 40, false, allowNull: false) : null);
+                        ? reader.ReadNumber(radius, where + ".radius", 0, CaptionPixels, false, allowNull: false) : null);
             }
         }
         return color is null && weight is null && letters is null && align is null && x is null && enter is null && keyword is null
@@ -1695,9 +1684,9 @@ public static class VerticalAdEditContract
         var opacity = element.TryGetProperty("opacity", out var opacityValue)
             ? reader.ReadNumber(opacityValue, path + ".opacity", 0, 1, exclusiveMinimum: true, allowNull: false) : null;
         var padding = element.TryGetProperty("padding", out var paddingValue)
-            ? reader.ReadNumber(paddingValue, path + ".padding", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(paddingValue, path + ".padding", 0, CaptionPixels, false, allowNull: false) : null;
         var radius = element.TryGetProperty("radius", out var radiusValue)
-            ? reader.ReadNumber(radiusValue, path + ".radius", 0, 40, false, allowNull: false) : null;
+            ? reader.ReadNumber(radiusValue, path + ".radius", 0, CaptionPixels, false, allowNull: false) : null;
         return new(false, color, opacity, padding, radius);
     }
 

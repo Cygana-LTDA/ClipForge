@@ -11,6 +11,7 @@ from . import LOTUS_BRANDS, Export, channel, tags
 
 MODULE = "animation"
 KIND_OF_CATEGORY = {"character": "character", "scene": "place"}      # every other category is something on the screen
+ICON_LABELS = ("Ícone", "Ícone fantasma")
 LICENSE = f"{OWN_WORK}; partes de terceiros em animation/THIRD_PARTY_NOTICES.md"
 
 
@@ -38,6 +39,14 @@ def _brands(entry: dict) -> list[str]:
     return list(dict.fromkeys("shiva-labs" if slug == "shiva" else slug for slug in named))
 
 
+def _icons(props: dict) -> list[str]:
+    """The icons an entry draws, by the name the document uses: the options of every prop called «Ícone», at any depth.
+    They are tags only to be found; the glossary has their names in Portuguese."""
+    own = [v for p in props.values() if p.get("type") == "enum" and p.get("label") in ICON_LABELS for v in p.get("values", []) if v != "none"]
+    inside = [_icons(p.get("fields") or (p.get("of") or {}).get("fields") or {}) for p in props.values()]
+    return [*own, *(name for names in inside for name in names)]
+
+
 def _declared(root: Path) -> dict[str, str]:
     """{id: the manifest.ts that declares it}; the manifest itself does not say where an entry comes from."""
     return {name: written(p, root) for p in _code(root) if p.name == "manifest.ts"
@@ -62,7 +71,7 @@ def export(root: Path) -> Export:
             owner = entry.get("owner", "")                   # absent when nobody has said: the card stays without one
             arm = owner if owner in LOTUS_BRANDS else ""
             out.items.append(item(MODULE, kind, entry["id"], entry["name"], version=str(entry["version"]),
-                                  summary=entry["description"], tags=tags(entry["category"], arm, *_brands(entry)),
+                                  summary=entry["description"], tags=tags(entry["category"], arm, *_brands(entry), *_icons(entry["props"])),
                                   owner=channel(owner), license=LICENSE,
                                   source=declared.get(entry["id"], "")))
     return out

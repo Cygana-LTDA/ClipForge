@@ -84,7 +84,7 @@ tempo são os da vertical.
 | `y` | inteiro 160–1560 | do modo | Centro vertical do bloco. |
 | `textCase` | `auto`, `upper`, `lower`, `none` | `auto` | `auto`: caixa alta no `punch`, minúsculas no `minimal`, como foi dito nos outros. |
 | `color` | cor | `fg` | Texto. |
-| `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill; `progressive`: cor da SelectionBox. |
+| `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill (use cor escura: a letra continua branca, e numa cor clara perde o contraste); `progressive`: cor da SelectionBox. |
 | `upcomingColor` | cor | `#707070` | Palavras por dizer no `progressive` (3,9:1 sobre o preto, acima do mínimo de texto grande). |
 | `blocks` | lista de `{ from, words }` (até 64; `words` 1–8) | — | Só na v5 e nos templates que a seguem: blocos com exatamente essas palavras. |
 | `size` | inteiro 24–160 | do modo | Tamanho da fonte; no `punch` é o máximo (a palavra encolhe para caber, até 56 px). |

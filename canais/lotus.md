@@ -84,8 +84,8 @@ depois do começo.
 | Sala `cygana` (`cygana_noite`, `cygana_amanhecer`, `cygana_apagada`) | O estúdio escuro da Cygana, com o painel de linhas | Nos vídeos da Cygana |
 | `apressado`, `vendedor_coco`, lugar `praia` | Elenco de apoio e lugar da primeira história da Cygana | Livres para qualquer marca |
 
-O olho da Cygana foi aprovado em 23/12/2026 («esta aprovado apenas o ultimo feito»): só a linha do símbolo oficial, sem íris, cílio nem pálpebra. Falta
-escolher entre a linha com luz (padrão provisório) e a chapada. A sala dela e as peças da primeira história foram aprovadas no mesmo dia («Aprovo, pode animar»). O elenco de apoio está no acervo e pode voltar.
+O olho da Cygana foi aprovado em 23/12/2026 («esta aprovado apenas o ultimo feito»): só a linha do símbolo oficial, sem íris, cílio nem pálpebra. O
+acabamento é a linha com luz, escolhido em 24/12/2026 («com luz»); a chapada continua no estúdio como opção. A sala dela e as peças da primeira história foram aprovadas no mesmo dia («Aprovo, pode animar»). O elenco de apoio está no acervo e pode voltar.
 
 ## Limites
 

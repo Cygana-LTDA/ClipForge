@@ -1,0 +1,12 @@
+# Duelo no galpão
+
+- **Canal:** AtomX.
+- **Vídeo aprovado:** `atomx-historia-v1.mp4`, 50 s, vertical, sem voz e sem música. Aprovado em 22/12/2026: «e sim aprovo os videos».
+- **Estúdio:** o de hoje desenha igual. Em 24/12/2026, 215 desenhos (oito por plano, em todos os planos) saíram idênticos, pixel por pixel, aos do vídeo aprovado. O código é o do commit que trouxe esta pasta.
+
+```bash
+python pixelstudio/historias/atomx-duelo-no-galpao/video.py planos     # o tempo de cada plano, sem desenhar
+python pixelstudio/historias/atomx-duelo-no-galpao/video.py final      # pede a vez da máquina e grava atomx-historia-v1.mp4 aqui
+```
+
+`roteiro.md` é o roteiro de que o vídeo saiu; onde o vídeo difere dele, vale o `video.py`. `tempos.json` traz o começo e a duração de cada plano e fala do vídeo aprovado. O MP4, as folhas e o `cache/` que saírem aqui ficam fora do Git.

@@ -9,6 +9,10 @@ usage:
                                                                        whose changed lines match
   python scripts/commit_paths.py -m MSG --take-lines AGENTS.md "mine"  only the matching lines, when another
                                                                        agent changed the line next to them
+  python scripts/commit_paths.py -m MSG --pick AGENTS.md 3fa9,b210.2   by the codes of --list: a hunk, a line of one
+  python scripts/commit_paths.py -m MSG --pick docs/index.html 3fa9,b210.2-4
+                                                                       the hunks, or lines of one, by the codes of
+                                                                       --list: no pattern, and no line by surprise
   python scripts/commit_paths.py -m MSG --patch mine.patch             plus a patch made against HEAD
 
 The commit is built in a private index from HEAD, so nothing another agent staged or left unstaged
@@ -17,17 +21,23 @@ index was built from (compare-and-swap): a commit that lands meanwhile makes thi
 Afterwards the real index points at the committed content for those paths only.
 
 Git does not know which agent wrote a line. So a file that every task edits (SHARED) is refused whole, a hunk that
-goes in says which of its lines the pattern did not match, and a whole file says how many hunks it takes.
+goes in says which of its lines the pattern did not match, removed ones too, a hunk that is cut says what stayed out,
+and a whole file says how many hunks it takes. A code of --list comes from the content of its hunk: when somebody changes
+that hunk, the code is refused instead of meaning another thing.
 """
 from __future__ import annotations
 
 import argparse
+import difflib
+import hashlib
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 HUNK_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
@@ -35,6 +45,7 @@ RETRIES = 5
 # Files every agent edits: whole, one of them takes somebody else's unfinished text along.
 SHARED = ("AGENTS.md", "docs/index.html", "skills/README.md", "scheduler/job-resources.json")
 SHOWN_LINES = 12
+SAME_LINE = 0.6                 # how alike two lines are, from 0 to 1, to be one that changed and not one out and one in
 
 
 class Refused(Exception):
@@ -89,36 +100,142 @@ def apply_hunks(old: bytes, chosen: list) -> bytes:
     return b"".join(lines)
 
 
-def matching_lines(path: str, hunk: tuple, patterns: list[str]) -> tuple | None:
-    """The part of a hunk whose lines match: of an insertion, the matching lines; of lines changed one for one, the
-    pairs where either side matches. Any other shape has no safe answer."""
-    start, count, removed, added = hunk
-    hit = lambda line: any(re.search(p, shown(line)) for p in patterns)
-    if not removed:
-        chosen = [line for line in added if hit(line)]
-    elif len(removed) == len(added):
-        chosen = [new if hit(old) or hit(new) else old for old, new in zip(removed, added)]
-        if chosen == removed:
-            return None
-    elif not any(hit(line) for line in removed + added):
-        return None
-    else:
+def likeness(old: bytes, new: bytes) -> float:
+    return difflib.SequenceMatcher(None, shown(old)[:400], shown(new)[:400], autojunk=False).ratio()
+
+
+def edits_of(hunk: tuple) -> list[tuple[bytes | None, bytes | None]]:
+    """A hunk as edits of one line, in order: (old, new) for a changed line, (old, None) for one that went out, (None, new)
+    for one that came in. Any of them can go in without the others. Each line pairs with the one most like it, without
+    crossing."""
+    _, _, removed, added = hunk
+    if not removed or not added or len(removed) * len(added) > 10_000:          # that many: only by whole lines
+        return [(old, None) for old in removed] + [(None, new) for new in added]
+    alike = [[likeness(old, new) for new in added] for old in removed]
+    best = [[0.0] * (len(added) + 1) for _ in range(len(removed) + 1)]
+    for i in range(len(removed) - 1, -1, -1):
+        for j in range(len(added) - 1, -1, -1):
+            pair = alike[i][j] + best[i + 1][j + 1] if alike[i][j] >= SAME_LINE else 0.0
+            best[i][j] = max(pair, best[i + 1][j], best[i][j + 1])
+    found, i, j = [], 0, 0
+    while i < len(removed) or j < len(added):
+        if i < len(removed) and j < len(added) and alike[i][j] >= SAME_LINE and best[i][j] == alike[i][j] + best[i + 1][j + 1]:
+            found.append((removed[i], added[j]))
+            i, j = i + 1, j + 1
+        elif i < len(removed) and (j == len(added) or best[i][j] == best[i + 1][j]):
+            found.append((removed[i], None))
+            i += 1
+        else:
+            found.append((None, added[j]))
+            j += 1
+    return found
+
+
+def with_edits(hunk: tuple, edits: list[tuple], chosen: list[bool]) -> tuple | None:
+    """The hunk with only the chosen edits; None when nothing of it is left to do."""
+    start, count, removed, _ = hunk
+    lines = [line for (old, new), take in zip(edits, chosen) if (line := new if take else old) is not None]
+    return None if lines == removed else (start, count, removed, lines)
+
+
+def matching_lines(path: str, hunk: tuple, patterns: list[str]) -> tuple[tuple | None, list[str]]:
+    """(the part of a hunk whose lines match, what stays out of it). A changed line goes in when either side matches; as
+    many out as in are changed one for one, in their order. A line that went out, does not match and has no new one in its
+    place is refused: nothing says who took it out."""
+    start, _, removed, added = hunk
+    hit = lambda line: line is not None and any(re.search(p, shown(line)) for p in patterns)
+    edits = list(zip(removed, added)) if len(removed) == len(added) else edits_of(hunk)
+    chosen = [hit(old) or hit(new) for old, new in edits]
+    if any(chosen) and any(new is None and not take for (_, new), take in zip(edits, chosen)):
         raise Refused(f"{path}, linha {start}: {len(removed)} linha(s) viraram {len(added)}, e não dá para separar por "
-                      "linha com segurança. Use --take (o trecho todo) ou --patch")
-    return (start, count, removed, chosen) if chosen else None
+                      f"linha com segurança: há linha apagada que o padrão não cita. Escolha pelas linhas de --list {path}, "
+                      "com --pick, ou use --take (o trecho todo) ou --patch")
+    return with_edits(hunk, edits, chosen), told(edits, [not take for take in chosen])
+
+
+def told(edits: list[tuple], which: list[bool]) -> list[str]:
+    """These edits as a diff writes them. A blank line has nothing to tell."""
+    return [f"{sign} {shown(line)}" for edit, take in zip(edits, which) if take
+            for sign, line in zip("-+", edit) if line is not None and shown(line)]
 
 
 def shown(line: bytes) -> str:
     return line.decode("utf-8", "replace").strip()
 
 
+def codes_of(found: list[tuple]) -> dict[str, tuple]:
+    """{code: hunk}. The code is of what the hunk changes, not of its place: hunks that others make or commit meanwhile
+    do not move it. Two equal hunks are told apart by their order."""
+    codes: dict[str, tuple] = {}
+    for hunk in found:
+        digest, size = hashlib.sha256(repr(hunk[2:]).encode()).hexdigest(), 4
+        while (code := digest[:size]) in codes and size < len(digest) and codes[code][2:] != hunk[2:]:
+            size += 1
+        again = 2
+        while code in codes:
+            code, again = f"{digest[:size]}x{again}", again + 1
+        codes[code] = hunk
+    return codes
+
+
 def list_hunks(root: Path, path: str) -> int:
     found = hunks(root, "HEAD", path)
     if not found:
         print(f"{path}: sem mudança em relação ao HEAD")
-    for number, (start, count, removed, added) in enumerate(found, 1):
-        print(f"{number}. linha {start}: -{len(removed)} +{len(added)}  {shown((added or removed)[0])[:120]}")
+    for number, (code, hunk) in enumerate(codes_of(found).items(), 1):
+        start, _, removed, added = hunk
+        print(f"{number}. linha {start}: -{len(removed)} +{len(added)}  [{code}]  {shown((added or removed)[0])[:120]}")
+        edits = edits_of(hunk)
+        for line, (old, new) in enumerate(edits, 1) if len(edits) > 1 else ():
+            sign, told_line = ("~", new) if old is not None and new is not None else ("+", new) if old is None else ("-", old)
+            print(f"     .{line} {sign} {shown(told_line)[:120]}")
+    if found:
+        print(f"para levar só alguns: --pick {path} CÓDIGO[,CÓDIGO.2-4]   (~ linha trocada, + nova, - apagada)", file=sys.stderr)
     return 0
+
+
+def picked(path: str, found: list[tuple], wanted: list[str]) -> tuple[list[tuple], list[str]]:
+    """(the hunks, or their lines, of these codes of --list; what stays out of the ones that were cut)."""
+    codes, lines = codes_of(found), {}
+    for item in (item for text_ in wanted for item in text_.split(",") if item.strip()):
+        code, dot, span = item.strip().partition(".")
+        if code not in codes:
+            raise Refused(f"{path} não tem o trecho {code}: ele mudou desde a lista, ou já foi commitado (veja --list {path})")
+        size = len(edits_of(codes[code]))
+        first, _, last = span.partition("-")
+        if dot and not (first.isdecimal() and (last or first).isdecimal() and 1 <= int(first) <= int(last or first) <= size):
+            raise Refused(f"{item} não existe: o trecho {code} de {path} tem {size} linha(s)")
+        lines.setdefault(code, set()).update(range(int(first), int(last or first) + 1) if dot else range(1, size + 1))
+    chosen, left = [], []
+    for code, numbers in lines.items():
+        edits = edits_of(codes[code])
+        take = [number in numbers for number in range(1, len(edits) + 1)]
+        if part := with_edits(codes[code], edits, take):
+            chosen.append(part)
+        left += told(edits, [not one for one in take])
+    return chosen, left
+
+
+def some_lines(title: str, lines: list[str]) -> str:
+    more = f"\n    e mais {len(lines) - SHOWN_LINES}" if len(lines) > SHOWN_LINES else ""
+    return f"\n  {title}" + "".join(f"\n    {line[:150]}" for line in lines[:SHOWN_LINES]) + more
+
+
+def stage_picked(root: Path, env: dict, head: str, path: str, wanted: list[str]) -> str:
+    found = hunks(root, head, path)
+    chosen, left = picked(path, found, wanted)
+    put_in_index(root, env, head, path, chosen)
+    return (f"{path}: {len(chosen)} trecho(s) entram, {len(found) - len(chosen)} ficam de fora"
+            + (some_lines(f"do(s) mesmo(s) trecho(s), {len(left)} linha(s) ficam de fora:", left) if left else ""))
+
+
+def put_in_index(root: Path, env: dict, head: str, path: str, chosen: list[tuple]) -> None:
+    entry = text(root, "ls-tree", head, "--", path)
+    if not entry:
+        raise Refused(f"{path} é novo: passe o caminho inteiro, sem escolher trechos")
+    old = git(root, "cat-file", "blob", f"{head}:{path}").stdout
+    blob = text(root, "hash-object", "-w", "--stdin", "--no-filters", data=apply_hunks(old, chosen))
+    git(root, "update-index", "--cacheinfo", f"{entry.split()[0]},{blob},{path}", env=env)
 
 
 def stage_hunks(root: Path, env: dict, head: str, path: str, patterns: list[str], by_line: bool = False) -> str:
@@ -130,24 +247,22 @@ def stage_hunks(root: Path, env: dict, head: str, path: str, patterns: list[str]
         if not hit:
             raise Refused(f"nenhum trecho de {path} casa com {pattern!r} (veja commit_paths.py --list {path})")
     chosen = [h for h in found if any(h in hit for hit in matching.values())]
+    left: list[str] = []
     if by_line:
         parts = [matching_lines(path, h, patterns) for h in chosen]
-        chosen = [part for part in parts if part]
-    uncited = [shown(line) for h in chosen for line in h[3] if line not in h[2] and shown(line)
-               and not any(re.search(p, shown(line)) for p in patterns)]
-    entry = text(root, "ls-tree", head, "--", path)
-    if not entry:
-        raise Refused(f"{path} é novo: passe o caminho inteiro, sem --take")
-    old = git(root, "cat-file", "blob", f"{head}:{path}").stdout
-    blob = text(root, "hash-object", "-w", "--stdin", "--no-filters", data=apply_hunks(old, chosen))
-    git(root, "update-index", "--cacheinfo", f"{entry.split()[0]},{blob},{path}", env=env)
+        chosen, left = [part for part, _ in parts if part], [line for _, out in parts for line in out]
+    # a line taken out goes in silence in no diff of the new text: two items of another agent left that way (24/12/2026)
+    cited = lambda line: any(re.search(p, shown(line)) for p in patterns)
+    uncited = [f"{sign} {shown(line)}" for h in chosen for old, new in edits_of(h) for sign, line, other in (("-", old, new), ("+", new, old))
+               if line is not None and line != other and shown(line) and not cited(line) and not (sign == "-" and other is not None)]
+    put_in_index(root, env, head, path, chosen)
     note = f"{path}: {len(chosen)} trecho(s) entram, {len(found) - len(chosen)} ficam de fora"
     if uncited:
-        note += (f"\n  ATENÇÃO: entram também {len(uncited)} linha(s) que o padrão não cita. Se alguma for de outro agente, "
-                 "refaça com --take-lines ou --patch:")
-        note += "".join(f"\n    + {line[:150]}" for line in uncited[:SHOWN_LINES])
-        if len(uncited) > SHOWN_LINES:
-            note += f"\n    e mais {len(uncited) - SHOWN_LINES}"
+        note += some_lines(f"ATENÇÃO: entram também {len(uncited)} linha(s) que o padrão não cita. Se alguma for de outro agente, "
+                           f"refaça com --take-lines, --patch ou --pick (os códigos estão em --list {path}):", uncited)
+    if left:
+        note += some_lines(f"do(s) mesmo(s) trecho(s), {len(left)} linha(s) que o padrão não cita ficam de fora. Se alguma "
+                           f"for sua, cite-a também ou use --pick:", left)
     return note
 
 
@@ -176,34 +291,44 @@ def sync_real_index(root: Path, commit: str, paths: list[str]) -> None:
                           f"{done.stderr.decode('utf-8', 'replace').strip()}")
 
 
-def fill_index(root: Path, env: dict, head: str, files: list[str], takes: list[list[str]], take_lines: list[list[str]],
-               patches: list[Path]) -> tuple[list[str], list[str]]:
+@dataclass
+class Parts:
+    """What goes in of files that others edit too: [path, pattern or codes] of --take, --take-lines and --pick."""
+    takes: list[list[str]] = field(default_factory=list)
+    lines: list[list[str]] = field(default_factory=list)
+    picks: list[list[str]] = field(default_factory=list)
+    patches: list[Path] = field(default_factory=list)
+
+    def __bool__(self) -> bool:
+        return bool(self.takes or self.lines or self.picks or self.patches)
+
+
+def fill_index(root: Path, env: dict, head: str, files: list[str], parts: Parts) -> tuple[list[str], list[str]]:
     """Put what was asked for over `head` in the private index of `env`: (the paths that change, what to say about them).
     `run_tests.py --alone` tests what this leaves, so the commit and the copy tested before it cannot differ."""
     git(root, "read-tree", head, env=env)
     if files:
         git(root, "add", "-A", "--", *files, env=env)
     notes = [note for path in files if (note := whole_file_note(root, head, path))]
-    for by_line, asked in ((False, takes), (True, take_lines)):
+    for stage, asked in ((stage_hunks, parts.takes), (partial(stage_hunks, by_line=True), parts.lines), (stage_picked, parts.picks)):
         wanted: dict[str, list[str]] = {}                # one blob per file: its patterns together
         for path, pattern in asked:
             wanted.setdefault(path, []).append(pattern)
-        notes += [stage_hunks(root, env, head, path, patterns, by_line) for path, patterns in wanted.items()]
-    for patch in patches:
+        notes += [stage(root, env, head, path, patterns) for path, patterns in wanted.items()]
+    for patch in parts.patches:
         git(root, "apply", "--cached", "--whitespace=nowarn", str(patch), env=env)
     changed = git(root, "diff", "--cached", "--name-only", "--no-renames", "-z", head, env=env).stdout
     return [path for path in changed.decode("utf-8", "replace").split("\0") if path], notes
 
 
-def commit(root: Path, message: Path, files: list[str], takes: list[list[str]], patches: list[Path],
-           dry_run: bool, take_lines: list[list[str]] = ()) -> int:
+def commit(root: Path, message: Path, files: list[str], parts: Parts, dry_run: bool) -> int:
     if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
         raise Refused("há um merge em andamento: termine-o com o git")
     for _ in range(RETRIES):
         head = text(root, "rev-parse", "HEAD")
         with tempfile.TemporaryDirectory(prefix="commit-paths-") as scratch:
             env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
-            paths, notes = fill_index(root, env, head, files, takes, take_lines, patches)
+            paths, notes = fill_index(root, env, head, files, parts)
             if not paths:
                 raise Refused("nada para commitar nesses caminhos")
             for note in notes:
@@ -232,17 +357,19 @@ def add_part_options(ap: argparse.ArgumentParser) -> None:
                          "(repetido no mesmo arquivo, somam)")
     ap.add_argument("--take-lines", nargs=2, action="append", default=[], metavar=("ARQUIVO", "REGEX"),
                     help="como --take, mas só as linhas que casam: para quando outro agente mexeu na linha vizinha")
+    ap.add_argument("--pick", nargs=2, action="append", default=[], metavar=("ARQUIVO", "CÓDIGOS"),
+                    help="só os trechos com estes códigos de «commit_paths.py --list ARQUIVO», ou linhas deles: 3fa9,b210.2-4")
     ap.add_argument("--patch", type=Path, action="append", default=[], help="patch feito contra o HEAD que entra junto")
 
 
-def asked_parts(files: list[str], options: argparse.Namespace, relative_to_root) -> tuple[list, list, list[Path]]:
-    """(--take, --take-lines, --patch) with paths from the root; `files` are the whole ones."""
-    takes = [[relative_to_root(path), pattern] for path, pattern in options.take]
-    lines = [[relative_to_root(path), pattern] for path, pattern in options.take_lines]
-    for one, other in ((set(files), takes), (set(files), lines), ({path for path, _ in takes}, lines)):
-        if both := sorted(one & {path for path, _ in other}):
-            raise Refused(f"{both[0]} está pedido de dois jeitos (inteiro, --take, --take-lines): escolha um")
-    return takes, lines, [patch.resolve() for patch in options.patch]
+def asked_parts(files: list[str], options: argparse.Namespace, relative_to_root) -> Parts:
+    """The parts that were asked for, with paths from the root; `files` are the whole ones."""
+    takes, lines, picks = ([[relative_to_root(path), wanted] for path, wanted in asked]
+                           for asked in (options.take, options.take_lines, options.pick))
+    ways = [set(files), *({path for path, _ in asked} for asked in (takes, lines, picks))]
+    if both := sorted(path for path in set().union(*ways) if sum(path in way for way in ways) > 1):
+        raise Refused(f"{both[0]} está pedido de dois jeitos (inteiro, --take, --take-lines, --pick): escolha um")
+    return Parts(takes, lines, picks, [patch.resolve() for patch in options.patch])
 
 
 def parser() -> argparse.ArgumentParser:
@@ -268,12 +395,12 @@ def main(argv: list[str] | None = None) -> int:
         if options.list:
             return list_hunks(root, relative(root, options.list))
         files = [relative(root, p) for p in options.paths]
-        takes, lines, patches = asked_parts(files, options, lambda name: relative(root, name))
+        parts = asked_parts(files, options, lambda name: relative(root, name))
         if shared := [path for path in files if path in SHARED]:
             raise Refused(f"{shared[0]} é de todos os agentes: use --take {shared[0]} \"<regex dos seus trechos>\" "
                           f"(veja --list {shared[0]})")
-        if not (files or takes or lines or patches):
-            raise Refused("diga o que entra: arquivos, --take, --take-lines ou --patch")
+        if not (files or parts):
+            raise Refused("diga o que entra: arquivos, --take, --take-lines, --pick ou --patch")
         body = (options.message_file.read_text(encoding="utf-8-sig") if options.message_file
                 else options.message or "").strip()
         if not body:
@@ -281,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="commit-msg-") as scratch:
             message = Path(scratch) / "message.txt"           # LF and no BOM: commit-tree keeps the bytes
             message.write_text(body + "\n", encoding="utf-8", newline="\n")
-            return commit(root, message, files, takes, patches, options.dry_run, lines)
+            return commit(root, message, files, parts, options.dry_run)
     except (Refused, OSError, re.error) as error:
         print(f"[commit_paths] {error}", file=sys.stderr)
         return 2

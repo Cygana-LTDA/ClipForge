@@ -1,0 +1,246 @@
+{
+ "video": "irisac",
+ "dur": 49.917,
+ "falas": [
+  {
+   "id": "irisac-f01",
+   "quem": "florista",
+   "texto": "Já vai! Já vai! Quem pediu rosas?",
+   "ini": 0.1,
+   "dur": 2.94
+  },
+  {
+   "id": "irisac-f02",
+   "quem": "florista",
+   "texto": "Abre o cartão.",
+   "ini": 7.483,
+   "dur": 1.4
+  },
+  {
+   "id": "irisac-f03",
+   "quem": "florista",
+   "texto": "Esse... não era o seu.",
+   "ini": 12.567,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f04",
+   "quem": "encanador",
+   "texto": "Ninguém nunca me pediu assim.",
+   "ini": 17.633,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f05",
+   "quem": "florista",
+   "texto": "Três celulares. Dois cartões. Uma cabeça só.",
+   "ini": 20.467,
+   "dur": 2.94
+  },
+  {
+   "id": "irisac-f06",
+   "quem": "florista",
+   "texto": "Quase casei com o encanador.",
+   "ini": 25.35,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f07",
+   "quem": "irisac",
+   "texto": "Então vamos juntar essas conversas.",
+   "ini": 28.453,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f08",
+   "quem": "irisac",
+   "texto": "Tudo num painel só. Cada cliente com a sua história.",
+   "ini": 30.787,
+   "dur": 4.1
+  },
+  {
+   "id": "irisac-f09",
+   "quem": "florista",
+   "texto": "Rosas. Cartão certo. Cliente certo.",
+   "ini": 35.967,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f10",
+   "quem": "florista",
+   "texto": "Agora é o certo, né?",
+   "ini": 38.7,
+   "dur": 2.17
+  },
+  {
+   "id": "irisac-f11",
+   "quem": "encanador",
+   "texto": "Eu teria dito sim.",
+   "ini": 47.867,
+   "dur": 1.79
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 1.25,
+   "sala": "floricultura",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 1.25,
+   "dur": 1.917,
+   "sala": "floricultura",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 3.167,
+   "dur": 3.917,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 7.083,
+   "dur": 1.917,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 9.0,
+   "dur": 1.667,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 10.667,
+   "dur": 1.5,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 12.167,
+   "dur": 2.667,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 14.833,
+   "dur": 1.25,
+   "sala": "oficina",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 16.083,
+   "dur": 1.25,
+   "sala": "oficina",
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 17.333,
+   "dur": 2.833,
+   "sala": "oficina",
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 20.167,
+   "dur": 3.333,
+   "sala": "floricultura_noite",
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 23.5,
+   "dur": 1.75,
+   "sala": "irisac",
+   "entra": null
+  },
+  {
+   "plano": 13,
+   "ini": 25.25,
+   "dur": 2.333,
+   "sala": "irisac",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 27.583,
+   "dur": 0.75,
+   "sala": "irisac",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 28.333,
+   "dur": 2.333,
+   "sala": "irisac",
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 30.667,
+   "dur": 4.5,
+   "sala": "irisac",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 35.167,
+   "dur": 1.667,
+   "sala": "floricultura_arrumada",
+   "entra": "iris"
+  },
+  {
+   "plano": 18,
+   "ini": 36.833,
+   "dur": 1.667,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 19,
+   "ini": 38.5,
+   "dur": 2.417,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 40.917,
+   "dur": 2.583,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 21,
+   "ini": 43.5,
+   "dur": 1.75,
+   "sala": "terraco",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 45.25,
+   "dur": 2.167,
+   "sala": "irisac_placa",
+   "entra": null
+  },
+  {
+   "plano": 23,
+   "ini": 47.417,
+   "dur": 2.5,
+   "sala": "terraco",
+   "entra": null
+  }
+ ]
+}

@@ -2,6 +2,7 @@
 // Read on a phone by someone who does not know the words «curve» or «easing», so it says in plain sentences what each
 // stretch does. Pure: the browser only takes the screenshot (scripts/curves.ts).
 import type { ResolvedComposition } from '../../src/composition/types.ts';
+import { holdersOf } from '../../src/lint/holders.ts';
 import type { AnimationManifest } from '../../src/manifest/types.ts';
 import { nodeShare, resolvePath } from '../../src/time/path.ts';
 import { resolveTrack, trackAt, trackExtent, trackTurns, wordFrameFrom, type Track, type TrackPoint } from '../../src/time/track.ts';
@@ -50,9 +51,10 @@ export function layerGraph(composition: ResolvedComposition, manifest: Animation
   const found = all.find(({ layer, place }) => place === reference || layer.id.toLowerCase() === reference?.toLowerCase());
   if (!found) throw new ExampleError(`não achei a camada "${asked}". Use o id dela, ou cena/camada contando do 0: ${all.map(({ place, layer }) => `${place} (${layer.element.id})`).join(', ')}`);
   const isMove = (layer: { element: { id: string } }) => layer.element.id === 'motion.move';
-  const host = isMove(found.layer) ? undefined : found.scene.kind === 'layers' ? found.scene.layers.find((layer) => isMove(layer) && String(layer.props.content).toLowerCase() === found.layer.id.toLowerCase()) : undefined;
+  const host = isMove(found.layer) || found.scene.kind !== 'layers' ? undefined : holdersOf(found.scene, found.layer).find(isMove);
   const layer = host ?? found.layer;
-  const drawn = isMove(layer) ? all.find((item) => item.layer.id.toLowerCase() === String(layer.props.content).toLowerCase())?.layer ?? layer : layer;
+  // A group of several layers has no name of its own to show.
+  const drawn = isMove(layer) ? all.find((item) => String(layer.props.content).toLowerCase() === item.layer.id.toLowerCase())?.layer ?? layer : layer;
 
   const entryOf = (ref: { id: string; version: number }) => manifest.elements.find((entry) => entry.id === ref.id && entry.version === ref.version)!;
   const start = found.scene.startFrame + layer.startFrame;

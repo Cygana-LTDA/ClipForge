@@ -1,0 +1,267 @@
+{
+ "video": "pixel-historia-v1",
+ "dur": 49.917,
+ "falas": [
+  {
+   "id": "pixel-f01",
+   "quem": "zelador",
+   "texto": "Quem tá aí?",
+   "ini": 2.483,
+   "dur": 1.4
+  },
+  {
+   "id": "pixel-f02",
+   "quem": "zelador",
+   "texto": "Moço, a impressora tá imprimindo sozinha.",
+   "ini": 6.1,
+   "dur": 2.56
+  },
+  {
+   "id": "pixel-f03",
+   "quem": "zelador",
+   "texto": "E tá me olhando.",
+   "ini": 9.033,
+   "dur": 1.79
+  },
+  {
+   "id": "pixel-f04",
+   "quem": "pixel",
+   "texto": "Respira. Junta as folhas no chão pra mim.",
+   "ini": 12.337,
+   "dur": 3.33
+  },
+  {
+   "id": "pixel-f05",
+   "quem": "zelador",
+   "texto": "É um gato!",
+   "ini": 18.317,
+   "dur": 1.4
+  },
+  {
+   "id": "pixel-f06",
+   "quem": "pixel",
+   "texto": "Não é fantasma. É a impressora errada.",
+   "ini": 20.203,
+   "dur": 2.94
+  },
+  {
+   "id": "pixel-f07",
+   "quem": "dona_gato",
+   "texto": "Imprime, vai! O Paçoca sumiu e tá chovendo!",
+   "ini": 23.6,
+   "dur": 3.33
+  },
+  {
+   "id": "pixel-f08",
+   "quem": "pixel",
+   "texto": "Oi, é da Pixel. Tá saindo tudo no escritório.",
+   "ini": 27.333,
+   "dur": 3.71
+  },
+  {
+   "id": "pixel-f09",
+   "quem": "dona_gato",
+   "texto": "No escritório? Cliquei quarenta vezes!",
+   "ini": 31.467,
+   "dur": 2.17
+  },
+  {
+   "id": "pixel-f10",
+   "quem": "pixel",
+   "texto": "Troquei pra impressora daí. Tenta de novo.",
+   "ini": 34.203,
+   "dur": 2.94
+  },
+  {
+   "id": "pixel-f11",
+   "quem": "dona_gato",
+   "texto": "Paçoca! Você tava na caixa?",
+   "ini": 40.15,
+   "dur": 2.17
+  },
+  {
+   "id": "pixel-f12",
+   "quem": "pixel",
+   "texto": "Pequenos detalhes.",
+   "ini": 43.533,
+   "dur": 1.02
+  },
+  {
+   "id": "pixel-f13",
+   "quem": "zelador",
+   "texto": "Ah, não. De novo não.",
+   "ini": 45.697,
+   "dur": 2.17
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 1.833,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 1.833,
+   "dur": 2.167,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 4.0,
+   "dur": 1.75,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 5.75,
+   "dur": 1.583,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 7.333,
+   "dur": 1.5,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 8.833,
+   "dur": 2.167,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 11.0,
+   "dur": 0.917,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 11.917,
+   "dur": 2.083,
+   "sala": "central",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 14.0,
+   "dur": 1.917,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 15.917,
+   "dur": 4.167,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 20.083,
+   "dur": 3.167,
+   "sala": "central",
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 23.25,
+   "dur": 2.167,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 13,
+   "ini": 25.417,
+   "dur": 1.667,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 27.083,
+   "dur": 2.0,
+   "sala": "central",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 29.083,
+   "dur": 2.083,
+   "sala": null,
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 31.167,
+   "dur": 1.167,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 32.333,
+   "dur": 1.75,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 18,
+   "ini": 34.083,
+   "dur": 1.917,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 19,
+   "ini": 36.0,
+   "dur": 1.5,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 37.5,
+   "dur": 1.75,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 21,
+   "ini": 39.25,
+   "dur": 3.333,
+   "sala": "casa",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 42.583,
+   "dur": 2.333,
+   "sala": "central",
+   "entra": null
+  },
+  {
+   "plano": 23,
+   "ini": 44.917,
+   "dur": 3.083,
+   "sala": "escritorio",
+   "entra": null
+  },
+  {
+   "plano": 24,
+   "ini": 48.0,
+   "dur": 1.917,
+   "sala": "escritorio",
+   "entra": null
+  }
+ ]
+}

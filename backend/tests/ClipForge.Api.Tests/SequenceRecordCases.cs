@@ -27,7 +27,7 @@ internal static partial class SequenceRecordCases
     private static readonly SequenceGraphicsOverlay Overlay = new(Id(7, 1), new string('f', 64), 5);
 
     internal static IReadOnlyList<string> Names => Builders.Keys.ToArray();
-    internal static RecordCase Build(string name) => (Builders.GetValueOrDefault(name) ?? HorizontalBuilders[name])();
+    internal static RecordCase Build(string name) => (Builders.GetValueOrDefault(name) ?? FadeBuilders.GetValueOrDefault(name) ?? HorizontalBuilders[name])();
 
     private static readonly Dictionary<string, Func<RecordCase>> Builders = new()
     {
@@ -329,7 +329,8 @@ internal static partial class SequenceRecordCases
                     basis.Source.DurationMicroseconds / 1_000_000m, null, []), insert.AtFrame, true, captionsEnabled: true);
             if (operations[index] is PutBroll broll) assets[index] = broll.AssetId == Film.Id ? Film : Still;
             if (operations[index] is PutGraphics put)
-                graphics[index] = new(put.AnimationProjectId, put.AnimationRevisionId, new string('9', 64), 30, 300, put.FromFrame, put.ToFrame, Overlay);
+                graphics[index] = new(put.AnimationProjectId, put.AnimationRevisionId, new string('9', 64), 30, 300, put.FromFrame, put.ToFrame, Overlay,
+                    basis.Format);
         }
         var framing = cuts?.Documents.ToDictionary(edit => edit.Key, edit => SequenceService.CutFraming(edit.Value.Layout, edit.Value.Appearance));
         return SequenceAssembler.Project(basis, name, SequenceAssembler.Apply(SequenceService.AssemblyBasis(basis, rows, true), operations, true,

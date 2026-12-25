@@ -5,7 +5,7 @@ namespace ClipForge.Core.Animation;
 /// <summary>One <c>layerRef</c> prop of a layers scene: where it is and the lowercase id of the layer it names.</summary>
 internal sealed record AnimationLayerRefUse(string Path, string Target);
 
-internal sealed record AnimationHostingLayer(string Id, string Element, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs, string Path, JsonElement Props);
+internal sealed record AnimationHostingLayer(string Id, string Element, int Version, int StartFrame, int EndFrame, IReadOnlyList<AnimationLayerRefUse> Refs, string Path, JsonElement Props);
 
 /// <summary>
 /// The refs that close a circle of layers on screen at the same frame, where each one would be drawn inside the other and
@@ -19,7 +19,7 @@ internal static class AnimationLayerHosting
     internal static readonly string[] GroundElements = ["texture.brand-ground"];
 
     /// <summary>Hosts that refuse a ground. The older ones accept it, and a saved document may do it.</summary>
-    private static readonly string[] GroundRefusingHosts = ["motion.move", "motion.path"];
+    private static readonly string[] GroundRefusingHosts = ["motion.move", "motion.path", "map.route"];
 
     /// <summary>The refs of those hosts that name a ground. Twin of <c>hostedGrounds</c>.</summary>
     public static IEnumerable<AnimationLayerRefUse> Grounds(IReadOnlyList<AnimationHostingLayer> layers)
@@ -30,7 +30,7 @@ internal static class AnimationLayerHosting
     }
 
     /// <summary>What <c>motion.move</c> may squash on the beats of a bounce: icons, drawn as one thing.</summary>
-    private static readonly string[] SquashElements = ["diagram.icon-draw", "data.ghost-icon"];
+    internal static readonly string[] SquashElements = ["diagram.icon-draw", "data.ghost-icon"];
 
     /// <summary>Every <c>squash</c> that cannot be done, with what it lacks. Twin of <c>wrongSquashes</c>.</summary>
     public static IEnumerable<(string Path, string[] Lacks)> Squashes(IReadOnlyList<AnimationHostingLayer> layers) =>
@@ -39,6 +39,7 @@ internal static class AnimationLayerHosting
         let content = layers.FirstOrDefault(other => other.Id == layer.Refs.FirstOrDefault()?.Target)?.Element
         let lacks = new[]
         {
+            layer.Refs.Count > 1 ? "content tenha uma camada só" : null,
             content is null || SquashElements.Contains(content) ? null : $"content seja um ícone ({string.Join(" ou ", SquashElements)})",
             Bounces(layer.Props) ? null : "y tenha um trecho com a curva bounce, sem repetição",
             Number(layer.Props, "pivotY") is null ? "pivotY fique na base do ícone" : null,
@@ -54,6 +55,49 @@ internal static class AnimationLayerHosting
         && y.TryGetProperty("points", out var points) && points.ValueKind == JsonValueKind.Array
         && points.EnumerateArray().SkipLast(1).Any(point => point.ValueKind == JsonValueKind.Object && point.TryGetProperty("curve", out var curve)
             && curve.ValueKind == JsonValueKind.String && curve.GetString()!.StartsWith("bounce(", StringComparison.Ordinal));
+
+    /// <summary>Hosts that draw several layers as one. By version: the ones that hold a single layer keep accepting what they did.</summary>
+    private static bool IsGroup(AnimationHostingLayer layer) => layer.Element == "motion.move" && layer.Version >= 3;
+
+    /// <summary>
+    /// What a layer inside a group cannot do, at any depth: play outside the time of its host, where it would jump to its own
+    /// place, or have a second host. <c>Owner</c> is the first host when that is the problem. Twin of <c>wrongMembers</c>.
+    /// </summary>
+    public static IEnumerable<(AnimationLayerRefUse Ref, AnimationHostingLayer Child, AnimationHostingLayer Host, AnimationHostingLayer? Owner)> WrongMembers(
+        IReadOnlyList<AnimationHostingLayer> layers)
+    {
+        var byId = new Dictionary<string, AnimationHostingLayer>();
+        foreach (var layer in layers) byId[layer.Id] = layer;
+        var inGroup = new HashSet<AnimationHostingLayer>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<AnimationHostingLayer>(layers.Where(IsGroup));
+        while (pending.TryPop(out var host))
+        {
+            if (!inGroup.Add(host)) continue;
+            foreach (var reference in host.Refs)
+            {
+                if (byId.TryGetValue(reference.Target, out var inner)) pending.Push(inner);
+            }
+        }
+
+        var members = inGroup.SelectMany(host => host.Refs).Select(reference => reference.Target).ToHashSet();
+        var owners = new Dictionary<string, AnimationHostingLayer>();
+        foreach (var host in layers)
+        {
+            foreach (var reference in host.Refs)
+            {
+                if (!members.Contains(reference.Target) || !byId.TryGetValue(reference.Target, out var child)) continue;
+                // The queue of a motion.path may name a layer again: it walks twice.
+                if (!owners.TryAdd(reference.Target, host) && (!ReferenceEquals(owners[reference.Target], host) || IsGroup(host)))
+                {
+                    yield return (reference, child, host, owners[reference.Target]);
+                }
+                else if (child.StartFrame < host.StartFrame || child.EndFrame > host.EndFrame)
+                {
+                    yield return (reference, child, host, null);
+                }
+            }
+        }
+    }
 
     public static IReadOnlyCollection<AnimationLayerRefUse> Cycles(IReadOnlyList<AnimationHostingLayer> layers)
     {

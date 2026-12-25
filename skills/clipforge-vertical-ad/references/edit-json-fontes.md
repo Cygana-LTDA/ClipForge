@@ -40,7 +40,7 @@ Os demais campos são iguais aos da v1. Exemplo real: `artifacts/vertical-ad/_re
 
 - `source` vira `sources: {"main": {"file": ...}}` e cada trecho ganha `"source": "main"`;
 - `frame.scale` é multiplicado por largura decodificada / 1080 (lida com ffprobe, rotação aplicada, ou `--source-width`) para manter o mesmo enquadramento; `cropX`, `cropY` e `face` não mudam; bruto de 1080 px mantém a escala;
-- caminhos relativos ao `edit.json` (`source`, `music.file`, `overlay.*`) são recalculados se OUT ficar em outra pasta; `output` e `cover.output` (relativos à raiz) são copiados.
+- caminhos relativos ao `edit.json` (`source`, `music.file`, `overlay.*`, `output`, `cover.output` e os dos ganchos) são recalculados se OUT ficar em outra pasta.
 
 **Compatibilidade v1.** A v1 é lida como sempre e gera o mesmo grafo de filtros byte a byte (teste `verticalad/tests/comum/test_edit_v2.py` contra os 5 `edit.json` v1 aprovados). Em v1, `sources`, `takes[].source` e `takes[].frame` são erro (a v1 os ignoraria). Para quem lê o edit pela API da Skill (`adlib.load_edit`), a v1 aparece como uma fonte única `main`: `Edit.version`, `Edit.sources` (`id → Source(id, file, path, tonemap)`), `Take.source`, `Take.source_path`, `Take.tonemap`, `Take.frame` (efetivo: padrões < `frame` global < `takes[].frame`) e `Take.frame_override`. `ed.data` continua sendo o JSON original (`ed.data["source"]` em v1).
 

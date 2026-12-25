@@ -44,16 +44,17 @@ def test_organic_defaults_to_two_seconds_and_none_ends_on_the_last_take(tmp_path
     d = _doc(variant="organic")
     del d["endCard"]
     assert _load(tmp_path, d).end_frames == 60
-    ed = _load(tmp_path, _doc(variant="organic", endCard="none"))
-    assert ed.end_card_mode == "none" and ed.end_frames == 0
-    assert ed.end_card == ed.total == ed.takes[-1].out_end
-    assert adlib.resolve(ed, "end") == ed.total
+    for variant in ("organic", "ad"):                  # an ad without the card says so
+        ed = _load(tmp_path, _doc(variant=variant, endCard="none"))
+        assert (ed.variant, ed.end_card_mode, ed.end_frames) == (variant, "none", 0)
+        assert ed.end_card == ed.total == ed.takes[-1].out_end
+        assert adlib.resolve(ed, "end") == ed.total
 
 
 @pytest.mark.parametrize("over,msg", [
     ({"variant": "organic", "endCard": {"seconds": 0}}, "more than 0 and up to 60"),
     ({"variant": "organic", "endCard": {"seconds": 61}}, "more than 0 and up to 60"),
-    ({"endCard": "none"}, "only allowed with"),
+    ({"endCard": "off"}, "endCard must be"),
     ({"variant": "reel"}, "variant must be"),
     ({"endCard": {"secs": 3}}, "endCard must be"),
     ({"destinations": ["reels", "kwai"]}, "unknown destination"),

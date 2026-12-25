@@ -10,8 +10,9 @@ deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tel
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons` e `musicas`, um arquivo por assunto |
 | `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
-| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py`, `imagens.py` (uma imagem por item, para a biblioteca) e `daqui.py` (o formato da pasta em que `acervo.py` e `imagens.py` rodam) |
 | `modelos/` | os arquivos com que uma história nova começa |
+| `historias/` | as fontes de cada história aprovada, uma pasta por vídeo, com `LEIA.md`: o que é preciso para gerar o vídeo de novo |
 
 Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`import fonte`, `import rosto`), depois de `import estudio`. Não crie
 `__init__.py` nessas três pastas nem dois arquivos com o mesmo nome. O acervo é importado pelo nome inteiro: `from acervo.lugares import padaria`.
@@ -22,7 +23,8 @@ Cada arquivo de `motor/`, `gente/` e `comandos/` é importado pelo nome solto (`
 |---|---|
 | Personagem, lugar, objeto, objeto na mão, ação, efeito, transição, moldura ou cartela | **arquivo novo** na pasta certa de `acervo/`, ou no arquivo do mesmo assunto |
 | Efeito sonoro ou música | **arquivo novo** (ou o do mesmo assunto) em `acervo/sons/` ou `acervo/musicas/`; peça de síntese que serve a vários, em `som/` |
-| Só de uma história | na pasta da história, não aqui |
+| Só de uma história | na pasta da história, nunca no acervo nem no motor |
+| Fontes de uma história **aprovada** | `historias/<canal>-<nome-curto>/` ([história aprovada](#história-aprovada)) |
 | Regra de legenda, balão, placa ou cartão | `motor/efeitos.py` (desenho) e `estudio.py` (quando e onde aparece) |
 | Aviso de `confere` | `motor/render_.py` |
 | Peça de roupa, cabelo ou traço que serve a várias pessoas | `gente/rosto_elenco.py` (close) e `gente/gente_corpo.py` (corpo inteiro) |
@@ -39,12 +41,24 @@ desenha. As duas são lidas como texto, então só aceitam valores escritos por 
 - O que `from estudio import *` já traz são os arquivos que `motor/` e `gente/` importam no fim. Arquivo novo é importado pelo vídeo que o usa: assim ele não
   refaz o cache dos outros.
 
-O vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Nesta pasta só entra
-o que serve a todos. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` mede e mistura as vozes.
+Enquanto está em produção, o vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Aprovado,
+as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` corta, mede e mistura as vozes.
 `python comandos/esqueleto.py <pasta>` lê «Elenco», «Ações por personagem», «Planos» e «Falas em ordem» de `roteiro.md` e grava `video-do-roteiro.py`, um plano por linha, que já roda em `planos` e `quadros`.
 O que ele não resolve (câmera, som, peça que ainda não existe) fica em comentário, com `FALTA:`. `--falas` grava a próxima versão das falas com o texto do roteiro. Nunca escreve por cima.
 `comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
 Na mistura, `{"fala": "x-f03", "volume_db": 4}` na lista de efeitos ajusta uma gravação só; nada é igualado sozinho, para não achatar sussurro.
+
+### História aprovada
+
+Quando o usuário aprova o vídeo, copie para `historias/<canal>-<nome-curto>/` o que o gera de novo, e só isso:
+
+- **Entra:** `video.py` e os módulos que ele importa, `<nome>.falas.json`, `roteiro.md`, `tempos.json` (o `-tempos.json` do vídeo aprovado) e `LEIA.md` (canal, título, vídeo e
+  data da aprovação com a frase do usuário, estúdio, como gerar). O caminho do estúdio é relativo: veja as primeiras linhas de um `video.py` daqui.
+- **Não entra:** MP4, cache, folhas, prévias, áudio, prova, rascunho, o que ainda não foi aprovado, foto, nome ou traço de pessoa real, dado de cliente e caminho de computador. O repositório é público.
+- **O que já está em `acervo/`** é importado de lá se for igual; se não, a história fica com o dela. Peça do vídeo que falta no acervo entra nele. A música e a lista de efeitos feitas aqui também moram no acervo, e o `LEIA.md` aponta.
+- **Confira antes** que o estúdio de hoje desenha igual, em alguns quadros por plano. Se não desenhar, não mude o estúdio: escreva no `LEIA.md` o que mudou e o commit que serve.
+
+Depois disso a pasta não acompanha o estúdio: ninguém a edita para «modernizar» o vídeo. `tests/test_historias.py` abre cada uma, sem desenhar, e cobra os tempos aprovados.
 
 ## Comandos
 
@@ -111,7 +125,8 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
   `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
 - **Efeitos, transições, molduras e desenhos de tela** (`acervo/efeitos` e `acervo/objetos/na_tela.py`) valem nos dois formatos. Na horizontal, chuva, respingo, partículas, confete, vento, gotas no vidro e linhas de velocidade
   têm mais elementos quando ninguém diz `n=`, para ficarem tão juntos quanto na vertical (um `n=` dito vale como está); o que tinha lugar fixo (`escuro`, `sombra_de_cima`, íris, `facho`, linhas, faixa dos olhos) ganha o da tela deitada;
-  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py` e `imagens.py` desenham a imagem de efeito só na vertical.
+  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py folha` e `imagens.py`, que não recebem um `video.py`, desenham no
+  formato da pasta em que rodam: dentro de uma história horizontal, lugares e efeitos saem deitados. A biblioteca guarda uma imagem por item, a vertical.
 - **Letra, close, balão, tela dividida e cartelas têm arranjo próprio na horizontal.** O vídeo diz as mesmas coisas; o que ele não disser (`x`, `y`, `larg`, `escala`, `pos`, `centro`) é calculado para a tela deitada:
   - **Letra:** `tam='p'` e `'g'` saem com a maiúscula de 14 e 21 pixels, e não 7 e 14: num celular deitado, com 7 cm de altura, é o tamanho que a vertical tem no celular em pé. `efeitos.LETRA`, `MEDIDA` e `LEG` guardam as medidas.
   - **Legenda:** no meio, a partir da linha 189, dentro da área de legenda do formato, até duas linhas de 296 pixels. As opções são as mesmas. Sem `y`, se ali estiver o rosto de alguém durante a fala, ela vai para a linha livre.
@@ -239,6 +254,17 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
   não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
 - `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
 
+### Vozes: cortar um bloco e toque de robô
+
+```
+python comandos/voz.py cortar <pasta do vídeo> bloco.wav ouvido.json <quem> <pasta nova> --dose 0.25
+python comandos/voz.py robo entrada.wav saida.wav --dose 0.45
+```
+
+- `cortar` separa o áudio com todas as falas de um personagem, em ordem, em `<id>.wav` e `<id>.palavras.json`, prontos para `medir`. `ouvido.json` é o que o Whisper ouviu no bloco, `[["palavra", ini, fim], ...]` em segundos.
+  Palavra que não bate com o roteiro para tudo, e nada é gravado. O corte cai no silêncio mais longo entre duas falas, e silêncio curto demais vira aviso. O bloco recebe um volume só.
+- **Toque de robô (opção, desligada):** a mesma voz com a altura presa numa nota e um brilho de metal, por cima da original, que continua clara. `--dose` vai de 0 a 1: 0.25 é leve, 0.45 é médio. Duração e força não mudam. A conta está em `som/robo.py`.
+
 ## As cinco salas
 
 | sala | peças com nome | x | z da câmera | cuidado ao virar |
@@ -289,7 +315,7 @@ Uma função `f(S,x,z,giro=0,y=0.)` com `with S.em(x,z,y,giro):` e `S.caixa(x,y,
 
 ## Armadilhas
 - Letra em placa só se lê com `alt*252/z >= 7` pixels (14 com `tam='g'`), e quase de frente: `confere` mede toda placa feita com `letreiro`. Logotipo na cena: `placa_marca` avisa quando está pequena.
-- A `lotus` não tem símbolo em vetor no repositório: o fecho e a placa dela escrevem só o nome.
+- A `lotus` não tem símbolo em vetor no repositório: o fecho escreve só o nome. A flor existe em pixels, em 46 e 24 de largura (`acervo/objetos/flor_lotus.py`), para a placa: `placa_lotus(..., simbolo=flor_lotus())`.
 - Câmera do alto (incl abaixo de -35): os personagens são recortes em pé e parecem deitar para trás. Use `vista='cima'`; móveis e plantas em recorte continuam com o defeito.
 - Plantas, árvores e pessoas são recortes: sempre de frente para a câmera.
 - Não use `escala` em close nem aproxime além de 1,5× da distância original nas salas aprovadas: a textura mostra blocos.

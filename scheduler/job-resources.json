@@ -79,6 +79,18 @@
       "estimate": null,
       "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido)"
     },
+    "animation-lint": {
+      "description": "Lint do motor de animação: 1 headless-shell na RX, sem FFmpeg",
+      "cpuSlots": 1,
+      "gpu": true,
+      "ramMiB": 1418,
+      "vramMiB": 558,
+      "cpuPercent": 7,
+      "threads": null,
+      "render": true,
+      "estimate": null,
+      "source": "scheduler.py --measure-turn -- node scripts/lint-example.ts (24/12/2026, um navegador por vez, outros programas abertos): o pior dos exemplos server-room-demo (salas em perspectiva, 38,9 s), horizontal-data-demo (69,4 s) e narrative-demo (64,0 s); a RAM é a reservada (commit), maior que a em uso"
+    },
     "narration-gpu": {
       "description": "Narração na GPU (Qwen3-TTS ou VoxCPM2, ROCm); vale o maior dos dois motores",
       "cpuSlots": 1,

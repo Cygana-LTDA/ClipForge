@@ -71,7 +71,7 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
-import { hostedGrounds, hostingCycles, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { hostedGrounds, hostingCycles, wrongMembers, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -1057,7 +1057,7 @@ class DocumentValidator {
       const refs: LayerRefUse[] = [];
       const layerStart = sceneStart === null || startFrame === undefined ? null : sceneStart + startFrame;
       this.checkEntryProps(entry, propsNode, layerPath, frames, layerStart, siblings, refs);
-      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, version: entry.version, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1089,6 +1089,20 @@ class DocumentValidator {
         actual: ref.target,
         hint: 'Aponte a camada que se move e deixe o fundo como camada comum, parado.',
       });
+    }
+    for (const { ref, kind, child, host } of wrongMembers(hosting)) {
+      if (kind === 'owner') {
+        this.issues.error('props.layer_ref.owner', ref.path, 'Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.', {
+          actual: ref.target,
+          hint: 'Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.',
+        });
+      } else {
+        this.issues.error('props.layer_ref.interval', ref.path, `A camada vai do quadro ${child.startFrame} ao ${child.endFrame}, e o elemento que a leva, do ${host.startFrame} ao ${host.endFrame}: fora dele ela saltaria para o lugar dela.`, {
+          expected: { min: host.startFrame, max: host.endFrame },
+          actual: { startFrame: child.startFrame, endFrame: child.endFrame },
+          hint: 'Aumente o tempo de quem leva, ou diminua o da camada.',
+        });
+      }
     }
     for (const { path: at, lacks } of wrongSquashes(hosting)) {
       this.issues.error('props.squash.unsupported', at, `Para amassar no quique é preciso que ${lacks.join('; que ')}.`, {

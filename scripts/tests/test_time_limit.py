@@ -106,7 +106,21 @@ def test_a_trx_gives_the_cases_of_each_method(tmp_path):
                    + "".join(f'<UnitTest id="{i}"><TestMethod className="N.C" name="M"/></UnitTest>' for i in (1, 2))
                    + "</TestDefinitions></TestRun>", encoding="utf-8")
     (test,) = time_limit.read_trx(trx)
-    assert (test.test, test.cases) == ("N.C.M", {"(x: 1)": 2.5, "(x: 2)": 1.0})
+    assert (test.test, test.cases) == ("N.C.M", {"(x: 1)": 2.5, "(x: 2)": 1.0}) and not test.failed and not test.skipped
+    text = trx.read_text(encoding="utf-8")
+    trx.write_text(text.replace("testName", 'outcome="Failed" testName', 1).replace('testId="2"', 'outcome="NotExecuted" testId="2"'),
+                   encoding="utf-8")
+    (test,) = time_limit.read_trx(trx)
+    assert test.failed and test.skipped == {"(x: 2)"}
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_a_dotnet_program_that_fails_without_naming_a_test_blames_the_ones_it_ran(tmp_path, monkeypatch, code):
+    own_root(tmp_path)
+    monkeypatch.setattr(run_tests, "run_process", lambda *_: code)
+    monkeypatch.setattr(time_limit, "read_trx", lambda _: [Timed("N.C", "M", {"": 0.1})])
+    (test,) = run_tests.time_alone(run_tests.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
+    assert test.failed == bool(code)
 
 
 # --- the runner ---------------------------------------------------------------------------------
@@ -160,6 +174,25 @@ def test_a_full_machine_does_not_fail_a_test(sample, tmp_path, capfd):
     assert "dentro do limite" in capfd.readouterr().out
 
 
+def test_what_breaks_at_once_the_second_time_is_an_error_not_a_quick_test(sample, tmp_path, capfd):
+    script(tmp_path / "t", "test_b.py", "import pytest\ndef test_a(): assert False\ndef test_c(): pytest.skip()\n")
+    slow = [Timed("t/test_b.py", name, {"": 9}, time_limit.PROCESS) for name in ("test_a", "test_c")]
+    step, env = run_tests.Step("pytest", "t"), run_tests.child_env(sys.executable)
+    assert run_tests.limit_new_tests("amostra", step, [], slow, sys.executable, 0, env, tmp_path, "geral", run_tests.Peaks(), []) == 1
+    out = capfd.readouterr().out
+    for test, said in (("test_a", "falhou"), ("test_c", "foi pulado")):
+        assert f"ERRO na segunda medição: t/test_b.py::{test}\n" in out and f"passou na rodada e {said}" in out
+    assert "dentro do limite" not in out and "teste novo lento" not in out
+
+
+def test_only_what_passed_twice_has_a_time():
+    ok, bad = Timed("N.C", "M", {"": 5}), Timed("N.C", "M", {"": 0.1}, failed=True)
+    partly = Timed("N.C", "M", {"(1)": 0, "(2)": 5}, skipped={"(1)"})
+    assert time_limit.broken([ok], [ok]) == {} == time_limit.broken([partly], [partly])      # skipped in the run too
+    assert time_limit.broken([ok], [bad]) == {"N.C.M": "falhou"} and time_limit.broken([ok], [partly]) == {"N.C.M": "foi pulado"}
+    assert time_limit.broken([ok], []) == {"N.C.M": "não apareceu no resultado"}
+
+
 def test_a_failure_is_not_tried_again(sample, capfd):
     assert sample("pytest", "test_b.py", "import time\ndef test_a(): time.sleep(.3); assert False\n") == 1
     assert "meço de novo" not in capfd.readouterr().out
@@ -187,3 +220,47 @@ def test_node_too_with_the_names_above_the_test(sample, capfd):
     assert sample("node", "x.test.mjs", code.format("lento")) == run_tests.TOO_SLOW
     out = capfd.readouterr().out
     assert "teste novo lento: t/x.test.mjs::grupo > lento" in out and out.count("teste novo lento") == 1
+
+
+@pytest.fixture
+def node_alone(tmp_path):
+    """alone({file: code}, tests) -> what the second measurement read, by test, and how many programs it took."""
+    if shutil.which("node") is None:
+        pytest.skip("sem node")
+    own_root(tmp_path)
+    (tmp_path / "t").mkdir()
+
+    def alone(files: dict[str, str], *names: str):
+        for file, code in files.items():
+            script(tmp_path / "t", file, "import { describe, test } from 'node:test';\n" + code)
+        chosen = [Timed(*time_limit.split_name(name)) for name in names]
+        return {test.test: test for test in run_tests.time_alone(run_tests.Step("node", "t/*.mjs"), [], chosen, None, 0,
+                                                                 run_tests.child_env(sys.executable), tmp_path, "geral")}
+    return alone
+
+
+BREAKS = "throw new Error('não era para rodar')"
+
+
+def test_node_runs_only_the_chosen_test_of_each_file(node_alone):
+    name = "soma (ação) 1.5x [a|b]? $"
+    of = lambda other: f"describe('grupo', () => {{ test('{name}', () => {{}}); test('{other}', () => {{ {BREAKS}; }}); }});\n"
+    found = node_alone({"a.mjs": of("outro") + f"test('solto > maior', () => {{}});\ntest('par', () => {{ {BREAKS}; }});",
+                        "b.mjs": f"test('par', () => {{}});\ntest('solto > maior', () => {{ {BREAKS}; }});"},
+                       f"t/a.mjs::grupo > {name}", "t/a.mjs::solto > maior", "t/b.mjs::par")
+    assert set(found) == {f"t/a.mjs::grupo > {name}", "t/a.mjs::solto > maior", "t/b.mjs::par"}
+    assert not any(test.failed for test in found.values())
+
+
+def test_a_test_made_by_another_is_measured_with_the_whole_file(node_alone):
+    """node filters the outer one out, ends well and calls the file itself a test that passed."""
+    chosen = Timed("t/a.mjs", "pai > filho")
+    found = node_alone({"a.mjs": "test('pai', async t => { await t.test('filho', () => {}); });\ntest('vizinho', () => {});"}, chosen.test)
+    assert {"t/a.mjs::pai", "t/a.mjs::vizinho"} == set(found)                    # the outer one answers for it
+    found = node_alone({"a.mjs": "test('pai', async t => { await t.test('filho', () => {}); });\ntest('vizinho', () => {});"}, "t/a.mjs::pai")
+    assert set(found) == {"t/a.mjs::pai"}
+
+
+def test_a_node_test_that_breaks_at_once_is_told_as_a_failure(node_alone):
+    found = node_alone({"a.mjs": f"test('a', () => {{ {BREAKS}; }});\ntest('b', {{ skip: true }}, () => {{}});"}, "t/a.mjs::a", "t/a.mjs::b")
+    assert found["t/a.mjs::a"].failed and found["t/a.mjs::b"].skipped == {""} and not found["t/a.mjs::b"].failed

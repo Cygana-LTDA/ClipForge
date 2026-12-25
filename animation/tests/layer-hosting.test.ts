@@ -5,10 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GROUND_ELEMENTS } from '../src/validate/layer-hosting.ts';
+import { GROUND_ELEMENTS, SQUASH_ELEMENTS } from '../src/validate/layer-hosting.ts';
 import { fixturesRoot } from './helpers/fixtures.ts';
 
+const shared = JSON.parse(readFileSync(join(fixturesRoot, 'layer-hosting', 'cases.json'), 'utf8')) as { grounds: string[]; squash: string[] };
+
 test('the grounds motion.move refuses are the ones of the shared fixture (add a new one to it and to the C# list)', () => {
-  const { grounds } = JSON.parse(readFileSync(join(fixturesRoot, 'layer-hosting', 'cases.json'), 'utf8')) as { grounds: string[] };
-  assert.deepEqual([...GROUND_ELEMENTS].sort(), [...grounds].sort());
+  assert.deepEqual([...GROUND_ELEMENTS].sort(), [...shared.grounds].sort());
+});
+
+test('what motion.move squashes is the list of the shared fixture, in the order the message names it', () => {
+  assert.deepEqual(SQUASH_ELEMENTS, shared.squash);
 });
