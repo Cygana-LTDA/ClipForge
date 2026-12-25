@@ -14,6 +14,7 @@ Conteúdo:
 - [`diagram.bit-boxes` v1](#diagrambit-boxes-v1)
 - [`diagram.hand-annotation` v1](#diagramhand-annotation-v1)
 - [`diagram.pen-cursor` v1](#diagrampen-cursor-v1)
+- [`diagram.follow-arrow` v1](#diagramfollow-arrow-v1)
 - [`text.typewriter` v1](#texttypewriter-v1)
 - [`ui.terminal`](#uiterminal)
 - [`ui.menu-cursor`](#uimenu-cursor)
@@ -261,6 +262,27 @@ lista falha o render), `font` (`body`), `fontSize` (32), `highlight`
 (`accent`), `moveStart` (14), `moveFrames` (36), `clickFrames` (12). `x`, `y`,
 `menuWidth` (200, 700, 520). O cursor percorre um arco em forma fechada, e o
 clique acontece 2 quadros depois da chegada.
+
+## `diagram.follow-arrow` v1
+
+Seta reta grossa que aponta um lugar que se move e, se pedido, vai e volta para chamar a atenção.
+
+```json
+{ "x": { "link": "other.x", "of": "<id>", "at": [475, 1010], "from": [-3840, 3840], "to": [-3840, 3840] },
+  "y": { "link": "other.y", "of": "<id>", "at": [475, 1010], "from": [-3840, 3840], "to": [-3840, 3840] },
+  "side": { "value": 90 }, "gap": 24,
+  "away": { "points": [{ "frame": 0, "value": 24, "curve": "speed(0.3,0.7)" }, { "frame": 13, "value": 0 }],
+            "repeat": { "mode": "ping-pong", "passes": 5 } } }
+```
+
+- `x` e `y` são o lugar apontado. `at` é a **borda** da camada do lado em que a seta fica, não o meio dela.
+- `side`, em graus: 0 à direita, 90 embaixo, 180 à esquerda, −90 em cima. A seta aponta sempre para o lugar.
+- `gap` é a folga até a ponta, no mínimo 12 px. `away` soma nela e nunca a diminui: a seta não encosta.
+- **O vai e volta usa `passes`** (5 ou 6) e para; ímpar, partindo de longe, termina perto do lugar. De 12 a 15 quadros por
+  passada. Laço sem fim cansa, e `fit` muda o ritmo com a duração.
+- Se o lugar gira com um grupo, ligue `side` ao giro: `{ "link": "other.value", "of": "<grupo>", "prop": "rotation", "from": [-90, 90], "to": [0, 180] }`.
+- Está inteira desde o primeiro quadro. A que se desenha é `diagram.arrow` ([`elements-media.md`](elements-media.md)).
+- Exemplos: `animation/examples/link-demo.json` e `link-wide-demo.json`.
 
 ## Testes e quadros dourados
 

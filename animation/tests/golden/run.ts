@@ -61,6 +61,8 @@
 //   route, route-wide  examples/route-demo.json and route-wide-demo.json (three cities with a stop; lying down, a turned map and an arc over a map.reveal)
 //   group, group-wide  examples/group-demo.json and group-wide-demo.json (a card of four layers moved as one, with a badge that
 //                  comes in inside it; lying down, two cards that change places)
+//   link, link-wide  examples/link-demo.json and link-wide-demo.json (an arrow that follows a turned group and the bar of the
+//                  scene; lying down, gears, an arrow after a walker and the bar of the video over a cut)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -208,6 +210,8 @@ const SUITES: Record<string, Suite> = {
   'route-wide': { frames: [5, 40, 89, 120, 179], hashes: 'route-wide.hashes.json', doc: 'route-wide-demo.json' },
   'group': { frames: [10, 20, 40, 55, 105], hashes: 'group.hashes.json', doc: 'group-demo.json' },
   'group-wide': { frames: [8, 45, 61, 75, 119], hashes: 'group-wide.hashes.json', doc: 'group-wide-demo.json' },
+  'link': { frames: [0, 13, 45, 90, 149], hashes: 'link.hashes.json', doc: 'link-demo.json' },
+  'link-wide': { frames: [13, 50, 99, 105, 149], hashes: 'link-wide.hashes.json', doc: 'link-wide-demo.json' },
   'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
   'horizontal-map': { frames: [60, 89, 179, 220, 226, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
   'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },

@@ -45,12 +45,15 @@ export function walkOf(path: MotionPath, progress: Track, length: (value: number
   return { path, lengthAt: (frame) => length(trackAt(progress, frame)), wayAt: (frame) => wayOf(progress, frame) };
 }
 
+const turned = (way: 1 | -1) => (way === 1 ? -1 : 1);
+
 /**
  * Which way a value goes at a frame, by the points as written: up is 1. Standing still, it is the way it was going. The
  * little returns of `elastic` and `bounce` do not count: whoever passes the end and settles does not turn round.
  */
 export function wayOf(track: Track, frame: number): 1 | -1 {
   if (track.kind === 'fixed' || track.points.length < 2) return 1;
+  if (track.kind === 'link') return track.points[1].value < track.points[0].value ? turned(track.follow!.way(frame)) : track.follow!.way(frame);
   const { points, repeat } = track;
   let place = frame;
   let back = false;

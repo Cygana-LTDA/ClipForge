@@ -17,14 +17,15 @@ import { fileURLToPath } from 'node:url';
 import { ExampleError, runTool } from './lib/example-error.ts';
 import { frameCapture, packageRoot, prepareExample } from './lib/example-input.ts';
 import { runInMachineTurn } from './lib/machine-turn.ts';
-import type { ResolvedComposition } from '../src/composition/types.ts';
+import type { ResolvedComposition, ResolvedLayer, ResolvedScene } from '../src/composition/types.ts';
+import { scenePlace, timingIn } from '../src/elements/shared/scene-tracks.ts';
 import { nodeShare, resolvePath } from '../src/time/path.ts';
-import { resolveTrack, trackFrames, wordFrameFrom, type TrackTiming } from '../src/time/track.ts';
+import { resolveTrack, trackFrames, type TrackTiming } from '../src/time/track.ts';
 
 /**
  * Sample frames of the layout pass. MIRRORS `AnimationLint.SampleFrames` (backend Core): frame 0 and every 10th, the
  * last, start/middle/last of each scene, the end of its transition, the edges of each layer and the points and turns of
- * each animated value (of one that repeats or wobbles, the frames where it is lowest and highest). If the C# rule changes, change this too: a
+ * each animated value (of one that repeats or wobbles, the frames where it is lowest and highest; of a link to a clock, its ends). If the C# rule changes, change this too: a
  * different sample would make this tool disagree with what the API lints.
  */
 export function sampleFrames(composition: ResolvedComposition): number[] {
@@ -32,17 +33,18 @@ export function sampleFrames(composition: ResolvedComposition): number[] {
   const frames = new Set<number>();
   for (let frame = 0; frame <= last; frame += 10) frames.add(frame);
   frames.add(last);
-  const addTracks = (props: unknown, start: number, durationFrames: number, prop = '', nodeAt?: TrackTiming['nodeAt']): void => {
+  const addTracks = (props: unknown, scene: ResolvedScene, layer: ResolvedLayer | null, prop = '', nodeAt?: TrackTiming['nodeAt']): void => {
     if (typeof props !== 'object' || props === null) return;
     // The composition does not say which props are tracks: what counts is an object that reads as one that moves.
-    if ('points' in props || 'wobble' in props) {
-      const { track } = resolveTrack(props, { durationFrames, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined, nodeAt, prop });
-      if (track) return trackFrames(track, durationFrames).forEach((frame) => frames.add(start + frame));
+    if ('points' in props || 'wobble' in props || 'link' in props) {
+      const timing = timingIn(scenePlace(composition, scene), layer, prop);
+      const { track } = resolveTrack(props, { ...timing, nodeAt });
+      if (track) return trackFrames(track, timing.durationFrames!).forEach((frame) => frames.add(scene.startFrame + (layer?.startFrame ?? 0) + frame));
     }
     // A point by node is of the path beside it.
     const path = Object.values(props).find((value) => Array.isArray(value?.nodes));
     const nodes = path && resolvePath(path).path;
-    Object.entries(props).forEach(([name, value]) => addTracks(value, start, durationFrames, name, nodes ? (id) => nodeShare(nodes, id) : undefined));
+    Object.entries(props).forEach(([name, value]) => addTracks(value, scene, layer, name, nodes ? (id) => nodeShare(nodes, id) : undefined));
   };
   for (const scene of composition.scenes) {
     frames.add(scene.startFrame);
@@ -50,10 +52,10 @@ export function sampleFrames(composition: ResolvedComposition): number[] {
     frames.add(scene.endFrame - 1);
     // First frame of the scene alone: nothing is measured while it enters.
     if (scene.transition.kind !== 'cut') frames.add(scene.startFrame + scene.transition.durationFrames);
-    if (scene.kind === 'template') addTracks(scene.props, scene.startFrame, scene.durationFrames);
+    if (scene.kind === 'template') addTracks(scene.props, scene, null);
     else {
       for (const layer of scene.layers) {
-        addTracks(layer.props, scene.startFrame + layer.startFrame, layer.endFrame - layer.startFrame);
+        addTracks(layer.props, scene, layer);
         frames.add(scene.startFrame + layer.startFrame);
         frames.add(scene.startFrame + Math.min(layer.endFrame, scene.durationFrames) - 1);
       }

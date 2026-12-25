@@ -3,8 +3,8 @@ using static System.FormattableString;
 
 namespace ClipForge.Core.Motion;
 
-/// <summary><c>Curve</c> shapes the way to the NEXT point, fitted to its frames; unused in the last one.</summary>
-public sealed record MotionPoint(int Frame, double Value, MotionCurve Curve);
+/// <summary><c>Curve</c> shapes the way to the NEXT point, fitted to its frames; unused in the last one. The frame is whole, except in a link.</summary>
+public sealed record MotionPoint(double Frame, double Value, MotionCurve Curve);
 
 /// <summary><c>Code</c> is stable and <c>Path</c> is a JSON Pointer inside the value ("" is the value itself): the same in TypeScript.</summary>
 public sealed record MotionIssue(string Code, string Path, string Message);
@@ -24,9 +24,12 @@ public sealed record MotionIssue(string Code, string Path, string Message);
 /// Absent in any other value (a point by node is an error).
 /// </param>
 /// <param name="NodesUnknown">The path has an error of its own: a point by node is not reported.</param>
+/// <param name="Links">A link may be read (<see cref="MotionLink"/>). Where nothing can be followed (Edição), it is refused.</param>
+/// <param name="Clock">Of a link: a clock in frames of the owner, where it starts and how many it has. Absent in a validator, which only checks the shape.</param>
 /// <param name="Prop">Name of the property: x, y and the angle of one seed wobble each in its own way. Whoever reads values must say it.</param>
 public sealed record MotionTiming(int? DurationFrames, Func<int, int?>? WordFrame = null, bool WordsUnknown = false, string Prop = "x",
-    Func<string, double?>? NodeAt = null, bool NodesUnknown = false);
+    Func<string, double?>? NodeAt = null, bool NodesUnknown = false,
+    bool Links = false, Func<string, (int Start, int Frames)>? Clock = null);
 
 /// <summary>
 /// <c>Track</c> is null when there is an issue, or when a point has no frame yet because the timing is not known.
@@ -38,8 +41,8 @@ public sealed record MotionTrackResult(MotionTrack? Track, IReadOnlyList<MotionI
 /// Animated value: where a number is at each frame. Twin of animation/src/time/track.ts, with the same shared fixture,
 /// codes, paths and arithmetic.
 /// Written as an object whose KEY says what it is, so a new kind of source never changes an old document:
-/// <c>{ "value": 40 }</c> (fixed) or <c>{ "points": [{ "frame", "value", "curve" }, …] }</c>. <c>link</c> and <c>formula</c>
-/// are reserved and refused. Two modifiers go beside them: <c>repeat</c> (<see cref="MotionRepeat"/>), which repeats the
+/// <c>{ "value": 40 }</c> (fixed) or <c>{ "points": [{ "frame", "value", "curve" }, …] }</c>. <c>link</c>
+/// (<see cref="MotionLink"/>) follows a source, in a document of the animation only; <c>formula</c> is reserved and refused. Two modifiers go beside them: <c>repeat</c> (<see cref="MotionRepeat"/>), which repeats the
 /// points, and <c>wobble</c> (<see cref="MotionWobble"/>), which adds chance to the value. A point says when with <c>frame</c>, <c>frame</c> with
 /// <c>"from": "end"</c> (0 is the last frame) or <c>word</c>; the three become frames BEFORE order and duration are
 /// checked, because two words can start on the same frame.
@@ -65,13 +68,16 @@ public sealed class MotionTrack
     private static readonly string[] Sources = ["value", "points", "link", "formula"];
     private static readonly (string Key, string Message)[] ReservedKeys =
     [
-        ("link", "Vínculo com outra propriedade ainda não existe: o nome está reservado. Use value ou points."),
+        ("link", "Vínculo só existe num elemento da animação. Aqui use value ou points."),
         ("formula", "Fórmula não é aceita: o lugar está reservado. Use value ou points."),
     ];
     private static readonly string[] TrackKeys = [.. Sources, "repeat", "wobble"];
     private static readonly string[] PointKeys = ["frame", "from", "word", "value", "node", "curve"];
 
     private readonly double fixedValue;
+
+    /// <summary>The points of a link still say values of the source, not frames.</summary>
+    private bool onSource;
 
     private MotionTrack(double value, IReadOnlyList<MotionPoint> points, MotionRepeat? repeat, MotionWobble? wobble)
     {
@@ -86,6 +92,12 @@ public sealed class MotionTrack
 
     /// <summary>No points. It may still wobble.</summary>
     public bool IsFixed => Points.Count == 0;
+
+    /// <summary>The two points are the ends of a link, on frames that may fall between two or outside the time of the owner.</summary>
+    public bool IsLinked { get; private init; }
+
+    /// <summary>What a link follows in another layer. It then has no value here (<see cref="MotionLink"/>).</summary>
+    public MotionLinkSource? Follows { get; private init; }
 
     public MotionRepeat? Repeat { get; }
 
@@ -105,31 +117,39 @@ public sealed class MotionTrack
             return new(null, issues);
         }
 
-        MotionFields.UnknownKeys(input, TrackKeys, "", issues);
+        var linked = timing.Links && input.TryGetProperty("link", out _);
+        MotionFields.UnknownKeys(input, linked ? [.. TrackKeys, .. MotionLink.Keys] : TrackKeys, "", issues);
         foreach (var (key, message) in ReservedKeys)
         {
-            if (input.TryGetProperty(key, out _)) issues.Add(new("track.reserved", "/" + key, message));
+            if (input.TryGetProperty(key, out _) && !(linked && key == "link")) issues.Add(new("track.reserved", "/" + key, message));
         }
 
         var sources = Sources.Where(key => input.TryGetProperty(key, out _)).ToArray();
         if (sources.Length != 1)
         {
             issues.Add(new("track.source", "", sources.Length == 0
-                ? "Falta dizer o valor: use value (fixo) ou points (pontos no tempo)."
+                ? "Falta dizer o valor: use value (fixo), points (pontos no tempo) ou link (vínculo)."
                 : $"O valor só pode ter uma fonte, e tem {string.Join(" e ", sources)}. Escolha uma."));
         }
 
         double? value = input.TryGetProperty("value", out var valueElement) ? ReadValue(valueElement, "/value", issues) : null;
+        var link = linked ? MotionLink.Read(input, issues) : null;
         var points = input.TryGetProperty("points", out var pointsElement) ? ReadPoints(pointsElement, timing, issues) : null;
 
         var wobbles = input.TryGetProperty("wobble", out var wobbleElement);
         var wobble = wobbles ? MotionWobble.Read(wobbleElement, timing.Prop, timing.DurationFrames, issues) : null;
         // A repetition is read only over good points: their frames are its length.
         var repeats = input.TryGetProperty("repeat", out var repeatElement);
-        var repeat = repeats && issues.Count == 0 ? ReadRepeat(repeatElement, points, value is not null, timing, issues) : null;
+        var repeat = repeats && issues.Count == 0 ? ReadRepeat(repeatElement, points, value is not null || linked, timing, issues) : null;
 
         // Without an issue, a missing part needs the duration, or a word that cannot be told now.
         if (issues.Count > 0 || wobbles && wobble is null || repeats && repeat is null) return new(null, issues);
+        if (link is not null)
+        {
+            var clock = link.Clock is { } kind ? timing.Clock?.Invoke(kind) : null;
+            return new(new(0, link.Points(clock), null, wobble) { IsLinked = true, Follows = link.Source, onSource = clock is null }, issues);
+        }
+
         return new(value is { } number ? new(number, [], null, wobble) : points is null ? null : new(0, Fitted(points), repeat, wobble), issues);
     }
 
@@ -165,7 +185,7 @@ public sealed class MotionTrack
     }
 
     private static MotionPoint[] Fitted(List<MotionPoint> points) =>
-        points.Select((point, i) => i == points.Count - 1 ? point : point with { Curve = point.Curve.Fit(points[i + 1].Frame - point.Frame) }).ToArray();
+        points.Select((point, i) => i == points.Count - 1 ? point : point with { Curve = point.Curve.Fit((int)(points[i + 1].Frame - point.Frame)) }).ToArray();
 
     /// <summary>
     /// Value at a frame, whole or not. The first and the last value are held outside the points. No memory between
@@ -182,6 +202,7 @@ public sealed class MotionTrack
     private double SteadyAt(double frame)
     {
         if (IsFixed) return fixedValue;
+        if (onSource) throw new InvalidOperationException("O valor de um vínculo depende do que ele segue, que não está aqui.");
         if (Repeat is null || frame <= Points[0].Frame) return PointsAt(frame);
         var (place, pass) = Repeat.At(frame - Points[0].Frame);
         var value = PointsAt(Points[0].Frame + place);
@@ -221,10 +242,12 @@ public sealed class MotionTrack
 
     /// <summary>
     /// Whole frames where a check that samples has to look: every point, and the frames around each turn. A repeated or
-    /// wobbling value has too many of them: the two frames where it is lowest and highest while its owner is on screen.
+    /// wobbling value has too many of them: the two frames where it is lowest and highest while its owner is on screen. A link
+    /// to another layer has none of its own: it turns where that layer does.
     /// </summary>
     public IReadOnlyList<int> Frames(int durationFrames)
     {
+        if (onSource) return [];
         if (Wobble is null && Repeat is null) return WrittenFrames();
         var (low, high) = (0, 0);
         var (min, max) = (At(0), At(0));
@@ -239,7 +262,7 @@ public sealed class MotionTrack
     }
 
     private int[] WrittenFrames() =>
-        [.. Points.Select(point => point.Frame), .. Turns().SelectMany(turn => new[] { (int)Math.Floor(turn.Frame), (int)Math.Ceiling(turn.Frame) })];
+        [.. Points.SelectMany(point => IsLinked ? new[] { (int)Math.Floor(point.Frame), (int)Math.Ceiling(point.Frame) } : [(int)point.Frame]), .. Turns().SelectMany(turn => new[] { (int)Math.Floor(turn.Frame), (int)Math.Ceiling(turn.Frame) })];
 
     /// <summary>Lowest and highest value in continuous time. A wobble counts whole, although it seldom gets there.</summary>
     public (double Min, double Max) Extent()
@@ -288,14 +311,15 @@ public sealed class MotionTrack
         for (var i = 0; i < Points.Count; i++)
         {
             var from = Points[i];
-            Written(Invariant($"/points/{i}/value"), from.Value);
+            Written(IsLinked ? Invariant($"/to/{i}") : Invariant($"/points/{i}/value"), from.Value);
             if (i == Points.Count - 1 || Outside(from.Value, 0) || Outside(Points[i + 1].Value, 0)) continue;
             var over = Turns(from, Points[i + 1]).Where(turn => Outside(turn.Value, Slack))
                 .OrderByDescending(turn => Math.Max(min - turn.Value, turn.Value - max)).ToArray();
             if (over.Length > 0)
             {
-                issues.Add(new("track.range", Invariant($"/points/{i}/curve"),
-                    Invariant($"A curva {from.Curve.Text} leva o valor a {over[0].Value:F4} perto do quadro {over[0].Frame:F1}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite.")));
+                var near = IsLinked ? "" : Invariant($" perto do quadro {over[0].Frame:F1}");
+                issues.Add(new("track.range", IsLinked ? "/curve" : Invariant($"/points/{i}/curve"),
+                    Invariant($"A curva {from.Curve.Text} leva o valor a {over[0].Value:F4}{near}, fora de {min} a {max}. Use uma curva que não passe do ponto ou afaste os valores do limite.")));
             }
         }
 
@@ -314,7 +338,7 @@ public sealed class MotionTrack
     /// <c>speed</c> or a hop of <c>bounce</c> or <c>elastic</c> shorter than 2 frames, which looks like a jump. One per segment. A ramp of zero was asked for, and a
     /// segment between equal values does not move: neither is reported. Then what a repetition does badly.
     /// </summary>
-    public IReadOnlyList<MotionIssue> Warnings() => [.. SegmentWarnings(), .. RepeatWarnings()];
+    public IReadOnlyList<MotionIssue> Warnings() => IsLinked ? [] : [.. SegmentWarnings(), .. RepeatWarnings()];
 
     private IEnumerable<MotionIssue> RepeatWarnings()
     {
@@ -466,7 +490,7 @@ public sealed class MotionTrack
         return null;
     }
 
-    private static MotionCurve? ReadCurve(JsonElement point, string path, List<MotionIssue> issues)
+    internal static MotionCurve? ReadCurve(JsonElement point, string path, List<MotionIssue> issues)
     {
         var text = MotionCurve.Linear;
         if (point.TryGetProperty("curve", out var element))

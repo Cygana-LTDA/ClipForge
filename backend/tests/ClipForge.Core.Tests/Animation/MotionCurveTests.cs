@@ -88,6 +88,44 @@ public sealed class MotionCurveTests
 
     [Theory]
     [MemberData(nameof(Cultures))]
+    public void Links_give_the_expected_numbers_frames_and_mistakes(string culture) => In(culture, () =>
+    {
+        foreach (var item in Cases("links"))
+        {
+            var name = Text(item, "name");
+            var duration = item.GetProperty("durationFrames").GetInt32();
+            var clocks = item.GetProperty("clocks");
+            var track = Track(item, new(duration, Links: true, Clock: clock => (clocks.GetProperty(clock).GetProperty("start").GetInt32(), clocks.GetProperty(clock).GetProperty("frames").GetInt32())));
+            var at = Numbers(item, "at");
+            var values = Numbers(item, "values");
+            for (var i = 0; i < at.Length; i++) Same(values[i], track.At(at[i]), $"{name}, quadro {at[i]}");
+            var (min, max) = track.Extent();
+            Same(item.GetProperty("min").GetDouble(), min, name + " min");
+            Same(item.GetProperty("max").GetDouble(), max, name + " max");
+            Assert.Equal(Numbers(item, "frames"), track.Frames(duration).Select(frame => (double)frame));
+            Assert.Empty(track.Warnings());
+        }
+
+        foreach (var item in Cases("invalidLinks"))
+        {
+            var result = MotionTrack.Resolve(item.GetProperty("track"), new(60, Links: true));
+            SameIssues(item, result.Issues);
+            Assert.Equal(result.Issues.Count > 0, result.Track is null);
+            Assert.Contains("track.reserved /link", Keys(MotionTrack.Resolve(item.GetProperty("track"), new(60)).Issues));
+            if (result.Track is not { } track) continue;
+            Assert.Empty(track.Frames(60));
+            Assert.Throws<InvalidOperationException>(() => track.At(0));
+        }
+
+        foreach (var item in Cases("linkRanges"))
+        {
+            var issues = Track(item, new(60, Links: true)).RangeIssues(item.GetProperty("min").GetDouble(), item.GetProperty("max").GetDouble());
+            Assert.Equal(item.GetProperty("paths").EnumerateArray().Select(path => path.GetString()), issues.Select(issue => issue.Path));
+        }
+    });
+
+    [Theory]
+    [MemberData(nameof(Cultures))]
     public void Mistakes_warnings_and_ranges_have_the_same_code_and_path(string culture) => In(culture, () =>
     {
         foreach (var item in Cases("invalidCurves"))

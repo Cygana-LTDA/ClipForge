@@ -71,6 +71,7 @@ import {
   type ValidationIssue,
 } from './issues.ts';
 import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
+import { wrongLinks } from './links.ts';
 import { hostedGrounds, hostingCycles, wrongMembers, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
@@ -950,7 +951,7 @@ class DocumentValidator {
       : this.narration.status === 'error' || startFrame === null ? null
       : wordFrameFrom(this.narration.words, startFrame);
     for (const use of tracks) {
-      const track = checkTrack(use, { durationFrames, wordFrame }, this.issues);
+      const track = checkTrack(use, { durationFrames, wordFrame, link: {} }, this.issues);
       if (track) this.tracks.push({ path: use.path, track, owner: path, prop: propOf(use), start: startFrame ?? 0, end: (startFrame ?? 0) + (durationFrames ?? 0) });
     }
     if (propsNode.kind !== 'object') return;
@@ -960,6 +961,15 @@ class DocumentValidator {
         hint: 'A lista fechada de comandos está em docs/index.html#animacao-validacao.',
       });
     }
+  }
+
+  /** The links written since `first`, once every layer of the scene was read. */
+  private checkLinks(first: number, layers: readonly HostingLayer[], ids: readonly (string | null)[]): void {
+    // A layer without a readable id: nobody can tell what is missing.
+    if (ids.includes(null)) return;
+    const uses = this.tracks.slice(first).flatMap(({ path, owner, track }) => (track.kind === 'link' && track.source ? [{ path, owner, source: track.source }] : []));
+    const tracksOf = ({ element, version }: HostingLayer) => Object.entries(this.elements.get(element)?.find((entry) => entry.version === version)?.props ?? {}).flatMap(([name, schema]) => (schema.type === 'track' ? [name] : []));
+    for (const { code, path, message } of wrongLinks(uses, layers, new Set(ids as string[]), tracksOf)) this.issues.error(code, path, message);
   }
 
   private checkTemplateScene(
@@ -973,7 +983,9 @@ class DocumentValidator {
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
+    const first = this.tracks.length;
     this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
+    this.checkLinks(first, [], []);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -1015,6 +1027,7 @@ class DocumentValidator {
     this.read.arrayLength(list, layersPath, 1, MAX_LAYERS);
     const layers: ResolvedLayer[] = [];
     const hosting: HostingLayer[] = [];
+    const firstTrack = this.tracks.length;
     const sceneIds = list.items.map((item) => {
       const id = item.kind === 'object' ? item.map.get('id') : undefined;
       return id?.kind === 'string' ? id.value.toLowerCase() : null;
@@ -1109,6 +1122,7 @@ class DocumentValidator {
         hint: 'Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.',
       });
     }
+    this.checkLinks(firstTrack, hosting, sceneIds);
     return { kind: 'layers', layers };
   }
 

@@ -2,10 +2,10 @@
 // second, where it goes and when it reaches each node. Read on a phone by who will only watch the video. Pure: the
 // browser only takes the screenshot (scripts/path.ts), and the places come from the functions the render uses.
 import type { ResolvedComposition } from '../../src/composition/types.ts';
+import { scenePlace, timingIn } from '../../src/elements/shared/scene-tracks.ts';
 import { walkerPose, walkOf, type Queue, type Walk } from '../../src/elements/shared/walk.ts';
 import { layerWalk } from '../../src/lint/layer-walk.ts';
 import { distance, pathAt, pathHeading, type PathPoint } from '../../src/time/path.ts';
-import { wordFrameFrom } from '../../src/time/track.ts';
 import { ExampleError } from './example-error.ts';
 
 export interface WalkPicture {
@@ -38,18 +38,20 @@ export function walkPicture(composition: ResolvedComposition, asked: string): Wa
   const all = composition.scenes.flatMap((scene, s) => (scene.kind === 'layers' ? scene.layers.map((layer, l) => ({ scene, layer, place: `${s}/${l}` })) : []));
   const walks = all.flatMap(({ scene, layer, place }) => {
     const start = scene.startFrame + layer.startFrame;
-    const found = walkOrRefuse(layer, { durationFrames: layer.endFrame - layer.startFrame, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined }, composition.width > composition.height);
+    const found = walkOrRefuse(layer, timingIn(scenePlace(composition, scene), layer, 'progress'), composition.width > composition.height);
     return found ? [{ ...found, layer, place, start }] : [];
   });
   const wanted = all.find(({ layer, place }) => place === reference || layer.id.toLowerCase() === reference?.toLowerCase())?.layer.id.toLowerCase();
   const item = walks.find(({ layer, queue }) => layer.id.toLowerCase() === wanted || queue.layers.some(({ content }) => content.toLowerCase() === wanted));
   if (!item) throw new ExampleError(`a camada "${asked}" não anda por um caminho. As que fazem andar: ${walks.map(({ place, layer }) => `${place} (${layer.element.id})`).join(', ') || 'nenhuma'}`);
   const { progress, path, length, queue, start, layer } = item;
-  if (progress.kind !== 'points' || progress.points.length < 2) throw new ExampleError(`o andamento da camada "${asked}" não muda no tempo.`);
+  if (progress.kind === 'fixed' || progress.points.length < 2) throw new ExampleError(`o andamento da camada "${asked}" não muda no tempo.`);
   const last = layer.endFrame - layer.startFrame - 1;
-  const from = progress.points[0].frame;
-  const to = Math.min(last, progress.points[progress.points.length - 1].frame);
-  return { heading: name || 'Trajeto', start, behind: start + Math.floor((from + to) / 2), walk: walkOf(path, progress, length), queue, from, to, repeats: progress.repeat !== undefined, last };
+  // A link may move at any frame.
+  const written = progress.kind === 'points' && !progress.linked ? progress.points.map(({ frame }) => frame) : [0, last];
+  const from = written[0];
+  const to = Math.min(last, written[written.length - 1]);
+  return { heading: name || 'Trajeto', start, behind: start + Math.floor((from + to) / 2), walk: walkOf(path, progress, length), queue, from, to, repeats: progress.kind === 'points' && progress.repeat !== undefined, last };
 }
 
 /** Closer marks than this do not read as marks on a phone; a long walk gets them farther apart in time. */

@@ -947,6 +947,15 @@
           "default": 0,
           "min": 0,
           "max": 0.3
+        },
+        "rotation": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3600,
+          "max": 3600
         }
       }
     },

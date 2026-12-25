@@ -10,6 +10,7 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
 | `data.bar-reveal` v1 | barras horizontais que crescem do zero |
 | `data.progress-ring` v1 | anel que avança um passo por item conferido |
 | `data.timeline-scroll` v1 | etapas numa linha vertical; a câmera para em cada uma |
+| `ui.progress-bar` v1 | barra que enche com o tempo ou com pontos escritos; não mostra dado |
 
 ## Regras comuns
 
@@ -45,3 +46,16 @@ Exemplo: `animation/examples/horizontal-data-demo.json`.
 - **Linha do tempo**: até três cards por vez, com texto de até 3 linhas. `y` é o meio do conjunto. Todos os títulos têm o
   mesmo tamanho, então um comprido diminui os outros. Com `scroll` acima de 24 quadros, o texto passa pela borda devagar
   demais e o lint recusa ([`lint.md`](lint.md)).
+
+## `ui.progress-bar` v1
+
+```json
+{ "x": 115, "y": 1500, "width": 720, "height": 28, "progress": { "link": "scene.progress" }, "color": "#6FC3FF" }
+```
+
+- `progress` é um valor animado de 0 (vazia) a 1 (cheia). Com `scene.progress`, `video.progress` ou `layer.progress`, enche
+  no último quadro; com `points`, onde você escrever. Para uma barra do vídeo inteiro, repita a camada em cada cena.
+- `direction` diz para onde enche: `right`, `left`, `down` ou `up`. `radius` 0 faz a ponta reta.
+- `trackOpacity` 0 esconde o trilho. Cor, tamanho e lugar são escolha da peça.
+- **Não é gráfico.** Para um valor com fonte, use `data.bar-reveal` ou `data.progress-ring`.
+- Exemplos: `animation/examples/link-demo.json` e `link-wide-demo.json`.

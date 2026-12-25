@@ -258,6 +258,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
     validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
     Pacífico não ganha países com entrada animada.
+154. **Grupo e vínculo: o que falta.** O aviso de texto que treme não vê o tremor que chega por um vínculo com outra camada. E
+    a Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 136. **A tela deitada da Edição nasce em −14 LUFS.** Decidido: o pedido de áudio do usuário diz que o volume final é −14. Quem
     aplica é a 3B; hoje ela ainda sai em −16. A vertical continua em −16 e só vai a −14 com o perfil «clips» ou com `loudness`.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
