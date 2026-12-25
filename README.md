@@ -66,9 +66,14 @@ Com o app fechado e a fila vazia (`& .venv/Scripts/python.exe scheduler/schedule
    variável de ambiente passa a usar `VerticalAds__ProgramRoot` e
    `VerticalAds__BrandsRoot`.
 3. Rode `dotnet build ClipForge.slnx -m:2` e, em `animation/`, `npm run build`.
-4. Abra com `scripts/start.ps1`. Se o banco precisar de migração, a API o copia
+4. Atualize o Python com `& .venv/Scripts/python.exe -m pip install -r worker/requirements.txt`.
+   É o passo que traz o yt-dlp novo: com um antigo, o YouTube para de baixar. O `.venv` é
+   um só para todas as worktrees, então faça isso sem nenhum teste ou agente rodando. Para
+   conferir com um link autorizado, longe do banco real:
+   `& .venv/Scripts/python.exe scripts/youtube_trial.py LINK --start 10 --end 20 --authorization "motivo"`.
+5. Abra com `scripts/start.ps1`. Se o banco precisar de migração, a API o copia
    para `data\database\backups` e confere a cópia antes; sem a cópia, ela não sobe.
-5. Pacote de animação exportado antes e ainda não importado: exporte de novo, porque
+6. Pacote de animação exportado antes e ainda não importado: exporte de novo, porque
    o catálogo mudou.
 
 ### Configuração da narração nesta máquina
