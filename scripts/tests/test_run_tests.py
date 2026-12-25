@@ -1103,6 +1103,53 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     assert quick("core", "scripts")["need"].ram_mib == 400 and quick("scripts", "animation")["need"].ram_mib == 900
 
 
+def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no_switch, monkeypatch):
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 4000, "vramMiB": 90, "cpuPercent": 50,
+           "stages": {"core": {"ramMiB": 400, "vramMiB": 5, "cpuPercent": 20}, "worker": {"ramMiB": 300, "vramMiB": 7, "cpuPercent": 30},
+                      "pixelstudio": {"ramMiB": 3000, "vramMiB": 0, "cpuPercent": 9}}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
+    keep = lambda suite, name, ram, cpu: run_tests.keep_seconds(suite, ["--filter", name], False, 30, 0, 9000, ram, cpu_percent=cpu)
+
+    def declared(*asked):
+        need = run_tests.machine_need({suite: ["--filter", name] for suite, name in asked}, False)["need"]
+        return need.ram_mib, need.vram_mib, need.cpu_percent, need.cpu_slots
+
+    keep("core", "A", 100, 8)
+    keep("api", "A", 900, 16)
+    assert declared(("core", "A"), ("api", "A")) == (990, 90, 20, 1)            # the row of the api is 4,000 MiB and 50%
+    assert declared(("core", "New"), ("api", "New")) == (990, 90, 20, 1)        # the most that focused runs of each used
+    assert declared(("core", "A"), ("worker", "A")) == (300, 7, 30, 1)          # nothing is known of one: its row
+    # one that renders declares its row until the same request went to the end, and what it took then
+    assert declared(("core", "A"), ("pixelstudio", "Render"))[0] == 3000
+    keep("pixelstudio", "Render", 1000, 4)
+    assert declared(("core", "A"), ("pixelstudio", "Render")) == (1250, 5, run_tests.CPU_FLOOR, 1)
+    assert declared(("core", "A"), ("pixelstudio", "OtherRender"))[0] == 3000
+
+
+def test_a_record_without_the_memory_in_use_does_not_count_what_was_committed(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    old = run_tests.times_path("worker", ["test_velho.py"], False)
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps({"seconds": 9, "args": ["test_velho.py"], "commitMiB": 2718}), encoding="utf-8")
+    assert run_tests.focused_ram_mib("worker", ["test_velho.py"], run_tests.QUICK) is None
+    run_tests.keep_seconds("worker", ["test_novo.py"], False, 9, 0, 900, 70)
+    assert run_tests.focused_ram_mib("worker", ["test_outro.py"], run_tests.QUICK) == 70
+    assert old.is_file()
+
+
+def test_the_render_mark_without_a_file_renders_for_real(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    renders = lambda *args: run_tests.renders_for_real({"vertical-ad": list(args)})
+    assert renders("-m", "render") and renders("-q", "-m", "render and not slow")
+    assert not renders("-m", "not render") and not renders("-k", "render") and not run_tests.renders_for_real({"core": ["-m:2"]})
+    # what it used says nothing about a request that renders nothing
+    run_tests.keep_seconds("vertical-ad", ["-m", "render"], False, 90, 0, 5000, 2700)
+    assert run_tests.focused_ram_mib("vertical-ad", ["-k", "nada"], run_tests.QUICK) is None
+
+
 def test_two_lanes_of_ordinary_suites_fit_together_in_the_machine():
     """The admission adds what each run declares: rows that never fit two by two would make the second lane useless."""
     scheduler = run_tests.scheduler
