@@ -2384,7 +2384,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         if render_out:
             env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
         code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
-        found = read_times(step, [trx or times], root)
+        found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
         if code and not any(test.failed for test in found):
             say(f"a segunda medição terminou com o código {code}")
             for test in found:
@@ -2411,6 +2411,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
         cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+        env[time_limit.TWICE_ENV] = "1"         # by itself, a test would pay for the start of the process
     try:
         if step.kind == "node":
             return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]

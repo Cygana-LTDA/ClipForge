@@ -77,7 +77,7 @@
       "threads": 5,
       "render": true,
       "estimate": null,
-      "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido)"
+      "source": "skills/clipforge-animation-benchmarks/references/render-results.md: 5 workers no heavy, CPU 67-73 %, VRAM da RX 3,4 GB, headless-shell 2,1 GB + FFmpeg 457 MB de working set (o Node do renderer não foi medido). RAM: 3,2 GB privados no pico da API com todos os processos dela, num render de 18.710 quadros 1920x1080 (24/12/2026, com outros trabalhos na máquina), mais ~4% de folga"
     },
     "animation-lint": {
       "description": "Lint do motor de animação: 1 headless-shell na RX, sem FFmpeg",
