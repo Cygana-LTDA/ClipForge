@@ -77,6 +77,7 @@ import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { invalidTex, TEX_INVALID } from './tex.ts';
+import { checkRoute } from './route.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
@@ -955,6 +956,7 @@ class DocumentValidator {
       if (track) this.tracks.push({ path: use.path, track, owner: path, prop: propOf(use), start: startFrame ?? 0, end: (startFrame ?? 0) + (durationFrames ?? 0) });
     }
     if (propsNode.kind !== 'object') return;
+    checkRoute(entry.id, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.issues);
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
         actual: hit.tex,

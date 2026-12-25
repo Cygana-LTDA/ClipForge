@@ -119,6 +119,7 @@ public static class AnimationIssueCodes
 
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>
     public const string PropsTexInvalid = "props.tex.invalid";
+    public const string PropsRouteCrossesBorder = "props.route.crosses_border";
 
     // Issues of a Lottie file (AnimationLottie), with the pointer inside that file: import refusal, never a document issue.
     public const string LottieStructureInvalid = "lottie.structure_invalid";

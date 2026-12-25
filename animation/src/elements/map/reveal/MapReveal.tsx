@@ -51,11 +51,11 @@ export function HighlightLayer({ projection, highlights, mode, frame, startFrame
   );
 }
 
-/** map.reveal v1 — fixed projection; highlights enter one after the other. */
+/** map.reveal v1 and v2 (`centerLongitude`) — fixed projection; highlights enter one after the other. */
 export function MapReveal({ props }: { props: MapRevealProps }) {
   const frame = useFrame();
   const box = boxOf(props);
-  const projection = useProjection(props.projection, props.focus, box, useLandPadding(props.focus), props.highlights);
+  const projection = useProjection(props.projection, props.focus, box, useLandPadding(props.focus), props.highlights, props.centerLongitude);
   const land = useColor(props.landColor);
   const border = useColor(props.borderColor);
   const clipId = useSvgId('map-reveal-clip');

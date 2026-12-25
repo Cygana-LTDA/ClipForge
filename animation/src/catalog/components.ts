@@ -76,7 +76,7 @@ import { HookReveal, HookRevealV2 } from '../templates/story/HookReveal.tsx';
 import { MythTruth, MythTruthV2 } from '../templates/story/MythTruth.tsx';
 import { RapidFacts, RapidFactsV2 } from '../templates/story/RapidFacts.tsx';
 import { entryKey, type CatalogEntry } from '../manifest/types.ts';
-import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRevealEntry, mapRevealEntryV2 } from '../elements/map/reveal/manifest.ts';
 import { mapRouteEntry } from '../elements/map/route/manifest.ts';
 import { MapRoute } from '../elements/map/route/MapRoute.tsx';
 import { MapReveal } from '../elements/map/reveal/MapReveal.tsx';
@@ -283,6 +283,7 @@ export const components: ComponentRegistry = {
     [arrowEntry, Arrow],
     // F5 maps.
     [mapRevealEntry, MapReveal],
+    [mapRevealEntryV2, MapReveal],
     [mapRouteEntry, MapRoute],
     [mapFlagFillEntry, FlagFill],
     [spriteSwarmEntry, SpriteSwarm],

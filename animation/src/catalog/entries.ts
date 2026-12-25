@@ -9,7 +9,7 @@
  * the same markers in components.ts and tests/golden/run.ts) where they are.
  */
 import type { CatalogEntry } from '../manifest/types.ts';
-import { mapRevealEntry } from '../elements/map/reveal/manifest.ts';
+import { mapRevealEntry, mapRevealEntryV2 } from '../elements/map/reveal/manifest.ts';
 import { mapRouteEntry } from '../elements/map/route/manifest.ts';
 import { mapFlagFillEntry } from '../elements/map/flag-fill/manifest.ts';
 import { spriteSwarmEntry } from '../elements/map/sprite-swarm/manifest.ts';
@@ -185,6 +185,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   arrowEntry,
   // F5 maps.
   mapRevealEntry,
+  mapRevealEntryV2,
   mapRouteEntry,
   mapFlagFillEntry,
   spriteSwarmEntry,
