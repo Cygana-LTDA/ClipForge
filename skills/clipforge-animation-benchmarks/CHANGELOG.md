@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.1.10 (2026-12-25).** `references/render-results.md` gains the measure of 1 to 120 copies of a pattern, with and without shadow, from which the limit of `motion.pattern` comes.
+
 - **0.1.9 (23/12/2026).** **The tests run through `scripts/run_tests.py` (23/12/2026).** `references/voice-workflow.md` no longer calls pytest directly.
 
 - **0.1.8 (23/12/2026).** **A trava de medição não espera de dentro de uma vez da máquina (23/12/2026).** `lib/lock.mjs` recusa com `LOCK_INSIDE_TURN` e diz como medir; antes, um esperava o outro.
