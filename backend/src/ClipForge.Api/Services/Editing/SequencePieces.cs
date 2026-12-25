@@ -99,12 +99,6 @@ internal static class SequencePiecesDisk
 
 internal sealed class SequenceDiskException(string message) : SequenceMediaException(message);
 
-internal sealed partial record SequenceRenderPlan
-{
-    /// <summary>Where <see cref="Compile"/> opens the original for a cut that starts here, written as in its command.</summary>
-    internal static string OpensAt(decimal seconds) => Num(Math.Max(0, seconds - 2));
-}
-
 public sealed partial class SequenceReviewRenderer
 {
     internal const string PiecesRecipe = "/pieces-v1";
@@ -210,8 +204,9 @@ public sealed partial class SequenceReviewRenderer
     internal static async Task<IReadOnlyList<string>> PreparePieceAsync(SequenceRenderPlan plan, SequenceReviewSpec window, string source,
         string canvas, bool sound, string folder, CancellationToken ct)
     {
+        // Opened at the start of each cut, one take of 20 minutes would be decoded whole for the 30 seconds of its last piece.
         var (arguments, graph) = plan.Compile(source, window, PieceFile, video: !sound, audio: sound, measure: false, image: false, wave: false,
-            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null);
+            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null, nearWindow: !sound);
         if (sound) await plan.WriteMusicAsync(window, folder, ct);
         else
         {
@@ -219,29 +214,10 @@ public sealed partial class SequenceReviewRenderer
             var end = arguments.ToList().IndexOf("-c:a");
             if (place < 0 || end < 0) throw new InvalidOperationException("O plano de exportação mudou de forma e não pode ser dividido.");
             graph = graph.Insert(place, canvas);
-            arguments = [.. StartNearWindow(arguments.Take(end).ToArray(), plan.Document, window, source), "-f", "mov", PieceFile];
+            arguments = [.. arguments.Take(end), "-f", "mov", PieceFile];
             await plan.WriteTextAsync(window, folder, ct);
         }
         await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), graph, ct);
-        return arguments;
-    }
-
-    /// <summary>
-    /// The plan opens the original at the start of each cut, and in one take of 20 minutes the last piece would decode all of it to use 30
-    /// seconds. Here it opens where the cut meets the window, with the same room before. The graph counts by the time of the original, so
-    /// each frame keeps its place.
-    /// </summary>
-    private static string[] StartNearWindow(string[] arguments, SequenceDocument document, SequenceReviewSpec window, string source)
-    {
-        for (var i = 0; i + 3 < arguments.Length; i++)
-        {
-            if (arguments[i] != "-ss" || arguments[i + 2] != "-i" || arguments[i + 3] != source) continue;
-            // The command does not say which cut it is. Cuts that open at the same place take the smallest step. One that ended before the
-            // window is there for its last frame, which a transition holds.
-            var steps = document.Segments.Where(cut => SequenceRenderPlan.OpensAt(cut.SourceStartSeconds) == arguments[i + 1])
-                .Select(cut => (cut.SourceStartSeconds, Frames: Math.Clamp(window.StartFrame - cut.StartFrame, 0, cut.EndFrame - cut.StartFrame - 1))).ToArray();
-            if (steps.Length > 0) arguments[i + 1] = SequenceRenderPlan.OpensAt(steps.Min(cut => cut.SourceStartSeconds + cut.Frames / (decimal)SequenceRenderPlan.Fps));
-        }
         return arguments;
     }
 

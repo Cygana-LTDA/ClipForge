@@ -26,6 +26,13 @@ public sealed class SequenceReviewMemoryTests
         string codec = "h264") =>
         Assert.InRange(SequenceReviewMemory.MiB(Sequence(cuts, moving), Asked("export", cuts * 20), width, height, codec)!.Value, measured * 1.05, measured * 1.35);
 
+    /// <summary>Twelve cuts of twenty frames, eleven of them with a transition of four that holds a frame of the one before.</summary>
+    [Theory]
+    [InlineData(false, 5077)]
+    [InlineData(true, 6473)]
+    public void The_frames_that_transitions_hold_are_covered_too(bool moving, double measured) =>
+        Assert.InRange(SequenceReviewMemory.MiB(Sequence(12, moving, new("slide-left", 4)), Asked("export", 240), 3840, 2160, "hevc")!.Value, measured * 1.05, measured * 1.45);
+
     [Fact]
     public void Only_what_the_window_shows_counts_and_an_image_of_a_long_sequence_is_light()
     {
@@ -67,6 +74,36 @@ public sealed class SequenceReviewMemoryTests
                     VideoFinish: segment.StartFrame == 890 ? finish : null)).ToArray()) }, Asked("export", 1800), 1920, 1080, "h264")!.Value;
         }
         Assert.InRange(Of(20) - Of(10), 70, 90);
+    }
+
+    /// <summary>With one input for both, FFmpeg kept every frame of the segment until it was drawn: 300 frames of 4K in 10 bits took gigabytes.</summary>
+    [Fact]
+    public void The_frame_a_transition_holds_is_read_apart_from_the_segment_it_belongs_to()
+    {
+        SequenceDocument Document(FinishTransition? transition)
+        {
+            var source = Sequence(1, false).Source;
+            AssemblySegment Cut(int id, decimal from, decimal to, long at) => SequenceAssembler.FromCut(new(new Guid(id, 0, 0, new byte[8]), null, null, $"T{id}", from, to, null, []), at, false, false);
+            var assembly = new SequenceAssembly(330, SequenceAssembler.DefaultTracks, [Cut(1, 10, 20, 0), Cut(2, 40, 41, 300) with { VideoFinish = new(new(Transition: transition)) }]);
+            return SequenceAssembler.Project(SequenceProjection.Build(Guid.NewGuid(), "Teste", source, []), "Teste", assembly);
+        }
+        string[] Opened(FinishTransition? transition, long from, bool nearWindow)
+        {
+            var (arguments, graph) = new SequenceRenderPlan(Document(transition), new Dictionary<Guid, EditDocument>()).Compile("fonte.mp4", Asked("segment", 330) with { StartFrame = from },
+                "", video: true, audio: false, measure: false, image: false, wave: false, nearWindow: nearWindow);
+            var places = arguments.Zip(arguments.Skip(1)).Where(pair => pair.First == "-ss").Select(pair => pair.Second).ToArray();
+            Assert.All(places.Index(), input => Assert.Equal(2, graph.Split($"[{input.Index}:0]").Length));      // each input is read once
+            return places;
+        }
+        var dissolve = new FinishTransition("dissolve", 15);
+        Assert.Equal(["8", "38"], Opened(null, 0, false));
+        Assert.Equal(["8", "17.966667", "38"], Opened(dissolve, 0, false));
+        Assert.Equal(["13", "17.966667", "38"], Opened(dissolve, 150, true));
+        Assert.Equal(["17.966667", "38.166667"], Opened(dissolve, 305, true));
+        double Of(FinishTransition? transition, long from) => SequenceReviewMemory.MiB(Document(transition), Asked("segment", 330) with { StartFrame = from }, 1920, 1080, "h264")!.Value;
+        Assert.InRange(Of(dissolve, 0) - Of(null, 0), 70, 90);
+        Assert.InRange(Of(dissolve, 305) - Of(null, 305), 70, 90);
+        Assert.Equal(Of(null, 315), Of(dissolve, 315));
     }
 
     /// <summary>Each cut opens the original by itself and reads its whole index, even only for the sound: 60 cuts of one of 20 minutes took 397 MiB.</summary>
@@ -137,14 +174,14 @@ public sealed class SequenceReviewMemoryTests
     }
 
     /// <summary>Cuts of twenty frames, one after the other.</summary>
-    private static SequenceDocument Sequence(int cuts, bool moving)
+    private static SequenceDocument Sequence(int cuts, bool moving, FinishTransition? transition = null)
     {
         var source = new SequenceSource(Guid.NewGuid(), "fonte.mp4", new string('a', 64), 0, 60_000_000, [new(0, "video", new(1, 15_360), 0, 921_600, null)]);
         var inputs = Enumerable.Range(0, cuts).Select(index =>
             new SequenceSegmentInput(Guid.NewGuid(), null, null, "Corte", index, index + 2 / 3m, null, [])).ToArray();
         var document = SequenceProjection.Build(Guid.NewGuid(), "Teste", source, inputs);
-        if (!moving) return document;
-        var finish = new TimedFinish<VideoFinish>(new(Blur: 4, Framing: new([new(0, .5, .5)])));
+        if (!moving && transition is null) return document;
+        var finish = new TimedFinish<VideoFinish>(new(Blur: moving ? 4 : 0, Framing: moving ? new([new(0, .5, .5)]) : null, Transition: transition));
         return document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
             document.Segments.Select((segment, index) => new AssemblySegment(inputs[index], segment.StartFrame, null, null, false, VideoFinish: finish)).ToArray()) };
     }

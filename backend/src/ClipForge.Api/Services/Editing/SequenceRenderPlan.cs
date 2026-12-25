@@ -37,7 +37,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
 
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false)
+        bool sourceVideo = false, bool nearWindow = false)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -122,7 +122,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (previous is not null)
                         {
                             var last = previous.End - segments[previous.SegmentId].StartFrame - 1;
-                            var frozen = VideoLayer(previous, last, last + 1);
+                            var frozen = VideoLayer(previous, last, last + 1, held: true);
                             var holding = nodeIndex++;
                             var plate = $"hold{holding}";
                             // The frozen frame belongs to the previous segment, which may be see-through on its own.
@@ -190,14 +190,20 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         int InputFor(SequenceSegment segment)
         {
             if (inputs.TryGetValue(segment.Id, out var input)) return input;
-            input = nextInput++;
+            // The graph counts by the time of the original, so each frame keeps its place wherever the file is opened.
+            input = OpenOriginal(segment, nearWindow ? Math.Max(0, spec.StartFrame - segment.StartFrame) : 0);
             inputs.Add(segment.Id, input);
+            return input;
+        }
+
+        int OpenOriginal(SequenceSegment segment, long frame)
+        {
             Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",
-                "-ss", Num(Math.Max(0, segment.SourceStartSeconds - 2)), "-i", sourcePath]);
-            return input;
+                "-ss", Num(Math.Max(0, segment.SourceStartSeconds + frame / (decimal)Fps - 2)), "-i", sourcePath]);
+            return nextInput++;
         }
 
         int CleanInputFor(CleanStretch stretch)
@@ -206,12 +212,14 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return nextInput++;
         }
 
-        string DecodeVideo(SequenceItem item, long from, long to, int i)
+        string DecodeVideo(SequenceItem item, long from, long to, int i, bool held = false)
         {
             var segment = segments[item.SegmentId];
             var range = item.Source!;
             var stream = streams[range.StreamIndex];
-            var input = InputFor(segment);
+            // A held frame is asked for before the segment it belongs to is drawn. From the same input, FFmpeg would read that segment
+            // to its end and keep every decoded frame of it, at the size of the original, until each one was drawn.
+            var input = held ? OpenOriginal(segment, from) : InputFor(segment);
             var lead = item.Start - segment.StartFrame;
             graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
                 $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
@@ -220,13 +228,13 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             return $"raw{i}";
         }
 
-        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null, bool held = false)
         {
             var segment = segments[item.SegmentId];
             var edit = Edit(segment);
             var entry = assembly?.GetValueOrDefault(item.SegmentId);
             var i = nodeIndex++;
-            DecodeVideo(item, from, to, i);
+            DecodeVideo(item, from, to, i, held);
             var fade = entry?.Video?.Fade;
             var incoming = fade?.InFrames ?? HistoricalFade(edit?.Audio.FadeInSeconds, Fps);
             var outgoing = fade?.OutFrames ?? HistoricalFade(edit?.Audio.FadeOutSeconds, Fps);

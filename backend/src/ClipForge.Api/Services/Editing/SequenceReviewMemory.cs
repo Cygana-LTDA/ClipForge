@@ -42,15 +42,17 @@ internal static class SequenceReviewMemory
     private static double Window(SequenceDocument document, long from, long to, double megapixels)
     {
         var finishes = document.Assembly?.Segments.ToDictionary(segment => segment.Input.Id, segment => segment.VideoFinish?.Settings);
-        // A transition still running where the window begins holds the last frame of a segment that already ended.
-        var held = document.Segments.Where(segment => segment.StartFrame <= from && segment.EndFrame > from &&
-            finishes?.GetValueOrDefault(segment.Id)?.Transition is { } transition && from - segment.StartFrame < transition.Frames).Select(segment => segment.StartFrame).ToHashSet();
-        var segments = document.Segments.Where(segment => segment.StartFrame < to && (segment.EndFrame > from || held.Contains(segment.EndFrame)))
-            .Sum(segment => Moves(finishes?.GetValueOrDefault(segment.Id))
-                ? MovedMiB + MovedMiBPerMegapixel * megapixels : PictureMiB + PictureMiBPerMegapixel * megapixels);
+        var still = PictureMiB + PictureMiBPerMegapixel * megapixels;
+        var segments = document.Segments.Where(segment => segment.StartFrame < to && segment.EndFrame > from).ToArray();
+        var drawn = segments.Sum(segment => Moves(finishes?.GetValueOrDefault(segment.Id)) ? MovedMiB + MovedMiBPerMegapixel * megapixels : still);
+        // A transition opens the original once more, for the last frame of the segment before it, even when that segment is also drawn here.
+        // Twelve cuts with eleven transitions, standing screen: 30 to 200 MiB each one, less than a still segment even when the one it holds moves.
+        var ends = document.Segments.Select(segment => segment.EndFrame).ToHashSet();
+        var held = still * segments.Count(segment => ends.Contains(segment.StartFrame) &&
+            finishes?.GetValueOrDefault(segment.Id)?.Transition is { } transition && segment.StartFrame + transition.Frames > from);
         var broll = (document.Broll?.Items ?? []).Where(item => item.StartFrame < to && item.EndFrame > from)
             .Sum(item => PictureMiB + PictureMiBPerMegapixel * item.Asset.Media.Width * item.Asset.Media.Height / 1e6);
-        return BaseMiB + segments + broll + GraphicMiB * (document.Graphics?.Items ?? []).Count(item => item.StartFrame < to && item.EndFrame > from);
+        return BaseMiB + drawn + held + broll + GraphicMiB * (document.Graphics?.Items ?? []).Count(item => item.StartFrame < to && item.EndFrame > from);
     }
 
     private static bool Moves(VideoFinish? finish) =>
