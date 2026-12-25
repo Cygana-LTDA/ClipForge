@@ -41,9 +41,10 @@ def table(rows: list[dict], start: float, end: float) -> list[str]:
         if waits:
             lines.append(f"  {name:20s} {len(waits):4d}   média {statistics.mean(waits):5.0f} s   mediana {statistics.median(waits):5.0f} s   "
                          f"9 em 10 até {waits[int(.9 * (len(waits) - 1))]:5.0f} s   pior {waits[-1]:5.0f} s")
+    # The whole reason: «CPU: ... (medidos: 41%)» is not a wait for a measurement, and has the first letters of one.
     late = [job.get("waitReasons") or [] for job in jobs if job["waitS"] > SHORT_S]
     count = {name: sum(any(text in reason for reason in reasons) for reasons in late)
-             for name, text in (("memória", "RAM:"), ("CPU", "CPU:"), ("medição", "medi"))}
+             for name, text in (("memória", "RAM:"), ("CPU", "CPU:"), ("medição", "medição pesada em curso"))}
     lines.append(f"  esperaram mais de {SHORT_S} s: {len(late)}; entre os motivos, " + ", ".join(f"{name} em {n}" for name, n in count.items()))
     return lines
 

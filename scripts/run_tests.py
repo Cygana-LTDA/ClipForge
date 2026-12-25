@@ -1353,10 +1353,11 @@ def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
 
 
 def record_ram_mib(suite: str, record: dict) -> float | None:
-    """The memory of a recorded run. An older runner kept only what was committed, compiling or not."""
-    if suite in DOTNET_BUILD_MIB:
-        return None if record.get("compiled", True) else float(record["ramMiB"]) or None
-    return float(record.get("ramMiB") or record["commitMiB"]) or None
+    """The memory of a recorded run; None when it is not there. An older runner kept only what was committed, which is not
+    memory in use: one such record of 2,718 MiB made every new request of the ad declare 2,990 to use 414 (25/12/2026)."""
+    if suite in DOTNET_BUILD_MIB and record.get("compiled", True):
+        return None
+    return float(record.get("ramMiB") or 0) or None
 
 
 def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
@@ -2624,11 +2625,16 @@ def leaves_render_out(args: list[str]) -> bool:
     return any(args[i:i + 2] == ["-m", "not render"] for i in range(len(args)))
 
 
+def asks_for_render(args: list[str]) -> bool:
+    """`-m render`: the render tests of the suite, with no file named. The `-m:2` of dotnet is one argument, not two."""
+    return any(arg == "-m" and re.search(r"(?<!not )\brender\b", args[i + 1]) for i, arg in enumerate(args[:-1]))
+
+
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
-    """Whether a run draws or encodes for real by name (a render suite, end to end, a file or filter of render
-    tests). It never enters the quick lane, whatever it takes."""
+    """Whether a run draws or encodes for real by name (a render suite, end to end, a file, mark or filter of
+    render tests). It never enters the quick lane, whatever it takes."""
     return end_to_end(plan, root) or any(suite in RENDER_SUITES for suite in plan) \
-        or any("Category=Render" in arg for arg in dotnet_args(plan)) \
+        or any("Category=Render" in arg for arg in dotnet_args(plan)) or any(map(asks_for_render, plan.values())) \
         or any(marked_render(p) for suite, args in plan.items() if not leaves_render_out(args)
                for p in focused_files({suite: args}, root))
 
@@ -2661,12 +2667,27 @@ def one_browser(plan: dict[str, list[str]]) -> bool:
     return len(plan) == 1 and bool(files) and {Path(name).name for name in files} <= ONE_BROWSER
 
 
+def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.Need:
+    """What one suite declares: its row or, for a focused run that renders nothing, the most that such runs of it have
+    used, when that is less (render_need for one that renders). A `--changed` (`quick`) declares less than the row when
+    quick_ram_mib knows it."""
+    row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+    if row.whole:
+        return row
+    renders = bool(args) and renders_for_real({suite: args})
+    cpu = focused_cpu_percent(suite, args, renders) if args else None
+    need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
+    if renders:
+        return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
+    used = (focused_ram_mib(suite, args, QUICK) or 0) * 1.1 if args else quick_ram_mib(suite) if quick else None
+    return replace(need, ram_mib=min(row.ram_mib, round(used))) if used else need
+
+
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
-    """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
-    focused run that renders nothing the most that such runs of it have used, when that is less (render_need for one
-    that renders). Several
-    run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
-    together. A `--changed` (`quick`) declares less than the row when quick_ram_mib knows it.
+    """What the machine turn declares beyond the row of its stage: nothing when it is the row (suite_need). Several suites
+    run one after the other: the largest peaks among what each would declare alone, CPU too, or two lanes of small suites
+    would never fit together. Two focused suites that declared their whole rows, 4.2 GB, waited 18 and 21 minutes to use
+    less than 1.2 (25/12/2026).
     End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
     parts = parts or {}
     if e2e and one_browser(plan):
@@ -2674,27 +2695,16 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
     profile = scheduler.load_profile()
-    if len(plan) == 1:
-        (suite, args), = plan.items()
-        if suite in parts:
-            return {"need": at_once_need(suite, parts[suite], profile)}
+    needs = [at_once_need(suite, parts[suite], profile) if suite in parts else suite_need(suite, args, quick, profile)
+             for suite, args in plan.items()]
+    if len(plan) == 1 and not parts:
+        (suite,), (need,) = plan, needs
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-        renders = bool(args) and renders_for_real(plan)
-        cpu = focused_cpu_percent(suite, args, renders) if args and not row.whole else None
-        cpu = row.cpu_percent if cpu is None else min(cpu, row.cpu_percent)
-        if renders:
-            need = replace(render_need(suite, args, profile), cpu_percent=cpu)
-            return {} if need == scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) else {"need": need}
-        used = focused_ram_mib(suite, args, QUICK) if args else None
-        if quick and not args:
-            used = (quick_ram_mib(suite) or 0) / 1.1
-        if cpu < row.cpu_percent:
-            return {"need": replace(row, cpu_percent=cpu, ram_mib=min(row.ram_mib, round(used * 1.1)) if used else row.ram_mib)}
-        return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
-    needs = [at_once_need(suite, parts[suite], profile) if suite in parts
-             else scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
-    known = [quick_ram_mib(suite) if quick and not args and suite not in parts else None for suite, args in plan.items()]
-    needs = [replace(need, ram_mib=min(need.ram_mib, used)) if used else need for need, used in zip(needs, known)]
+        if need == row:
+            return {}
+        if need == replace(row, ram_mib=need.ram_mib) and not renders_for_real(plan):
+            return {"declare": {"ramMiB": need.ram_mib}}
+        return {"need": need}
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
     return {"need": replace(needs[0], **peaks)}
 
