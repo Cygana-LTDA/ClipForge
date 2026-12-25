@@ -121,6 +121,8 @@ export type RenderStatus = {
   output: null | {
     video: string; frameHashes: string; sha256: string; bytes: number; probe: RenderProbe
     encoder: string | null; captureMethod: string | null; elapsedMs: number | null; warnings: RenderWarning[]; completedAt: string
+    /** Frames reused from an interrupted render of the same revision; null when there were none. */
+    resumedFrames?: number | null
   }
   failure: RenderFailure | null
   /** The lint this job ran, or the cached one of the revision (a draft never waits for the lint). */

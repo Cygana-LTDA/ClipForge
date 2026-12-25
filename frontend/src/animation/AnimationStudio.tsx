@@ -75,6 +75,7 @@ function ProjectList() {
   return <main className="animation-studio animation-home">
     <h1>Animação</h1>
     <p className="animation-muted">Peças verticais ou horizontais desenhadas pelo motor de animação: documento versionado, prévia quadro a quadro e render local.</p>
+    <div className="animation-home-grid">
     <form className="animation-create" onSubmit={event => void create(event)}>
       <label className="animation-field">
         <span className="animation-field-label">Nome da animação</span>
@@ -94,6 +95,7 @@ function ProjectList() {
       </fieldset>
       <button className="animation-primary" disabled={busy || !name.trim()}>{busy ? 'Criando…' : pending ? 'Tentar gravar de novo' : 'Criar animação'}</button>
     </form>
+    <div>
     {pending && error && <p className="animation-note">A animação foi criada, mas o formato horizontal ainda não foi gravado nela. Tente de novo aqui antes de abri-la: sem isso, ela abre como vertical.</p>}
     {error && <p role="alert" className="animation-error">{error}</p>}
     {!projects && !error && <p role="status" className="animation-muted">Carregando as animações…</p>}
@@ -104,6 +106,8 @@ function ProjectList() {
         <span className="animation-muted">{formatLabel(frameFormat(project.format))} · {project.revisionCount} {project.revisionCount === 1 ? 'revisão' : 'revisões'} · atualizada em {new Date(project.updatedAt).toLocaleString('pt-BR')}</span>
       </li>)}
     </ul>}
+    </div>
+    </div>
   </main>
 }
 
