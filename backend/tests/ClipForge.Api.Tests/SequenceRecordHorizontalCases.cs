@@ -7,7 +7,11 @@ internal static partial class SequenceRecordCases
 {
     internal static IReadOnlyList<string> HorizontalNames => HorizontalBuilders.Keys.ToArray();
 
-    private static readonly Dictionary<string, Func<RecordCase>> HorizontalBuilders = new() { ["v6-cortes-com-som"] = LyingCuts };
+    private static readonly Dictionary<string, Func<RecordCase>> HorizontalBuilders = new()
+    {
+        ["v6-cortes-com-som"] = LyingCuts,
+        ["v6-textos"] = LyingTexts
+    };
 
     /// <summary>What the horizontal does today: pieces of the original that fill the screen, with fades and a mix.</summary>
     private static RecordCase LyingCuts()
