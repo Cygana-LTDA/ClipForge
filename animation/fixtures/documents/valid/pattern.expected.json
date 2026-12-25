@@ -1,0 +1,121 @@
+{
+  "document": "pattern.json",
+  "context": "../../context/templates.context.json",
+  "note": "Duas regras na mesma cena, com 120 cópias ao todo, o máximo. A última cópia do atraso ainda mostra um quadro; a volta da fase tem a duração exata da camada.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 90,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 90,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {}
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000002",
+            "props": {}
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000003",
+            "props": {
+              "content": [
+                "a1000000-0000-4000-8000-000000000001",
+                "a1000000-0000-4000-8000-000000000002"
+              ],
+              "rotation": {
+                "value": 0
+              },
+              "squash": 0,
+              "x": {
+                "value": 0
+              },
+              "y": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000004",
+            "props": {
+              "anchorX": 540,
+              "anchorY": 960,
+              "content": "a1000000-0000-4000-8000-000000000003",
+              "rule": {
+                "count": 60,
+                "seed": 7,
+                "place": {
+                  "kind": "line",
+                  "from": {
+                    "x": 140,
+                    "y": 960
+                  },
+                  "to": {
+                    "x": 940,
+                    "y": 960
+                  }
+                },
+                "time": {
+                  "kind": "delay",
+                  "frames": 59,
+                  "order": "center"
+                },
+                "vary": {
+                  "x": 20,
+                  "scale": 0.2
+                }
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000005",
+            "props": {}
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000006",
+            "props": {
+              "anchorX": 540,
+              "anchorY": 960,
+              "content": "a1000000-0000-4000-8000-000000000005",
+              "rule": {
+                "count": 60,
+                "seed": 7,
+                "place": {
+                  "kind": "line",
+                  "from": {
+                    "x": 140,
+                    "y": 960
+                  },
+                  "to": {
+                    "x": 940,
+                    "y": 960
+                  }
+                },
+                "time": {
+                  "kind": "phase",
+                  "cycle": 30,
+                  "frames": 30,
+                  "order": "random"
+                },
+                "except": [
+                  {
+                    "index": 3,
+                    "hidden": true
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000007",
+            "props": {}
+          }
+        ]
+      }
+    ]
+  }
+}

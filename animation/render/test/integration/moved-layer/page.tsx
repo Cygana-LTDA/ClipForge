@@ -1,6 +1,7 @@
 // The runtime page (src/entry/runtime.tsx) with one more element, for moved-layer.test.mjs only: never published.
 import { brands } from '../../../../src/brand/index.ts';
 import { components } from '../../../../src/catalog/components.ts';
+import { installLintHooks } from '../../../../src/lint/install.ts';
 import { installBrowserRuntime } from '../../../../src/runtime/browser.tsx';
 import type { CatalogComponent } from '../../../../src/runtime/composition.tsx';
 import { useFrame } from '../../../../src/runtime/frame-context.tsx';
@@ -30,3 +31,4 @@ window.__clipforge = installBrowserRuntime(window, {
   brandColors: Object.fromEntries(brands.map((brand) => [brand.id, brand.colors])),
   container: document.getElementById('root')!,
 });
+installLintHooks(window, window.__clipforgeBoot?.composition ?? null);

@@ -13,10 +13,11 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { prepareExample } from '../../../../scripts/lib/example-input.ts';
+import { blockEntry } from '../../../../src/elements/basic/block/manifest.ts';
 import { textEntry } from '../../../../src/elements/basic/text/manifest.ts';
 import { iconDrawEntry } from '../../../../src/elements/diagram/icon-draw/manifest.ts';
 import { lineDrawEntry } from '../../../../src/elements/diagram/line-draw/manifest.ts';
-import { assertPageHealthy, captureFrame, seekFrame } from '../../../lib/browser.mjs';
+import { assertPageHealthy, captureFrame, evaluate, seekFrame } from '../../../lib/browser.mjs';
 import { captureSize, HORIZONTAL, VERTICAL } from '../../../lib/format.mjs';
 import { Cleanup } from '../../../lib/lifecycle.mjs';
 import { decodePng } from '../../../lib/png.mjs';
@@ -127,6 +128,29 @@ const together = {
   }),
 };
 
+// Copies of a pattern: a group that arrives, scattered, one after another; and strokes without a guard, each at another point
+// of a cycle.
+const pattern = (n, content, rule) => layer(n, 'motion.pattern', { content: id(content), anchorX: 540, anchorY: 640, rule: { seed: 7, ...rule } });
+const copies = {
+  frames: [1, 9, 17, 31, 48, 61, 66, 79, 93, 111],
+  scenes: together.scenes,
+  added: [
+    [
+      drawn(111, textEntry, { text: 'Item', x: 540, y: 700, size: 60 }),
+      drawn(113, iconDrawEntry, { name: 'gear', x: 480, y: 520, size: 120, strokeWidth: 7, drawFrames: 6 }),
+      group(120, [111, 113], 0.5, 24),
+      pattern(130, 120, {
+        count: 9, place: { kind: 'scatter', area: { x: 100, y: 120, width: 880, height: 840 }, jitter: 0.05 }, time: { kind: 'delay', frames: 30, order: 'random' },
+        vary: { scale: 0.3, rotation: 40, delay: 3 }, except: [{ index: 4, hidden: true }],
+      }),
+    ],
+    [
+      layer(214, 'test.bare', {}), group(221, [214], 1, 30),
+      pattern(230, 221, { count: 5, place: { kind: 'circle', center: { x: 540, y: 540 }, radius: 210, start: -90, turn: true }, time: { kind: 'phase', cycle: 40, from: 5, frames: 40, order: 'forward' } }),
+    ],
+  ],
+};
+
 function prepare({ format, scenes, added }, software) {
   const folder = mkdtempSync(path.join(tmpdir(), 'clipforge-moved-'));
   let prepared;
@@ -182,6 +206,7 @@ after(() => release(LOCK_OWNER));
 const CASES = [
   ['camada que anda, cresce, gira e fica a 50%', [VERTICAL_SCREEN, HORIZONTAL_SCREEN], FRAMES, JUMPS],
   ['texto, traço e ícone num grupo que anda, cresce, gira e fica a 50%', [VERTICAL, HORIZONTAL].map(format => ({ format, ...together })), together.frames, [104, 1, 90, 44, 112, 13, 74, 52, 30, 61]],
+  ['cópias de um padrão, em atraso e em fase', [VERTICAL, HORIZONTAL].map(format => ({ format, ...copies })), copies.frames, [79, 1, 111, 31, 66, 9, 93, 48, 17, 61]],
 ];
 for (const [what, screens, frames, jumps] of CASES) for (const [screen, software] of screens.flatMap(screen => [[screen, false], [screen, true]])) {
   test(`${what}: quadro igual em ordem, aos saltos e sozinho (${screen.format.name}, ${software ? 'software' : 'GPU'})`, async t => {
@@ -207,7 +232,7 @@ for (const [what, screens, frames, jumps] of CASES) for (const [screen, software
       const jumping = await draw(jumps);
       const { width, height } = decodePng(inOrder.get(frames[0]));
       assert.deepEqual({ width, height }, { width: screen.format.width, height: screen.format.height });
-      if (process.env.CLIPFORGE_MOVED_FRAMES) keepFrames(screen, software, inOrder, frames === FRAMES ? '' : 'grupo-');
+      if (process.env.CLIPFORGE_MOVED_FRAMES) keepFrames(screen, software, inOrder, frames === FRAMES ? '' : frames === copies.frames ? 'copias-' : 'grupo-');
       const problems = [];
       for (const frame of frames) {
         const expected = inOrder.get(frame);
@@ -223,3 +248,24 @@ for (const [what, screens, frames, jumps] of CASES) for (const [screen, software
     }
   });
 }
+
+test('o lint mede cada cópia: a que tem o texto coberto e a que fica fora da tela', async t => {
+  // In a column, 70 px apart: the card of a copy starts 15 px above the middle of the text of the one before it, and hides
+  // the rest: 51 of its 72 px. The last one is below the screen.
+  const card = [drawn(111, blockEntry, { x: 390, y: 875, width: 300, height: 170, color: '#24506B' }), drawn(112, textEntry, { text: 'Entrega', x: 540, y: 960, size: 60 })];
+  const column = { ...pattern(130, 120, { count: 4, place: { kind: 'line', from: { x: 475, y: 700 }, to: { x: 475, y: 910 } }, time: { kind: 'together' }, except: [{ index: 3, y: 2100 }] }) };
+  column.props = { ...column.props, anchorY: 960 };
+  const { input, privateDir, close } = prepare({ format: VERTICAL, scenes: together.scenes.slice(0, 1), added: [[...card, group(120, [111, 112], 1, 1), column]] }, true);
+  t.after(close);
+  const cleanup = new Cleanup();
+  try {
+    const { browsers, method } = await startBrowsers(input, { privateDir }, 1, { cleanup, protocol: { warning() {} }, ctx: { aborted: null } });
+    const { session } = await openRuntimePage(input, browsers[0], method, {});
+    await seekFrame(session, 40, { beginFrame: true, where: { frame: 40 } });
+    const { copies: measured, texts } = await evaluate(session, 'window.__clipforgeLint.measure()');
+    assert.deepEqual(measured.map(({ index, inside, covered }) => [index, inside, Math.round((covered?.share ?? 0) * 10) / 10]), [[0, true, 0.7], [1, true, 0.7], [2, true, 0], [3, false, 0]]);
+    assert.deepEqual(texts.map(({ copy, ordinal, text: written }) => [copy.index, ordinal, written]), [0, 1, 2, 3].map(index => [index, 0, 'Entrega']));
+  } finally {
+    await cleanup.run();
+  }
+});

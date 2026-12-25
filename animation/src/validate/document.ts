@@ -72,7 +72,7 @@ import {
 } from './issues.ts';
 import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
 import { wrongLinks } from './links.ts';
-import { hostedGrounds, hostingCycles, wrongMembers, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { hostedGrounds, hostingCycles, wrongMembers, wrongPatterns, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
@@ -1117,6 +1117,7 @@ class DocumentValidator {
         });
       }
     }
+    for (const { code, path: at, message } of wrongPatterns(hosting)) this.issues.error(code, at, message);
     for (const { path: at, lacks } of wrongSquashes(hosting)) {
       this.issues.error('props.squash.unsupported', at, `Para amassar no quique é preciso que ${lacks.join('; que ')}.`, {
         hint: 'Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.',

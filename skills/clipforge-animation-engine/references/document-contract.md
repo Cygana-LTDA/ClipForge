@@ -199,6 +199,7 @@ errado (inclusive `null`) é `props.type`.
 | `layerRef` | `id` de outra camada da mesma cena ([`elements-frames.md`](elements-frames.md)). |
 | `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Um ponto também pode dizer quando com `word`, o índice de uma palavra da narração. `repeat` repete os pontos e `wobble` faz tremer, só quando pedido. `{ "link": … }` segue o tempo ou outra camada (`docs/index.html#animacao-vinculo`). Quem usa: `motion.move` ([`elements-frames.md`](elements-frames.md)). |
 | `path` | Caminho desenhado por 2 a 32 nós, em px do documento: `{ "nodes": [{ "x", "y", "in"?, "out"?, "corner"?, "id"? }, …], "closed"? }`. Forma e regras: `docs/index.html#animacao-caminho`. O `track` que o percorre aceita `"node": "<id>"` no lugar de `value`. |
+| `pattern` | Regra que repete uma camada: `{ "count", "seed", "place", "time", "vary"?, "except"? }`. Quem usa: `motion.pattern` ([`elements-frames.md`](elements-frames.md)); regras: `docs/index.html#animacao-padrao`. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
 
@@ -364,6 +365,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.layer_ref.owner` | Camada de um grupo que está duas vezes na lista ou que outro elemento também leva. Deixe um dono só; para dois movimentos, ponha um grupo dentro do outro. |
 | `track.link` | Vínculo com campo errado, com `of` que não é outra camada da cena, com `prop` que ela não tem animada (a mensagem lista as que existem) ou que pede o lugar de uma camada dentro de quem não diz onde a desenha. Siga o elemento de fora. |
 | `track.link_circle` | O valor depende dele mesmo, às vezes por quem leva a camada. Siga outra coisa, ou tire a camada do grupo que a segue. |
+| `pattern.*` | Regra de `motion.pattern` errada; a mensagem diz o campo. `pattern.content`: a camada não pode ser repetida. `pattern.time`: o atraso ou a volta não cabem na duração da camada. `pattern.count`: mais de 120 cópias na cena. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -56,8 +57,61 @@ internal static class AnimationLayerHosting
         && points.EnumerateArray().SkipLast(1).Any(point => point.ValueKind == JsonValueKind.Object && point.TryGetProperty("curve", out var curve)
             && curve.ValueKind == JsonValueKind.String && curve.GetString()!.StartsWith("bounce(", StringComparison.Ordinal));
 
+    /// <summary>What <c>motion.pattern</c> may repeat, at any depth; the reasons are beside its twin in TypeScript.</summary>
+    internal static readonly string[] RepeatableElements =
+    [
+        "basic.block", "basic.text", "data.ghost-icon", "data.pagination-dots", "data.progress-ring", "data.stat-card", "diagram.arrow",
+        "diagram.bit-boxes", "diagram.curved-arrow", "diagram.icon-draw", "diagram.line-draw", "label.chip", "label.speed-badge",
+        "media.image", "motion.move", "text.number-badge", "text.pill",
+    ];
+
+    /// <summary>What only the scene tells about a pattern. Twin of <c>wrongPatterns</c>.</summary>
+    public static IEnumerable<(string Code, string Path, string Message)> WrongPatterns(IReadOnlyList<AnimationHostingLayer> layers)
+    {
+        var copies = 0;
+        foreach (var layer in layers.Where(layer => layer.Element == "motion.pattern"))
+        {
+            var target = layer.Refs.FirstOrDefault();
+            var inside = new HashSet<AnimationHostingLayer>(ReferenceEqualityComparer.Instance);
+            var pending = new Stack<AnimationHostingLayer>(layers.Where(other => other.Id == target?.Target));
+            while (pending.TryPop(out var next))
+            {
+                if (!inside.Add(next)) continue;
+                foreach (var inner in layers.Where(other => next.Refs.Any(reference => reference.Target == other.Id))) pending.Push(inner);
+            }
+
+            // In the order of the scene, whatever the way to each one.
+            if (layers.FirstOrDefault(other => inside.Contains(other) && !RepeatableElements.Contains(other.Element)) is { } refused)
+            {
+                yield return ("pattern.content", target!.Path, $"{refused.Element} não pode ser repetido. O que pode: {string.Join(", ", RepeatableElements)}.");
+            }
+
+            var rule = layer.Props.ValueKind == JsonValueKind.Object && layer.Props.TryGetProperty("rule", out var written) ? written : default;
+            if (MotionPattern.Resolve(rule).Pattern is not { } pattern) continue;
+            copies += pattern.Copies.Count;
+            if (copies > MotionPattern.MaxCopies)
+            {
+                yield return ("pattern.count", $"{layer.Path}/props/rule/count", $"A cena passa de {MotionPattern.MaxCopies} cópias, somando os padrões dela ({copies}).");
+            }
+
+            if (layers.FirstOrDefault(other => other.Id == target?.Target) is not { } content) continue;
+            var frames = content.EndFrame - content.StartFrame;
+            var latest = pattern.Copies.Max(copy => copy.Hidden ? 0 : copy.Delay);
+            var end = pattern.From + pattern.Cycle;
+            if (end > frames)
+            {
+                yield return ("pattern.time", $"{layer.Path}/props/rule/time/cycle", $"A volta usa a camada que se repete até o quadro {end}, e ela dura só {frames}.");
+            }
+            else if (end is null && latest >= frames)
+            {
+                yield return ("pattern.time", $"{layer.Path}/props/rule",
+                    $"A última cópia atrasa {latest} quadros, e a camada que se repete dura {frames}: diminua o atraso ou aumente a duração dela.");
+            }
+        }
+    }
+
     /// <summary>Hosts that draw several layers as one. By version: the ones that hold a single layer keep accepting what they did.</summary>
-    private static bool IsGroup(AnimationHostingLayer layer) => layer.Element == "motion.move" && layer.Version >= 3;
+    private static bool IsGroup(AnimationHostingLayer layer) => layer.Element == "motion.pattern" || (layer.Element == "motion.move" && layer.Version >= 3);
 
     /// <summary>
     /// What a layer inside a group cannot do, at any depth: play outside the time of its host, where it would jump to its own

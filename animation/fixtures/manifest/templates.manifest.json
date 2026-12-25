@@ -1029,6 +1029,50 @@
       }
     },
     {
+      "id": "motion.pattern",
+      "version": 1,
+      "name": "Padrão de teste",
+      "description": "Outra camada da cena desenhada muitas vezes por uma regra.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "layerRef",
+          "required": true
+        },
+        "rule": {
+          "type": "pattern",
+          "required": true
+        },
+        "anchorX": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 1920
+        },
+        "anchorY": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 1920
+        }
+      }
+    },
+    {
       "id": "data.ghost-icon",
       "version": 1,
       "name": "Ícone de fundo",

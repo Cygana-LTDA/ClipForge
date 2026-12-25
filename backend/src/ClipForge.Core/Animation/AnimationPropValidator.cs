@@ -268,6 +268,19 @@ internal static class AnimationPropValidator
 
                 return AnimationStrictJson.ToNode(value);
 
+            case AnimationPropSchema.Pattern:
+                if (!RequireKind(value, JsonValueKind.Object, prop, path, sink))
+                {
+                    return null;
+                }
+
+                foreach (var issue in MotionPattern.Resolve(value).Issues)
+                {
+                    sink.Error(issue.Code, path + issue.Path, issue.Message);
+                }
+
+                return AnimationStrictJson.ToNode(value);
+
             case AnimationPropSchema.List:
                 return ValidateList(value, prop, path, environment, sink);
 
@@ -732,6 +745,7 @@ internal static class AnimationPropValidator
         AnimationPropSchema.LayerRef => "Espera o id de outra camada da mesma cena.",
         AnimationPropSchema.Track => $"Espera um valor animado, {{ \"value\": n }} ou {{ \"points\": [ … ] }}, de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)}.",
         AnimationPropSchema.Path => "Espera um caminho, { \"nodes\": [{ \"x\": 120, \"y\": 900 }, … ] }, em pixels do documento.",
+        AnimationPropSchema.Pattern => "Espera a regra de um padrão, { \"count\": 12, \"seed\": 7, \"place\": { … }, \"time\": { … } }.",
         AnimationPropSchema.List => $"Espera uma lista de {AnimationFieldReader.Num(prop.Min!.Value)} a {AnimationFieldReader.Num(prop.Max!.Value)} itens do tipo {prop.Of!.Type}.",
         AnimationPropSchema.Object => "Espera um objeto com os campos: " + string.Join(", ", prop.Fields!.Keys) + ".",
         _ => "",

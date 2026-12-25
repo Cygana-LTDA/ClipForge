@@ -119,7 +119,7 @@ Convenções de props, as mesmas dos templates existentes:
   e `maxKeywords`), `number`/`integer { min, max }`, `boolean`, `enum { values }`,
   `color`, `asset { kinds }`, `dataRef`, `layerRef` (elemento com a estática `hosts`),
   `track { min, max, along? }` (valor animado, `docs/index.html#animacao-documento`), `path` (caminho por nós, que o
-  `track` ao lado percorre quando o nomeia em `along`: `docs/index.html#animacao-caminho`), `list { of, min, max }`,
+  `track` ao lado percorre quando o nomeia em `along`: `docs/index.html#animacao-caminho`), `pattern` (`docs/index.html#animacao-padrao`), `list { of, min, max }`,
   `object { fields }`. Todo texto tem `maxChars` e `maxLines` realistas: o lint
   compara as linhas desenhadas com `maxLines`.
 - Prop obrigatória não tem `default`. Cor com default só em token base (`bg`,

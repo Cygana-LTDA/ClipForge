@@ -1,0 +1,184 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f60001-0000-4000-8000-000100000000",
+      "name": "Uma onda de bolas em linha, deitado",
+      "kind": "layers",
+      "timing": {"durationFrames": 80},
+      "layers": [
+        {
+          "id": "f1f60001-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 1,
+          "props": {"text": "Uma atrás da outra", "x": 960, "y": 150, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000100000003",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 2,
+          "props": {"x": 930, "y": 560, "width": 60, "height": 60, "color": "#6FC3FF", "radius": 30}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000100000004",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 3,
+          "props": {
+            "content": ["f1f60001-0000-4000-8000-000100000003"],
+            "pivotX": 960,
+            "pivotY": 590,
+            "y": {
+              "points": [{"frame": 0, "value": -130, "curve": "ease-in-out"}, {"frame": 20, "value": 130}],
+              "repeat": {"mode": "ping-pong", "finish": "cut"}
+            }
+          }
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000100000005",
+          "element": {"id": "motion.pattern", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 4,
+          "props": {
+            "content": "f1f60001-0000-4000-8000-000100000004",
+            "anchorX": 960,
+            "anchorY": 590,
+            "rule": {
+              "count": 15,
+              "seed": 1,
+              "place": {"kind": "line", "from": {"x": 260, "y": 590}, "to": {"x": 1660, "y": 590}},
+              "time": {"kind": "phase", "cycle": 40, "frames": 40, "order": "forward", "from": 20}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1f60001-0000-4000-8000-000200000000",
+      "name": "Setas por um caminho e selos em círculo, deitado",
+      "kind": "layers",
+      "timing": {"durationFrames": 90},
+      "layers": [
+        {
+          "id": "f1f60001-0000-4000-8000-000200000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000002",
+          "element": {"id": "basic.text", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {"text": "Pelo caminho e em volta", "x": 960, "y": 150, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000003",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "points": [{"x": 915, "y": 540}, {"x": 1005, "y": 540}],
+            "strokeWidth": 12,
+            "arrow": "end",
+            "drawFrames": 10,
+            "color": "#FFC94D"
+          }
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000004",
+          "element": {"id": "motion.pattern", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "content": "f1f60001-0000-4000-8000-000200000003",
+            "anchorX": 960,
+            "anchorY": 540,
+            "rule": {
+              "count": 9,
+              "seed": 1,
+              "place": {
+                "kind": "path",
+                "turn": true,
+                "path": {"nodes": [{"x": 180, "y": 860}, {"x": 480, "y": 420}, {"x": 800, "y": 820}, {"x": 1060, "y": 440}]}
+              },
+              "time": {"kind": "delay", "frames": 40, "order": "forward"}
+            }
+          }
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000005",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {"x": 1450, "y": 240, "width": 100, "height": 100, "color": "#C8372D", "radius": 50}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000006",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "content": ["f1f60001-0000-4000-8000-000200000005"],
+            "pivotX": 1500,
+            "pivotY": 290,
+            "scale": {"points": [{"frame": 0, "value": 0.05, "curve": "elastic(2,0.15)"}, {"frame": 24, "value": 1}]}
+          }
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000007",
+          "element": {"id": "diagram.icon-draw", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {"name": "server", "x": 1405, "y": 445, "size": 190, "strokeWidth": 10, "drawFrames": 0, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f60001-0000-4000-8000-000200000008",
+          "element": {"id": "motion.pattern", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {
+            "content": "f1f60001-0000-4000-8000-000200000006",
+            "anchorX": 1500,
+            "anchorY": 290,
+            "rule": {
+              "count": 8,
+              "seed": 1,
+              "place": {"kind": "circle", "center": {"x": 1500, "y": 540}, "radius": 250, "start": -90},
+              "time": {"kind": "delay", "frames": 36, "order": "reverse"},
+              "except": [{"index": 4, "scale": 1.5}]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

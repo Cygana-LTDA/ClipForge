@@ -86,6 +86,8 @@ Resposta:
 | `lint.flash.sustained` | aviso | Claro e escuro se alternando sem parar, mesmo dentro do limite por segundo | > 5 s | Pare de piscar antes, ou diminua a área ou a diferença. |
 | `lint.flash.stripes` | aviso | 5 pares ou mais de listras regulares que piscam ou vão e voltam; correndo num sentido só, passam | 25% da tela; 2 vezes em 5 s | Deixe as listras paradas ou correndo, ou diminua o contraste. |
 | `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
+| `lint.pattern.text_covered` | aviso | Num `motion.pattern`, texto de uma cópia debaixo de outra cópia | 25% do texto | Aumente a distância entre as cópias, ou diminua `vary` ou o desenho. |
+| `lint.pattern.copy_off_screen` | aviso | Cópia que ninguém vê, fora da tela em todos os quadros medidos | — | Diminua `count` ou a área. Se for de propósito, ignore. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
 | `lint.hook.empty_first_frame` | aviso | Quadro 0 sem texto visível e quase uniforme | — | Faça o título ou o valor aparecer já no quadro 0. |
 | `lint.transition.reading_time` | aviso | Checagem estática: sem os quadros da transição, o texto novo da cena não dá tempo de ler, ou um bloco da legenda passa quase todo durante ela | > 10 palavras por segundo no que sobra; bloco com < 9 quadros | Encurte a transição, alongue a cena ou faça o texto entrar depois dela. |
@@ -119,6 +121,9 @@ o erro. Vale do mesmo jeito para o aviso da área conservadora ou de anúncio. A
 
 A regra vale também para o texto que o próprio elemento traz de fora, marcado com `data-cf-moves` (tabela de marcas, abaixo).
 O que passa devagar demais recebe o erro na prop da duração; o que para fora, na prop de posição.
+
+**Cópias.** Num `motion.pattern`, cada cópia é um texto à parte, com o lugar e o tempo dela, e a mensagem diz qual («da cópia 3», a
+partir de 0). O erro de lugar aponta `rule/place`. Muitas cópias piscando juntas contam no `lint.flash`: troque `together` por `phase`.
 
 **Texto inclinado.** Texto girado, inclinado ou em perspectiva tem o contraste, o
 tamanho e o contorno medidos pelos quatro cantos reais da linha. A área segura

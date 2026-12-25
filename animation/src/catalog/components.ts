@@ -150,7 +150,9 @@ import { Move } from '../elements/motion/move/Move.tsx';
 import { followArrowEntry } from '../elements/diagram/follow-arrow/manifest.ts';
 import { FollowArrow } from '../elements/diagram/follow-arrow/FollowArrow.tsx';
 import { progressBarEntry } from '../elements/ui/progress-bar/manifest.ts';
+import { patternEntry } from '../elements/motion/pattern/manifest.ts';
 import { ProgressBar } from '../elements/ui/progress-bar/ProgressBar.tsx';
+import { Pattern } from '../elements/motion/pattern/Pattern.tsx';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { PathWalk } from '../elements/motion/path/PathWalk.tsx';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
@@ -355,6 +357,7 @@ export const components: ComponentRegistry = {
     [pathEntry, PathWalk],
     [followArrowEntry, FollowArrow],
     [progressBarEntry, ProgressBar],
+    [patternEntry, Pattern],
     // scaffold:elements
   ]),
 };
