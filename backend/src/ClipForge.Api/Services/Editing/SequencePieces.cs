@@ -1,0 +1,299 @@
+using System.Globalization;
+using System.Text.Json;
+using ClipForge.Core.Editing;
+
+namespace ClipForge.Api.Services.Editing;
+
+/// <summary>
+/// The finished pieces of a long horizontal export (docs/index.html#exportacao-em-pedacos), so an interruption costs one piece and
+/// not the whole video. The folder has the signature of the execution as its name: another original, revision, tool, font or asset is
+/// another folder. A piece is a file and, written last, its receipt; without both, in full, it does not exist.
+/// </summary>
+internal sealed class SequencePieces(string folder)
+{
+    /// <summary>What an interrupted export may leave behind: the last ones, and not for long.</summary>
+    internal const int KeptFolders = 3;
+    internal static readonly TimeSpan KeptFor = TimeSpan.FromDays(7);
+
+    internal string Folder => folder;
+
+    /// <summary>The size of the piece, when it was made from exactly these inputs and its bytes are the same. Anything else is deleted,
+    /// to be made again.</summary>
+    /// <param name="made">SHA-256 of everything that FFmpeg received.</param>
+    internal async Task<long?> FindAsync(string name, string made, CancellationToken ct)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name);
+        try
+        {
+            var receipt = JsonSerializer.Deserialize<Receipt>(await File.ReadAllTextAsync(path + ".json", ct), SequenceReviewJson.Options);
+            if (receipt?.Made == made && receipt.Bytes > 0)
+            {
+                await using var file = File.OpenRead(path);
+                if (file.Length == receipt.Bytes && await SequenceReviewService.HashAsync(file, ct) == receipt.Sha256) return receipt.Bytes;
+            }
+        }
+        catch (Exception error) when (error is FileNotFoundException or JsonException) { }
+        File.Delete(path + ".json");
+        File.Delete(path);
+        return null;
+    }
+
+    /// <summary>Takes a piece that FFmpeg closed and ffprobe checked.</summary>
+    internal async Task<long> PutAsync(string name, string made, string finished, CancellationToken ct)
+    {
+        var path = Path.Combine(folder, name);
+        var artifact = await SequenceReviewService.DescribeArtifactAsync(finished, name, "video/quicktime", ct);
+        File.Move(finished, path);
+        var receipt = path + ".json";
+        await File.WriteAllTextAsync(receipt + ".tmp", SequenceReviewJson.Write(new Receipt(made, artifact.Bytes, artifact.Sha256)), ct);
+        File.Move(receipt + ".tmp", receipt);
+        return artifact.Bytes;
+    }
+
+    /// <summary>Deletes what other exports of the project left, except the most recent ones.</summary>
+    internal static void RemoveOld(string root, string current, DateTimeOffset now, Action<string> remove)
+    {
+        if (!Directory.Exists(root)) return;
+        var others = new DirectoryInfo(root).EnumerateDirectories().Where(item => item.FullName != Path.GetFullPath(current))
+            .OrderByDescending(item => item.LastWriteTimeUtc).ToArray();
+        foreach (var (item, index) in others.Select((item, index) => (item, index)))
+            if (index >= KeptFolders - 1 || now - item.LastWriteTimeUtc > KeptFor) remove(item.FullName);
+    }
+
+    private sealed record Receipt(string Made, long Bytes, string Sha256);
+}
+
+/// <summary>The disk a long export needs, checked before it starts and before each piece. The pieces and the video they are joined into
+/// exist at the same time.</summary>
+internal static class SequencePiecesDisk
+{
+    /// <summary>H.264 of a noisy 1920 × 1080 recording (measured: 103 KB a frame), with room. Only used until the first piece is ready.</summary>
+    internal const long FrameBytes = 130_000;
+    /// <summary>The sound of a piece: two channels of 32 bits, 1600 samples a frame.</summary>
+    internal const long SoundBytes = 12_800;
+    /// <summary>Left free for the rest of the machine.</summary>
+    internal const long Reserve = 1_000_000_000;
+
+    /// <param name="ready">Frames whose picture is ready.</param>
+    /// <param name="readyBytes">The size of those on the disk.</param>
+    /// <param name="soundReady">The sound is written before the picture.</param>
+    internal static long Needed(long frames, long ready, long readyBytes, bool soundReady)
+    {
+        var frame = ready == 0 ? FrameBytes : readyBytes / ready + 1;
+        return (frames - ready) * frame + (soundReady ? 0 : frames * SoundBytes) + frames * frame;
+    }
+
+    /// <exception cref="SequenceDiskException">It does not fit.</exception>
+    internal static void Require(long frames, long ready, long readyBytes, bool soundReady, long free)
+    {
+        var needed = Needed(frames, ready, readyBytes, soundReady) + Reserve;
+        if (free < needed)
+            throw new SequenceDiskException($"Não há espaço em disco para exportar este vídeo: ele pode usar até {Gigabytes(needed)} e há {Gigabytes(free)} livres. " +
+                $"Libere pelo menos {Gigabytes(needed - free)} e peça de novo.");
+    }
+
+    // Rounded up, so that the number asked for is always enough.
+    private static string Gigabytes(long bytes) => (Math.Ceiling(bytes / 1e8) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR")) + " GB";
+}
+
+internal sealed class SequenceDiskException(string message) : SequenceMediaException(message);
+
+internal sealed partial record SequenceRenderPlan
+{
+    /// <summary>Where <see cref="Compile"/> opens the original for a cut that starts here, written as in its command.</summary>
+    internal static string OpensAt(decimal seconds) => Num(Math.Max(0, seconds - 2));
+}
+
+public sealed partial class SequenceReviewRenderer
+{
+    internal const string PiecesRecipe = "/pieces-v1";
+    private const string PieceFile = "piece.mov";
+    private const string UntaggedCanvas = ",setsar=1[base]";
+
+    /// <summary>30 seconds of picture. An interruption costs at most this much, and a video of 20 minutes has 40.</summary>
+    internal const int UsualPieceFrames = 900;
+    internal int PieceFrames { get; init; } = UsualPieceFrames;
+    /// <summary>The sound is quick and is always read from the start of each cut, for the filters of the voice. So it goes out in stretches as
+    /// long as they can be: this many cuts, each one an input of FFmpeg. Windows takes a command of some 170.</summary>
+    internal const int UsualSoundCuts = 60;
+    internal int SoundCuts { get; init; } = UsualSoundCuts;
+    /// <summary>The free space of the disk of a folder. A test puts its own.</summary>
+    internal Func<string, long> FreeBytes { get; init; } = folder => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace;
+
+    /// <summary>Only the horizontal is divided: the vertical goes out in one run, with the bytes it always had.</summary>
+    internal bool InPieces(SequenceDocument document, SequenceReviewSpec spec) => InPieces(document, spec, PieceFrames);
+    internal static bool InPieces(SequenceDocument document, SequenceReviewSpec spec, int frames) =>
+        spec.Mode == "export" && SequenceHorizontal.Is(document.Format) && spec.EndFrame - spec.StartFrame > frames;
+
+    /// <summary>
+    /// Draws each window as a preview of it would, with the picture already encoded and the sound still in 32-bit floats, and joins them:
+    /// the picture is copied and the sound is encoded once. The AAC is the one of an export in one run, byte for byte.
+    /// </summary>
+    internal async Task<(string Name, string Type)> ExportPiecesAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source,
+        string work, SequencePieces pieces, Func<int, Task> progress, CancellationToken ct)
+    {
+        const string name = "sequencia.mp4";
+        var frames = spec.EndFrame - spec.StartFrame;
+        SequencePiecesDisk.Require(frames, 0, 0, false, FreeBytes(work));
+        var canvas = await CanvasColorAsync(plan, source, ct);
+        var sounds = new List<string>();
+        foreach (var window in SoundWindows(plan.Document, spec))
+        {
+            sounds.Add($"s{sounds.Count:000}.mov");
+            await PieceAsync(sounds[^1], window, sound: true);
+        }
+        await progress(30);
+        var (ready, readyBytes, pictures) = (0L, 0L, new List<string>());
+        foreach (var window in Windows(spec, PieceFrames))
+        {
+            SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+            pictures.Add($"v{pictures.Count:000}.mov");
+            readyBytes += await PieceAsync(pictures[^1], window, sound: false);
+            ready += window.EndFrame - window.StartFrame;
+            await progress(30 + (int)(50 * ready / frames));
+        }
+        SequencePiecesDisk.Require(frames, ready, readyBytes, true, FreeBytes(work));
+        await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n",
+            .. await ListAsync("pictures.txt", pictures), .. await ListAsync("sounds.txt", sounds), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+            .. SequenceRenderPlan.SoundCodec(SequenceRenderPlan.HeardMusic(plan.Document, spec) is not null), "-movflags", "+faststart",
+            Path.Combine(work, name)], ct, pieces.Folder, TimeSpan.FromHours(1));
+        await progress(85);
+        ValidateMovie(plan.Geometry, spec, await ProbeAsync(work, name, ct));
+        return (name, "video/mp4");
+
+        async Task<long> PieceAsync(string piece, SequenceReviewSpec window, bool sound)
+        {
+            var folder = Path.Combine(work, piece);
+            Directory.CreateDirectory(folder);
+            var arguments = await PreparePieceAsync(plan, window, source, canvas, sound, folder, ct);
+            var made = await MadeFromAsync(arguments, folder, ct);
+            if (await pieces.FindAsync(piece, made, ct) is not { } bytes)
+            {
+                await runner.RunAsync("ffmpeg", arguments, ct, folder, TimeSpan.FromHours(4));
+                ValidatePiece(plan.Geometry, window, sound, await ProbeAsync(folder, PieceFile, ct));
+                bytes = await pieces.PutAsync(piece, made, Path.Combine(folder, PieceFile), ct);
+            }
+            Directory.Delete(folder, recursive: true);
+            return bytes;
+        }
+
+        async Task<string[]> ListAsync(string list, IEnumerable<string> names)
+        {
+            await File.WriteAllLinesAsync(Path.Combine(pieces.Folder, list), names.Select(piece => $"file '{piece}'"), ct);
+            return ["-protocol_whitelist", "file", "-f", "concat", "-i", list];
+        }
+    }
+
+    internal static IEnumerable<SequenceReviewSpec> Windows(SequenceReviewSpec spec, int frames)
+    {
+        for (var from = spec.StartFrame; from < spec.EndFrame; from += frames)
+            yield return spec with { StartFrame = from, EndFrame = Math.Min(spec.EndFrame, from + frames) };
+    }
+
+    /// <summary>Whole pieces of picture, together while they have at most <see cref="SoundCuts"/>.</summary>
+    internal IReadOnlyList<SequenceReviewSpec> SoundWindows(SequenceDocument document, SequenceReviewSpec spec)
+    {
+        var windows = new List<SequenceReviewSpec>();
+        foreach (var next in Windows(spec, PieceFrames))
+        {
+            if (windows.Count > 0 && windows[^1] with { EndFrame = next.EndFrame } is var together &&
+                document.Segments.Count(segment => segment.StartFrame < together.EndFrame && segment.EndFrame > together.StartFrame) <= SoundCuts)
+                windows[^1] = together;
+            else windows.Add(next);
+        }
+        return windows;
+    }
+
+    /// <summary>Writes what the command of a piece reads and returns it. The picture is the one of any export: only the sound changes,
+    /// because an AAC cannot be cut and joined without a gap.</summary>
+    internal static async Task<IReadOnlyList<string>> PreparePieceAsync(SequenceRenderPlan plan, SequenceReviewSpec window, string source,
+        string canvas, bool sound, string folder, CancellationToken ct)
+    {
+        var (arguments, graph) = plan.Compile(source, window, PieceFile, video: !sound, audio: sound, measure: false, image: false, wave: false,
+            sound ? ["-map", "[audio]", "-c:a", "pcm_f32le", "-f", "mov", PieceFile] : null);
+        if (sound) await plan.WriteMusicAsync(window, folder, ct);
+        else
+        {
+            var place = graph.IndexOf(UntaggedCanvas, StringComparison.Ordinal);
+            var end = arguments.ToList().IndexOf("-c:a");
+            if (place < 0 || end < 0) throw new InvalidOperationException("O plano de exportação mudou de forma e não pode ser dividido.");
+            graph = graph.Insert(place, canvas);
+            arguments = [.. StartNearWindow(arguments.Take(end).ToArray(), plan.Document, window, source), "-f", "mov", PieceFile];
+            await plan.WriteTextAsync(window, folder, ct);
+        }
+        await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), graph, ct);
+        return arguments;
+    }
+
+    /// <summary>
+    /// The plan opens the original at the start of each cut, and in one take of 20 minutes the last piece would decode all of it to use 30
+    /// seconds. Here it opens where the cut meets the window, with the same room before. The graph counts by the time of the original, so
+    /// each frame keeps its place.
+    /// </summary>
+    private static string[] StartNearWindow(string[] arguments, SequenceDocument document, SequenceReviewSpec window, string source)
+    {
+        for (var i = 0; i + 3 < arguments.Length; i++)
+        {
+            if (arguments[i] != "-ss" || arguments[i + 2] != "-i" || arguments[i + 3] != source) continue;
+            // The command does not say which cut it is. Cuts that open at the same place take the smallest step. One that ended before the
+            // window is there for its last frame, which a transition holds.
+            var steps = document.Segments.Where(cut => SequenceRenderPlan.OpensAt(cut.SourceStartSeconds) == arguments[i + 1])
+                .Select(cut => (cut.SourceStartSeconds, Frames: Math.Clamp(window.StartFrame - cut.StartFrame, 0, cut.EndFrame - cut.StartFrame - 1))).ToArray();
+            if (steps.Length > 0) arguments[i + 1] = SequenceRenderPlan.OpensAt(steps.Min(cut => cut.SourceStartSeconds + cut.Frames / (decimal)SequenceRenderPlan.Fps));
+        }
+        return arguments;
+    }
+
+    /// <summary>The command and every file written for it: a change in the program that moves one of them makes the piece again.</summary>
+    private static async Task<string> MadeFromAsync(IReadOnlyList<string> arguments, string folder, CancellationToken ct)
+    {
+        var parts = new List<string>(arguments);
+        foreach (var path in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
+        {
+            await using var file = File.OpenRead(path);
+            parts.Add($"{Path.GetFileName(path)} {await SequenceReviewService.HashAsync(file, ct)}");
+        }
+        return SequenceReviewService.Hash(string.Join('\n', parts));
+    }
+
+    private static void ValidatePiece(SequenceGeometry screen, SequenceReviewSpec window, bool sound, SequenceQcStream[] streams)
+    {
+        if (streams is not [var stream] || stream.StartSeconds != 0 || Math.Abs(stream.DurationSeconds - ExpectedSeconds(window)) > .000002 ||
+            !(sound ? stream is { Kind: "audio", Codec: "pcm_f32le", SampleRate: SequenceRenderPlan.SampleRate }
+                : stream is { Kind: "video", Codec: "h264" } && stream.Width == screen.Width && stream.Height == screen.Height &&
+                    stream.Frames == window.EndFrame - window.StartFrame))
+            throw new InvalidDataException("Um pedaço da exportação não corresponde aos quadros ou às amostras dele.");
+    }
+
+    /// <summary>
+    /// FFmpeg gives the whole composition one matrix and one range: the first ones it finds, from the bottom layer up. A window of black
+    /// or only of B-roll would settle on others, and the color would change at the joint. So the canvas of every piece says the ones of
+    /// the whole video.
+    /// </summary>
+    internal async Task<string> CanvasColorAsync(SequenceRenderPlan plan, string source, CancellationToken ct)
+    {
+        string? matrix = null, range = plan.FullRange ? "pc" : null;
+        var pictures = plan.Document.Tracks.Where(track => track.Id == SequenceBroll.TrackId).SelectMany(track => track.Items)
+            .Select(item => plan.VisualInputs!.PathFor(plan.Document.Broll!.Items.Single(broll => broll.Id == item.SegmentId).Asset.Media)).Distinct();
+        foreach (var path in pictures.Prepend(source))
+        {
+            if (matrix is not null && range is not null) break;
+            var probe = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "V:0", "-of", "json",
+                "-show_entries", "stream=color_space,color_range", path], ct, timeout: TimeSpan.FromMinutes(1));
+            using var json = JsonDocument.Parse(probe.StandardOutput);
+            if (json.RootElement.GetProperty("streams").EnumerateArray().FirstOrDefault() is not { ValueKind: JsonValueKind.Object } stream) continue;
+            // A picture in RGB takes whatever the others have.
+            if (Value(stream, "color_space") == "gbr") continue;
+            matrix ??= Known(stream, "color_space");
+            range ??= Known(stream, "color_range");
+        }
+        var tags = string.Join(':', new[] { matrix is null ? null : $"color_spaces={matrix}", range is null ? null : $"color_ranges={range}" }.OfType<string>());
+        // «format» asks for them before the canvas is drawn. A mark put on it afterwards would leave its black with the level of the other range.
+        return tags.Length == 0 ? "" : $",format={tags}";
+
+        // The name goes into a filter: the output of ffprobe is not trusted to be one.
+        static string? Known(JsonElement stream, string key) =>
+            Value(stream, key) is { } value && value != "unknown" && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? value : null;
+    }
+}

@@ -51,7 +51,6 @@ public sealed record SequenceReviewRequest(
             throw new ArgumentException("Informe clipforge.sequence-review v1 e um requestId válido.");
         if (!Modes.Contains(Mode, StringComparer.Ordinal))
             throw new ArgumentException("Modo de revisão desconhecido.");
-        SequenceHorizontal.RequireReview(document.Format, Mode);
         if (Mode == "export" && SequenceHorizontal.TooLong(document.Format, document.DurationFrames) is { } tooLong) throw new ArgumentException(tooLong);
         if ((Mode == AudioLevelMode) != (AudioLevel is not null) || (Mode == PauseMode) != (Pause is not null))
             throw new ArgumentException("Informe os parâmetros de áudio correspondentes ao modo de revisão.");

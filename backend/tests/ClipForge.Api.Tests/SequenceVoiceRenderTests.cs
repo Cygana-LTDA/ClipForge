@@ -102,6 +102,20 @@ public sealed partial class SequenceVoiceRenderTests : IDisposable
         Assert.True(level.NoiseDb[2] > level.NoiseDb[11]);
     }
 
+    /// <summary>A video of twenty minutes has more stretches than one command of FFmpeg takes.</summary>
+    [Fact]
+    public async Task AVoiceWithMoreStretchesThanACommandTakesIsMeasuredInSeveralRunsWithTheSameResult()
+    {
+        var source = await SourceAsync(48_000, 2);
+        var plan = Plan((.3m, .9m, 0, All), (1.5m, 2.1m, 18, All), (.1m, .7m, 36, All));
+        var several = new SequenceReviewRenderer(runner) { VoiceParts = 2 };
+        var expected = (await MeasuredAsync(plan, source, 54)).VoiceLevels!.Values.Single();
+        var actual = (await several.MeasureVoicesAsync(plan, 0, 54, null, null, source, folder, default)).VoiceLevels!.Values.Single();
+        Assert.Equal((expected.InputGainDb, expected.OutputGainDb), (actual.InputGainDb, actual.OutputGainDb));
+        Assert.Equal(expected.NoiseDb, actual.NoiseDb);
+        Assert.Empty(Directory.GetFiles(folder, "*.f32"));
+    }
+
     [Fact]
     public async Task WithoutASoundToTreatNothingChangesInTheGraphOrInTheRecipe()
     {

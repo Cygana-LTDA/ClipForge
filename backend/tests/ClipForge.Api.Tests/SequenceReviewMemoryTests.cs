@@ -38,6 +38,52 @@ public sealed class SequenceReviewMemoryTests
         Assert.True(SequenceReviewMemory.MiB(covered, Asked("frame", 1, 510), 1920, 1080, "h264") > Of("frame", 1, 510) + 140);
     }
 
+    /// <summary>A long horizontal export draws 900 frames at a time, and its QC still reads everything in one run.</summary>
+    [Fact]
+    public void An_export_in_pieces_asks_for_its_heaviest_piece_and_the_check_for_the_whole()
+    {
+        var lying = Lying();
+        double Of(SequenceDocument document, string mode, long end) => SequenceReviewMemory.MiB(document, Asked(mode, end), 1920, 1080, "h264")!.Value;
+        Assert.Equal(Of(lying, "export", 900), Of(lying, "export", 2000));
+        Assert.Equal(Of(lying with { Format = null }, "export", 2000), Of(lying, "qc", 2000));
+        Assert.True(Of(lying, "qc", 2000) > Of(lying, "export", 2000) * 1.9);
+        // The first piece has 45 cuts, and the last ones are what weighs here.
+        var broll = Enumerable.Range(0, 10).Select(index => new SequenceBrollPlacement(Guid.NewGuid(), 1000 + index, 1100, new("filme", new(new string('e', 64), "mp4", 10, 1920, 1080, 40), null!)));
+        Assert.True(Of(lying with { Broll = new(1, [.. broll]) }, "export", 2000) > Of(lying, "export", 2000) + 600);
+    }
+
+    [Fact]
+    public void A_transition_across_the_joint_counts_the_cut_it_holds()
+    {
+        // The second cut starts at 890 and is still coming in where the second piece starts, at 900.
+        double Of(int transition)
+        {
+            var document = Lying();
+            var finish = new TimedFinish<VideoFinish>(new(Transition: new("dissolve", transition)));
+            document = document with { Segments = [.. document.Segments.Where(segment => segment.StartFrame >= 880).Select((segment, index) => index == 0
+                ? segment with { StartFrame = 0, EndFrame = 890 } : segment with { StartFrame = segment.StartFrame - 10, EndFrame = segment.EndFrame - 10 })] };
+            return SequenceReviewMemory.MiB(document with { Assembly = new(document.DurationFrames, SequenceAssembler.DefaultTracks,
+                document.Segments.Select(segment => new AssemblySegment(new(segment.Id, null, null, "Corte", 0, 1, null, []), segment.StartFrame, null, null, false,
+                    VideoFinish: segment.StartFrame == 890 ? finish : null)).ToArray()) }, Asked("export", 1800), 1920, 1080, "h264")!.Value;
+        }
+        Assert.InRange(Of(20) - Of(10), 70, 90);
+    }
+
+    /// <summary>Each cut opens the original by itself and reads its whole index, even only for the sound: 60 cuts of one of 20 minutes took 397 MiB.</summary>
+    [Theory]
+    [InlineData(120, 120)]
+    [InlineData(1200, 397)]
+    public void The_sound_of_a_long_export_is_counted_when_it_weighs_more_than_the_picture(int seconds, double measured)
+    {
+        var document = Lying();
+        document = document with { Source = document.Source with { DurationMicroseconds = seconds * 1_000_000L }, Segments = [.. document.Segments.Take(60)
+            .Select((segment, index) => segment with { StartFrame = index * 600, EndFrame = (index + 1) * 600 })] };
+        var declared = SequenceReviewMemory.MiB(document, Asked("export", 36_000), 1920, 1080, "h264")!.Value;
+        var small = SequenceReviewMemory.MiB(document, Asked("export", 900), 1920, 1080, "h264")!.Value;
+        Assert.True(declared >= measured * 1.05);
+        Assert.Equal(seconds == 1200, declared > small);
+    }
+
     [Theory]
     [InlineData("audio", 1920)]
     [InlineData("perception", 1920)]
@@ -82,6 +128,13 @@ public sealed class SequenceReviewMemoryTests
     }
 
     private static SequenceReviewSpec Asked(string mode, long end, params long[] frames) => new(mode, 0, end, frames, null, null, null);
+
+    /// <summary>One hundred cuts of exactly twenty frames in the horizontal, so 45 of them fill a piece.</summary>
+    private static SequenceDocument Lying()
+    {
+        var document = Sequence(100, false);
+        return document with { Format = "horizontal", Segments = [.. document.Segments.Select((segment, index) => segment with { StartFrame = index * 20, EndFrame = (index + 1) * 20 })] };
+    }
 
     /// <summary>Cuts of twenty frames, one after the other.</summary>
     private static SequenceDocument Sequence(int cuts, bool moving)

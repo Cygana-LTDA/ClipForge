@@ -78,20 +78,6 @@ public sealed class SequenceFormatTests
         Assert.Equal((6, 3, Lying, 600L), (document.Version, document.BaseVersion, document.Format, document.DurationFrames));
     }
 
-    /// <summary>The lists are what the capabilities publish, and the screen turns off what is in them.</summary>
-    [Fact]
-    public void TheListsRefuseNothingAnyMore()
-    {
-        Assert.All(SequenceHorizontal.Gaps, gaps =>
-        {
-            Assert.Empty(gaps.Operations);
-            Assert.Empty(gaps.Reviews);
-            Assert.Empty(gaps.Montage);
-        });
-        SequenceHorizontal.RequireReview(Lying, "reframing");
-        SequenceHorizontal.RequireReview(Lying, "text-legibility");
-    }
-
     [Fact]
     public void TheFramedPictureAndTheTextShareABatch()
     {

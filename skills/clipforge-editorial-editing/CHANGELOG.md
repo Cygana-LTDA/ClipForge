@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
 - **Quando marcar a região da pessoa (2026-12-25).** Também com alguém de lado, com a mão no rosto ou muita pele à mostra, e com que campos; e o que fazer com `internal-cut`. Veio de um teste com gravação real.
 - **Curva arrastada na tela (2026-12-25).** A chave, o ponto do enquadramento e a rampa do zoom abrem o desenho da curva; na API nada muda.
 - **Nomes mais curtos na lista de operações (2026-12-25).** Na tela, «Tratar a voz e o áudio do trecho» e «Título com tempo próprio», para caberem no celular. Na API nada muda.

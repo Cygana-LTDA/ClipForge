@@ -29,6 +29,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 : null);
         var specJson = SequenceReviewJson.Write(spec);
         if (previous is not null) return Replay(previous, specJson);
+        if (renderer.InPieces(document, spec))
+            SequencePiecesDisk.Require(spec.EndFrame, 0, 0, false, renderer.FreeBytes(paths.Project(projectId)));
         if (spec.AudioLevel is { } audioLevel)
             await FindExportAsync(projectId, revisionId, audioLevel.ExportJobId, ct);
         if (spec.Pause is { } pause)
@@ -115,6 +117,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (recovered is not null)
         {
             Confirm(work, recovered, "recovered");
+            RemoveScratch(PiecesFolder(projectId, recovered.Signature));
             return;
         }
         if (Directory.Exists(sealedFolder))
@@ -202,6 +205,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
         if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
+        var divided = renderer.InPieces(document, spec);
+        if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
@@ -297,17 +302,47 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             }
             else
             {
-                (name, type) = await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
+                (name, type) = divided ? await ExportPiecesAsync(signature)
+                    : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
             }
-            source.Position = 0;
-            if (await HashAsync(source, ct) != fileHash)
-                throw new SequenceMediaException("O original foi alterado durante a leitura.");
-            await visualInputs.RecheckAsync(ct);
-            await graphicsInputs.RecheckAsync(ct);
-            if (music is not null) await music.RecheckAsync(ct);
+            try
+            {
+                source.Position = 0;
+                if (await HashAsync(source, ct) != fileHash)
+                    throw new SequenceMediaException("O original foi alterado durante a leitura.");
+                await visualInputs.RecheckAsync(ct);
+                await graphicsInputs.RecheckAsync(ct);
+                if (music is not null) await music.RecheckAsync(ct);
+            }
+            catch (SequenceMediaException) when (divided)
+            {
+                // Nobody knows which pieces read the file as it was.
+                RemoveScratch(PiecesFolder(projectId, signature));
+                throw;
+            }
             return (name, type);
         });
+        // Only once the video is sealed: until then the pieces are the work that an interruption would lose.
+        if (divided) RemoveScratch(PiecesFolder(projectId, work.Signature!));
+
+        async Task<(string Name, string Type)> ExportPiecesAsync(string signature)
+        {
+            var folder = PiecesFolder(projectId, signature);
+            SequencePieces.RemoveOld(Path.GetDirectoryName(folder)!, folder, DateTimeOffset.UtcNow, RemoveScratch);
+            try
+            {
+                return await renderer.ExportPiecesAsync(plan, spec, project.SourcePath, scratch, new(folder), Progress, ct);
+            }
+            catch (Exception error) when (error is SequenceDiskException or InvalidDataException ||
+                error is ProcessFailedException or IOException && renderer.FreeBytes(scratch) < DiskFullBytes)
+            {
+                // A full disk gets its space back, and a video that failed its check is not joined again from the same pieces.
+                RemoveScratch(folder);
+                if (error is SequenceDiskException or InvalidDataException) throw;
+                throw new SequenceDiskException("O disco encheu durante a exportação. Libere espaço e peça de novo.");
+            }
+        }
 
         // Shared by the revisions and the modes of the project, so what is heard in one is what goes to the others.
         Task<SequenceRenderPlan> CleanAsync(SequenceRenderPlan side, long from, long to, string? track, string? item) =>
@@ -448,6 +483,23 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
 
     private string ResultFolder(Guid projectId, Guid jobId) =>
         paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "results", jobId.ToString("N")));
+
+    private string PiecesFolder(Guid projectId, string signature) =>
+        paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "pieces", signature));
+
+    // FFmpeg gives up when a write fails, with less than one block free. This is far above that and far below what an export needs.
+    private const long DiskFullBytes = 50_000_000;
+
+    /// <summary>Deletes the pieces of an export that the user cancelled. An application that closes or a failure leaves them to be
+    /// resumed, and so does another export of the same thing that is still in the queue.</summary>
+    internal async Task DiscardPiecesAsync(AppDbContext db, Job job, CancellationToken ct)
+    {
+        if (job is not { Kind: JobKinds.SequenceReview, ProjectId: { } projectId }) return;
+        var signature = await db.SequenceReviewWorks.AsNoTracking().Where(w => w.JobId == job.Id).Select(w => w.Signature).SingleOrDefaultAsync(ct);
+        if (signature is null || await db.SequenceReviewWorks.AnyAsync(w => w.JobId != job.Id && w.Signature == signature &&
+                (w.Job.Status == JobStatus.Queued || w.Job.Status == JobStatus.Running), ct)) return;
+        RemoveScratch(PiecesFolder(projectId, signature));
+    }
 
     private string ArtifactPath(SequenceReviewReceipt receipt)
     {

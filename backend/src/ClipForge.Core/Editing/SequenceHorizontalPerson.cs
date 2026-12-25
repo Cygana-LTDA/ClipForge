@@ -46,10 +46,6 @@ public static class SequenceHorizontalPerson
     public const string SubjectMovement = "subject-movement";
     public const string SeamJump = "seam-jump";
 
-    /// <summary>Nothing about the person is refused any more. What a request needs is said by <see cref="Require"/>.</summary>
-    public static HorizontalGaps Gaps { get; } = new("pessoa", new Dictionary<string, string>(),
-        new Dictionary<string, string>());
-
     public const double MaxSlack = .3, MinSpeed = .05, MaxSpeed = 2, MaxHeadroom = .4, MaxLookRoom = .3;
 
     // Below this share of the original hidden, the window is the original.

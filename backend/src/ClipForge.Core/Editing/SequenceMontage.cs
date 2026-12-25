@@ -157,7 +157,6 @@ public static partial class SequenceMontage
         public MontageResult Run(CancellationToken ct)
         {
             Envelope();
-            problems.AddRange(SequenceHorizontal.Problems(context.Format, montage));
             Captions(montage.Captions, "captions");
             ReadReplacements();
             Loudness();

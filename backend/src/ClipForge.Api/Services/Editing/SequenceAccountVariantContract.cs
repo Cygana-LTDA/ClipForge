@@ -113,7 +113,11 @@ internal sealed record SequenceVariantApprovedMovie(Guid JobId, string Kind, str
 internal sealed record SequenceVariantPlan(string Schema, int Version, Guid ProjectId, Guid RevisionId, string RevisionSha256,
     Guid RequestId, SequenceVariantApprovedMovie Movie, SequenceVariantEditorial Editorial, IReadOnlyDictionary<string, string> Mp4Tags,
     long DurationFrames,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceBrollAsset>? BrollCredits = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceBrollAsset>? BrollCredits = null)
+{
+    /// <summary>The size of the cover. It is the one of the revision, which the plan already names, so it stays out of the document.</summary>
+    internal SequenceGeometry Screen { get; init; } = SequenceGeometry.Vertical;
+}
 internal sealed record SequenceVariantPreview(SequenceVariantPlan Plan, string PreviewSha256);
 internal sealed record SequenceVariantApproval(bool Confirmed, DateTimeOffset ApprovedAt);
 internal sealed record SequenceVariantStream(string Kind, string Codec, string Sha256);
