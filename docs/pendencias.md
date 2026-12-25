@@ -106,6 +106,10 @@ O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada com
 
 104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
     sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
+150. **Efeito sonoro com arquivo do usuário.** O `sfx` do anúncio só toca os efeitos que o programa gera; aceitar um arquivo.
+151. **Trilha gerada com menos limites.** Hoje: 50 a 200 BPM, quatro escalas e progressão de quatro acordes.
+152. **Outros pontos de partida de cor da imagem.** O anúncio só tem `lotus-dark` e `neutral`; o resto é ajuste campo a campo.
+153. **Formas das cenas do anúncio.** Tamanho de letra, cantos e formas das cenas só mudam pelo CSS do vídeo.
 
 ### Clipes verticais de live
 

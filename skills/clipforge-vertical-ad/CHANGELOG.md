@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **1.25.0 — mais escolhas no anúncio e na capa (24/12/2026).** Sem escolha, tudo sai igual.
+  - **Capa.** `title`, `pillInk`, `backgroundColor`, `shade`, `edge`, `textArea` e `logoAlign` no `capa.json` ([capa.md](references/capa.md#aparência-à-escolha)). Aviso novo quando o título entra na coluna de botões do Reels.
+  - **Cores.** `colors` aceita uma cor que o kit não tem, só para aquele vídeo, e o build a nomeia no log. `font` e nomes terminados em `Rgb` são recusados.
+  - **Tela final.** `"endCard": "none"` vale também em `variant: "ad"`; a ausência do campo continua erro.
+  - **Legenda.** `case: "lower"`. Os limites em px passam a ser os do quadro; o que só atrapalha a leitura vira aviso do build.
+  - **Efeitos.** `gain: 0` é mudo; antes, tocava no volume do tipo.
+  - **Cenas.** `logo: "<chave>"` usa outro logotipo do kit no card, como uma versão escura do símbolo.
+
 - **Compilação antes da fila (24/12/2026).** `references/fila-da-maquina.md`: o `run_tests.py` compila o C# antes de pedir a vez e termina na hora se não compila.
 
 - **Tempo previsto dos testes (24/12/2026).** `references/fila-da-maquina.md`: um pedido focado novo vale a soma dos testes que escolhe, e o que ninguém mediu é dito palpite.
