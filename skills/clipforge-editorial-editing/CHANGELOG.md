@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Texto na tela deitada (2026-12-24).** Legenda, destaque, caixa e título funcionam na sequência deitada: por que informar `x` e `y`, o que acontece com a legenda de um corte e os dois avisos novos.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
 - **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.
 - **Música sob a fala (2026-12-24).** Nova reference: só arquivo autorizado, onde fica na tela, redução pelas palavras, recusas e o que ouvir antes de entregar. Sai a regra de que música não entra. Opção, nunca padrão.

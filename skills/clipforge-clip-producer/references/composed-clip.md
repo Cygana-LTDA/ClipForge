@@ -1,6 +1,6 @@
 # One composed clip
 
-One JSON document, `clipforge.clip-montage` v1, describes the whole vertical clip in seconds of the original. The API checks it, writes one version of the project's sequence or nothing, and renders it. There is no script to write. The optional `format: "horizontal"` makes a lying video, for now without `layout`, `captions` and `titles` ([rule](../../../docs/index.html#formato-sequencia)).
+One JSON document, `clipforge.clip-montage` v1, describes the whole vertical clip in seconds of the original. The API checks it, writes one version of the project's sequence or nothing, and renders it. There is no script to write. The optional `format: "horizontal"` makes a lying video, for now without `layout` ([rule](../../../docs/index.html#formato-sequencia)). There, write `x` and `y` in every caption and title style: the values filled in for you are the vertical ones ([measures](../../../docs/index.html#texto-deitado)).
 
 Contents: [Style first](#style-first) · [1. Source](#1-source) · [2. Speech](#2-speech) · [3. Look](#3-look) · [4. Document](#4-document) · [5. Simulate, save, look](#5-simulate-save-look) · [6. Export and check](#6-export-and-check) · [When something is off](#when-something-is-off)
 

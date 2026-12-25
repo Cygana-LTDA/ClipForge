@@ -263,9 +263,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     do roteiro, por projeto e por trecho; sem escolha, fica como hoje. Falta implementar, depois da base da Edição horizontal.
     Hoje a transparência com curva simples leva 109 s para exportar 10 s de vídeo; a máscara das curvas de ritmo, 22 s, com até
     um nível de cor de diferença em alguns quadros.
-135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); legenda e
-    título (3C); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
+135. **Edição na tela deitada: falta o resto.** Prontos: escolher o formato, cortar, som, legenda, título, prévia e exportação até 20 min.
+    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); a
+    revisão de legibilidade e a legenda de corte salvo (3C pronta, falta ligar); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
     pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
