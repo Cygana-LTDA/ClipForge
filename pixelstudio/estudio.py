@@ -4,11 +4,13 @@ Um vídeo é uma lista de planos. Um plano tem lugar, câmera, atores, falas e e
     3.0                               fixo
     [(0, a), ('pixel-f03', b), (-.5, c)]   quadros-chave: segundos do plano, início de uma fala, ou negativo = antes do fim
     lambda t: ...                     função dos segundos do plano
+    Caminho(...), Tremor(...)         andar por uma linha; tremer com semente
+A curva de um quadro-chave é um nome de SUAVE ou uma curva de movimento em texto, como 'bezier(0.16,1,0.3,1)' ou 'bounce(2,0.25)' (motor/curvas.py).
 12 desenhos por segundo num arquivo de 30 quadros por segundo.
 """
 import os
 for _k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS'): os.environ.setdefault(_k,'1')
-import sys,re,json,time,hashlib,inspect,subprocess,tempfile,bisect      # os vídeos fazem `from estudio import *` e usam alguns destes
+import sys,re,json,math,time,hashlib,inspect,subprocess,tempfile,bisect      # os vídeos fazem `from estudio import *` e usam alguns destes
 A=os.path.dirname(os.path.abspath(__file__))
 def _abre():
     """Põe motor/, gente/ e comandos/ no caminho do Python, logo depois desta pasta: assim cada arquivo tem um nome só (fonte, rosto, voz...) e um só módulo.
@@ -18,7 +20,7 @@ def _abre():
     sys.path[k:k]=[d for d in (os.path.join(A,n) for n in ('motor','gente','comandos')) if os.path.normcase(d) not in P]
 _abre()
 import formato      # primeiro: decide a tela deste processo, e o resto copia W e H dela
-import numpy as np, motor, fonte, logo, efeitos, caixas
+import numpy as np, motor, fonte, logo, efeitos, caixas, curvas
 from motor import Camera, W, H, acaso, hexs, reescala, Tela, desenho
 from salas_ import sala, ambiente, AMBIENTES
 from moveis import *
@@ -43,23 +45,110 @@ def estilo_de(canal,estilo=None):
 SUAVE={'linear':lambda u:u,'suave':lambda u:u*u*(3-2*u),'entra':lambda u:u*u,'sai':lambda u:1-(1-u)**2,'forte':lambda u:(4*u**3 if u<.5 else 1-(2-2*u)**3/2),'corta':lambda u:0. if u<1 else 1.,
  'mola':lambda u:1-np.cos(u*np.pi*2.5)*(1-u)**2.2,'degrau':lambda u:0. if u<1 else 1.}
 def _eh_chaves(x): return isinstance(x,list) and x and all(isinstance(k,tuple) and len(k) in (2,3) for k in x)
-def _mistura(a,b,u):
-    if isinstance(a,dict) and isinstance(b,dict): return {k:_mistura(a.get(k,b.get(k)),b.get(k,a.get(k)),u) for k in {**a,**b}}
-    if isinstance(a,(bool,str)) or a is None or isinstance(b,(bool,str)) or b is None: return a if u<1 else b
+def _mistura(a,b,u,v=None):
+    """u = quanto andou. v = fração do tempo, para a curva que passa do ponto ou quica: o que não é número (letra, liga e desliga) só troca no fim do trecho."""
+    if isinstance(a,dict) and isinstance(b,dict): return {k:_mistura(a.get(k,b.get(k)),b.get(k,a.get(k)),u,v) for k in {**a,**b}}
+    w=u if v is None else v
+    if isinstance(a,(bool,str)) or a is None or isinstance(b,(bool,str)) or b is None: return a if w<1 else b
     if isinstance(a,(int,float)) and isinstance(b,(int,float)): return a+(b-a)*u
-    if isinstance(a,(tuple,np.ndarray)) and isinstance(b,(tuple,np.ndarray)) and len(a)==len(b): return tuple(_mistura(p,q,u) for p,q in zip(a,b))
-    return a if u<1 else b
+    if isinstance(a,(tuple,np.ndarray)) and isinstance(b,(tuple,np.ndarray)) and len(a)==len(b): return tuple(_mistura(p,q,u,v) for p,q in zip(a,b))
+    return a if w<1 else b
 def valor(x,t,p,modo='suave'):
     """Resolve um valor no instante t do plano p. Dicionários são resolvidos por dentro."""
+    if isinstance(x,Movimento): return x.em(t,p)
     if callable(x): return x(t)
     if _eh_chaves(x):
         K=[(p.quando(k[0]),k[1],k[2] if len(k)>2 else modo) for k in x]
         if t<=K[0][0]: return valor(K[0][1],t,p)
         for (t0,a,_),(t1,b,m) in zip(K,K[1:]):
-            if t<t1: a,b=valor(a,t,p),valor(b,t,p); return a if isinstance(a,(str,bool)) or a is None else _mistura(a,b,SUAVE[m]((t-t0)/max(t1-t0,1e-6)))
+            if t<t1:
+                a,b=valor(a,t,p),valor(b,t,p)
+                if isinstance(a,(str,bool)) or a is None: return a
+                return _mistura(a,b,SUAVE[m]((t-t0)/max(t1-t0,1e-6))) if m in SUAVE else _mistura(a,b,*_andado(m,t,t0,t1))
         return valor(K[-1][1],t,p)
     if isinstance(x,dict): return {k:valor(v,t,p,modo) for k,v in x.items()}
     return x
+# movimento pedido: curva escrita em texto (motor/curvas.py), caminho e tremor. Nada aqui vale sem o vídeo pedir ----------------
+def curva_de(nome):
+    """A função de um nome de SUAVE ou de uma curva de movimento escrita em texto; curva errada levanta ValueError dizendo o que escrever."""
+    return SUAVE[nome] if nome in SUAVE else curvas.ler(nome)
+def _andado(nome,t,t0,t1):
+    """(quanto andou, fração do tempo) no instante t do trecho t0..t1. Em `elastic` e `bounce` o trecho vai para a grade dos desenhos:
+    sem isso a batida cai entre dois desenhos e o objeto nunca encosta."""
+    u=(t-t0)/max(t1-t0,1e-6); c=curva_de(nome)
+    if getattr(c,'encaixa',False):
+        a,b=round(t0*QPS),round(t1*QPS)
+        if b>a: u=(round(t*QPS,6)-a)/(b-a); c=c.num_trecho(b-a)
+    return c(u),u
+class Movimento:
+    """Um valor que se calcula sozinho no instante t do plano (Caminho, Tremor): vale onde um valor fixo vale. eixo(0) e eixo(1) dão um número só
+    de um par, para x= e y= separados. O mesmo t dá sempre o mesmo valor, em qualquer ordem."""
+    def eixo(s,i): return _Eixo(s,i)
+class _Eixo(Movimento):
+    def __init__(s,de,i): s.de,s.i=de,i
+    def em(s,t,p): return s.de.em(t,p)[s.i]
+class Caminho(Movimento):
+    """Anda por uma linha de pontos com a mesma velocidade em todo o comprimento, de `ini` a `fim` (tempos como nos quadros-chave).
+    pontos = pixels da tela (Sobre, Close, Texto, câmera) e o valor sai inteiro; mundo=True = metros, (x, z) do Ator ou (x, y, z) do Solto.
+    paradas = {índice do ponto: segundos parado nele}; o tempo parado sai do tempo de andar. curva = a de cada trecho entre paradas.
+    Em linha inclinada o eixo mais longo manda e o outro o segue, para o desenho não ziguezaguear."""
+    def __init__(s,pontos,ini=0.,fim='100%',paradas=None,curva='linear',mundo=False):
+        P=[tuple(float(v) for v in q) for q in pontos]
+        if len(P)<2 or len({len(q) for q in P})!=1 or len(P[0]) not in ((2,3) if mundo else (2,)): raise ValueError("Caminho: dois pontos ou mais, todos (coluna, linha); metros, (x, z) ou (x, y, z), pedem mundo=True")
+        if not mundo: P=[tuple(curvas.para_pixel(v) for v in q) for q in P]
+        if any(a==b for a,b in zip(P,P[1:])): raise ValueError(f'Caminho: há dois pontos seguidos no mesmo lugar em {P}')
+        paradas=dict(paradas or {})
+        if any(i not in range(len(P)) or v<0 for i,v in paradas.items()): raise ValueError(f'Caminho(paradas={paradas}): índice de 0 a {len(P)-1} e segundos a partir de 0')
+        curva_de(curva)
+        comp=[0.]
+        for a,b in zip(P,P[1:]): comp.append(comp[-1]+math.sqrt(sum((v-u)*(v-u) for u,v in zip(a,b))))
+        s.pontos,s.ini,s.fim,s.paradas,s.curva,s.mundo,s.comp=P,ini,fim,paradas,curva,mundo,comp
+    def _distancia(s,t,p):
+        """Quanto já andou pela linha no instante t. Cada trecho entre paradas ganha um número inteiro de desenhos, pelo comprimento dele."""
+        a,b=round(p.quando(s.ini)*QPS),round(p.quando(s.fim)*QPS); para={i:round(v*QPS) for i,v in s.paradas.items()}; cortes=sorted({0,len(s.pontos)-1,*para})
+        anda=b-a-sum(para.values()); marcas=[curvas.para_pixel(anda*s.comp[i]/s.comp[-1]) for i in cortes]
+        if anda<=0 or any(y<=x for x,y in zip(marcas,marcas[1:])): raise ValueError(f'Caminho: de {s.ini!r} a {s.fim!r} há {max(b-a,0)} desenhos e {sum(para.values())} são de parada: não sobra para andar cada trecho')
+        k=round(t*QPS,6)-a; passou=para.get(0,0)
+        if k<passou: return 0.
+        for i,j,m0,m1 in zip(cortes,cortes[1:],marcas,marcas[1:]):
+            n=m1-m0
+            if k<passou+n:
+                c=curva_de(s.curva)
+                if getattr(c,'encaixa',False): c=c.num_trecho(n)
+                return s.comp[i]+c((k-passou)/n)*(s.comp[j]-s.comp[i])
+            passou+=n
+            if k<passou+para.get(j,0): return s.comp[j]
+            passou+=para.get(j,0)
+        return s.comp[-1]
+    def em(s,t,p):
+        d=s._distancia(t,p); i=min(max(bisect.bisect_right(s.comp,d)-1,0),len(s.pontos)-2); A,B=s.pontos[i],s.pontos[i+1]; f=(d-s.comp[i])/(s.comp[i+1]-s.comp[i])
+        if s.mundo: return tuple(u+f*(v-u) for u,v in zip(A,B))
+        D=(B[0]-A[0],B[1]-A[1]); m=0 if abs(D[0])>=abs(D[1]) else 1; q=[0,0]      # além das pontas (elastic) segue reto
+        q[m]=curvas.para_pixel(round(A[m]+f*D[m],6)); q[1-m]=curvas.para_pixel(round(A[1-m]+(q[m]-A[m])*D[1-m]/D[m],6))
+        return tuple(q)
+class Tremor(Movimento):
+    """Treme em volta de `base` (número, par ou trio, fixo ou no tempo), até `quanto` para cada lado. hz = vaivéns por segundo, até 1.5.
+    semente = número inteiro: a mesma dá sempre o mesmo tremor, e dois desenhos com a mesma semente tremem juntos. segura = por quantos desenhos
+    cada posição fica; maciez de 0 (seco) a 1. ini e fim em tempo do plano. Em pixels o resultado é inteiro; mundo=True = metros, sem arredondar.
+    eixo = o sorteio usado quando a base é um número só."""
+    def __init__(s,base,quanto,hz,semente,segura=2,maciez=1.,ini=0.,fim=None,mundo=False,eixo='x'):
+        if not quanto>0: raise ValueError(f'Tremor(quanto={quanto}): o máximo que ele se afasta, maior que 0')
+        if not .05<=hz<=1.5: raise ValueError(f'Tremor(hz={hz}): de 0.05 a 1.5; acima disso, {QPS} desenhos por segundo não mostram')
+        if not isinstance(semente,int) or isinstance(semente,bool) or semente<0: raise ValueError(f'Tremor(semente={semente!r}): número inteiro a partir de 0')
+        if not isinstance(segura,int) or segura<1 or not 0<=maciez<=1 or eixo not in ('x','y','z'): raise ValueError("Tremor: segura é um inteiro a partir de 1, maciez vai de 0 a 1 e eixo é 'x', 'y' ou 'z'")
+        s.base,s.quanto,s.hz,s.semente,s.segura,s.maciez,s.ini,s.fim,s.mundo,s.letra=base,quanto,hz,semente,segura,maciez,ini,fim,mundo,eixo
+    def em(s,t,p):
+        b=valor(s.base,t,p); um=not isinstance(b,(tuple,list)); liga=p.quando(s.ini)-1e-6<=t<(p.dur if s.fim is None else p.quando(s.fim))-1e-6
+        quadro=int(round(t*QPS,6))//s.segura*s.segura*FPS/QPS; r=[]
+        for v,letra in zip((b,) if um else b,(s.letra,) if um else 'xyz'):
+            d=s.quanto*curvas.Ruido(s.semente,letra,s.hz,s.maciez)(quadro) if liga else 0.
+            r.append(v+d if s.mundo else curvas.para_pixel(v)+curvas.para_pixel(d))
+        return r[0] if um else tuple(r)
+def _na_grade(de,v):
+    """Posição de tela vinda de um Movimento ou de chaves com curva em texto: pixel inteiro. O quarto de pixel que vai a mais faz o desenho de
+    largura ímpar arredondar sempre para o mesmo lado (o round do Python manda o .5 para o par, e o movimento engasgaria). O resto passa como veio."""
+    if not (isinstance(de,Movimento) and not getattr(de,'mundo',False) or _eh_chaves(de) and any(len(k)>2 and k[2] not in SUAVE for k in de)): return v
+    return tuple(curvas.para_pixel(q)+.25 for q in v) if isinstance(v,(tuple,list)) else curvas.para_pixel(v)+.25
 def silabas(t):
     """Vogais de cada sílaba, para a boca: aberta em a/e/o, estreita em i/u."""
     return re.findall(r'[aeiouáàâãéêíóôõúü]+',t.lower()) or ['a']
@@ -131,8 +220,18 @@ class Texto:
     """Título ou etiqueta em pixels: tam 'p' ou 'g'; (x, y) = centro em pixels; fundo = cor da placa ou None (só contorno escuro;
     contorno=False tira, para letra escura em fundo claro). entra: 'letras', 'corta', 'cai' (desce 40 px: atravessa o que estiver em cima) ou
     'cai_livre' (desce só o que cabe sem passar por um rosto; se não couber em cima, sobe; se não couber em baixo, aparece no lugar).
-    Na tela deitada a letra é maior e, sem x, y ou larg, o texto fica no meio, no alto da área de texto, e quebra antes da margem (_onde_texto)."""
-    def __init__(s,texto,x=_padrao(90),y=_padrao(52),tam='g',cor='#F3ECD6',fundo=None,ini=0.,fim=None,entra='letras',negrito=False,larg=_padrao(150),contorno=True): s.__dict__.update(contorno=contorno,texto=texto,x=x,y=y,tam=tam,cor=cor,fundo=fundo,ini=ini,fim=fim,entra=entra,negrito=negrito,larg=larg)
+    Na tela deitada a letra é maior e, sem x, y ou larg, o texto fica no meio, no alto da área de texto, e quebra antes da margem (_onde_texto).
+    Em 'cai' e 'cai_livre', curva= troca o jeito de chegar (nome de SUAVE ou curva em texto) e dura= os segundos da queda (0.2). 'cai_livre' recusa
+    curva que passa do ponto, porque passaria por cima do rosto que ela desvia."""
+    def __init__(s,texto,x=_padrao(90),y=_padrao(52),tam='g',cor='#F3ECD6',fundo=None,ini=0.,fim=None,entra='letras',negrito=False,larg=_padrao(150),contorno=True,curva=None,dura=None):
+        s.__dict__.update(contorno=contorno,texto=texto,x=x,y=y,tam=tam,cor=cor,fundo=fundo,ini=ini,fim=fim,entra=entra,negrito=negrito,larg=larg)
+        if curva is None and dura is None: return      # sem pedir, o objeto é o de sempre, e a chave do cache também
+        if entra not in ('cai','cai_livre'): raise ValueError(f"Texto(entra={entra!r}): curva= e dura= valem em 'cai' e 'cai_livre'")
+        if dura is not None and not dura>0: raise ValueError(f'Texto(dura={dura}): segundos da queda, maior que 0')
+        if curva is not None:
+            c=curva_de(curva)
+            if entra=='cai_livre' and (curva=='mola' or getattr(c,'min',0)<0 or getattr(c,'max',1)>1): raise ValueError(f"Texto(entra='cai_livre', curva={curva!r}): esta curva passa do ponto; use 'cai'")
+        s.curva,s.dura=curva,dura
 class Efeito:
     """Efeito de efeitos.py: chuva, fumaca, faisca, poeira, linhas, exclama, brilho, coracao, confete, feixe, tremor, clarao...
     em = ponto (x, y, z) do mundo, nome de ator (cabeça dele) ou None (tela toda). ini e fim em tempo do plano.
@@ -200,7 +299,7 @@ def _pedaco(p,t,folga=0):
     return formato.Area(T.x0,max(a,T.y0)+dy,T.x1,min(b,T.y1)+dy) if div=='h' else formato.Area(max(a,T.x0)+dx,T.y0,min(b,T.x1)+dx,T.y1)
 def _onde_texto(p,x,t):
     """(x, y, larg) do Texto no instante t. A largura sai de onde ele fica no meio do tempo dele: texto que atravessa a tela não muda de linha no caminho."""
-    X,Y,larg=valor(x.x,t,p),valor(x.y,t,p),x.larg
+    X,Y,larg=_na_grade(x.x,valor(x.x,t,p)),_na_grade(x.y,valor(x.y,t,p)),x.larg
     if None not in (X,Y,larg): return X,Y,larg
     a,z=p.quando(x.ini),p.dur if x.fim is None else p.quando(x.fim); A=_pedaco(p,t,10); m=valor(x.x,(a+z)/2,p); m=A.cx if m is None else m; f=2*efeitos.MEDIDA[x.tam].lado if x.fundo is not None else 0
     if larg is None: larg=int(max(min(400,A.larg-f,2*min(m-A.x0,A.x1-m)-f),100))
@@ -208,7 +307,7 @@ def _onde_texto(p,x,t):
     return A.cx if X is None else X,Y,larg
 def _onde_close(p,c,t):
     """(x, y, escala) do Close no instante t. Deitada: um rosto ocupa meia largura; dois dividem a tela; de três em diante, e na faixa baixa da divisão 'h', o rosto é menor."""
-    X,Y,e=valor(c.x,t,p),valor(c.y,t,p),valor(c.escala,t,p)
+    X,Y,e=_na_grade(c.x,valor(c.x,t,p)),_na_grade(c.y,valor(c.y,t,p)),valor(c.escala,t,p)
     if None not in (X,Y,e): return X,Y,e
     A=_pedaco(p,t); L=[q for q in p.close if q.x is None]; n=max(len(L),1); baixa=A.alt<H
     if e is None: e=1.5 if A.larg/n>=150 and not baixa else 1. if A.alt>=120 else .75
@@ -504,7 +603,7 @@ class Video:
         for x in p.textos:
             a=p.quando(x.ini); z=p.dur if x.fim is None else p.quando(x.fim)
             antes=img.copy() if s.anota else None
-            if a<=t<z: s._texto(img,x,p,t,t-a,x.entra,**(dict(queda=s._queda(p,x,a)) if x.entra=='cai_livre' and t-a<.2 else {})); s._letra(info,'o texto',x.texto,antes,img)
+            if a<=t<z: s._texto(img,x,p,t,t-a,x.entra,**(dict(queda=s._queda(p,x,a)) if x.entra=='cai_livre' and t-a<(getattr(x,'dura',None) or .2) else {})); s._letra(info,'o texto',x.texto,antes,img)
         s.info=info; return img
     def _letra(s,info,oque,texto,antes,img):
         """Com `anota` ligado (confere), guarda onde a letra caiu, para saber se cobre um rosto."""
@@ -514,6 +613,8 @@ class Video:
         onde as duas saem iguais, nada do fundo passou. Tinta de luz, sombra e tremor deixam o fundo passar e não contam."""
         A,B=F(img.copy()),F((img+.5)%1); info['tapa'].append((tipo,(np.abs(A-img).max(-1)>.02)&(np.abs(A-B).max(-1)<.2)))
     def _texto(s,img,x,p,t,idade,entra,**k):
+        if entra in ('cai','cai_livre') and hasattr(x,'curva'):
+            a=p.quando(x.ini); e,u=_andado(x.curva or 'sai',t,a,a+(x.dura or .2)); k['progresso']=1. if u>=1 else e
         X,Y,larg=_onde_texto(p,x,t); efeitos.texto(img,x.texto,X,Y,x.tam,_cor(x.cor),None if x.fundo is None else _cor(x.fundo),idade,entra,x.negrito,larg,x.contorno,**k)
     def _balao(s,img,b,p,t,info,idade,falta):
         if not formato.HORIZONTAL: efeitos.balao(img,b.texto,s._ponto(p,b.alvo,t,info),idade,falta,dx=b.dx,dy=b.dy,tipo=b.tipo,larg=b.larg); return
@@ -573,7 +674,7 @@ class Video:
             q=min(L,key=custo); r=(True,(q[0]-x,q[1]-y),q[4]) if solto else (False,q[:2],q[4])
         s._linhas[k]=r; return r
     def _sobre(s,img,o,p,t):
-        if valor(o.visivel,t,p): i,m=o.fazer(t) if callable(o.fazer) else o.fazer; q=valor(o.pos,t,p); x,y=s._meio(o,p,t) if q is None else q; efeitos.cola(img,i,m,int(round(x-m.shape[1]/2)),int(round(y-m.shape[0]/2)))
+        if valor(o.visivel,t,p): i,m=o.fazer(t) if callable(o.fazer) else o.fazer; q=_na_grade(o.pos,valor(o.pos,t,p)); x,y=s._meio(o,p,t) if q is None else q; efeitos.cola(img,i,m,int(round(x-m.shape[1]/2)),int(round(y-m.shape[0]/2)))
     def _meio(s,o,p,t):
         """O centro de um Sobre sem pos na tela deitada: o meio do que se vê ou, com legenda e cabendo, o meio do que sobra acima dela. Vale a altura do desenho no fim do plano, já inteiro."""
         A=_pedaco(p,t,1); k=('sobre',id(o),id(p))
@@ -656,7 +757,7 @@ class Video:
         if k not in s._linhas:
             i=np.full((H,W,3),-1.,np.float32); s._texto(i,x,p,a,9.,'corta'); l,c=np.where((i>=0).any(-1)); s._linhas[k]=0
             if len(l):
-                q=(c.min()-1,l.min()-1,c.max()+1,l.max()+1); R=[f for t in (a,a+.1,a+.2) for _,f,_ in caixas.na_tela(s.onde_estao(p,t),p.divisao) if f and not caixas.toca(q,f)]
+                q=(c.min()-1,l.min()-1,c.max()+1,l.max()+1); d_=getattr(x,'dura',None) or .2; R=[f for t in (a,a+d_/2,a+d_) for _,f,_ in caixas.na_tela(s.onde_estao(p,t),p.divisao) if f and not caixas.toca(q,f)]
                 s._linhas[k]=next((d for d in [*range(40,7,-1),*range(-40,-7)] if not any(caixas.toca((q[0],q[1]-max(d,0),q[2],q[3]-min(d,0)),f) for f in R)),0)
         return s._linhas[k]
     def _placas_em(s,p,t,info):

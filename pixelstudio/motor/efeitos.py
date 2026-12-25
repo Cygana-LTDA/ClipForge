@@ -102,9 +102,10 @@ def _linhas(s,tam,negrito,larg):
 def tamanho_texto(s,tam='g',negrito=False,larg=formato.escolhe(150,400)):
     """(largura, altura) que o título ocupa, sem desenhar."""
     L,_,h,_=_linhas(s,tam,negrito,larg); return max(fonte.largura(l,LETRA[tam],negrito) for l in L),h
-def texto(img,s,x,y,tam='g',cor=CREME,fundo=None,t=9.,entra='letras',negrito=False,larg=formato.escolhe(150,400),contorno=True,queda=40):
-    """Título centrado em (x, y). entra: 'letras' (aparece letra a letra), 'cai' ou 'cai_livre' (chega de `queda` pixels acima; negativo, de baixo), 'corta'. Maiúscula com acento ganha folga em cima."""
-    L,desce,h,ac=_linhas(s,tam,negrito,larg); q=MEDIDA[tam]; tam=LETRA[tam]; sobe=q.placa if ac[0] else 0; tot=sum(map(len,L)); mostra=tot if entra!='letras' else int(t*28)+1; dy=0 if entra not in ('cai','cai_livre') else -int(round(queda*max(0,1-t*5)**2)); M=[fonte.escreve(l,tam,negrito) for l in L]
+def texto(img,s,x,y,tam='g',cor=CREME,fundo=None,t=9.,entra='letras',negrito=False,larg=formato.escolhe(150,400),contorno=True,queda=40,progresso=None):
+    """Título centrado em (x, y). entra: 'letras' (aparece letra a letra), 'cai' ou 'cai_livre' (chega de `queda` pixels acima; negativo, de baixo), 'corta'.
+    progresso = quanto da queda já foi, quando o vídeo pede outra curva (estudio.Texto); None = a queda de sempre, em 0,2 s. Maiúscula com acento ganha folga em cima."""
+    L,desce,h,ac=_linhas(s,tam,negrito,larg); q=MEDIDA[tam]; tam=LETRA[tam]; sobe=q.placa if ac[0] else 0; tot=sum(map(len,L)); mostra=tot if entra!='letras' else int(t*28)+1; dy=0 if entra not in ('cai','cai_livre') else -int(round(queda*max(0,1-t*5)**2)) if progresso is None else -int(np.floor(queda*(1-progresso)+.5)); M=[fonte.escreve(l,tam,negrito) for l in L]
     if fundo is not None: w=max(m.shape[1] for m in M); placa(img,int(x-w/2)-q.lado,int(y-h/2)-4-sobe+dy,int(x+w/2)+q.lado,int(y+h/2)+4+dy,fundo)
     for j,(l,m) in enumerate(zip(L,M)):
         x0=int(round(x-m.shape[1]/2)); y0=int(round(y-h/2+j*q.linha+desce[j]-q.sobe))+dy; n=max(0,min(len(l),mostra)); mostra-=len(l)

@@ -173,11 +173,19 @@ O arquivo termina com `if __name__=='__main__': v.main()` e a variável se chama
 Qualquer valor pode ser fixo, `lambda t: ...` ou quadros-chave `[(quando, valor), (quando, valor, 'curva'), ...]`.
 - `quando`: segundos do plano; negativo conta do fim (`-.01` = fim); `'50%'`; `'pixel-f03'` = começo da fala; `'pixel-f03.fim-.2'`.
 - Curvas: `suave` (padrão), `linear`, `entra`, `sai`, `forte`, `mola`, `corta`. A posição do `Ator` é linear.
+- Também vale uma curva de movimento em texto, a mesma da animação (abaixo, «Movimento»).
 - Ação que troca por quadros-chave conta do instante da troca. `t0=` no `Ator` fixa o começo de TODAS as ações dele: `t0=-.5` já começa meio segundo adiantada. Uma só: `(1.2, ('acenar', .3))`, ou `('levantar_objeto', 'emenda')` para o braço continuar de onde a ação anterior o deixou.
 - Texto (ação, expressão, tela) troca no instante. Dicionários podem ter chaves animadas por dentro.
 - `falas=[...]` manda na duração: `antes` (.12) + falas com `pausa` (.15) + `folga` (.3). `dur=` junto vira mínimo. Mudou `dur_s` no JSON, tudo se ajusta.
 - A fala passa por cima do corte com `falas=['x-f08#1/2']` num plano e `['x-f08#2/2']` no seguinte (ou `'x-f08#0-.4'`, `'x-f08#.4-1'`): quebra entre palavras.
 - Quando a voz existir, ponha no JSON `dur_s` e, se tiver, `palavras: [[ini,fim],...]` (uma por palavra do texto). Legenda e boca seguem.
+
+### Movimento (opção)
+Nada disto entra sozinho: sem pedir, o vídeo sai como sempre.
+- **Curva em texto** no terceiro lugar do quadro-chave (ou em `Ator(modo=...)`): `bezier(x1,y1,x2,y2)`, `speed(a,b)` (acelera até `a`, freia de `b` ao fim), `elastic(n,força)` (passa do ponto e volta), `bounce(n,altura)` (bate e quica), `ease-in`, `ease-out`, `ease-in-out`, `hold`. Sem espaços, ponto decimal, até 4 casas. `[(0,(40,100)), (.9,(40,170),'bounce(2,0.25)')]`. Com 12 desenhos por segundo, percurso curto (menos de 12 px) quase não mostra a diferença.
+- **`Caminho(pontos, ini=0, fim='100%', paradas=None, curva='linear', mundo=False)`**: anda por linhas retas entre os pontos, com a mesma velocidade no comprimento. `paradas={1: .8}` = 0,8 s parado no segundo ponto. `curva` vale em cada trecho entre paradas. Pontos em pixels da tela para `Sobre`, `Close` e câmera (`c.eixo(0)` e `c.eixo(1)` para `x=` e `y=` separados); `mundo=True` = metros, para `Ator` e `Solto`. `'100%'` é o fim do plano: o último desenho ainda está a um passo da chegada; para vê-lo parado, ponha `fim=-.5`.
+- **`Tremor(base, quanto, hz, semente, segura=2, maciez=1, ini=0, fim=None)`**: treme até `quanto` em volta de `base`; `hz` até 1.5; a mesma semente dá o mesmo tremor, e desenhos com a mesma semente tremem juntos. Em metros, `mundo=True`. O `treme=` da câmera e o efeito `tremor` continuam como são.
+- **`Texto(..., entra='cai', curva='elastic(1,0.2)', dura=.6)`**: outra chegada e outra duração da queda (0,2 s sem pedir). Em `cai_livre`, curva que passa do ponto é recusada.
 
 ### Câmera
 `camera=dict(x, y, z, giro, incl, f, cx, hz, mira, na_tela, treme)`; o que faltar vem da câmera aprovada da sala.

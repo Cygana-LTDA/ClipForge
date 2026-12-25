@@ -30,6 +30,7 @@ Escreva a escolha na coluna «Saída» do roteiro: o rascunho do vídeo já a l�
 ## Câmera
 
 - Dê ao movimento um começo e um fim. Plano parado também é escolha.
+- Movimento com ritmo próprio é opção, só quando a cena pede: curva no quadro-chave (quique, passar do ponto, frear), `Caminho` para andar por uma linha com paradas, `Tremor` com semente e outra chegada no texto que cai ([Movimento](../../../pixelstudio/README.md#movimento-opção)). Olhe em movimento antes de aprovar.
 - O estúdio faz aberto, médio, close, detalhe, por cima do ombro, câmera baixa e câmera alta. Variar ou repetir é linguagem: decida.
 - Nos planos médios, suba a linha do horizonte: teto demais esvazia o quadro.
 - Gesto pequeno não se lê no plano aberto. Para objeto entregue, dedo apontando ou cartão na mão, há close, mão no close (`Close(..., mao='queixo')`, com meio segundo de `sobe` para o braço se ler), mão grande na frente da câmera e, no corpo inteiro, `mostra=True`, que ergue e aumenta o objeto.
