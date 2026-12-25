@@ -4,9 +4,9 @@ usage (from the repository root):
   .venv/Scripts/python.exe scheduler/scheduler.py --status [--json]
   .venv/Scripts/python.exe scheduler/scheduler.py --check-profile [machine.json]
   .venv/Scripts/python.exe scheduler/scheduler.py --check-history [--gpu-only]
-  .venv/Scripts/python.exe scheduler/scheduler.py --measure -- COMMAND [ARGS...]
-      (takes the heavy-measure.lock, waits until nothing of the scheduler is running, then measures)
-  .venv/Scripts/python.exe scheduler/scheduler.py --measure-turn [--kind KIND] [--estimate-s N] -- COMMAND [ARGS...]
+  .venv/Scripts/python.exe scheduler/scheduler.py --measure [--hold-s N] -- COMMAND [ARGS...]
+      (waits for an empty queue without holding it, then takes the heavy-measure.lock and measures: measure_window.py)
+  .venv/Scripts/python.exe scheduler/scheduler.py --measure-turn [--kind KIND] [--estimate-s N] [--class CLASS] -- COMMAND
       (waits its turn like any job and measures only the command's processes, whoever runs beside it: measure_turn.py)
 
 Design: docs/index.html#fila-recursos and #agendador-regras. This docstring is the protocol; the C# client of the
@@ -19,7 +19,8 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   (`<enqueued_ns:020d>-<pid>-<short|long>-<seniority_ns:020d>-<seq>.ticket`, lock byte at LOCK_OFFSET,
   body = description). Live = locked by its owner; stale ones are removed with their sidecar.
 - `queue/<stem>.job.json`: the sidecar, contract `clipforge.scheduler-ticket` v1: kind, stage,
-  description, need (resolved declaration), estimateS (remaining seconds or null), state
+  description, need (resolved declaration), estimateS (the job's place in the order, see «Order»), the optional
+  `remainingS` (the seconds it should take, or null) and `jobClass`, state
   (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason and, for a
   job in pieces (F3.5, render_lock.BuildTurns), the optional `pieces` {done, left, cessions}, and the
   optional `label` ($CLIPFORGE_JOB_LABEL: whose job it is): display only, never part of the order (the C#
@@ -52,8 +53,9 @@ How a job gets its turn (`machine_turn`), checked again at every poll:
 3. Order: strict among waiters. No waiting (or seat) ticket of M may be ahead of this one by
    `machine_key`; running tickets are ignored, the slots handle them. One exception (`fits_beside`): a job of
    one CPU slot, without the GPU, that should end within BESIDE_S starts when none of the jobs ahead can start
-   now and it can. It leaves a mark like any pass, and at the cap nobody passes, so a big job is not starved.
-   Only this client does it (scripts and tests); the API's jobs always wait in order.
+   now and it can. At 3 in a row nobody else does it until the line moves, so a big job is not starved.
+   Only this client does it (scripts and tests); the API's jobs always wait in order. Nobody does it while a preview
+   asked for on the screen waits (`Job.on_screen`): what frees up is for the user.
    A job may also declare no CPU slot (`cpuSlots` 0 in its sidecar, never in a table row): the light test runs of
    run_tests.py, one at a time in their own lane. It starts beside any job but one that takes the whole machine,
    and only its RAM has to fit (5): it would otherwise wait minutes for a slot, or for CPU, to run for seconds.
@@ -72,12 +74,24 @@ How a job gets its turn (`machine_turn`), checked again at every poll:
 Whoever waits says why (rule 9): the reason goes to the waiting message and to the sidecar
 (`waitReason`), which `--status` shows.
 
-Order (`machine_key`): (group, remaining, seniority, name). Group 0 = previews (`short`), 1 = the rest;
-remaining = estimateS, unknown last; ties by seniority (first entry in the queue) and name. When a
-job starts while an older ticket waits (it passed someone), it leaves a mark in `bypass/`; a job
-that starts with no older ticket waiting clears them. At MAX_SHORT_BYPASS marks (3, env
-CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) the order is FIFO by seniority until that happens: a job is passed
-at most 3 times in a row («proteção de 3»).
+Order (`machine_key`): (group, estimateS, seniority, name). Group 0 = previews (`short`), 1 = the rest;
+ties by seniority (first entry in the queue) and name.
+- Classes. Every client, the C# one and the copies already running included, sorts by `estimateS`, and two clients that
+  sorted by different things could wait for each other for ever. So the class goes inside that number: this client writes
+  class x CLASS_STEP_S + remaining seconds (`order_seconds`), and the real seconds in the optional `remainingS`.
+  1 = short test that lets someone go on (at most SHORT_TEST_S expected, else it is a 2), 2 = delivery (whoever says
+  nothing), 3 = long proof video, 4 = research and measurement. Unknown seconds go last in their class. The API writes
+  the plain seconds, below any class: a render asked for on the screen is never behind an agent's test.
+- Declared by the program (`job_class`) and, above it, by $CLIPFORGE_JOB_CLASS, which the child processes inherit.
+- Nobody waits for ever: at each AGING_S of waiting the job goes up one class, and past the first one it goes ahead of
+  every class, by order of arrival. Its owner rewrites the sidecar, so all clients see the same.
+- «Proteção de 3»: previews and the API's jobs have no class above them, so a start of theirs that passes an older ticket
+  leaves a mark in `bypass/`; a job that starts with no older ticket waiting clears them. At MAX_SHORT_BYPASS marks (3, env
+  CLIPFORGE_QUEUE_MAX_SHORT_BYPASS) the order is FIFO by seniority until that happens. Who starts beside the first of the
+  line (`fits_beside`) has a count of its own, in `beside/`: at the cap nobody does it until the line moves.
+- A preview asked for on the screen (`Job.on_screen`: `short`, from the API) goes first even then, and leaves no mark: it
+  is seconds of work, one click at a time. No client makes another wait for it and be waited for: it waits only for
+  its equals.
 
 Hand-over between pieces (F3.5, docs/index.html#fila-recursos, «Troca de vez entre pedaços»):
 a long job in pieces (render_lock.BuildTurns: the vertical ad's build stages, the Cenário 3D's
@@ -153,6 +167,15 @@ MEASURE_HELD_ENV = "CLIPFORGE_HEAVY_MEASURE_HELD"
 # set for the command of --measure-turn: it has a machine slot, so it must not wait for the Whisper queue
 MEASURE_TURN_ENV = "CLIPFORGE_MEASURE_TURN"
 LABEL_ENV = "CLIPFORGE_JOB_LABEL"         # who owns a job (an agent's session, an acceptance round): display only
+CLASS_ENV = "CLIPFORGE_JOB_CLASS"         # the class of every job of this process and its children
+CLASSES = {"teste": 1, "entrega": 2, "video": 3, "pesquisa": 4}
+CLASS_PT = {1: "teste curto", 2: "entrega", 3: "vídeo longo", 4: "pesquisa ou medição"}
+CLASS_STEP_S = 100_000.0        # above any real estimate: one class never mixes with the next
+SHORT_TEST_S = 60.0             # what class 1 accepts
+# Simulated with the 659 jobs of 24/12/2026 (docs/index.html#fila-classes): with 5 minutes the short tests lose their
+# place to whoever has waited, and 15 changes almost nothing but how long the last class may wait.
+AGING_S = 10 * 60.0
+API_UNKNOWN_S = 40_000.0        # what the API writes when it does not know (MachineScheduler.UnknownEstimateS)
 MEASURE_LOCK_STALE_S = 3 * 60 * 60
 MEASURE_PID_SLACK_S = 60.0              # a lock older than its owner's process by more than this: pid reused
 TABLE_PATH = Path(__file__).with_name("job-resources.json")
@@ -534,9 +557,22 @@ class Job:
         return self.ticket.priority == SHORT
 
     @property
-    def estimate_s(self) -> float | None:
+    def on_screen(self) -> bool:
+        """A preview the user asked for in the app. Nothing of an agent goes ahead of it, in any order of the queue."""
+        return self.preview and (self.info or {}).get("source") == "api"
+
+    @property
+    def order_s(self) -> float | None:
+        """What the order compares: the class and the remaining seconds in one number (order_seconds)."""
         v = (self.info or {}).get("estimateS")
         return float(v) if _is_number(v) and v >= 0 else None
+
+    @property
+    def estimate_s(self) -> float | None:
+        """The seconds the job should still take. The API and older copies write them in estimateS itself."""
+        info = self.info or {}
+        v = info["remainingS"] if "remainingS" in info else self.order_s
+        return float(v) if _is_number(v) and v >= 0 and ("remainingS" in info or v < API_UNKNOWN_S) else None
 
     def need(self, profile: MachineProfile) -> Need:
         return Need.from_json((self.info or {}).get("need"), profile)
@@ -546,11 +582,49 @@ class Job:
         return text[:limit] + ("…" if len(text) > limit else "")
 
 
+def parse_class(value) -> int | None:
+    """A class by name or number («teste», «entrega», «video», «pesquisa», 1 to 4); None when empty."""
+    text = str(value or "").strip().lower().replace("í", "i")
+    if not text:
+        return None
+    known = CLASSES.get(text) or (int(text) if text in ("1", "2", "3", "4") else None)
+    if known is None:
+        raise ValueError(f"classe de trabalho desconhecida: {value!r} (use {', '.join(CLASSES)})")
+    return known
+
+
+def class_of(declared: int | None, estimate_s: float | None) -> int:
+    """The environment, then what the program declares, then 2. Class 1 is only for what is known to be short."""
+    try:
+        chosen = parse_class(os.environ.get(CLASS_ENV)) or declared or 2
+    except ValueError as error:                 # a typo never stops a job
+        _say(f"[agendador] aviso: {CLASS_ENV}: {error}; este trabalho fica na classe entrega")
+        chosen = 2
+    return 2 if chosen == 1 and (estimate_s is None or estimate_s > SHORT_TEST_S) else chosen
+
+
+def order_seconds(job_class: int, estimate_s: float | None, waited_s: float = 0.0) -> float:
+    """`estimateS` of the sidecar (module docstring, «Order»)."""
+    level = job_class - int(waited_s // AGING_S)
+    if level < 1:
+        return CLASS_STEP_S / 2                 # all equal: by arrival, ahead of the classes and behind the API
+    return level * CLASS_STEP_S + min(CLASS_STEP_S - 1 if estimate_s is None else estimate_s, CLASS_STEP_S - 1)
+
+
+def class_text(job: Job) -> str:
+    """The class of a job of this client, and that it went up by waiting; empty for the others."""
+    mine = (job.info or {}).get("jobClass")
+    if mine not in CLASS_PT:
+        return ""
+    waiting = job.state == "waiting" and job.order_s is not None and job.order_s < mine * CLASS_STEP_S
+    return f"classe {CLASS_PT[mine]}" + (", subiu pela espera" if waiting else "")
+
+
 def machine_key(job: Job, fifo: bool) -> tuple:
     """Order of the machine queue (module docstring). A function of the shared files only."""
     if fifo:
-        return (1, 0.0, job.ticket.seniority_ns, job.name)
-    est = job.estimate_s
+        return (0 if job.on_screen else 1, 0.0, job.ticket.seniority_ns, job.name)
+    est = job.order_s
     return (0 if job.preview else 1, est if est is not None else math.inf, job.ticket.seniority_ns, job.name)
 
 
@@ -564,13 +638,21 @@ def ahead_waiting(me: Job, jobs: list[Job], fifo: bool) -> list[Job]:
 BESIDE_S = 60.0
 
 
+def beside_count(directory: Path) -> int:
+    """How many jobs in a row started beside the first of the line."""
+    return len(list((directory / "beside").glob("*.mark")))
+
+
 def fits_beside(me: Job, need: Need, ahead: list[Job], jobs: list[Job], usage: Usage, profile: MachineProfile) -> bool:
     """Step 3 of the module docstring: nobody ahead can start now, and this small job can. A job that has not said
     why it waits may be about to start, and a seat always is. Behind the first of the line only another small
-    job of this client can start by itself: the others wait in order, even when they would fit."""
+    job of this client can start by itself: the others wait in order, even when they would fit. A guessed time does not
+    count (`guess` in the sidecar), but for who takes no slot: it could keep the one the first of the line waits for."""
     def small(job: Job, n: Need) -> bool:
+        if (job.info or {}).get("guess") and n.cpu_slots > 0:
+            return False
         return job.estimate_s is not None and job.estimate_s <= BESIDE_S and not n.whole and not n.gpu and n.cpu_slots <= 1
-    if not small(me, need):
+    if not small(me, need) or any(j.on_screen for j in ahead):
         return False
     running = [j.need(profile) for j in jobs if j.state == "running" and j.name != me.name]
     free = profile.cpu_slots - sum(n.cpu_slots for n in running)
@@ -1211,11 +1293,14 @@ def job_label() -> str | None:
 
 
 def _info(kind: str, stage: str | None, description: str, need: Need, estimate_s: float | None,
-          state: str = "waiting", pieces: dict | None = None) -> dict:
+          state: str = "waiting", pieces: dict | None = None, job_class: int = 2, guess: bool = False) -> dict:
     info = {"schema": TICKET_SCHEMA, "version": TICKET_VERSION, "kind": kind, "stage": stage,
             "description": description[:300], "need": need.to_json(),
-            "estimateS": estimate_s, "state": state, "slots": [], "pid": os.getpid(), "source": "python",
+            "estimateS": order_seconds(job_class, estimate_s), "remainingS": estimate_s, "jobClass": job_class,
+            "state": state, "slots": [], "pid": os.getpid(), "source": "python",
             "waitReason": None, "startedNs": None, "updatedNs": time.time_ns()}
+    if guess:
+        info["guess"] = True            # optional and additive, as below: nobody measured `remainingS`
     if pieces is not None:
         # optional and additive (F3.5): only jobs in pieces write it, older readers never see it
         info["pieces"] = pieces
@@ -1235,8 +1320,9 @@ def enqueue_seat(kind: str, description: str, priority: str, seniority_ns: int |
     d, r = scheduler_dir(directory), render_lock_dir(render_dir)
     profile = load_profile(d)
     need = resolve_need(kind, profile, declare=declare)          # display only: a seat is never admitted
-    name, ticket, bridge = _enqueue(d, r, _info(kind, None, description, need, estimate_s, "seat", pieces), priority,
-                                    seniority_ns)
+    job_class = class_of(None, estimate_s)
+    name, ticket, bridge = _enqueue(d, r, _info(kind, None, description, need, estimate_s, "seat", pieces, job_class),
+                                    LONG if job_class > 2 else priority, seniority_ns)
     return Seat(name, ticket, bridge, d, r)
 
 
@@ -1246,18 +1332,19 @@ def release_seat(seat: Seat | None) -> None:
 
 
 def _note_acquired(directory: Path, me: Job, jobs: list[Job], beside: bool = False) -> None:
-    """Starvation guard («proteção de 3»). Only a job that just took its slots writes, right after
-    taking them; a lost mark only shortens the guard by one. `beside`: it passed a job ahead of it."""
+    """Starvation guard («proteção de 3», module docstring). Only a job that just took its slots writes, right after
+    taking them; a lost mark only shortens the guard by one. `beside`: it passed a job ahead of it. A long job that
+    passes an older one leaves no mark: the order between them is the class, and the older one goes up by waiting."""
+    older = any(j.name != me.name and j.state != "running" and j.ticket.seniority_ns < me.ticket.seniority_ns for j in jobs)
     try:
-        d = directory / "bypass"
-        passed = beside or any(j.name != me.name and j.state != "running" and j.ticket.seniority_ns < me.ticket.seniority_ns
-                     for j in jobs)
-        if passed:
-            d.mkdir(parents=True, exist_ok=True)
-            (d / f"{Path(me.name).stem}.mark").touch()
-        elif d.exists():
-            for p in d.glob("*.mark"):
-                p.unlink(missing_ok=True)
+        for folder, passed, clears in ((directory / "beside", beside, not beside),
+                                       (directory / "bypass", me.preview and older, not older)):
+            if passed:
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / f"{Path(me.name).stem}.mark").touch()
+            elif clears and folder.exists():
+                for p in folder.glob("*.mark"):
+                    p.unlink(missing_ok=True)
     except OSError:
         pass
 
@@ -1267,7 +1354,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  poll: float = 2.0, label: str = "agendador", replaces: Seat | None = None, stage: str | None = None,
                  estimate_s: float | None = None, nested: bool = False, report_every: float = jq.REPORT_EVERY_S,
                  directory: Path | None = None, render_dir: Path | None = None, need: Need | None = None,
-                 pieces: dict | None = None, declare: dict | None = None):
+                 pieces: dict | None = None, declare: dict | None = None, job_class: int | None = None, guess: bool = False):
     """Wait for the machine slots of `kind` (module docstring) and hold them for the block.
 
     `priority` SHORT marks a preview (group 0). `seniority_ns` re-enters with an earlier place;
@@ -1275,7 +1362,8 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     of another queue's turn (whisper_lock.fifo_turn): its messages say «vagas da máquina» and it is
     silent when it does not wait. `pieces` goes to the sidecar and the history (F3.5, display only).
     The declaration is the table row of `kind`, with its `stages` entry for `stage` and the job's own
-    `declare` peaks (resolve_need), unless `need` is given.
+    `declare` peaks (resolve_need), unless `need` is given. `job_class`: 1 to 4 (module docstring, «Order»),
+    unless $CLIPFORGE_JOB_CLASS says another. `guess`: nobody measured `estimate_s`, so it passes nobody by it.
     Yields a MachineTurn; `run_s` is set when the block exits and `passed` tells whether the first look
     at the queue started it."""
     if priority not in PRIORITY_PT:
@@ -1308,9 +1396,12 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
 
     if estimate_s is None:
         estimate_s = history_estimate(d, kind, stage)
+    job_class = class_of(job_class, estimate_s)
+    if job_class > 2:
+        priority = LONG                     # a research preview is no preview: the group of the ticket is above any class
     try:
-        name, ticket_fh, bridge_fh = _enqueue(d, r, _info(kind, stage, description, need, estimate_s,
-                                                          pieces=pieces), priority, seniority_ns)
+        name, ticket_fh, bridge_fh = _enqueue(d, r, _info(kind, stage, description, need, estimate_s, pieces=pieces,
+                                                          job_class=job_class, guess=guess), priority, seniority_ns)
     finally:
         release_seat(replaces)
     me_t = jq.parse_ticket(queue / name)
@@ -1321,7 +1412,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
     prio_before = None
     acquired = False
     ran = 0.0
-    info = read_info(queue, name) or _info(kind, stage, description, need, estimate_s, pieces=pieces)
+    info = read_info(queue, name) or _info(kind, stage, description, need, estimate_s, pieces=pieces, job_class=job_class)
     try:
         started = time.monotonic()
         last_view, last_print, last_reason = None, -1e9, None
@@ -1330,6 +1421,10 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         beside = False                        # this job passes the ones ahead, none of which can start (step 3)
         while True:
             looks += 1
+            order = order_seconds(job_class, estimate_s, time.monotonic() - started)
+            if order < info["estimateS"]:           # it waited long enough to go up a class
+                info = {**info, "estimateS": order, "updatedNs": time.time_ns()}
+                _write_json_atomic(_sidecar(queue, name), info)
             jobs = live_jobs(queue, label)
             me = next((j for j in jobs if j.name == name), Job(me_t, info))
             raw = _read_measure_lock()
@@ -1353,7 +1448,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
             else:
                 ahead = ahead_waiting(me, jobs, fifo)
                 behind = f"na fila atrás de {len(ahead)} trabalho(s)"
-                beside = bool(ahead) and not fifo and fits_beside(me, need, ahead, jobs, read_usage(), profile)
+                beside = bool(ahead) and not fifo and beside_count(d) < jq.max_short_bypass() and fits_beside(me, need, ahead, jobs, read_usage(), profile)
                 if ahead and not beside:
                     reason = behind
                 else:
@@ -1418,7 +1513,7 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
         start = {"event": "start", "ticket": name, "kind": kind, "stage": stage, "pid": os.getpid(),
                  "source": "python", "slots": slots.names, "t": time.time_ns(), "waitS": round(turn.wait_s, 3),
                  "description": description[:120], "priority": priority, "seniorityNs": me_t.seniority_ns,
-                 "estimateS": estimate_s, "passed": turn.passed, "need": need.to_json(),
+                 "estimateS": estimate_s, "jobClass": job_class, "passed": turn.passed, "need": need.to_json(),
                  # why it waited (rule 9), kept for the acceptance checks: the last reason before the start
                  # and the distinct ones (at most 8); None and [] when it started at its first look
                  "waitReason": last_reason, "waitReasons": reasons_seen}
@@ -1555,7 +1650,7 @@ def status(directory: Path | None = None, render_dir: Path | None = None, out=No
                                 f"{holder.get('startedAt') or holder.get('timestamp') or '?'}" if holder else "livre"))
     fifo = not jq.shorts_first(d / "queue")
     marks, cap = jq.bypass_count(d / "queue"), jq.max_short_bypass()
-    say(f"ordem: {'chegada (proteção de 3 ativa)' if fifo else 'prévias, depois menor tempo restante, depois chegada'}; "
+    say(f"ordem: {'chegada (proteção de 3 ativa)' if fifo else 'prévias, render pedido pela tela, classe, menor tempo restante, chegada'}; "
         f"passadas em sequência: {marks} de {cap}")
     if not jobs:
         say("fila vazia")
@@ -1578,6 +1673,8 @@ def status(directory: Path | None = None, render_dir: Path | None = None, out=No
         src = "API" if info.get("source") == "api" else "script"
         if isinstance(info.get("label"), str) and info["label"]:
             src += f", {info['label']}"
+        if text := class_text(j):
+            est = f", {text}{est}"
         say(f"{i + 1}. {state:8s} {PRIORITY_PT[j.ticket.priority]:5s} {info.get('kind', '?')} ({src}, pid {j.ticket.pid}) "
             f"há {since:.0f} s{est}: {j.describe(100)}"
             + (f" [{', '.join(info.get('slots') or [])}]" if j.state == "running" else "")
@@ -1622,7 +1719,7 @@ def status_data(directory: Path | None = None, render_dir: Path | None = None, s
                             "kind": info.get("kind"), "stage": info.get("stage"), "source": info.get("source"),
                             "pid": j.ticket.pid, "label": info.get("label"), "description": j.describe(300),
                             "sinceS": round((now - int(info.get("startedNs") or j.ticket.enqueued_ns)) / 1e9, 1),
-                            "estimateS": j.estimate_s, "need": j.need(profile).to_json(),
+                            "estimateS": j.estimate_s, "jobClass": info.get("jobClass"), "need": j.need(profile).to_json(),
                             "slots": list(info.get("slots") or []), "waitReason": info.get("waitReason"),
                             "pieces": info.get("pieces") if isinstance(info.get("pieces"), dict) else None})
     rq = r / "queue"
@@ -1647,52 +1744,6 @@ def reclaim_lock(path: Path, holder: dict) -> bool:
         return True
 
 
-@contextmanager
-def measurement_lock(poll: float = 5.0):
-    """Hold heavy-measure.lock while measuring, with the protocol of the benchmarks' measure_lock.py:
-    exclusive create of {owner, pid, startedAt}, released only while still ours. A stale lock of a
-    living process is reported, never deleted (it may still be inside a long measurement); the lock of
-    a process that no longer exists is removed. Inside a process that already holds it (a benchmark
-    around this one), nothing is taken."""
-    path = measure_lock_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    started = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    record = {"owner": MEASURE_OWNER, "pid": os.getpid(), "startedAt": started}
-    last = None
-    while True:
-        try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
-        except FileExistsError:
-            holder = _read_measure_lock()
-            if holder is None:                  # released between the two looks
-                continue
-            if _own_holder(holder):
-                yield holder
-                return
-            if _holder_gone(holder) and reclaim_lock(path, holder):
-                _say(f"[medição] a trava era de um processo que não existe mais ({holder.get('owner', '?')}, "
-                     f"pid {holder.get('pid')}): removida")
-                continue
-            message = (f"[medição] trava ocupada por {holder.get('owner', '?')} (pid {holder.get('pid', '?')}, desde "
-                       f"{holder.get('startedAt') or holder.get('timestamp') or '?'})")
-            if measure_lock_holder() is None:
-                message += f"; ela tem mais de 3 h: confira se a medição morreu e apague {path} à mão"
-            if message != last:
-                _say(message)
-                last = message
-            time.sleep(poll)
-            continue
-        break
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(json.dumps(record) + "\n")
-    try:
-        yield record
-    finally:
-        current = _read_measure_lock() or {}
-        if current.get("owner") == MEASURE_OWNER and current.get("pid") == os.getpid():
-            _try_delete(path, attempts=50)
-
-
 def running_now(directory: Path | None = None, render_dir: Path | None = None) -> list[str]:
     """What is using the machine through the scheduler right now (running jobs, held slots, older
     copies of the scripts). Empty means a measurement is alone. A job this process runs inside
@@ -1709,13 +1760,6 @@ def running_now(directory: Path | None = None, render_dir: Path | None = None) -
     out += [jq._description(t, 80) for t in (jq.live_tickets(rq, "medição") if rq.exists() else [])
             if not (rq / (t.path.stem + ".machine")).exists()]
     return out
-
-
-# A job that is running may itself be waiting for the heavy-measure lock (the golden and integration
-# tests of the engine take it inside a scheduler turn): holding it until the queue is quiet would then
-# never end. So the lock is let go after this long, for more than the 30 s poll of those who wait.
-MEASURE_QUIET_LIMIT_S = 15 * 60.0
-MEASURE_BACKOFF_S = 90.0
 
 
 def wait_quiet(poll: float = 2.0, limit: float | None = None) -> bool:
@@ -1736,25 +1780,14 @@ def wait_quiet(poll: float = 2.0, limit: float | None = None) -> bool:
             time.sleep(poll)
     return True
 
-def measure(cmd: list[str], every: float = 0.5, out=None, poll: float = 2.0) -> int:
-    """Run `cmd` alone (measurement_lock, wait_quiet) and print the peaks a table row needs: RAM of
-    the process tree, machine CPU, VRAM of the RX above the level before the start, and the load
-    that was already there, to tell a quiet machine from a busy one. The command's own scheduler
-    turns start, because the lock is held by their ancestor. A queue that does not get quiet in
-    MEASURE_QUIET_LIMIT_S gets the lock back for a while, then it is taken again."""
-    while True:
-        with measurement_lock(poll) as held:
-            # a lock of whoever runs this process cannot be let go from here: wait with it
-            ours = held.get("owner") == MEASURE_OWNER and held.get("pid") == os.getpid()
-            if wait_quiet(poll, MEASURE_QUIET_LIMIT_S if ours else None):
-                return _measure(cmd, every, out, held.get("pid"))
-        _say(f"[medição] a fila não ficou quieta em {MEASURE_QUIET_LIMIT_S / 60:.0f} min: solto a trava por "
-             f"{MEASURE_BACKOFF_S:.0f} s (um trabalho em curso pode estar esperando por ela) e tento de novo")
-        time.sleep(MEASURE_BACKOFF_S)
 
-
-def _measure(cmd: list[str], every: float, out, holder: int | None) -> int:
+def _measure(cmd: list[str], every: float, out, holder: int | None, hold_s: float | None = None, let_go=None) -> int:
+    """Run `cmd` and print the peaks a table row needs: RAM of the process tree, machine CPU, VRAM of the RX above the
+    level before the start, and the load that was already there, to tell a quiet machine from a busy one. The command's
+    own scheduler turns start, because the lock is held by their ancestor. After `hold_s` seconds the lock goes back
+    (`let_go`), the command goes on and the row says for how long it was alone (`aloneS`)."""
     out = out or sys.stdout
+    alone_s = None
     profile = load_profile()
     mon = UsageMonitor(profile.gpu_name_hint)
     mon.sample()
@@ -1768,6 +1801,11 @@ def _measure(cmd: list[str], every: float, out, holder: int | None) -> int:
     from machine_usage import process_tree_peak_mib
     while proc.poll() is None:
         time.sleep(every)
+        if hold_s is not None and alone_s is None and time.monotonic() - started >= hold_s:
+            let_go()
+            alone_s = round(time.monotonic() - started, 1)
+            _say(f"[medição] passou de {hold_s:.0f} s com a máquina só para ela: devolvi a máquina à fila e o comando segue. "
+                 "O que vier agora não é medida limpa; --hold-s pede mais tempo")
         u = mon.sample()
         tree = process_tree_peak_mib(proc.pid)
         ram = max(ram, tree or 0.0)
@@ -1779,8 +1817,19 @@ def _measure(cmd: list[str], every: float, out, holder: int | None) -> int:
            "cpuPeakPercent": round(cpu_peak), "seconds": round(time.monotonic() - started, 1), "exitCode": proc.returncode,
            "baselineCpuPercent": None if base.cpu_percent is None else round(base.cpu_percent),
            "baselineRamMiB": None if base.ram_used_mib is None else round(base.ram_used_mib)}
+    if alone_s is not None:
+        row["aloneS"] = alone_s
     _say(json.dumps(row, ensure_ascii=False), out)
     return proc.returncode
+
+
+def declare_class(ap: argparse.ArgumentParser, value: str | None) -> None:
+    """`--class` of a command line: it goes to the environment, so the jobs of the child processes have it too."""
+    try:
+        if parse_class(value) is not None:
+            os.environ[CLASS_ENV] = value
+    except ValueError as error:
+        ap.error(str(error))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1793,7 +1842,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check-history", action="store_true", help="list runs that overlapped in history.jsonl")
     ap.add_argument("--gpu-only", action="store_true", help="with --check-history: only runs holding the GPU")
     ap.add_argument("--measure", action="store_true",
-                    help="run the command after -- alone (heavy-measure.lock, quiet queue) and print its peaks")
+                    help="run the command after -- alone and print its peaks; it waits for an empty queue, holding nobody")
+    ap.add_argument("--hold-s", type=float, help="with --measure: how long the machine may be only its own (default 300)")
+    ap.add_argument("--class", dest="job_class", metavar="CLASSE",
+                    help=f"with --measure-turn: {', '.join(CLASSES)} (default pesquisa); the same as ${CLASS_ENV}")
     ap.add_argument("--measure-turn", action="store_true",
                     help="run the command after -- in its turn of the queue and print what only its processes used, "
                          "with the jobs that ran beside it")
@@ -1805,6 +1857,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if not args.measure_turn and (args.kind is not None or args.estimate_s is not None):
         ap.error("--kind e --estimate-s valem só com --measure-turn")
+    if args.hold_s is not None and not (args.measure and 0 < args.hold_s < math.inf):
+        ap.error("--hold-s é um número de segundos e vale só com --measure")
+    declare_class(ap, args.job_class)
     if args.check_profile is not None:
         try:
             if args.check_profile:
@@ -1836,8 +1891,9 @@ def main(argv: list[str] | None = None) -> int:
         cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
         if not cmd:
             ap.error("informe o comando depois de --")
+        import measure_window
         try:
-            return measure(cmd)
+            return measure_window.measure(cmd, hold_s=args.hold_s or measure_window.HOLD_S)
         except KeyboardInterrupt:
             return 130
     if args.json:

@@ -1,13 +1,13 @@
 /** Which layers of a scene draw another one inside them, read from the document alone (docs/index.html#animacao-runtime). */
 import type { ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
 
-/** Any prop that says the id of the layer names it: an id is a UUID, and nothing else in the props looks like one. */
+/** Any prop that says the id of the layer names it: an id is a UUID. A link says one too, but only follows it (time/link.ts). */
 function names(value: unknown, id: string): boolean {
   if (typeof value === 'string') return value.toLowerCase() === id;
-  return typeof value === 'object' && value !== null && Object.values(value).some((inner) => names(inner, id));
+  return typeof value === 'object' && value !== null && !('link' in value) && Object.values(value).some((inner) => names(inner, id));
 }
 
-export function holdersOf(scene: ResolvedLayersScene, { id }: Pick<ResolvedLayer, 'id'>): ResolvedLayer[] {
+export function holdersOf(scene: Pick<ResolvedLayersScene, 'layers'>, { id }: Pick<ResolvedLayer, 'id'>): ResolvedLayer[] {
   return scene.layers.filter((layer) => layer.id !== id && names(layer.props, id.toLowerCase()));
 }
 

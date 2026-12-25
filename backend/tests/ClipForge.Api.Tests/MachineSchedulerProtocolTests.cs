@@ -3,6 +3,8 @@ using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Narration;
+using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +37,7 @@ public sealed class MachineSchedulerProtocolTests
         // Same fields as scheduler._info plus seniorityNs, so the Python side and --status read it.
         Assert.Equal(["schema", "version", "kind", "stage", "description", "need", "estimateS", "state", "slots", "pid", "source",
             "waitReason", "startedNs", "updatedNs", "seniorityNs"], sidecar.EnumerateObject().Select(member => member.Name).ToList());
+        Assert.Equal(MachineScheduler.UnknownEstimateS, sidecar.GetProperty("estimateS").GetDouble());     // no history yet
         Assert.Equal(["cpuSlots", "gpu", "ramMiB", "vramMiB", "cpuPercent", "wholeMachine", "render"],
             sidecar.GetProperty("need").EnumerateObject().Select(member => member.Name).ToList());
         Assert.Equal("segura a máquina", TicketQueue.Description(TicketQueue.Parse(Path.Combine(sandbox.Queue, stem + ".ticket"))));
@@ -350,6 +353,8 @@ public sealed class MachineSchedulerHeavyWorkGateTests
         Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTranscribe));
         Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.Narrate));
         Assert.Equal("narration-gpu", HeavyWorkGate.MachineKind(JobKinds.NarrationTest));
+        Assert.Equal("narration-kokoro", HeavyWorkGate.MachineKind(JobKinds.Narrate, cpuVoice: true));
+        Assert.Equal("narration-kokoro", HeavyWorkGate.MachineKind(JobKinds.NarrationTest, cpuVoice: true));
         Assert.Equal("whisper-api", HeavyWorkGate.MachineKind(JobKinds.NarrationTestTranscribe));
         foreach (var kind in new[] { JobKinds.Render, JobKinds.NarrativeRender, JobKinds.VerticalAdMusic, JobKinds.MotionRender, JobKinds.SequenceReview })
             Assert.Equal("api-ffmpeg-render", HeavyWorkGate.MachineKind(kind));
@@ -357,7 +362,7 @@ public sealed class MachineSchedulerHeavyWorkGateTests
         Assert.Equal("animation-lint", HeavyWorkGate.MachineKind(JobKinds.AnimationLint));
         Assert.Null(HeavyWorkGate.MachineKind(JobKinds.Download));
         var table = SchedulerSandbox.RealTable();
-        foreach (var kind in new[] { "whisper-api", "narration-gpu", "api-ffmpeg-render", "animation-render", "animation-lint" })
+        foreach (var kind in new[] { "whisper-api", "narration-gpu", "narration-kokoro", "api-ffmpeg-render", "animation-render", "animation-lint" })
             Assert.NotNull(table.Row(kind));
     }
 
@@ -445,21 +450,24 @@ public sealed class MachineSchedulerJobQueueTests
         finally { await queue.StopAsync(default); }
     }
 
-    [Fact]
-    public async Task A_sequence_review_declares_the_time_of_what_was_asked_not_the_median_of_the_last_ones()
+    [Theory]
+    [InlineData("export", 3600, 0, "long")]
+    [InlineData("frame", 1, 1, "short")]                // an image the user waits for: ahead of every test of an agent
+    public async Task A_sequence_review_declares_the_time_of_what_was_asked_and_whether_it_is_a_preview(string mode, long end, int images,
+        string priority)
     {
         using var animation = new AnimationSandbox();
         using var machine = new SchedulerSandbox();
         using var script = await machine.Create(table: SchedulerSandbox.RealTable())
             .AcquireAsync(new MachineRequest("animation-render", "a máquina inteira"), default);
-        var export = new SequenceReviewSpec("export", 0, 3600, [], null, null, null);
+        var asked = new SequenceReviewSpec(mode, 0, end, new long[images], null, null, null);
         var (project, _) = await animation.SavedAsync(30);
         var job = Job.Create(JobKinds.SequenceReview, project.Id);
         await using (var db = animation.Factory.CreateDbContext())
         {
             await db.Database.OpenConnectionAsync();
             await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");      // the revision does not matter here
-            db.SequenceReviewWorks.Add(new() { Job = job, JobId = job.Id, RevisionId = Guid.NewGuid(), RequestId = Guid.NewGuid(), SpecJson = SequenceReviewJson.Write(export) });
+            db.SequenceReviewWorks.Add(new() { Job = job, JobId = job.Id, RevisionId = Guid.NewGuid(), RequestId = Guid.NewGuid(), SpecJson = SequenceReviewJson.Write(asked) });
             await db.SaveChangesAsync();
         }
         var queue = Queue(animation, machine.Create(table: SchedulerSandbox.RealTable()));
@@ -467,10 +475,11 @@ public sealed class MachineSchedulerJobQueueTests
         try
         {
             queue.Enqueue(job.Id);
-            await SchedulerSandbox.WaitUntilAsync(() => machine.Tickets().Length == 2, "o ticket da exportação", 5);
+            await SchedulerSandbox.WaitUntilAsync(() => machine.Tickets().Length == 2, "o ticket da revisão", 5);
             await SchedulerSandbox.WaitForAsync(() => machine.WaitReason("api-ffmpeg-render"), "a espera da máquina");
             var waiting = machine.ReadSidecars().Single(s => s.GetProperty("kind").GetString() == "api-ffmpeg-render");
-            Assert.Equal(SequenceReviewEstimate.Seconds(export), waiting.GetProperty("estimateS").GetDouble());
+            Assert.Equal(SequenceReviewEstimate.Seconds(asked), waiting.GetProperty("estimateS").GetDouble());
+            Assert.Contains($"-{priority}-", machine.Tickets().Max(StringComparer.Ordinal));     // the newest: the name starts with the time
         }
         finally { await queue.StopAsync(default); }
     }
@@ -483,6 +492,60 @@ public sealed class MachineSchedulerJobQueueTests
         Assert.InRange(Seconds("frame", 1, 0), 0.5, 3);
         Assert.True(Seconds("board", 3600, 0, 1800, 3599) < 10);                // three images, not two minutes
         Assert.True(Seconds("audio", 900) < Seconds("segment", 900));
+    }
+
+    [Theory]
+    [InlineData("frame", 1, 1, true)]
+    [InlineData("comparison", 1, 1, true)]
+    [InlineData("board", 3600, 6, true)]                // six images, however long the window
+    [InlineData("segment", 900, 0, true)]
+    [InlineData("audio", 900, 0, true)]
+    [InlineData("pause-cut", 3600, 0, false)]           // the only listening mode without a limit
+    [InlineData("export", 300, 0, false)]
+    [InlineData("qc", 300, 0, false)]
+    public void What_the_user_looks_at_while_editing_is_a_preview(string mode, long end, int images, bool preview) =>
+        Assert.Equal(preview, SequenceReviewEstimate.IsPreview(new(mode, 0, end, new long[images], null, null, null)));
+
+    [Fact]
+    public async Task A_preview_from_the_screen_leaves_no_mark_of_passing_an_older_job()
+    {
+        using var sandbox = new SchedulerSandbox();
+        var holder = await sandbox.Create().AcquireAsync(new MachineRequest("one", "segura a vaga"), default);
+        var older = sandbox.Create().AcquireAsync(new MachineRequest("one", "mais antigo"), default);
+        await SchedulerSandbox.WaitUntilAsync(() => sandbox.Tickets().Length == 2, "o ticket mais antigo", 5);
+        var preview = sandbox.Create().AcquireAsync(new MachineRequest("one", "quadro", TicketQueue.Short), default);
+        await SchedulerSandbox.WaitUntilAsync(() => sandbox.Tickets().Length == 3, "o ticket da prévia", 5);
+        holder.Dispose();
+        using (await preview)
+        {
+            Assert.False(older.IsCompleted);
+            Assert.False(Directory.Exists(Path.Combine(sandbox.SchedulerDirectory, "bypass")));
+        }
+        (await older).Dispose();
+    }
+
+    [Theory]
+    [InlineData(NarrationEngines.KokoroModelId, true)]
+    [InlineData(NarrationEngines.VoxCpmCloneModelId, false)]
+    public async Task A_narration_by_a_voice_of_the_cpu_does_not_ask_for_the_card(string model, bool cpu)
+    {
+        using var animation = new AnimationSandbox();
+        var profile = new NarrationVoiceProfileDocument(model, "1", "", "", "voz", 1m, "en-us");
+        var row = new NarrationProfile { Id = Guid.NewGuid(), ProductionProjectId = Guid.NewGuid(), Number = 1,
+            DocumentJson = JsonSerializer.Serialize(profile, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow };
+        var test = new NarrationTestDocument("clipforge.narration-test", 1, "test", profile, ["Um."], 0, false);
+        var (narrate, listen) = (Job.Create(JobKinds.Narrate), Job.Create(JobKinds.NarrationTest));
+        await using var db = animation.Factory.CreateDbContext();
+        await db.Database.OpenConnectionAsync();
+        await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");          // the script does not matter here
+        db.AddRange(row, new NarrationWork { Job = narrate, JobId = narrate.Id, ProductionProjectId = row.ProductionProjectId,
+            ScriptRevisionId = Guid.NewGuid(), ProfileId = row.Id, RegenerateParagraphIdsJson = "[]" },
+            new NarrationTest { Id = Guid.NewGuid(), Number = 1, Kind = "test", Job = listen, JobId = listen.Id, IdempotencyKey = "a", Fingerprint = "b",
+                RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        foreach (var job in new[] { narrate, listen })
+            Assert.Equal(new JobTurn(CpuVoice: cpu), await JobTurn.ReadAsync(db, job, null, default));
+        Assert.Equal(new JobTurn(), await JobTurn.ReadAsync(db, Job.Create(JobKinds.Narrate), null, default));      // nothing saved: the careful row
     }
 
     private static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)

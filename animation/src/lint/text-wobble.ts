@@ -4,7 +4,8 @@
  * that wobbles goes farther than a displacement of the same number.
  */
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
-import { resolveTrack, wordFrameFrom } from '../time/track.ts';
+import { scenePlace, timingIn } from '../elements/shared/scene-tracks.ts';
+import { resolveTrack } from '../time/track.ts';
 import { allHoldersOf } from './holders.ts';
 import { union } from './math.ts';
 import { LintCodes, type LintIssue, type MeasuredText } from './types.ts';
@@ -68,17 +69,17 @@ export class TextWobbleLint {
     return allHoldersOf(scene, layer).filter(({ element }) => element.id === 'motion.move').map((host) => this.read(scene, `/scenes/${i}/layers/${scene.layers.indexOf(host)}/props`, host));
   }
 
-  private read(scene: ResolvedLayersScene, path: string, { props, startFrame, endFrame }: ResolvedLayer): Host {
-    const { words } = this.composition;
-    const wordFrame = words ? wordFrameFrom(words, scene.startFrame + startFrame) : undefined;
-    const amount = (prop: string) => (props[prop] === undefined ? 0 : resolveTrack(props[prop], { durationFrames: endFrame - startFrame, wordFrame, prop }).track?.wobble?.amount ?? 0);
-    const place = (prop: string, middle: number) => (typeof props[prop] === 'number' ? props[prop] : middle);
+  private read(scene: ResolvedLayersScene, path: string, host: ResolvedLayer): Host {
+    const { props, startFrame, endFrame } = host;
+    const place = scenePlace(this.composition, scene);
+    const amount = (prop: string) => (props[prop] === undefined ? 0 : resolveTrack(props[prop], timingIn(place, host, prop)).track?.wobble?.amount ?? 0);
+    const pivot = (prop: string, middle: number) => (typeof props[prop] === 'number' ? props[prop] : middle);
     return {
       path,
       start: scene.startFrame + startFrame,
       end: scene.startFrame + endFrame,
       amount: { x: amount('x'), y: amount('y'), rotation: amount('rotation'), scale: amount('scale') },
-      pivot: { x: place('pivotX', this.composition.width / 2), y: place('pivotY', this.composition.height / 2) },
+      pivot: { x: pivot('pivotX', this.composition.width / 2), y: pivot('pivotY', this.composition.height / 2) },
     };
   }
 }

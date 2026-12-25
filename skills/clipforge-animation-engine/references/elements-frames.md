@@ -125,6 +125,23 @@ limites: `docs/index.html#animacao-repeticao` e `#animacao-tremor`. Exemplo com 
 - `squash` só com uma camada na lista.
 - O lint soma o movimento de todos os grupos em volta do texto.
 
+### Seguir o tempo ou outra camada (vínculo)
+
+Qualquer valor animado, deste e dos outros elementos, aceita `{ "link": … }` no lugar de `points`. Regras:
+`docs/index.html#animacao-vinculo`. Só quando o pedido quer duas coisas ligadas; para um movimento sozinho, pontos bastam.
+
+| Para | Valor |
+|---|---|
+| Encher até o fim da cena, do vídeo ou da camada | `{ "link": "scene.progress" }`, `"video.progress"` ou `"layer.progress"` |
+| Uma engrenagem girar ao contrário, no dobro | `rotation`: `{ "link": "other.value", "of": "<motion.move da outra>", "prop": "rotation", "from": [0, 180], "to": [0, -360] }` |
+| Uma peça repetir a outra 6 quadros depois | o mesmo, com `"to"` igual a `"from"` e `"offsetFrames": 6` |
+| Ficar em pé dentro de um grupo que gira | num `motion.move` só dela, `rotation` ligada à do grupo, com `to` ao contrário |
+| Seguir o lugar de uma camada | [`diagram.follow-arrow`](elements-diagram.md), com `other.x` e `other.y` |
+
+- `from` e `to` são obrigatórios com outra camada: cubra o caminho todo dela, senão o valor para na ponta do trecho.
+- `at` é um ponto da camada **onde ela se desenha sozinha**, antes de qualquer movimento.
+- O lint conta o tremor escrito no próprio valor, não o que chega por vínculo. Texto que segue algo que treme: olhe.
+
 ## `motion.path` v1
 
 Leva de 1 a 8 camadas da cena por uma linha desenhada por nós. O que elas já fazem sozinhas continua por dentro. Forma do

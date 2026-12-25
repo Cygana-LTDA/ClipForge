@@ -10,9 +10,10 @@
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
 import type { ResolvedComposition, ResolvedLayer } from '../composition/types.ts';
+import { scenePlace, timingIn, type ScenePlace } from '../elements/shared/scene-tracks.ts';
 import { walkerLength, walkOf } from '../elements/shared/walk.ts';
 import { pathAt } from '../time/path.ts';
-import { resolveTrack, trackAt, wordFrameFrom, type Track, type TrackTiming } from '../time/track.ts';
+import { resolveTrack, trackAt, type Track } from '../time/track.ts';
 import { allHoldersOf, holdersOf } from './holders.ts';
 import { layerWalk } from './layer-walk.ts';
 import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
@@ -56,10 +57,10 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
   const scene = composition.scenes[i];
   if (scene?.kind !== 'layers' || j === null || !scene.layers[j]) return null;
   const layer = scene.layers[j];
+  const context = scenePlace(composition, scene);
   const held = new Map([layer, ...allHoldersOf(scene, layer)].map((item) => [item, holdersOf(scene, item).map((host) => {
     const start = scene.startFrame + host.startFrame;
-    const timing = { durationFrames: host.endFrame - host.startFrame, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined };
-    const carried = host.element.id === 'motion.move' ? moved(host.props, timing) : walked(host, item.id, timing, composition.width > composition.height);
+    const carried = host.element.id === 'motion.move' ? moved(host, context) : walked(host, item.id, context);
     return { ...(carried ?? STILL), layer: host, start, end: scene.startFrame + host.endFrame };
   })]));
   const hosts = [...held.values()].flat();
@@ -96,12 +97,12 @@ const STILL: Carried = { moves: false, wobbles: false, place: (_frame, _steady, 
 const same = (id: unknown, layer: string) => typeof id === 'string' && id.toLowerCase() === layer.toLowerCase();
 const calm = (track: Track): Track => ({ ...track, wobble: undefined });
 
-function moved(props: Readonly<Record<string, unknown>>, timing: TrackTiming): Carried {
-  const track = (prop: string) => (props[prop] === undefined ? null : resolveTrack(props[prop], { ...timing, prop }).track);
+function moved(host: ResolvedLayer, context: ScenePlace): Carried {
+  const track = (prop: string) => (host.props[prop] === undefined ? null : resolveTrack(host.props[prop], timingIn(context, host, prop)).track);
   const [x, y, scale, rotation, opacity] = [track('x'), track('y'), track('scale'), track('rotation'), track('opacity')];
   const value = (of: Track | null, frame: number, steady: boolean, rest = 0) => (of ? trackAt(steady ? calm(of) : of, frame) : rest);
   return {
-    moves: x?.kind === 'points' || y?.kind === 'points',
+    moves: [x, y].some((track) => track && track.kind !== 'fixed'),
     wobbles: Boolean(x?.wobble || y?.wobble),
     place: (frame, steady, inner) => {
       const size = value(scale, frame, steady, 1);
@@ -114,8 +115,8 @@ function moved(props: Readonly<Record<string, unknown>>, timing: TrackTiming): C
 }
 
 /** By the point that touches the line: what the text turns by is in the boxes, like a scale. */
-function walked(host: { element: { id: string }; props: Readonly<Record<string, unknown>> }, layer: string, timing: TrackTiming, horizontal: boolean): Carried | null {
-  const found = layerWalk(host, timing, horizontal);
+function walked(host: ResolvedLayer, layer: string, context: ScenePlace): Carried | null {
+  const found = layerWalk(host, timingIn(context, host, 'progress'), context.horizontal);
   if (!found) return null;
   const { path, progress, length, queue } = found;
   const places = queue.layers.flatMap(({ content }, k) => (same(content, layer) ? [k] : []));
@@ -124,7 +125,7 @@ function walked(host: { element: { id: string }; props: Readonly<Record<string, 
   const { anchorX, anchorY } = queue.layers[places[0]];
   const [walk, steadyWalk] = [walkOf(path, progress, length), walkOf(path, calm(progress), length)];
   return {
-    moves: progress.kind === 'points',
+    moves: progress.kind !== 'fixed',
     wobbles: Boolean(progress.wobble),
     place: (frame, steady, inner) => {
       const { x, y } = pathAt(path, walkerLength(steady ? steadyWalk : walk, queue, places[0], frame));

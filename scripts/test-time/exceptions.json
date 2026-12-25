@@ -1,4 +1,10 @@
 {
-  "exceptions": [],
+  "exceptions": [
+    {
+      "test": "ClipForge.Api.Tests.SequenceMusicRenderTests.TheServiceChecksTheFileInEveryListeningAndTheResultSaysWhichMusicItHas",
+      "limitS": 5,
+      "reason": "é o único que ouve a música pelo serviço inteiro (banco, acervo, assinatura e arquivo pronto) e vê o arquivo trocado ser recusado; sozinho leva de 3,3 a 3,7 s, quase tudo a primeira execução do banco e do render, que não dá para tirar dele"
+    }
+  ],
   "renamed": []
 }

@@ -147,6 +147,10 @@ import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { ClipWipe } from '../elements/motion/clip-wipe/ClipWipe.tsx';
 import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
 import { Move } from '../elements/motion/move/Move.tsx';
+import { followArrowEntry } from '../elements/diagram/follow-arrow/manifest.ts';
+import { FollowArrow } from '../elements/diagram/follow-arrow/FollowArrow.tsx';
+import { progressBarEntry } from '../elements/ui/progress-bar/manifest.ts';
+import { ProgressBar } from '../elements/ui/progress-bar/ProgressBar.tsx';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { PathWalk } from '../elements/motion/path/PathWalk.tsx';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
@@ -349,6 +353,8 @@ export const components: ComponentRegistry = {
     [moveEntryV2, Move],
     [moveEntryV3, Move],
     [pathEntry, PathWalk],
+    [followArrowEntry, FollowArrow],
+    [progressBarEntry, ProgressBar],
     // scaffold:elements
   ]),
 };

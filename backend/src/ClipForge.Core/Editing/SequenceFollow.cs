@@ -49,8 +49,8 @@ public static class SequenceFollow
         frames.Add(length - 1);
         var x = Travel(seen.Select(item => item.CentreX).ToArray(), windowX);
         var y = Travel(seen.Select(item => item.CentreY).ToArray(), windowY);
-        var points = Simplify(frames, x, y, windowX, windowY);
-        return new(new(points), Reviews());
+        var framing = new SourceFraming(Simplify(frames, x, y, windowX, windowY));
+        return new(framing, Review(framing, observations, length, width, height, windowX, windowY, Clipped));
 
         double[] Travel(double[] centres, double window)
         {
@@ -65,71 +65,83 @@ public static class SequenceFollow
                 // The camera rests while the person stays near the centre, so it does not copy every nod.
                 path[index] = index == 0 ? target : Math.Clamp(path[index - 1], target - Still * window, target + Still * window);
             }
-            var smooth = new double[path.Length];
-            for (var index = 0; index < path.Length; index++)
-            {
-                double total = 0, weight = 0;
-                for (var other = 0; other < path.Length; other++)
-                {
-                    var distance = (frames[other] - frames[index]) / Smoothing;
-                    if (Math.Abs(distance) > 3) continue;
-                    var share = Math.Exp(-distance * distance / 2);
-                    total += path[other] * share;
-                    weight += share;
-                }
-                smooth[index] = total / weight;
-            }
-            return smooth;
-        }
-
-        FollowReview[] Reviews()
-        {
-            var marks = new List<FollowReview>();
-            for (var index = 0; index <= seen.Length; index++)
-            {
-                var from = index == 0 ? null : seen[index - 1];
-                var to = index == seen.Length ? null : seen[index];
-                var start = from?.Frame + 1 ?? 0;
-                var end = to?.Frame ?? length;
-                var missed = observations.Where(item => item.Gap is not null && item.Frame >= start && item.Frame < end).ToArray();
-                var travel = from is null || to is null ? 0 :
-                    Math.Max(Math.Abs(to.CentreX - from.CentreX) / windowX, Math.Abs(to.CentreY - from.CentreY) / windowY);
-                if (from is not null && to is not null && travel * 30 / (to.Frame - from.Frame) > MaxSpeed) marks.Add(new(start, end, FastMove));
-                else if (missed.Length != 0 && (from is null || to is null || to.Frame - from.Frame > Blink || travel > BlinkTravel ||
-                    missed.Any(item => item.Gap != PersonLost)))
-                    marks.Add(new(start, end, missed.Select(item => item.Gap!).FirstOrDefault(gap => gap != PersonLost) ?? PersonLost));
-            }
-            var framing = new SourceFraming(points);
-            for (var index = 0; index < seen.Length; index++)
-            {
-                var item = seen[index];
-                var window = SequenceFraming.Window(framing, item.Frame, width, height);
-                if (Hidden(item.Left * width, item.Right * width, window.Left, window.Width) <= Clipped &&
-                    Hidden(item.Top * height, item.Bottom * height, window.Top, window.Height) <= Clipped) continue;
-                marks.Add(new(index == 0 ? 0 : seen[index - 1].Frame + 1, index + 1 == seen.Length ? length : seen[index + 1].Frame, PersonOutside));
-            }
-            // Neighbouring stretches read as one. Being out of the window is the effect, so any other reason explains it better.
-            var result = new List<FollowReview>();
-            foreach (var mark in marks.OrderBy(mark => mark.StartFrame).ThenByDescending(mark => mark.EndFrame))
-                if (result.Count != 0 && mark.StartFrame <= result[^1].EndFrame + 1 && (mark.Reason == result[^1].Reason ||
-                    mark.Reason == PersonOutside || result[^1].Reason == PersonOutside || mark.EndFrame <= result[^1].EndFrame))
-                    result[^1] = new(result[^1].StartFrame, Math.Max(result[^1].EndFrame, mark.EndFrame),
-                        result[^1].Reason == PersonOutside ? mark.Reason : result[^1].Reason);
-                else result.Add(mark with { StartFrame = Math.Max(mark.StartFrame, result.LastOrDefault()?.EndFrame ?? 0) });
-            return result.Where(mark => mark.StartFrame < mark.EndFrame).ToArray();
+            return Smooth(frames, path, Smoothing);
         }
     }
 
-    private static double Hidden(double from, double to, double window, double size) =>
+    /// <summary>A weighted average over time, so that a camera starts and stops without a corner.</summary>
+    internal static double[] Smooth(IReadOnlyList<long> frames, double[] path, double smoothing)
+    {
+        var smooth = new double[path.Length];
+        for (var index = 0; index < path.Length; index++)
+        {
+            double total = 0, weight = 0;
+            for (var other = 0; other < path.Length; other++)
+            {
+                var distance = (frames[other] - frames[index]) / smoothing;
+                if (Math.Abs(distance) > 3) continue;
+                var share = Math.Exp(-distance * distance / 2);
+                total += path[other] * share;
+                weight += share;
+            }
+            smooth[index] = total / weight;
+        }
+        return smooth;
+    }
+
+    /// <summary>The stretches of a path that someone has to look at. The horizontal asks the same questions of its own window.</summary>
+    /// <param name="headClipped">How much of the person may be hidden above the window; the other sides accept the same as always.</param>
+    internal static FollowReview[] Review(SourceFraming framing, IReadOnlyList<FollowObservation> observations, long length, int width, int height,
+        double windowX, double windowY, double headClipped)
+    {
+        var seen = observations.Where(item => item.Gap is null).OrderBy(item => item.Frame).ToArray();
+        var marks = new List<FollowReview>();
+        for (var index = 0; index <= seen.Length; index++)
+        {
+            var from = index == 0 ? null : seen[index - 1];
+            var to = index == seen.Length ? null : seen[index];
+            var start = from?.Frame + 1 ?? 0;
+            var end = to?.Frame ?? length;
+            var missed = observations.Where(item => item.Gap is not null && item.Frame >= start && item.Frame < end).ToArray();
+            var travel = from is null || to is null ? 0 :
+                Math.Max(Math.Abs(to.CentreX - from.CentreX) / windowX, Math.Abs(to.CentreY - from.CentreY) / windowY);
+            if (from is not null && to is not null && travel * 30 / (to.Frame - from.Frame) > MaxSpeed) marks.Add(new(start, end, FastMove));
+            else if (missed.Length != 0 && (from is null || to is null || to.Frame - from.Frame > Blink || travel > BlinkTravel ||
+                missed.Any(item => item.Gap != PersonLost)))
+                marks.Add(new(start, end, missed.Select(item => item.Gap!).FirstOrDefault(gap => gap != PersonLost) ?? PersonLost));
+        }
+        for (var index = 0; index < seen.Length; index++)
+        {
+            var item = seen[index];
+            var window = SequenceFraming.Window(framing, item.Frame, width, height);
+            if (Hidden(item.Left * width, item.Right * width, window.Left, window.Width) <= Clipped &&
+                Hidden(item.Top * height, item.Bottom * height, window.Top, window.Height) <= Clipped &&
+                Math.Max(0, window.Top - item.Top * height) / ((item.Bottom - item.Top) * height) <= headClipped) continue;
+            marks.Add(new(index == 0 ? 0 : seen[index - 1].Frame + 1, index + 1 == seen.Length ? length : seen[index + 1].Frame, PersonOutside));
+        }
+        // Neighbouring stretches read as one. Being out of the window is the effect, so any other reason explains it better.
+        var result = new List<FollowReview>();
+        foreach (var mark in marks.OrderBy(mark => mark.StartFrame).ThenByDescending(mark => mark.EndFrame))
+            if (result.Count != 0 && mark.StartFrame <= result[^1].EndFrame + 1 && (mark.Reason == result[^1].Reason ||
+                mark.Reason == PersonOutside || result[^1].Reason == PersonOutside || mark.EndFrame <= result[^1].EndFrame))
+                result[^1] = new(result[^1].StartFrame, Math.Max(result[^1].EndFrame, mark.EndFrame),
+                    result[^1].Reason == PersonOutside ? mark.Reason : result[^1].Reason);
+            else result.Add(mark with { StartFrame = Math.Max(mark.StartFrame, result.LastOrDefault()?.EndFrame ?? 0) });
+        return result.Where(mark => mark.StartFrame < mark.EndFrame).ToArray();
+    }
+
+    internal static double Hidden(double from, double to, double window, double size) =>
         (Math.Max(0, window - from) + Math.Max(0, to - window - size)) / (to - from);
 
-    // Ramer–Douglas–Peucker over time: keep the frames where the path bends. The smoothed path has no corners, so straight
-    // stretches between the kept points read as one continuous movement.
-    private static FramingPoint[] Simplify(List<long> frames, double[] x, double[] y, double windowX, double windowY)
+    /// <summary>Ramer–Douglas–Peucker over time: keep the frames where the path bends. The smoothed path has no corners, so straight
+    /// stretches between the kept points read as one continuous movement.</summary>
+    /// <param name="mayRest">False keeps both ends of a stretch that hardly moves, so that it still meets its neighbours.</param>
+    internal static FramingPoint[] Simplify(IReadOnlyList<long> frames, IReadOnlyList<double> x, IReadOnlyList<double> y, double windowX, double windowY,
+        double detail = Tolerance, bool mayRest = true)
     {
-        if ((x.Max() - x.Min()) / windowX < 2 * Tolerance && (y.Max() - y.Min()) / windowY < 2 * Tolerance)
+        if (mayRest && (x.Max() - x.Min()) / windowX < 2 * detail && (y.Max() - y.Min()) / windowY < 2 * detail)
             return [Point(0)];
-        for (var tolerance = Tolerance; ; tolerance *= 1.4)
+        for (var tolerance = detail; ; tolerance *= 1.4)
         {
             var kept = new SortedSet<int> { 0, frames.Count - 1 };
             var pending = new Stack<(int From, int To)>([(0, frames.Count - 1)]);

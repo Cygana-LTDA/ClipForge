@@ -11,6 +11,9 @@
 
 - **0.54.0 (2026-12-24, conjunto).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - `motion.move` v3 leva várias camadas como um desenho só, e um grupo pode levar outro. Guia em `references/elements-frames.md`; exemplos `animation/examples/group-demo.json` e `group-wide-demo.json`.
+  - Valor animado com `link`: segue o tempo da camada, da cena ou do vídeo, o valor de outra camada ou o lugar dela na tela (`docs/index.html#animacao-vinculo`).
+  - `ui.progress-bar` v1 (`references/elements-metrics.md`) e `diagram.follow-arrow` v1 (`references/elements-diagram.md`); exemplos `link-demo.json` e `link-wide-demo.json`.
+  - `npm run curves` desenha também o que segue outra camada.
 
 - **0.53.0 (2026-12-24, caminho).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - Tipo de prop `path` e ponto de andamento por `node` (`docs/index.html#animacao-caminho`).

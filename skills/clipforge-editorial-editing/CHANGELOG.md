@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Texto na tela deitada (2026-12-24).** Legenda, destaque, caixa e título funcionam na sequência deitada: por que informar `x` e `y`, o que acontece com a legenda de um corte e os dois avisos novos.
+- **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. Vale quando a revisão sair da lista de recusas.
 - **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
 - **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.

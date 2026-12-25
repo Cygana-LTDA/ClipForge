@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+import measure_window
 import scheduler
 
 SCRIPTS = Path(scheduler.__file__).resolve().parent
@@ -350,9 +351,9 @@ def test_measure_holds_the_lock_waits_for_the_running_job_and_releases(dirs, mon
         measured = subprocess.Popen(
             [sys.executable, str(SCRIPTS / "scheduler.py"), "--measure", "--", sys.executable, "-c", child,
              str(lock), str(seen)], stdout=out.open("wb"), stderr=subprocess.PIPE)
-        _wait(lock.exists, what="a trava de medição")
-        time.sleep(2.0)
-        assert not seen.exists(), "a medição começou com um trabalho rodando"
+        _wait(lambda: list((dirs["machine"] / "measure").glob("*.ticket")), what="a medição na fila dela")
+        time.sleep(1.0)
+        assert not lock.exists() and not seen.exists(), "a medição segurou a fila ou começou com um trabalho rodando"
         dirs["gate"].touch()
         _, err = measured.communicate(timeout=60)
     finally:
@@ -361,7 +362,7 @@ def test_measure_holds_the_lock_waits_for_the_running_job_and_releases(dirs, mon
         if measured is not None and measured.poll() is None:
             measured.kill()
     assert measured.returncode == 0, err.decode("utf-8", "replace")
-    assert "esperando a máquina ficar quieta" in err.decode("utf-8")
+    assert "sem segurar ninguém" in err.decode("utf-8")
     assert json.loads(seen.read_text())["owner"] == scheduler.MEASURE_OWNER
     row = json.loads(out.read_text(encoding="utf-8"))
     assert row["exitCode"] == 0 and "baselineCpuPercent" in row and row["ramMiB"] >= 0
@@ -376,10 +377,11 @@ def test_measure_waits_for_another_measurement_and_leaves_its_lock_alone(dirs, m
     looks = []
 
     def sleep(_):
-        looks.append(lock.read_text())
-        lock.unlink()                                   # the other measurement ends
+        if lock.exists() and lock.read_text() == other:
+            looks.append(other)
+            lock.unlink()                               # the other measurement ends
     monkeypatch.setattr(scheduler.time, "sleep", sleep)
-    with scheduler.measurement_lock(poll=0.01):
+    with measure_window.window("mede", poll=0.01):
         assert json.loads(lock.read_text())["owner"] == scheduler.MEASURE_OWNER
     assert looks == [other] and not lock.exists()
 
@@ -387,7 +389,7 @@ def test_measure_waits_for_another_measurement_and_leaves_its_lock_alone(dirs, m
 def test_measure_inside_a_benchmark_that_holds_the_lock_keeps_it(dirs, monkeypatch):
     lock = _measure_env(dirs, monkeypatch)
     lock.write_text(json.dumps({"owner": "voice", "pid": os.getpid()}))
-    with scheduler.measurement_lock(poll=0.01) as holder:
+    with measure_window.window("mede", poll=0.01) as holder:
         assert holder["owner"] == "voice"
     assert lock.exists()
 
@@ -398,8 +400,9 @@ def test_measure_removes_the_lock_of_a_measurement_that_died(dirs, monkeypatch, 
                                 "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}))
     living.kill()                                        # killed by a timeout: nobody removed its lock
     living.wait()
-    monkeypatch.setattr(scheduler.time, "sleep", lambda _: pytest.fail("esperou uma trava órfã"))
-    with scheduler.measurement_lock(poll=0.01) as mine:
+    monkeypatch.setattr(scheduler.time, "sleep", lambda _: f'"pid": {living.pid},' in (lock.read_text() if lock.exists() else "")
+                        and pytest.fail("esperou uma trava órfã"))
+    with measure_window.window("mede", poll=0.01) as mine:
         assert mine["pid"] == os.getpid() and json.loads(lock.read_text())["pid"] == os.getpid()
     assert not lock.exists()
 
@@ -506,22 +509,6 @@ def test_a_half_written_lock_goes_stale_by_the_date_of_the_file(dirs):
     assert scheduler.measure_lock_holder() is None
 
 
-def test_measure_lets_the_lock_go_when_the_queue_does_not_get_quiet(dirs, monkeypatch):
-    seen = []
-
-    def quiet(poll, limit=None):
-        seen.append((scheduler.measure_lock_path().exists(), limit))
-        return len(seen) > 1
-
-    monkeypatch.setattr(scheduler, "wait_quiet", quiet)
-    monkeypatch.setattr(scheduler, "_measure", lambda cmd, every, out, holder: 0)
-    monkeypatch.setattr(scheduler.time, "sleep", lambda s: seen.append((scheduler.measure_lock_path().exists(), s)))
-    assert scheduler.measure(["x"]) == 0
-    assert seen == [(True, scheduler.MEASURE_QUIET_LIMIT_S), (False, scheduler.MEASURE_BACKOFF_S),
-                    (True, scheduler.MEASURE_QUIET_LIMIT_S)]
-    assert not scheduler.measure_lock_path().exists()
-
-
 def test_a_late_job_is_told_apart_by_sign_of_life(dirs, living, capsys, monkeypatch):
     busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
     try:
@@ -574,7 +561,8 @@ def test_a_small_job_runs_beside_the_one_that_does_not_fit_at_most_three_times(d
             with scheduler.machine_turn("teste", f"pequeno {turn}", poll=0.05, estimate_s=5, need=small):
                 assert "grande start" not in dirs["log"].read_text()
         assert [r.get("beside") for r in scheduler.read_history(dirs["machine"]) if r["event"] == "start"] == [None, True, True, True]
-        assert not scheduler.jq.shorts_first(dirs["machine"] / "queue")                 # nobody else passes
+        assert scheduler.beside_count(dirs["machine"]) == 3                             # nobody else passes
+        assert scheduler.jq.shorts_first(dirs["machine"] / "queue")                     # and the order stays
     finally:
         dirs["gate"].touch()
         for proc in (holder, big):

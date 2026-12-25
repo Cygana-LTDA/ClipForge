@@ -71,7 +71,7 @@
       "description": "Render do motor de animação: 5 workers headless-shell na RX e FFmpeg",
       "cpuSlots": "all",
       "gpu": true,
-      "ramMiB": 2620,
+      "ramMiB": 3400,
       "vramMiB": 3482,
       "cpuPercent": 73,
       "threads": 5,

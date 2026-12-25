@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Conferência no formato do documento (2026-12-24).** `render` compara o MP4 com o tamanho do documento, vertical ou horizontal, no rascunho e na entrega. Antes, uma entrega horizontal certa saía como tamanho errado. As referências dizem o tamanho, os limites e as margens dos dois formatos.
+
 - **Vídeo de 10 min medido (2026-12-24).** Tempo do lint em vídeo longo, retomada quando a API cai, limite de seções e parágrafos do `narrate` e o que muda numa peça que entra na produção narrativa.
 
 - **Lint na fila da máquina (2026-12-24).** `lint` espera o trabalho da API e lê o resultado (`--timeout`). `render --profile delivery` mostra os problemas também quando é o próprio trabalho que confere o lint.

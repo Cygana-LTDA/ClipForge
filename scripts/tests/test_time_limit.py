@@ -230,12 +230,12 @@ def node_alone(tmp_path):
     own_root(tmp_path)
     (tmp_path / "t").mkdir()
 
-    def alone(files: dict[str, str], *names: str):
+    def alone(files: dict[str, str], *names: str, **env: str):
         for file, code in files.items():
             script(tmp_path / "t", file, "import { describe, test } from 'node:test';\n" + code)
         chosen = [Timed(*time_limit.split_name(name)) for name in names]
         return {test.test: test for test in run_tests.time_alone(run_tests.Step("node", "t/*.mjs"), [], chosen, None, 0,
-                                                                 run_tests.child_env(sys.executable), tmp_path, "geral")}
+                                                                 {**run_tests.child_env(sys.executable), **env}, tmp_path, "geral")}
     return alone
 
 
@@ -259,6 +259,17 @@ def test_a_test_made_by_another_is_measured_with_the_whole_file(node_alone):
     assert {"t/a.mjs::pai", "t/a.mjs::vizinho"} == set(found)                    # the outer one answers for it
     found = node_alone({"a.mjs": "test('pai', async t => { await t.test('filho', () => {}); });\ntest('vizinho', () => {});"}, "t/a.mjs::pai")
     assert set(found) == {"t/a.mjs::pai"}
+
+
+def test_each_repetition_of_the_renderer_test_writes_in_a_folder_of_its_own(node_alone, tmp_path):
+    """The renderer refuses a work folder that is not empty: 18 tests passed and the second measurement said they failed."""
+    first = tmp_path / "saida"
+    (first / "draft").mkdir(parents=True)                                       # what the run itself left there
+    code = "const {{ mkdirSync }} = await import('node:fs');\ntest('{0}', () => {{ mkdirSync(process.env.%s + '/draft'); }});" % run_tests.RENDER_OUT_ENV
+    code = code.replace("mkdirSync(process", "mkdirSync(process.env.%s); mkdirSync(process" % run_tests.RENDER_OUT_ENV)
+    found = node_alone({"a.mjs": code.format("a"), "b.mjs": code.format("b")}, "t/a.mjs::a", "t/b.mjs::b", **{run_tests.RENDER_OUT_ENV: str(first)})
+    assert not any(test.failed for test in found.values()) and len(found) == 2
+    assert sorted(folder.name for folder in tmp_path.glob("saida*")) == ["saida", "saida-2", "saida-3"]
 
 
 def test_a_node_test_that_breaks_at_once_is_told_as_a_failure(node_alone):

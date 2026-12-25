@@ -226,6 +226,10 @@ public sealed record MachineJob(QueueTicket Ticket, SidecarInfo? Info)
 
     public bool Preview => Ticket.Priority == TicketQueue.Short;
 
+    /// <summary>A preview the user asked for in the app: nothing of an agent goes ahead of it, in any order of the queue
+    /// (<c>scheduler.Job.on_screen</c>).</summary>
+    public bool OnScreen => Preview && Info?.Source == MachineScheduler.Source;
+
     public double? EstimateS => Info?.EstimateS;
 
     public MachineNeed Need(MachineProfile profile) => MachineNeed.FromJson(Info?.Need, profile);
