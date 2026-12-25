@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Roteiro maior (2026-12-25).** O `narrate` passa a caber em 80 seções e 400 parágrafos.
+
 - **Conferência no formato do documento (2026-12-24).** `render` compara o MP4 com o tamanho do documento, vertical ou horizontal, no rascunho e na entrega. Antes, uma entrega horizontal certa saía como tamanho errado. As referências dizem o tamanho, os limites e as margens dos dois formatos.
 
 - **Vídeo de 10 min medido (2026-12-24).** Tempo do lint em vídeo longo, retomada quando a API cai, limite de seções e parágrafos do `narrate` e o que muda numa peça que entra na produção narrativa.
