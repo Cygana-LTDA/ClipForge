@@ -102,7 +102,7 @@ public sealed partial class SequenceService
     private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
         List<ZoomTrace>? zooms, CancellationToken ct)
     {
-        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, ct);
+        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, basis.Format, ct);
         var graphicsSources = await ReadGraphicsSourcesAsync(request.Operations, ct);
         if (request.Operations.All(operation => operation is PutBroll or DeleteBroll or PutGraphics or DeleteGraphics))
         {
@@ -146,7 +146,7 @@ public sealed partial class SequenceService
                         EditRevisionService.Validate(edit, (double)duration);
                         if ((decimal)edit.StartSeconds >= duration || (decimal)edit.EndSeconds > duration)
                             throw new ArgumentException("O corte precisa estar dentro da duração medida do original.");
-                        RequireCutFits(edit, basis.Format);
+                        RequireCutFits(edit, basis.Format, basis.Original);
                         var candidate = await db.ClipCandidates.AsNoTracking().Include(c => c.TranscriptRevision)
                             .SingleOrDefaultAsync(c => c.PromotedClipId == row.ClipId, ct);
                         insertions[i] = CutEntry(new(insert.NewSegmentId, editId, row.ClipId, row.Clip.Title,
@@ -177,16 +177,17 @@ public sealed partial class SequenceService
                 throw new AssemblyOperationException(i, error.Message);
             }
         }
-        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance, basis.Geometry) : null!) : null;
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => SegmentFraming(EditRevisionService.Parse(e.Value), basis)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
             zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
-        IReadOnlyList<AssemblyOperation> operations, CancellationToken ct)
+        IReadOnlyList<AssemblyOperation> operations, string? format, CancellationToken ct)
     {
         var assets = new Dictionary<int, SequenceBrollAsset>();
+        var shapes = new Dictionary<string, PictureShape>(StringComparer.Ordinal);
         var verified = new Dictionary<string, SequenceBrollAsset>(StringComparer.Ordinal);
         for (var index = 0; index < operations.Count; index++)
         {
@@ -201,8 +202,12 @@ public sealed partial class SequenceService
                 {
                     asset = await brollAssets.GetAsync(projectId, operation.AssetId, ct);
                     await using var input = await brollAssets.VerifyAsync([new(operation.Id, operation.StartFrame, operation.EndFrame, asset)], ct);
+                    // The catalogue keeps the size of the stored picture, which a phone turns. Only the file says how it is shown.
+                    if (SequenceHorizontal.Is(format)) shapes.Add(asset.Id, await sources.ReadShapeAsync(input.PathFor(asset.Media), "do B-roll", ct));
                     verified.Add(asset.Id, asset);
                 }
+                if (shapes.TryGetValue(asset.Id, out var shape) && SequenceHorizontalPicture.BrollProblem(shape, operation.Picture) is { } problem)
+                    throw new ArgumentException(problem);
                 assets.Add(index, asset);
             }
             catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
@@ -244,13 +249,26 @@ public sealed partial class SequenceService
         });
     }
 
-    /// <summary>A saved cut was framed and captioned on the vertical screen. In the horizontal it only enters while it has neither.</summary>
-    private static void RequireCutFits(EditDocument edit, string? format)
+    /// <summary>The framing of a segment before it has a finish of its own, on the screen of its sequence. In the vertical it is that of the
+    /// saved cut. In the horizontal the cut brings what it crops, enlarges and moves, and what is left around is the choice of the sequence.</summary>
+    /// <param name="edit">Null for a piece of the original.</param>
+    internal static VideoFinish SegmentFraming(EditDocument? edit, SequenceDocument document) => SequenceHorizontal.Is(document.Format)
+        ? LyingFraming(edit, document.Original) : CutFraming(edit?.Layout ?? new(), edit?.Appearance);
+
+    private static VideoFinish LyingFraming(EditDocument? edit, SequenceOriginal? original)
+    {
+        var start = SequenceHorizontalPicture.Base(original);
+        return edit is null || edit.Layout == new EditLayout() ? start
+            : CutFraming(edit.Layout, edit.Appearance, SequenceGeometry.Horizontal) with { Fit = start.Fit, Background = start.Background };
+    }
+
+    /// <summary>A saved cut was made on the vertical screen. In the horizontal its framing enters when it hides or uncovers nothing that
+    /// nobody chose.</summary>
+    private static void RequireCutFits(EditDocument edit, string? format, SequenceOriginal? original)
     {
         if (!SequenceHorizontal.Is(format)) return;
-        if (edit.Layout != new EditLayout())
-            throw new ArgumentException(SequenceHorizontal.Refusal("O recorte, a escala ou a posição de um corte salvo ainda não funciona") +
-                " Volte o enquadramento do corte ao padrão, salve e use a nova versão dele.");
+        if (edit.Layout != new EditLayout() && SequenceHorizontalPicture.CutProblem(LyingFraming(edit, original), original,
+            edit.Appearance is { FillsScreen: true }) is { } problem) throw new ArgumentException(problem);
         if (edit.Captions is { Enabled: true, Cues.Count: > 0 })
             throw new ArgumentException(SequenceHorizontal.Refusal("A legenda de um corte salvo ainda não funciona") +
                 " Desligue a legenda do corte, salve e use a nova versão dele.");
@@ -290,7 +308,7 @@ public sealed partial class SequenceService
     internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
         bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
             basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with
-        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items, Format = basis.Format };
+        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items, Format = basis.Format, Original = basis.Original };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)

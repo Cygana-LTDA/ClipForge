@@ -16,8 +16,15 @@ public sealed record SequenceAudioDeliveryProfile(
     /// <summary>Named choices offered next to the local profile. None of them is applied unless the request sends its values.</summary>
     internal static IReadOnlyList<SequenceAudioPreset> Presets { get; } = [new("clips", new(-14, 1, -1.5m))];
 
-    internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration) =>
-        configuration.GetSection("SequenceAudio:DeliveryProfile").Get<SequenceAudioDeliveryProfile>() ?? Default;
+    /// <summary>The long video of a computer or a TV starts louder than the vertical (docs/index.html#api-nivel-audio-sequencia).</summary>
+    internal static SequenceAudioDeliveryProfile Horizontal { get; } = new(-14, 1, -1.5m);
+
+    internal static SequenceAudioDeliveryProfile For(string? format) => SequenceHorizontal.Is(format) ? Horizontal : Default;
+
+    /// <summary>The profile of this machine for a screen. Each one has its own, so choosing the vertical never moves the horizontal.</summary>
+    internal static SequenceAudioDeliveryProfile Local(IConfiguration configuration, string? format = null) =>
+        configuration.GetSection(SequenceHorizontal.Is(format) ? "SequenceAudio:HorizontalDeliveryProfile" : "SequenceAudio:DeliveryProfile")
+            .Get<SequenceAudioDeliveryProfile>() ?? For(format);
 
     internal void Validate() => SequenceFinishing.Validate(new SequenceLoudness(TargetLufs, ToleranceLufs, MaxTruePeakDbtp));
 }

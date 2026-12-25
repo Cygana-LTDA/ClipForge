@@ -19,6 +19,9 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
     internal const int SampleRate = 48_000;
     internal const int SamplesPerFrame = SampleRate / Fps;
 
+    /// <summary>The picture at the size it is shown, before the shape of its pixels is forgotten. Only the horizontal measures it.</summary>
+    private string SquarePixels => Document.Original is { PixelAspect: not null } original ? $"scale={original.Width}:{original.Height}," : "";
+
     private EditDocument? Edit(SequenceSegment segment) =>
         segment.EditRevisionId is Guid id ? Edits[id] : null;
 
@@ -213,7 +216,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
                 $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
                 $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
-                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,setsar=1[raw{i}]");
+                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,{SquarePixels}setsar=1[raw{i}]");
             return $"raw{i}";
         }
 
@@ -234,14 +237,15 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 opacity = $"({opacity})*({(transition.Kind == "dissolve" ? progress : $"max(0,2*({progress})-1)")})";
             }
             var layout = edit?.Layout ?? new EditLayout();
+            var lying = SequenceHorizontal.Is(Document.Format);
             // A cut saved in full screen has the same composition as the fill/black finishing.
-            var finish = entry?.VideoFinish ?? (edit?.Appearance is { FillsScreen: true }
-                ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance, Geometry)) : null);
+            var finish = entry?.VideoFinish ?? (lying ? Unfinished(edit) : edit?.Appearance is { FillsScreen: true }
+                ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
             if (finish is not null)
                 FinishVideo(graph, i, finish, from, to, opacity, FadesFast(entry));
-            else if (SequenceHorizontal.Is(Document.Format))
-                // The original has the shape of the screen (SequenceHorizontalPicture.SourceProblem), give or take a few lines of
-                // coding: it fills the screen, with no blurred copy behind and no bars.
+            else if (lying)
+                // The original has the shape of the screen, give or take a few lines of coding, or somebody chose to fill it
+                // (SequenceHorizontalPicture.Original): no blurred copy behind and no bars.
                 Fade(graph, i, $"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
                     "setsar=1,format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             else
@@ -256,6 +260,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             }
             return $"layer{i}";
         }
+
+        // Null when the picture simply fills the screen, which needs no composition.
+        TimedFinish<VideoFinish>? Unfinished(EditDocument? edit) =>
+            SequenceService.SegmentFraming(edit, Document) is var framing && framing is { Fit: "fill", Crop: null, Keys: null } ? null : new(framing);
 
         void Overlay(string layer, string x = "0", string enable = "")
         {
@@ -273,7 +281,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 var to = Math.Min(item.End, spec.EndFrame);
                 var offset = from - spec.StartFrame;
                 var length = to - from;
-                var media = placements[item.SegmentId].Asset.Media;
+                var (media, picture) = (placements[item.SegmentId].Asset.Media, placements[item.SegmentId].Picture);
                 var path = VisualInputs!.PathFor(media);
                 var input = nextInput++;
                 var layer = $"broll{nodeIndex++}";
@@ -291,8 +299,18 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 // Normalize the layer clock before framesync. The half-frame margins make the
                 // [start,end) decision independent of rounding at rational timestamp boundaries.
                 var enable = $":enable='between(t,({offset}-0.5)/{Fps},({offset + length}-0.5)/{Fps})'";
-                graph.Add($"[{input}:V:0]{sample},scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
-                    $"crop={Width}:{Height},setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
+                var filled = $"scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}";
+                var whole = $"scale={Width}:{Height}:force_original_aspect_ratio=decrease:force_divisible_by=2";
+                var clock = $"setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]";
+                if (picture is { Fit: "fit", Background: "blur" })
+                {
+                    graph.Add($"[{input}:V:0]{sample},split=2[{layer}back][{layer}front]");
+                    graph.Add($"[{layer}back]{filled},{HiddenBackground.Blur(hidden: false)}[{layer}blur]");
+                    graph.Add($"[{layer}front]{whole}[{layer}whole]");
+                    graph.Add($"[{layer}blur][{layer}whole]overlay=x=(W-w)/2:y=(H-h)/2,{clock}");
+                }
+                else if (picture is { Fit: "fit" }) graph.Add($"[{input}:V:0]{sample},{whole},pad={Width}:{Height}:(ow-iw)/2:(oh-ih)/2:color=black,{clock}");
+                else graph.Add($"[{input}:V:0]{sample},{filled},{clock}");
                 Overlay(layer, enable: enable);
             }
         }

@@ -20,7 +20,7 @@ public static class SequenceHorizontal
         .ToDictionary(item => item.DerivedType, item => (string)item.TypeDiscriminator!);
 
     public static IReadOnlyList<HorizontalGaps> Gaps { get; } =
-        Array.AsReadOnly(new[] { SequenceHorizontalPicture.Gaps, SequenceHorizontalText.Gaps, SequenceHorizontalPerson.Gaps });
+        Array.AsReadOnly(new[] { SequenceHorizontalText.Gaps, SequenceHorizontalPerson.Gaps });
 
     public static bool Is(string? format) => FrameFormat.Get(format) == FrameFormat.Horizontal;
 
@@ -41,7 +41,7 @@ public static class SequenceHorizontal
 
     /// <summary>The fields of a montage that do not work in this format yet, all at once.</summary>
     internal static IEnumerable<MontageProblem> Problems(string? format, ClipMontage montage) => !Is(format) ? []
-        : SequenceHorizontalPicture.Problems(montage).Concat(SequenceHorizontalText.Problems(montage));
+        : SequenceHorizontalText.Problems(montage);
 
     /// <summary>Why a finished video of this length is not accepted, or null. The vertical never had a limit here, and saved
     /// projects may pass three minutes.</summary>

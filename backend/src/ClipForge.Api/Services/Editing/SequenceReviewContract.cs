@@ -54,7 +54,7 @@ public sealed record SequenceReviewRequest(
         var audioLevel = AudioLevel is { Profile: null } && document.Assembly?.Loudness is { } chosen
             ? (AudioLevel with { Limiter = AudioLevel.Limiter || chosen.Limiter && AudioLevel.Adjustment == "normalize" })
                 .Resolve(new(chosen.TargetLufs, chosen.ToleranceLufs, chosen.MaxTruePeakDbtp))
-            : AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.Default);
+            : AudioLevel?.Resolve(localProfile ?? SequenceAudioDeliveryProfile.For(document.Format));
         Pause?.Validate();
         if (Mode == PauseMode && (StartFrame is not null || EndFrame is not null))
             throw new ArgumentException("A janela de escuta é definida pelas bordas da pausa.");

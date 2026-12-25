@@ -14,12 +14,14 @@ namespace ClipForge.Core.Editing;
 /// <param name="Voice">Treatment of the whole clip, kept in the audio track. A segment with its own does not follow it.</param>
 /// <param name="Music">One authorized track under the speech. Without it the clip has only the sound of the recording.</param>
 /// <param name="Format">A name of <see cref="FrameFormat"/>. It counts for a new sequence; an existing one keeps its own.</param>
+/// <param name="Original">Only in the horizontal: how the original enters a screen of another shape, in every segment without a layout.</param>
 public sealed record ClipMontage(string? Contract, int? Version, Guid? RequestId, Guid? ExpectedCurrentRevisionId, string? Name,
     MontageSource? Source, MontageTranscript? Transcript, MontageSegment?[]? Segments, MontageCaptions? Captions,
     MontageTitle?[]? Titles, MontageVolume? Volume,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageMusic? Music = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Format = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Format = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PictureFit? Original = null);
 
 /// <summary>The fields of <see cref="PutMusic"/> in seconds of the finished clip. Without a start or an end, the whole clip.</summary>
 public sealed record MontageMusic(string? AssetId, double? GainDb, decimal? StartSeconds = null, decimal? EndSeconds = null,
@@ -38,9 +40,16 @@ public sealed record MontageSegment(string? Label, decimal? StartSeconds, decima
 /// <summary>Word indexes of the transcript, both included, with an optional breath around them.</summary>
 public sealed record MontageWords(int? Start, int? End, decimal? LeadSeconds, decimal? TailSeconds);
 
-/// <summary>Which members apply depends on <see cref="Kind"/>; the others are refused instead of ignored.</summary>
+/// <summary>Which members apply depends on <see cref="Kind"/> and on the screen; the others are refused instead of ignored. The vertical
+/// puts two parts one above the other, and the horizontal side by side.</summary>
+/// <param name="CameraSide">Horizontal: <c>left</c> or <c>right</c>.</param>
 public sealed record MontageLayout(string? Kind, string? Background, MontageView? View, MontageView? Top, MontageView? Bottom,
-    int? DividerY, int? Gap, MontageRect? Camera, double? FaceX, int? CameraHeight, MontageView? Game, bool? AllowCameraInGame);
+    int? DividerY, int? Gap, MontageRect? Camera, double? FaceX, int? CameraHeight, MontageView? Game, bool? AllowCameraInGame,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageView? Left = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MontageView? Right = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DividerX = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CameraWidth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CameraSide = null);
 
 /// <summary>The window cut out of the original. Its proportion comes from the layout; more than one point makes it travel.</summary>
 public sealed record MontageView(MontagePoint?[]? Points, double? Size);
@@ -79,8 +88,9 @@ public sealed class MontageException(IReadOnlyList<MontageProblem> problems)
 
 /// <summary>What the compiler needs to know about the project. Width and height are those of the picture, in pixels.</summary>
 /// <param name="Format">What <see cref="SequenceFormat.Next"/> decided for this revision; null is the vertical.</param>
+/// <param name="Original">The shape and the choice the document keeps. When it is there, its size is the one of the picture.</param>
 public sealed record MontageContext(Guid SequenceId, SequenceSource Source, int Width, int Height, AssemblyTranscript? Transcript,
-    SequenceMusicAsset? Music = null, string? Format = null);
+    SequenceMusicAsset? Music = null, string? Format = null, SequenceOriginal? Original = null);
 
 public sealed record MontageResult(SequenceDocument Document, IReadOnlyList<MontagePiece> Segments, IReadOnlyList<MontageNote> Notes);
 
@@ -97,11 +107,10 @@ public static partial class SequenceMontage
     public const string SecondTrackId = "video-2";
     public const int MaxGap = 40;
     public const decimal MaxBreath = 5;
-    // The layouts are written for the vertical screen; the horizontal one refuses them (SequenceHorizontalPicture).
-    private const int CanvasWidth = 1080;
-    private const int CanvasHeight = 1920;
-    // The widest window a source framing accepts, on the full width of the canvas.
-    public const int MinPartHeight = (int)(CanvasWidth / SequenceFraming.MaxAspect);
+    // The widest window a source framing accepts, on the full width of the vertical canvas.
+    public const int MinPartHeight = (int)(1080 / SequenceFraming.MaxAspect);
+    // And the narrowest one, on the full height of the horizontal canvas.
+    public const int MinPartWidth = (int)(1080 * SequenceFraming.MinAspect);
     public static IReadOnlyList<string> Layouts { get; } = Array.AsReadOnly(new[] { FitLayout, FullLayout, SplitLayout, CameraLayout });
 
     public static MontageResult Compile(ClipMontage montage, MontageContext context, CancellationToken ct = default) =>
@@ -163,9 +172,9 @@ public static partial class SequenceMontage
                 notes.Add(new("replacement-unused", "captions.replace", $"A palavra {word} não aparece em nenhum trecho legendado."));
             if (problems.Count != 0) throw new MontageException(problems);
 
-            var empty = new SequenceAssembly(0, SequenceAssembler.DefaultTracks, [], Loudness: montage.Volume?.Loudness, Format: context.Format);
+            var empty = new SequenceAssembly(0, SequenceAssembler.DefaultTracks, [], Loudness: montage.Volume?.Loudness, Format: context.Format, Original: context.Original);
             var basis = SequenceProjection.Build(context.SequenceId, montage.Name!, context.Source,
-                [new(context.SequenceId, null, null, context.Source.FileName, 0, duration, null, [])], context.Format);
+                [new(context.SequenceId, null, null, context.Source.FileName, 0, duration, null, [])], context.Format, context.Original);
             try
             {
                 var assembly = SequenceAssembler.Apply(empty, operations, hasAudio, insertions, transcripts, ct,
@@ -330,7 +339,8 @@ public static partial class SequenceMontage
             var name = string.IsNullOrWhiteSpace(segment.Label) ? $"Trecho {index + 1}" : segment.Label;
             return part switch
             {
-                "top" => $"{name} (em cima)", "bottom" => $"{name} (embaixo)", "camera" => $"{name} (câmera)", "game" => $"{name} (jogo)", _ => name
+                "top" => $"{name} (em cima)", "bottom" => $"{name} (embaixo)", "camera" => $"{name} (câmera)", "game" => $"{name} (jogo)",
+                "left" => $"{name} (à esquerda)", "right" => $"{name} (à direita)", _ => name
             };
         }
 

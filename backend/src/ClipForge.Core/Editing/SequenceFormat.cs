@@ -34,7 +34,7 @@ public static class SequenceFormat
 
     /// <summary>The same document by the rules of v1–v5, or null when version and format contradict each other.</summary>
     public static SequenceDocument? Unwrap(SequenceDocument document) =>
-        (document.Version == DocumentVersion) != (document.Format is not null) ? null
+        (document.Version == DocumentVersion) != (document.Format is not null) || document.Format is null && document.Original is not null ? null
         : document.Format is not { } format ? document
         : FrameFormat.All.Any(known => known != FrameFormat.Default && known.Name == format) ? Strip(document) : null;
 

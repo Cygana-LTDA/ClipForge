@@ -27,7 +27,7 @@ internal static partial class SequenceRecordCases
     private static readonly SequenceGraphicsOverlay Overlay = new(Id(7, 1), new string('f', 64), 5);
 
     internal static IReadOnlyList<string> Names => Builders.Keys.ToArray();
-    internal static RecordCase Build(string name) => (Builders.GetValueOrDefault(name) ?? FadeBuilders.GetValueOrDefault(name) ?? HorizontalBuilders[name])();
+    internal static RecordCase Build(string name) => (Builders.GetValueOrDefault(name) ?? FadeBuilders.GetValueOrDefault(name) ?? PictureBuilders.GetValueOrDefault(name) ?? HorizontalBuilders[name])();
 
     private static readonly Dictionary<string, Func<RecordCase>> Builders = new()
     {

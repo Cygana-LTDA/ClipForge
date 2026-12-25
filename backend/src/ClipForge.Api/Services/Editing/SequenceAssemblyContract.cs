@@ -37,7 +37,8 @@ public static class SequenceAssemblyContract
     private static readonly string[] VoiceParts = typeof(VoiceFinish).GetProperties().Where(part => part.PropertyType == typeof(int?))
         .Select(part => JsonNamingPolicy.CamelCase.ConvertName(part.Name)).ToArray();
 
-    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false) => new
+    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false,
+        SequenceAudioDeliveryProfile? horizontalAudioProfile = null) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
             SequenceGraphics.DocumentVersion, SequenceFormat.DocumentVersion },
@@ -45,8 +46,18 @@ public static class SequenceAssemblyContract
         formats = new { names = FrameFormat.All.Select(format => format.Name), chosenBy = "first-revision", horizontalMaxFrames = FrameFormat.Horizontal.MaxFrames, refusedInHorizontal = new
         {
             operations = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Keys), reviews = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys),
-            montage = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage)
-        } },
+            montage = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage),
+            // The sentence of each refusal, by the same names, for the screen to show it instead of writing its own.
+            reasons = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Concat(gaps.Reviews)).ToDictionary(item => item.Key, item => SequenceHorizontal.Refusal(item.Value))
+        },
+            // The picture and the volume of each screen. The blocks further down are those of the vertical.
+            screens = new Dictionary<string, object>
+            {
+                [FrameFormat.Vertical.Name] = Screen(SequenceGeometry.Vertical, SequenceFinishing.VideoPresets, localAudioProfile ?? SequenceAudioDeliveryProfile.Default),
+                [FrameFormat.Horizontal.Name] = Screen(SequenceGeometry.Horizontal, SequenceHorizontalPicture.VideoPresets, horizontalAudioProfile ?? SequenceAudioDeliveryProfile.Horizontal)
+            },
+            original = new { fits = new[] { "fill", "fit" }, backgrounds = new[] { "blur", "black" } }
+        },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -66,7 +77,7 @@ public static class SequenceAssemblyContract
             ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings", "preserveClock?"],
             ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?", "curve?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
-            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
+            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed", "picture?"], ["delete-broll"] = ["id"],
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
             ["delete-graphics"] = ["id"],
             ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?", "keys?"],
@@ -116,6 +127,19 @@ public static class SequenceAssemblyContract
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };
 
+    private static object Screen(SequenceGeometry screen, IReadOnlyDictionary<string, VideoFinish> videoPresets, SequenceAudioDeliveryProfile audioLevel) =>
+        new { screen.Width, screen.Height, canvasAspect = screen.Aspect, screen.Video, videoPresets, audioLevel };
+
+    /// <summary>The fields of a finish that are not in the JSON. Once read, an absent one looks like the default of the vertical.</summary>
+    private static string[]? Unsaid(JsonElement operation)
+    {
+        if (!operation.TryGetProperty("settings", out var settings) || settings.ValueKind != JsonValueKind.Object) return null;
+        var missing = new[] { SetVideoFinish.FitField, SetVideoFinish.BackgroundField }.Where(name => !settings.TryGetProperty(name, out _)).ToList();
+        if (settings.TryGetProperty("framing", out var framing) && framing.ValueKind == JsonValueKind.Object && !framing.TryGetProperty("aspect", out _))
+            missing.Add(SetVideoFinish.AspectField);
+        return missing.Count == 0 ? null : missing.ToArray();
+    }
+
     public static AssemblyRequest Parse(JsonElement payload)
     {
         Envelope envelope;
@@ -138,6 +162,7 @@ public static class SequenceAssemblyContract
                 var operation = envelope.Operations[i];
                 RequireUniqueProperties(operation);
                 operations[i] = operation.Deserialize<AssemblyOperation>(Json) ?? throw new JsonException();
+                if (operations[i] is SetVideoFinish finish) operations[i] = finish with { Unsaid = Unsaid(operation) };
             }
             catch (JsonException)
             {

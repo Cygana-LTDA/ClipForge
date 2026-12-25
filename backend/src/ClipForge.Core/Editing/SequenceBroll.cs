@@ -9,14 +9,17 @@ public sealed record SequenceBrollMedia(string Sha256, string Extension, long By
 
 public sealed record SequenceBrollAsset(string Id, SequenceBrollMedia Media, SequenceBrollCredit Credit);
 
-public sealed record SequenceBrollPlacement(Guid Id, long StartFrame, long EndFrame, SequenceBrollAsset Asset);
+/// <param name="Picture">How a picture of another shape enters the screen. Null fills it.</param>
+public sealed record SequenceBrollPlacement(Guid Id, long StartFrame, long EndFrame, SequenceBrollAsset Asset,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PictureFit? Picture = null);
 
 /// <summary>Independent, video-only output intervals and the base projection whose clocks they preserve.</summary>
 public sealed record SequenceBrollDocument(int BaseVersion, IReadOnlyList<SequenceBrollPlacement> Items);
 
 public sealed record PutBroll([property: JsonRequired] Guid Id, [property: JsonRequired] string AssetId,
     [property: JsonRequired] long StartFrame, [property: JsonRequired] long EndFrame,
-    [property: JsonRequired] bool CreditsConfirmed) : AssemblyOperation;
+    [property: JsonRequired] bool CreditsConfirmed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PictureFit? Picture = null) : AssemblyOperation;
 
 public sealed record DeleteBroll([property: JsonRequired] Guid Id) : AssemblyOperation;
 
@@ -62,7 +65,8 @@ public static class SequenceBroll
         var change = (PutBroll)operation;
         if (id == Guid.Empty || !change.CreditsConfirmed || asset is null || asset.Id != change.AssetId)
             throw new ArgumentException("Escolha um asset autorizado e confirme a revisão dos créditos.");
-        var item = new SequenceBrollPlacement(id, change.StartFrame, change.EndFrame, asset);
+        SequenceHorizontalPicture.ValidateBroll(change.Picture);
+        var item = new SequenceBrollPlacement(id, change.StartFrame, change.EndFrame, asset, change.Picture);
         if (index >= 0) placements[index] = item;
         else placements.Add(item);
     }

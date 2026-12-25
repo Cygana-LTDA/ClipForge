@@ -1,6 +1,6 @@
 # One composed clip
 
-One JSON document, `clipforge.clip-montage` v1, describes the whole vertical clip in seconds of the original. The API checks it, writes one version of the project's sequence or nothing, and renders it. There is no script to write. The optional `format: "horizontal"` makes a lying video, for now without `layout`, `captions` and `titles` ([rule](../../../docs/index.html#formato-sequencia)).
+One JSON document, `clipforge.clip-montage` v1, describes the whole clip in seconds of the original. The API checks it, writes one version of the project's sequence or nothing, and renders it. There is no script to write. The optional `format: "horizontal"` makes a lying video, for now without `captions` and `titles` ([rule](../../../docs/index.html#formato-sequencia)).
 
 Contents: [Style first](#style-first) · [1. Source](#1-source) · [2. Speech](#2-speech) · [3. Look](#3-look) · [4. Document](#4-document) · [5. Simulate, save, look](#5-simulate-save-look) · [6. Export and check](#6-export-and-check) · [When something is off](#when-something-is-off)
 
@@ -42,6 +42,8 @@ See the original before deciding a window: `GET /api/projects/{id}/source-frame?
 | `camera-game` | A small camera from the corner above, the rest of the screen below | Needs the exact rectangle of the camera |
 
 Any of them may be the right one, and one clip may mix them. What the footage needs and the user chose decides, not this table. Leaving `layout` out is a choice too: it gives the blurred background.
+
+**In a horizontal clip** the parts stand side by side: `split` takes `left`, `right` and `dividerX`, and `camera-game` takes `cameraWidth` and `cameraSide`. `fit` needs its `background` written. A recording that is not 16:9 needs `original`, which says whether it fills the screen or is shown whole and over what: ask the user ([`#montagem-deitada`](../../../docs/index.html#montagem-deitada), [`#original-deitado`](../../../docs/index.html#original-deitado)).
 
 Two people in one wide picture can share the screen (`split`), or take turns in `full-screen`, one segment for each turn of speech. The transcript does not say who is speaking: look at the frames and listen.
 

@@ -17,6 +17,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 |---|---|
 | Pensar em aberturas e estruturas, ou achar onde o vídeo perde quem assiste | [Gancho e roteiro](references/gancho-e-roteiro.md) |
 | Ajustar zoom, legibilidade, rosto e tela, inserir B-roll ou sobrepor gráficos do motor de animação | [Enquadramento](references/enquadramento.md) |
+| Gravação em pé ou 4:3, B-roll e partes lado a lado numa sequência deitada | [A imagem na tela deitada](references/imagem-na-tela-deitada.md) |
 | Aproximar ou seguir a pessoa numa sequência deitada | [A pessoa na tela deitada](references/pessoa-na-tela-deitada.md) |
 | Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
@@ -42,7 +43,7 @@ No navegador, abra **Edição** e escolha o projeto, ou use a rota local /editin
 ## O que entra na sequência
 
 - **Uma gravação por sequência.** Todos os trechos vêm do original do projeto. Uma gravação nova entra como projeto novo: **Projetos** na tela, ou `POST /api/projects` com `file`, `name`, `authorizationType` e `authorizationConfirmed`. Transcreva antes de editar pela fala.
-- **Vertical ou deitada, a primeira versão decide** e as outras mantêm. Sem escolha, é vertical. Escolha em **Formato**, na tela, ou com `format: "horizontal"` na API. A deitada ainda recusa parte das operações; a tela mostra essas desligadas, com o motivo. Confira a [regra e a lista](../../docs/index.html#formato-sequencia) antes de prometer.
+- **Vertical ou deitada, a primeira versão decide** e as outras mantêm. Sem escolha, é vertical. Escolha em **Formato**, na tela, ou com `format: "horizontal"` na API. A deitada ainda recusa parte das operações, que a tela mostra desligadas, com o motivo, e pede uma [escolha para imagem que não é 16:9](references/imagem-na-tela-deitada.md): confira a [regra e a lista](../../docs/index.html#formato-sequencia) antes de prometer.
 - **Sem enquadramento escolhido, a imagem entra inteira sobre o próprio fundo desfocado.** É o ponto de partida do programa, não uma escolha de estilo: decida com o usuário antes de exportar. [Enquadramento](references/enquadramento.md).
 - **«Original inteiro» entra sem legenda.** As **Revisões salvas de cortes** trazem a legenda que tinham. [Como criar](references/legenda-e-titulo.md#legenda-com-o-tempo-de-cada-palavra).
 - **B-roll é mudo e começa no quadro 0 do arquivo.** Não há ponto de entrada: para usar o meio de um vídeo, prepare antes um arquivo que comece ali.

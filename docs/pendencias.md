@@ -248,12 +248,13 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll e original que não é 16:9 (3B); legenda e
-    título (3C); seguir a pessoa (3D); capa das variantes e exportação longa em pedaços, com retomada (3F). A divisão está em
-    `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`. As capacidades ainda não dizem à tela: os limites e as posições de
-    partida da deitada (`finishing` e `textLegibility` só trazem os da vertical), a frase de cada recusa, qual original serve e
-    que a capa da variante é recusada.
-    A 3D já mede e propõe o enquadramento ([regra](index.html#pessoa-deitada)); falta liberar junto com o `finish-video`, aceitar
+    Ainda recusa com mensagem, e quem libera é: legenda e título (3C); seguir a pessoa (3D); capa das variantes e exportação longa
+    em pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+    **Na tela do programa** falta escolher como entra uma imagem que não é 16:9 (`original` e `picture`) e ler das capacidades o que
+    já está lá: limites, posições de partida e volume (`formats.screens`) e a frase de cada recusa (`refusedInHorizontal.reasons`).
+    As capacidades ainda não trazem os limites do texto na deitada, se o original do projeto pede a escolha e que a capa da
+    variante é recusada.
+    A 3D já mede e propõe o enquadramento ([regra](index.html#pessoa-deitada)), e o `finish-video` deitado já existe; falta aceitar
     `personFraming` no pedido e mostrar as escolhas, `message` e `enlargement` na tela.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
@@ -263,8 +264,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     Pacífico não ganha países com entrada animada.
 154. **Grupo e vínculo: o que falta.** O aviso de texto que treme não vê o tremor que chega por um vínculo com outra camada. E
     a Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
-136. **A tela deitada da Edição nasce em −14 LUFS.** Decidido: o pedido de áudio do usuário diz que o volume final é −14. Quem
-    aplica é a 3B; hoje ela ainda sai em −16. A vertical continua em −16 e só vai a −14 com o perfil «clips» ou com `loudness`.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

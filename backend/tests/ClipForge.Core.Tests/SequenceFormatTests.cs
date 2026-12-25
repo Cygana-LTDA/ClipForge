@@ -83,8 +83,6 @@ public sealed class SequenceFormatTests
     {
         AssemblyOperation[] refused =
         [
-            new SetVideoFinish(Piece, new()), new ZoomSegment(Piece, "in", 10, null, new(.5, .5, .2, .2), 1.2, 6, null),
-            new PutBroll(Guid.NewGuid(), "asset", 0, 10, true),
             new SetCaptions(Piece, true), new PutCaption(Piece, "a", 0, 10, "Oi"), new LayoutCaption(Piece, "a", "Oi", null),
             new WordCaptions(Piece, Guid.NewGuid(), "", 3), new SetTextFinish(Piece, new("Oi")), new PutTitle(Guid.NewGuid(), "Oi", 0, 10, new())
         ];
@@ -101,13 +99,11 @@ public sealed class SequenceFormatTests
     [Fact]
     public void AMontageSaysEverythingItCannotDoAtOnce()
     {
-        var layout = new MontageLayout("fit", null, null, null, null, null, null, null, null, null, null, null);
         var montage = Montage(60) with { Captions = new(3, null, null, null), Titles = [new("Oi", 0, 1, new(), null, null, null)] };
-        montage = montage with { Segments = [montage.Segments![0]! with { Layout = layout }] };
         var problems = Assert.Throws<MontageException>(() => Compile(montage)).Problems;
-        Assert.Equal(["segments[0].layout", "captions", "titles"], problems.Take(3).Select(problem => problem.Field));
-        Assert.Equal(["layout", "captions", "titles"], SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage));
-        Assert.All(problems.Take(3), problem => Assert.Contains("no vídeo deitado (1920 × 1080).", problem.Message));
+        Assert.Equal(["captions", "titles"], problems.Take(2).Select(problem => problem.Field));
+        Assert.Equal(["captions", "titles"], SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage));
+        Assert.All(problems.Take(2), problem => Assert.Contains("no vídeo deitado (1920 × 1080).", problem.Message));
         Assert.Equal((6, Lying), (Compile(Montage(60)).Document.Version, Compile(Montage(60)).Document.Format));
     }
 
@@ -137,18 +133,6 @@ public sealed class SequenceFormatTests
         Assert.Throws<ArgumentException>(() => SequenceFinishing.Validate(new TextFinish("Oi", new(X: 1500, Y: 300)), 30));
         Assert.Equal((960, 928), (lying.TextPresets["clean-caption"].X, lying.TextPresets["clean-caption"].Y));
     }
-
-    [Theory]
-    [InlineData(1920, 1080, true, true)]
-    [InlineData(3840, 2160, true, true)]
-    [InlineData(1920, 1088, true, true)]
-    [InlineData(1080, 1920, true, false)]
-    [InlineData(2560, 1080, true, false)]
-    [InlineData(1440, 1080, true, false)]
-    [InlineData(1920, 1080, false, false)]
-    [InlineData(0, 0, true, false)]
-    public void OnlyAnOriginalWithTheShapeOfTheScreenStartsAHorizontalSequence(int width, int height, bool square, bool accepted) =>
-        Assert.Equal(accepted, SequenceHorizontalPicture.SourceProblem(width, height, square) is null);
 
     private static SequenceDocument Edit(params AssemblyOperation[] operations)
     {
