@@ -65,7 +65,7 @@ public sealed class HeavyWorkGate
     /// Waits for the internal slot of <paramref name="kind"/> and, with a machine scheduler, for its machine slots.
     /// The returned lease is a <see cref="HeavyWorkLease"/> when the machine was asked.
     /// </summary>
-    /// <param name="asked">What was asked of this job, beyond its kind: its time, whether it is a preview, which voice.</param>
+    /// <param name="asked">What was asked of this job, beyond its kind: its time, whether it is a preview, which voice, its memory.</param>
     internal Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null, JobTurn? asked = null)
     {
         var internalLease = AcquireInternal(kind, ct);
@@ -99,7 +99,9 @@ public sealed class HeavyWorkGate
         try
         {
             var priority = asked.Preview ? TicketQueue.Short : TicketQueue.Long;
-            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS), ct);
+            // A row without a measure asks for the whole machine, and stays that way.
+            var need = asked.RamMiB is { } ram && _machine!.ResolveNeed(machineKind) is { WholeMachine: false } row ? row with { RamMiB = ram } : null;
+            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS, need), ct);
             return new HeavyWorkLease(inner, machine);
         }
         catch
