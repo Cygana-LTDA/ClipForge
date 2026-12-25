@@ -1,0 +1,33 @@
+{
+  "document": "group.json",
+  "context": "../../context/templates.context.json",
+  "note": "Num grupo, em qualquer nível, a camada toca dentro do tempo de quem a leva e tem um dono só: 1 já é de um motion.move v1, 2 se repete, 3 passa do tempo do caminho que o grupo leva, e o caminho começa antes do grupo. A fila de um caminho pode repetir a camada 4. Amassar é para um ícone só.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "props.layer_ref.interval",
+      "path": "/scenes/0/layers/6/props/layers/0/content"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.owner",
+      "path": "/scenes/0/layers/7/props/content/0"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.owner",
+      "path": "/scenes/0/layers/7/props/content/2"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.interval",
+      "path": "/scenes/0/layers/8/props/content/0"
+    },
+    {
+      "severity": "error",
+      "code": "props.squash.unsupported",
+      "path": "/scenes/0/layers/11/props/squash"
+    }
+  ]
+}

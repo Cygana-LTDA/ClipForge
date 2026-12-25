@@ -104,7 +104,13 @@ const HORIZONTAL_SCREEN = {
 
 // Text, a stroke that draws itself and an icon in one group; in the second scene at 50%, with a group inside a group and strokes
 // without a guard. Each scene moves for 45 frames and then rests.
-const group = (n, layers, opacity, rest = 45) => layer(n, 'test.group', { layers: layers.map(id), pivotX: 540, pivotY: 640, opacity, rest });
+const group = (n, layers, opacity, rest = 45) => {
+  const still = (from, to) => ({ points: [{ frame: 0, value: from }, { frame: rest, value: to }] });
+  return { ...layer(n, 'motion.move', {
+    content: layers.map(id), pivotX: 540, pivotY: 640, x: still(-91.7, 0), y: still(53.3, 0), rotation: still(-27.5, 0), scale: still(0.62, 1),
+    opacity: { points: [{ frame: 0, value: opacity, curve: 'hold' }, { frame: rest, value: 1 }] },
+  }), element: { id: 'motion.move', version: 3 } };
+};
 const together = {
   frames: [1, 13, 30, 44, 52, 61, 74, 90, 104, 112],
   scenes: [scene(1, [layer(105, 'basic.solid', { color: 'bg' })]), scene(2, [layer(205, 'basic.solid', { color: 'bg' })])],

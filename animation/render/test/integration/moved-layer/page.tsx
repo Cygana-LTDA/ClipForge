@@ -2,11 +2,8 @@
 import { brands } from '../../../../src/brand/index.ts';
 import { components } from '../../../../src/catalog/components.ts';
 import { installBrowserRuntime } from '../../../../src/runtime/browser.tsx';
-import { FullFrameGuard } from '../../../../src/elements/diagram/StrokeLayer.tsx';
-import { moveStyle } from '../../../../src/elements/motion/move/logic.ts';
 import type { CatalogComponent } from '../../../../src/runtime/composition.tsx';
 import { useFrame } from '../../../../src/runtime/frame-context.tsx';
-import { HostedLayer } from '../../../../src/runtime/hosted-layers.tsx';
 import { useScreen } from '../../../../src/runtime/screen.tsx';
 
 const STROKES = {
@@ -28,25 +25,8 @@ const Bare: CatalogComponent<object> = () => {
   );
 };
 
-/**
- * `test.group`: layers of three kinds drawn as one thing that walks, grows and turns, and can be see-through as a whole.
- */
-const Group: CatalogComponent<{ layers: string[]; pivotX: number; pivotY: number; opacity: number; rest: number }> = ({ props }) => {
-  const left = Math.max(0, props.rest - useFrame()) / props.rest;
-  const pose = { x: -91.7 * left, y: 53.3 * left, rotation: -27.5 * left, scale: 1 - 0.38 * left, opacity: left === 0 ? 1 : props.opacity };
-  return (
-    <>
-      <div style={{ position: 'absolute', inset: 0, ...moveStyle(pose, props.pivotX, props.pivotY) }}>
-        {props.layers.map((id) => <HostedLayer key={id} id={id} />)}
-      </div>
-      <FullFrameGuard />
-    </>
-  );
-};
-Group.hosts = (props) => props.layers;
-
 window.__clipforge = installBrowserRuntime(window, {
-  components: { ...components, elements: { ...components.elements, 'test.bare@1': Bare, 'test.group@1': Group } },
+  components: { ...components, elements: { ...components.elements, 'test.bare@1': Bare } },
   brandColors: Object.fromEntries(brands.map((brand) => [brand.id, brand.colors])),
   container: document.getElementById('root')!,
 });

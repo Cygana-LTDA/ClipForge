@@ -1,6 +1,6 @@
 // motion.move and what a point by word needs around it: the pose, the frames of the example and the frames the lint
 // measures. The rules of the values are in curves.test.ts, the refusals in the shared document fixtures, and the pixels
-// in the golden suite `move` and in render/test/integration/moved-layer.
+// in the golden suites `move`, `group` and `group-wide` and in render/test/integration/moved-layer.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
@@ -65,6 +65,21 @@ describe('motion.move', () => {
       assert.ok(html.split('fill-opacity="0"').length > moves.length);
       for (const { props } of moves) assert.equal(html.split(`data-cf-layer="${props.content}"`).length, 2);
       assert.doesNotMatch(html, /will-change/);
+    }
+  });
+
+  test('a group draws its layers once, in the order of the list, inside one movement, and a group in it moves with it', () => {
+    const { composition: groups } = validateExample(manifest, 'group-demo.json');
+    const layers = (groups!.scenes[0] as { layers: { id: string; element: { id: string }; props: { content?: string[] } }[] }).layers;
+    const [inner, outer] = layers.filter(({ element }) => element.id === 'motion.move');
+    assert.deepEqual(outer.props.content!.at(-1), inner.id);
+    for (const [frame, transforms, shown] of [[20, 1, outer.props.content!.slice(0, -1)], [55, 1, [...outer.props.content!, ...inner.props.content!]], [105, 1, [...outer.props.content!, ...inner.props.content!]]] as const) {
+      const html = render.renderFrame(groups!, frame);
+      const moved = html.slice(html.indexOf(`data-cf-layer="${outer.id}"`));
+      const places = shown.map((id) => moved.indexOf(`data-cf-layer="${id}"`));
+      assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), `quadro ${frame}: ${places}`);
+      for (const id of shown) assert.equal(html.split(`data-cf-layer="${id}"`).length, 2);
+      assert.equal(html.split('transform-origin:475px 900px').length - 1, frame === 55 ? 0 : transforms);
     }
   });
 

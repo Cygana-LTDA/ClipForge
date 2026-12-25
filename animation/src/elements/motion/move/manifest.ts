@@ -49,8 +49,31 @@ export const moveEntryV2 = defineEntry({
   },
 });
 
+/** Everything else a scene can hold (MAX_LAYERS of validate/document.ts). */
+const MAX_TOGETHER = 31;
+
+/**
+ * `motion.move` v3: several layers that walk, grow, turn and fade as one drawing, which stays on one level of the scene. A
+ * layer in it is held to more than in v1 and v2 (validate/layer-hosting.ts): it plays inside the time of the group and has no
+ * other host.
+ */
+export const moveEntryV3 = defineEntry({
+  ...moveEntryV2,
+  version: 3,
+  name: 'Mover camadas juntas',
+  description: 'Uma ou várias camadas da cena andam, crescem, giram ou mudam de transparência como um desenho só, com pontos no tempo e uma curva em cada trecho. O que cada uma já faz sozinha continua acontecendo.',
+  props: {
+    ...moveEntryV2.props,
+    content: {
+      type: 'list', required: true, min: 1, max: MAX_TOGETHER, of: { type: 'layerRef' }, label: 'Camadas que se movem juntas',
+      description: 'Ids de outras camadas da mesma cena, de trás para a frente. Cada uma começa e termina dentro do tempo deste elemento, e não pode estar em outro. Pode ser outro motion.move, com as camadas dele.',
+    },
+  },
+});
+
 export interface MoveProps {
-  content: string;
+  /** Only one in v1 and v2; from v3 on, a list, painted in its order. */
+  content: string | string[];
   x: TrackValue;
   y: TrackValue;
   scale: TrackValue;

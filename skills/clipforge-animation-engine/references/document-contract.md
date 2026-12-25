@@ -360,6 +360,8 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
 | `props.layer_ref.ground` | `motion.move`, `motion.path` ou `map.route` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
+| `props.layer_ref.interval` | Camada de um grupo (`motion.move` v3) fora do tempo dele. Encurte a camada ou alongue o grupo. |
+| `props.layer_ref.owner` | Camada de um grupo que está duas vezes na lista ou que outro elemento também leva. Deixe um dono só; para dois movimentos, ponha um grupo dentro do outro. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

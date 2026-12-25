@@ -9,6 +9,9 @@
 
 - **Avisos da prova deitada (2026-12-24).** `x` do `basic.text`, cor da palavra-chave no `pill` e a maior barra do `data.bar-reveal`. Só texto.
 
+- **0.54.0 (2026-12-24, conjunto).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
+  - `motion.move` v3 leva várias camadas como um desenho só, e um grupo pode levar outro. Guia em `references/elements-frames.md`; exemplos `animation/examples/group-demo.json` e `group-wide-demo.json`.
+
 - **0.53.0 (2026-12-24, caminho).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - Tipo de prop `path` e ponto de andamento por `node` (`docs/index.html#animacao-caminho`).
   - `motion.path` v1: de 1 a 8 camadas andam por uma linha, com fila, direção e linha à vista opcionais. Guia em `references/elements-frames.md`; exemplos `animation/examples/path-demo.json` e `path-wide-demo.json`.
