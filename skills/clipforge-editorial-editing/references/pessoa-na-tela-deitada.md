@@ -1,6 +1,6 @@
 # A pessoa na tela deitada
 
-Confira antes em `GET …/sequence/capabilities` se `reframing` e `finish-video` saíram de `formats.refusedInHorizontal`. Enquanto estiverem lá, o pedido é recusado: não prometa.
+A análise só propõe. Mostre a proposta, simule e aplique a operação `finish-video` como ela veio. A tela do programa ainda não tem estes campos: peça pela API.
 
 1. Pergunte o que a pessoa quer ver: o plano inteiro, a pessoa mais perto, parada ou seguida. A janela é sempre 16:9 e enche a tela.
 2. Mande `personFraming` no pedido `reframing`. Só `size` é obrigatório (1 é a maior janela que cabe; 0,5, metade dela). `amount` diz quanto seguir, `slack` a folga antes de a câmera andar e `speed` a velocidade. Os valores usados voltam no relatório: conte quais foram.

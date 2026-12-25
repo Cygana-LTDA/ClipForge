@@ -99,6 +99,31 @@ def test_the_kind_of_a_dotnet_test_comes_from_its_source(tmp_path):
     assert (kind("Chama", "X"), kind("NaoExiste", "X")) == (time_limit.PROCESS, time_limit.LOGIC)
 
 
+def test_a_partial_class_is_read_in_all_its_files(tmp_path):
+    """The mark was in the second file, and a render test was charged as one of logic (24/12/2026)."""
+    folder = tmp_path / "backend/tests/P"
+    folder.mkdir(parents=True)
+    part = lambda body, mark="", space="N": f"namespace {space};\n{mark}public partial class Grande\n{{\n{body}}}\n"
+    test = lambda name, mark="": f"    [Fact]\n{mark}    public void {name}() {{ }}\n"
+    script(folder, "A.cs", part(test("Soma")))
+    script(folder, "B.cs", part(test("Desenha", f"    {run_tests.RENDER_TRAIT}\n") + "    // ffmpeg\n" + test("Chama")))
+    script(folder, "C.cs", part(test("Soma"), f"{run_tests.RENDER_TRAIT}\n", "Outro"))         # another class of that name
+    kind = lambda name, space="N": time_limit.dotnet_kind(Timed(f"{space}.Grande", name), tmp_path)
+    assert (kind("Desenha"), kind("Chama"), kind("Soma")) == (time_limit.RENDER, time_limit.PROCESS, time_limit.LOGIC)
+    assert kind("Soma", "Outro") == time_limit.RENDER
+    assert time_limit.still_there("N.Grande", "Chama", tmp_path) and not time_limit.still_there("N.Grande", "Saiu", tmp_path)
+
+
+def test_an_old_node_test_whose_name_the_code_puts_together_is_still_old(rules, tmp_path, monkeypatch):
+    """«desempenho: draft …» is 'desempenho: ' in the list: three old tests failed the run as new ones (24/12/2026)."""
+    file = "a/y.test.mjs"
+    monkeypatch.setitem(OLD, file, {"desempenho: ": [], "grupo > quadro ${n} de ${total} (GPU)": []})
+    (tmp_path / "a").mkdir()
+    script(tmp_path / "a", "y.test.mjs", "test('desempenho: ' + p, f); test(`quadro ${n} de ${total} (GPU)`, f); test('desempenho: novo', f);\n")
+    assert not rules(file, "desempenho: draft", 99) and not rules(file, "grupo > quadro 3 de 9 (GPU)", 99)
+    assert rules(file, "desempenho: novo", 99) and rules(file, "outro: draft", 99) and rules(file, "grupo > quadro 3 de 9 (CPU)", 99)
+
+
 def test_a_trx_gives_the_cases_of_each_method(tmp_path):
     trx = tmp_path / "r.trx"
     trx.write_text('<TestRun xmlns="x"><Results><UnitTestResult testId="1" testName="N.C.M(x: 1)" duration="00:00:02.5"/>'
@@ -114,11 +139,27 @@ def test_a_trx_gives_the_cases_of_each_method(tmp_path):
     assert test.failed and test.skipped == {"(x: 2)"}
 
 
+def test_the_second_dotnet_measurement_leaves_out_the_cold_start_and_nothing_else(tmp_path):
+    """3.4 s by itself, 0.87 s in the whole suite: the first test of the process paid for the database and the JIT."""
+    def alone(*seconds, case="(x: 1)"):
+        rows = "".join(f'<UnitTestResult testId="1" testName="N.C.M{case}" startTime="2026-12-25T08:00:0{at}" duration="00:00:{took:07.4f}"/>'
+                       for at, took in reversed(list(enumerate(seconds))))          # a TRX is in no order
+        (tmp_path / "r.trx").write_text(f'<TestRun xmlns="x"><Results>{rows}</Results><TestDefinitions><UnitTest id="1">'
+                                        '<TestMethod className="N.C" name="M"/></UnitTest></TestDefinitions></TestRun>', encoding="utf-8")
+        (test,) = time_limit.read_trx(tmp_path / "r.trx", twice=True)
+        return round(sum(test.cases.values()), 2)
+    assert alone(3.4, 0.87) == 0.87
+    assert alone(6.0, 5.9) == 5.9                       # slow, cold or warm
+    assert alone(9.0, 0.1) == 6.0                       # slow once and kept: only the start of a process is forgiven
+    assert alone(3.4) == 3.4                            # an older test project runs it once
+    assert time_limit.warm_seconds([("1", "a", 2.0), ("2", "b", 0.5), ("3", "a", 0.4), ("4", "b", 0.5)]) == {"a": 0.4, "b": 0.5}
+
+
 @pytest.mark.parametrize("code", [0, 1])
 def test_a_dotnet_program_that_fails_without_naming_a_test_blames_the_ones_it_ran(tmp_path, monkeypatch, code):
     own_root(tmp_path)
-    monkeypatch.setattr(run_tests, "run_process", lambda *_: code)
-    monkeypatch.setattr(time_limit, "read_trx", lambda _: [Timed("N.C", "M", {"": 0.1})])
+    monkeypatch.setattr(run_tests, "run_process", lambda cmd, cwd, env, *_: code if env[time_limit.TWICE_ENV] == "1" else 9)
+    monkeypatch.setattr(time_limit, "read_trx", lambda _, twice: [Timed("N.C", "M", {"": 0.1})])
     (test,) = run_tests.time_alone(run_tests.Step("dotnet", "a.csproj"), [], [Timed("N.C", "M")], None, 0, {}, tmp_path, "geral")
     assert test.failed == bool(code)
 

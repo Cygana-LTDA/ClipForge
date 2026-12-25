@@ -1707,6 +1707,11 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
 
 
 OUT_OF_THE_LANE = "fora-da-faixa"
+# Runs of the quick lane that may wait for the machine out of it, besides the one place that every lane has. With that
+# place alone, one that waited for 33 minutes and then ran for 8 kept the next two in the lane, 20 minutes each, and all
+# the short ones behind them (24/12/2026). They hold nothing while they wait: the slots of the machine limit who runs.
+# The general lane has none: its next whole suite is told what passed meanwhile, and joins the deliveries of the others.
+WAITERS_OUT = {QUICK: 4}
 
 
 class LaneTicket(str):
@@ -1719,8 +1724,9 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     """Around what a run does in its lane: when it waits for the machine longer than WAITS_S, or runs longer than
     OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine, which decides
     what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that would have
-    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time out of each lane, and only when somebody waits for something
-    else: the same request waits for this one and reuses it. Yields what tells whether the machine was given."""
+    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time
+    out of each lane, and those of WAITERS_OUT that still wait; and only when somebody waits for something else: the same
+    request waits for this one and reuses it. Yields what tells whether the machine was given."""
     clock = {"since": time.monotonic(), "running": False}
 
     def machine_given(running: bool) -> None:
@@ -1733,6 +1739,17 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     queue, done = lane_queue(lane), threading.Event()
     folder = queue.parent / OUT_OF_THE_LANE
 
+    def a_place(running: bool):
+        """The open and locked file of a free place out of the lane, or None. Who waits leaves for last the one place that
+        serves who runs too, and that older copies of this file know."""
+        extra = [] if running else [f"-{n}" for n in range(2, 2 + WAITERS_OUT.get(lane, 0))]
+        for name in (*extra, ""):
+            handle = open(folder.parent / f"{OUT_OF_THE_LANE}{name}.lock", "a+b")
+            if jq._try_lock(handle):
+                return handle
+            handle.close()
+        return None
+
     def watch() -> None:
         while not done.wait(poll):
             running, limit = clock["running"], OVERRUNS_S[lane] if clock["running"] else WAITS_S
@@ -1740,12 +1757,14 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                     t.name != ticket and jq._description(t, 10000) != " ".join(description.split()) for t in jq.live_tickets(queue)):
                 continue
             folder.mkdir(parents=True, exist_ok=True)
-            with open(folder.parent / f"{OUT_OF_THE_LANE}.lock", "a+b") as only_one:
-                if not jq._try_lock(only_one):
-                    continue
+            if (place := a_place(running)) is None:
+                continue
+            with place:
                 try:
                     # the ticket goes on existing here: a run that one of our tests starts still finds its parent
                     with open(folder / ticket, "w+", encoding="utf-8") as mine:
+                        mine.write(" ".join(description.split()))       # for --status; before the lock, which moves to its far offset
+                        mine.flush()
                         jq._try_lock(mine)
                         why = f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: " if limit else ""
                         say(f"{why}a {LANES[lane]} vai para o próximo, e eu sigo com o meu lugar na fila da máquina")
@@ -1754,7 +1773,7 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                         jq._unlock(mine)
                     (folder / ticket).unlink(missing_ok=True)
                 finally:
-                    jq._unlock(only_one)
+                    jq._unlock(place)
             return
 
     thread = threading.Thread(target=watch, daemon=True)
@@ -1764,6 +1783,31 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     finally:
         done.set()
         thread.join(timeout=10)
+
+
+def lane_status(lane: str) -> None:
+    """The lane, and what each run that has its turn or has left it waits for in the machine."""
+    queue, now = lane_queue(lane), time.time_ns()
+    jq.status(queue, f"suítes de teste, {LANES[lane]}")
+    machine = scheduler.scheduler_dir() / "queue"
+    jobs = {job.ticket.pid: job for job in scheduler.live_jobs(machine)}
+
+    def in_the_machine(ticket) -> str:
+        if (job := jobs.get(ticket.pid)) is None:
+            return "sem trabalho na máquina neste momento"
+        return "rodando" if job.state == "running" else f"espera a máquina: {(job.info or {}).get('waitReason') or 'ainda sem motivo'}"
+
+    has_the_turn = (jq.read_running(queue) or {}).get("ticket")
+    for ticket in jq.live_tickets(queue) if queue.exists() else []:
+        if ticket.name == has_the_turn:
+            say(f"tem a vez, pid {ticket.pid}: {in_the_machine(ticket)}")
+    for path in sorted((queue.parent / OUT_OF_THE_LANE).glob("*.ticket")):
+        if not jq._is_stale(path, now):                                 # left by a run that was killed
+            ticket = jq.parse_ticket(path)
+            what = jq._description(ticket, 160)
+            if what == "?" and ticket.pid in jobs:                      # an older copy writes no description
+                what = jobs[ticket.pid].describe(160)
+            say(f"cedeu a faixa, há {(now - ticket.enqueued_ns) / 1e9:.0f} s, pid {ticket.pid}: {what} — {in_the_machine(ticket)}")
 
 
 @contextmanager
@@ -2340,7 +2384,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         if render_out:
             env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
         code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
-        found = read_times(step, [trx or times], root)
+        found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
         if code and not any(test.failed for test in found):
             say(f"a segunda medição terminou com o código {code}")
             for test in found:
@@ -2367,6 +2411,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
         cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+        env[time_limit.TWICE_ENV] = "1"         # by itself, a test would pay for the start of the process
     try:
         if step.kind == "node":
             return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]
@@ -2763,9 +2808,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if options.status:
         try:
-            for lane, label in LANES.items():
-                jq.status(lane_queue(lane), f"suítes de teste, {label}")
-            say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
+            for lane in LANES:
+                lane_status(lane)
         except OSError:                                         # `--status | head` closed the pipe
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         return 0

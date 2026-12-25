@@ -301,10 +301,14 @@ def release(queue: Path, name: str, fh) -> None:
         _unlock(fh)
     finally:
         fh.close()
-        try:
-            (queue / name).unlink()
-        except OSError:
-            pass
+        # Windows refuses to delete a file another process has open, and every waiting job opens each ticket when it looks
+        # at the queue. A ticket left behind blocks the next in line until it counts as abandoned (STALE_GRACE_S).
+        for _ in range(50):
+            try:
+                (queue / name).unlink(missing_ok=True)
+                return
+            except OSError:
+                time.sleep(0.01)
 
 
 def _running_path(queue: Path) -> Path:

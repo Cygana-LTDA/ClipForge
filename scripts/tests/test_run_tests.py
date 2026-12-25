@@ -414,6 +414,30 @@ def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatc
     assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
 
 
+def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_out(monkeypatch, capfd):
+    """One run waited 33 minutes out of the lane, and the next two kept it 20 minutes each with short ones behind (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "WAITS_S", 0.05)
+    lane, queue = run_tests.QUICK, run_tests.lane_queue(run_tests.QUICK)
+    until = time.monotonic() + 5                                        # without a place out, the next would wait for ever
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, True, lane, poll=0.02, leave=lambda: time.monotonic() > until) as ticket, \
+                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.02):
+            yield ticket
+
+    job = run_tests.scheduler.Job(run_tests.jq.parse_ticket(Path(f"{time.time_ns():020d}-{os.getpid()}-long-{time.time_ns():020d}-0.ticket")),
+                                  {"state": "waiting", "waitReason": "RAM: faltam 0,5 GB"})
+    monkeypatch.setattr(run_tests.scheduler, "live_jobs", lambda *_: [job])
+    with run("primeira"), run("segunda"), run("terceira") as third:
+        assert (queue / third).is_file()                                # nobody behind it: it keeps the lane
+        run_tests.lane_status(lane)
+    out = "".join(capfd.readouterr())
+    assert out.count("vai para o próximo") == 2
+    for said in ("cedeu a faixa, há 0 s", ": primeira — espera a máquina: RAM: faltam 0,5 GB", ": segunda — espera", "tem a vez, pid"):
+        assert said in out
+
+
 def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
     """Six whole suites waited one by one with half of the memory free (24/12/2026). What fits is for the scheduler."""
     lane, queue = run_tests.GENERAL, run_tests.lane_queue(run_tests.GENERAL)

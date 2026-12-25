@@ -9,11 +9,13 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 import pytest
 
+import jobqueue
 import render_lock
 import whisper_lock
 
@@ -227,6 +229,17 @@ def test_old_waiter_and_younger_short_race_without_deadlock(tmp_path):
     errs, events = _queue_behind_holder(tmp_path, ("O", "legacy"), [("W", "legacy"), ("S", "short")])
     assert _starts(events)[0] == "O" and sorted(_starts(events)[1:]) == ["S", "W"]
     _assert_no_overlap(events)
+
+
+def test_a_ticket_another_job_is_looking_at_goes_all_the_same(tmp_path):
+    """Windows does not delete an open file, and the ticket stayed in front of the next job until it counted as abandoned."""
+    name, handle = jobqueue.enqueue(tmp_path / "queue", "quem acabou")
+    looking = open(tmp_path / "queue" / name, "rb")
+    closing = threading.Timer(0.05, looking.close)
+    closing.start()
+    jobqueue.release(tmp_path / "queue", name, handle)
+    closing.join()
+    assert not (tmp_path / "queue" / name).exists()
 
 
 def test_stale_tickets_of_both_formats_are_removed(tmp_path):
