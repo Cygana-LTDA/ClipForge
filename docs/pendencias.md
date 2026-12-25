@@ -231,6 +231,11 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
     Caminho previsto: o projeto descreve o kit num arquivo (cores, fontes, logo), com um kit neutro de partida. Em 25/12/2026 o
     usuário deixou para a próxima etapa.
+    Já se sabe: a lista de marcas do Cenário 3D tem de ser igual às pastas de kits do anúncio (`scene3d/tests/test_registry.py`), então
+    uma pasta nova ali quebra o teste; as vozes `pm_alex` e `pf_dora` já rodaram no teste de vozes, com o mesmo arquivo que a API
+    confere; e a API precisa aceitar `pf_`/`pm_` e o idioma `pt-br`. Os pesos do Kokoro não estão em `models/kokoro`, então a voz padrão
+    em inglês também não roda no app. Os dois arquivos certos, com o SHA-256 esperado, estão em `artifacts/milestone-0/models/kokoro`
+    do checkout principal: basta passá-los ao `scripts/setup-narration.ps1`, sem baixar nada.
 159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
     tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
     pede calcular a curva à mão: a tela não faz essa conta.
