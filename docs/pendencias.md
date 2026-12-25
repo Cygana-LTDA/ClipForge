@@ -93,7 +93,6 @@ O que falta: `docs/melhorias-producao.md`.
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som. (PRO S9)
-146. **Erro ao importar uma peça não diz o campo.** `invalid_asset_metadata` só pede um JSON válido; com a data errada, nada aponta `accessedAt`.
 147. **Limite do roteiro em vídeo longo.** São até 40 blocos e 200 parágrafos; o teste de 10 min usou 187, e um vídeo maior pode estourar.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.

@@ -74,13 +74,52 @@ internal static class VisualAssetEndpoints
         if (file.Length > VisualAssetStorage.MaximumBytes)
             throw TooLarge();
 
-        LocalVisualAssetInput? input;
-        try { input = JsonSerializer.Deserialize<LocalVisualAssetInput>(json, ProductionJson.Options); }
-        catch (JsonException) { throw Error(400, "invalid_asset_metadata", "Envie os metadados de proveniência como um objeto JSON válido."); }
-        if (input is null)
-            throw Error(400, "invalid_asset_metadata", "Informe os metadados de proveniência.");
-        return (input, file);
+        return (ParseMetadata(json), file);
     }
+
+    /// <summary>
+    /// Reads the metadata field and, when it is refused, names the field and what it expects. The exception text of
+    /// <see cref="JsonException"/> is never forwarded: it carries .NET type names.
+    /// </summary>
+    internal static LocalVisualAssetInput ParseMetadata(string json)
+    {
+        // Syntax first: the serializer reports a broken value under the field's path, which would blame the field's type.
+        try { using var _ = JsonDocument.Parse(json); }
+        catch (JsonException error)
+        {
+            throw InvalidMetadata("Envie os metadados de proveniência como um objeto JSON válido. O erro de escrita está na "
+                + $"linha {error.LineNumber + 1}, posição {error.BytePositionInLine + 1}.");
+        }
+        try
+        {
+            return JsonSerializer.Deserialize<LocalVisualAssetInput>(json, ProductionJson.Options)
+                ?? throw InvalidMetadata("Informe os metadados de proveniência como um objeto JSON.");
+        }
+        catch (JsonException error) { throw InvalidMetadata(Explain(error.Path)); }
+    }
+
+    private static string Explain(string? path)
+    {
+        // "$.actor.requestId" or "$.reviewFlags[0]"; only names the caller sent, never a server path.
+        var field = path is ['$', '.', ..] ? path[2..] : null;
+        if (field is null)
+            return "Os metadados de proveniência precisam ser um objeto JSON, sem campo repetido.";
+        if (field.Length > 80)
+            field = field[..80] + "…";
+        var expected = field.Split('.', '[')[0] switch
+        {
+            "accessedAt" => "use a data da consulta no formato AAAA-MM-DD, entre aspas",
+            "authorized" => "use true ou false, sem aspas",
+            "reviewFlags" => "use uma lista de textos",
+            "actor" => "use um objeto com requestId, agentRunId, skill e skillVersion, todos textos",
+            "title" or "creator" or "sourceUrl" or "license" or "licenseUrl" or "authorization" or "restrictions" => "use um texto entre aspas",
+            _ => "esse campo não existe. Os aceitos são title, creator, sourceUrl, license, licenseUrl, accessedAt, authorization, "
+                + "authorized, restrictions, reviewFlags e actor",
+        };
+        return $"Metadados de proveniência: o campo {field} foi recusado; {expected}.";
+    }
+
+    private static ProductionRequestException InvalidMetadata(string message) => Error(400, "invalid_asset_metadata", message);
 
     private static ProductionRequestException TooLarge() =>
         Error(413, "asset_too_large", "O asset excede 256 MiB.");
