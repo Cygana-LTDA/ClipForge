@@ -1,5 +1,12 @@
 # Elementos de mídia, texto e composição (F5)
 
+Conteúdo:
+
+- [Assets: imagem e vídeo do projeto](#assets-imagem-e-vídeo-do-projeto)
+- [Mídia](#mídia)
+- [Texto e composição](#texto-e-composição)
+- [Imagens e vídeo de exemplo](#imagens-e-vídeo-de-exemplo)
+
 Elementos de camada (`kind: "layers"`) da F5, em `animation/src/elements/`. Os
 quadros de cada elemento são relativos ao início da **camada**. Os templates
 `keyword-pill.scene`, `curiosity.scene` e `story.*` usam as mesmas peças.
