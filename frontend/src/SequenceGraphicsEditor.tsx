@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JobWaitReason from './JobWaitReason'
 import { requestResponse } from './projectMedia'
+import { boardWidth } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 import { animationApi, apiRoot, errorText, isAbort } from './animation/animationApi'
 import type { AnimationProject, AnimationRevision, RenderStatus } from './animation/animationApi'
 import type { GraphicsItem, GraphicsOperation } from './sequenceAssembly'
@@ -240,6 +242,7 @@ export default function SequenceGraphicsEditor({ items, duration, canStage, onSt
 export function SequenceGraphicsPreview({ path, body, items, duration }: {
   path: string; body: string; items: GraphicsItem[]; duration: number
 }) {
+  const { format } = useSequenceScreen()
   const [chosen, setChosen] = useState(items[0].id)
   const [image, setImage] = useState('')
   const [failure, setFailure] = useState('')
@@ -283,7 +286,7 @@ export function SequenceGraphicsPreview({ path, body, items, duration }: {
     </div>}
     {busy && <p role="status">Compondo o overlay com o FFmpeg…</p>}
     {failure && <p role="alert">{failure}</p>}
-    {image && <figure style={{ maxWidth: 4 + frames.length * 274 }}>
+    {image && <figure style={{ maxWidth: boardWidth(format, frames.length) }}>
       <img src={image} alt={`Gráfico nos quadros ${frames.join(', ')}, da esquerda para a direita`} />
       <figcaption style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
         {frames.map(frame => <span key={frame}>{frame} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}

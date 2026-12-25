@@ -12,10 +12,12 @@ import type { StageCaptionLayout } from './SequenceCaptionReport'
 import { ReframeRegionFields, SequenceReframeReport } from './SequenceReframeReport'
 import type { StageReframe } from './SequenceReframeReport'
 import JobWaitReason from './JobWaitReason'
-import { jsonPost, reviewIsActive as active, reviewModes as modes, reviewStatuses as statuses } from './sequenceReviewApi'
+import { jsonPost, reviewIsActive as active, reviewModeName, reviewModes, reviewStatuses as statuses } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 import SequenceVoiceComparison from './SequenceVoiceComparison'
 import SequenceAccountVariants from './SequenceAccountVariants'
+import { tooLongToExport } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
   status: 'pass' | 'review' | 'fail'; silentMix: boolean; mixSamplePeakDbfs?: number
@@ -28,6 +30,8 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
   stagePause?: StagePause
 }) {
   const { document } = revision
+  const screen = useSequenceScreen()
+  const { format, refused } = screen
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
   const location = useSyncExternalStore(subscribeLocation, readLocation)
@@ -187,6 +191,10 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     return url.href
   }
 
+  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => key !== 'pause-cut')
+  const closed = offered.filter(key => refused.reviews.has(key))
+  const option = (key: Mode) => <option key={key} value={key}>{reviewModeName(key, format.name)}</option>
+  const tooLong = mode === 'export' ? tooLongToExport(screen, document.durationFrames) : null
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)
   const limited = mode === 'segment' || audioOnly || mode === 'perception' || textReview || reframing || audioLevelReview
   return <section className="sequence-review" aria-labelledby={id}>
@@ -204,8 +212,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     </div>}
     {document.durationFrames > 0 ? <form ref={form} className="sequence-review-form" onSubmit={event => void submit(event)}>
       <label>Modo de revisão
-        <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
-          {Object.entries(modes).filter(([key]) => key !== 'pause-cut').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        <select value={mode} aria-describedby={closed.length ? id + '-closed' : undefined} onChange={event => setMode(event.target.value as Mode)}>
+          {offered.filter(key => !closed.includes(key)).map(option)}
+          {closed.length > 0 && <optgroup label={refused.reason} disabled>{closed.map(option)}</optgroup>}
         </select>
       </label>
       {useWindow && <label>{audioLevelReview ? 'Quadro inicial da escuta' : 'Quadro inicial'}
@@ -250,7 +259,9 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
-      <button type="submit" disabled={pending}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
+      {closed.length > 0 && <p id={id + '-closed'} className="sequence-refused">{refused.reason}: {closed.map(key => reviewModeName(key, format.name)).join(', ')}.</p>}
+      {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
+      <button type="submit" disabled={pending || tooLong !== null}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
       <button type="button" className="secondary" onClick={() => void refresh()}>Recarregar revisões</button></div>}
@@ -261,12 +272,12 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
         <select value={job?.id ?? ''} onChange={event => selectJob(event.target.value)}>
           {!job && <option value="">Escolha uma execução</option>}
           {jobs.map(entry => <option key={entry.id} value={entry.id}>
-            {modes[entry.spec.mode]} · {entry.spec.startFrame}–{entry.spec.endFrame} · {statuses[entry.status]}
+            {reviewModeName(entry.spec.mode, format.name)} · {entry.spec.startFrame}–{entry.spec.endFrame} · {statuses[entry.status]}
           </option>)}
         </select>
       </label>
       {job && <div className="sequence-review-result">
-        <div className="sequence-heading"><strong>{modes[job.spec.mode]}</strong>
+        <div className="sequence-heading"><strong>{reviewModeName(job.spec.mode, format.name)}</strong>
           <span role="status">{statuses[job.status]}{active(job) ? ` · ${job.progress}%` : ''}
             {job.reused ? ' · Cache reutilizado' : job.cacheStatus === 'recovered' ? ' · Resultado recuperado' : ''}
           </span>
@@ -310,13 +321,14 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
 function ReviewArtifact({ path, job, history }: { path: string; job: ReviewJob; history: RevisionInfo[] }) {
   const artifact = job.result!.artifact
   const url = API + path
+  const { format } = useSequenceScreen()
   const ref = history.find(r => r.id === job.spec.referenceRevisionId)
   return <>
-    {job.spec.mode === 'comparison' && <div className="sequence-review-comparison">
+    {job.spec.mode === 'comparison' && <div className="sequence-review-comparison" data-format={format.name}>
       <strong>Composição</strong><strong>{ref ? `v${ref.number} · ${ref.name}` : 'Original'}</strong>
     </div>}
     {artifact.contentType === 'image/png' && <img className="sequence-review-image" src={url}
-      alt={`${modes[job.spec.mode]} · quadros ${job.spec.frames.join(', ')}`} />}
+      alt={`${reviewModeName(job.spec.mode, format.name)} · quadros ${job.spec.frames.join(', ')}`} />}
     {job.spec.mode === 'board' && <p>Quadros em ordem de leitura · {job.spec.frames.join(', ')}</p>}
     {job.spec.mode === 'segment' && <video aria-label="Prévia composta do trecho" src={url} controls preload="metadata" playsInline />}
     {job.spec.mode === 'audio' && <audio aria-label="Escutar áudio da sequência" src={url} controls preload="metadata" />}

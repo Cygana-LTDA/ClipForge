@@ -5,6 +5,8 @@ import { requestResponse } from './projectMedia'
 import { readHighlight } from './sequenceFinishForm'
 import { entranceScale, placeWords } from './sequenceWordBox'
 import type { WordHighlight } from './sequenceWordBox'
+import { restingCaption } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 
 const sample = 'cada palavra falada acende na sua hora'
 const framesPerWord = 14
@@ -80,6 +82,9 @@ function useBackground(address?: string) {
  * words and the timing are only an illustration; the exact frames come from the review, which is the render itself.
  */
 function HighlightPreview({ cues, background }: { cues: string[]; background?: string }) {
+  const { format } = useSequenceScreen()
+  // The width shown: the whole screen in the vertical, the middle of it, where captions go, in the horizontal.
+  const shown = format.captionArea ? format.captionArea.right - format.captionArea.left : format.width
   const canvas = useRef<HTMLCanvasElement>(null)
   const picture = useBackground(background)
   const [weak, setWeak] = useState<string[]>([])
@@ -95,15 +100,17 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
     const began = performance.now()
     let request = 0
     const { width, height } = context.canvas
-    // Each frame is a 9:16 picture; the strip shown is the height where the captions of the form are.
-    const shot = picture ? { width: picture.naturalHeight * 9 / 16, count: Math.max(1, Math.round(picture.naturalWidth / picture.naturalHeight * 16 / 9)) } : null
+    const resting = restingCaption(format)
+    // Each frame has the shape of the screen; the strip shown is the height where the captions of the form are.
+    const shotWidth = picture ? picture.naturalHeight * format.width / format.height : 0
+    const shot = picture ? { width: shotWidth, count: Math.max(1, Math.round(picture.naturalWidth / shotWidth)) } : null
     const probe = shot && document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     let judged = ''
     const strip = (target: CanvasRenderingContext2D, index: number, middle: number) => {
       if (!picture || !shot) return
-      const zoom = shot.width / width
-      const top = Math.min(1920 - height, Math.max(0, middle - height / 2)) * zoom
-      target.drawImage(picture, index * shot.width, top, shot.width, height * zoom, 0, 0, target.canvas.width, target.canvas.height)
+      const zoom = shot.width / format.width
+      const top = Math.min(format.height - height, Math.max(0, middle - height / 2)) * zoom
+      target.drawImage(picture, index * shot.width + (format.width - width) / 2 * zoom, top, width * zoom, height * zoom, 0, 0, target.canvas.width, target.canvas.height)
     }
     const judge = (data: FormData, highlight: WordHighlight, middle: number, size: number) => {
       const type = data.has('customCaptions') ? { color: String(data.get('captionColor')), box: data.has('captionBox'),
@@ -114,12 +121,13 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
       const colors = formColors(highlight, type)
       const behind: string[] = []
       if (probe && shot) {
-        [probe.canvas.width, probe.canvas.height] = [270, 75]
+        const [across, down] = [width / 4, height / 4];
+        [probe.canvas.width, probe.canvas.height] = [across, down]
         for (let index = 0; index < shot.count; index++) {
           strip(probe, index, middle)
           // The height of the words, in the middle 80% of the width.
-          const tall = Math.min(75, Math.max(4, Math.round(size * 1.2 / 4)))
-          behind.push(medianColor(probe.getImageData(27, Math.round((75 - tall) / 2), 216, tall).data))
+          const tall = Math.min(down, Math.max(4, Math.round(size * 1.2 / 4)))
+          behind.push(medianColor(probe.getImageData(Math.round(across * .1), Math.round((down - tall) / 2), Math.round(across * .8), tall).data))
         }
       }
       const next = colors ? weakPairs(colors, behind).map(item => weakText(item, behind.length)) : []
@@ -132,7 +140,7 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
       const data = new FormData(form)
       const styled = data.has('customCaptions')
       const highlight = readHighlight(data)
-      const size = Number(data.get('captionSize')) || 64
+      const size = Number(data.get('captionSize')) || resting.size
       const outline = styled ? Number(data.get('captionOutline')) + Number(data.get('captionShadow')) : 4
       // The render's grid: one drawing for each frame of the 30 fps clip.
       // The first callback can carry the time of a frame that began before this effect ran.
@@ -142,7 +150,7 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
       if (uneven) return
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.clearRect(0, 0, width, height)
-      const middle = (styled ? Number(data.get('captionY')) : 1500) - size * .6
+      const middle = (styled ? Number(data.get('captionY')) : resting.y) - size * .6
       judge(data, highlight, middle, size)
       if (shot) strip(context, at % shot.count, middle)
       context.font = `${data.has('captionHeavy') ? 900 : styled && !data.has('captionBold') ? 400 : 700} ${size * .9}px Arial, sans-serif`
@@ -182,9 +190,9 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
     }
     request = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(request)
-  }, [alone, cues.length, picture, texts])
+  }, [alone, cues.length, format, picture, texts])
   return <figure className="word-box-preview">
-    <canvas ref={canvas} width={1080} height={300} role="img" aria-label="Exemplo do movimento da palavra falada com estes valores" />
+    <canvas ref={canvas} width={shown} height={300} role="img" aria-label="Exemplo do movimento da palavra falada com estes valores" />
     <figcaption>{picture ? 'Exemplo sobre quadros deste trecho, na altura da legenda.' : picture === undefined ? 'Buscando quadros deste trecho…' :
       'Exemplo sobre cinza: ainda não há quadro deste trecho para mostrar.'} A fonte é a do navegador. Os quadros exatos saem na prévia da revisão.</figcaption>
     {weak.length > 0 && <ul className="word-box-weak" role="status" aria-label="Cores difíceis de ver">

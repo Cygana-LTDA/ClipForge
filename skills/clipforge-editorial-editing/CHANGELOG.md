@@ -5,6 +5,7 @@
 - **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. Vale quando a revisão sair da lista de recusas.
 - **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
+- **Tela deitada, a escolha na tela (2026-12-24).** Onde se escolhe o formato, e que o que ainda recusa aparece desligado com o motivo.
 - **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.
 - **Música sob a fala (2026-12-24).** Nova reference: só arquivo autorizado, onde fica na tela, redução pelas palavras, recusas e o que ouvir antes de entregar. Sai a regra de que música não entra. Opção, nunca padrão.
 - **Ritmo do movimento (2026-12-24).** As curvas `speed` e `bezier` na imagem, no zoom, no enquadramento e nos títulos; título que entra de fora da tela e para dentro da área segura. Opção, nunca padrão.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { requestResponse } from './projectMedia'
 import type { CaptionPreview } from './sequenceAssembly'
+import { useSequenceScreen } from './useSequenceScreen'
 
 type Preview = CaptionPreview & { hintedFrame?: number }
 function preferredFrame(sample?: Preview) {
@@ -12,6 +13,7 @@ function preferredFrame(sample?: Preview) {
 }
 
 export default function SequenceCaptionPreview({ path, body, previews }: { path: string; body: string; previews: Preview[] }) {
+  const { format } = useSequenceScreen()
   const [index, setIndex] = useState(previews[0]?.operationIndex ?? -1)
   const [frame, setFrame] = useState(() => preferredFrame(previews[0]))
   const [error, setError] = useState('')
@@ -43,7 +45,7 @@ export default function SequenceCaptionPreview({ path, body, previews }: { path:
     }
   }
 
-  return <section className="sequence-zoom-preview sequence-caption-preview assembly-fields" aria-label="Comparação da legenda simulada">
+  return <section className="sequence-zoom-preview sequence-caption-preview assembly-fields" data-format={format.name} aria-label="Comparação da legenda simulada">
     <h3>Comparação da legenda simulada</h3>
     {selected ? <>
       <form className="assembly-fields" onSubmit={event => void render(event)}>

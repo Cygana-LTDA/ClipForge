@@ -36,6 +36,19 @@
 .sequence-form fieldset { display: grid; gap: 10px; max-width: 550px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .sequence-form button { justify-self: start; }
 .sequence-form p { margin: 4px 0; }
+.sequence-form .sequence-formats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.sequence-formats legend { padding: 0 0 4px; font-size: 13px; font-weight: 650; }
+.sequence-formats > p, .sequence-formats > div { grid-column: 1 / -1; }
+.sequence-form .sequence-format { display: grid; grid-template-columns: auto 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.sequence-format:has(input:checked) { border-color: var(--accent); }
+.sequence-format input { width: auto; margin: 0; }
+.sequence-format > span:last-child { display: grid; gap: 2px; }
+.sequence-format small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.sequence-format-shape { justify-self: center; border: 2px solid var(--accent); border-radius: 3px; }
+.sequence-format-shape[data-format="vertical"] { width: 18px; aspect-ratio: 9 / 16; }
+.sequence-format-shape[data-format="horizontal"] { width: 32px; aspect-ratio: 16 / 9; }
+.sequence-refused { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.sequence-review-form > .sequence-refused { grid-column: 1 / -1; }
 .sequence-draft { margin: 0; padding-left: 22px; }
 .sequence-draft li { padding: 3px 0; }
 .sequence-draft button { margin-inline-start: 8px; }
@@ -84,6 +97,8 @@
 .curve-numbers { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: end; gap: 8px; }
 .framing-fields { display: grid; min-width: 0; gap: 10px; margin-block-start: 8px; }
 .framing-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 18%); align-items: center; gap: 8px; }
+/* A lying result needs about the same width as the original beside it to be judged. */
+.framing-stage[data-format="horizontal"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* The padding of the text fields left a one-pixel line where the chosen colour should be. */
 .assembly-pair input[type="color"] { padding: 4px; min-height: 40px; }
 /* A mid grey stands for the picture: both light and dark letters have to be judged on it. */
@@ -123,7 +138,9 @@
   .assembly-pair { grid-template-columns: minmax(0, 1fr); }
   .finish-key, .finish-key.framing-point { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .framing-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .framing-stage[data-format="horizontal"] { grid-template-columns: minmax(0, 1fr); }
   .framing-result { width: 96px; }
+  .framing-stage[data-format="horizontal"] .framing-result { width: min(100%, 240px); }
   .finish-key label:nth-of-type(3) { grid-column: 1 / -1; }
   .finish-key button { grid-column: 2; justify-self: end; }
   .framing-point label:nth-of-type(4) { grid-column: 1 / -1; }
@@ -228,6 +245,8 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
+/* As wide as the picture below, whose height stops at 65vh: two halves of 9:16 or of 16:9. */
+.sequence-review-comparison[data-format="horizontal"] { width: min(100%, 231vh, 1920px); }
 
 .sequence-review-receipt code {
   overflow-wrap: anywhere;
@@ -279,6 +298,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   width: min(100%, 552px);
+}
+
+.sequence-perception-frames[data-format="horizontal"] {
+  width: min(100%, 972px);
 }
 
 .sequence-perception-frames figure {
@@ -376,6 +399,7 @@
 .sequence-caption-finding textarea { width: 100%; box-sizing: border-box; }
 .sequence-caption-literal { white-space: pre-line; }
 .sequence-caption-preview figure { max-width: 74svh; }
+.sequence-caption-preview[data-format="horizontal"] figure { max-width: min(100%, 231svh); }
 
 .sequence-reframe-region { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; }
 .sequence-review-form .sequence-reframe-region input[type="checkbox"] { width: auto; }
