@@ -533,6 +533,11 @@ class Drums:
         n = self.crash.shape[1]
         return self.crash * env_exp(n, tau or self.crash_tau, 0.001)
 
+    def crash_reversed(self, beat: float) -> np.ndarray:
+        """The crash backwards, growing for one beat of `beat` seconds, or for all of it: below 24 BPM the beat is longer."""
+        n = min(int(beat * SR), self.crash.shape[1])
+        return self.crash_hit(0.6)[:, :n][:, ::-1] * np.linspace(0, 1, n) ** 2
+
     def pick(self, name: str) -> np.ndarray:
         v = getattr(self, name)
         return v[int(self.rng.integers(len(v)))]
@@ -909,9 +914,8 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 lo, hi, g = M["riser"]
                 T.add("fx", riser(rng, n, lo, hi), start, gain=g)
         if last_build:
-            n = min(int(beat * SR), D.crash.shape[1])            # below 24 BPM the beat is longer than the crash
-            rev = D.crash_hit(0.6)[:, :n][:, ::-1] * np.linspace(0, 1, n) ** 2
-            T.add("fx", rev, t0 + 4 * beat - n / SR, gain=0.22 if family != "calm-tech" else 0.12)
+            rev = D.crash_reversed(beat)
+            T.add("fx", rev, t0 + 4 * beat - rev.shape[1] / SR, gain=0.22 if family != "calm-tech" else 0.12)
 
     # ---- acentos do --hit-at (corte do fecho no carrossel): só amostras já prontas, sem o rng, para
     # que a mesma seed sem acentos continue dando a mesma faixa
