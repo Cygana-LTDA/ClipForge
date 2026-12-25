@@ -176,12 +176,13 @@ def test_pilot_with_a_recording(tmp_path, capsys):
     assert info["synthetic"] and synthetic_words(out / "words.json") and raw.read_bytes() == raw_before
     assert not (out / "va-cache").exists() and not list(out.glob(".*.json"))
     assert "scene3d.person fit" in capsys.readouterr().out
-    # a new ad asks for the colours as written; run again over one without the field, it stays without it
-    assert edit["overlay"]["color"] == "bt709"
+    # a new ad asks for the colours as written and for the voice on the mouth; run again over one without the fields, it stays without them
+    assert edit["overlay"]["color"] == "bt709" and edit["mix"].pop("voiceSync") is True
     del edit["overlay"]["color"]
     (out / "edit.json").write_text(json.dumps(edit), encoding="utf-8")
     assert pilot.main([*args, "--words", "synthetic"]) == 0
-    assert "color" not in json.loads((out / "edit.json").read_text(encoding="utf-8"))["overlay"]
+    again = json.loads((out / "edit.json").read_text(encoding="utf-8"))
+    assert "color" not in again["overlay"] and "voiceSync" not in again.get("mix", {})
 
 
 @needs_ffmpeg

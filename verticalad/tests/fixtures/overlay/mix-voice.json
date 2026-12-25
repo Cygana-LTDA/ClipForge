@@ -1,0 +1,12 @@
+{
+  "about": "Values of `mix` in edit.json, read by tests/montagem/test_voice_sync.py (adlib) and by VerticalAdEditChoicesTests.cs (Core).",
+  "path": "mix",
+  "cases": [
+    {"name": "without the field", "valid": true, "value": {"musicDb": -11}},
+    {"name": "in sync", "valid": true, "value": {"voiceSync": true}},
+    {"name": "as before", "valid": true, "value": {"voiceSync": false}},
+    {"name": "null", "valid": false, "value": {"voiceSync": null}},
+    {"name": "text", "valid": false, "value": {"voiceSync": "sim"}},
+    {"name": "number", "valid": false, "value": {"voiceSync": 1}}
+  ]
+}

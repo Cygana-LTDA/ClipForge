@@ -485,6 +485,9 @@ public static class VerticalAdEditContract
                 reader.OptionalNumber(mix, key, $"$.mix.{key}", -60, 20);
             reader.OptionalNumber(mix, "duckThreshold", "$.mix.duckThreshold", 0, 1, exclusiveMinimum: true);
             reader.OptionalNumber(mix, "duckRatio", "$.mix.duckRatio", 1, 20);
+            // build.voice_chain: true gives back the 30 ms the voice filters hold; absent, the voice of the videos already made.
+            if (mix.TryGetProperty("voiceSync", out var sync) && sync.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                reader.Error("invalid_type", "$.mix.voiceSync", "mix.voiceSync deve ser true ou false.");
         }
         if (reader.OptionalArray(root, "sfx", "$.sfx") is { } effects)
         {

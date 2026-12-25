@@ -650,6 +650,9 @@ def validate_optional_fields(d: dict) -> None:
         raise ValueError(f"edit.json overlay.color must be \"{OVERLAY_COLORS[0]}\" when present, got {ov['color']!r}")
     if "grade" in d:
         validate_grade(d["grade"])
+    mix = d.get("mix")
+    if isinstance(mix, dict) and "voiceSync" in mix and not isinstance(mix["voiceSync"], bool):
+        raise ValueError(f"edit.json mix.voiceSync must be true or false, got {mix['voiceSync']!r}")
     m = d.get("music")
     if isinstance(m, dict):
         if "ending" in m and not (isinstance(m["ending"], dict) or m["ending"] == "outro"):

@@ -72,7 +72,7 @@ O `review.py` mede com os números do perfil da Lotus. São avisos, não bloquei
 ## Imagem e som que todo vídeo recebe
 
 - **HDR do iPhone:** o bruto HLG/Dolby Vision vira SDR com `zscale` + `tonemap=hable` (npl 100) antes do `grade`. Sem isso a imagem fica cinza.
-- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
+- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador. Dois desses filtros atrasam a voz em 30 ms; `"mix": {"voiceSync": true}` desconta.
 - **Trilha:** abaixa sozinha sob a voz (sidechain). Com `musicDb` −11, fica ~19–21 dB abaixo dela.
 - **Mixagem:** loudnorm em duas passagens; depois do AAC, o pico fica em torno de −1 dBFS.
 - **Efeitos:** só os que o `edit.json` lista: sintetizados por `sfx.py`, ou uma gravação com dono e licença.

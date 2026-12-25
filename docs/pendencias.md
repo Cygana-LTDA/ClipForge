@@ -101,11 +101,6 @@ O que falta: `docs/melhorias-producao.md`.
 Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
 O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
 
-### Anúncios verticais
-
-
-104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
-    sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
 
 ### Clipes verticais de live
 

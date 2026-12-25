@@ -14,6 +14,7 @@ public sealed class VerticalAdEditChoicesTests
     [InlineData("sfx-file")]
     [InlineData("grade")]
     [InlineData("scenes")]
+    [InlineData("mix-voice")]
     public void Core_and_skill_accept_and_refuse_the_same_values(string fixture)
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();
