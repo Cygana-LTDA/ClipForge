@@ -49,10 +49,76 @@ GRADE_ADJUST = {
     "vignette": (0.0, 1.0, 0.0),          # extra `vignette`, angle = v * PI/3 (0.75 ~ the lotus-dark one)
 }
 GRADE_KEYS = ("preset",) + tuple(GRADE_ADJUST)
+# A starting point of the video's own (2026-12-25): `preset` as an object, or "kit:<name>" for one written in `grades` of the
+# brand's brand.json. It takes the adjustments above plus what "lotus-dark" is made of, and starts from the image as it is.
+# brightness, contrast and saturation are the ones of the Edição area, with its ranges (SequenceFinishing.Video in Core).
+GRADE_START = {**GRADE_ADJUST, "brightness": (-0.5, 0.5, 0.0), "gamma": (0.1, 10.0, 1.0)}
+GRADE_BALANCE = {"shadows": "s", "midtones": "m", "highlights": "h"}     # [red, green, blue], each -1 to 1 (`colorbalance`)
+GRADE_START_KEYS = (*GRADE_START, *GRADE_BALANCE, "curve")
+GRADE_CURVE_MAX = 16
+GRADE_KIT = "kit:"
 # iPhone HLG/Dolby Vision footage looks flat and grey if decoded as SDR; hable at npl=100 gave the
 # most natural skin in the IRISAC pilot.
 TONEMAP_HDR = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+
+
+def validate_grade_start(p, where: str) -> None:
+    if not isinstance(p, dict):
+        raise ValueError(f"{where} must be an object {{{', '.join(GRADE_START_KEYS)}}}")
+    unknown = sorted(set(p) - set(GRADE_START_KEYS))
+    if unknown:
+        raise ValueError(f"{where}: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_START_KEYS)}")
+    for key, (lo, hi, _) in GRADE_START.items():
+        if key in p and not (_is_number(p[key]) and lo <= p[key] <= hi):
+            raise ValueError(f"{where}.{key} must be {lo:g} to {hi:g}, got {p[key]!r}")
+    for key in GRADE_BALANCE:
+        v = p.get(key, [0, 0, 0])
+        if not isinstance(v, list) or len(v) != 3 or not all(_is_number(x) and -1 <= x <= 1 for x in v):
+            raise ValueError(f"{where}.{key} must be [red, green, blue], each -1 to 1, got {v!r}")
+    c = p.get("curve", [[0, 0], [1, 1]])
+    if (not isinstance(c, list) or not 2 <= len(c) <= GRADE_CURVE_MAX
+            or not all(isinstance(q, list) and len(q) == 2 and all(_is_number(x) and 0 <= x <= 1 for x in q) for q in c)
+            or any(b[0] <= a[0] for a, b in zip(c, c[1:]))):
+        raise ValueError(f"{where}.curve must be 2 to {GRADE_CURVE_MAX} points [input, output] from 0 to 1, in order of input, got {c!r}")
+
+
+def kit_grade(name: str, brand) -> dict:
+    """The starting point "kit:<name>" names, from `grades` of the brand kit."""
+    known = {}
+    if isinstance(brand, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", brand):
+        try:
+            known = json.loads((BRANDS_DIR / brand / "brand.json").read_text(encoding="utf-8")).get("grades") or {}
+        except OSError:
+            raise ValueError(f"edit.json grade.preset {GRADE_KIT}{name}: the brand kit {brand!r} was not found") from None
+    if name not in known:
+        raise ValueError(f"edit.json grade.preset {GRADE_KIT}{name}: the kit {brand!r} has no such grade; it has {', '.join(known) or 'none'}")
+    validate_grade_start(known[name], f"brand.json grades.{name}")
+    return known[name]
+
+
+def grade_start_parts(p: dict) -> list[str]:
+    """FFmpeg filters of an own starting point, in one fixed order: light, white balance, tone and colour, balance of
+    each range, curve, vignette. What is neutral adds no filter."""
+    def asked(*keys):
+        return {k: float(p[k]) for k in keys if k in p and abs(p[k] - GRADE_START[k][2]) > 1e-9}
+
+    parts = []
+    if (v := asked("exposure")):
+        parts.append(f"exposure=exposure={v['exposure']:g}")
+    if (v := asked("temperature")):
+        parts.append(f"colortemperature=temperature={6500 - 30 * v['temperature']:g}")
+    if (v := asked("tint")):
+        parts.append(f"colorchannelmixer=gg={1 - 0.1 * v['tint'] / 100:.4f}")
+    if (v := asked("contrast", "saturation", "gamma", "brightness")):
+        parts.append("eq=" + ":".join(f"{k}={x:g}" for k, x in v.items()))
+    if (v := [f"{c}{end}={x:g}" for key, end in GRADE_BALANCE.items() for c, x in zip("rgb", p.get(key, ())) if x]):
+        parts.append("colorbalance=" + ":".join(v))
+    if "curve" in p:
+        parts.append("curves=all='" + " ".join(f"{x:g}/{y:g}" for x, y in p["curve"]) + "'")
+    if (v := asked("vignette")):
+        parts.append(f"vignette=angle={v['vignette'] * 3.141592653589793 / 3:.4f}")
+    return parts
 
 
 def validate_grade(g) -> None:
@@ -67,8 +133,11 @@ def validate_grade(g) -> None:
     unknown = sorted(set(g) - set(GRADE_KEYS))
     if unknown:
         raise ValueError(f"edit.json grade: unknown field(s) {', '.join(unknown)}; allowed: {', '.join(GRADE_KEYS)}")
-    if g.get("preset", "lotus-dark") not in GRADES:
-        raise ValueError(f"edit.json grade.preset must be one of {', '.join(GRADES)}, got {g.get('preset')!r}")
+    if isinstance(g.get("preset"), dict):
+        validate_grade_start(g["preset"], "edit.json grade.preset")
+    elif not isinstance(g.get("preset", ""), str) or g.get("preset", "lotus-dark") not in GRADES:
+        raise ValueError(f"edit.json grade.preset must be one of {', '.join(GRADES)}, \"{GRADE_KIT}<name>\" or an object, "
+                         f"got {g.get('preset')!r}")
     for key, (lo, hi, _) in GRADE_ADJUST.items():
         if key in g and not (_is_number(g[key]) and lo <= g[key] <= hi):
             raise ValueError(f"edit.json grade.{key} must be a number in [{lo:g}, {hi:g}], got {g[key]!r}")
@@ -81,7 +150,8 @@ def grade_filter(g) -> str:
         g = "lotus-dark"
     if isinstance(g, str):
         return GRADES[g]
-    parts = [GRADES[g.get("preset", "lotus-dark")]]
+    preset = g.get("preset", "lotus-dark")
+    parts = grade_start_parts(preset) if isinstance(preset, dict) else [GRADES[preset]]
 
     def val(k):
         v = g.get(k, GRADE_ADJUST[k][2])
@@ -99,7 +169,7 @@ def grade_filter(g) -> str:
                                                   f"saturation={s:g}" if s is not None else "") if x))
     if (v := val("vignette")) is not None:
         parts.append(f"vignette=angle={v * 3.141592653589793 / 3:.4f}")
-    return ",".join(parts)
+    return ",".join(parts) or "null"            # an empty starting point: the filter that changes nothing
 
 
 def _main_checkout(start: Path) -> Path | None:
@@ -388,7 +458,12 @@ NEUTRAL_FRAME = {"scale": 1, "cropX": 0, "cropY": 0}
 
 def apply_defaults(d: dict) -> dict:
     """The edit with the absent `grade` and `frame` fields written as `defaults` asks. Every reader of the loaded edit
-    then sees explicit values, so none has to know the field. Validates `defaults` itself."""
+    then sees explicit values, so none has to know the field. Validates `defaults` itself. A `grade` that starts from the
+    brand kit is written out here too, for the same reason."""
+    asked = d.get("grade")
+    name = asked.get("preset") if isinstance(asked, dict) else asked
+    if isinstance(name, str) and name.startswith(GRADE_KIT):
+        d = {**d, "grade": {**(asked if isinstance(asked, dict) else {}), "preset": kit_grade(name[len(GRADE_KIT):], d.get("brand"))}}
     mode = d.get("defaults", DEFAULTS[0])
     if mode not in DEFAULTS:
         raise ValueError(f"edit.json defaults must be one of {', '.join(DEFAULTS)}, got {mode!r}")

@@ -5,6 +5,7 @@
 - **1.26.0 — os quatro pontos que ainda eram fixos (25/12/2026).** Sem escolha, tudo sai igual.
   - **Efeito de arquivo.** `sfx` com `"type": "file"` toca uma gravação da pasta do vídeo ou um som da biblioteca, com dono e licença ([edit-json-extras.md](references/edit-json-extras.md#efeito-de-arquivo-sfx-com-type-file)).
   - **Trilha gerada.** `--scale` aceita qualquer lista de semitons, `--chords` qualquer número de acordes, por grau ou nota por nota, e o andamento vai até 400 BPM; fora de 50 a 200, aviso. `cadence` e `final` no `clima.json` ([trilha.md](references/trilha.md)).
+  - **Cor da imagem.** `grade` parte também de um objeto do vídeo ou de `kit:<nome>`, com brilho, gama, balanço por tom e curva ([edit-json.md](references/edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto)).
 
 - **Classe do trabalho na fila (24/12/2026).** `references/fila-da-maquina.md`: `CLIPFORGE_JOB_CLASS` e `--class` (teste, entrega, video, pesquisa), a subida a cada 10 min de espera, o `--measure` que não segura mais a fila e a recomendação para quem coordena.
 

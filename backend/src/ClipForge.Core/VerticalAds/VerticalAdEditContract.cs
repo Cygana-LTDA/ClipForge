@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Core.VerticalAds;
 
@@ -163,6 +164,8 @@ public sealed record VerticalAdCover(VerticalAdAnchor At, string Output);
 /// <summary>
 /// <c>grade</c>: a preset name, or an object <c>{preset, exposure, temperature, tint, contrast, saturation, vignette}</c>
 /// whose adjustments are applied after the preset (<c>adlib.grade_filter</c>). Absent adjustments are null.
+/// <c>Preset</c> is <c>lotus-dark</c>, <c>neutral</c>, <c>kit:&lt;name&gt;</c> (a starting point of the brand kit) or
+/// <c>custom</c>, for one written in the video itself.
 /// </summary>
 public sealed record VerticalAdGrade(string Preset, double? Exposure, double? Temperature, double? Tint, double? Contrast,
     double? Saturation, double? Vignette);
@@ -268,6 +271,11 @@ public static class VerticalAdEditContract
     // adlib.GRADE_ADJUST ranges.
     private static readonly (string Key, double Min, double Max)[] GradeAdjust =
         [("exposure", -2, 2), ("temperature", -100, 100), ("tint", -100, 100), ("contrast", 0.5, 2), ("saturation", 0, 2), ("vignette", 0, 1)];
+    // adlib.GRADE_START: the adjustments, plus the parts of an own starting point. Brightness has the range of the Edição area.
+    private const string GradeKit = "kit:";
+    private static readonly (string Key, double Min, double Max)[] GradeStart =
+        [.. GradeAdjust, ("brightness", SequenceFinishing.Video["brightness"].Min, SequenceFinishing.Video["brightness"].Max), ("gamma", 0.1, 10)];
+    private static readonly string[] GradeBalance = ["shadows", "midtones", "highlights"];
     private static readonly string[] HookKeys = ["id", "title", "takes", "intro", "cover", "output"];
     // adlib.FRAME_KEYS and the keys accepted by adlib._load_sources (v2 rejects anything else).
     private static readonly string[] FrameKeys = ["scale", "cropX", "cropY", "face"];
@@ -324,6 +332,21 @@ public static class VerticalAdEditContract
             ? []
             : [new VerticalAdContractError("unknown_logo", "$.logo",
                 $"O kit \"{edit.Brand}\" não tem o logotipo \"{edit.Logo}\" (logotipos do kit: {string.Join(", ", kitLogos.Order(StringComparer.Ordinal))}).")];
+
+    /// <summary>
+    /// A <c>grade</c> that starts from the kit must name one of <c>grades</c> of its brand.json, and that one must be valid
+    /// (<c>adlib.kit_grade</c>). <paramref name="grades"/> is null when the kit has none.
+    /// </summary>
+    public static IReadOnlyList<VerticalAdContractError> ValidateKitGrade(VerticalAdEdit edit, JsonElement? grades)
+    {
+        if (!edit.Grade.StartsWith(GradeKit, StringComparison.Ordinal)) return [];
+        var name = edit.Grade[GradeKit.Length..];
+        if (grades is not { ValueKind: JsonValueKind.Object } known || !known.TryGetProperty(name, out var start))
+            return [new VerticalAdContractError("unknown_grade", "$.grade", $"O kit \"{edit.Brand}\" não tem o ponto de partida de cor \"{name}\".")];
+        var reader = new ContractReader();
+        ReadGradeStart(reader, start, $"brand.json grades.{name}");
+        return reader.Errors;
+    }
 
     /// <summary>Frame-exact output positions: each take is rounded to whole frames and the end is re-derived from them.</summary>
     public static VerticalAdTimeline ComputeTimeline(VerticalAdEdit edit)
@@ -623,16 +646,71 @@ public static class VerticalAdEditContract
         if (!root.TryGetProperty("grade", out var value) || value.ValueKind == JsonValueKind.Null)
             return new(absent, null, null, null, null, null, null);
         if (value.ValueKind == JsonValueKind.String)
-            return new(ReadEnum(reader, root, "grade", "$.grade", Grades) ?? absent, null, null, null, null, null, null);
+            return new(ReadGradePreset(reader, root, "grade", "$.grade") ?? absent, null, null, null, null, null, null);
         if (value.ValueKind != JsonValueKind.Object)
         {
             reader.Error("invalid_type", "$.grade", "grade deve ser o nome de um preset ou um objeto {preset, exposure, ...}.");
             return new(absent, null, null, null, null, null, null);
         }
         RejectUnknownProperties(reader, value, "$.grade", ["preset", .. GradeAdjust.Select(item => item.Key)]);
-        var preset = ReadEnum(reader, value, "preset", "$.grade.preset", Grades) ?? absent;
+        var preset = ReadGradePreset(reader, value, "preset", "$.grade.preset") ?? absent;
         var values = GradeAdjust.Select(item => reader.OptionalNumber(value, item.Key, $"$.grade.{item.Key}", item.Min, item.Max)).ToArray();
         return new(preset, values[0], values[1], values[2], values[3], values[4], values[5]);
+    }
+
+    private static string? ReadGradePreset(ContractReader reader, JsonElement obj, string name, string path)
+    {
+        if (!obj.TryGetProperty(name, out var value)) return null;
+        // only `preset` may hold one: `grade` as an object is the list of adjustments
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            ReadGradeStart(reader, value, path);
+            return "custom";
+        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() is { } kit && kit.StartsWith(GradeKit, StringComparison.Ordinal))
+        {
+            if (LogoKeyRegex.IsMatch(kit[GradeKit.Length..])) return kit;
+            reader.Error("invalid_value", path, "Depois de kit: vem o nome de um ponto de partida do kit (letras, números, _ e -).");
+            return null;
+        }
+        return ReadEnum(reader, obj, name, path, Grades);
+    }
+
+    /// <summary><c>adlib.validate_grade_start</c>: an own starting point, as numbers and never as text of a filter.</summary>
+    private static void ReadGradeStart(ContractReader reader, JsonElement start, string path)
+    {
+        if (start.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "O ponto de partida deve ser um objeto.");
+            return;
+        }
+        RejectUnknownProperties(reader, start, path, [.. GradeStart.Select(item => item.Key), .. GradeBalance, "curve"]);
+        foreach (var (key, min, max) in GradeStart)
+            if (start.TryGetProperty(key, out var number))
+                reader.ReadNumber(number, $"{path}.{key}", min, max, exclusiveMinimum: false, allowNull: false);
+        foreach (var key in GradeBalance)
+        {
+            if (!start.TryGetProperty(key, out var balance)) continue;
+            if (balance.ValueKind != JsonValueKind.Array || balance.GetArrayLength() != 3)
+                reader.Error("invalid_value", $"{path}.{key}", $"{key} deve ser [vermelho, verde, azul], de -1 a 1.");
+            else
+                foreach (var channel in balance.EnumerateArray()) reader.ReadNumber(channel, $"{path}.{key}", -1, 1, false, allowNull: false);
+        }
+        if (!start.TryGetProperty("curve", out var curve)) return;
+        if (curve.ValueKind != JsonValueKind.Array || curve.GetArrayLength() is < 2 or > 16
+            || curve.EnumerateArray().Any(point => point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2))
+        {
+            reader.Error("invalid_value", path + ".curve", "curve deve ter de 2 a 16 pontos [entrada, saída], de 0 a 1.");
+            return;
+        }
+        double? last = null;
+        foreach (var point in curve.EnumerateArray())
+        {
+            var input = reader.ReadNumber(point[0], path + ".curve", 0, 1, false, allowNull: false);
+            reader.ReadNumber(point[1], path + ".curve", 0, 1, false, allowNull: false);
+            if (input <= last) reader.Error("invalid_value", path + ".curve", "Os pontos de curve vêm em ordem de entrada, sem repetir.");
+            last = input;
+        }
     }
 
     /// <summary>

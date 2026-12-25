@@ -36,7 +36,7 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 
 | Campo ausente | O que sai | Para escolher |
 |---|---|---|
-| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, o ponto de partida sem look |
+| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, sem look; outro ponto de partida, [escrito no vídeo ou no kit](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto) |
 | `endCard` em `organic` | tela final de 2,0 s | `"none"` ou `{"seconds": x}` |
 | `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690]: corta as laterais, o topo e as **mãos** | `"defaults": "neutral"` (quadro inteiro) ou os quatro campos de `frame`, medidos no bruto |
 | `captions.style` | y 1180, 64 px, branco, negrito, centrado, com sombra; cada palavra salta | [as opções de legenda](edit-json.md#posição-e-estilo-da-legenda) |

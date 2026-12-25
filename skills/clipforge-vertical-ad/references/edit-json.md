@@ -25,7 +25,7 @@ A v2 (vários brutos e enquadramento por trecho) está em [edit-json-fontes.md](
 | `tonemap` | `auto` (detecta HLG/PQ), `on` ou `off`. Em v2 é o padrão das fontes sem `tonemap` próprio. |
 | `defaults` | Opcional. `"neutral"`: o que faltar em `grade` vale `neutral`, e em `frame`, escala 1 sem corte. Sem o campo (ou `"historical"`), valem os padrões dos primeiros vídeos, e por isso um `edit.json` antigo não muda. Não preenche mais nada. |
 | `review` | Opcional. Os limites dos avisos do `review.py` que o estilo pede: `rhythm` (`{"minGap": s, "maxGap": s}` ou `"off"`), `glitchMax` (número ou `"off"`) e `musicUnderVoiceDb` (6 a 60). Sem o campo: 1,2 s, 4 s, 2 e 18 dB. Só muda o aviso, nunca o vídeo. |
-| `grade` | `neutral` ou `lotus-dark` (o look da Lotus, que sai quando faltam `grade` e `defaults`: declare um dos dois), ou um objeto com ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
+| `grade` | `neutral`, `lotus-dark` (o look da Lotus, que sai quando faltam `grade` e `defaults`: declare um dos dois), `kit:<nome>` (um ponto de partida do kit da marca), ou um objeto com ponto de partida e ajustes aplicados depois do preset (seção [Cor](#cor-grade-como-objeto)). |
 | `variant` | Opcional. `ad` (padrão) ou `organic` (tela final curta ou loop; seção [Variante](#variante-orgânica-e-loop)). |
 | `destinations` | Opcional. Lista de `reels`, `meta-ads`, `tiktok`, `shorts` (padrão: os quatro). Define as áreas seguras que a prévia desenha e o `review.py` confere ([limites-do-programa.md](limites-do-programa.md#áreas-seguras-por-destino)). Quando o edit **declara** o campo com `meta-ads`, `tiktok` ou `shorts`, o template usa o layout seguro (título em y 305, flash da marca em x 130, tela final compacta; `TIMING.safeLayout`, `END_BTN_Y` = 978). Sem o campo (vídeos aprovados até 02/12/2026), o layout histórico continua igual. Declare-o em todo vídeo novo. |
 | `hooks` | Opcional. Aberturas alternativas sobre o mesmo miolo; cada uma vira uma entrega ([Ganchos](edit-json-extras.md#ganchos-hooks)). |
@@ -73,7 +73,7 @@ Os ajustes entram depois do preset, nesta ordem, e só os diferentes do neutro g
 
 | Campo | Faixa (neutro) | Filtro FFmpeg | Uso |
 |---|---|---|---|
-| `preset` | `lotus-dark`, `neutral` (`lotus-dark`) | o preset | base do look |
+| `preset` | `lotus-dark`, `neutral`, `kit:<nome>` ou um objeto (`lotus-dark`) | o ponto de partida | base do look |
 | `exposure` | −2 a 2 EV (0) | `exposure` | trecho escuro ou claro demais: ±0,1–0,4 |
 | `temperature` | −100 a 100 (0) | `colortemperature`, 6500 K − 30 K por passo | + aquece, − esfria; ±10–30 |
 | `tint` | −100 a 100 (0) | ganho do verde 1 − 0,1 × tint/100 | + magenta, − verde; ±10–30 |
@@ -82,6 +82,8 @@ Os ajustes entram depois do preset, nesta ordem, e só os diferentes do neutro g
 | `vignette` | 0 a 1 (0) | `vignette` extra, ângulo = v × π/3 | 0,75 ≈ a do `lotus-dark` (soma-se a ela) |
 
 Campo desconhecido ou valor fora da faixa é erro (nunca é limitado em silêncio). Confira o efeito com `review.py --summary` (luma, pretos/brancos estourados, saturação e branco R−G/B−G por trecho; aviso quando o branco tem dominante) em vez de FFmpeg avulso.
+
+Outro ponto de partida, escrito no vídeo ou no kit da marca, com brilho, gama, balanço por tom e curva: [edit-json-extras.md](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto).
 
 ## Variante orgânica e loop
 
