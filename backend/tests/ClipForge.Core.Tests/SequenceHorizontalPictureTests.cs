@@ -166,8 +166,8 @@ public sealed class SequenceHorizontalPictureTests
     {
         // Stored lying and shown standing: the camera takes half of the width that is seen, not of the one that is stored.
         var layout = new MontageLayout("camera-game", null, null, null, null, null, null, new(0, 0, .5, .5), null, null, new([new(null, .5, .8, null)], .5), null, CameraWidth: 540, CameraSide: "left");
-        // Both parts start together, and then the order is the one of their IDs, which change with the request.
-        var camera = Compile(layout, Standing).Document.Assembly!.Segments.Single(part => part.Input.Label.EndsWith("(câmera)", StringComparison.Ordinal)).VideoFinish!.Settings.Framing!;
+        // The compiler orders segments by a drawn identifier, so the camera is found by its tall window, not by position.
+        var camera = Compile(layout, Standing).Document.Assembly!.Segments.Single(segment => segment.VideoFinish!.Settings.Framing!.Aspect < 1).VideoFinish!.Settings.Framing!;
         var window = SequenceFraming.Window(camera, 0, Standing.Width, Standing.Height);
         Assert.Equal((0, 0, 480, 960), (window.Left - 30, window.Top, window.Width, window.Height));
     }

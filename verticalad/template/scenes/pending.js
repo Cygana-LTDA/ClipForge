@@ -10,7 +10,7 @@
     const d = data || {}, items = d.items || [];
     const label = d.label || '{n} h', rate = num(d.rate) ? d.rate : 6;
     const html = `<div class="scn-card">
-      <div class="scn-head">${NS.icon.clock()}<b style="font-size:24px">${txt(d.title)}</b>
+      <div class="scn-head">${NS.icon.clock()}<b style="font-size:calc(24px*var(--scnText,1))">${txt(d.title)}</b>
         ${d.lock === false ? '' : '<svg class="scn-pd-lock" style="margin-left:auto" width="40" height="40" viewBox="0 0 24 24"><path class="scn-pd-arc" d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" stroke="var(--scnInk,#fff)" stroke-width="2.4" fill="none"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="var(--problem)"/></svg>'}</div>
       ${items.map(it => `<div class="scn-pd-row"><div><div class="scn-pd-n">${txt(it.title)}</div><div class="scn-pd-s">${txt(it.sub)}</div></div><div class="scn-pd-h"></div></div>`).join('')}
       <div class="scn-foot">${txt(d.footnote)}</div></div>`;

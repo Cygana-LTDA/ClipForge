@@ -118,7 +118,7 @@ public sealed partial class SequenceReviewRenderer
                     if (still) samples = anchors.Select(frame => new ReframeSample(start + frame, spec.ReframeRegion, null, null)).ToArray();
                     else samples = await DetectAsync(detector, start, bursts, positions, folder, spec.ReframeRegion, ct);
                     var edit = plan.Edits.GetValueOrDefault(segment.EditRevisionId ?? Guid.Empty);
-                    var cut = SequenceService.CutFraming(edit?.Layout ?? new(), edit?.Appearance, plan.Geometry);
+                    var cut = SequenceService.SegmentFraming(edit, document);
                     if (framing is not null)
                     {
                         var stream = document.Source.Streams.Single(one => one.Index == item.Source!.StreamIndex);
@@ -152,7 +152,9 @@ public sealed partial class SequenceReviewRenderer
         async Task FrameAsync()
         {
             var manual = spec.ReframeRegion is not null && spec.FollowPerson != true;
-            var (width, height) = await SourceSizeAsync(sourcePath, measured[0].Width, measured[0].Height, ct);
+            // The shape on the screen: the stored size is another one when the pixels are not square (SequenceOriginal).
+            var (width, height) = document.Original is { } shown ? (shown.Width, shown.Height)
+                : await SourceSizeAsync(sourcePath, measured[0].Width, measured[0].Height, ct);
             var results = SequenceReframing.Frame(measured.Select(item => item.Shot).ToArray(), width, height, framing, manual);
             for (var index = 0; index < results.Length; index++)
             {

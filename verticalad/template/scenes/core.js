@@ -74,6 +74,22 @@
     }
   };
 
+  // Shapes the video picks, the same few for every scene: `opts.shape` for one of them; the whole video is `scenes.shape`
+  // in edit.json, which build.py writes in brand.css. Each multiplies what the style sheet draws (1 is today's look), but
+  // `discs`, the round pieces (avatars, numbers, window dots): "square" gives them corners.
+  const SCENE_SHAPE = ['text', 'corners', 'lines', 'shadow', 'discs'];
+  const SHAPE_VAR = { text: 'scnText', corners: 'scnCorner', lines: 'scnLine', shadow: 'scnShadow', discs: 'scnDisc' };
+  NS.DISCS = { round: '50%', square: 'calc(10px*var(--scnCorner,1))' };
+  NS.shape = function (map, el) {
+    const style = (el || document.documentElement).style;
+    for (const [name, value] of Object.entries(map || {})) {
+      if (!SCENE_SHAPE.includes(name)) throw new Error(`Scenes.shape: unknown field "${name}"; use ${SCENE_SHAPE.join(', ')}`);
+      const css = name === 'discs' ? NS.DISCS[value] : NS.num(value) && value >= (name === 'text' ? .1 : 0) && value <= 10 ? String(value) : null;
+      if (!css) throw new Error(`Scenes.shape: ${name} must be ${name === 'discs' ? '"round" or "square"' : `a number from ${name === 'text' ? .1 : 0} to 10`}, got "${value}"`);
+      style.setProperty('--' + SHAPE_VAR[name], css);
+    }
+  };
+
   // Creates the scene root (absolute, top-left origin, hidden until its first render).
   NS.mount = function (root, name, html, o) {
     const el = document.createElement('div');
@@ -82,6 +98,7 @@
     el.innerHTML = html;
     el.style.opacity = 0; el.style.visibility = 'hidden';
     NS.colors(o.colors, el);
+    NS.shape(o.shape, el);
     NS.root(root).appendChild(el);
     if (o.slot) reserve(el, name, o);
     return el;

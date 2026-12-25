@@ -43,6 +43,9 @@ public static partial class AnimationLint
         "lint.picture.cropped", "lint.text.touching",
         // Text that a motion.move makes wobble more than a phone lets one read (animation/src/lint/text-wobble.ts).
         "lint.text.wobble",
+        // One copy of a motion.pattern: other copies over its text, or never on the screen (animation/src/lint/pattern.ts).
+        "lint.pattern.text_covered",
+        "lint.pattern.copy_off_screen",
         // Within the flash limit and still bad for people sensitive to light (animation/src/lint/light.ts).
         "lint.flash.red", "lint.flash.sustained", "lint.flash.stripes",
     ];
@@ -166,7 +169,7 @@ public static partial class AnimationLint
             or "lint.transition.event_covered" or "lint.transition.reading_time"
             or "lint.picture.cropped" or "lint.text.touching"
             or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence"
-            or "lint.text.wobble" or "lint.flash.red" or "lint.flash.sustained" or "lint.flash.stripes" => AnimationIssue.WarningSeverity,
+            or "lint.text.wobble" or "lint.pattern.text_covered" or "lint.pattern.copy_off_screen" or "lint.flash.red" or "lint.flash.sustained" or "lint.flash.stripes" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

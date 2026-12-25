@@ -5,12 +5,9 @@ import { readCaptionLayout } from './sequenceAssembly'
 import type { CaptionLayout, CaptionPosition } from './sequenceAssembly'
 import type { FrameFormat } from './frameFormats'
 import { restingCaption } from './sequenceFormat'
+import type { TextProfile } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 
-type TextProfile = {
-  left: number; top: number; right: number; bottom: number
-  maxWidth: number; maxHeight: number; maxCharactersPerSecond: number; minFrames: number
-}
 type Bounds = { x: number; y: number; width: number; height: number }
 type CueReport = {
   itemId: string; text: string; startFrame: number; endFrame: number; charactersPerSecond: number
@@ -43,7 +40,7 @@ const profileFields = ({ width, height }: FrameFormat): { key: keyof TextProfile
 ]
 
 export function TextProfileFields({ path }: { path: string }) {
-  const { format } = useSequenceScreen()
+  const { format, limits } = useSequenceScreen()
   const [custom, setCustom] = useState(false)
   const [profile, setProfile] = useState<TextProfile | null>(null)
   const [error, setError] = useState('')
@@ -55,10 +52,8 @@ export function TextProfileFields({ path }: { path: string }) {
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message) })
     return () => controller.abort()
   }, [custom, profile, path])
-  // The API only has the profile of the vertical networks: on another screen the areas are the ones of the format.
-  const { textArea, captionArea } = format
-  const start = profile && textArea && captionArea ? { ...profile, ...textArea,
-    maxWidth: captionArea.right - captionArea.left, maxHeight: captionArea.bottom - captionArea.top } : profile
+  // The general profile is that of the vertical networks.
+  const start = limits?.textLegibility ?? profile
   return <div className="assembly-fields">
     <p>A zona dos controles é uma estimativa local no quadro de {format.width} × {format.height}.</p>
     <label className="assembly-check"><input type="checkbox" name="customTextProfile" checked={custom}

@@ -78,16 +78,17 @@ public sealed class SequenceFormatTests
         Assert.Equal((6, 3, Lying, 600L), (document.Version, document.BaseVersion, document.Format, document.DurationFrames));
     }
 
-    /// <summary>The lists are what the capabilities publish. Whoever makes this last one work deletes it there and here.</summary>
+    /// <summary>The lists are what the capabilities publish, and the screen turns off what is in them.</summary>
     [Fact]
-    public void OnlyTheReviewThatMeasuresThePersonIsStillRefused()
+    public void TheListsRefuseNothingAnyMore()
     {
-        Assert.Empty(SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations));
-        Assert.Empty(SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage));
-        Assert.Equal(["reframing"], SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys));
-        Assert.EndsWith("ainda não funcionam no vídeo deitado (1920 × 1080).",
-            Assert.Throws<ArgumentException>(() => SequenceHorizontal.RequireReview(Lying, "reframing")).Message);
-        SequenceHorizontal.RequireReview(null, "reframing");
+        Assert.All(SequenceHorizontal.Gaps, gaps =>
+        {
+            Assert.Empty(gaps.Operations);
+            Assert.Empty(gaps.Reviews);
+            Assert.Empty(gaps.Montage);
+        });
+        SequenceHorizontal.RequireReview(Lying, "reframing");
         SequenceHorizontal.RequireReview(Lying, "text-legibility");
     }
 

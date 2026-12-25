@@ -6,6 +6,7 @@ Conteúdo:
 - [`root` e camadas](#root-e-camadas)
 - [Opções e marcos comuns](#opções-e-marcos-comuns)
 - [Cores das cenas](#cores-das-cenas)
+- [Formas das cenas](#formas-das-cenas)
 - [Tempo do bruto: `srcTime(t)`](#tempo-do-bruto-srctimet)
 - [Site em tela cheia: `Scenes.page` e `Scenes.avoid`](#site-em-tela-cheia-scenespage-e-scenesavoid)
 - [Catálogo](#catálogo)
@@ -44,6 +45,7 @@ Todas as cenas de card aceitam estas `opts`:
 | `exit` | `'left'` | Saída no marco `out`: `'left'`, `'right'`, `'fade'` ou `'none'`. |
 | `marks` | — | Marcos padrão; os passados para `render` têm prioridade. |
 | `colors` | — | Cores só desta cena, por exemplo `{problemInk: '#FFFFFF'}` ([Cores das cenas](#cores-das-cenas)). |
+| `shape` | — | Formas só desta cena, por exemplo `{corners: 0}` ([Formas das cenas](#formas-das-cenas)). |
 | `slot` | — | Nome do lugar que a cena divide com outras (veja «Cenas que se revezam»). |
 | `fitSafe` | `true` | Só vale com `"scenes": {"fitSafe": true}` no `edit.json`: `false` deixa este card onde o `timeline.js` pôs. |
 
@@ -89,6 +91,26 @@ As cores das cenas se trocam no `timeline.js`. Sem escolha, cada peça sai com a
 O valor é `#RRGGBB`. Nome desconhecido ou outro formato é erro, com a lista dos nomes. Trocou o fundo, confira num quadro do `preview.py` se o texto ainda se lê; com `card` claro, escolha também `ink` e `surface`. O símbolo da marca no cabeçalho é a imagem do kit e não muda de cor. Num card claro, `logo: "<chave>"` usa outro logotipo do kit, como a [versão escura](../brands/README.md), e `logo: false` o esconde.
 
 **Elementos do template** (celular, painel, chips, chamada, tela final) não são cenas. As cores e os tamanhos deles mudam em `overlay.css`, com `!important` quando o valor está escrito no próprio elemento: `#chipNext{background:#222 !important;color:#fff !important}`.
+
+## Formas das cenas
+
+O mesmo conjunto pequeno vale para todas as cenas. No vídeo inteiro, em `edit.json`; numa cena só, em `opts.shape`, que vence:
+
+```json
+"scenes": {"shape": {"text": 1.15, "corners": 0, "discs": "square"}}
+```
+
+| Campo | Faixa (sem escolha) | O que muda |
+|---|---|---|
+| `text` | 0,1 a 10 (1) | multiplica o tamanho de toda letra das cenas |
+| `corners` | 0 a 10 (1) | multiplica o raio dos cantos: 0 é canto reto |
+| `lines` | 0 a 10 (1) | multiplica a espessura das bordas e divisórias: 0 as tira |
+| `shadow` | 0 a 10 (1) | multiplica a sombra e o brilho em volta das peças: 0 os tira |
+| `discs` | `round` ou `square` (`round`) | avatar, número, pino e pontinhos: círculo, ou quadrado com o canto de `corners` |
+
+- **Onde a letra não empurra a caixa:** a esteira, o fluxograma, a planta e o termômetro têm caixas de tamanho fixo. Fora de 0,8 a 1,25 o build avisa: confira num quadro do `preview.py`.
+- **Desenhos em SVG** (ícones, aparelho do `airflow`, móveis da planta) mantêm o traço e o canto; os textos deles seguem `text`.
+- **Outra forma** que esses campos não dão vai em `overlay.css`.
 
 ## Tempo do bruto: `srcTime(t)`
 

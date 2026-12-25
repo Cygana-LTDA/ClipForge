@@ -21,13 +21,13 @@ internal static class MotionFields
     public static void NotFinite(string path, List<MotionIssue> issues) =>
         issues.Add(new("number.not_finite", path, "O número não cabe num double finito."));
 
-    public static void UnknownKeys(JsonElement obj, string[] allowed, string path, List<MotionIssue> issues)
+    public static void UnknownKeys(JsonElement obj, string[] allowed, string path, List<MotionIssue> issues, string code = "track.unknown_key")
     {
         foreach (var property in obj.EnumerateObject())
         {
             if (allowed.Contains(property.Name, StringComparer.Ordinal)) continue;
             var pointer = property.Name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
-            issues.Add(new("track.unknown_key", $"{path}/{pointer}", $"A propriedade «{property.Name}» não existe aqui. Use {string.Join(", ", allowed)}."));
+            issues.Add(new(code, $"{path}/{pointer}", $"A propriedade «{property.Name}» não existe aqui. Use {string.Join(", ", allowed)}."));
         }
     }
 

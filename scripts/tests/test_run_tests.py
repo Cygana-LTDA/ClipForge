@@ -414,6 +414,30 @@ def test_a_run_past_the_time_of_its_lane_lets_the_next_in_and_goes_on(monkeypatc
     assert not list((queue.parent / run_tests.OUT_OF_THE_LANE).iterdir())
 
 
+def test_who_waits_for_the_machine_leaves_the_quick_lane_with_another_already_out(monkeypatch, capfd):
+    """One run waited 33 minutes out of the lane, and the next two kept it 20 minutes each with short ones behind (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "WAITS_S", 0.05)
+    lane, queue = run_tests.QUICK, run_tests.lane_queue(run_tests.QUICK)
+    until = time.monotonic() + 5                                        # without a place out, the next would wait for ever
+
+    @contextmanager
+    def run(name):
+        with run_tests.test_turn(name, True, lane, poll=0.02, leave=lambda: time.monotonic() > until) as ticket, \
+                run_tests.lane_for_who_waits(ticket, lane, name, poll=0.02):
+            yield ticket
+
+    job = run_tests.scheduler.Job(run_tests.jq.parse_ticket(Path(f"{time.time_ns():020d}-{os.getpid()}-long-{time.time_ns():020d}-0.ticket")),
+                                  {"state": "waiting", "waitReason": "RAM: faltam 0,5 GB"})
+    monkeypatch.setattr(run_tests.scheduler, "live_jobs", lambda *_: [job])
+    with run("primeira"), run("segunda"), run("terceira") as third:
+        assert (queue / third).is_file()                                # nobody behind it: it keeps the lane
+        run_tests.lane_status(lane)
+    out = "".join(capfd.readouterr())
+    assert out.count("vai para o próximo") == 2
+    for said in ("cedeu a faixa, há 0 s", ": primeira — espera a máquina: RAM: faltam 0,5 GB", ": segunda — espera", "tem a vez, pid"):
+        assert said in out
+
+
 def test_the_general_lane_lets_a_second_run_in_and_never_a_third(monkeypatch):
     """Six whole suites waited one by one with half of the memory free (24/12/2026). What fits is for the scheduler."""
     lane, queue = run_tests.GENERAL, run_tests.lane_queue(run_tests.GENERAL)
@@ -1626,6 +1650,42 @@ def test_a_net_suite_takes_the_folder_of_any_lane_where_nothing_is_left_to_compi
     with run_tests.output_folder("api", run_tests.GENERAL) as one, run_tests.output_folder("core", run_tests.GENERAL) as two, \
             run_tests.output_folder("core", run_tests.GENERAL) as three, run_tests.output_folder("api", run_tests.GENERAL, wait=False) as none:
         assert (one, two, three, none) == (run_tests.LIGHT, run_tests.GENERAL, f"{run_tests.GENERAL}-2", None)
+
+
+def test_a_source_saved_during_the_build_is_compiled_by_the_next_one(tmp_path, capfd):
+    """MSBuild looks at dates: the DLL came out newer than a file it did not have, and the lane kept the old code."""
+    lane, output = run_tests.QUICK, tmp_path / run_tests.DOTNET_OUTPUT / run_tests.QUICK
+    api, core = (tmp_path / "backend" / "src" / f"ClipForge.{name}" / "A.cs" for name in ("Api", "Core"))
+    shared = tmp_path / "backend" / "tests" / "Shared" / "B.cs"
+    dlls = [output / "obj" / name / "debug" / f"{name}.dll" for name in ("ClipForge.Api", "ClipForge.Core", *run_tests.DOTNET_TESTS)]
+
+    def save(path, at, text="class A;"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        os.utime(path, (at, at))
+
+    def build(at):
+        """What MSBuild writes: only the DLLs that are missing. Gives the projects compiled again."""
+        run_tests.before_the_build(lane, tmp_path)
+        again = [dll.stem for dll in dlls if not dll.is_file()]
+        for dll in dlls:
+            if not dll.is_file():
+                save(dll, at)
+        return again
+    for path in (api, core, shared):
+        save(path, 1000)
+    assert len(build(1010)) == 4 and build(1020) == []                  # nothing changed, nothing is compiled
+    save(api, 1005, "class Outra;")                                     # saved after the compiler read it
+    assert run_tests.compiles("api", lane, tmp_path)
+    assert build(1030) == ["ClipForge.Api"] and "ClipForge.Api: compilo de novo" in "".join(capfd.readouterr())
+    assert build(1040) == []
+    save(shared, 500, "class Antiga;")                                  # an old date, as a copied file brings
+    assert build(1050) == list(run_tests.DOTNET_TESTS)
+    save(core, 2000)                                                    # newer than the DLL: MSBuild sees it by itself
+    assert build(1060) == [] and run_tests.outdated_dlls(lane, tmp_path) == {}
+    (output / run_tests.SOURCES_SEEN).unlink()                          # a folder of before: once, all of it
+    os.utime(core, (1000, 1000))
+    assert len(build(1070)) == 4
 
 
 def test_what_the_other_net_suite_compiled_does_not_count(tmp_path):

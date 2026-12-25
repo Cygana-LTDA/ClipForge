@@ -109,11 +109,11 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
-   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Escreva também `"color": "bt709"` em `overlay`:
-   o MP4 sai com a cor pedida. É opcional, e não entra em peça já aprovada sem pedido. O `zoom` centra no rosto; para mostrar mãos, use o
+   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Escreva também `"color": "bt709"` em `overlay`
+   (o MP4 sai com a cor pedida) e `"voiceSync": true` em `mix` (a voz sai no tempo da boca). São opcionais, e não entram em peça já aprovada sem pedido. O `zoom` centra no rosto; para mostrar mãos, use o
    `frame` do trecho. Zoom, virada, efeitos,
    glitch, palavra em pílula (`*`) e ganchos alternativos são opções. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
-   ([references/scenes.md](references/scenes.md)); as cores delas se escolhem por cena ou por vídeo. Confira a cor antes do render:
+   ([references/scenes.md](references/scenes.md)); as cores e as formas delas se escolhem por cena ou por vídeo. Confira a cor antes do render:
    ```powershell
    & $py $va/revisao/color_preview.py <edit.json> --work <work> [--ref R1:x,y,w,h]
    ```
@@ -157,5 +157,5 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Build incremental, ganchos, `--blocks`, `--plan`, `preview.py`, `--range` | [build-e-previas.md](references/build-e-previas.md) |
 | Resumo de QC, comparação com a referência, fila de escuta, legenda × rosto | [revisao.md](references/revisao.md) |
 | Capa, foto HEIC, pessoa recortada sobre fundo | [capa.md](references/capa.md) |
-| Cenas de interface `Scenes.*` e as cores delas | [scenes.md](references/scenes.md) |
+| Cenas de interface `Scenes.*`, as cores e as formas delas | [scenes.md](references/scenes.md) |
 | Sala do Cenário 3D (autoria) | Skill [`clipforge-scene3d`](../clipforge-scene3d/SKILL.md) |

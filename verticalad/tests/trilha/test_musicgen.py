@@ -237,11 +237,43 @@ def test_family_gives_an_own_mood_the_arrangement_of_a_factory_one(tmp_path, mon
 
 @pytest.mark.parametrize("change, field", [
     ({"name": "punchy"}, "name"), ({"base": "jazz"}, "base"), ({"family": "jazz"}, "family"), ({"bmp": 100}, "bmp"),
-    ({"bpm": 400}, "bpm"), ({"bpm": "104"}, "bpm"), ({"pluck": {"gain": "alto"}}, "pluck.gain"), ({"key": "H"}, "key"),
-    ({"prog": [0, 9, 1, 2]}, "prog"), ({"cutRange": [120, 90]}, "cutRange"), ({"pluck": None, "bell": False}, "pluck")])
+    ({"bpm": 401}, "bpm"), ({"bpm": 0}, "bpm"), ({"bpm": "104"}, "bpm"), ({"pluck": {"gain": "alto"}}, "pluck.gain"), ({"key": "H"}, "key"),
+    ({"prog": [0, 1.5]}, "prog"), ({"prog": []}, "prog"), ({"prog": [[]]}, "prog"), ({"scale": [0, 12]}, "scale"),
+    ({"scale": [0, 4, 2]}, "scale"), ({"scale": "blues"}, "scale"), ({"cadence": "V"}, "cadence"), ({"cutRange": [120, 90]}, "cutRange"), ({"pluck": None, "bell": False}, "pluck")])
 def test_own_mood_refuses_what_the_generator_cannot_play(change, field):
     with pytest.raises(ValueError, match=field):
         mg.read_mood({**OWN, **change})
+
+
+def test_any_scale_and_chords_are_read_and_a_slow_beat_fits_the_crash():
+    H = mg.Harmony("E", "0,2,3,7,8", False)
+    assert H.chord(1) == [2, 7, 12] and H.chord(-1) == [-4, 2, 7] and H.chord([0, 5, 10.5]) == [0, 5, 10.5]
+    assert [c[0] for c in mg.Harmony("E", [0, 2, 4, 7, 9], False).cadence()] == [4, 7]        # no IV: the note nearest to it, then V
+    drums = mg.Drums(np.random.default_rng(1), mg.MOODS["punchy"]["kick"], 2.0)
+    assert [drums.crash_reversed(60 / bpm).shape[1] for bpm in (120, 22)] == [mg.SR // 2, drums.crash.shape[1]]
+
+
+def test_the_chosen_chords_play_and_come_back_from_the_note(tmp_path, monkeypatch, capsys):
+    asked, renders, chord, render = [], [], mg.Harmony.chord, mg.render
+    monkeypatch.setattr(mg.Harmony, "chord", lambda self, d, leading=False: asked.append(d) or chord(self, d, leading))
+    made = []
+
+    def once(mood, **kw):                   # the second track is the first one if it is asked for with the same values
+        renders.append((mood, {k: kw[k] for k in ("bpm", "key", "scale", "chords", "seed", "duration", "drop_at")}))
+        made.append(made[0] if made else render(mood, **kw))
+        return made[0][0], dict(made[0][1])
+    monkeypatch.setattr(mg, "render", once)
+
+    def main(*args):                        # in this process: starting two would cost more than the track
+        monkeypatch.setattr(sys, "argv", ["musicgen.py", *map(str, args)])
+        assert not mg.main()
+    main("--mood", "punchy", "--scale", "0,2,3,7,8", "--chords", "0,3,0+5+8,1", "--bpm", 240, "--key", "E",
+         "--duration", 4, "--drop-at", 0, "--out", tmp_path / "a.wav")
+    assert "fica fora de 50 a 200" in capsys.readouterr().err and asked[:2] == [0, 3]
+    kept = mg.note_params((tmp_path / "a - licença.txt").read_text(encoding="utf-8"))
+    assert (kept["key"], kept["scale"], kept["chords"]) == ("E", "0,2,3,7,8", "0,3,0+5+8,1")
+    main("--from-track", tmp_path / "a.wav", "--duration", 4, "--out", tmp_path / "b.wav")
+    assert renders[0] == renders[1]
 
 
 # sha256 of the float samples, 23/12/2026: an approved track must be remade bit by bit from its note

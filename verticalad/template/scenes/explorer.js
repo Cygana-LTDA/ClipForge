@@ -11,7 +11,7 @@
   function fileIcon(f) {
     const [color, letter] = TYPE[f.type] || TYPE.file, bg = f.color || color;
     return f.type === 'folder'
-      ? `<div style="width:50px;height:40px;border-radius:6px;background:${bg};position:relative;flex:none"><div style="position:absolute;left:0;top:-7px;width:22px;height:10px;border-radius:4px 4px 0 0;background:${bg}"></div></div>`
+      ? `<div style="width:50px;height:40px;border-radius:calc(6px*var(--scnCorner,1));background:${bg};position:relative;flex:none"><div style="position:absolute;left:0;top:-7px;width:22px;height:10px;border-radius:calc(4px*var(--scnCorner,1)) calc(4px*var(--scnCorner,1)) 0 0;background:${bg}"></div></div>`
       : `<div class="scn-ex-doc" style="background:${bg}">${f.letter === undefined ? letter : txt(f.letter)}</div>`;
   }
   // deterministic pseudo-random (same as engine.js rnd), so the dissolve is identical in every worker

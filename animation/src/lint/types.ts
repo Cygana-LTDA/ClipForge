@@ -54,8 +54,16 @@ export interface TiltedStroke {
   mark?: { width: number; x: number; y: number };
 }
 
+/** Which copy of a motion.pattern something is drawn in: the index in scene.layers of the pattern, and the one of the copy. */
+export interface CopyPlace {
+  layer: number;
+  index: number;
+}
+
 /** One text as rendered in a frame. */
 export interface MeasuredText {
+  /** Absent outside a pattern. */
+  copy?: CopyPlace;
   /** Index in composition.scenes. */
   scene: number;
   /** Index in scene.layers, null in a template scene. */
@@ -93,6 +101,7 @@ export interface MeasuredText {
 
 /** A visible stroke: SVG geometry with a stroke, or an element border. */
 export interface MeasuredStroke {
+  copy?: CopyPlace;
   scene: number;
   layer: number | null;
   kind: 'svg' | 'border';
@@ -108,6 +117,7 @@ export interface MeasuredStroke {
 
 /** A drawing with an object mark (runtime/object-marks.ts); the elements of one layer with one name are one object. */
 export interface MeasuredObject {
+  copy?: CopyPlace;
   scene: number;
   layer: number | null;
   name: string;
@@ -119,6 +129,15 @@ export interface MeasuredObject {
   behind?: Record<string, number>;
   bounds: Rect;
   opacity: number;
+}
+
+/** A copy of a motion.pattern with something painted in this frame. */
+export interface MeasuredCopy extends CopyPlace {
+  scene: number;
+  /** Some of it is inside the frame. */
+  inside: boolean;
+  /** Its text with the largest share under what other copies paint. */
+  covered?: { text: string; share: number };
 }
 
 export interface FrameMeasurement {
@@ -177,6 +196,9 @@ export const LintCodes = {
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',
   textWobble: 'lint.text.wobble',
+  // What goes wrong in one copy of a motion.pattern and not in the drawing alone (lint/pattern.ts) (warnings).
+  patternTextCovered: 'lint.pattern.text_covered',
+  patternCopyOffScreen: 'lint.pattern.copy_off_screen',
 } as const;
 
 export type LintCode = (typeof LintCodes)[keyof typeof LintCodes];

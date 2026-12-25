@@ -3,6 +3,7 @@ import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { FadeOperation } from './sequenceFade'
 import type { SourceFraming } from './sequenceFraming'
+import type { PictureFit } from './sequenceFormat'
 import type { MusicBed, MusicOperation } from './sequenceMusic'
 import type { AudioFinish, VoiceCapabilities, VoiceFinish } from './sequenceVoice'
 
@@ -79,8 +80,8 @@ export type BrollAsset = {
     sourceUrl: string | null; licenseUrl: string | null; reviewFlags: string[]
   }
 }
-export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset }
-export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true }
+export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset; picture?: PictureFit }
+export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true; picture?: PictureFit }
   | { op: 'delete-broll'; id: string }
 /** Graphics track of clipforge.sequence-document v5: animation overlays (RGBA MOV) composed above video and B-roll. */
 export const graphicsTrackId = 'graphics:overlay'
@@ -98,6 +99,8 @@ export type GraphicsOperation = {
 export type SequenceDocument = {
   /** Absent, the vertical (docs/index.html#formato-sequencia). */
   format?: FrameFormatName
+  /** Only in the horizontal: how the recording is seen, and the choice made for one of another shape. */
+  original?: { width: number; height: number; fit?: string; background?: string }
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean }

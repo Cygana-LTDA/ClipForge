@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+import adlib
+
 MODULE = Path(__file__).resolve().parents[2]
 TEMPLATE = MODULE / "template"
 SCENES_DIR = TEMPLATE / "scenes"
@@ -301,7 +303,8 @@ for (const f of ['engine.js', 'scenes/core.js']) vm.runInContext(fs.readFileSync
 let out;
 try {
   if (spec.page) ctx.Scenes.colors(spec.page);
-  const el = ctx.Scenes.mount(document.body, 'x', '', { colors: spec.scene });
+  if (spec.shape) ctx.Scenes.shape(spec.shape);
+  const el = ctx.Scenes.mount(document.body, 'x', '', { colors: spec.scene, shape: spec.sceneShape });
   if ('logo' in spec) out = { html: ctx.Scenes.logo(spec.logo === null ? undefined : spec.logo, 40) };
   else out = { page: document.documentElement.vars, scene: el.vars };
 } catch (e) { out = { error: e.message }; }
@@ -326,6 +329,15 @@ def test_colours_are_only_written_when_the_video_picks_them():
 
 
 @needs_node
+def test_the_shape_of_one_scene_is_the_one_edit_json_writes_for_the_video():
+    pick = {"text": 1.2, "corners": 0, "lines": 2, "shadow": 0.5, "discs": "square"}
+    page = dict(re.findall(r"(--\w+):(.*?)(?=;--|})", adlib.scene_shape_css({"shape": pick})))
+    assert len(page) == 5 and _colors(shape=pick)["page"] == _colors(sceneShape=pick)["scene"] == page
+    for bad, why in (({"radius": 1}, "unknown field"), ({"text": 0}, "from 0.1"), ({"corners": "4px"}, "from 0 to 10"), ({"discs": "star"}, "square")):
+        assert why in _colors(sceneShape=bad)["error"]
+
+
+@needs_node
 def test_the_logo_of_a_card_is_the_symbol_until_the_video_picks_another():
     symbol = {"html": '<img src="logo-symbol.svg" style="width:40px">'}
     assert _colors(logo=None) == _colors(logo=True) == symbol and _colors(logo=False) == {"html": ""}
@@ -339,7 +351,18 @@ def test_every_scene_colour_has_a_place_and_a_fallback():
     names = re.findall(r"'(\w+)'", re.search(r"SCENE_COLORS = \[(.*?)\]", core).group(1))
     code = "".join(p.read_text(encoding="utf-8") for p in [TEMPLATE / "engine.js", *SCENES_DIR.glob("*.*")])
     used = re.findall(r"var\(--scn(\w+?)(?:Rgb)?([,)])", code)
-    assert {u[0].lower() + u[1:] for u, _ in used} == set(names) and all(end == "," for _, end in used)
+    shapes = {"scnDisc": "discs", **{var: name for name, (var, _) in adlib.SCENE_SHAPE.items()}}
+    assert re.search(r"SHAPE_VAR = \{(.*?)\}", core).group(1).strip() == ", ".join(
+        f"{name}: '{var}'" for var, name in [*list(shapes.items())[1:], ("scnDisc", "discs")])       # the page and adlib agree
+    assert {u[0].lower() + u[1:] for u, _ in used} == set(names) | {v[3:].lower() for v in shapes} and all(end == "," for _, end in used)
+
+
+def test_every_letter_corner_line_and_shadow_of_the_scenes_takes_the_shape():
+    # a size written without its multiplier would ignore the video's choice in one scene and follow it in the others
+    code = "\n".join(p.read_text(encoding="utf-8") for p in SCENES_DIR.glob("*.*"))
+    values = re.findall(r"(?:font-size|radius|border(?:-top|-bottom)?|box-shadow) *[:=] *([^;\"'}]*)", code)
+    assert len(values) > 90
+    assert not [v for v in values if re.search(r"[1-9]\d*px(?!\*var\(--scn(?:Text|Corner|Line|Shadow),1\))|50%", v.replace("var(--scnDisc,50%)", ""))]
 
 
 def test_every_factory_has_a_render_case():

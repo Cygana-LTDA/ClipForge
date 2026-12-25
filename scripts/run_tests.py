@@ -1276,6 +1276,62 @@ DOTNET_TEST_MIB = 450
 DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
 
 
+# --- the DLL of a lane is of the C# there is now ---
+#
+# MSBuild compiles again only when a source is newer than the DLL. Another agent may save a file while the compiler, which
+# has already read it, still works: the DLL comes out newer than the file it does not have, and the folder keeps the old
+# code until somebody touches the file (a focused test failed twice with an error already repaired, 24/12/2026). The same
+# happens to a file that comes with an old date. So each folder keeps what the sources were when its last build began.
+
+SOURCES_SEEN = "fontes.json"
+DOTNET_TESTS = ("ClipForge.Api.Tests", "ClipForge.Core.Tests")
+
+
+def dotnet_sources(root: Path) -> dict[str, list[int]]:
+    """{file of backend/: [date, size]} of what MSBuild compiles."""
+    found = {}
+    for base, folders, files in os.walk(root / "backend"):
+        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        for name in files:
+            if name.endswith((".cs", ".csproj", ".props")):
+                path = Path(base, name)
+                with suppress(OSError):                 # it went away while we looked
+                    info = path.stat()
+                    found[path.relative_to(root).as_posix()] = [info.st_mtime_ns, info.st_size]
+    return found
+
+
+def outdated_dlls(lane: str, root: Path = ROOT, sources: dict[str, list[int]] | None = None) -> dict[str, Path]:
+    """{project: its DLL in obj/} of those MSBuild would take for good and that may not have the C# of now."""
+    output = root / DOTNET_OUTPUT / lane
+    try:
+        seen = json.loads((output / SOURCES_SEEN).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}                                       # a folder of before this file, or half written: all of it again
+    old = {}
+    for name, now in (dotnet_sources(root) if sources is None else sources).items():
+        project = (name.split("/") + [""])[2]           # backend/src|tests/<project>/…; Shared is compiled in both
+        for one in DOTNET_TESTS if project == "Shared" else (project,):
+            dll = output / "obj" / one / "debug" / f"{one}.dll"
+            if one not in old and seen.get(name) != now and dll.is_file() and dll.stat().st_mtime_ns >= now[0]:
+                old[one] = dll
+    return old
+
+
+def before_the_build(lane: str, root: Path = ROOT) -> None:
+    """Right before MSBuild, by who holds the folder: takes away the DLLs it would wrongly keep, and writes down the sources
+    it is going to read. Taken before it reads them, so what is saved from here on is seen as new by the next build."""
+    sources = dotnet_sources(root)
+    if old := outdated_dlls(lane, root, sources):
+        say(f"{', '.join(sorted(old))}: compilo de novo, porque um arquivo mudou durante a última compilação ou veio com data antiga (ou a pasta é de antes desta conferência)")
+        for dll in old.values():
+            dll.unlink(missing_ok=True)
+    stamp = root / DOTNET_OUTPUT / lane / SOURCES_SEEN
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.with_suffix(".tmp").write_text(json.dumps(sources), encoding="utf-8")
+    os.replace(stamp.with_suffix(".tmp"), stamp)
+
+
 def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
     """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
     neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
@@ -1291,7 +1347,7 @@ def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
                     return True
             except OSError:
                 return True                         # it went away while we looked
-    return False
+    return any(project not in others for project in outdated_dlls(lane, root))
 
 
 def record_ram_mib(suite: str, record: dict) -> float | None:
@@ -1707,6 +1763,11 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
 
 
 OUT_OF_THE_LANE = "fora-da-faixa"
+# Runs of the quick lane that may wait for the machine out of it, besides the one place that every lane has. With that
+# place alone, one that waited for 33 minutes and then ran for 8 kept the next two in the lane, 20 minutes each, and all
+# the short ones behind them (24/12/2026). They hold nothing while they wait: the slots of the machine limit who runs.
+# The general lane has none: its next whole suite is told what passed meanwhile, and joins the deliveries of the others.
+WAITERS_OUT = {QUICK: 4}
 
 
 class LaneTicket(str):
@@ -1719,8 +1780,9 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     """Around what a run does in its lane: when it waits for the machine longer than WAITS_S, or runs longer than
     OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine, which decides
     what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that would have
-    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time out of each lane, and only when somebody waits for something
-    else: the same request waits for this one and reuses it. Yields what tells whether the machine was given."""
+    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time
+    out of each lane, and those of WAITERS_OUT that still wait; and only when somebody waits for something else: the same
+    request waits for this one and reuses it. Yields what tells whether the machine was given."""
     clock = {"since": time.monotonic(), "running": False}
 
     def machine_given(running: bool) -> None:
@@ -1733,6 +1795,17 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     queue, done = lane_queue(lane), threading.Event()
     folder = queue.parent / OUT_OF_THE_LANE
 
+    def a_place(running: bool):
+        """The open and locked file of a free place out of the lane, or None. Who waits leaves for last the one place that
+        serves who runs too, and that older copies of this file know."""
+        extra = [] if running else [f"-{n}" for n in range(2, 2 + WAITERS_OUT.get(lane, 0))]
+        for name in (*extra, ""):
+            handle = open(folder.parent / f"{OUT_OF_THE_LANE}{name}.lock", "a+b")
+            if jq._try_lock(handle):
+                return handle
+            handle.close()
+        return None
+
     def watch() -> None:
         while not done.wait(poll):
             running, limit = clock["running"], OVERRUNS_S[lane] if clock["running"] else WAITS_S
@@ -1740,12 +1813,14 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                     t.name != ticket and jq._description(t, 10000) != " ".join(description.split()) for t in jq.live_tickets(queue)):
                 continue
             folder.mkdir(parents=True, exist_ok=True)
-            with open(folder.parent / f"{OUT_OF_THE_LANE}.lock", "a+b") as only_one:
-                if not jq._try_lock(only_one):
-                    continue
+            if (place := a_place(running)) is None:
+                continue
+            with place:
                 try:
                     # the ticket goes on existing here: a run that one of our tests starts still finds its parent
                     with open(folder / ticket, "w+", encoding="utf-8") as mine:
+                        mine.write(" ".join(description.split()))       # for --status; before the lock, which moves to its far offset
+                        mine.flush()
                         jq._try_lock(mine)
                         why = f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: " if limit else ""
                         say(f"{why}a {LANES[lane]} vai para o próximo, e eu sigo com o meu lugar na fila da máquina")
@@ -1754,7 +1829,7 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
                         jq._unlock(mine)
                     (folder / ticket).unlink(missing_ok=True)
                 finally:
-                    jq._unlock(only_one)
+                    jq._unlock(place)
             return
 
     thread = threading.Thread(target=watch, daemon=True)
@@ -1764,6 +1839,31 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
     finally:
         done.set()
         thread.join(timeout=10)
+
+
+def lane_status(lane: str) -> None:
+    """The lane, and what each run that has its turn or has left it waits for in the machine."""
+    queue, now = lane_queue(lane), time.time_ns()
+    jq.status(queue, f"suítes de teste, {LANES[lane]}")
+    machine = scheduler.scheduler_dir() / "queue"
+    jobs = {job.ticket.pid: job for job in scheduler.live_jobs(machine)}
+
+    def in_the_machine(ticket) -> str:
+        if (job := jobs.get(ticket.pid)) is None:
+            return "sem trabalho na máquina neste momento"
+        return "rodando" if job.state == "running" else f"espera a máquina: {(job.info or {}).get('waitReason') or 'ainda sem motivo'}"
+
+    has_the_turn = (jq.read_running(queue) or {}).get("ticket")
+    for ticket in jq.live_tickets(queue) if queue.exists() else []:
+        if ticket.name == has_the_turn:
+            say(f"tem a vez, pid {ticket.pid}: {in_the_machine(ticket)}")
+    for path in sorted((queue.parent / OUT_OF_THE_LANE).glob("*.ticket")):
+        if not jq._is_stale(path, now):                                 # left by a run that was killed
+            ticket = jq.parse_ticket(path)
+            what = jq._description(ticket, 160)
+            if what == "?" and ticket.pid in jobs:                      # an older copy writes no description
+                what = jobs[ticket.pid].describe(160)
+            say(f"cedeu a faixa, há {(now - ticket.enqueued_ns) / 1e9:.0f} s, pid {ticket.pid}: {what} — {in_the_machine(ticket)}")
 
 
 @contextmanager
@@ -1848,6 +1948,7 @@ def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ra
             if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
                 continue
             say(f"{name}: compilo antes de entrar na fila")
+            before_the_build(folder, root)
             code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
                                root, env, ram_mib, Peaks())
             if code:
@@ -2216,6 +2317,8 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             continue
         report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
+        if step.kind == "dotnet" and not {"--artifacts-path", "--no-build"} & set(step_args):
+            before_the_build(lane, root)
         if quick and step.tests:
             step_args = quick_args(step, step_args)
         if step.kind == "script" and step.tests and splits(name, args):
@@ -2340,7 +2443,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
         if render_out:
             env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
         code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
-        found = read_times(step, [trx or times], root)
+        found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
         if code and not any(test.failed for test in found):
             say(f"a segunda medição terminou com o código {code}")
             for test in found:
@@ -2367,6 +2470,7 @@ def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
         cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+        env[time_limit.TWICE_ENV] = "1"         # by itself, a test would pay for the start of the process
     try:
         if step.kind == "node":
             return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]
@@ -2442,6 +2546,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     """Compiled once; then each part is a test process over the same DLL, with its own filter."""
     split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
     output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
+    before_the_build(lane, root)
     code = run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
     if code:
         return code
@@ -2763,9 +2868,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if options.status:
         try:
-            for lane, label in LANES.items():
-                jq.status(lane_queue(lane), f"suítes de teste, {label}")
-            say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
+            for lane in LANES:
+                lane_status(lane)
         except OSError:                                         # `--status | head` closed the pipe
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         return 0

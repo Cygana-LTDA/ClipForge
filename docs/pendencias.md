@@ -101,14 +101,6 @@ O que falta: `docs/melhorias-producao.md`.
 Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
 O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
 
-### Anúncios verticais
-
-
-104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
-    sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
-151. **Trilha gerada com menos limites.** Hoje: 50 a 200 BPM, quatro escalas e progressão de quatro acordes.
-152. **Outros pontos de partida de cor da imagem.** O anúncio só tem `lotus-dark` e `neutral`; o resto é ajuste campo a campo.
-153. **Formas das cenas do anúncio.** Tamanho de letra, cantos e formas das cenas só mudam pelo CSS do vídeo.
 
 ### Clipes verticais de live
 
@@ -245,16 +237,12 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Edição
 
-105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
-    simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
-135. **Edição na tela deitada: falta o resto.** Ainda recusa com mensagem, e quem libera é: seguir a pessoa (3D); capa das variantes e
-    exportação longa em pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
-    **Na tela do programa** falta escolher como entra uma imagem que não é 16:9 (`original` e `picture`) e ler das capacidades o que
-    já está lá: limites, posições de partida, perfil de leitura e volume (`formats.screens`) e a frase de cada recusa
-    (`refusedInHorizontal.reasons`). As capacidades ainda não dizem se o original do projeto pede a escolha e que a capa da variante
-    é recusada.
-    A 3D já mede e propõe o enquadramento ([regra](index.html#pessoa-deitada)), e o `finish-video` deitado já existe; falta aceitar
-    `personFraming` no pedido e mostrar as escolhas, `message` e `enlargement` na tela.
+135. **Edição na tela deitada: falta o resto.** Faltam a capa das variantes, recusada com mensagem, e a
+    exportação acima de 20 min, em pedaços e com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+    As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa) e que
+    a capa da variante é recusada. A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
+    **Na tela do programa** falta mostrar os campos de `personFraming`, `message` e `enlargement` do reenquadramento: sem `size`, o
+    pedido é recusado.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.

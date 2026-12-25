@@ -109,10 +109,20 @@ def still_there(group: str, name: str, root: Path) -> bool:
             text = (root / group).read_text(encoding="utf-8-sig")
             leaf = name.rpartition("::" if group.endswith(".py") else " > ")[2]
             return bool(re.search(rf"def {re.escape(leaf)}\b", text)) if group.endswith(".py") else leaf in text
-        source = dotnet_source(group.rpartition(".")[2], root)
-        return source is not None and bool(re.search(rf"\b{re.escape(name)}\s*\(", source))
+        return any(re.search(rf"\b{re.escape(name)}\s*\(", source) for source in dotnet_sources(group, root))
     except OSError:
         return False
+
+
+def made_by(listed: str, name: str, source: str) -> bool:
+    """Whether a listed test of node, whose name the code puts together, is the one that ran as `name`. The list has what
+    the code says: `quadro ${n}`, or only the 'desempenho: ' of 'desempenho: ' + profile."""
+    if name in source:
+        return False                        # written whole: it is another test
+    if "${" in listed:
+        return re.fullmatch(".*".join(map(re.escape, re.split(r"\$\{[^{}]*\}", listed))), name) is not None
+    leaf = re.escape(listed.rpartition(" > ")[2])
+    return bool(leaf) and name.startswith(listed) and re.search(rf"""(['"`]){leaf}\1\s*\+""", source) is not None
 
 
 def listed_as(group: str, name: str, root: Path, renamed: dict[str, str], known: dict) -> tuple[str, str] | None:
@@ -123,6 +133,10 @@ def listed_as(group: str, name: str, root: Path, renamed: dict[str, str], known:
     if was is not None:
         place = split_name(was)
         return place if place[1] in known.get(place[0], {}) and not still_there(*place, root) else None
+    if group.endswith((".ts", ".mjs")) and (root / group).is_file():
+        source = (root / group).read_text(encoding="utf-8")
+        if (old := next((old for old in known.get(group, {}) if made_by(old, name, source)), None)) is not None:
+            return group, old
     runner = lambda g: g.rpartition(".")[2] if is_file(g) else "cs"
     for old, tests in known.items():
         if name in tests and runner(old) == runner(group) and not still_there(old, name, root):
@@ -245,7 +259,28 @@ def read_pytest(path: Path) -> list[Timed]:
 
 # --- .NET ---------------------------------------------------------------------------------------
 
-def read_trx(path: Path) -> list[Timed]:
+TWICE_ENV = "CLIPFORGE_TESTS_TWICE"     # backend/tests/Shared/MeasuredTwice.cs
+# What the first test of a .NET process may pay for the others (JIT, database, libraries). Measured on 25/12/2026: the same
+# tests took 1.1 to 1.9 s less in the second pass, and one took 3.4 s by itself against 0.87 s in the whole suite.
+COLD_START_S = 3.0
+
+
+def warm_seconds(passes: list[tuple[str, str, float]]) -> dict[str, float]:
+    """[(start, case, seconds)] of a test that ran twice in one process -> its cases as in the second pass. Of what the
+    first one took more, only COLD_START_S is forgiven: a test that keeps its slow work for the second pass is slow."""
+    by_case: dict[str, list[float]] = {}
+    for _, case, seconds in sorted(passes):
+        by_case.setdefault(case, []).append(seconds)
+    half = {case: len(took) // 2 for case, took in by_case.items()}         # 0 where the project has no second pass
+    warm = {case: sum(took[half[case]:]) for case, took in by_case.items()}
+    if any(half.values()):
+        first = min(passes)[1]
+        cold = sum(sum(took[:half[case]] or took) for case, took in by_case.items())
+        warm[first] += max(0.0, cold - COLD_START_S - sum(warm.values()))
+    return warm
+
+
+def read_trx(path: Path, twice: bool = False) -> list[Timed]:
     found: dict[str, Timed] = {}
     try:
         root = ET.parse(path).getroot()
@@ -256,16 +291,21 @@ def read_trx(path: Path) -> list[Timed]:
             method = next(child for child in item if child.tag.endswith("}TestMethod"))
             found[item.get("id")] = Timed(method.get("className"), method.get("name"))
     tests: dict[str, Timed] = {}
+    passes: dict[str, list[tuple[str, str, float]]] = {}
     for item in root.iter():
         if item.tag.endswith("}UnitTestResult"):
             one = found[item.get("testId")]
             test = tests.setdefault(one.test, one)
             hours, minutes, rest = (item.get("duration") or "0:0:0").split(":")
             case = item.get("testName", "").removeprefix(one.test)
-            test.cases[case] = test.cases.get(case, 0.0) + int(hours) * 3600 + int(minutes) * 60 + float(rest)
+            seconds = int(hours) * 3600 + int(minutes) * 60 + float(rest)
+            test.cases[case] = test.cases.get(case, 0.0) + seconds
+            passes.setdefault(one.test, []).append((item.get("startTime", ""), case, seconds))
             if item.get("outcome") == "NotExecuted":
                 test.skipped.add(case)
             test.failed |= item.get("outcome", "Passed") not in ("Passed", "NotExecuted")
+    for name, test in tests.items() if twice else ():
+        test.cases = warm_seconds(passes[name])
     return list(tests.values())
 
 
@@ -276,17 +316,23 @@ def _dotnet_files(root: Path) -> tuple[str, ...]:
                  if not {"bin", "obj"} & set(path.parts))
 
 
-def dotnet_source(owner: str, root: Path) -> str | None:
-    return next((text for text in _dotnet_files(root) if re.search(rf"\bclass {re.escape(owner)}\b", text)), None)
+def dotnet_sources(group: str, root: Path) -> list[str]:
+    """Every file that has a piece of the class: a `partial` one is in several, and the mark may be in any of them. Those of
+    another class with the same name are left out when the namespace tells them apart."""
+    space, _, owner = group.rpartition(".")
+    found = [text for text in _dotnet_files(root) if re.search(rf"\bclass {re.escape(owner)}\b", text)]
+    return [text for text in found if re.search(rf"^\s*namespace {re.escape(space)}\s*[;{{\r\n]", text, re.M)] or found[:1]
 
 
 def dotnet_kind(test: Timed, root: Path) -> str:
     """A TRX does not say the category, so the source does: the attributes right before the method or its class."""
     owner = test.group.rpartition(".")[2]
-    source = dotnet_source(owner, root) or ""
-    marks = "".join(found[1] for found in re.finditer(
+    sources = dotnet_sources(test.group, root)
+    marks = "".join(found[1] for source in sources for found in re.finditer(
         rf"((?:^[ \t]*\[.*\][ \t]*\r?\n)+)^[^\n]*(?:\bclass {re.escape(owner)}\b|\b{re.escape(test.name)}[ \t]*\()", source, re.M))
-    return RENDER if '"Render"' in marks else PROCESS if STARTS_PROCESS.search(source) else LOGIC
+    # a process in another file of the class gives no time to this test
+    its_own = [source for source in sources if re.search(rf"\b{re.escape(test.name)}[ \t]*\(", source)] or sources
+    return RENDER if '"Render"' in marks else PROCESS if any(map(STARTS_PROCESS.search, its_own)) else LOGIC
 
 
 # --- node ---------------------------------------------------------------------------------------

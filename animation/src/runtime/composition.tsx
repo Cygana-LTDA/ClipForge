@@ -24,7 +24,7 @@ import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './environment.tsx';
 import { FrameProvider, HeldProvider, LayerProvider, SceneProvider } from './frame-context.tsx';
 import type { SurfaceName } from '../brand/types.ts';
-import { HostingProvider, type HostsLayers } from './hosted-layers.tsx';
+import { HostingProvider, type HostsLayers, type LayerClock } from './hosted-layers.tsx';
 import { ScreenProvider } from './screen.tsx';
 import { isAnimated, supportsTransition, transitionSides } from './transitions.ts';
 import { NarrationWordsProvider } from './words.tsx';
@@ -149,10 +149,15 @@ function LayerView({ layer, ...shared }: LayerViewProps) {
   const layerFrame = sceneFrame - layer.startFrame;
   let body: ReactNode = <Component props={layer.props} />;
   if (Component.hosts) {
-    const draw = (id: string, on?: SurfaceName) => {
+    const draw = (id: string, on?: SurfaceName, clock?: LayerClock) => {
       const inner = scene.layers.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase());
       if (!inner) throw new Error(`runtime.render_failed: a camada ${layer.id} aponta para ${id}, que não está na cena`);
-      return inner.startFrame <= sceneFrame && sceneFrame < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} surface={on ?? surface} /> : null;
+      const own = clock ? clock(sceneFrame - inner.startFrame) : sceneFrame - inner.startFrame;
+      if (own === null) return null;
+      // Both frames move together: what is counted from the start of a layer (a word, a cue) stays where it is.
+      const at = inner.startFrame + own;
+      const time = { sceneFrame: at, absoluteFrame: absoluteFrame - sceneFrame + at };
+      return inner.startFrame <= at && at < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} {...time} surface={on ?? surface} /> : null;
     };
     body = <HostingProvider draw={draw}>{body}</HostingProvider>;
   }
