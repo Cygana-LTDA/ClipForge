@@ -112,16 +112,19 @@ public sealed partial class SequenceReviewRenderer
     private const string UntaggedCanvas = ",setsar=1[base]";
 
     /// <summary>30 seconds of picture. An interruption costs at most this much, and a video of 20 minutes has 40.</summary>
-    internal int PieceFrames { get; init; } = 900;
+    internal const int UsualPieceFrames = 900;
+    internal int PieceFrames { get; init; } = UsualPieceFrames;
     /// <summary>The sound is quick and is always read from the start of each cut, for the filters of the voice. So it goes out in stretches as
     /// long as they can be: this many cuts, each one an input of FFmpeg. Windows takes a command of some 170.</summary>
-    internal int SoundCuts { get; init; } = 60;
+    internal const int UsualSoundCuts = 60;
+    internal int SoundCuts { get; init; } = UsualSoundCuts;
     /// <summary>The free space of the disk of a folder. A test puts its own.</summary>
     internal Func<string, long> FreeBytes { get; init; } = folder => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace;
 
     /// <summary>Only the horizontal is divided: the vertical goes out in one run, with the bytes it always had.</summary>
-    internal bool InPieces(SequenceDocument document, SequenceReviewSpec spec) =>
-        spec.Mode == "export" && SequenceHorizontal.Is(document.Format) && spec.EndFrame - spec.StartFrame > PieceFrames;
+    internal bool InPieces(SequenceDocument document, SequenceReviewSpec spec) => InPieces(document, spec, PieceFrames);
+    internal static bool InPieces(SequenceDocument document, SequenceReviewSpec spec, int frames) =>
+        spec.Mode == "export" && SequenceHorizontal.Is(document.Format) && spec.EndFrame - spec.StartFrame > frames;
 
     /// <summary>
     /// Draws each window as a preview of it would, with the picture already encoded and the sound still in 32-bit floats, and joins them:
@@ -182,7 +185,7 @@ public sealed partial class SequenceReviewRenderer
         }
     }
 
-    private static IEnumerable<SequenceReviewSpec> Windows(SequenceReviewSpec spec, int frames)
+    internal static IEnumerable<SequenceReviewSpec> Windows(SequenceReviewSpec spec, int frames)
     {
         for (var from = spec.StartFrame; from < spec.EndFrame; from += frames)
             yield return spec with { StartFrame = from, EndFrame = Math.Min(spec.EndFrame, from + frames) };

@@ -15,6 +15,7 @@ internal static class SequenceReviewMemory
     private const double PictureMiB = 42, PictureMiBPerMegapixel = 12.6;    // a segment or a B-roll, at the size of its file
     private const double MovedMiB = 74, MovedMiBPerMegapixel = 21.2;        // a segment that moves, is blurred or follows somebody
     private const double GraphicMiB = 30;                                   // always at the size of the screen
+    private const double SoundMiB = 90, SoundMiBPerCutAndSecond = .0043;    // 60 cuts of an original of 120 s and of 1,200 s
     // Phones record 4K in HEVC with 10 bits, two bytes a sample. The project keeps the codec and not the depth, so only H.264 is taken as 8 bits.
     private const double DeepPicture = 1.95;
     private const double Slack = 1.15;
@@ -24,16 +25,27 @@ internal static class SequenceReviewMemory
     {
         if (width <= 0 || height <= 0 || spec.Mode is not ("frame" or "board" or "comparison" or "segment" or "export" or "qc")) return null;
         var megapixels = width * (double)height / 1e6 * (codec == "h264" ? 1 : DeepPicture);
-        // Images are drawn one at a time, each with only what it shows.
-        var windows = spec.Frames.Count > 0 ? spec.Frames.Select(frame => (From: frame, To: frame + 1)) : [(From: spec.StartFrame, To: spec.EndFrame)];
-        return Math.Ceiling(Slack * windows.Max(window => Window(document, window.From, window.To, megapixels)) / 10) * 10;
+        // Images are drawn one at a time, each with only what it shows. So are the pieces of a long export; its QC reads it all in one run.
+        var pieces = SequenceReviewRenderer.InPieces(document, spec, SequenceReviewRenderer.UsualPieceFrames);
+        var windows = spec.Frames.Count > 0 ? spec.Frames.Select(frame => (From: frame, To: frame + 1))
+            : pieces ? SequenceReviewRenderer.Windows(spec, SequenceReviewRenderer.UsualPieceFrames).Select(piece => (From: piece.StartFrame, To: piece.EndFrame))
+            : [(From: spec.StartFrame, To: spec.EndFrame)];
+        var most = windows.Max(window => Window(document, window.From, window.To, megapixels));
+        return Math.Ceiling(Slack * (pieces ? Math.Max(most, Sound(document)) : most) / 10) * 10;
     }
+
+    /// <summary>The sound of an export in pieces goes out apart, with many more cuts open than a piece of picture has. Each one reads the
+    /// whole index of the original, so here the length of the recording is what weighs.</summary>
+    private static double Sound(SequenceDocument document) => SoundMiB + Math.Min(document.Segments.Count, SequenceReviewRenderer.UsualSoundCuts) *
+        SoundMiBPerCutAndSecond * document.Source.DurationMicroseconds / 1e6;
 
     private static double Window(SequenceDocument document, long from, long to, double megapixels)
     {
         var finishes = document.Assembly?.Segments.ToDictionary(segment => segment.Input.Id, segment => segment.VideoFinish?.Settings);
-        // The one that ends where the window begins counts too: a transition holds its last frame.
-        var segments = document.Segments.Where(segment => segment.StartFrame < to && segment.EndFrame >= from)
+        // A transition still running where the window begins holds the last frame of a segment that already ended.
+        var held = document.Segments.Where(segment => segment.StartFrame <= from && segment.EndFrame > from &&
+            finishes?.GetValueOrDefault(segment.Id)?.Transition is { } transition && from - segment.StartFrame < transition.Frames).Select(segment => segment.StartFrame).ToHashSet();
+        var segments = document.Segments.Where(segment => segment.StartFrame < to && (segment.EndFrame > from || held.Contains(segment.EndFrame)))
             .Sum(segment => Moves(finishes?.GetValueOrDefault(segment.Id))
                 ? MovedMiB + MovedMiBPerMegapixel * megapixels : PictureMiB + PictureMiBPerMegapixel * megapixels);
         var broll = (document.Broll?.Items ?? []).Where(item => item.StartFrame < to && item.EndFrame > from)
