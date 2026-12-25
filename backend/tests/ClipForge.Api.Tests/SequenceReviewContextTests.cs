@@ -254,6 +254,8 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output)
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 
         var app = builder.Build();
+        // The only background work is the queue above: nothing here asks YouTube (YtDlpHealthMonitor).
+        Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), background => background is YtDlpHealthMonitor);
         app.MapEditingSequences();
         await app.StartAsync();
         return app;

@@ -141,7 +141,12 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
                 raise rt.UsageError("falta frontend/node_modules para este package-lock.json")
             port, web = options.port or free_port(), free_port() if options.web else None
             env = {**rt.child_env(python), "Urls": f"http://127.0.0.1:{port}", "Worker__PythonExecutable": python,
-                   "Youtube__Executable": python, "CLIPFORGE_API_URL": f"http://127.0.0.1:{port}/api",
+                   # the variables win, to try a yt-dlp before it reaches the shared .venv (youtube_trial.py)
+                   "Youtube__Executable": os.environ.get("Youtube__Executable") or python,
+                   "Youtube__DownloadTempRoot": os.environ.get("Youtube__DownloadTempRoot") or str(outer / "downloads"),
+                   # an empty database has no last check: each task would ask YouTube again
+                   "Youtube__HealthCheck__Enabled": "false",
+                   "CLIPFORGE_API_URL": f"http://127.0.0.1:{port}/api",
                    "VITE_CLIPFORGE_API_URL": f"http://127.0.0.1:{port}/api"}
             folder = copy / "backend" / "src" / "ClipForge.Api"
             servers.start("a API", ["dotnet", "run", "--no-launch-profile"], folder, env)

@@ -245,7 +245,8 @@ public sealed class YoutubeDownloadTests
         var runner = new StubProcessRunner((executable, arguments, ct) => executable == "deno"
             ? Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", ""))
             : Task.FromException<ProcessResult>(new ProcessFailedException("yt-dlp", new(1, "", "vídeo indisponível"))));
-        await Assert.ThrowsAsync<ProcessFailedException>(() => CreateService(runner).GetMetadataAsync("https://youtu.be/abc123", default));
+        var failure = await Assert.ThrowsAsync<YtDlpException>(() => CreateService(runner).GetMetadataAsync("https://youtu.be/abc123", default));
+        Assert.Contains("vídeo indisponível", Assert.IsType<ProcessFailedException>(failure.InnerException).Message);
     }
 
     [Fact]

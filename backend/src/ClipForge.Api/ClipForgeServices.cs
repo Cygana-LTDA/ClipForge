@@ -54,6 +54,8 @@ internal static class ClipForgeServices
         services.AddSingleton<TranscriptService>();
         services.AddSingleton<TranscriptRevisionService>();
         services.AddSingleton<YoutubeDownloadService>();
+        services.AddSingleton<YtDlpHealthStore>();
+        services.AddHostedService<YtDlpHealthMonitor>();
         services.AddSingleton<DownloadedVideoStorage>();
         services.AddSingleton<DownloadProgressStore>();
         services.AddSingleton<DownloadCoordinator>();
