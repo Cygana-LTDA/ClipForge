@@ -197,7 +197,7 @@ def test_voices_lists_the_language_and_why_one_is_missing(fake, capsys):
 # ------------------------------------------------------------- scene change guard
 
 def doc(*named, **root):
-    return {"contract": "clipforge.animation-document", "scenes": [{"name": n, "props": p} for n, p in named], **root}
+    return {"contract": "clipforge.animation-document", "width": 1080, "height": 1920, "scenes": [{"name": n, "props": p} for n, p in named], **root}
 
 
 def test_changed_scenes_reports_only_what_differs():
@@ -218,11 +218,23 @@ def test_diff_command_lists_changed_scenes(tmp_path, capsys):
 def test_check_probe_flags_each_mismatch():
     good = {"width": 1080, "height": 1920, "videoCodec": "h264", "frameRate": "30/1", "frames": 90,
             "audioStreams": 1, "audioCodec": "aac", "audioSampleRate": 48000}
-    assert composer.check_probe(good, "delivery", 90, True) == []
+    assert composer.check_probe(good, (1080, 1920), 90, True) == []
     bad = dict(good, width=720, frames=89, audioStreams=0)
-    problems = composer.check_probe(bad, "delivery", 90, True)
+    problems = composer.check_probe(bad, (1080, 1920), 90, True)
     assert len(problems) == 3
-    assert composer.check_probe(dict(good, width=720, height=1280), "draft", 90, False) == []
+    assert composer.check_probe(dict(good, width=720, height=1280), (720, 1280), 90, False) == []
+
+
+@pytest.mark.parametrize("document, draft, delivery", [((1080, 1920), (720, 1280), (1080, 1920)),
+                                                       ((1920, 1080), (1280, 720), (1920, 1080))])
+def test_the_expected_size_comes_from_the_document(document, draft, delivery):
+    summary = dict(zip(("width", "height"), document))
+    assert (composer.profile_size(summary, "draft"), composer.profile_size(summary, "delivery")) == (draft, delivery)
+
+
+def test_a_document_of_no_known_format_is_said_not_guessed():
+    with pytest.raises(composer.ComposerError, match="1080x1080"):
+        composer.profile_size({"width": 1080, "height": 1080}, "delivery")
 
 
 # ------------------------------------------------------------------- fake API server
@@ -265,7 +277,7 @@ class FakeApi:
                 pass
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
         return f"http://127.0.0.1:{self.server.server_address[1]}"
 
     def stop(self):
@@ -401,6 +413,21 @@ def test_render_refused_by_lint_gate_returns_1_and_does_not_poll(tmp_path, fake,
     assert composer.main(["render", "--state", state, "--out", str(tmp_path / "x.mp4")]) == 1
     assert "lint.contrast.low" in capsys.readouterr().err
     assert not (tmp_path / "x.mp4").exists()
+
+
+@pytest.mark.parametrize("width, height, code", [(1920, 1080, 0), (1080, 1920, 1)])
+def test_a_horizontal_delivery_is_checked_with_its_own_size(tmp_path, fake, capsys, monkeypatch, width, height, code):
+    monkeypatch.setattr(composer.shutil, "which", lambda name: None)
+    job = "33333333-3333-4333-8333-333333333333"
+    probe = {"width": width, "height": height, "videoCodec": "h264", "frameRate": "30/1", "frames": 120, "durationSeconds": 4.0,
+             "audioStreams": 1, "audioCodec": "aac", "audioSampleRate": 48000}
+    fake.routes[("GET", f"{BASE}/revisions/{REV}/document")] = lambda p, b: (200, doc(("A", 1), width=1920, height=1080))
+    fake.routes[("POST", "/api/animation/validate")] = lambda p, b: (200, {"valid": True, "issues": [], "summary": SUMMARY})
+    fake.routes[("POST", f"{BASE}/revisions/{REV}/renders")] = lambda p, b: (200, {
+        "job": {"id": job, "status": "completed"}, "output": {"probe": probe}})
+    fake.routes[("GET", f"/api/animation/renders/{job}/video")] = lambda p, b: (200, b"x")
+    assert composer.main(["render", "--state", state_file(tmp_path, fake), "--out", str(tmp_path / "x.mp4")]) == code
+    assert ("tamanho 1080x1920 (esperado 1920x1080)" in capsys.readouterr().err) == bool(code)
 
 
 def test_render_waits_downloads_and_checks_the_probe(tmp_path, fake, capsys, monkeypatch):

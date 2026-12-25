@@ -22,7 +22,8 @@
   prévia como se fosse uma tela de 6 polegadas; contraste 4,5:1 (3:1 em texto
   grande), tempo para ler, sem texto fino sobre fundo movimentado.
 - **Áreas seguras**: nada importante sob a interface da rede (a mínima do
-  motor: topo 120, base 340, laterais 48/130; a conservadora, de anúncio,
+  motor na vertical: topo 120, base 340, laterais 48/130; na horizontal, topo e
+  base 56, laterais 96; a conservadora, de anúncio,
   é só aviso). A legenda não cobre o conteúdo.
 - **Sem flash** que pisque forte na tela inteira.
 - Cores e fontes **só pelos tokens do kit**; siga o `do`/`dont` do guia da
@@ -41,8 +42,8 @@
 
 **Plataforma**
 
-- Vídeo vertical 1080 × 1920 a 30 fps. Shorts até 180 s (erro acima), Reels do
-  Facebook até 90 s (aviso).
+- Vídeo a 30 fps. Vertical, 1080 × 1920: Shorts até 180 s (erro acima), Reels do
+  Facebook até 90 s (aviso). Horizontal, 1920 × 1080: até 20 min (erro acima).
 - Conteúdo repetitivo em série viola a regra de conteúdo inautêntico do YouTube.
 - O que cada plataforma exige para publicar (legenda, hashtags, disclosure de
   conteúdo sintético quando a voz é clonada) é do usuário e do pacote de

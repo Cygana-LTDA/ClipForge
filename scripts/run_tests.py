@@ -208,7 +208,7 @@ AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
-FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"]}
+FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}
 FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
                  "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
