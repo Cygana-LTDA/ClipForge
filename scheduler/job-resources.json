@@ -168,12 +168,12 @@
       "render": true,
       "estimate": null,
       "stages": {
-        "scripts": {"cpuPercent": 9, "ramMiB": 153, "vramMiB": 0},
+        "scripts": {"cpuPercent": 9, "ramMiB": 185, "vramMiB": 0},
         "scheduler": {"cpuPercent": 18, "ramMiB": 224, "vramMiB": 0},
         "vertical-ad": {"cpuPercent": 28, "ramMiB": 3700, "vramMiB": 418},
         "scene3d": {"cpuPercent": 19, "ramMiB": 1358, "vramMiB": 0},
         "pixelstudio": {"cpuPercent": 9, "ramMiB": 3165, "vramMiB": 0},
-        "library": {"cpuPercent": 8, "ramMiB": 126, "vramMiB": 0},
+        "library": {"cpuPercent": 8, "ramMiB": 565, "vramMiB": 0},
         "clip-producer": {"cpuPercent": 4, "ramMiB": 41, "vramMiB": 0},
         "animation-golden": {"cpuPercent": 33, "ramMiB": 1475, "vramMiB": 0},
         "worker": {"cpuPercent": 10, "ramMiB": 135, "vramMiB": 0},
@@ -182,11 +182,11 @@
         "animation-benchmarks": {"cpuPercent": 7, "ramMiB": 91, "vramMiB": 0},
         "core": {"cpuPercent": 17, "ramMiB": 455, "vramMiB": 0},
         "api": {"cpuPercent": 52, "ramMiB": 4160, "vramMiB": 181},
-        "animation": {"cpuPercent": 50, "ramMiB": 1596, "vramMiB": 0},
+        "animation": {"cpuPercent": 50, "ramMiB": 2050, "vramMiB": 0},
         "animation-render": {"cpuPercent": 23, "ramMiB": 393, "vramMiB": 0},
-        "frontend": {"cpuPercent": 18, "ramMiB": 599, "vramMiB": 0}
+        "frontend": {"cpuPercent": 18, "ramMiB": 830, "vramMiB": 0}
       },
-      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas clip-producer e animation-golden são de 23/12/2026 e as pixelstudio e library de 24/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros: a pixelstudio foi de 561 a 3.165 MiB quando os testes passaram a sintetizar músicas inteiras. As linhas vertical-ad, api e animation-golden valem todas as partes da suíte juntas (run_tests.py, SPLITS; 24/12/2026: duas partes do anúncio usaram 2.959 MiB, e quatro conjuntos dourados, 1.141 MiB sem o que os processos dividem; a api, uma parte por vez, usou até 1.161 MiB e 13% da CPU, e a linha soma quatro); a rodada declara só as partes que vai abrir. Uma execução focada declara a suíte inteira, ou a memória que ela mesma ou as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre elas, e uma execução de ponta a ponta (E2E) a máquina inteira"
+      "source": "scheduler.py --measure -- python scripts/run_tests.py --measure <suíte> no desktop, uma suíte por vez, máquina parada (22/12/2026, scripts/measure_suites.py; a do vertical-ad medida de novo depois de o test_build_blocks deixar de ocupar 9,6 GB, e a scheduler ao ganhar suíte própria): RAM, CPU média e VRAM de cada suíte inteira em stages; a linha vale o pior de cada recurso. As linhas clip-producer e animation-golden são de 23/12/2026 e as pixelstudio e library de 24/12/2026, pela árvore de processos da suíte (run_tests.py --measure), com a máquina em uso por outros: a pixelstudio foi de 561 a 3.165 MiB quando os testes passaram a sintetizar músicas inteiras. A RAM das linhas animation, frontend, library e scripts é o maior pico que as rodadas do dia a dia guardaram em 24 e 25/12/2026 (1.862, 753, 513 e 176 MiB), com folga de 5% a 10%, porque a suíte cresceu e passava da linha antiga. As linhas vertical-ad, api e animation-golden valem todas as partes da suíte juntas (run_tests.py, SPLITS; 24/12/2026: duas partes do anúncio usaram 2.959 MiB, e quatro conjuntos dourados, 1.141 MiB sem o que os processos dividem; a api, uma parte por vez, usou até 1.161 MiB e 13% da CPU, e a linha soma quatro); a rodada declara só as partes que vai abrir. Uma execução focada declara a suíte inteira, ou a memória que ela mesma ou as focadas daquela suíte já usaram na máquina. Várias suítes numa rodada declaram os maiores picos entre o que cada uma declararia sozinha, e uma execução de ponta a ponta (E2E) a máquina inteira"
     }
   }
 }
