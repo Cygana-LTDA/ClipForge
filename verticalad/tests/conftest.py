@@ -13,6 +13,30 @@ import adpaths  # noqa: E402
 for _folder in (Path(__file__).resolve().parent, *(Path(__file__).resolve().parent / name for name in adpaths.SUBJECTS)):
     if str(_folder) not in sys.path:
         sys.path.append(str(_folder))
+import quick_media  # noqa: E402
+from frame_determinism import shell_path  # noqa: E402
+
+# Before the tests are collected: their skip marks look for a browser while they are imported.
+_NO_TEST_BROWSER = quick_media.use_test_browser(shell_path())
+
+
+def pytest_configure(config):
+    if _NO_TEST_BROWSER:
+        config.issue_config_time_warning(UserWarning(_NO_TEST_BROWSER), stacklevel=2)
+
+
+@pytest.fixture
+def everyday_browser(monkeypatch):
+    """No CHROME_PATH: the program looks for the browser by itself, as in a delivery."""
+    monkeypatch.delenv(quick_media.ENV, raising=False)
+
+
+@pytest.fixture
+def common_chrome(monkeypatch):
+    """The Chrome installed on the machine, named in CHROME_PATH. Without one, the search of the program."""
+    monkeypatch.delenv(quick_media.ENV, raising=False)
+    if path := quick_media.common_chrome():
+        monkeypatch.setenv(quick_media.ENV, path)
 
 
 @pytest.fixture(autouse=True)
