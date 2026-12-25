@@ -302,7 +302,8 @@ let out;
 try {
   if (spec.page) ctx.Scenes.colors(spec.page);
   const el = ctx.Scenes.mount(document.body, 'x', '', { colors: spec.scene });
-  out = { page: document.documentElement.vars, scene: el.vars };
+  if ('logo' in spec) out = { html: ctx.Scenes.logo(spec.logo === null ? undefined : spec.logo, 40) };
+  else out = { page: document.documentElement.vars, scene: el.vars };
 } catch (e) { out = { error: e.message }; }
 console.log(JSON.stringify(out));
 """
@@ -322,6 +323,14 @@ def test_colours_are_only_written_when_the_video_picks_them():
     assert got["scene"] == {"--accent": "#0A0B0C", "--accentRgb": "10,11,12", "--problemInk": "#FFFFFF", "--problemInkRgb": "255,255,255",
                             "--scnProblemInk": "#FFFFFF", "--scnProblemInkRgb": "255,255,255"}
     assert "tinta" in _colors(scene={"tinta": "#102030"})["error"] and "#RRGGBB" in _colors(page={"ink": "red"})["error"]
+
+
+@needs_node
+def test_the_logo_of_a_card_is_the_symbol_until_the_video_picks_another():
+    symbol = {"html": '<img src="logo-symbol.svg" style="width:40px">'}
+    assert _colors(logo=None) == _colors(logo=True) == symbol and _colors(logo=False) == {"html": ""}
+    assert '<img src="logos/symbolDark.svg" style="width:40px" onerror=' in _colors(logo="symbolDark")["html"]
+    assert "kit" in _colors(logo="../x")["error"] and "kit" in _colors(logo="onDark")["error"]
 
 
 def test_every_scene_colour_has_a_place_and_a_fallback():

@@ -86,7 +86,7 @@ As cores das cenas se trocam no `timeline.js`. Sem escolha, cada peça sai com a
 | `avatarInk` | iniciais do avatar e letra do ícone de arquivo | branco ou o `ink` |
 | `glitch` | as faixas claras do glitch, só em `Scenes.colors` | `#78E6FF` |
 
-O valor é `#RRGGBB`. Nome desconhecido ou outro formato é erro, com a lista dos nomes. Trocou o fundo, confira num quadro do `preview.py` se o texto ainda se lê; com `card` claro, escolha também `ink` e `surface`. O símbolo da marca no cabeçalho é a imagem do kit e não muda de cor: `logo: false` o esconde.
+O valor é `#RRGGBB`. Nome desconhecido ou outro formato é erro, com a lista dos nomes. Trocou o fundo, confira num quadro do `preview.py` se o texto ainda se lê; com `card` claro, escolha também `ink` e `surface`. O símbolo da marca no cabeçalho é a imagem do kit e não muda de cor. Num card claro, `logo: "<chave>"` usa outro logotipo do kit, como a [versão escura](../brands/README.md), e `logo: false` o esconde.
 
 **Elementos do template** (celular, painel, chips, chamada, tela final) não são cenas. As cores e os tamanhos deles mudam em `overlay.css`, com `!important` quando o valor está escrito no próprio elemento: `#chipNext{background:#222 !important;color:#fff !important}`.
 
@@ -138,7 +138,7 @@ O `review.py` acusa `overlay sobre texto do site: <elemento> a-b s (trecho R3)` 
 
 As mesas mudam de lugar e os pontos antigos ficam onde estavam (o problema). As mesas sem ponto ganham um X. Depois entram pinos, pontos da sala e dos equipamentos e os cabos novos.
 
-- **Dados:** `title`, `note {before, after}` (selo no cabeçalho), `size [w,h]` (padrão 460×520, em unidades do SVG), `rack {x, y, label}`, `desks [{at:[x,y], to:[x,y], lost}]`, `room {x, y, w, h, points}`, `equipment [{at:[x,y], icon:'printer'|'tv'|'wifi'|'camera', label}]`, `logo` (`false` esconde o símbolo), `footnote`.
+- **Dados:** `title`, `note {before, after}` (selo no cabeçalho), `size [w,h]` (padrão 460×520, em unidades do SVG), `rack {x, y, label}`, `desks [{at:[x,y], to:[x,y], lost}]`, `room {x, y, w, h, points}`, `equipment [{at:[x,y], icon:'printer'|'tv'|'wifi'|'camera', label}]`, `logo` (`false` esconde o símbolo; uma chave de `logos` do kit usa aquele logotipo), `footnote`.
 - **Marcos:** `move`, `lost`, `clear` (apaga cabos, pontos antigos e X), `desks`, `room`, `equipment`, `cables` e `oldCables` (início dos cabos antigos; padrão `in` ou 0).
 - **Padrão:** `{x:44, y:280, width:500}`.
 
@@ -189,7 +189,7 @@ A linha do arquivo perdido pisca, se desfaz em pixels e some com desfoque. Um av
 
 Card com balões na cor da marca, diferente do celular WhatsApp do template. As mensagens entram nos marcos e empurram o histórico para cima. Mensagens `in` mostram os pontinhos de digitação antes.
 
-- **Dados:** `title`, `sub`, `status`, `avatar {initials, color}` ou `logo: true`, `messages [{from:'in'|'out'|'day', text, time, label, typing}]`, `height` (área das mensagens, padrão 300), `footnote`.
+- **Dados:** `title`, `sub`, `status`, `avatar {initials, color}` ou `logo` (`true`, ou uma chave de `logos` do kit), `messages [{from:'in'|'out'|'day', text, time, label, typing}]`, `height` (área das mensagens, padrão 300), `footnote`.
 - **Marcos:** `msgs [t por mensagem]`. Uma mensagem sem tempo, ou com tempo ≤ `in`, é histórico e aparece desde o início.
 - **Opções:** `typing` (padrão 0,4 s).
 - **Padrão:** `{x:44, y:290, width:470}`.
@@ -205,7 +205,7 @@ Card com balões na cor da marca, diferente do celular WhatsApp do template. As 
 
 Logo, título, subtítulo e etapas numeradas que viram ✓ nos marcos, com botão opcional que pulsa. Serve para "como fazemos" ou "o que está incluído". O card de CTA do template, com toggles, continua sendo a oferta do trecho D. No `scenes-demo`, o card de serviço o substitui.
 
-- **Dados:** `title`, `sub`, `logo` (`false` esconde o símbolo), `steps []`, `mark` (o sinal da etapa feita, padrão `✓`), `button`, `footnote`.
+- **Dados:** `title`, `sub`, `logo` (`false` esconde o símbolo; uma chave de `logos` do kit usa aquele logotipo), `steps []`, `mark` (o sinal da etapa feita, padrão `✓`), `button`, `footnote`.
 - **Marcos:** `steps [t...]` e `button`.
 - **Padrão:** `{x:44, y:860, width:500}`.
 

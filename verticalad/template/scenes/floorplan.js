@@ -47,7 +47,7 @@
       <text x="${rack.x + 26}" y="${rack.y + 6}" font-size="16" font-weight="800" fill="var(--scnInk,#DDD)">${txt(rack.label)}</text>
       ${oldCables}${oldPts}${newCables}${equipSvg}${deskSvg}${lost}${pins}</svg>`;
     const html = `<div class="scn-card">
-      <div class="scn-head">${d.logo === false ? '' : '<img src="logo-symbol.svg" style="width:34px">'}<div class="scn-title">${txt(d.title)}</div><div class="scn-pill scn-fp-note"></div></div>
+      <div class="scn-head">${NS.logo(d.logo, 34)}<div class="scn-title">${txt(d.title)}</div><div class="scn-pill scn-fp-note"></div></div>
       <div style="padding:0 20px">${svg}</div>
       <div class="scn-foot">${txt(d.footnote)}</div></div>`;
     const el = NS.mount(root, 'floorplan', html, o);

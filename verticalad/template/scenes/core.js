@@ -43,6 +43,16 @@
   // like the template's data-k fields). Missing values become empty strings, never "undefined".
   NS.txt = v => (v === undefined || v === null) ? '' : String(v);
 
+  // The brand's symbol in a card header, or '' without one (`logo: false`). `logo: "<key>"` is another logo of the
+  // kit, for a light card where the white symbol disappears; build.py copies them all to logos/. A key the kit lacks
+  // stops the render: an <img> that fails would only leave a hole in the video.
+  NS.logo = function (v, width) {
+    if (v === false) return '';
+    if (typeof v !== 'string') return `<img src="logo-symbol.svg" style="width:${width}px">`;
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v) || v === 'onDark') throw new Error(`Scenes: logo must be the name of a logo of the brand kit, got "${v}"`);
+    return `<img src="logos/${v}.svg" style="width:${width}px" onerror="throw new Error('Scenes: the brand kit has no logo ${v}')">`;
+  };
+
   NS.opts = function (opts, defaults) { return Object.assign({ exit: 'left' }, defaults || {}, opts || {}); };
 
   // Colours the video picks: `opts.colors` paints one scene, `Scenes.colors({...})` at the top of
