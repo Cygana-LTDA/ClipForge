@@ -285,8 +285,9 @@ public sealed partial class SequenceReviewRenderer
             matrix ??= Known(stream, "color_space");
             range ??= Known(stream, "color_range");
         }
-        var tags = string.Join(':', new[] { matrix is null ? null : $"colorspace={matrix}", range is null ? null : $"range={range}" }.OfType<string>());
-        return tags.Length == 0 ? "" : $",setparams={tags}";
+        var tags = string.Join(':', new[] { matrix is null ? null : $"color_spaces={matrix}", range is null ? null : $"color_ranges={range}" }.OfType<string>());
+        // «format» asks for them before the canvas is drawn. A mark put on it afterwards would leave its black with the level of the other range.
+        return tags.Length == 0 ? "" : $",format={tags}";
 
         // The name goes into a filter: the output of ffprobe is not trusted to be one.
         static string? Known(JsonElement stream, string key) =>

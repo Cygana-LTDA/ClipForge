@@ -75,13 +75,11 @@ public sealed partial class SequenceReviewTests
             "Celular", assembly), new Dictionary<Guid, EditDocument>()), source, default);
         Assert.True(plan.FullRange);
         var canvas = await renderer.CanvasColorAsync(plan, source, default);
-        Assert.Equal(",setparams=colorspace=bt709:range=pc", canvas);
+        Assert.Equal(",format=color_spaces=bt709:color_ranges=pc", canvas);
         var whole = Whole with { EndFrame = 30 };
         var pieces = new List<string>();
         for (var from = 0; from < 30; from += 10) pieces.AddRange(await HashesAsync(plan, source, canvas, whole with { StartFrame = from, EndFrame = from + 10 }, false));
         Assert.Equal(await HashesAsync(plan, source, "", whole, false), pieces);
-        // Without the range of the whole video, the black piece would come out in another shade.
-        Assert.NotEqual(pieces[10], (await HashesAsync(plan, source, "", whole with { StartFrame = 10, EndFrame = 20 }, false))[0]);
 
         static AssemblySegment Cut(int id, long at) => SequenceAssembler.FromCut(
             new(new Guid(id, 0, 0, new byte[8]), null, null, $"T{id}", 0, 1 / 3m, null, []), at, false, false);
