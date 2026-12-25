@@ -1,5 +1,6 @@
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
+import type { FadeOperation } from './sequenceFade'
 import type { SourceFraming } from './sequenceFraming'
 import type { MusicBed, MusicOperation } from './sequenceMusic'
 import type { AudioFinish, VoiceCapabilities, VoiceFinish } from './sequenceVoice'
@@ -67,7 +68,7 @@ export type FinishCapabilities = {
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
   videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<AudioFinish>
-  textFinish?: TimedFinish<TextFinish>
+  textFinish?: TimedFinish<TextFinish>; fastFade?: boolean
 }
 export const brollTrackId = 'broll:video'
 export type BrollAsset = {
@@ -96,7 +97,7 @@ export type GraphicsOperation = {
 export type SequenceDocument = {
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
@@ -144,6 +145,7 @@ export type Operation =
   | ({ op: 'put-title' } & TimedTitle)
   | { op: 'delete-title'; id: string }
   | MusicOperation
+  | FadeOperation
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
