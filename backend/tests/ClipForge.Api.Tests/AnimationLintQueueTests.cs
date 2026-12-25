@@ -230,29 +230,39 @@ public sealed class AnimationLintQueueTests : IClassFixture<AnimationLintQueueTe
     }
 
     [Fact]
-    public async Task A_restart_after_the_lint_and_a_job_of_the_older_version_go_straight_to_the_render()
+    public async Task A_restart_after_the_lint_goes_straight_to_the_render()
     {
         var (project, revision) = await sandbox.SavedAsync(30);
         Renderer();
         var linted = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
         await sandbox.Renderer.ProcessLintAsync(linted.Id, default);
         await sandbox.SetStatusAsync(linted.Id, JobStatus.Running); // the API stopped here
-        var (other, second) = await sandbox.SavedAsync(45);
-        var old = await sandbox.Renderer.CreateAsync(other.Id, second.Id, "delivery", default);
+
+        await RunToCompletionAsync(linted.Id);
+        Assert.Equal(["lint", "delivery"], profiles);
+    }
+
+    [Fact]
+    public async Task A_job_of_the_older_version_goes_straight_to_the_render()
+    {
+        var (project, revision) = await sandbox.SavedAsync(45);
+        Renderer();
+        var old = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
         var request = Path.Combine(sandbox.Store.RenderPath(old.Id), "request.json");
         var node = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(request))!.AsObject();
         Assert.True(node.Remove("lintFirst")); // its lint had passed before the job existed
         await File.WriteAllTextAsync(request, node.ToJsonString());
 
+        await RunToCompletionAsync(old.Id);
+        Assert.Equal(["delivery"], profiles);
+    }
+
+    private async Task RunToCompletionAsync(Guid id)
+    {
         var queue = AnimationRenderingTests.Queue(sandbox);
         await queue.StartAsync(default);
-        try
-        {
-            Assert.Equal(JobStatus.Completed, await AnimationRenderingTests.WaitForStatusAsync(sandbox, linted.Id));
-            Assert.Equal(JobStatus.Completed, await AnimationRenderingTests.WaitForStatusAsync(sandbox, old.Id));
-        }
+        try { Assert.Equal(JobStatus.Completed, await AnimationRenderingTests.WaitForStatusAsync(sandbox, id)); }
         finally { await queue.StopAsync(default); }
-        Assert.Equal(["lint", "delivery", "delivery"], profiles);
     }
 
     [Fact]
