@@ -230,7 +230,7 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
         <dt>Vídeo</dt><dd>{output.probe.videoCodec} · {output.probe.width}×{output.probe.height} · {output.probe.averageFrameRate ?? output.probe.frameRate} fps · {output.probe.frames ?? '?'} quadros · {output.probe.durationSeconds.toFixed(2)} s</dd>
         <dt>Cor</dt><dd>{[output.probe.pixelFormat, output.probe.colorSpace, output.probe.colorPrimaries, output.probe.colorTransfer, output.probe.colorRange].filter(Boolean).join(' · ')}</dd>
         <dt>Áudio</dt><dd>{output.probe.audioStreams ? output.probe.audioCodec + ' · ' + output.probe.audioSampleRate + ' Hz · ' + output.probe.audioChannels + ' canais' : 'sem áudio'}</dd>
-        <dt>Render</dt><dd>{output.encoder ?? '?'} · captura {output.captureMethod ?? '?'}{output.elapsedMs != null ? ' · ' + (output.elapsedMs / 1000).toFixed(1) + ' s' : ''} · {(output.bytes / 1048576).toFixed(1)} MiB</dd>
+        <dt>Render</dt><dd>{output.encoder ?? '?'} · captura {output.captureMethod ?? '?'}{output.elapsedMs != null ? ' · ' + (output.elapsedMs / 1000).toFixed(1) + ' s' : ''}{output.resumedFrames ? ' · ' + output.resumedFrames + ' quadros reaproveitados do render interrompido' : ''} · {(output.bytes / 1048576).toFixed(1)} MiB</dd>
         <dt>SHA-256</dt><dd><code>{output.sha256.slice(0, 16)}…</code></dd>
       </dl>
       {output.warnings.length > 0 && <ul className="animation-warnings">{output.warnings.map((warning, index) => <li key={index}><code>{warning.code}</code> {warning.message}</li>)}</ul>}

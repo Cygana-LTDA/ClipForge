@@ -49,6 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     making.add_argument("--limit", type=int, default=0, help="quantas desenhar agora; o resto fica para a próxima vez (padrão: todas)")
     making.add_argument("--redo", action="store_true", help="desenha de novo até a que está em dia")
     making.add_argument("--dry-run", action="store_true", help="só diz o que falta, sem desenhar")
+    making.add_argument("--ready", action="store_true", help="só aproveita as que outra cópia do projeto já fez, sem desenhar")
     sub.add_parser("check", help="ficha errada, id repetido, item sem licença, caminho que não existe")
     return ap
 
@@ -101,7 +102,8 @@ def _app(library, text: str) -> int:
 def _previews(a) -> int:
     """Ends in 1 when a picture that should exist was not made; what cannot have one here is said, and is no error."""
     drawers = [d for d in previews.ALL if not a.module or d.MODULE in a.module]
-    done = previews.run(ROOT, drawers, ids=a.item, limit=a.limit, redo=a.redo, dry=a.dry_run, log=lambda text: print(text, file=sys.stderr, flush=True))
+    done = previews.run(ROOT, drawers, ids=a.item, limit=a.limit, redo=a.redo, dry=a.dry_run, ready_only=a.ready,
+                        log=lambda text: print(text, file=sys.stderr, flush=True))
     for title, items in (("não desenhou", done.failed), ("sem imagem", done.without)):
         for card, why in items.items():
             print(f"{title}: {card}: {why}")

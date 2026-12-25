@@ -107,9 +107,10 @@ def _clean(root: Path) -> None:
             path.unlink(missing_ok=True)
 
 
-def run(root: Path, drawers, *, ids: list[str] | None = None, limit: int = 0, redo: bool = False, dry: bool = False,
+def run(root: Path, drawers, *, ids: list[str] | None = None, limit: int = 0, redo: bool = False, dry: bool = False, ready_only: bool = False,
         log: Callable[[str], None] = lambda _: None) -> Done:
-    """Brings the pictures up to date. `limit` counts the ones drawn now; `redo` draws even what is up to date."""
+    """Brings the pictures up to date. `limit` counts the ones drawn now; `redo` draws even what is up to date,
+    and `ready_only` draws nothing: it points at the pictures that another checkout already made."""
     folder, state, done = store(root), read_state(root), Done()
     for drawer in drawers:
         wants = drawer.wants(root)
@@ -134,6 +135,9 @@ def run(root: Path, drawers, *, ids: list[str] | None = None, limit: int = 0, re
             done.left += len(todo)
             continue
         _write_state(root, prefix, state)
+        if ready_only:
+            done.left += len(todo)
+            continue
         if limit:
             room = max(0, limit - len(done.drawn) - len(done.failed))
             done.left += len(todo[room:])

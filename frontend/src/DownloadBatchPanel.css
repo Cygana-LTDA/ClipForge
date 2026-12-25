@@ -1,5 +1,5 @@
 .modal.download-batch-modal {
-  width: min(760px, 100%);
+  width: min(47.5rem, 100%);
 }
 
 .download-batch {
@@ -27,14 +27,14 @@
 .download-batch fieldset {
   margin: 0;
   border: 0;
-  border-top: 1px solid var(--workspace-line, #303543);
+  border-top: 1px solid var(--workspace-line);
   padding: .65rem 0 0;
 }
 
 .download-batch fieldset legend {
   padding: 0 .4rem 0 0;
-  font-size: .9rem;
-  font-weight: 650;
+  font-size: .875rem;
+  font-weight: 600;
 }
 
 .download-batch-row, .download-batch-actions {
@@ -67,7 +67,7 @@
 }
 
 .download-batch-history {
-  border-top: 1px solid var(--workspace-line, #303543);
+  border-top: 1px solid var(--workspace-line);
   padding-top: .85rem;
 }
 
@@ -80,7 +80,7 @@
   display: grid;
   gap: .4rem;
   padding-block: .7rem;
-  border-bottom: 1px solid var(--workspace-line, #303543);
+  border-bottom: 1px solid var(--workspace-line);
 }
 
 .download-batch-results :is(strong, .download-batch-url) {
@@ -93,11 +93,11 @@
 }
 
 .download-batch-url {
-  font-size: .85rem;
-  color: var(--workspace-muted, #a4acbc);
+  font-size: .8125rem;
+  color: var(--workspace-muted);
 }
 
 .download-batch-error {
-  color: var(--danger, #ff8e97);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { navigate, projectPath, readLocation, subscribeLocation } from './navigation'
-import { isRefusal, request } from './projectMedia'
+import { API, isRefusal, request } from './projectMedia'
 import type { Clip } from './projectMedia'
 import { trackName } from './sequenceAssembly'
 import type { RevisionInfo, SegmentInput, SequenceDocument, SequenceRevision, TrackItem } from './sequenceAssembly'
@@ -37,8 +38,11 @@ function revisionLink(projectId: string, id?: string) {
   return projectPath(projectId) + (id ? '?sequenceRevision=' + encodeURIComponent(id) : '') + '#editing-sequence'
 }
 
-export default function EditingSequence({ projectId, clips, onInspectSource }: {
-  projectId: string; clips: Clip[]; onInspectSource: (start: number, end: number) => void
+/** Places of the editing desk, outside this panel, for the timeline of the version on screen and its selected piece. */
+export type SequenceDocks = { timeline: HTMLElement | null; inspector: HTMLElement | null; sourceSeconds: number }
+
+export default function EditingSequence({ projectId, clips, docks, onInspectSource }: {
+  projectId: string; clips: Clip[]; docks: SequenceDocks; onInspectSource: (start: number, end: number) => void
 }) {
   const path = `/projects/${projectId}/sequence`
   const location = useSyncExternalStore(subscribeLocation, readLocation)
@@ -103,6 +107,9 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const history = new Map(state?.history.map(version => [version.id, version]))
   const knownRevision = history.has(viewed)
   useActivityArea(panel, 'sequence', projectId, knownRevision ? viewed : null)
+  // The docks are outside the panel, and work on them is work on the sequence too.
+  useActivityArea(useMemo(() => ({ current: docks.timeline }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
+  useActivityArea(useMemo(() => ({ current: docks.inspector }), [docks]), 'sequence', projectId, knownRevision ? viewed : null)
   let effective = history.get(viewed)
   while (effective?.restoredFromRevisionId) effective = history.get(effective.restoredFromRevisionId)
 
@@ -137,7 +144,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       {pending && <p role="status">Selecionando versão…</p>}
       {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
       {viewed && knownRevision && <RevisionView key={viewed} path={path} id={viewed}
-        projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)}
+        projectId={projectId} docks={docks} current={state.currentRevisionId} clips={clips} history={state.history} capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)}
         onReload={load} onSaved={save} onActivity={record} onInspectSource={onInspectSource} />}
       {!viewed && <>
         <p>Ainda não há versões da sequência.</p>
@@ -149,8 +156,8 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   </section>
 }
 
-function RevisionView({ path, id, projectId, current, clips, history, capabilities, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
-  path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
+function RevisionView({ path, id, projectId, docks, current, clips, history, capabilities, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
+  path: string; id: string; projectId: string; docks: SequenceDocks; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
   canUndo: boolean; history: RevisionInfo[]; capabilities: CapabilitiesState
   onReload: () => Promise<void>
   onActivity: RecordActivity
@@ -178,7 +185,7 @@ function RevisionView({ path, id, projectId, current, clips, history, capabiliti
     <button type="button" className="secondary" onClick={() => void load()}>Recarregar versão</button></div>
   if (!data) return <p role="status">Carregando versão…</p>
   return <SequenceScreenContext value={screen}>
-    <SequenceTimeline path={path} document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
+    <SequenceTimeline path={path} projectId={projectId} docks={docks} document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
     <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
     {id !== current && <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />}
     {id === current ? <>
@@ -187,7 +194,7 @@ function RevisionView({ path, id, projectId, current, clips, history, capabiliti
         stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} capabilities={capabilities} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
-      }} renderPlan={document => <SequenceTimeline path={path} document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
+      }} renderPlan={document => <SequenceTimeline path={path} projectId={projectId} document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
       <details className="sequence-new">
         <summary>Montar nova versão a partir das fontes</summary>
         <VersionForm path={path} projectId={projectId} current={current} clips={clips} capabilities={capabilities} document={data.document} onActivity={onActivity} onSaved={onSaved} />
@@ -196,8 +203,8 @@ function RevisionView({ path, id, projectId, current, clips, history, capabiliti
   </SequenceScreenContext>
 }
 
-function SequenceTimeline({ path, document, title, onInspectSource }: {
-  path: string; document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
+function SequenceTimeline({ path, projectId, docks, document, title, onInspectSource }: {
+  path: string; projectId: string; docks?: SequenceDocks; document: SequenceDocument; title: string; onInspectSource: (start: number, end: number) => void
 }) {
   const titleId = useId()
   const [trackId, setTrackId] = useState(document.tracks[0].id)
@@ -222,26 +229,7 @@ function SequenceTimeline({ path, document, title, onInspectSource }: {
     ? `${musicAsset?.credit.title ?? 'Música'} · ${describeMusic(music)}` : item.text ?? (item.assetId ? brollLabels : labels).get(item.segmentId) ??
     graphicsLabels.get(item.segmentId) ?? ''
 
-  return <section className="sequence-timeline" aria-labelledby={titleId}>
-    <header className="sequence-heading">
-      <h3 id={titleId}>{title}</h3>
-      <p>{document.format && formatLabel(frameFormat(document.format)) + ' · '}{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
-    </header>
-    {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
-    <div className="sequence-chart" aria-hidden="true">
-      <div className="sequence-ruler"><span>0 s</span><span>{seconds.format(duration / 2)} s</span><span>{seconds.format(duration)} s</span></div>
-      {document.tracks.map(track => {
-        const units = track.unit === 'sample' ? duration * document.audioSampleRate : document.durationFrames
-        return <div key={track.id} className="sequence-lane" data-kind={track.kind}>
-          <span>{trackName(document, track.id, track.kind)}</span>
-          <div className="sequence-lane-body">
-            {track.items.map(item => <div key={item.id} className="sequence-bar" title={label(item)} data-selected={item.id === selectedItem?.id}
-              style={{ left: `${100 * item.start / units}%`, width: `${100 * (item.end - item.start) / units}%` }}>{label(item)}</div>)}
-          </div>
-        </div>
-      })}
-    </div>
-    <div className="sequence-inspector">
+  const inspector = <div className="sequence-inspector">
       <label>Inspecionar faixa
         <select value={selectedTrack.id} onChange={event => { setTrackId(event.target.value); setItemId('') }}>
           {document.tracks.map(track => <option value={track.id} key={track.id}>{trackName(document, track.id, track.kind)}</option>)}
@@ -274,11 +262,46 @@ function SequenceTimeline({ path, document, title, onInspectSource }: {
       {relatedSegment && <button type="button" className="secondary sequence-source-button"
         onClick={() => onInspectSource(relatedSegment.sourceStartSeconds, relatedSegment.sourceEndSeconds)}>Ver trecho no original</button>}
     </div>
+
+  const timeline = <section className="sequence-timeline" aria-labelledby={titleId}>
+    <header className="sequence-heading">
+      <h3 id={titleId}>{title}</h3>
+      <p>{document.format && formatLabel(frameFormat(document.format)) + ' · '}{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
+    </header>
+    {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
+    <div className="sequence-chart" aria-hidden="true">
+      <div className="sequence-ruler"><span>0 s</span><span>{seconds.format(duration / 2)} s</span><span>{seconds.format(duration)} s</span></div>
+      {document.tracks.map(track => {
+        const units = track.unit === 'sample' ? duration * document.audioSampleRate : document.durationFrames
+        return <div key={track.id} className="sequence-lane" data-kind={track.kind}>
+          <span>{trackName(document, track.id, track.kind)}</span>
+          <div className="sequence-lane-body">
+            {track.items.map(item => <div key={item.id} className="sequence-bar" title={label(item)} data-selected={item.id === selectedItem?.id}
+              onClick={() => { setTrackId(track.id); setItemId(item.id) }}
+              style={{ left: `${100 * item.start / units}%`, width: `${100 * (item.end - item.start) / units}%` }}>
+              {docks && track.kind === 'audio' && <Waveform projectId={projectId} sourceSeconds={docks.sourceSeconds} document={document} item={item} />}
+              <span>{label(item)}</span>
+            </div>)}
+          </div>
+        </div>
+      })}
+    </div>
+    {docks ? docks.inspector && createPortal(inspector, docks.inspector) : inspector}
     <details className="sequence-source">
       <summary>Identidade do original</summary>
       <p>{document.source.fileName}</p><code>{document.source.sha256}</code>
     </details>
   </section>
+  return docks ? docks.timeline && createPortal(timeline, docks.timeline) : timeline
+}
+
+/** The sound of a piece, cut from the waveform of the whole original. Only a drawing: without it the bar still says what it is. */
+function Waveform({ projectId, sourceSeconds, document, item }: { projectId: string; sourceSeconds: number; document: SequenceDocument; item: TrackItem }) {
+  const segment = item.assetId ? undefined : document.segments.find(candidate => candidate.id === item.segmentId)
+  const length = segment ? segment.sourceEndSeconds - segment.sourceStartSeconds : 0
+  if (!segment || !(sourceSeconds > 0) || !(length > 0)) return null
+  return <img alt="" src={`${API}/projects/${projectId}/waveform`} onError={event => { event.currentTarget.hidden = true }}
+    style={{ width: `${100 * sourceSeconds / length}%`, left: `${-100 * segment.sourceStartSeconds / length}%` }} />
 }
 
 /** The document keeps only the ID of the music; its name and credit come from the catalog of the project. */

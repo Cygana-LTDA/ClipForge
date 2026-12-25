@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { projectPath } from './navigation'
+import ProjectFrame from './ProjectFrame'
 
 type LibraryProject = {
   id: string
@@ -54,14 +55,19 @@ export default function ProjectLibrary<T extends LibraryProject>({ projects, loa
   return <section className="projects-page">
     {loading && <p className="workspace-loading" role="status">Carregando projetos…</p>}
     {focused && <section className="project-focus" aria-labelledby="project-in-focus">
-      <div className="project-artwork" aria-hidden="true"><span>{formatDuration(focused.durationSeconds)}</span></div>
+      <div className="project-artwork" aria-hidden="true">
+        <ProjectFrame project={focused} eager />
+        <span className="project-duration">{formatDuration(focused.durationSeconds)}</span>
+      </div>
       <div className="project-focus-copy">
-        <p className="project-context">Projeto em foco</p>
-        <h2 id="project-in-focus">{focused.name}</h2>
-        <p className="project-context">{focused.originalCreator || focused.originalFileName} · {clipCount(focused)}</p>
+        <div>
+          <p className="project-context">Projeto em foco</p>
+          <h2 id="project-in-focus">{focused.name}</h2>
+          <p className="project-context">{focused.originalCreator || focused.originalFileName} · {clipCount(focused)}</p>
+        </div>
         <div className="project-focus-actions">
           <Situation project={focused} />
-          <a className="secondary" href={projectPath(focused.id)}>Abrir na edição <span aria-hidden="true">↗</span></a>
+          <a className="primary" href={projectPath(focused.id)}>Abrir na edição</a>
         </div>
       </div>
     </section>}
@@ -82,7 +88,7 @@ export default function ProjectLibrary<T extends LibraryProject>({ projects, loa
         {visible.map(project => <li key={project.id} data-current={project.id === focused?.id}>
           <button type="button" className="project-library-select" aria-pressed={project.id === focused?.id} onClick={() => setFocusId(project.id)}>
             <span className="project-library-identity">
-              <span className="project-artwork project-artwork-small" aria-hidden="true" />
+              <ProjectFrame project={project} />
               <span><strong>{project.name}</strong><small>{formatDuration(project.durationSeconds)} · {clipCount(project)}</small></span>
             </span>
             <Situation project={project} />

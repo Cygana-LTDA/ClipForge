@@ -1,6 +1,6 @@
 .opportunity-tools {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
 }
 
 .opportunity-tools .production-feedback {
@@ -10,52 +10,36 @@
 .opportunity-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: .75rem;
 }
 
-.opportunities-main select {
-  width: 100%;
-  min-height: 38px;
-  padding: 9px 11px;
-  border: 1px solid var(--studio-line);
-  border-radius: 7px;
-  background: var(--studio-input);
-  color: var(--studio-text);
-  font: inherit;
-  font-weight: 400;
-}
+.opportunities-main select { width: 100%; }
 
-.opportunity-tool summary {
-  width: fit-content;
-  color: var(--studio-text);
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-}
+.opportunity-tool summary { width: fit-content; color: var(--studio-text); font-size: 1rem; font-weight: 600; cursor: pointer; }
 
 .opportunity-tool .production-form {
-  margin-top: 14px;
+  margin-top: .875rem;
 }
 
 .opportunity-filters,
 .opportunity-pagination {
-  margin-block: 16px;
+  margin-block: 1rem;
 }
 
 .opportunity-signals {
-  padding-inline-start: 20px;
+  padding-inline-start: 1.25rem;
   overflow-wrap: anywhere;
 }
 
 .opportunity-observation {
-  padding: 16px 0;
+  padding: 1rem 0;
   border-top: 1px solid var(--studio-line);
 }
 
 .opportunity-observation > p,
 .opportunity-total {
-  margin: 0 0 12px;
-  font-size: 13px;
+  margin: 0 0 .75rem;
+  font-size: .8125rem;
 }
 
 .opportunity-payload {
@@ -67,17 +51,17 @@
 }
 
 .opportunity-payload p {
-  margin-block: 8px 0;
+  margin-block: .5rem 0;
 }
 
 .opportunity-decision {
-  margin-block: 12px;
-  padding-block: 12px 0;
+  margin-block: .75rem;
+  padding-block: .75rem 0;
   border-top: 1px solid var(--studio-line);
 }
 
 .opportunity-plan-link {
-  margin: 16px 0 0;
+  margin: 1rem 0 0;
 }
 
 @media (max-width: 420px) {
@@ -86,13 +70,13 @@
   }
 }
 
-.opportunity-charts { margin-bottom: 24px; }
-.opportunity-charts h3 { margin-top: 20px; }
-.opportunity-charts > label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opportunity-charts { margin-bottom: 1.5rem; }
+.opportunity-charts h3 { margin-top: 1.25rem; }
+.opportunity-charts > label { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .opportunity-charts > label select { width: auto; max-width: 100%; }
-.opportunity-bar-list { list-style: none; padding: 0; margin: 10px 0 0; }
-.opportunity-bar-list li { display: grid; grid-template-columns: minmax(115px, 1fr) minmax(46px, 3fr) minmax(72px, auto); gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; }
+.opportunity-bar-list { list-style: none; padding: 0; margin: .625rem 0 0; }
+.opportunity-bar-list li { display: grid; grid-template-columns: minmax(7.1875rem, 1fr) minmax(2.875rem, 3fr) minmax(4.5rem, auto); gap: .625rem; align-items: center; padding: .4375rem 0; font-size: .875rem; }
 .opportunity-bar-list li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.opportunity-bar { display: block; height: 6px; border-radius: 4px; background: var(--studio-line); overflow: hidden; }
+.opportunity-bar { display: block; height: .375rem; border-radius: .25rem; background: var(--studio-line); overflow: hidden; }
 .opportunity-bar > span { display: block; height: 100%; background: var(--studio-accent); border-radius: inherit; }
-.opportunity-bar-signals li { grid-template-columns: minmax(120px, 2fr) minmax(46px, 1fr) minmax(82px, auto); }
+.opportunity-bar-signals li { grid-template-columns: minmax(7.5rem, 2fr) minmax(2.875rem, 1fr) minmax(5.125rem, auto); }

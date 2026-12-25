@@ -399,7 +399,7 @@ public static class AnimationEndpoints
                 Video = $"/api/animation/renders/{id}/video",
                 FrameHashes = $"/api/animation/renders/{id}/frame-hashes",
                 output.Sha256, output.Bytes, output.Probe, output.Encoder, output.CaptureMethod, output.ElapsedMs, output.Warnings,
-                output.Environment, output.CompletedAt,
+                output.Environment, output.CompletedAt, output.ResumedFrames,
             } : null,
             status.Failure,
             Lint = (lint ?? status.Lint) is { } known ? new { known.Blocking, known.Errors, known.Warnings, known.Issues } : null,
