@@ -199,7 +199,14 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     de espera média por rodada na máquina (9:35 a 15:35). Logo depois da primeira melhoria subiu para 157 s, num período curto e com os
     ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
-    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
+    memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos. A tabela da fila real de um dia inteiro fica
+    para 26/12, sempre com a mesma régua: `python scripts/queue_waits.py 2026-12-26T09:00 2026-12-26T18:00` (começo e fim). Para
+    comparar, `2026-12-24T12:38 2026-12-24T20:38`, antes da segunda leva de melhorias: 597 trabalhos, espera média de 120 s e
+    mediana de 8 s; os curtos, 86 e 5 s; os pedidos na tela, 58 e 0 s. Das 198 esperas de mais de 60 s, 40 tinham a memória entre os motivos.
+157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
+    até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de
+    celular, em HEVC de 10 bits, uns 12 GB). A fila já espera a memória certa, mas num notebook ou com outro programa aberto pode faltar.
+    Estudar abrir cada trecho só na sua hora, ou desenhar em partes, sem mudar a imagem. (`SequenceRenderPlan`)
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
@@ -214,6 +221,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
+159. **Movimento na tela: o que ainda é na aba JSON.** No Studio da animação já se arrastam a curva, os pontos e o caminho. Repetição,
+    tremor, a fonte de um vínculo e o `id` de um nó do caminho ainda se escrevem na aba JSON. Passar por um ponto do meio sem parar
+    pede calcular a curva à mão: a tela não faz essa conta.
 148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.
 ### Material de teste e ferramentas
 
@@ -226,7 +236,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 135. **Edição na tela deitada: falta o resto.** O QC da sequência inteira ainda é uma rodada só do FFmpeg: gasta muita memória
     em vídeo longo e não roda com cerca de 170 cortes ou mais. Até lá, confira em janelas (`startFrame` e `endFrame`).
     As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
-    A recusa sem `original` ou `picture` fala em nomes de campo (`fit "fill"`), que a pessoa lê na tela.
     Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
@@ -241,6 +250,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     certa, mas o programa que a ignora mostra o contraste errado. O deitado já converte ([regra](index.html#faixa-de-cor)). Fazer o mesmo no
     vertical muda uma exportação refeita: o arquivo passa a sair em 16 a 235 e os quadros não saem idênticos, com diferença de cor
     pequena em quem lê a marca e contraste diferente em quem a ignora. Os MP4s já feitos não mudam.
+158. **Achar a pessoa sozinho falha em gravação real.** Num vídeo de cozinha, sem região marcada, o detector não soube quem seguir em
+    40 de 79 leituras (mãos e braços à mostra, rosto de lado). Com a região marcada, não perdeu nenhuma. A região vale para um item
+    por pedido, então a câmera não é calculada junto quando a tomada tem corte. Faltam um detector melhor e uma região por item.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

@@ -4,6 +4,7 @@ import { AD_FREE_AREA, CAPTION_LIMIT_Y, CONSERVATIVE_MARGINS, Composition, MINIM
 import type { RenderEnvironment, ResolvedComposition } from '@clipforge/animation'
 import type { FrameArea, FrameFormat } from '../frameFormats'
 import { clock } from './documentModel'
+import type { StageView } from './layerClock'
 
 /**
  * Studio Player: draws the resolved composition with the SAME <Composition>
@@ -97,20 +98,28 @@ function SafeAreaGuides({ guides, ad, format }: { guides: Guides; ad: boolean; f
  * Scales the layout to the box width; the composition keeps its own units. The size goes to animation.css, which gives the
  * box the proportion of the format and keeps it whole on the screen.
  */
-export function ScaledStage({ children, label, size }: { children: ReactNode; label: string; size: Size }) {
+export function ScaledStage({ children, label, size, view, sheet }: {
+  children: ReactNode; label: string; size: Size
+  /** More than the size, for who draws over it something that is outside of the screen. */
+  view?: StageView | null
+  /** Takes what is drawn over the picture, in the pixels of the page: a handle does not shrink with it. */
+  sheet?: (element: HTMLDivElement | null) => void
+}) {
+  const { x, y, width } = view ?? { x: 0, y: 0, width: size.width }
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.25)
   useLayoutEffect(() => {
     const element = box.current
     if (!element) return
-    const update = () => setScale(element.clientWidth / size.width || 0.25)
+    const update = () => setScale(element.clientWidth / width || 0.25)
     update()
     const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [size.width])
-  return <div className="animation-stage-box" ref={box} role="img" aria-label={label} style={{ '--stage-width': size.width, '--stage-height': size.height } as CSSProperties}>
-    <div className="animation-stage-scale" style={{ transform: `scale(${scale})` }}>{children}</div>
+  }, [width])
+  return <div className="animation-stage-box" ref={box} style={{ '--stage-width': size.width, '--stage-height': size.height } as CSSProperties}>
+    <div className="animation-stage-scale" role="img" aria-label={label} style={{ transform: `scale(${scale}) translate(${-x}px, ${-y}px)` }}>{children}</div>
+    {sheet && <div className="animation-stage-sheet" ref={sheet} />}
   </div>
 }
 
@@ -142,12 +151,15 @@ type PlayerProps = {
   onFrameChange: (frame: number) => void
   onEditScene: (id: string) => void
   guides: Guides
+  view: StageView | null
+  onSheet: (over: HTMLDivElement | null) => void
+  onBelow: (below: HTMLDivElement | null) => void
   /** Drawn above the composition and below the guides (parity overlay). */
   overlay?: ReactNode
   note?: ReactNode
 }
 
-export default function AnimationPlayer({ format, composition, environment, blocked, frame, onFrameChange, onEditScene, guides, overlay, note }: PlayerProps) {
+export default function AnimationPlayer({ format, composition, environment, blocked, frame, onFrameChange, onEditScene, guides, view, onSheet, onBelow, overlay, note }: PlayerProps) {
   const [playing, setPlaying] = useState(false)
   const [loop, setLoop] = useState(true)
   const [playFrame, setPlayFrame] = useState(frame)
@@ -218,7 +230,7 @@ export default function AnimationPlayer({ format, composition, environment, bloc
   const sceneAt = scene ? scenes.findIndex(item => item.id === scene.id) : -1
 
   return <section className="animation-player" aria-label="Player">
-    <ScaledStage label={'Prévia do quadro ' + shown} size={format}>
+    <ScaledStage label={'Prévia do quadro ' + shown} size={format} view={view} sheet={onSheet}>
       {composition && environment
         ? <StageBoundary resetKey={(composition.documentSha256 ?? '') + ':' + shown}>
           {/* lang matches the renderer page (<html lang="pt-BR">). <Composition>
@@ -231,6 +243,7 @@ export default function AnimationPlayer({ format, composition, environment, bloc
       {overlay}
       <SafeAreaGuides guides={guides} ad={composition?.destination === 'ad'} format={format} />
     </ScaledStage>
+    <div className="animation-stage-below" ref={onBelow} />
     {note}
     <div className="animation-transport">
       <button type="button" onClick={() => (playing ? pause() : play())}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { framedPicture, framingWindow, grabWindow, holdWindow, placePoint, regionBetween } from '../src/sequenceFraming.ts'
+import { fitCurve } from '../../animation/src/time/curve.ts'
+import { editingCurve, framedPicture, framingWindow, grabWindow, holdWindow, placePoint, progress, regionBetween } from '../src/sequenceFraming.ts'
 import type { FramingWindow, SourceFraming } from '../src/sequenceFraming.ts'
 import { readFinishing } from '../src/sequenceFinishForm.ts'
 
@@ -16,6 +17,16 @@ test('the browser frames the source exactly as the render plan', () => {
       for (const key of ['left', 'top', 'width', 'height'] as const)
         assert.ok(Math.abs(actual[key] - expected[key]) < 1e-5, `${name}, quadro ${frame}, ${key}`)
     }
+})
+
+test('the drawing of a curve is the movement the preview of Edição makes', () => {
+  for (const curve of ['linear', 'hold', 'ease-in', 'ease-out', 'ease-in-out', 'speed(0.2,0.6)', 'bezier(0.16,1,0.3,1)', 'elastic(2,0.1)']) {
+    const drawn = editingCurve(curve)
+    assert.ok(drawn.ok)
+    for (let step = 1; step < 60; step++) assert.equal(fitCurve(drawn.curve, 60).at(step / 60), progress(curve, step / 60, 60), curve)
+    assert.equal(drawn.curve.at(1), 1)
+  }
+  assert.equal(editingCurve('speed(0.2,)').ok, false)
 })
 
 test('a 9:16 window covers the canvas and a 9:8 one takes half of it', () => {

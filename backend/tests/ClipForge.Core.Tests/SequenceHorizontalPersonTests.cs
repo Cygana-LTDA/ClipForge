@@ -185,12 +185,20 @@ public sealed class SequenceHorizontalPersonTests
         Assert.Contains("só vale", Refused(null, true, true, new(.5)));
         Assert.Contains("só vale", Refused("horizontal", false, true, new(.5)));
         Assert.Contains("Diga quanto aproximar", Refused("horizontal", true, true, null));
-        Assert.Contains("followPerson", Refused("horizontal", true, false, new(.5, .5)));
+        Assert.Equal("followPerson", Refusal("horizontal", true, false, new(.5, .5)).Field);
+        Assert.Equal(("personFraming.size", "person-framing-missing"), (Refusal("horizontal", true, true, null).Field, Refusal("horizontal", true, true, null).Reason));
         Assert.All(new PersonFramingOptions[] { new(0), new(1.1), new(double.NaN), new(.5, 1.1), new(.5, Slack: -.1), new(.5, Slack: .4), new(.5, Speed: 0), new(.5, Speed: 3),
-            new(.5, Headroom: .5), new(.5, LookRoom: .4), new(.5, Facing: "up") }, options => Assert.Contains("personFraming.", Refused("horizontal", true, true, options)));
+            new(.5, Headroom: .5), new(.5, LookRoom: .4), new(.5, Facing: "up") }, options =>
+        {
+            var refusal = Refusal("horizontal", true, true, options);
+            Assert.StartsWith("personFraming.", refusal.Field);
+            Assert.DoesNotContain("personFraming", refusal.Message);
+        });
 
         static string Refused(string? format, bool reframing, bool follow, PersonFramingOptions? options) =>
-            Assert.Throws<ArgumentException>(() => SequenceHorizontalPerson.Require(format, reframing, follow, options)).Message;
+            Refusal(format, reframing, follow, options).Message;
+        static SequenceChoiceException Refusal(string? format, bool reframing, bool follow, PersonFramingOptions? options) =>
+            Assert.Throws<SequenceChoiceException>(() => SequenceHorizontalPerson.Require(format, reframing, follow, options));
     }
 
     /// <summary>No jump, no shake and never faster than what was asked, give or take the straight stretches of the path.</summary>

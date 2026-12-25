@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ClipForge.Api.Services.Editing;
 
 /// <summary>
-/// How long a sequence review should take, by what was asked (docs/index.html#agendador-regras). The history of the machine
+/// How long a sequence review should take and the memory it needs, by what was asked (docs/index.html#agendador-regras). The history of the machine
 /// scheduler has one row for every render of the API, so after some previews of one frame a whole export entered the queue as
-/// a job of one second, ahead of who was really short. It only orders the queue: the order of magnitude is enough.
+/// a job of one second, ahead of who was really short. The time only orders the queue: the order of magnitude is enough.
 /// </summary>
 internal static class SequenceReviewEstimate
 {
@@ -27,15 +27,25 @@ internal static class SequenceReviewEstimate
         (spec.Frames.Count > 0 || spec.EndFrame - spec.StartFrame <= SequenceReviewRequest.MaxPreviewFrames);
 
     /// <summary>Null when the request cannot be read: the job itself says what is wrong with it, not the queue.</summary>
-    internal static async Task<(double Seconds, bool Preview)?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
+    internal static async Task<(double Seconds, bool Preview, double? RamMiB)?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
     {
-        var spec = await db.SequenceReviewWorks.AsNoTracking().Where(w => w.JobId == jobId).Select(w => w.SpecJson).SingleOrDefaultAsync(ct);
+        var work = await db.SequenceReviewWorks.AsNoTracking().Where(w => w.JobId == jobId)
+            .Select(w => new { w.SpecJson, w.RevisionId, w.Job.ProjectId }).SingleOrDefaultAsync(ct);
         try
         {
-            if (spec is null) return null;
-            var asked = SequenceReviewJson.Read<SequenceReviewSpec>(spec);
-            return (Seconds(asked), IsPreview(asked));
+            if (work is null) return null;
+            var asked = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
+            return (Seconds(asked), IsPreview(asked), await MemoryAsync(db, work.RevisionId, work.ProjectId, asked, ct));
         }
+        catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
+    }
+
+    private static async Task<double?> MemoryAsync(AppDbContext db, Guid revisionId, Guid? projectId, SequenceReviewSpec asked, CancellationToken ct)
+    {
+        var row = await db.EditingSequenceRevisions.AsNoTracking().SingleOrDefaultAsync(r => r.Id == revisionId, ct);
+        var size = await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
+        if (row is null || size is null) return null;
+        try { return SequenceReviewMemory.MiB(SequenceService.ToRevision(row).Document, asked, size.Width, size.Height, size.VideoCodec); }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }
 

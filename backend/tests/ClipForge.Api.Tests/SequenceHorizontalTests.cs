@@ -59,10 +59,12 @@ public sealed partial class SequenceReviewTests
             await using var db = factory.CreateDbContext();
             await db.Projects.ExecuteUpdateAsync(change => change.SetProperty(row => row.SourcePath, phone));
         }
-        var refused = await Assert.ThrowsAsync<ArgumentException>(() =>
+        var refused = await Assert.ThrowsAsync<SequenceChoiceException>(() =>
             sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Deitada", [new(Guid.NewGuid(), null)], "horizontal"), default));
-        Assert.Contains("Este original tem 180 × 320", refused.Message);
-        Assert.Equal("original", Assert.Single((await Assert.ThrowsAsync<MontageException>(() => sequences.MontageAsync(project, Lying(null), true, default))).Problems).Field);
+        Assert.Contains("Esta gravação tem 180 × 320", refused.Message);
+        Assert.Equal(("original", "picture-fit-missing"), (refused.Field, refused.Reason));
+        var problem = Assert.Single((await Assert.ThrowsAsync<MontageException>(() => sequences.MontageAsync(project, Lying(null), true, default))).Problems);
+        Assert.Equal(("original", "picture-fit-missing", refused.Message, refused.Message), (problem.Field, problem.Reason, problem.Message, problem.Sentence));
     }
 
     private const string StandingPicture = "color=c=red:s=180x320:r=30:d=0.2";
@@ -102,10 +104,13 @@ public sealed partial class SequenceReviewTests
         var closer = await CutAsync(new(Scale: 1.2), new(false, []));
         var captioned = await CutAsync(new(), new(true, [new("c", 0, .2, "Oi")]));
         var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Cortes", [new(Guid.NewGuid(), plain)], "horizontal"), default);
-        Assert.Contains("O enquadramento deste corte salvo deixa parte", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(framed))).Message);
+        var alone = await Assert.ThrowsAsync<SequenceChoiceException>(() => SaveCutAsync(framed));
+        Assert.Contains("O enquadramento deste corte salvo deixa parte", alone.Message);
+        Assert.Equal(("original", "picture-fit-missing"), (alone.Field, alone.Reason));
         var refused = await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.AssembleAsync(project,
             Batch(saved.Revision.Id, "Insere", new InsertSegment(Guid.NewGuid(), framed, 18, "gap")), true, default));
         Assert.Contains("O enquadramento deste corte salvo deixa parte", refused.Message);
+        Assert.Equal("original", Assert.IsType<SequenceChoiceException>(refused.InnerException).Field);
         // The zoom starts from the framing of the cut, and nothing of it is left behind.
         var near = Guid.NewGuid();
         var zoomed = await sequences.AssembleAsync(project, Batch(saved.Revision.Id, "Insere", new InsertSegment(near, closer, 18, "gap"),

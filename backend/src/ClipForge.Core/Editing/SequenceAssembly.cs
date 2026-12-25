@@ -110,7 +110,7 @@ public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackM
 public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [property: JsonRequired] bool? Fast) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
 
-public sealed class AssemblyOperationException(int index, string message) : Exception(message)
+public sealed class AssemblyOperationException(int index, string message, Exception? cause = null) : Exception(message, cause)
 {
     public int Index { get; } = index;
 }
@@ -306,7 +306,7 @@ public static class SequenceAssembler
                 SequenceGraphics.Validate(graphics, duration);
                 SequenceTitles.Validate(timedTitles, duration, geometry);
             }
-            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
+            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message, error); }
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),

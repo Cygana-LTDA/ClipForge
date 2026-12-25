@@ -235,9 +235,12 @@ public static class SequenceEndpoints
         try { return await operation(); }
         // The first problem stays in «error», where every client already looks; the list is for fixing them in one go.
         catch (MontageException error) { return Results.BadRequest(new
-            { code = "invalid_montage", error = $"{error.Problems[0].Field}: {error.Problems[0].Message}", problems = error.Problems }); }
+            { code = "invalid_montage", error = error.Problems[0].Sentence, problems = error.Problems }); }
+        catch (AssemblyOperationException error) when (error.InnerException is SequenceChoiceException choice) { return Results.BadRequest(new
+            { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index, choice.Field, choice.Reason, choice.Accepts }); }
         catch (AssemblyOperationException error) { return Results.BadRequest(new
             { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
+        catch (SequenceChoiceException error) { return Results.BadRequest(new { code = "invalid_choice", error = error.Message, error.Field, error.Reason, error.Accepts }); }
         catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }

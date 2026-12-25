@@ -32,7 +32,7 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(Closer with { Amount = 1 }, spec.PersonFraming);
         Assert.Equal(spec, SequenceReviewJson.Read<SequenceReviewSpec>(SequenceReviewJson.Write(spec)) with { Frames = spec.Frames });
         Assert.Contains("Diga quanto aproximar", Refused(follow, "horizontal"));
-        Assert.Contains("personFraming.size", Refused(follow with { PersonFraming = new(2) }, "horizontal"));
+        Assert.Contains("Tamanho da janela: use um valor entre 0.1 e 1", Refused(follow with { PersonFraming = new(2) }, "horizontal"));
         Assert.Contains("só vale no reenquadramento de um vídeo deitado", Refused(follow with { PersonFraming = Closer }, null));
         Assert.Contains("só vale no reenquadramento de um vídeo deitado", Refused(Request("frame", 0) with { PersonFraming = Closer }, "horizontal"));
         foreach (var wrong in new[] { """{"amount":1}""", """{"size":0.5,"zoom":2}""", """{"size":"0.5"}""" })
@@ -40,7 +40,7 @@ public sealed partial class SequenceReviewTests
                 $$"""{"schema":"clipforge.sequence-review","version":1,"requestId":"{{Guid.NewGuid()}}","mode":"reframing","personFraming":{{wrong}}}""").RootElement));
 
         static string Refused(SequenceReviewRequest request, string? format) =>
-            Assert.Throws<ArgumentException>(() => request.Resolve(DocumentIn(format), null)).Message;
+            Assert.Throws<SequenceChoiceException>(() => request.Resolve(DocumentIn(format), null)).Message;
     }
 
     private static SequenceDocument DocumentIn(string? format) => SequenceProjection.Build(Guid.NewGuid(), "A",

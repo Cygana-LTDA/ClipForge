@@ -165,6 +165,24 @@ function controls(nodes: readonly Node[], i: number, closed: boolean): [PathPoin
   ];
 }
 
+/**
+ * What pulls the line at each node, written or automatic, relative to it: for who draws the handles (the Studio). A side
+ * with no stretch, at the end of an open path, has none. null when the path has an issue.
+ */
+export function pathHandles(input: unknown): { in?: PathPoint; out?: PathPoint }[] | null {
+  const { path } = resolvePath(input);
+  const nodes = path && readNodes((input as Fields).nodes, path.closed, () => {});
+  if (!nodes) return null;
+  const handles: { in?: PathPoint; out?: PathPoint }[] = nodes.map(() => ({}));
+  for (let i = 0; i < (path.closed ? nodes.length : nodes.length - 1); i++) {
+    const next = (i + 1) % nodes.length;
+    const [out, back] = controls(nodes, i, path.closed);
+    handles[i].out = { x: out.x - nodes[i].at.x, y: out.y - nodes[i].at.y };
+    handles[next].in = { x: back.x - nodes[next].at.x, y: back.y - nodes[next].at.y };
+  }
+  return handles;
+}
+
 function table(nodes: readonly Node[], closed: boolean): MotionPath {
   const points: PathPoint[] = [nodes[0].at];
   const lengths = [0];

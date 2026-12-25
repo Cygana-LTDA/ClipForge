@@ -240,6 +240,8 @@ export function Typography({ prefix, label, capabilities, initial }: { prefix: s
   </details>
 }
 
+const written = (value: number) => String(value).replace('.', ',')
+
 export function Keyframes({ parameters, initial, capabilities, length, shapes, single = false, frameLabel = 'Quadro no trecho' }: {
   parameters: Record<string, FinishParameter>; initial: FinishKeys; capabilities: FinishCapabilities; length: number; single?: boolean
   /** Curves with numbers, where the parameters take them. */
@@ -264,6 +266,12 @@ export function Keyframes({ parameters, initial, capabilities, length, shapes, s
     setKeys({ ...keys, [name]: keys[name].map((point, position) => position === index ? { ...point, [property]: value } : point) })
   }
   const sorted = Object.fromEntries(Object.entries(keys).map(([name, points]) => [name, [...points].sort((a, b) => a.frame - b.frame)]))
+  /** From this key to the next one in time. */
+  function stretchOf(name: string, index: number) {
+    const from = keys[name][index]
+    const to = sorted[name].find(point => point.frame > from.frame)
+    return to ? { from: written(from.value), to: written(to.value), frames: to.frame - from.frame, now: null } : null
+  }
   return <details className="finish-details" open>
     <summary>Quadros-chave</summary>
     <input type="hidden" name="finishKeys" value={JSON.stringify(sorted)} />
@@ -283,7 +291,7 @@ export function Keyframes({ parameters, initial, capabilities, length, shapes, s
         <label>Valor ({unitNames[parameters[name].unit] ?? parameters[name].unit})<input type="number" step="any" required
           min={parameters[name].min} max={parameters[name].max} value={point.value}
           onChange={event => edit(name, index, 'value', Number(event.target.value))} /></label>
-        <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={shapes}
+        <SequenceCurveField label="Curva até a próxima chave" value={point.curve} simple={capabilities.curves} shapes={shapes} stretch={stretchOf(name, index)}
           onChange={curve => edit(name, index, 'curve', curve)} />
         <button type="button" className="mini-button" aria-label={`Remover quadro-chave ${index + 1} de ${names[name]}`}
           onClick={() => remove(name, index)}>Remover</button>

@@ -74,16 +74,25 @@ public sealed record SequenceLoudness([property: JsonRequired] decimal TargetLuf
     [property: JsonRequired] decimal MaxTruePeakDbtp,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Limiter = false);
 
-public sealed record MontageProblem(string Field, string Message);
+/// <param name="Reason">Of a <see cref="SequenceChoiceException"/>, whose message is read by a person.</param>
+public sealed record MontageProblem(string Field, string Message,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Accepts = null)
+{
+    /// <summary>The sentence for whoever reads only one. The field goes in front unless the message was written for the screen.</summary>
+    [JsonIgnore] public string Sentence => Reason is null ? $"{Field}: {Message}" : Message;
+}
 public sealed record MontageNote(string Code, string Field, string Message);
 public sealed record MontagePiece(int Index, string? Label, decimal StartSeconds, decimal EndSeconds, long StartFrame, long EndFrame,
     IReadOnlyList<Guid> SegmentIds, int Words);
 
 public sealed class MontageException(IReadOnlyList<MontageProblem> problems)
-    : Exception(string.Join(" ", problems.Select(problem => $"{problem.Field}: {problem.Message}")))
+    : Exception(string.Join(" ", problems.Select(problem => problem.Sentence)))
 {
     public IReadOnlyList<MontageProblem> Problems { get; } = problems;
     public MontageException(string field, string message) : this([new(field, message)]) { }
+    public MontageException(string field, Exception error) : this([error is SequenceChoiceException choice
+        ? new(choice.Field.StartsWith("original", StringComparison.Ordinal) ? choice.Field : field, choice.Message, choice.Reason, choice.Accepts) : new(field, error.Message)]) { }
 }
 
 /// <summary>What the compiler needs to know about the project. Width and height are those of the picture, in pixels.</summary>
@@ -180,7 +189,7 @@ public static partial class SequenceMontage
                     musicAssets: music);
                 return new(SequenceAssembler.Project(basis, montage.Name!, assembly), pieces, notes);
             }
-            catch (AssemblyOperationException error) { throw new MontageException(fields[error.Index], error.Message); }
+            catch (AssemblyOperationException error) { throw new MontageException(fields[error.Index], error.InnerException is SequenceChoiceException choice ? choice : error); }
         }
 
         private void Envelope()

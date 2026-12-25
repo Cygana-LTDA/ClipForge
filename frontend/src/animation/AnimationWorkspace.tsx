@@ -29,6 +29,7 @@ import ParityCheck, { ParityOverlay } from './ParityCheck'
 import { awaitsAssets } from './playerAssets'
 import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
+import type { StageView } from './layerClock'
 import type { FieldContext } from './PropsForm'
 import RenderPanel from './RenderPanel'
 import SceneEditor from './SceneEditor'
@@ -95,6 +96,11 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   const [sceneIndex, setSceneIndex] = useState(0)
   const [tab, setTab] = useState<Tab>('scene')
   const [frame, setFrame] = useState(0)
+  // What a field draws over the picture (layerClock.ts, StageSheet).
+  const [over, setOver] = useState<HTMLElement | null>(null)
+  const [below, setBelow] = useState<HTMLElement | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [view, setView] = useState<StageView | null>(null)
   const [guides, setGuides] = useState<Guides>({ minimum: true, conservative: false })
   const [fonts, setFonts] = useState<{ brand: string; attempt: number; tokens?: FontTokens; error?: string } | null>(null)
   const [fontAttempt, setFontAttempt] = useState(0)
@@ -311,7 +317,9 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   /** From a value that moves: where the picture is below the editor, as on a phone, the page goes to it. */
   function showFrame(next: number) {
     setFrame(next)
-    root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
+    const stage = root.current?.querySelector('.animation-stage-box')?.getBoundingClientRect()
+    // In sight already, the page stays still: a drag is asking for this frame.
+    if (stage && (stage.top < 0 || stage.bottom > window.innerHeight)) root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
   }
 
   /** From the Player: the scene on screen opens in the editor, and the frame stays. */
@@ -541,7 +549,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
           {loaded && tab !== 'json' && tab !== 'exchange' && tab !== 'guide' && !doc && <p className="animation-error">O texto não é JSON válido ({parsed.ok ? '' : parsed.error}). Corrija na aba JSON.</p>}
           {loaded && tab === 'scene' && doc && manifest && (scenes.length
             ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit}
-              preview={{ composition, frame, onSeek: showFrame }} />
+              preview={{ composition, frame, onSeek: showFrame, sheet: { size: stage, over, below, editing, onEditing: setEditing, onView: setView } }} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
           {loaded && tab === 'data' && doc && <DataEditor data={doc.data} context={fieldContext} referenced={referenced}
             onChange={next => edit(target => { if (next === undefined) delete target.data; else target.data = next })} />}
@@ -592,7 +600,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
 
       <section className="animation-preview" aria-label="Prévia">
         <div className={'animation-preview-row' + (shot && parityMode === 'side' ? ' is-split' : '')}>
-          <AnimationPlayer format={stage} composition={composition} environment={environmentForPlayer} blocked={blocked} frame={frame} onFrameChange={setFrame} onEditScene={editSceneOnScreen} guides={guides}
+          <AnimationPlayer format={stage} composition={composition} environment={environmentForPlayer} blocked={blocked} frame={frame} onFrameChange={setFrame} onEditScene={editSceneOnScreen} guides={guides} view={view} onSheet={setOver} onBelow={setBelow}
             overlay={shot ? <ParityOverlay shot={shot} mode={parityMode} opacity={parityOpacity} /> : undefined}
             note={<>
               {stale && <p className="animation-note">Prévia da última versão válida: o documento atual tem erros.</p>}

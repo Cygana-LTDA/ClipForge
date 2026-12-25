@@ -116,6 +116,19 @@ public sealed partial class SequenceReviewTests
         var put = new PutBroll(Guid.NewGuid(), asset.Id, 5, 15, true);
         var refused = await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.AssembleAsync(project, Batch(saved.Revision.Id, "B-roll", put), true, default));
         Assert.Contains("Este B-roll tem 180 × 320", refused.Message);
+        // Whoever wrote the request finds the field and the values in the body of the refusal, and not in the sentence.
+        using var answer = await client.PostAsJsonAsync($"/api/projects/{project}/sequence/operations/preview", new { contract = SequenceAssemblyContract.Name, version = 1,
+            requestId = Guid.NewGuid(), expectedCurrentRevisionId = saved.Revision.Id, name = "B-roll", operations = new[] { new { op = "put-broll", id = Guid.NewGuid(), assetId = asset.Id, startFrame = 5, endFrame = 15, creditsConfirmed = true } } });
+        var body = await answer.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("invalid_operation", "picture", "picture-fit-missing", 3), (body.GetProperty("code").GetString(), body.GetProperty("field").GetString(),
+            body.GetProperty("reason").GetString(), body.GetProperty("accepts").GetArrayLength()));
+        Assert.Equal("blur", body.GetProperty("accepts")[1].GetProperty("background").GetString());
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, answer.StatusCode);
+        using var review = await client.PostAsJsonAsync($"/api/projects/{project}/sequence/revisions/{saved.Revision.Id}/reviews",
+            new { schema = SequenceReviewRequest.Contract, version = 1, requestId = Guid.NewGuid(), mode = "reframing", startFrame = 0, endFrame = 6, followPerson = true });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, review.StatusCode);
+        body = await review.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("invalid_choice", "personFraming.size", "person-framing-missing"), (body.GetProperty("code").GetString(), body.GetProperty("field").GetString(), body.GetProperty("reason").GetString()));
         var placed = await sequences.AssembleAsync(project, Batch(saved.Revision.Id, "B-roll", put with { Picture = new("fit", "black") }), false, default);
         var reviews = Service(factory, paths);
         var at = Pixels(await PixelBytesAsync(await SaveAsync(reviews, project, placed.Revision!.Id, await RunAsync(reviews, factory, project, placed.Revision.Id, Request("frame", 8)), "broll.png"), null, "1920:1080"));

@@ -37,7 +37,12 @@ public sealed record SequenceReviewRequest(
     internal static SequenceReviewRequest Parse(JsonElement input)
     {
         try { return input.Deserialize<SequenceReviewRequest>(RequestJson) ?? throw new JsonException(); }
-        catch (JsonException) { throw new ArgumentException("O pedido de revisão tem campos inválidos ou repetidos."); }
+        catch (JsonException error)
+        {
+            // The path is of the request itself, and is empty for a missing or repeated field: the parser names those only in English.
+            var field = error.Path is { Length: > 2 } path && path.StartsWith("$.", StringComparison.Ordinal) ? path[2..] : null;
+            throw new ArgumentException("O pedido de revisão tem campos inválidos ou repetidos." + (field is null ? "" : $" Confira «{field}»."));
+        }
     }
 
     internal SequenceReviewSpec Resolve(SequenceDocument document, long? referenceLength, SequenceAudioDeliveryProfile? localProfile = null)
