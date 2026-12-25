@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.2.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
+
 - **O erro diz o campo (2026-12-25).** `invalid_asset_metadata` aponta o campo e o motivo, ou o lugar do erro de JSON.
 
 - **Peça deitada numa cena (2026-12-24).** Como preparar animação e pixel art de 1920 × 1080 para a produção narrativa, e o formato de `accessedAt`.

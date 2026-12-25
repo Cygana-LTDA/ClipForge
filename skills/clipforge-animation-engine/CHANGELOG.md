@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.56.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
+
 - **Lint em até quatro navegadores (2026-12-25).** Cerca de quatro vezes mais rápido, com as mesmas regras e os mesmos achados (`docs/index.html#animacao-lint-fila`).
 
 - **Curva na tela (2026-12-25).** O motor e o documento não mudam.

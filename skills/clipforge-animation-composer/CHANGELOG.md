@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **0.6.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
+
 - **Lint mais rápido (2026-12-25).** Um vídeo de 10 min 24 s é conferido em 5 min 14 s. As regras não mudam.
 
 - **Roteiro maior (2026-12-25).** O `narrate` passa a caber em 80 seções e 400 parágrafos.

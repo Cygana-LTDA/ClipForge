@@ -2,7 +2,7 @@
 name: clipforge-timeline-editor
 description: Inspeciona, edita ou recupera uma revisão da timeline narrativa do ClipForge. Use para revisar a ordem editorial, as cenas, o reenquadramento, os keyframes e os cortes entre cenas pelo editor ou pela API local. Use clipforge-production-renderer para agendar vídeos e entregue ao operador humano as aprovações de roteiro, narração, assets e vídeo final.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Editor de timeline narrativa

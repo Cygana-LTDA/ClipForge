@@ -2,7 +2,7 @@
 name: clipforge-visual-asset-curator
 description: Prepara e retoma curadoria de imagens e B-roll por cena no ClipForge. Usa material feito por nós ou arquivo autorizado pelo usuário, registra proveniência e para na seleção humana.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Curar assets visuais

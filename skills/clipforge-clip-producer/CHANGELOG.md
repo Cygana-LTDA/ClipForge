@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **1.5.0 (2026-12-25).** Gathers the entries without a version just below, down to the previous version.
+
 - **Layouts in a horizontal clip (2026-12-25).** Parts side by side, and the choice a recording that is not 16:9 needs.
 - **Captions and titles in the horizontal (2026-12-24).** They work now, and `x` and `y` have to be written in every style.
 - **Horizontal in the composed clip (2026-12-24).** The optional `format` field and what it still refuses.

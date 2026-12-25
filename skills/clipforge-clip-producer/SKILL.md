@@ -2,7 +2,7 @@
 name: clipforge-clip-producer
 description: Creates and renders vertical clips through the ClipForge local API, as one composed clip (split screen, camera with game, window that follows, captions, titles) or a batch of simple cuts. Use to make, approve, render or restyle clips from given moments; not to choose the moments, import candidate JSON or alter transcripts.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # ClipForge clip producer

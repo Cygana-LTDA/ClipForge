@@ -210,6 +210,7 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     folga em porcentagem, se houver memória livre. Para isso: comparar o pico com o reservado no fim de cada trabalho e avisar; guardar
     os últimos picos, e não só o mais novo; e a próxima reserva subir sozinha, com teto, sem descer por causa de uma medida só.
     Muda a regra de que o medido nunca passa da linha da tabela. Decidir com a comparação do item 117.
+    Primeiro caso: em 25/12, com o lint em quatro navegadores, `animation-integration` usou 5.116 MiB de RAM e reservava 4.160.
 157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
     pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
     até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de

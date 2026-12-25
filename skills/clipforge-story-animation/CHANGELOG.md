@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0 — 25/12/2026
+
 - **Movimentos com nome (25/12/2026).** `direcao.md` guarda os cinco movimentos da prova P1, aprovada pelo usuário, como exemplos. No acervo entraram o buquê de girassóis e a bacia de metal.
 - **Movimento (25/12/2026).** `direcao.md` aponta as curvas de movimento, o `Caminho`, o `Tremor` e a curva no texto que cai, do estúdio. Tudo como opção.
 - **Cortar falas e toque de robô (24/12/2026).** `voz.py cortar` separa o bloco de um personagem em um áudio por fala e `voz.py robo` põe o toque de robô, com a dose como opção. Seção 1 de `voz-e-som.md`.

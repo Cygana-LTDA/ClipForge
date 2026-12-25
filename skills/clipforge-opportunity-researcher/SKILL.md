@@ -2,7 +2,7 @@
 name: clipforge-opportunity-researcher
 description: Pesquisa temas no navegador (Google Trends, YouTube, Google Analytics do canal), cadastra cada um no ClipForge com link e data, coleta o RSS do Google Trends e compara as oportunidades. Use para preparar revisão humana de temas e retomar pesquisas por ID.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Pesquisar oportunidades no ClipForge
