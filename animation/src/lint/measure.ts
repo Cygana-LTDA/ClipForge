@@ -13,14 +13,16 @@
 import type { ResolvedComposition } from '../composition/types.ts';
 import { OBJECT_MARK_ATTRIBUTES } from '../runtime/object-marks.ts';
 import { TEXT_MARK_ATTRIBUTES, TEXT_ROLES, type TextRole } from '../runtime/text-marks.ts';
-import { placePath } from './analyze.ts';
-import { groupLines, intersect, layoutScale } from './math.ts';
-import type { MeasuredObject, MeasuredStroke, MeasuredText, Rect, TiltedStroke } from './types.ts';
+import { copyKey, placePath, VISIBLE_ALPHA } from './analyze.ts';
+import { groupLines, intersect, isEmptyRect, layoutScale } from './math.ts';
+import type { CopyPlace, MeasuredCopy, MeasuredObject, MeasuredStroke, MeasuredText, Rect, TiltedStroke } from './types.ts';
 
 const HIDE_ATTRIBUTE = 'data-cf-lint-hide';
 const HIDE_STYLE_ID = 'cf-lint-hide-style';
 const SVG_GEOMETRY = 'path, line, polyline, polygon, rect, circle, ellipse, text';
 const TEXT_LIMIT = 80;
+/** Of motion.pattern: the index of the copy. */
+const COPY_ATTRIBUTE = 'data-cf-copy';
 // Stand-in for an unclipped side: the result crosses CDP by value, where Infinity does not survive JSON.
 const UNBOUNDED = 1e6;
 
@@ -28,6 +30,8 @@ export interface PageMeasurement {
   texts: MeasuredText[];
   strokes: MeasuredStroke[];
   objects: MeasuredObject[];
+  /** Absent when no pattern is on the frame. */
+  copies?: MeasuredCopy[];
 }
 
 function parseColor(value: string): [number, number, number, number] {
@@ -87,6 +91,7 @@ function drawnScale(element: Element): number {
 interface Place {
   scene: number;
   layer: number | null;
+  copy?: CopyPlace;
 }
 
 function placeOf(element: Element, composition: ResolvedComposition): Place | null {
@@ -97,8 +102,10 @@ function placeOf(element: Element, composition: ResolvedComposition): Place | nu
   const layerElement = element.closest('[data-cf-layer]');
   const resolved = composition.scenes[scene];
   if (!layerElement || resolved.kind !== 'layers') return { scene, layer: null };
-  const layer = resolved.layers.findIndex((item) => item.id === layerElement.getAttribute('data-cf-layer'));
-  return { scene, layer: layer === -1 ? null : layer };
+  const indexOf = (drawn: Element) => resolved.layers.findIndex((item) => item.id === drawn.getAttribute('data-cf-layer'));
+  const layer = indexOf(layerElement);
+  const copy = element.closest(`[${COPY_ATTRIBUTE}]`);
+  return { scene, layer: layer === -1 ? null : layer, ...(copy && { copy: { layer: indexOf(copy.closest('[data-cf-layer]')!), index: Number(copy.getAttribute(COPY_ATTRIBUTE)) } }) };
 }
 
 const LINEAR_EPSILON = 1e-3;
@@ -191,7 +198,7 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     const prop = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.prop);
     const maxLines = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.maxLines);
     const moves = carrier.getAttribute(TEXT_MARK_ATTRIBUTES.moves);
-    const key = `${place.scene}|${place.layer}|${prop}`;
+    const key = `${place.scene}|${place.layer}|${prop}${copyKey(place)}`;
     const ordinal = ordinals.get(key) ?? 0;
     ordinals.set(key, ordinal + 1);
     const fill = style.webkitTextFillColor && style.webkitTextFillColor !== style.color ? style.webkitTextFillColor : style.color;
@@ -199,8 +206,7 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     const tilted = isTilted(parent, root, win);
     if (tilted) keepTilted?.(texts.length, nodes);
     texts.push({
-      scene: place.scene,
-      layer: place.layer,
+      ...place,
       prop,
       place: carrier.getAttribute(TEXT_MARK_ATTRIBUTES.place),
       role: readRole(carrier.getAttribute(TEXT_MARK_ATTRIBUTES.role)),
@@ -219,7 +225,71 @@ export function measurePage(doc: Document, composition: ResolvedComposition, kee
     });
   }
   range.detach();
-  return { texts, strokes: measureStrokes(root, origin, composition, win, tiltedElements), objects: measureObjects(root, origin, composition, win, texts) };
+  const copies = measureCopies(root, origin, composition, win, new Set(carriers.keys()));
+  return { texts, strokes: measureStrokes(root, origin, composition, win, tiltedElements), objects: measureObjects(root, origin, composition, win, texts), ...(copies.length > 0 && { copies }) };
+}
+
+/** Points looked at in each line of a text of a copy. */
+const COPY_GRID = { across: 8, down: 3 } as const;
+
+/** What each copy paints, and whether other copies paint over its letters. */
+function measureCopies(root: Element, origin: DOMRect, composition: ResolvedComposition, win: Window, carriers: ReadonlySet<Element>): MeasuredCopy[] {
+  const known = new Map<Element, boolean>();
+  /** The wrappers of a copy are as big as the frame and paint nothing. */
+  const paints = (element: Element) => {
+    if (!known.has(element)) known.set(element, hasPaint(element, win) && effectiveOpacity(element, root, win) >= VISIBLE_ALPHA);
+    return known.get(element)!;
+  };
+  const frame = { left: 0, top: 0, right: composition.width, bottom: composition.height };
+  return Array.from(root.querySelectorAll(`[${COPY_ATTRIBUTE}]`)).flatMap((copy): MeasuredCopy[] => {
+    const place = placeOf(copy, composition);
+    const painted = Array.from(copy.querySelectorAll('*')).filter(paints);
+    if (!place?.copy || painted.length === 0) return [];
+    const boxes = painted.map((element) => relative(element.getBoundingClientRect(), origin));
+    const inside = boxes.some((box) => !isEmptyRect(intersect(box, frame)));
+    const covers = painted.filter((element) => carriers.has(element) && element.getAttribute(TEXT_MARK_ATTRIBUTES.role) !== 'decorative').map((carrier) => ({
+      text: [...(carrier.textContent ?? '').replace(/\s+/g, ' ').trim()].slice(0, TEXT_LIMIT).join(''),
+      share: coveredShare(carrier, copy, origin, frame, paints),
+    }));
+    const covered = covers.filter(({ share }) => share > 0).sort((a, b) => b.share - a.share)[0];
+    return [{ scene: place.scene, ...place.copy, inside, ...(covered && { covered }) }];
+  });
+}
+
+function coveredShare(carrier: Element, copy: Element, origin: DOMRect, frame: Rect, paints: (element: Element) => boolean): number {
+  const { across, down } = COPY_GRID;
+  const doc = carrier.ownerDocument;
+  const range = doc.createRange();
+  range.selectNodeContents(carrier);
+  let [seen, covered] = [0, 0];
+  for (const line of Array.from(range.getClientRects())) {
+    for (let k = 0; k < across * down; k++) {
+      const x = line.left + (line.width * ((k % across) + 0.5)) / across;
+      const y = line.top + (line.height * (Math.floor(k / across) + 0.5)) / down;
+      if (x < origin.left || y < origin.top || x - origin.left >= frame.right || y - origin.top >= frame.bottom) continue;
+      seen++;
+      // From the top down: the first thing painted there is what the eye sees.
+      const top = doc.elementsFromPoint(x, y).find((element) => element.closest(`[${COPY_ATTRIBUTE}]`) !== null && paints(element));
+      if (top && top.closest(`[${COPY_ATTRIBUTE}]`) !== copy) covered++;
+    }
+  }
+  range.detach();
+  return seen === 0 ? 0 : covered / seen;
+}
+
+/** Letters, a picture, a drawn shape, a ground or a border. */
+function hasPaint(element: Element, win: Window): boolean {
+  const style = win.getComputedStyle(element);
+  if (style.visibility !== 'visible' || style.display === 'none') return false;
+  if (element.matches(SVG_GEOMETRY)) {
+    // The guard of a full frame (FullFrameSvg) is a rectangle with a fill of opacity 0.
+    const shows = (paint: string, opacity: string) => paint !== 'none' && (paint.startsWith('url(') ? 1 : parseColor(paint)[3]) * px(opacity || '1') > 0.05;
+    return element.closest('defs, clipPath, mask, pattern, marker, symbol') === null && (shows(style.fill, style.fillOpacity) || shows(style.stroke, style.strokeOpacity));
+  }
+  if (element.matches('img, canvas')) return true;
+  if (Array.from(element.childNodes).some((node) => node.nodeType === 3 && (node.nodeValue ?? '').trim() !== '')) return true;
+  const border = ['top', 'right', 'bottom', 'left'].some((side) => px(style.getPropertyValue(`border-${side}-width`)) > 0 && style.getPropertyValue(`border-${side}-style`) !== 'none');
+  return border || style.backgroundImage !== 'none' || parseColor(style.backgroundColor)[3] > 0.05;
 }
 
 /** Points looked at in each word of a caption. */
@@ -303,7 +373,7 @@ function measureStrokes(root: Element, origin: DOMRect, composition: ResolvedCom
     const place = placeOf(element, composition);
     if (!place) return;
     const tag = element.tagName.toLowerCase();
-    const key = `${place.scene}|${place.layer}|${kind}|${tag}`;
+    const key = `${place.scene}|${place.layer}|${kind}|${tag}${copyKey(place)}`;
     const ordinal = ordinals.get(key) ?? 0;
     ordinals.set(key, ordinal + 1);
     const corners = tilted?.() ?? null;

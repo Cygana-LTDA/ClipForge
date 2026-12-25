@@ -21,6 +21,7 @@
 import { fitCurve, parseCurve, type CurveErrorCode, type MotionCurve } from './curve.ts';
 import { has, isIndex, isNotFinite, isObject, reportNotFinite, unknownKeys, type Fields, type Report } from './fields.ts';
 import { clockFrame, LINK_KEYS, readLink, type LinkTiming, type OtherSource } from './link.ts';
+import type { PatternErrorCode } from './pattern.ts';
 import { readRepeat, repeatAt, type TrackRepeat } from './repeat.ts';
 import { readWobble, wobbleAt, wobbleAxis, type TrackWobble } from './wobble.ts';
 
@@ -70,7 +71,8 @@ export type TrackErrorCode =
   | 'track.link'
   | 'track.link_circle'
   | 'track.range'
-  | PathErrorCode;
+  | PathErrorCode
+  | PatternErrorCode;
 
 /** Of a path (path.ts), which reports like a value does. */
 export type PathErrorCode = 'path.type' | 'path.unknown_key' | 'path.count' | 'path.value' | 'path.handle' | 'path.id' | 'path.same_point';
