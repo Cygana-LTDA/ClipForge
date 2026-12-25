@@ -22,7 +22,7 @@ internal sealed partial record SequenceRenderPlan
         graph.Add($"[raw{i}]null{color}{soft}" + (background ? $",split=2[bg{i}][fg{i}]" : $"[fg{i}]"));
         if (background)
             graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
-                $"crop={Width}:{Height},boxblur=20:10,format=yuva420p[b{i}]");
+                $"crop={Width}:{Height},{HiddenBackground.Blur(HiddenBackground.ByFinish(Picture, settings, Width, Height))},format=yuva420p[b{i}]");
         else
         {
             var shade = settings.Background == "transparent" ? "black@0" : "black";

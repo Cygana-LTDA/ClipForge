@@ -244,7 +244,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             else
             {
                 graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");
-                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},boxblur=20:10[b{i}]");
+                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},{HiddenBackground.Blur(Covers(layout))}[b{i}]");
                 graph.Add($"[fg{i}]crop=iw*{Num(layout.CropWidth)}:ih*{Num(layout.CropHeight)}:iw*{Num(layout.CropX)}:ih*{Num(layout.CropY)}," +
                     $"scale={Width}:{Height}:force_original_aspect_ratio=decrease," +
                     $"scale=trunc(iw*{Num(layout.Scale)}/2)*2:trunc(ih*{Num(layout.Scale)}/2)*2,setsar=1[f{i}]");

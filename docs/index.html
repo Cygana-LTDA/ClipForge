@@ -570,6 +570,13 @@
         <li><strong>Na sequência</strong>, um corte salvo em <code>full-screen</code> mantém a tela cheia, igual ao acabamento <code>fill</code> com fundo preto. Número, caixa e barra são só do corte simples.</li>
       </ul>
       <p>Montagem e acabamento entram pelo contrato <code>clipforge.sequence-operations</code>. A simulação e a aplicação usam a mesma projeção. A aplicação verifica a revisão atual esperada e grava atomicamente uma nova versão. O histórico mantém a versão anterior acessível. <a href="#api-montagem-sequencia">Contrato de montagem</a></p>
+      <h4 id="fundo-coberto">Fundo que ninguém vê</h4>
+      <p>No fundo <code>blur</code>, o desfoque é a parte mais cara da imagem. Quando a frente cobre a tela em todos os quadros, no corte simples e na sequência, o render manda o filtro copiar em vez de desfocar (<code>boxblur=20:0</code>). O resto do grafo é o mesmo, e o vídeo sai igual, quadro a quadro. A conta está em <code>HiddenBackground.cs</code> e repete o arredondamento dos filtros; onde o FFmpeg poderia arredondar para dois lados, ela exige os dois.</p>
+      <ul>
+        <li><strong>Cobre</strong> a imagem 9:16, com ou sem corte, maior que a tela ou fora do centro sem mostrar a borda; o ajuste <code>fill</code>; e a janela 9:16 que se move na fonte. Cor, foco e opacidade não mudam a resposta.</li>
+        <li><strong>Na dúvida, desfoca como sempre:</strong> posição, escala, rotação ou tremor aplicados pelo acabamento; quase 9:16; pixel que não é quadrado; rotação que não é múltipla de 90 graus; transparência; codec que não é H.264 nem HEVC; tamanho que muda no meio do trecho; relógio que não começa perto do zero; <code>ffprobe</code> que falha.</li>
+        <li><strong>O que se sabe do original</strong> vem de um <code>ffprobe</code> dos quadros-chave do trecho, só em janelas de 30 quadros ou mais. Não entra na assinatura do resultado, porque não muda nenhum pixel.</li>
+      </ul>
       <h3 id="acabamento-sequencia">Acabamento de imagem, áudio e texto</h3>
       <p>O documento v3 acrescenta tratamento de vídeo e áudio, estilos de texto e mixagem. Os valores e curvas ficam na revisão, de forma que prévia e exportação compilam a mesma composição. Vídeo, títulos e legendas usam quadros de saída a 30 fps. Áudio usa amostras a 48 kHz. Os originais preservam PTS e bases de tempo nativas.</p>
       <div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Parâmetros de composição</th></tr></thead><tbody>
