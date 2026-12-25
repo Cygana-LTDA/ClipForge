@@ -8,7 +8,7 @@ namespace ClipForge.Api.Services.Editing;
 /// <summary>The colours of a stretch and the frames where its captions are on screen (docs/index.html#legenda-contraste).</summary>
 internal sealed record CaptionLook(Guid SegmentId, CaptionColors Colors, IReadOnlyList<CaptionSample> Samples);
 
-/// <param name="Top">Rows of the 1080 × 1920 canvas that the block takes.</param>
+/// <param name="Top">Rows of the finished video that the block takes.</param>
 internal sealed record CaptionSample(long Frame, double Left, double Right, double Top, double Bottom);
 
 internal static class SequenceCaptionContrast
@@ -43,7 +43,7 @@ internal static class SequenceCaptionContrast
             var id = entry.Input.Id;
             var cues = captions[id].OrderBy(item => item.Start).ToArray();
             if (cues.Length == 0) continue;
-            var delivered = plan.CaptionStyle(segments[id]);
+            var delivered = plan.DeliveredCaptionStyle(segments[id]);
             var text = entry.TextFinish?.Settings;
             if (Colors(text, delivered, entry.Input.Captions.Any(cue => cue.Words is not null)) is not { } colors) continue;
             looks.Add(new(id, colors, Spread(cues, PerSegment).Select(cue => Sample(cue, text!.CaptionStyle, delivered)).ToArray()));
@@ -52,10 +52,10 @@ internal static class SequenceCaptionContrast
 
         CaptionSample Sample(SequenceItem cue, FinishType? type, CaptionVisualStyle delivered)
         {
-            var (size, x, y) = type is null ? (delivered.FontSize, SequenceRenderPlan.VerticalWidth / 2d, (double)delivered.PositionY) : (type.Size, type.X, type.Y);
+            var (size, x, y) = type is null ? (delivered.FontSize, plan.Width / 2d, (double)delivered.PositionY) : (type.Size, type.X, type.Y);
             if (cue.Position is { } position) (x, y) = (position.X, position.Y);
             // An estimate is enough: the measure is the median of the picture around the words.
-            const double safe = SequenceRenderPlan.VerticalWidth - 140;
+            double safe = plan.Geometry.CaptionWidth;
             var width = Math.Clamp(cue.Text!.Length * size * .58, size * 2, safe);
             var lines = Math.Clamp(Math.Ceiling(cue.Text.Length * size * .58 / safe), cue.Text.Split('\n').Length, 4);
             var left = type?.Align switch { "left" => x, "right" => x - width, _ => x - width / 2 };
@@ -68,9 +68,10 @@ internal static class SequenceCaptionContrast
         : Enumerable.Range(0, count).Select(index => items[(int)((index + .5) * items.Count / count)]).ToArray();
 
     /// <summary>The median of each channel behind the block, from a raw RGB frame of the composition without captions.</summary>
-    internal static string Behind(ReadOnlySpan<byte> rgb, int width, int height, CaptionSample sample)
+    /// <param name="screen">Width of the finished video, which the sample was measured on.</param>
+    internal static string Behind(ReadOnlySpan<byte> rgb, int width, int height, CaptionSample sample, int screen)
     {
-        var scale = (double)width / SequenceRenderPlan.VerticalWidth;
+        var scale = (double)width / screen;
         var left = Math.Clamp((int)(sample.Left * scale), 0, width - 1);
         var right = Math.Clamp((int)Math.Ceiling(sample.Right * scale), left + 1, width);
         var top = Math.Clamp((int)(sample.Top * scale), 0, height - 1);
@@ -95,8 +96,8 @@ internal static class SequenceCaptionContrast
 
 public sealed partial class SequenceReviewRenderer
 {
-    private const int SampleWidth = 270;
-    private const int SampleHeight = 480;
+    /// <summary>The frames that are measured have a quarter of the screen on each side.</summary>
+    private const int SampleShrink = 4;
 
     /// <summary>Compares the captions with the picture behind them, on a few frames of each stretch. It never changes a colour.</summary>
     internal async Task<SequenceTextWarning[]> MeasureContrastAsync(SequenceRenderPlan plan, string source, string work, long from, long to, CancellationToken ct)
@@ -108,17 +109,18 @@ public sealed partial class SequenceReviewRenderer
         var each = Math.Clamp(SequenceCaptionContrast.MaxFrames / looks.Length, 1, SequenceCaptionContrast.PerSegment);
         var warnings = new List<SequenceTextWarning>();
         var bare = WithoutCaptions(plan);
+        var (width, height) = (plan.Width / SampleShrink, plan.Height / SampleShrink);
+        var size = width * height * 3;
         foreach (var look in looks)
         {
             var samples = SequenceCaptionContrast.Spread(look.Samples, each);
             var name = $"fundo-{Guid.NewGuid():N}.rgb";
             await StillsAsync(bare, samples.Select(sample => sample.Frame).ToArray(), source, work, name,
-                $"scale={SampleWidth}:{SampleHeight}:flags=area,format=rgb24", ["-f", "rawvideo"], ct);
+                $"scale={width}:{height}:flags=area,format=rgb24", ["-f", "rawvideo"], ct);
             var pixels = await File.ReadAllBytesAsync(Path.Combine(work, name), ct);
-            const int size = SampleWidth * SampleHeight * 3;
             if (pixels.Length != size * samples.Length) throw new InvalidDataException("Os quadros atrás da legenda saíram incompletos.");
             var behind = samples.Select((sample, index) =>
-                SequenceCaptionContrast.Behind(pixels.AsSpan(index * size, size), SampleWidth, SampleHeight, sample)).ToArray();
+                SequenceCaptionContrast.Behind(pixels.AsSpan(index * size, size), width, height, sample, plan.Width)).ToArray();
             warnings.AddRange(SequenceCaptionContrast.Warnings(look, behind));
         }
         if (looks.Length < all.Length)

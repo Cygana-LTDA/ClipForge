@@ -2,7 +2,7 @@
 
 Tudo aqui é opção. Pergunte ou leia na ficha do canal: há legenda? Com destaque? De que cor e tamanho? Onde? Sem pedido, não acrescente nenhum destes campos.
 
-Conteúdo: [Legenda com o tempo de cada palavra](#legenda-com-o-tempo-de-cada-palavra) · [Destaque e fonte pesada](#destaque-e-fonte-pesada) · [Corrigir o texto sem mexer no tempo](#corrigir-o-texto-sem-mexer-no-tempo) · [Dois jeitos de pôr título](#dois-jeitos-de-pôr-título) · [Avisos](#avisos)
+Conteúdo: [Legenda com o tempo de cada palavra](#legenda-com-o-tempo-de-cada-palavra) · [Destaque e fonte pesada](#destaque-e-fonte-pesada) · [Corrigir o texto sem mexer no tempo](#corrigir-o-texto-sem-mexer-no-tempo) · [Dois jeitos de pôr título](#dois-jeitos-de-pôr-título) · [Na tela deitada](#na-tela-deitada) · [Avisos](#avisos)
 
 ## Legenda com o tempo de cada palavra
 
@@ -51,10 +51,23 @@ Use `put-caption` só com `segmentId`, `cueId` e `text`. O texto novo se encaixa
 
 O texto cruza a margem em até 24 quadros e para lá dentro por pelo menos 9. A recusa diz o quadro e os pixels: ajuste o ponto de parada ou encurte a passagem. [Regra](../../../docs/index.html#titulo-movimento)
 
+## Na tela deitada
+
+Os mesmos campos valem numa sequência `horizontal`, com o lugar e a largura desta tela. As posições da vertical não servem: escolha de novo, vendo um quadro.
+
+- Escreva `x` e `y` em todo estilo. O meio é `x` 960. Sem `y` o pedido é recusado, e sem `x` o texto fica em 540, fora do centro.
+- Sem estilo escolhido, a legenda sai com 56 px e a base em `y` 928, acima da barra do player.
+- A linha da legenda quebra em 1248 px e a do título em 1728: cabem mais palavras por bloco do que na vertical. Pergunte `maxWords` de novo.
+- **Legibilidade de legendas** mede com o perfil desta tela: a legenda desce até `y` 944, onde começa a barra do player.
+
+[Medidas](../../../docs/index.html#texto-deitado)
+
 ## Avisos
 
 A simulação e a aplicação devolvem `warnings`. Conte à pessoa, não esconda:
 
 - `font-missing`: a fonte ou o peso pedido não existe nesta máquina, e outra foi usada.
 - `highlight-without-words`: há destaque pedido, mas a legenda não tem tempo por palavra. Gere com `word-captions`.
+- `x-of-vertical`: o texto da tela deitada está em `x` 540, o valor de quem não informou `x`. Confirme o lugar com a pessoa.
+- `caption-from-vertical-cut`: a legenda veio de um corte feito para a vertical e usa o tamanho e o lugar padrão da deitada. Ofereça escolher em `captionStyle`.
 - `caption-contrast`: uma cor da legenda quase some na caixa ou no fundo do vídeo. Mostre o quadro à pessoa e ofereça outra cor, um contorno ou outra altura. Nenhuma cor é padrão, e ela pode manter a que escolheu ([`#legenda-contraste`](../../../docs/index.html#legenda-contraste)).

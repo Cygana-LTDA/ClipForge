@@ -94,7 +94,7 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
-    public async Task ACutThatLeavesPartOfTheScreenEmptyOrHasCaptionsDoesNotEnterTheHorizontal()
+    public async Task ACutThatLeavesPartOfTheScreenEmptyDoesNotEnterTheHorizontalAndACaptionedOneDoes()
     {
         var (project, _, factory, _, sequences) = await SetupAsync(false, LyingPicture);
         var plain = await CutAsync(new(), new(false, [new("c", 0, .2, "Oi")]));
@@ -103,7 +103,6 @@ public sealed partial class SequenceReviewTests
         var captioned = await CutAsync(new(), new(true, [new("c", 0, .2, "Oi")]));
         var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Cortes", [new(Guid.NewGuid(), plain)], "horizontal"), default);
         Assert.Contains("O enquadramento deste corte salvo deixa parte", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(framed))).Message);
-        Assert.Contains("A legenda de um corte salvo", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(captioned))).Message);
         var refused = await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.AssembleAsync(project,
             Batch(saved.Revision.Id, "Insere", new InsertSegment(Guid.NewGuid(), framed, 18, "gap")), true, default));
         Assert.Contains("O enquadramento deste corte salvo deixa parte", refused.Message);
@@ -113,6 +112,7 @@ public sealed partial class SequenceReviewTests
             new ZoomSegment(near, "in", 20, null, new(.5, .5, .2, .2), 1.5, 3, null)), true, default);
         var look = zoomed.Document.Assembly!.Segments.Single(item => item.Input.Id == near).VideoFinish!.Settings;
         Assert.Equal(("fill", "black", 1.2, 1.8), (look.Fit, look.Background, look.Keys!["scaleX"][0].Value, Math.Round(look.Keys["scaleX"][^1].Value, 6)));
+        Assert.Equal("Oi", Assert.Single((await SaveCutAsync(captioned)).Document.Tracks.Single(track => track.Kind == "captions").Items).Text);
 
         Task<SequenceRevision> SaveCutAsync(Guid edit) =>
             sequences.SaveAsync(project, new(Guid.NewGuid(), saved.Revision.Id, "Cortes", [new(Guid.NewGuid(), edit)]), default);

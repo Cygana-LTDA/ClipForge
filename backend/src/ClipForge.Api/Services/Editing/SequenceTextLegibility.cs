@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ClipForge.Core;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -16,14 +17,28 @@ public sealed record SequenceReelsProfile(
     // Local editorial estimate in output pixels. Reels control coverage depends on the viewing surface.
     internal static readonly SequenceReelsProfile Default = new(64, 220, 900, 1520, 820, 210, 20, 15);
 
-    internal void Validate()
+    /// <summary>What the contour and the shadow of a line that rests on its place may draw past it.</summary>
+    internal const int Ink = 16;
+
+    // The caption may go anywhere the text may, down to where the bar of the player starts, and be as large as the caption area.
+    private static readonly SequenceReelsProfile Lying = Landscape(FrameFormat.Horizontal.TextArea!, FrameFormat.Horizontal.CaptionArea!);
+
+    private static SequenceReelsProfile Landscape(FrameArea text, FrameArea caption) => new(text.Left, text.Top, text.Right, caption.Bottom + Ink,
+        caption.Right - caption.Left + Ink, caption.Bottom - caption.Top, Default.MaxCharactersPerSecond, Default.MinFrames);
+
+    /// <summary>What a request without a profile is measured with, on each screen.</summary>
+    internal static SequenceReelsProfile For(SequenceGeometry screen) => screen == SequenceGeometry.Vertical ? Default : Lying;
+
+    /// <param name="screen">The screen of the sequence; null is the vertical.</param>
+    internal void Validate(SequenceGeometry? screen = null)
     {
-        if (Left < 0 || Top < 0 || Right > SequenceRenderPlan.VerticalWidth || Bottom > SequenceRenderPlan.VerticalHeight ||
+        screen ??= SequenceGeometry.Vertical;
+        if (Left < 0 || Top < 0 || Right > screen.Width || Bottom > screen.Height ||
             Right - (long)Left < 120 || Bottom - (long)Top < 120 ||
-            MaxWidth is < 24 or > SequenceRenderPlan.VerticalWidth || MaxHeight is < 24 or > SequenceRenderPlan.VerticalHeight ||
+            MaxWidth < 24 || MaxWidth > screen.Width || MaxHeight < 24 || MaxHeight > screen.Height ||
             !double.IsFinite(MaxCharactersPerSecond) || MaxCharactersPerSecond is < 1 or > 100 ||
             MinFrames is < 1 or > SequenceReviewRequest.MaxPreviewFrames)
-            throw new ArgumentException("O perfil local de legibilidade tem limites inválidos para 1080 × 1920.");
+            throw new ArgumentException($"O perfil local de legibilidade tem limites inválidos para {screen.Size}.");
     }
 }
 
@@ -81,27 +96,28 @@ internal static partial class SequenceTextLegibility
         string work, Func<int, Task> progress, CancellationToken ct)
     {
         var profile = spec.TextProfile!;
+        var screen = plan.Geometry;
         var document = plan.Text(spec, measuring: true);
         var captions = document.Events.Where(item => item.Layer == 0).ToArray();
         var titles = document.Events.Where(item => item.Layer == 1).ToArray();
-        var titleProbe = new Probe(document.Header);
+        var titleProbe = new Probe(document.Header, screen);
         var titleSamples = titles.Take(MaxTitleSamples).Select(title =>
             new TitleSample(title, titleProbe.Add(title, [title]))).ToArray();
         await titleProbe.RunAsync(runner, work, ct);
 
-        var baselineProbe = new Probe(document.Header);
+        var baselineProbe = new Probe(document.Header, screen);
         var inspections = captions.Take(MaxCaptions).Select(caption =>
             BuildContexts(captions, caption, spec, baselineProbe)).ToArray();
         await baselineProbe.RunAsync(runner, work, ct);
         await progress(55);
 
-        var proposalProbe = new Probe(document.Header);
+        var proposalProbe = new Probe(document.Header, screen);
         var drafts = inspections.Select(inspection =>
         {
             ct.ThrowIfCancellationRequested();
             var relevantTitles = titleSamples.Where(title => Overlap(title.Event, inspection.Event, spec)).ToArray();
             var omittedTitle = titles.Skip(MaxTitleSamples).Any(title => Overlap(title, inspection.Event, spec));
-            var outcome = ReadGeometry(inspection, baselineProbe, relevantTitles, titleProbe, profile);
+            var outcome = ReadGeometry(inspection, baselineProbe, relevantTitles, titleProbe, profile, screen);
             var options = inspection.Incomplete || inspection.Simultaneous || omittedTitle || outcome.Findings.Count == 0
                 ? []
                 : Options(inspection.Event, outcome.Bounds, profile)
@@ -112,7 +128,7 @@ internal static partial class SequenceTextLegibility
         await progress(85);
 
         var captionResults = drafts.Select(draft =>
-            DescribeCaption(draft, proposalProbe, titleProbe, profile, spec)).ToArray();
+            DescribeCaption(draft, proposalProbe, titleProbe, profile, spec, screen)).ToArray();
         var titleResults = titleSamples.GroupBy(title => title.Event.Item.Id).Select(group =>
         {
             var first = group.First().Event.Item;
@@ -120,7 +136,7 @@ internal static partial class SequenceTextLegibility
                 Merge(group.Select(sample => titleProbe[sample.ProbeId])));
         }).ToArray();
         return new("clipforge.sequence-text-legibility", 1, revisionId, signature, spec.StartFrame, spec.EndFrame,
-            SequenceRenderPlan.VerticalWidth, SequenceRenderPlan.VerticalHeight, profile, captions.Length - captionResults.Length,
+            screen.Width, screen.Height, profile, captions.Length - captionResults.Length,
             titles.Length - titleSamples.Length, captionResults, titleResults);
     }
 
@@ -148,7 +164,7 @@ internal static partial class SequenceTextLegibility
     }
 
     private static CaptionLegibility DescribeCaption(CaptionDraft draft, Probe layouts, Probe titleProbe,
-        SequenceReelsProfile profile, SequenceReviewSpec spec)
+        SequenceReelsProfile profile, SequenceReviewSpec spec, SequenceGeometry screen)
     {
         var (inspection, baseline, titles, omittedTitle, options) = draft;
         var item = inspection.Event.Item;
@@ -173,7 +189,7 @@ internal static partial class SequenceTextLegibility
         foreach (var option in options)
         {
             var context = inspection.Contexts[0] with { ProbeId = option.ProbeId };
-            var outcome = ReadGeometry(inspection with { Contexts = [context] }, layouts, titles, titleProbe, profile);
+            var outcome = ReadGeometry(inspection with { Contexts = [context] }, layouts, titles, titleProbe, profile, screen);
             // A suggestion must improve a measured issue without introducing a new one.
             if (outcome.Score >= score || outcome.Findings.Any(finding => !previousCodes.Contains(finding.Code)) ||
                 (baseline.MaxWidth > profile.MaxWidth && outcome.MaxWidth > baseline.MaxWidth) ||
@@ -191,7 +207,7 @@ internal static partial class SequenceTextLegibility
     }
 
     private static Geometry ReadGeometry(CaptionInspection inspection, Probe probe,
-        IReadOnlyList<TitleSample> titles, Probe titleProbe, SequenceReelsProfile profile)
+        IReadOnlyList<TitleSample> titles, Probe titleProbe, SequenceReelsProfile profile, SequenceGeometry screen)
     {
         var findings = new Dictionary<string, TextFinding>(StringComparer.Ordinal);
         var worst = 0;
@@ -210,8 +226,8 @@ internal static partial class SequenceTextLegibility
             var score = 0;
             Add("width", box.Width - profile.MaxWidth, context.Start);
             Add("height", box.Height - profile.MaxHeight, context.Start);
-            Add("edge", box.X == 0 || box.Y == 0 || box.Right == SequenceRenderPlan.VerticalWidth ||
-                box.Bottom == SequenceRenderPlan.VerticalHeight ? 1000 : 0, context.Start);
+            Add("edge", box.X == 0 || box.Y == 0 || box.Right == screen.Width ||
+                box.Bottom == screen.Height ? 1000 : 0, context.Start);
             Add("controls", Math.Max(0, profile.Left - box.X) + Math.Max(0, profile.Top - box.Y) +
                 Math.Max(0, box.Right - profile.Right) + Math.Max(0, box.Bottom - profile.Bottom), context.Start);
             foreach (var title in titles)
@@ -325,7 +341,7 @@ internal static partial class SequenceTextLegibility
     private sealed record CaptionDraft(CaptionInspection Inspection, Geometry Baseline, TitleSample[] Titles,
         bool OmittedTitle, LayoutOption[] Options);
 
-    private sealed class Probe(string header)
+    private sealed class Probe(string header, SequenceGeometry screen)
     {
         private readonly Dictionary<string, int> indexes = new(StringComparer.Ordinal);
         private readonly List<(SequenceAssEvent Target, SequenceAssEvent[] Active)> requests = [];
@@ -359,7 +375,7 @@ internal static partial class SequenceTextLegibility
                 await File.WriteAllTextAsync(Path.Combine(work, "text-mask.ass"), script.ToString(), ct);
                 var process = await runner.RunAsync("ffmpeg", ["-hide_banner", "-nostdin", "-nostats", "-xerror",
                     "-loglevel", "info", "-filter_threads", "1", "-f", "lavfi", "-i",
-                    $"color=black@0:s={SequenceRenderPlan.VerticalWidth}x{SequenceRenderPlan.VerticalHeight}:r={SequenceRenderPlan.Fps},format=yuva420p",
+                    $"color=black@0:s={screen.Width}x{screen.Height}:r={SequenceRenderPlan.Fps},format=yuva420p",
                     "-vf", "subtitles=text-mask.ass:alpha=1,alphaextract,bbox=min_val=1",
                     "-frames:v", batch.Length.ToString(CultureInfo.InvariantCulture), "-f", "null", "-"],
                     ct, work, TimeSpan.FromMinutes(1));
@@ -379,8 +395,8 @@ internal static partial class SequenceTextLegibility
                 if (match.Groups["width"].Success)
                 {
                     box = new(Value("x"), Value("y"), Value("width"), Value("height"));
-                    if (box.Width <= 0 || box.Height <= 0 || box.Right > SequenceRenderPlan.VerticalWidth ||
-                        box.Bottom > SequenceRenderPlan.VerticalHeight)
+                    if (box.Width <= 0 || box.Height <= 0 || box.Right > screen.Width ||
+                        box.Bottom > screen.Height)
                         throw new InvalidDataException("O FFmpeg devolveu uma caixa de texto fora do quadro.");
                 }
                 if (!found.TryAdd(frame, box))
