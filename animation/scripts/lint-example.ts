@@ -7,16 +7,16 @@
 // `clipforge.animation-render-input` the API builds for `POST .../lint`, runs `render/cli.mjs` and prints the issues.
 // It is a dev tool: the API stays the only authority for projects, revisions and the delivery gate.
 //
-// Heavy: one headless browser on the GPU, serialized on the shared lock (scripts/lib/heavy-lock.ts). `--software`
-// skips the GPU and the lock (slower, and only the determinism of layout is comparable, not the pixels).
+// Heavy: one headless browser on the GPU, in a turn of the machine scheduler (lib/machine-turn.ts, kind
+// `animation-lint`). `--software` skips both (slower, and only the determinism of layout is comparable, not the pixels).
 // Exit code: 0 without lint errors, 1 with errors (the delivery would be blocked), 2 for a setup problem.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ExampleError, runTool } from './lib/example-error.ts';
 import { frameCapture, packageRoot, prepareExample } from './lib/example-input.ts';
-import { acquireHeavyLock } from './lib/heavy-lock.ts';
+import { runInMachineTurn } from './lib/machine-turn.ts';
 import type { ResolvedComposition } from '../src/composition/types.ts';
 import { nodeShare, resolvePath } from '../src/time/path.ts';
 import { resolveTrack, trackFrames, wordFrameFrom, type TrackTiming } from '../src/time/track.ts';
@@ -83,13 +83,10 @@ async function main(): Promise<number> {
   const inputPath = join(scratch, 'render-input.json');
   writeFileSync(inputPath, JSON.stringify(input, null, 2));
 
-  const release = software ? () => {} : await acquireHeavyLock(process.env.CLIPFORGE_LOCK_OWNER ?? 'lint-example');
-  let run;
-  try {
-    run = spawnSync(process.execPath, [join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  } finally {
-    release();
-  }
+  const command = [process.execPath, join(packageRoot, 'render', 'cli.mjs'), '--input', inputPath];
+  const run = software
+    ? spawnSync(command[0], command.slice(1), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    : runInMachineTurn('animation-lint', `lint do exemplo ${basename(target, '.json')}`, 'lint-example', command);
   try {
     const lines = (run.stdout ?? '').split('\n').filter((line) => line.startsWith('{'));
     const last = lines.length > 0 ? JSON.parse(lines[lines.length - 1]) : null;
@@ -106,7 +103,7 @@ async function main(): Promise<number> {
     for (const issue of lint.issues) {
       console.log(`${issue.severity.toUpperCase().padEnd(7)} ${issue.code}  ${issue.path}${issue.frame === undefined ? '' : `  (quadro ${issue.frame})`}\n         ${issue.message}`);
     }
-    console.log(`lint de layout de ${target}: ${lint.summary.errors} erro(s), ${lint.summary.warnings} aviso(s), ${lint.layoutFrames.length} quadros medidos + ${composition.durationFrames} no movimento (${gpuMode}).`);
+    console.log(`lint de layout de ${target}: ${lint.summary.errors} erro(s), ${lint.summary.warnings} aviso(s), ${lint.layoutFrames.length} quadros medidos + ${composition.durationFrames} no movimento (${gpuMode}), em ${(last.elapsedMs / 1000).toFixed(1)} s sem a espera da fila.`);
     if (outDir) {
       mkdirSync(outDir, { recursive: true });
       copyFileSync(join(workDir, 'lint.json'), join(outDir, 'lint.json'));

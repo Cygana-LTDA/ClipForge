@@ -5,7 +5,7 @@ namespace ClipForge.Api.Services.Editing;
 internal sealed partial record SequenceRenderPlan
 {
     private void FinishVideo(List<string> graph, int i, TimedFinish<VideoFinish> finish,
-        long from, long to, string opacity)
+        long from, long to, string opacity, bool fast)
     {
         var settings = finish.Settings;
         var time = $"n+{finish.Offset + from}";
@@ -22,7 +22,7 @@ internal sealed partial record SequenceRenderPlan
         graph.Add($"[raw{i}]null{color}{soft}" + (background ? $",split=2[bg{i}][fg{i}]" : $"[fg{i}]"));
         if (background)
             graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
-                $"crop={Width}:{Height},boxblur=20:10,format=yuva420p[b{i}]");
+                $"crop={Width}:{Height},{HiddenBackground.Blur(HiddenBackground.ByFinish(Picture, settings, Width, Height))},format=yuva420p[b{i}]");
         else
         {
             var shade = settings.Background == "transparent" ? "black@0" : "black";
@@ -49,12 +49,14 @@ internal sealed partial record SequenceRenderPlan
         graph.Add($"[fg{i}]{placed},format=yuva420p{transform},setsar=1[f{i}]");
         if (SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault("opacity")))
         {
-            FadeByMask(graph, i, $"({opacity})*({Table(Values(settings.Keys!["opacity"], 1, finish.Offset + from, to - from), "N", 0)})",
-                to - from, settings.Background == "transparent");
+            FadeByMask(graph, i, Composed(), $"({opacity})*({Table(Values(settings.Keys!["opacity"], 1, finish.Offset + from, to - from), "N", 0)})",
+                to - from, settings.Background == "transparent", $"[layer{i}]");
             return;
         }
         var alpha = Set("opacity") ? $"({opacity})*({Value("opacity", $"N+{finish.Offset + from}")})" : opacity;
-        graph.Add($"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p{Alpha(alpha)}[layer{i}]");
+        Fade(graph, i, Composed(), alpha, to - from, fast, settings.Background == "transparent", $"[layer{i}]");
+
+        string Composed() => $"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p";
 
         string Corners()
         {

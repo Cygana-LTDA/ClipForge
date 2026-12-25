@@ -2,10 +2,19 @@
 
 ## Unreleased
 
+- **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
+  - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).
+  - O modelo vertical que o `npm run new` cria já passa no `lint:determinism`.
+  - A lista do que o `squash` amassa tem a mesma prova em TypeScript e em C# (`animation/fixtures/layer-hosting/cases.json`).
+
+- **Avisos da prova deitada (2026-12-24).** `x` do `basic.text`, cor da palavra-chave no `pill` e a maior barra do `data.bar-reveal`. Só texto.
+
 - **0.53.0 (2026-12-24, caminho).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - Tipo de prop `path` e ponto de andamento por `node` (`docs/index.html#animacao-caminho`).
   - `motion.path` v1: de 1 a 8 camadas andam por uma linha, com fila, direção e linha à vista opcionais. Guia em `references/elements-frames.md`; exemplos `animation/examples/path-demo.json` e `path-wide-demo.json`.
+  - `map.route` v1: rota entre 2 a 8 lugares do mapa, pelo caminho mais curto no globo ou num arco, que leva camadas. Guia em `references/elements-map.md`; exemplos `route-demo.json` e `route-wide-demo.json`.
   - `npm run path` desenha o trajeto sobre a peça, para aprovar antes do vídeo.
+  - `npm run path:nodes` escreve os nós de uma forma pronta ou da linha de um SVG, do qual só lê o `d`.
 
 - **0.52.0 (2026-12-24, movimento vivo).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
   - Curvas `elastic(n,força)` e `bounce(n,altura)`, com batidas e picos em quadros inteiros.
@@ -19,6 +28,13 @@
   - `fit: whole` e `fit: travel` para foto em pé, só na horizontal (`references/elements-media.md`).
   - Marca `data-cf-moves`: o lint aceita o texto que o próprio elemento traz de fora da tela (`references/lint.md`).
   - Formato do projeto fixo depois da primeira revisão (`animation.format_fixed`), render que continua dos trechos prontos e `environment.disk_space` (`references/api.md`).
+
+- **Overlay na tela deitada (2026-12-24).** O overlay sai no formato do documento e entra numa sequência do mesmo formato. `overlay.size_unsupported` deixou de existir; a sequência recusa tamanho diferente com `sequence.graphics.size_mismatch` (`references/overlay.md`).
+
+- **Lint na fila da máquina (2026-12-24).** O lint deixa de rodar dentro do pedido.
+  - `POST …/lint` responde 202 com um job quando não há resultado em cache; terminado, peça de novo (`references/api.md`).
+  - A entrega sem lint conhecido o roda como primeira etapa do job e, com erro, falha com `animation.lint_blocking` e as mesmas issues. Com lint conhecido, o 422 continua.
+  - `lint:example` espera a vez em vez de parar a fila inteira com a trava de medição.
 
 - **Template novo já no formato certo (2026-12-24).** `npm run new` recebe `--format vertical|horizontal|both`. Sem ele, pergunta a quem está no
   terminal, ou para com as três opções quando não há ninguém. O que sai para a vertical não muda (`references/new-template.md`, seção 2).

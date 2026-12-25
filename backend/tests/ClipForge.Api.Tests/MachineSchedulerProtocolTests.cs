@@ -354,9 +354,10 @@ public sealed class MachineSchedulerHeavyWorkGateTests
         foreach (var kind in new[] { JobKinds.Render, JobKinds.NarrativeRender, JobKinds.VerticalAdMusic, JobKinds.MotionRender, JobKinds.SequenceReview })
             Assert.Equal("api-ffmpeg-render", HeavyWorkGate.MachineKind(kind));
         Assert.Equal("animation-render", HeavyWorkGate.MachineKind(JobKinds.AnimationRender));
+        Assert.Equal("animation-lint", HeavyWorkGate.MachineKind(JobKinds.AnimationLint));
         Assert.Null(HeavyWorkGate.MachineKind(JobKinds.Download));
         var table = SchedulerSandbox.RealTable();
-        foreach (var kind in new[] { "whisper-api", "narration-gpu", "api-ffmpeg-render", "animation-render" })
+        foreach (var kind in new[] { "whisper-api", "narration-gpu", "api-ffmpeg-render", "animation-render", "animation-lint" })
             Assert.NotNull(table.Row(kind));
     }
 

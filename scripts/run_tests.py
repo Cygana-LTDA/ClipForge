@@ -15,7 +15,7 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py --changed --alone PATH ... the same on a copy of HEAD plus only these paths: another
                                                        agent's unfinished file cannot fail it
   ... --alone PATH --take docs/index.html REGEX        of a file others edit too, only your hunks: --take,
-                                                       --take-lines and --patch, as in commit_paths.py
+                                                       --take-lines, --pick and --patch, as in commit_paths.py
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
@@ -81,7 +81,7 @@ import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -226,7 +226,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/(?!render/)", {"animation": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
-    (r"pixelstudio/(?!.*\.md$)", {"pixelstudio": None}),
+    (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
+    # the approved stories use the studio and nothing uses them
+    (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
     (r"library/(?!.*\.md$)", {"library": None}),
     # the catalogues the library reads: a change in their shape breaks its exporter
     (r"scene3d/(library/(library\.json|catalog\.py)|validate/registry\.py|rooms/.*\.json)$", {"library": None}),
@@ -1270,15 +1272,18 @@ def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
 # this machine has its own numbers. Compiling is most of what such a run uses, so it is told apart.
 DOTNET_BUILD_MIB = {"api": 860, "core": 330}
 DOTNET_TEST_MIB = 450
+DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
 
 
 def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
-    """Whether a .NET suite has C# newer than what this lane compiled last."""
+    """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
+    neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
     if suite not in DOTNET_BUILD_MIB:
         return False
-    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin").glob("ClipForge.*/debug/ClipForge.*.dll")), default=0.0)
+    own, *others = sorted((Path(SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(SUITES[suite][0].target).stem)
+    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin" / own / "debug").glob("ClipForge.*.dll")), default=0.0)
     for base, folders, files in os.walk(root / "backend"):
-        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        folders[:] = [f for f in folders if f not in ("bin", "obj", *others)]
         for name in files:
             try:
                 if name.endswith((".cs", ".csproj", ".props")) and os.stat(os.path.join(base, name)).st_mtime > built:
@@ -1417,21 +1422,202 @@ def golden_seconds(args: list[str]) -> float | None:
     return max(sum(alone) / golden_jobs(args), max(alone)) if alone else None
 
 
+# --- what a focused run nobody made before should take: the tests it chooses, each by what it took the last time ---
+#
+# One of 404 s went in as one of 30 (24/12/2026): every request that was new counted the same.
+
+START_S = {"dotnet": 8, "pytest": 2, "node": 1}         # the program itself, before the first test and after the last
+AT_ONCE = {"dotnet": 2, "node": max(1, (os.cpu_count() or 2) - 1)}      # classes (xunit.runner.json) and files run together
+
+
+def tests_path(suite: str) -> Path:
+    return lock_dir() / "times" / f"testes-{suite}.json"
+
+
+def known_tests(suite: str, quick: bool = False) -> dict[str, tuple[float, bool, str]]:
+    """{test: (seconds, whether it has the `render` mark, its file or class)}. Of a file or class with no test timed by
+    itself yet, what it took as a whole in the last run in parts."""
+    try:
+        found = {str(test): (float(took[0]), bool(took[1]), time_limit.split_name(test)[0]) for test, took in json.loads(tests_path(suite).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, AttributeError, TypeError, IndexError):
+        found = {}
+    timed, by_method = {group for *_, group in found.values()}, SPLITS[suite].by_method if suite in SPLITS else ()
+    for level in (quick, not quick):
+        for unit, seconds in part_seconds(suite, level).items():
+            owner = unit.rpartition(".")[0]
+            group = owner if not time_limit.is_file(unit) and owner.rpartition(".")[2] in by_method else unit
+            if group not in timed:
+                found.setdefault(unit, (seconds, False, group))
+    return found
+
+
+def keep_test_seconds(suite: str, timed: list[time_limit.Timed], whole: bool) -> None:
+    """What each test that passed took, for the next request that chooses it. The whole suite forgets the tests that are
+    gone. Only the queue uses it, so a write that fails is no error."""
+    now = {test.test: [round(sum(test.cases.values()), 3), test.kind == time_limit.RENDER]
+           for test in timed if not test.failed and not test.skipped}
+    if not now:
+        return
+    path = tests_path(suite)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock_dir() / "testes.lock", "a+b") as handle:             # two lanes may end together
+            for _ in range(100):
+                if jq._try_lock(handle):
+                    break
+                time.sleep(0.02)
+            else:
+                return
+            try:
+                try:
+                    before = {} if whole else json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    before = {}
+                temporary = path.with_suffix(f".{os.getpid()}.tmp")
+                temporary.write_text(json.dumps({**before, **now}, ensure_ascii=False), encoding="utf-8")
+                os.replace(temporary, path)
+            finally:
+                jq._unlock(handle)
+    except OSError:
+        pass
+
+
+def choice(expression: str, words: str, leaf):
+    """(test -> whether the expression chooses it, its positive conditions) of a filter of `dotnet test` or a `-k` of
+    pytest. `words` splits it; `leaf(text)` gives (test -> bool, whether it is positive). None when it does not parse."""
+    leaves, python, negated = [], [], False
+    for token in re.findall(words, expression):
+        token = token.strip()
+        if token in ("(", ")", "and", "or", "not", "|", "&"):
+            python.append({"|": "or", "&": "and"}.get(token, token))
+            negated = token == "not"
+        elif token:
+            holds, positive = leaf(token)
+            python.append(f"v[{len(leaves)}]")
+            leaves.append((holds, positive and not negated))
+            negated = False
+    try:
+        rule = compile(" ".join(python), "filtro", "eval")      # only our own words: v[n], and, or, not, parentheses
+    except (SyntaxError, ValueError):
+        return None
+    return (lambda test: bool(eval(rule, {"__builtins__": {}}, {"v": [holds(test) for holds, _ in leaves]})),
+            [holds for holds, positive in leaves if positive])
+
+
+def dotnet_choice(expression: str, known: dict, root: Path):
+    def leaf(text: str):
+        said = re.match(r"(\w+)\s*(!=|!~|=|~)(.*)", text)
+        name, how, value = said.groups() if said else ("FullyQualifiedName", "~", text)
+        value, positive = value.strip().lower(), not how.startswith("!")
+        if name == "Category":
+            render = lambda test: known[test][1] or time_limit.dotnet_kind(time_limit.Timed(*time_limit.split_name(test)), root) == time_limit.RENDER
+            return (lambda test: (value == "render" and render(test)) == positive), False
+        part = {"Name": lambda test: test.rpartition(".")[2], "ClassName": lambda test: test.rpartition(".")[0]}.get(name, lambda test: test)
+        same = (lambda text_: text_ == value) if how.endswith("=") else (lambda text_: value in text_)
+        return (lambda test: same(part(test).lower()) == positive), positive
+    return choice(expression, r"[()|&]|[^()|&]+", leaf)
+
+
+def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool, str]], root: Path) -> tuple[set[str], bool]:
+    """(the known tests that a focused run of this step chooses, whether every condition of it is known)."""
+    tests, sure = set(known), True
+
+    def only(found) -> None:
+        nonlocal tests, sure
+        if found is None:
+            tests, sure = set(), False
+            return
+        holds, positive = found
+        sure = sure and all(any(one(test) for test in known) for one in positive)
+        tests = {test for test in tests if holds(test)}
+
+    if step.kind == "dotnet":
+        at = args.index("--filter") + 1 if "--filter" in args[:-1] else 0
+        if at:
+            only(dotnet_choice(args[at], known, root))
+        if step.filter:
+            only(dotnet_choice(step.filter, known, root))
+        return tests, sure and bool(tests)
+    args, _ = focus(step, args, root)
+    places, value_of = [], ""
+    for arg in args:
+        option, _, value = arg.partition("=")
+        if value_of == "-k":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word.lower() in test.lower()), True)))
+        elif value_of == "-m":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word == "render" and known[test][1]), False)))
+        elif option == "--test-name-pattern" and value:
+            try:
+                pattern = re.compile(value)
+                only((lambda test: bool(pattern.search(time_limit.split_name(test)[1].replace(" > ", " "))), []))
+            except re.error:
+                sure = False
+        elif not value_of and not arg.startswith("-"):
+            places.append(re.sub(r"\[.*", "", ("" if step.cwd == "." else step.cwd + "/") + arg).rstrip("/"))
+        value_of = arg if arg in _VALUE_OPTIONS and arg != "-s" else ""
+    if places:
+        inside = lambda place, test: test == place or test.startswith((place + "::", place + "/"))
+        sure = sure and all(any(inside(place, test) for test in known) for place in places)
+        tests = {test for test in tests if any(inside(place, test) for place in places)}
+    return tests, sure and bool(tests)
+
+
+def seconds_by_test(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(what the tests that a focused run chooses take, whether all of them are known)."""
+    known, total, sure = known_tests(suite, quick), 0.0, False
+    for step in SUITES.get(suite, ()):
+        if not step.tests or step.kind not in START_S or not meant_for(step, args, root):
+            continue
+        tests, all_known = chosen_tests(step, args, known, root)
+        groups: dict[str, float] = {}
+        for test in tests:
+            seconds, _, group = known[test]
+            groups[group] = groups.get(group, 0.0) + seconds
+        # classes of xUnit and files of node run side by side, never faster than the longest one
+        together = max(sum(groups.values()) / AT_ONCE.get(step.kind, 1), max(groups.values(), default=0.0))
+        total, sure = total + START_S[step.kind] + together, sure or all_known
+    return total, sure
+
+
+def guess_seconds(suite: str) -> float:
+    """A focused run of tests nobody timed: as long as the longer quarter of the focused runs of its suite,
+    when there are some to tell, and never less than a file."""
+    took = []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            took += [float(record["seconds"])] if record["args"] else []
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return max(UNKNOWN_FOCUS_S, sorted(took)[len(took) * 3 // 4] if len(took) > 3 else 0.0)
+
+
+def foresee(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(how long the run should take, whether that is only a guess): the last time of the same request, else the sum of the
+    tests it chooses, else what is known of the suite."""
+    known = known_seconds(suite, args, quick)
+    building = DOTNET_BUILD_S if suite in DOTNET_BUILD_MIB and all(compiles(suite, folder) for folder in LANES) else 0
+    whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
+    if known is not None:
+        return known, False
+    if suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
+        return golden, False
+    if not args:
+        return whole, False
+    seconds, sure = seconds_by_test(suite, args, quick, root)
+    if sure:
+        return seconds + building, False
+    if renders_for_real({suite: args}, root) and not names_one_test(args):
+        return whole, True
+    return max(min(guess_seconds(suite), whole), seconds + building), True
+
+
 def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
-    """How long the run should take: the last time of the same request, else what is known of the suite."""
-    total = 0.0
-    for suite, args in plan.items():
-        known = known_seconds(suite, args, quick)
-        whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
-        if known is not None:
-            total += known
-        elif suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
-            total += golden
-        elif not args or (renders_for_real({suite: args}, root) and not names_one_test(args)):
-            total += whole
-        else:
-            total += min(UNKNOWN_FOCUS_S, whole)
-    return total
+    return sum(foresee(suite, args, quick, root)[0] for suite, args in plan.items())
+
+
+def only_a_guess(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> bool:
+    return any(foresee(suite, args, quick, root)[1] for suite, args in plan.items())
 
 
 def names_one_test(args: list[str]) -> bool:
@@ -1556,12 +1742,16 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
 
 
 @contextmanager
-def output_folder(suite: str, lane: str, poll: float = 0.5):
+def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
     """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
-    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one."""
+    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one, and take first the
+    folder, of any lane, where there is nothing to compile. None when all are taken and it is not to `wait`."""
     group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
     # a program of kind `script` writes where it wants: never two of them in one checkout
     names = (lane,) if any(step.kind == "script" for step in SUITES[suite]) else (lane, f"{lane}-2")
+    if suite in DOTNET_BUILD_MIB:
+        ready = {name: not compiles(suite, name) for other in (lane, *LANES) for name in (other, f"{other}-2")}
+        names = sorted((name for name in ready if ready[name] or name in names), key=lambda name: not ready[name])
     folder = lock_dir() / "outputs"
     folder.mkdir(parents=True, exist_ok=True)
     checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
@@ -1574,7 +1764,70 @@ def output_folder(suite: str, lane: str, poll: float = 0.5):
                     finally:
                         jq._unlock(handle)
                     return
+        if not wait:
+            yield None
+            return
         time.sleep(poll)
+
+
+# --- what does not compile is said before the queue ---
+
+BUILD_WAIT_S = 120              # for the compiler of another run; after this, it compiles in its turn, as before
+# suite: (folder, what tsc is asked). The type check that starts its build (about 1 s), so only for the whole suite
+TYPES_FIRST = {"animation": ("animation", ["-p", "tsconfig.json"]), "animation-e2e": ("animation", ["-p", "tsconfig.json"]),
+               "frontend": ("frontend", ["-b", "--noEmit"])}
+
+
+def may_compile_now(ram_mib: float) -> bool:
+    """Never beside a measurement, nor when the memory of the compiler would not fit in the machine."""
+    if scheduler.measure_lock_holder() is not None:
+        return False
+    profile = scheduler.load_profile()
+    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue") if job.state == "running"]
+    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
+    return scheduler.admission(scheduler.Need(0, False, ram_mib, 0.0, 0.0), running or [nobody], scheduler.usage_reader(profile)(), profile)[0]
+
+
+@contextmanager
+def only_compiler():
+    """One run at a time compiles ahead of the queue, in the whole machine. Gives False when it waited too long."""
+    lock_dir().mkdir(parents=True, exist_ok=True)
+    limit, told = time.monotonic() + BUILD_WAIT_S, False
+    with open(lock_dir() / "compila.lock", "a+b") as handle:
+        while not (got := jq._try_lock(handle)) and time.monotonic() < limit:
+            if not told:
+                say("espero a compilação de outra rodada, antes de entrar na fila")
+                told = True
+            time.sleep(0.5)
+        try:
+            yield got
+        finally:
+            if got:
+                jq._unlock(handle)
+
+
+def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = ROOT) -> dict[str, int]:
+    """{suite: code} of the suite that does not compile, found out before the run asks for its turn: an error of C# used to
+    come after the whole queue (24/12/2026). At the low priority of every step, with two processes. What it compiles stays
+    in the folder where the tests will look for it, so nothing is compiled twice."""
+    for name, args in plan.items():
+        if name in TYPES_FIRST and not args:
+            folder, options = TYPES_FIRST[name]
+            tsc = root / folder / "node_modules" / "typescript" / "bin" / "tsc"
+            if tsc.is_file() and (code := run_process([shutil.which("node") or "node", str(tsc), *options], root / folder, env, ram_mib, Peaks())):
+                return {name: code}
+    for name, args in plan.items():
+        if name not in DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
+            continue
+        with only_compiler() as alone, output_folder(name, lane, wait=False) if alone else nullcontext() as folder:
+            if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
+                continue
+            say(f"{name}: compilo antes de entrar na fila")
+            code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
+                               root, env, ram_mib, Peaks())
+            if code:
+                return {name: code}
+    return {}
 
 
 FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
@@ -1926,7 +2179,9 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if not step_code:
                 folder = root / PARTS_FOLDER / f"{name}-{lane}"
                 files = folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx")
-                step_code = limit_new_tests(name, step, [], read_times(step, files, root), python, ram_mib, env, root, lane, peaks, touched)
+                took = read_times(step, files, root)
+                keep_test_seconds(name, took, not quick)
+                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -1977,8 +2232,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if report is not None and report.exists():
             reports.append(report)
         if timed:
+            took = read_times(step, [trx or times], root)
+            keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
             if not step_code:
-                step_code = limit_new_tests(name, step, step_args, read_times(step, [trx or times], root), python, ram_mib, env, root,
+                step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
                                             lane, peaks, touched)
             shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
@@ -2013,8 +2270,9 @@ def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
 
 def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
                     env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
-    """TOO_SLOW when a new test is over its limit here and again by itself. The result of a test is the one of the
-    first run, whatever this one does: only its time is measured twice, because the machine may be full."""
+    """TOO_SLOW when a new test is over its limit here and again by itself: its time is measured twice, because the machine
+    may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
+    fails the run (1), as an error and not as slowness."""
     peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
     if name in RENDER_SUITES:
@@ -2025,36 +2283,61 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
     before = time_limit.yardstick()
     alone = {test.test: test for test in time_alone(step, args, [s.test for s in slow], python, ram_mib, env, root, lane)}
+    broken = time_limit.broken([s.test for s in slow], list(alone.values()))
+    for test, what in broken.items():
+        for line in time_limit.broken_advice(test, what):
+            say(line)
     slower = time_limit.slowness(before, time_limit.yardstick())
     again = {s.test.test: s for s in time_limit.too_slow(list(alone.values()), root, kind_of, slower)}
-    guilty = [s for s in slow if s.test.test in again or s.test.test not in alone]
+    guilty = [s for s in slow if s.test.test in again and s.test.test not in broken]
     for one in guilty:
-        for line in time_limit.advice(one, again.get(one.test.test, one).seconds):
+        for line in time_limit.advice(one, again[one.test.test].seconds):
             say(line)
-    if not guilty:
+    if not guilty and not broken:
         say(f"{name}: sozinho(s), dentro do limite" + (f" (a máquina está {slower:.1f} vezes mais lenta que o normal)" if slower > 1.2 else ""))
-    return TOO_SLOW if guilty else 0
+    return 1 if broken else TOO_SLOW if guilty else 0
 
 
 def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python: str | None, ram_mib: int, env: dict[str, str],
                root: Path, lane: str) -> list[time_limit.Timed]:
-    """The same tests with nothing else of ours running. node has no way to choose a test inside another: the whole file."""
+    """The same tests with nothing else of ours running. When the program fails and no test says so, those it ran for did."""
     folder = Path(tempfile.mkdtemp(prefix="run-tests-times-"))
     env, times, trx = {**env, **dict(step.env)}, folder / "times.jsonl", None
+
+    def measure(cmd: list[str], chosen: list[time_limit.Timed]) -> list[time_limit.Timed]:
+        times.unlink(missing_ok=True)
+        code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
+        found = read_times(step, [trx or times], root)
+        if code and not any(test.failed for test in found):
+            say(f"a segunda medição terminou com o código {code}")
+            for test in found:
+                test.failed = test.test in {one.test for one in chosen}
+        return found
+
+    def measure_node(file: str) -> list[time_limit.Timed]:
+        """One file at a time, so a name that is in two of them is not mixed. Only the chosen tests, or the whole file when
+        node does not find one of them."""
+        chosen = [test for test in slow if test.group == file]
+        for options in ([time_limit.node_pattern(test.name) for test in chosen], []):
+            cmd = command_for(replace(step, target=""), options, None, None, root, None, times)[:-1]
+            found = measure([*cmd, str(root / file)], chosen)
+            if {test.test for test in chosen} <= {test.test for test in found}:
+                break
+        return found
+
     if step.kind == "pytest":
         cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "pytest_suite_part", *(test.test for test in slow)]
         env |= pytest_times(times, env)
-    elif step.kind == "node":
-        cmd = command_for(replace(step, target=""), [], None, None, root, None, times)[:-1] + sorted({str(root / test.group) for test in slow})
-    else:
+    elif step.kind == "dotnet":
         trx, chosen = folder / "times.trx", "|".join(f"FullyQualifiedName={test.test}" for test in slow)
         if "--filter" in args:
             at = args.index("--filter")
             args = [*args[:at], *args[at + 2:]]
         cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
     try:
-        run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
-        return read_times(step, [trx or times], root)
+        if step.kind == "node":
+            return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]
+        return measure(cmd, slow)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -2299,7 +2582,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--alone", action="store_true",
                     help="com --changed e caminhos: testa numa cópia do último commit com só esses arquivos por cima, sem "
                          "o que outros agentes têm pela metade. De um arquivo que outros também mexem, --take, "
-                         "--take-lines e --patch levam só os seus trechos, como no commit_paths.py")
+                         "--take-lines, --pick e --patch levam só os seus trechos, como no commit_paths.py")
     commit_paths.add_part_options(ap)
     ap.add_argument("--no-reuse", action="store_true",
                     help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
@@ -2320,7 +2603,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     import commit_checkout as cc
     if options.list or options.status:
         raise UsageError("--commit não vale com --list nem com --status")
-    parts = bool(options.take or options.take_lines or options.patch)
+    parts = bool(options.take or options.take_lines or options.pick or options.patch)
     if options.alone and (options.commit or options.base or not options.changed or not (options.suites or parts)):
         raise UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
     mine = named_files(options.suites) if options.alone else []
@@ -2336,7 +2619,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             for name in mine:
                 cc.put(ROOT / name, copy / name)
             if parts:
-                names, notes = cc.put_parts(ROOT, copy, commit, mine, *chosen)
+                names, notes = cc.put_parts(ROOT, copy, commit, mine, chosen)
                 mine = list(dict.fromkeys([*mine, *names]))
                 if not mine:
                     raise UsageError("nada muda com esses trechos")
@@ -2393,8 +2676,8 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
-    if (options.take or options.take_lines or options.patch) and not options.alone:
-        say("--take, --take-lines e --patch só valem com --changed --alone")
+    if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
+        say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
         return 2
     if options.commit or options.alone:
         if hasattr(signal, "SIGBREAK"):
@@ -2534,6 +2817,8 @@ def main(argv: list[str] | None = None) -> int:
                     write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
 
     delivery: deliveries.Delivery | None = None
+    said_expected = False
+    foreseen = {"expected": round(expected_seconds(plan, options.changed), 1), "guess": only_a_guess(plan, options.changed)}
 
     def take_answers() -> None:
         nonlocal deselected
@@ -2561,6 +2846,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         take_what_passed()
+        # inside the turn of another run, or measured, it compiles where it always did
+        if report_dir is None and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
+            waiting = {name: focused for name, focused in plan.items() if name not in results}
+            if waiting and (broken := compile_first(waiting, lane_of(waiting, expected_seconds(waiting, options.changed))[0], env, ceilings[0])):
+                results |= broken
+                say(f"{', '.join(broken)}: não compila. Parei antes da fila e nenhum teste rodou")
+                return next(iter(broken.values()))
         if about and options.changed and len(results) < len(plan):
             delivery = deliveries.Delivery(lock_dir() / "entregas", ROOT, {**json.loads(Path(about).read_text(encoding="utf-8")),
                                            "level": f"rapida {ceilings[0]}"}, {n: a for n, a in plan.items() if n not in results})
@@ -2575,6 +2867,11 @@ def main(argv: list[str] | None = None) -> int:
                     continue
             expected = expected_seconds(waiting, options.changed)
             lane, short = lane_of(waiting, expected)
+            guess = only_a_guess(waiting, options.changed)
+            if not said_expected and any(waiting.values()):
+                say(f"tempo previsto: {expected:.0f} s" + (", só um palpite, porque há teste pedido que nunca rodou aqui: não passa à frente de quem espera" if guess else ""))
+                said_expected = True
+            short = short and not guess             # what nobody timed does not pass ahead as a short run
             light = light_ram_mib(waiting, expected) if lane == LIGHT else None
             with suppress(jq.Left), test_turn(description, short, lane, first=first, asked_ns=asked_ns,
                                               leave=called if delivery is not None else None) as ticket, \
@@ -2689,7 +2986,7 @@ def main(argv: list[str] | None = None) -> int:
         if delivery is not None:
             delivery.close()
         note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
-                  "lane": lane_of(plan, expected_seconds(plan, options.changed))[0], "first": first, "what": description[:200],
+                  "lane": lane_of(plan, foreseen["expected"])[0], "first": first, **foreseen, "what": description[:200],
                   "suites": results, "together": sorted(together), "reused": sorted(reused),
                   **({"nothingRan": nothing_ran} if nothing_ran else {})})
     results = {name: results[name] for name in plan}

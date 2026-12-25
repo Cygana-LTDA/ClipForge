@@ -93,6 +93,8 @@ O que falta: `docs/melhorias-producao.md`.
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som. (PRO S9)
+146. **Erro ao importar uma peça não diz o campo.** `invalid_asset_metadata` só pede um JSON válido; com a data errada, nada aponta `accessedAt`.
+147. **Limite do roteiro em vídeo longo.** São até 40 blocos e 200 parágrafos; o teste de 10 min usou 187, e um vídeo maior pode estourar.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
@@ -101,14 +103,13 @@ O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada com
 
 ### Anúncios verticais
 
-74. **Onde cai o vídeo quando o caminho de saída é relativo.** Aprovado pelo usuário em 24/12: passa a partir da pasta da peça, com
-    aviso quando já existir arquivo no lugar antigo. Falta implementar. (PRO S16)
-94. **Cor do texto sobre a cor de problema.** Dois desenhos do anúncio (`scenes.css` e `flowchart.js`) têm o marrom `#1B1200` fixo.
-    Resposta do usuário em 24/12: não é decisão do sistema, que precisa ser flexível. Falta a peça poder escolher a cor; sem
-    escolha, fica a de hoje. Vale para qualquer outra cor ou texto preso no modelo.
 
 104. A cadeia de voz do anúncio vertical atrasa a voz cerca de 30 ms (1438 amostras) sem compensar; medido só com som
     sintético. Ver a cadeia em `verticalad/scripts/montagem/build.py`, perto da linha 2231.
+150. **Efeito sonoro com arquivo do usuário.** O `sfx` do anúncio só toca os efeitos que o programa gera; aceitar um arquivo.
+151. **Trilha gerada com menos limites.** Hoje: 50 a 200 BPM, quatro escalas e progressão de quatro acordes.
+152. **Outros pontos de partida de cor da imagem.** O anúncio só tem `lotus-dark` e `neutral`; o resto é ajuste campo a campo.
+153. **Formas das cenas do anúncio.** Tamanho de letra, cantos e formas das cenas só mudam pelo CSS do vídeo.
 
 ### Clipes verticais de live
 
@@ -164,7 +165,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco? (MOT S67)
 23. **Vídeos das histórias.** Os cinco, um por marca e ainda sem voz, foram aprovados em 22/12: «e sim aprovo os videos».
     Ficam como estão: a abertura da Shiva Labs, a placa da Lotus dentro da padaria e o logotipo da AtomX. Estão em
-    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`. Falta a voz (item 24).
+    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`; o que os gera, em `pixelstudio/historias/`. Falta a voz (item 24).
 24. **Vozes das histórias.** São três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. Quem grava? Os
     vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte. (MOT S69)
 25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original? (MOT S6)
@@ -194,8 +195,6 @@ O que falta: `docs/melhorias-organizacao.md`.
     depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
     `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
-68. **Arquivos que geram os vídeos aprovados.** Decidido pelo usuário em 24/12: ficam neste repositório, mesmo público. Falta
-    trazer de `artifacts/`; foto, nome de pessoa, gravação de voz e dado de cliente continuam fora. (ORG)
 
 ## Melhorias pedidas pelos agentes
 
@@ -204,7 +203,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 
 ### Fila e testes
 
-45. Os testes de sequência e de montagem do anúncio são lentos, quase tudo em FFmpeg. (SKI fase J)
+45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
+    foi aprovado; as fontes dos testes da Edição não são 9:16 e ainda pagam o desfoque inteiro. Guardar o resultado do FFmpeg e
+    conferir o plano do anúncio sem gerar vídeo ficaram de fora. (SKI fase J)
 117. **Conferir se a fila de testes ficou mais rápida no dia a dia.** Pedido do usuário, em 24/12/2026, para não esquecer. A partir de
     26/12, com um ou dois dias de uso, comparar a espera e dizer a ele o resultado, bom ou ruim. As melhorias são de 24/12: a
     segunda rodada entra quando cabe, entregas à espera rodam juntas e o `--changed` pede a memória que usou da última vez. Antes: 109 s
@@ -212,9 +213,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
     memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
-121. **Erro de compilação em C# só aparece depois da fila.** O `run_tests.py` compila dentro da vez. Compilar antes de pedir a vez.
-123. **A segunda medição do teste lento engana no Node.** Ela roda o arquivo inteiro e não olha se o teste falhou: uma falha
-    rápida sai como «dentro do limite» (`time_alone`). Quem mais precisa dela é o teste de retomada do render, com 14 s de 15 s.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.
@@ -224,20 +222,11 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-102. **Voz de robô no estúdio.** Aprovada pelo usuário em 24/12. Falta levar o efeito e o corte das falas (`vozes/robo.py` e
-    `vozes/cortar.py`, da história da Cygana) para o estúdio, com a dose como opção.
-103. **Olho da Cygana: acabamento com luz.** Escolhido pelo usuário em 24/12. Falta trocar no código o aviso de escolha provisória.
-109. Na vertical, `Efeito('sombra_de_cima')` ignora `em=`. Corrigir muda um desenho registrado: decidir junto com o registro.
-110. Na vertical, dois `Close` no mesmo plano escurecem o primeiro. Na horizontal está certo.
-111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
 
 ### Motor de animação
 
 138. **Ícone de notebook com a base torta.** No `diagram.icon-draw`, o `laptop` desenha a linha de baixo na diagonal, porque falta um
     canto no traço. Corrigir muda um desenho já publicado: precisa de versão nova.
-126. **O lint da entrega roda dentro do pedido, fora da fila da máquina.** Num vídeo de 20 min pode levar muitos minutos e disputar
-    a máquina com outro trabalho.
-127. **Overlay:** não retoma um render interrompido e recusa a tela deitada, até a sequência da Edição comparar tamanhos.
 128. **Tela da animação:** não mostra quantos quadros um render reaproveitou, embora a API devolva `resumedFrames`. E o estilo geral
     de `label` em `App.css` deixa alguns rótulos com letra de 9 px, como «Quadro» e «Repetir».
 139. **Faltas que o vídeo de prova deitado mostrou.** `data.bar-reveal` enche a barra com o maior valor, então 70% parece 100%: falta
@@ -245,7 +234,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     `pill` com destaque de cor clara fica sem contraste. Detalhes em `artifacts/horizontal-2026-12/relatorios/etapa2-prova.md`.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
-
+148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
@@ -259,12 +248,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
-116. **Transparência rápida na Edição, como opção.** Decidido pelo usuário em 24/12/2026: ela é escolhida conforme a necessidade
-    do roteiro, por projeto e por trecho; sem escolha, fica como hoje. Falta implementar, depois da base da Edição horizontal.
-    Hoje a transparência com curva simples leva 109 s para exportar 10 s de vídeo; a máscara das curvas de ritmo, 22 s, com até
-    um nível de cor de diferença em alguns quadros.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); legenda e
+    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll e original que não é 16:9 (3B); legenda e
     título (3C); seguir a pessoa (3D); capa das variantes e exportação longa em pedaços, com retomada (3F). A divisão está em
     `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`. As capacidades ainda não dizem à tela: os limites e as posições de
     partida da deitada (`finishing` e `textLegibility` só trazem os da vertical), a frase de cada recusa, qual original serve e
@@ -272,8 +257,11 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
-136. **Volume padrão da Edição é −16 LUFS, não −14.** O −14 só vale quando o projeto escolhe o perfil «clips» ou a montagem traz
-    `loudness`. Decidir se a tela deitada já nasce em −14.
+141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
+    validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
+    Pacífico não ganha países com entrada animada.
+136. **A tela deitada da Edição nasce em −14 LUFS.** Decidido: o pedido de áudio do usuário diz que o volume final é −14. Quem
+    aplica é a 3B; hoje ela ainda sai em −16. A vertical continua em −16 e só vai a −14 com o perfil «clips» ou com `loudness`.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

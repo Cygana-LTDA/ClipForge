@@ -131,7 +131,7 @@ function capStyle(s) {
   if (s.shadow !== undefined) set('capLine', 'text-shadow', s.shadow);
   if (s.color !== undefined) set('capLine', 'color', s.color);
   if (s.weight !== undefined) set('capLine', 'font-weight', s.weight);
-  if (s.case !== undefined) set('capLine', 'text-transform', s.case === 'upper' ? 'uppercase' : 'none');
+  if (s.case !== undefined) set('capLine', 'text-transform', ({ upper: 'uppercase', lower: 'lowercase' })[s.case] || 'none');
 }
 
 // ---------- captions (window.CAPS from captions.js)
@@ -182,7 +182,7 @@ function glitch(t, windows) {
       const f = Math.floor(t * 30);
       for (let i = 0; i < 7; i++) {
         const y = rnd(f * 13 + i) * 1920, h = 8 + rnd(f * 7 + i) * 60;
-        const col = i % 2 ? 'rgba(var(--accentRgb),.55)' : 'rgba(120,230,255,.35)';
+        const col = i % 2 ? 'rgba(var(--accentRgb),.55)' : 'rgba(var(--scnGlitchRgb,120,230,255),.35)';
         html += `<div class="gbar" style="top:${y}px;height:${h}px;background:${col};transform:translateX(${(rnd(f * 3 + i) - .5) * 120}px)"></div>`;
       }
     }

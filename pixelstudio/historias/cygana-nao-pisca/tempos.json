@@ -1,0 +1,267 @@
+{
+ "video": "cygana-sexta",
+ "dur": 49.917,
+ "falas": [
+  {
+   "id": "cygana-sexta-f01",
+   "quem": "cygana",
+   "texto": "Sexta ninguém mexe em nada.",
+   "ini": 0.12,
+   "dur": 2.0
+  },
+  {
+   "id": "cygana-sexta-f02",
+   "quem": "apressado",
+   "texto": "Você não pisca, não?",
+   "ini": 2.537,
+   "dur": 1.6
+  },
+  {
+   "id": "cygana-sexta-f03",
+   "quem": "cygana",
+   "texto": "Só depois das seis.",
+   "ini": 4.537,
+   "dur": 1.5
+  },
+  {
+   "id": "cygana-sexta-f04",
+   "quem": "cygana",
+   "texto": "Seis horas. Acabou.",
+   "ini": 6.453,
+   "dur": 2.1
+  },
+  {
+   "id": "cygana-sexta-f05",
+   "quem": "apressado",
+   "texto": "Foi só um deploy rapidinho!",
+   "ini": 9.787,
+   "dur": 1.9
+  },
+  {
+   "id": "cygana-sexta-f06",
+   "quem": "apressado",
+   "texto": "Vai usar essa boia?",
+   "ini": 12.12,
+   "dur": 1.5
+  },
+  {
+   "id": "cygana-sexta-f07",
+   "quem": "vendedor_coco",
+   "texto": "Alô? Eu vendi um coco. Um!",
+   "ini": 14.62,
+   "dur": 2.6
+  },
+  {
+   "id": "cygana-sexta-f08",
+   "quem": "cygana",
+   "texto": "Ajuste rápido? Que ajuste?",
+   "ini": 17.62,
+   "dur": 2.1
+  },
+  {
+   "id": "cygana-sexta-f09",
+   "quem": "apressado",
+   "texto": "Sistema ruim, hein?",
+   "ini": 22.537,
+   "dur": 1.5
+  },
+  {
+   "id": "cygana-sexta-f10",
+   "quem": "cygana",
+   "texto": "Essa boia é minha.",
+   "ini": 24.703,
+   "dur": 1.5
+  },
+  {
+   "id": "cygana-sexta-f11",
+   "quem": "apressado",
+   "texto": "Eu só tirei uma vírgula!",
+   "ini": 26.62,
+   "dur": 1.8
+  },
+  {
+   "id": "cygana-sexta-f12",
+   "quem": "cygana",
+   "texto": "Dois dias. Uma vírgula.",
+   "ini": 31.953,
+   "dur": 2.3
+  },
+  {
+   "id": "cygana-sexta-f13",
+   "quem": "vendedor_coco",
+   "texto": "Ué. Cadê as mãos?",
+   "ini": 38.87,
+   "dur": 1.7
+  },
+  {
+   "id": "cygana-sexta-f14",
+   "quem": "cygana",
+   "texto": "Deixei no escritório.",
+   "ini": 40.953,
+   "dur": 1.5
+  },
+  {
+   "id": "cygana-sexta-f15",
+   "quem": "apressado",
+   "texto": "Mas é só uma vírgula!",
+   "ini": 43.9,
+   "dur": 1.7
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 2.417,
+   "sala": "cs_tarde",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 2.417,
+   "dur": 2.0,
+   "sala": "cs_tarde",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 4.417,
+   "dur": 1.917,
+   "sala": "cs_tarde",
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 6.333,
+   "dur": 2.5,
+   "sala": "cs_tarde",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 8.833,
+   "dur": 0.833,
+   "sala": null,
+   "entra": "pisca"
+  },
+  {
+   "plano": 6,
+   "ini": 9.667,
+   "dur": 2.333,
+   "sala": "cs_tarde",
+   "entra": "pisca"
+  },
+  {
+   "plano": 7,
+   "ini": 12.0,
+   "dur": 2.5,
+   "sala": "cs_tarde",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 14.5,
+   "dur": 3.0,
+   "sala": "cs_praia",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 17.5,
+   "dur": 2.5,
+   "sala": "cs_noite",
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 20.0,
+   "dur": 2.417,
+   "sala": "cs_noite",
+   "entra": "pisca"
+  },
+  {
+   "plano": 11,
+   "ini": 22.417,
+   "dur": 2.167,
+   "sala": "cs_monte",
+   "entra": "pisca"
+  },
+  {
+   "plano": 12,
+   "ini": 24.583,
+   "dur": 1.917,
+   "sala": "cs_noite",
+   "entra": null
+  },
+  {
+   "plano": 13,
+   "ini": 26.5,
+   "dur": 2.25,
+   "sala": "praia",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 28.75,
+   "dur": 1.417,
+   "sala": "cs_noite",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 30.167,
+   "dur": 1.667,
+   "sala": "cs_pe",
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 31.833,
+   "dur": 2.75,
+   "sala": "cs_amanhecer",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 34.583,
+   "dur": 1.833,
+   "sala": "cs_amanhecer",
+   "entra": null
+  },
+  {
+   "plano": 18,
+   "ini": 36.417,
+   "dur": 2.333,
+   "sala": "cs_tardinha",
+   "entra": "fusao"
+  },
+  {
+   "plano": 19,
+   "ini": 38.75,
+   "dur": 2.083,
+   "sala": "cs_tardinha",
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 40.833,
+   "dur": 1.917,
+   "sala": "cs_tardinha",
+   "entra": null
+  },
+  {
+   "plano": 21,
+   "ini": 42.75,
+   "dur": 3.167,
+   "sala": "cs_apagada",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 45.917,
+   "dur": 4.0,
+   "sala": "cs_tardinha",
+   "entra": null
+  }
+ ]
+}

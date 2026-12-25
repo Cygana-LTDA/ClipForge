@@ -4,6 +4,7 @@ other frame of the export is copied bit for bit, frame count, timestamps and A/V
 failure mid-encode leaves the previous outputs alone, and a changed plate re-encodes only its base
 block. Chromium is replaced by a fake frames.js; FFmpeg runs for real on a small synthetic edit."""
 import contextlib
+import functools
 import io
 import json
 import os
@@ -20,7 +21,7 @@ import build
 import media_cache
 from build_cache import file_stamp
 from build_molds import Molds, fingerprint
-from test_build_compose import write_png
+from test_build_compose import png_bytes, write_png
 
 pytestmark = [pytest.mark.render,
               pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="needs FFmpeg")]
@@ -56,7 +57,7 @@ def read_js(path: Path):
     return json.loads(path.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))
 
 
-def ui_frame(i: int, timing: dict, caps: list, absolute: bool) -> np.ndarray:
+def ui_look(i: int, timing: dict, caps: list, absolute: bool) -> tuple:
     """A fake UI frame. Intro and end card are opaque (rgb24, like Chrome); a take frame shows a box
     that moves with the frame number INSIDE the take and whose colour comes from the caption text of
     the take, so a caption change touches only that take. `absolute`: an extra marker driven by the
@@ -64,15 +65,25 @@ def ui_frame(i: int, timing: dict, caps: list, absolute: bool) -> np.ndarray:
     t = i / FPS
     take = next((k for k in timing["takes"] if k["out"] - 1e-6 <= t < k["end"] - 1e-6), None)
     if take is None:
-        return np.full((1920, 1080, 3), 200 if t >= timing["endCard"] - 1e-6 else 30, np.uint8)
-    px = np.zeros((1920, 1080, 4), np.uint8)
+        return (200 if t >= timing["endCard"] - 1e-6 else 30,)
     text = " ".join(w[0] for c in caps if take["out"] - 1e-6 <= c["w"][0][1] < take["end"] for w in c["w"])
     shade = 60 + zlib.crc32(text.encode("utf-8")) % 180
     local = i - round(take["out"] * FPS)
-    px[1400:1600, 20 * (local % 40):20 * (local % 40) + 200] = (shade, 255 - shade, 90, 255)
-    if absolute:
-        px[300:400, 100:300] = (4 * (i % 60), 50, 200, 255)
-    return px
+    return shade, local % 40, i % 60 if absolute else None
+
+
+@functools.lru_cache(maxsize=None)
+def ui_png(look: tuple) -> bytes:
+    """The file of that look. Every build draws the same hundred pictures again, so each one is compressed once."""
+    if len(look) == 1:
+        px = np.full((1920, 1080, 3), look[0], np.uint8)
+    else:
+        shade, step, marker = look
+        px = np.zeros((1920, 1080, 4), np.uint8)
+        px[1400:1600, 20 * step:20 * step + 200] = (shade, 255 - shade, 90, 255)
+        if marker is not None:
+            px[300:400, 100:300] = (4 * marker, 50, 200, 255)
+    return png_bytes(px)
 
 
 def copy_skill(skill: Path) -> None:
@@ -85,7 +96,7 @@ def copy_skill(skill: Path) -> None:
 
 
 def fake_renderer(monkeypatch, skill: Path, calls: list):
-    """The Skill copy at `skill` (copy_skill) and a frames.js that writes ui_frame."""
+    """The Skill copy at `skill` (copy_skill) and a frames.js that writes ui_look."""
     monkeypatch.setattr(adlib, "MODULE_DIR", skill)
     monkeypatch.setattr(adlib, "BRANDS_DIR", skill / "brands")
     real_run = subprocess.run
@@ -101,7 +112,7 @@ def fake_renderer(monkeypatch, skill: Path, calls: list):
         count = int(args[args.index("--frames") + 1])
         calls.append(count)
         for i in range(count):
-            write_png(out / f"o_{i:04d}.png", ui_frame(i, timing, caps, absolute))
+            (out / f"o_{i:04d}.png").write_bytes(ui_png(ui_look(i, timing, caps, absolute)))
         for flag, data in (("--rects", {}), ("--sigs", {}), ("--cache-dependencies", {"allAssetsTracked": True})):
             Path(args[args.index(flag) + 1]).write_text(json.dumps(data), encoding="utf-8")
         return subprocess.CompletedProcess(args, 0)

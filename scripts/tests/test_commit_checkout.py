@@ -1,6 +1,7 @@
 """scripts/commit_checkout.py and `run_tests.py --commit`: the tests of a commit, without what is only in the worktree."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -259,6 +260,14 @@ def test_the_copy_gets_what_the_commit_with_the_same_options_takes(shared, capfd
     assert commit_paths.main(["-m", "x", *asked]) == 0
     tested = b"".join(copied[name] for name in paths).decode("utf-8").splitlines()
     assert tested == git(repo, "show", *(f"HEAD:{name}" for name in paths)).splitlines()
+
+
+def test_the_copy_takes_the_lines_chosen_by_the_codes_of_the_list(shared, capfd):
+    _, alone = shared
+    assert commit_paths.main(["--list", "docs/index.html"]) == 0
+    code = re.search(r"\[(\w+)\]", capfd.readouterr().out)[1]
+    copied = alone("--pick", "docs/index.html", f"{code}.1")[1]
+    assert b"minha 2" in copied["docs/index.html"] and b"alheia" not in copied["docs/index.html"]
 
 
 def test_a_patch_goes_over_the_whole_files_and_may_delete_one(shared, tmp_path):

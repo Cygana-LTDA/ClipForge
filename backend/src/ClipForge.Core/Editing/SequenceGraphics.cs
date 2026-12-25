@@ -26,8 +26,9 @@ public sealed record SequenceGraphicsDocument(int BaseVersion, IReadOnlyList<Seq
 /// completed overlay render of exactly <c>[OverlayStartFrame, OverlayEndFrame)</c>. The Core checks it against the
 /// operation; it never reads the animation store itself.
 /// </summary>
+/// <param name="Format">The screen of the animation, written as in <see cref="SequenceDocument"/>: null is the vertical.</param>
 public sealed record SequenceGraphicsSource(Guid AnimationProjectId, Guid AnimationRevisionId, string DocumentSha256, int Fps,
-    int DurationFrames, int OverlayStartFrame, int OverlayEndFrame, SequenceGraphicsOverlay Overlay);
+    int DurationFrames, int OverlayStartFrame, int OverlayEndFrame, SequenceGraphicsOverlay Overlay, string? Format = null);
 
 public sealed record PutGraphics([property: JsonRequired] Guid Id, [property: JsonRequired] Guid AnimationProjectId,
     [property: JsonRequired] Guid AnimationRevisionId, [property: JsonRequired] int FromFrame, [property: JsonRequired] int ToFrame,
@@ -58,6 +59,7 @@ public static class SequenceGraphics
     public const string OverlayMissing = "sequence.graphics.overlay_missing";
     public const string RangeInvalid = "sequence.graphics.range_invalid";
     public const string FpsMismatch = "sequence.graphics.fps_mismatch";
+    public const string SizeMismatch = "sequence.graphics.size_mismatch";
     public const string PositionInvalid = "sequence.graphics.position_invalid";
     public const string Overlap = "sequence.graphics.overlap";
     public const string OpacityInvalid = "sequence.graphics.opacity_invalid";
@@ -92,7 +94,9 @@ public static class SequenceGraphics
         return under with { Version = DocumentVersion, Tracks = tracks, Graphics = new(under.Version, ordered) };
     }
 
-    internal static void Change(List<SequenceGraphicsItem> items, AssemblyOperation operation, SequenceGraphicsSource? source)
+    /// <param name="format">The screen of the sequence, as in its document. It never changes after the first revision, so an item
+    /// is compared with it only when it comes in.</param>
+    internal static void Change(List<SequenceGraphicsItem> items, AssemblyOperation operation, SequenceGraphicsSource? source, string? format)
     {
         if (operation is DeleteGraphics delete)
         {
@@ -108,10 +112,14 @@ public static class SequenceGraphics
             throw Error(RevisionNotFound, "A revisão de animação não foi encontrada neste projeto de animação.");
         if (source.Fps != SequenceProjection.FrameRate.Numerator || SequenceProjection.FrameRate.Denominator != 1)
             throw Error(FpsMismatch, $"A animação roda a {source.Fps} fps e a sequência a 30 fps; o gráfico não reamostra o tempo.");
+        // The overlay covers the screen pixel for pixel: another size would be stretched, cropped or left with bars.
+        if (FrameFormat.Get(source.Format) is var drawing && FrameFormat.Get(format) is var screen && drawing != screen)
+            throw Error(SizeMismatch, $"A animação é {Name(drawing)} e a sequência é {Name(screen)}. O gráfico entra do tamanho exato da " +
+                "tela: use uma revisão da animação no formato da sequência.");
         if (put.FromFrame < 0 || put.ToFrame <= put.FromFrame || put.ToFrame > source.DurationFrames)
             throw Error(RangeInvalid, $"Escolha quadros da animação em [início, fim) dentro de 0–{source.DurationFrames}.");
         if (source.OverlayStartFrame != put.FromFrame || source.OverlayEndFrame != put.ToFrame)
-            throw Error(OverlayMissing, "Renderize o overlay deste trecho da animação antes de inseri-lo.");
+            throw Error(OverlayMissing, "Renderize o overlay deste trecho da animação antes de inseri-lo (POST …/renders com profile overlay).");
         if (put.Opacity is { } opacity && !(double.IsFinite(opacity) && opacity > 0 && opacity <= 1))
             throw Error(OpacityInvalid, "A opacidade precisa estar em (0, 1]; omita o campo para 1.");
         if (put.StartFrame < 0 || put.StartFrame > SequenceAssembler.MaxFrame)
@@ -124,6 +132,9 @@ public static class SequenceGraphics
         if (index >= 0) items[index] = item;
         else items.Add(item);
     }
+
+    private static string Name(FrameFormat format) =>
+        $"{(format == FrameFormat.Horizontal ? "deitada" : "vertical")} ({format.Width} × {format.Height})";
 
     internal static void Validate(IReadOnlyList<SequenceGraphicsItem> items, long duration)
     {

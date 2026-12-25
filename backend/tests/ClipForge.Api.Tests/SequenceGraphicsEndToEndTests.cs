@@ -5,6 +5,7 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Animation;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Core;
 using ClipForge.Core.Editing;
 using ClipForge.Core.Transcripts;
 using Microsoft.Data.Sqlite;
@@ -28,8 +29,16 @@ public sealed class SequenceGraphicsEndToEndTests
 
     [AnimationEndToEndFact]
     [Trait("Category", "Render")]
-    public async Task An_overlay_rendered_with_alpha_is_composed_over_the_sequence_by_ffmpeg()
+    public Task An_overlay_rendered_with_alpha_is_composed_over_the_sequence_by_ffmpeg() => ComposeAsync(FrameFormat.Vertical);
+
+    /// <summary>The same journey on the lying screen: every pixel of the overlay falls on the pixel it was drawn for.</summary>
+    [AnimationEndToEndFact]
+    [Trait("Category", "Render")]
+    public Task A_horizontal_overlay_is_composed_over_a_horizontal_sequence() => ComposeAsync(FrameFormat.Horizontal);
+
+    private static async Task ComposeAsync(FrameFormat format)
     {
+        var lying = format == FrameFormat.Horizontal;
         var root = AnimationEndToEndFactAttribute.Root()!;
         var folder = Directory.CreateTempSubdirectory("clipforge-graphics-e2e-").FullName;
         var artifacts = Environment.GetEnvironmentVariable("CLIPFORGE_F5_ARTIFACTS");
@@ -48,10 +57,11 @@ public sealed class SequenceGraphicsEndToEndTests
             var rendering = new AnimationRendering(store, tools, factory, runner,
                 new AnimationRendererProcess(NullLogger<AnimationRendererProcess>.Instance), new DownloadProgressStore());
             var project = await store.CreateAsync("Overlay E2E", default);
-            var revision = (await store.SaveRevisionAsync(project.Id, Encoding.UTF8.GetBytes(Document), false, null, default)).Revision;
-            // The overlay has no lint gate, but the example itself must pass the layout lint (no errors).
-            var (lint, _) = await rendering.LintAsync(project.Id, revision.Id, default);
-            Assert.True(lint.Errors == 0, string.Join("; ", lint.Issues.Select(issue => $"{issue.Code} {issue.Path}")));
+            var revision = (await store.SaveRevisionAsync(project.Id, Encoding.UTF8.GetBytes(lying ? LyingDocument : Document), false, null, default)).Revision;
+            // The overlay has no lint gate, but the example itself must pass the layout lint (no errors). The lint and the repeated
+            // render below do not depend on the format: the vertical run proves them, and the horizontal one stays within its time.
+            var lint = lying ? null : (await rendering.LintAsync(project.Id, revision.Id, default)).Report;
+            Assert.True(lint is null or { Errors: 0 }, string.Join("; ", lint?.Issues.Select(issue => $"{issue.Code} {issue.Path}") ?? []));
             var overlayJob = await RenderOverlayAsync(rendering, factory, project.Id, revision.Id);
             var status = (await rendering.GetStatusAsync(overlayJob, default))!;
             Assert.Equal(("png", "rgba", 60L, 0), (status.Output!.Probe.VideoCodec, status.Output.Probe.PixelFormat, status.Output.Probe.Frames,
@@ -60,19 +70,23 @@ public sealed class SequenceGraphicsEndToEndTests
             // Determinism: a second overlay job of the same range captures identical PNG bytes.
             static JsonNode Frames(string file) => JsonNode.Parse(File.ReadAllText(file))!["frames"]!;
             var firstHashes = Frames((await rendering.GetFrameHashesAsync(overlayJob, default))!);
-            await using (var db = factory.CreateDbContext())
-            {
-                (await db.Jobs.SingleAsync(job => job.Id == overlayJob)).Status = JobStatus.Failed; // forces a new job for the same range
-                await db.SaveChangesAsync();
-            }
-            var repeated = await RenderOverlayAsync(rendering, factory, project.Id, revision.Id);
             Assert.Equal(60, firstHashes.AsArray().Count);
-            Assert.True(JsonNode.DeepEquals(firstHashes, Frames((await rendering.GetFrameHashesAsync(repeated, default))!)),
-                "Dois overlays do mesmo trecho diferem.");
+            var repeated = overlayJob;
+            if (!lying)
+            {
+                await using (var db = factory.CreateDbContext())
+                {
+                    (await db.Jobs.SingleAsync(job => job.Id == overlayJob)).Status = JobStatus.Failed; // forces a new job for the same range
+                    await db.SaveChangesAsync();
+                }
+                repeated = await RenderOverlayAsync(rendering, factory, project.Id, revision.Id);
+                Assert.True(JsonNode.DeepEquals(firstHashes, Frames((await rendering.GetFrameHashesAsync(repeated, default))!)),
+                    "Dois overlays do mesmo trecho diferem.");
+            }
 
             // Sequence side: a synthetic 4 s source, its v1 revision and a v5 revision with the overlay at frame 30.
             var source = Path.Combine(folder, "source.mp4");
-            await runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=4", "-f", "lavfi", "-i",
+            await runner.RunAsync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", $"testsrc2=s={format.Width}x{format.Height}:r=30:d=4", "-f", "lavfi", "-i",
                 "sine=f=440:sample_rate=48000:d=4", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", source], default);
             var projectId = Guid.NewGuid();
             await using (var db = factory.CreateDbContext())
@@ -83,12 +97,12 @@ public sealed class SequenceGraphicsEndToEndTests
             var broll = new SequenceBrollAssets(factory, paths, new(paths, runner), TimeProvider.System);
             var graphics = new SequenceGraphicsAssets(store, rendering);
             var sequences = new SequenceService(factory, new(runner), TimeProvider.System, new TranscriptSnapshotReader(), broll, graphics);
-            var v1 = await sequences.SaveAsync(projectId, new(Guid.NewGuid(), null, "Original", [new(Guid.NewGuid(), null)]), default);
+            var v1 = await sequences.SaveAsync(projectId, new(Guid.NewGuid(), null, "Original", [new(Guid.NewGuid(), null)], format.Name), default);
             var itemId = Guid.NewGuid();
             var put = new PutGraphics(itemId, project.Id, revision.Id, OverlayStart, OverlayEnd, SequenceStart);
             var v5 = await sequences.AssembleAsync(projectId, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(),
                 v1.Revision.Id, "Com gráfico", [put]), dryRun: false, default);
-            Assert.Equal((5, 1), (v5.Document.Version, v5.Document.Graphics!.BaseVersion));
+            Assert.Equal((lying ? 6 : 5, 1), (v5.Document.Version, v5.Document.Graphics!.BaseVersion));
             Assert.Equal(repeated, v5.Document.Graphics.Items[0].Overlay.RenderJobId);
 
             var reviews = new SequenceReviewService(factory, paths, new SequenceReviewRenderer(runner), NullLogger<SequenceReviewService>.Instance,
@@ -112,13 +126,13 @@ public sealed class SequenceGraphicsEndToEndTests
             var alpha = await DecodeAsync(runner, overlayPng, "rgba", folder);
             var basis = await RgbAsync(runner, plain, folder);
             var result = await RgbAsync(runner, composed, folder);
-            var check = Compare(alpha, basis, result);
+            var check = Compare(alpha, basis, result, format.Width, format.Height);
             if (!string.IsNullOrEmpty(artifacts))
             {
                 Directory.CreateDirectory(artifacts);
                 foreach (var file in new[] { before, after, plain, composed, export, board, overlayPng })
                     File.Copy(file, Path.Combine(artifacts, Path.GetFileName(file)), overwrite: true);
-                await File.WriteAllTextAsync(Path.Combine(artifacts, "lint.txt"), $"erros {lint.Errors}, avisos {lint.Warnings}\n" +
+                if (lint is not null) await File.WriteAllTextAsync(Path.Combine(artifacts, "lint.txt"), $"erros {lint.Errors}, avisos {lint.Warnings}\n" +
                     string.Join("\n", lint.Issues.Select(issue => $"{issue.Severity} {issue.Code} {issue.Path}: {issue.Message}")) + "\n");
                 await File.WriteAllTextAsync(Path.Combine(artifacts, "pixel-check.txt"),
                     $"transparentes {check.Transparent} px, erro médio {check.TransparentError:0.000}\n" +
@@ -156,6 +170,9 @@ public sealed class SequenceGraphicsEndToEndTests
              {"id":"b0000000-0000-4000-8000-000000000013","element":{"id":"diagram.hand-annotation","version":1},"startFrame":0,"endFrame":90,"z":2,
               "props":{"kind":"circle","x":180,"y":340,"width":720,"height":160}}]}]}
         """;
+
+    private static readonly string LyingDocument = Document.Replace("\"version\":1,\"width\":1080,\"height\":1920", "\"version\":2,\"width\":1920,\"height\":1080")
+        .Replace("\"y\":420", "\"y\":330").Replace("\"y\":1200", "\"y\":760").Replace("\"x\":180,\"y\":340", "\"x\":600,\"y\":250");
 
     private static async Task<Guid> RenderOverlayAsync(AnimationRendering rendering, SqliteFactory factory, Guid project, Guid revision)
     {
@@ -203,9 +220,8 @@ public sealed class SequenceGraphicsEndToEndTests
     /// overlay colour (alpha 255); chroma subsampling makes the 2 px around an edge legitimately mixed. Soft edge pixels must
     /// land between the video and the overlay colour on every channel (±4 for the YUV round trip).
     /// </summary>
-    private static PixelCheck Compare(byte[] rgba, byte[] video, byte[] result)
+    private static PixelCheck Compare(byte[] rgba, byte[] video, byte[] result, int width, int height)
     {
-        const int width = 1080, height = 1920;
         Assert.Equal(width * height * 4, rgba.Length);
         Assert.Equal(width * height * 3, video.Length);
         Assert.Equal(video.Length, result.Length);

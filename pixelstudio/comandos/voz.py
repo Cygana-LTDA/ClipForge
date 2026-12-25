@@ -1,6 +1,8 @@
 """As vozes no vídeo: mede cada fala gravada e mistura vozes, trilha e efeitos. Um áudio por fala, com o id no nome: <id>.wav.
   python comandos/voz.py medir <pasta do vídeo> <pasta dos áudios> [--nome N]
   python comandos/voz.py mixar <video.mp4> <tempos.json> <pasta dos áudios> <saida.mp4> [--trilha x.wav] [--volume-trilha dB] [--efeitos lista.json] [--cama]
+  python comandos/voz.py cortar <pasta do vídeo> <bloco.wav> <ouvido.json> <quem> <pasta de saída nova> [--dose 0.25] [--nome N]
+  python comandos/voz.py robo <entrada.wav> <saida.wav> --dose 0.25
 medir grava uma versão nova das falas (<nome>.falas-v2.json, -v3...), com dur_s e, se houver <id>.palavras.json ([[ini, fim], ...] em segundos do áudio), as
 palavras. O vídeo passa a usá-la: rode `video.py final` de novo antes de mixar. mixar usa o arquivo de tempos que o final grava ao lado do mp4.
 lista.json: [{"som": "gaivota:duas", "plano": 4, "em": 0.3}, {"arquivo": "porta.wav", "em": 3.2, "volume_db": -6}, {"trilha_some": [20.1, 21.4]},
@@ -13,8 +15,11 @@ lista.json: [{"som": "gaivota:duas", "plano": 4, "em": 0.3}, {"arquivo": "porta.
   que diz o lugar vence; "lugar": "nenhum" a deixa como foi gravada. Sem voz na lista, o som é o de sempre. O eco passa do fim da fala, e nada muda de tempo.
 --cama: a música foi composta para este vídeo e os volumes da lista foram acertados com ela (comandos/sons.py compor): as duas andam juntas, na força da voz, e
   descem 10 dB embaixo de cada fala. Sem --cama, a trilha é uma faixa qualquer: repete se for curta, e só ela desce. Vídeo sem voz: escreva - no lugar da pasta dos áudios.
+cortar separa um bloco, com todas as falas de um personagem em ordem, em <id>.wav e <id>.palavras.json, prontos para medir. ouvido.json são as palavras que o Whisper
+  ouviu no bloco, [["palavra", ini, fim], ...] em segundos; se uma não bater com o roteiro, nada é gravado. O bloco inteiro recebe um volume só: a diferença entre as falas fica.
+robo põe um toque de robô na voz (som/robo.py); em cortar, é a mesma --dose. Vai de 0 a 1: 0.25 é leve, 0.45 é médio. Sem --dose, cortar deixa a voz como veio.
 Nada é sobrescrito."""
-import os,sys,re,json,argparse,subprocess,tempfile,math,contextlib
+import os,sys,re,json,argparse,subprocess,tempfile,math,contextlib,wave,unicodedata
 for _k in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS'): os.environ.setdefault(_k,'1')      # antes do numpy: cada linha de execução que ele abre reserva memória
 import numpy as np
 TAXA=48000; ALVO=-14.; PICO=-1.5      # LUFS e dBTP que as redes esperam
@@ -106,6 +111,58 @@ def medir(pasta,audios,nome=None):
     if antes and depois and depois[1]==saida: d=depois[0]-antes[0]; print(f'o vídeo {"cresce" if d>=0 else "encurta"} {_s(abs(d))} s: de {_s(antes[0])} para {_s(depois[0])} s. Rode `video.py final` de novo.')
     else: print(f'as falas somam {_s(abs(soma))} s a {"mais" if soma>=0 else "menos"}. '+('O video.py não lê a versão nova: use falas_atual(), como em modelos/video.py.' if antes else 'Não há video.py para medir o vídeo inteiro.'))
     return saida
+
+# corte e robô ------------------------------------------------------------------------------------------------------------------
+def _grava(a,x):
+    with open(a,'xb') as f, wave.open(f,'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(TAXA); w.writeframes((np.clip(x,-1,1)*32767).round().astype('<i2').tobytes())
+def robo(entrada,saida,dose):
+    """Uma gravação com o toque de robô, do mesmo tamanho e com a mesma força."""
+    if os.path.exists(saida): raise Erro(f'{saida} já existe; escolha outro nome')
+    y=_robo(le_som(entrada)[:,0],dose); _grava(saida,y*min(1,.95/max(np.abs(y).max(),1e-9))); print(saida); return saida
+def _robo(x,dose):
+    if not 0<=dose<=1: raise Erro(f'--dose vai de 0 a 1, e veio {dose}')
+    return _som('robo').robo(x,dose)
+def _letras(p): return re.sub(r'[^a-z0-9]','',unicodedata.normalize('NFD',p.lower()).encode('ascii','ignore').decode())
+def _entre(som,fim,ini):
+    """(meio, tamanho) do silêncio mais longo entre duas falas, em centésimos. O Whisper erra a borda da palavra depois da pausa: procura um pouco antes do fim de uma e depois do começo da outra."""
+    a,b=max(0,int((fim-.25)*100)),min(len(som),int((ini+.35)*100)); melhor=(0,(a+b)//2); c=0
+    for j in range(a,b+1):
+        if j<b and not som[j]: c+=1; continue
+        if c>melhor[0]: melhor=(c,j-c//2-1)
+        c=0
+    return melhor[1],melhor[0]
+def cortar(pasta,bloco,ouvido,quem,saida,dose=0.,nome=None):
+    """Separa o bloco de um personagem nas falas dele. Devolve os ids gravados."""
+    if os.path.exists(saida): raise Erro(f'{saida} já existe; escolha outra pasta')
+    if not os.path.isdir(pasta): raise Erro(f'{pasta} não é uma pasta')
+    V=versoes(pasta); nome=nome or (next(iter(V)) if len(V)==1 else None)
+    if nome not in V: raise Erro(f'há falas de {sorted(V)} em {pasta}; diga qual com --nome' if V else f'não há <nome>.falas.json em {pasta}')
+    F=_lista(_json(falas_atual(pasta,nome))); L=[f for f in F if f.get('quem')==quem]
+    if not L: raise Erro(f'{quem} não fala em {nome}; há {", ".join(sorted({str(f.get("quem")) for f in F}))}')
+    W=_json(ouvido); T=[t for f in L for t in f['texto'].split()]
+    if not isinstance(W,list) or not all(isinstance(w,list) and len(w)==3 and isinstance(w[0],str) and _num(w[1]) and _num(w[2]) and -1<=w[1]<=w[2] for w in W): raise Erro(f'{ouvido}: precisa ser [["palavra", ini, fim], ...] em segundos')
+    if any(b[1]<a[1] for a,b in zip(W,W[1:])): raise Erro(f'{ouvido}: há tempo fora de ordem')      # a primeira pode começar um pouco antes do zero: quem transcreve costuma pôr silêncio na frente
+    if [_letras(w[0]) for w in W]!=[_letras(t) for t in T]: raise Erro(f'o áudio não bate com o roteiro, e nada foi gravado.\n  ouvi:    {" ".join(w[0] for w in W)}\n  roteiro: {" ".join(T)}')
+    x=le_som(bloco)[:,0].astype(float)
+    if W[-1][1]>=len(x)/TAXA: raise Erro(f'{ouvido}: passa do fim do áudio')
+    h=TAXA//100; forca=lambda y:np.sqrt((y[:len(y)//h*h].reshape(-1,h)**2).mean(1)); e=forca(x); som=e>e.max()*.03; y=_robo(x,dose); C=[0]; k=0; N=[]
+    for f in L[:-1]:
+        k+=len(f['texto'].split()); meio,vao=_entre(som,W[k-1][2],W[k][1]); C.append(meio*h)
+        if vao<8: print(f'ATENÇÃO: só {vao*10} ms de silêncio antes de «{T[k]}»; ouça {f["id"]} e a fala seguinte')
+    C.append(len(x)); y=y*_db(-19)/max(_rms(y[:,None]),1e-9); y*=min(1,.95/np.abs(y).max()); folga=TAXA//50; k=0; R=[]
+    for f,c0,c1 in zip(L,C,C[1:]):
+        u=util(x[c0:c1,None]) if c1>c0 else None; n=len(f['texto'].split()); w=W[k:k+n]; k+=n
+        if u is None: raise Erro(f'{f["id"]}: não achei som onde ela deveria estar; nada foi gravado')
+        a,b=c0+u[0],c0+u[1]; z=y[a:b].copy(); r=min(TAXA//200,len(z)//2); z[:r]*=np.linspace(0,1,r); z[-r:]*=np.linspace(1,0,r); z=np.pad(z,folga); D=len(z)/TAXA; P=[]; antes=0.
+        for _,i,j in w: i=max(antes,min(max((i-a/TAXA)+.02,0),D-.04)); j=max(i+.04,min(j-a/TAXA+.02,D)); P.append([i,j]); antes=j
+        q=np.where(forca(z)>.02*np.abs(z).max())[0]; P[0][0]=max(0.,min(q[0]*.01,P[0][1]-.04)); P[-1][1]=min(D,max((q[-1]+1)*.01,P[-1][0]+.04))      # a primeira e a última vão para a borda do som
+        R.append((f,z,[[round(i,3),round(j,3)] for i,j in P])); N.append((b-a)/TAXA)
+    os.makedirs(saida)
+    for (f,z,P),d in zip(R,N):
+        _grava(os.path.join(saida,f['id']+'.wav'),z)
+        with open(os.path.join(saida,f['id']+'.palavras.json'),'x',encoding='utf-8',newline='\n') as g: json.dump(P,g)
+        print(f'{f["id"]:<16} {_s(d)} s  {f["texto"]}')
+    return [f['id'] for f in L]
 def _duracao(pasta,nome):
     """(duração do vídeo, arquivo de falas que ele leu), num processo à parte para sempre ler do zero; None sem video.py."""
     a=os.path.join(pasta,'video.py')
@@ -325,9 +382,13 @@ def main(argv=None):
     p=argparse.ArgumentParser(prog='voz.py',description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); s=p.add_subparsers(dest='comando',required=True)
     q=s.add_parser('medir',help='mede cada fala e grava uma versão nova do .falas.json'); q.add_argument('pasta',help='pasta do vídeo'); q.add_argument('audios',help='pasta com <id>.wav e, se houver, <id>.palavras.json'); q.add_argument('--nome',help='qual história, se a pasta tiver falas de mais de uma')
     q=s.add_parser('mixar',help='põe vozes, trilha e efeitos no vídeo, sem mexer na imagem'); q.add_argument('video'); q.add_argument('tempos',help='o -tempos.json gravado junto com o mp4'); q.add_argument('audios',help='pasta com <id>.wav; - num vídeo sem voz'); q.add_argument('saida',help='mp4 novo; não sobrescreve'); q.add_argument('--trilha',help='música; abaixa embaixo da voz'); q.add_argument('--volume-trilha',type=float,default=0.,metavar='dB',help='mais (6) ou menos (-6) música que o padrão'); q.add_argument('--efeitos',metavar='lista.json',help='efeitos sonoros e pausas da trilha'); q.add_argument('--cama',action='store_true',help='a trilha e a lista foram feitas uma para a outra (comandos/sons.py compor)'); q.add_argument('--alvo',type=float,default=ALVO,metavar='LUFS',help='volume final (padrão -14)')
+    q=s.add_parser('cortar',help='separa o bloco de um personagem em um áudio por fala, com o tempo das palavras'); q.add_argument('pasta',help='pasta do vídeo'); q.add_argument('bloco',help='áudio com todas as falas do personagem, em ordem'); q.add_argument('ouvido',help='o que o Whisper ouviu: [["palavra", ini, fim], ...]'); q.add_argument('quem',help='o personagem, como em "quem" nas falas'); q.add_argument('saida',help='pasta nova'); q.add_argument('--dose',type=float,default=0.,help='toque de robô, de 0 a 1; 0.25 é leve, 0.45 é médio'); q.add_argument('--nome',help='qual história, se a pasta tiver falas de mais de uma')
+    q=s.add_parser('robo',help='toque de robô numa gravação'); q.add_argument('entrada'); q.add_argument('saida',help='wav novo; não sobrescreve'); q.add_argument('--dose',type=float,required=True,help='de 0 a 1; 0.25 é leve, 0.45 é médio')
     a=p.parse_args((sys.argv[1:] if argv is None else argv) or ['-h'])
     try:
         if a.comando=='medir': medir(a.pasta,a.audios,a.nome)
+        elif a.comando=='cortar': cortar(a.pasta,a.bloco,a.ouvido,a.quem,a.saida,a.dose,a.nome)
+        elif a.comando=='robo': robo(a.entrada,a.saida,a.dose)
         else: mixar(a.video,a.tempos,a.audios,a.saida,a.trilha,a.volume_trilha,a.efeitos,a.cama,a.alvo)
     except Erro as e: print(f'erro: {e}',file=sys.stderr); return 2
     return 0

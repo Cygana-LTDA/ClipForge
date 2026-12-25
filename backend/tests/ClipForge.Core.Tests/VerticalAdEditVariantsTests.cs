@@ -54,13 +54,12 @@ public sealed class VerticalAdEditVariantsTests
 
     [Theory]
     [InlineData("organic", 0.0, "organic_end_card_range", "$.endCard.seconds")]
-    [InlineData("ad", null, "end_card_none_requires_organic", "$.endCard")]
     [InlineData("story", 3.5, "invalid_value", "$.variant")]
-    public void End_card_rules_follow_the_variant(string variant, double? seconds, string code, string path)
+    public void End_card_rules_follow_the_variant(string variant, double seconds, string code, string path)
     {
         var doc = Irisac();
         doc["variant"] = variant;
-        doc["endCard"] = seconds is null ? JsonValue.Create("none") : new JsonObject { ["seconds"] = seconds };
+        doc["endCard"] = new JsonObject { ["seconds"] = seconds };
         AssertError(doc, code, path);
     }
 
@@ -70,6 +69,11 @@ public sealed class VerticalAdEditVariantsTests
         var doc = Irisac();
         doc.Remove("endCard");
         AssertError(doc, "missing_property", "$.endCard");
+
+        // unless the edit says that it has none
+        doc["endCard"] = "none";
+        var edit = Parse(doc).Require();
+        Assert.Equal(("ad", "none", 0.0), (edit.Variant, edit.EndCardMode, edit.EndCardSeconds));
     }
 
     [Fact]
@@ -315,13 +319,13 @@ public sealed class VerticalAdEditVariantsTests
 
     [Theory]
     [InlineData("y", "59", "out_of_range", "$.takes[0].caption.y")]
-    [InlineData("size", "121", "out_of_range", "$.takes[0].caption.size")]
+    [InlineData("size", "1921", "out_of_range", "$.takes[0].caption.size")]
     [InlineData("size", "null", "invalid_type", "$.takes[0].caption.size")]
     [InlineData("outline", "{\"width\": 0}", "out_of_range", "$.takes[0].caption.outline.width")]
     [InlineData("outline", "{\"color\": \"#000000\"}", "invalid_caption_outline", "$.takes[0].caption.outline")]
     [InlineData("outline", "{\"width\": 2, \"color\": \"black\"}", "invalid_color", "$.takes[0].caption.outline.color")]
     [InlineData("shadow", "\"heavy\"", "invalid_value", "$.takes[0].caption.shadow")]
-    [InlineData("shadow", "{\"blur\": 61}", "out_of_range", "$.takes[0].caption.shadow.blur")]
+    [InlineData("shadow", "{\"blur\": 1081}", "out_of_range", "$.takes[0].caption.shadow.blur")]
     [InlineData("shadow", "{\"x\": 1, \"spread\": 2}", "unknown_property", "$.takes[0].caption.shadow.spread")]
     public void Caption_style_fields_are_validated_like_capstyle(string field, string json, string code, string path)
     {

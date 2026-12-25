@@ -21,6 +21,7 @@
 //   the background or the dark #0A0A0A, and the photo fades out at that edge;
 // - `textTop: "auto"` moves the title off the face (above it, else below); without it the title stays
 //   at `textTop` (1110) and a face under the title is only reported.
+// The look (title, pill text, background colour, gradients, text area) is a choice of capa.json: look.js.
 // Outputs (`out`, relative to capa.json; optional `outAbs`) are never overwritten.
 const fs = require('fs');
 const path = require('path');
@@ -31,6 +32,7 @@ const MODULE = path.resolve(__dirname, '..');
 const ROOT = path.resolve(MODULE, '..');
 const BRANDS = path.join(ROOT, 'skills', 'clipforge-vertical-ad', 'brands');   // the same as adlib.BRANDS_DIR
 const puppeteer = require(path.join(MODULE, 'renderer/node_modules/puppeteer-core'));
+const { look } = require('./look.js');
 
 const args = process.argv.slice(2);
 const guias = args.includes('--guias');
@@ -128,29 +130,27 @@ function html(c, img, bg) {
   const face = { y: top + fy * z, r: c.faceR || 0.16 * W };
   const textTop = c.textTop === 'auto' ? 'auto' : (c.textTop || 1110);
   const bgOff = c.bgOffset || [0, 0];
+  const v = look(c, cfg);
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: 'Brand'; src: url('${font}'); font-weight: 100 900; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { width: 1080px; height: 1920px; background: #0A0A0A; overflow: hidden; }
+html, body { width: 1080px; height: 1920px; background: ${v.paper}; overflow: hidden; }
 body { position: relative; font-family: 'Brand', sans-serif; }
 .photo { position: absolute; left: ${left}px; top: ${top}px; width: ${W}px; height: ${H}px; ${mask} }
 .bg { position: absolute; left: ${bgOff[0]}px; top: ${bgOff[1]}px; width: 1080px; }
-.shade { position: absolute; inset: 0; background:
-  linear-gradient(to bottom, rgba(10,10,10,.96) 0, rgba(10,10,10,.82) 260px, rgba(10,10,10,.35) 480px, rgba(10,10,10,0) 620px),
-  linear-gradient(to top, #0A0A0A 0, rgba(10,10,10,.97) 420px, rgba(10,10,10,.80) 700px, rgba(10,10,10,.25) 960px, rgba(10,10,10,0) 1080px),
-  radial-gradient(ellipse 140% 70% at 50% 45%, rgba(10,10,10,0) 55%, rgba(10,10,10,.55) 100%); }
+.shade { position: absolute; inset: 0;${v.shade} }
 .edge { position: absolute; left: 0; right: 0; top: 1060px; height: 4px;
-  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.35) 50%, rgba(255,255,255,0)); opacity: .55; }
-.logo { position: absolute; left: 0; right: 0; top: 262px; height: ${c.logoH || 74}px; display: flex; justify-content: center; }
+  background: ${v.edge}; opacity: .55; }
+.logo { position: absolute; ${v.logoBox} top: 262px; height: ${c.logoH || 74}px; display: flex; justify-content: ${v.logoAlign}; }
 .logo img { height: 100%; filter: drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
-.text { position: absolute; left: 140px; right: 140px; top: ${textTop === 'auto' ? 1110 : textTop}px; text-align: center; }
+.text { position: absolute; left: ${v.left}px; right: ${v.right}px; top: ${textTop === 'auto' ? 1110 : textTop}px; text-align: ${v.align}; }
 .kicker { display: inline-flex; align-items: center; gap: 18px; color: ${hi}; font-weight: 700; font-size: 40px;
   letter-spacing: 1px; text-transform: uppercase; margin-bottom: 26px; }
 .kicker::before, .kicker::after { content: ''; width: 46px; height: 4px; border-radius: 2px; background: ${accent}; }
-.title { color: #fff; font-weight: 800; font-size: 124px; line-height: 1.12; letter-spacing: -1px;
-  text-shadow: 0 6px 28px rgba(0,0,0,.65); }
+.title { ${v.title}
+  text-shadow: ${v.titleShadow}; }
 .title div { white-space: nowrap; }
-.pill { display: inline-block; background: ${pill}; color: #fff; padding: 0 .2em .04em; border-radius: .2em;
+.pill { display: inline-block; background: ${pill}; color: ${v.pillInk}; padding: 0 .2em .04em; border-radius: .2em;
   line-height: 1.05; box-shadow: 0 10px 34px rgba(0,0,0,.55); text-shadow: none; }
 ${guias ? `.g { position: absolute; pointer-events: none; }
 .crop { left: 0; right: 0; top: 240px; height: 1440px; outline: 4px dashed #0f0; }
@@ -168,8 +168,8 @@ ${guias ? `<div class="g crop"></div><div class="g ui" style="left:0;right:0;top
 <div class="g face"></div>` : ''}
 <script>
 document.fonts.ready.then(() => {
-  const t = document.querySelector('.title'); let s = 124;
-  while ([...t.children].some(d => d.scrollWidth > 800) && s > 80) { s -= 2; t.style.fontSize = s + 'px'; }
+  const t = document.querySelector('.title'); let s = ${v.size};
+  while ([...t.children].some(d => d.scrollWidth > ${v.width}) && s > ${v.minSize}) { s -= 2; t.style.fontSize = s + 'px'; }
   const box = document.querySelector('.text'), h = box.getBoundingClientRect().height;
   const face = ${JSON.stringify(face)}, minTop = 262 + ${c.logoH || 74} + 30, gap = 40;
   const hits = y => y < face.y + face.r && y + h > face.y - face.r;
@@ -181,6 +181,12 @@ document.fonts.ready.then(() => {
     document.body.dataset.moved = y === 1110 ? 'none' : (y === above ? 'up' : 'down');
   }
   document.body.dataset.faceHit = hits(box.getBoundingClientRect().top) ? '1' : '0';
+  // the ink of the title, not its box: a short line at the left of a wide area is under no button
+  const range = document.createRange();
+  document.body.dataset.underButtons = [...t.children].some(d => {
+    range.selectNodeContents(d); const r = range.getBoundingClientRect();
+    return r.right > 940 && r.bottom > 1000 && r.top < 1500;
+  }) ? '1' : '0';
   document.body.dataset.ready = '1';
 });
 </script></body></html>`;
@@ -211,6 +217,7 @@ document.fonts.ready.then(() => {
       await page.screenshot({ path: out, type: 'jpeg', quality: 93 });
       console.log(`${c.id}: texto y ${Math.round(box[0])}–${Math.round(box[1])} -> ${out}`);
       if (box[0] < 240 || box[1] > 1500) console.warn(`! ${c.id}: texto fora do recorte 3:4 / faixa de baixo do Reels`);
+      if (flags.underButtons === '1') console.warn(`! ${c.id}: o título entra na coluna de botões do Reels (x 940 em diante, y 1000 a 1500)`);
       if (!guias && c.outAbs) {
         fs.mkdirSync(path.dirname(c.outAbs), { recursive: true });
         fs.copyFileSync(out, c.outAbs); console.log(`cópia -> ${c.outAbs}`);

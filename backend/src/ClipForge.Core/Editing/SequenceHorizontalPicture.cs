@@ -1,6 +1,6 @@
 namespace ClipForge.Core.Editing;
 
-/// <summary>What <see cref="SequenceHorizontal"/> still refuses about the picture: framing, layouts, B-roll and graphics.</summary>
+/// <summary>What <see cref="SequenceHorizontal"/> still refuses about the picture: framing, layouts and B-roll.</summary>
 public static class SequenceHorizontalPicture
 {
     /// <summary>How far from 16:9 an original may be. A 1920 × 1088 file is 0.7% away: filling the screen hides 4 lines above and
@@ -11,8 +11,7 @@ public static class SequenceHorizontalPicture
     {
         ["finish-video"] = "O acabamento de imagem ainda não funciona",
         ["zoom"] = "O zoom ainda não funciona",
-        ["put-broll"] = "O B-roll ainda não funciona",
-        ["put-graphics"] = "A animação por cima do vídeo ainda não funciona"
+        ["put-broll"] = "O B-roll ainda não funciona"
     }, new Dictionary<string, string>(), "layout");
 
     internal static IEnumerable<MontageProblem> Problems(ClipMontage montage) => (montage.Segments ?? [])

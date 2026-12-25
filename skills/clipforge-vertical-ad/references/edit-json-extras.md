@@ -20,7 +20,7 @@ Várias aberturas sobre o mesmo miolo, para Trial Reels (comparar trial com tria
   {"id": "dor", "title": [["Sábado", "sem"], ["*resposta?"]],
    "takes": [{"id": "R1", "start": 12.40, "end": 15.10, "zoom": 1.0,
               "text": "Cliente que manda|mensagem no *sábado|e fica sem resposta"}],
-   "intro": {"seconds": 3.0}, "cover": {"at": 1.8, "output": "Clips/IRISAC/capa 004 - dor.png"}}
+   "intro": {"seconds": 3.0}, "cover": {"at": 1.8, "output": "../../../Clips/IRISAC/capa 004 - dor.png"}}
 ]
 ```
 

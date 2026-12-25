@@ -93,8 +93,8 @@ def vidro_molhado(img,t,d,pt,info,v=1.,n=None,corre=None,**_):
     return o
 def sombra_de_cima(img,t,d,pt,info,v=.5,r=120,em=None,cor='#0F0B16',**_):
     """Vinheta em degraus: o chão some no escuro em volta da lanterna."""
-    # o em= de Efeito chega como pt; a vertical nunca o usou e continua assim, para nenhum vídeo dela mudar
-    if em is None: em=(pt[0],pt[1]) if formato.HORIZONTAL and pt else formato.escolhe((90,150),(240,126))
+    # o em= de Efeito chega como pt
+    if em is None: em=(pt[0],pt[1]) if pt else formato.escolhe((90,150),(240,126))
     q=np.hypot((XX-em[0]),(YY-em[1])*.72); c=C(cor)
     for a,f in((1.,.30),(1.22,.35),(1.5,.4)): m=q>r*a; img[m]=img[m]+(c-img[m])*f*v*2
     return img

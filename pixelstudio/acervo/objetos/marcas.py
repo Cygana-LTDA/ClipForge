@@ -2,7 +2,7 @@
 pendurada da Lotus. Chame cores() antes, dentro do ambiente.
     van_atomx(S, 0, 4)                              portas de trás: estado={'van_porta': 0..1}; ela toda: estado={'van': dict(x=...)}
     pasta_assunto(S, 0, 3, .75, 'REDE')             estado={'p_rede': dict(giro=...)}
-    placa_lotus(S, 0, 2.2, 4)                       sai com o nome; a flor facetada entra por simbolo=(img, m), porque o repositório não tem o vetor dela"""
+    placa_lotus(S, 0, 2.2, 4)                       sai com o nome; com a flor: simbolo=flor_lotus() (acervo/objetos/flor_lotus.py)"""
 import numpy as np, fonte, logo, moveis
 from motor import hexs,rampa
 from moveis import fx,letreiro

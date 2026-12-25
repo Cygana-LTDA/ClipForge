@@ -106,7 +106,8 @@ Só quando o pedido diz horizontal: `version` 2, `width` 1920, `height` 1080.
 - Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`; o
   padrão e a faixa de cada prop são os de `formats.horizontal`, quando a entrada
   o tem (em `basic.text`, `x` 0–1920 e `y` 0–1080, com o meio da tela como
-  padrão). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
+  padrão; `x` é sempre o meio do bloco, e `align` só alinha as linhas dentro dele: na margem
+  esquerda, some metade da largura do texto a `x`, senão ele corta). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
   tela, e nenhum é esticado, cortado ou posto no meio com barras.
   Para listar os que servem: `$manifest.elements | Where-Object { $_.constraints.sizes.width -contains 1920 } | Select-Object id, version`
   (o mesmo com `templates`). O arranjo deitado de cada família está na reference dela.
@@ -358,7 +359,7 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.layer_ref.not_found` | O id não é o de outra camada da cena (não existe, é de outra cena ou é o da própria camada). |
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
 | `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
-| `props.layer_ref.ground` | `motion.move` ou `motion.path` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
+| `props.layer_ref.ground` | `motion.move`, `motion.path` ou `map.route` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

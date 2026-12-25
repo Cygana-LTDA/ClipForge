@@ -6,8 +6,8 @@
   'use strict';
   const NS = window.Scenes, num = NS.num, txt = NS.txt;
   const SHAPES = {
-    laptop: '<path d="M334 200L392 44" stroke="rgba(255,255,255,.55)" stroke-width="9" stroke-linecap="round"/><rect x="70" y="196" width="270" height="40" rx="12" fill="#26262B" stroke="rgba(255,255,255,.55)" stroke-width="4"/>',
-    box: '<rect x="70" y="86" width="270" height="150" rx="18" fill="#26262B" stroke="rgba(255,255,255,.55)" stroke-width="4"/>',
+    laptop: '<path d="M334 200L392 44" stroke="rgba(var(--scnInkRgb,255,255,255),.55)" stroke-width="9" stroke-linecap="round"/><rect x="70" y="196" width="270" height="40" rx="12" fill="var(--scnSurface,#26262B)" stroke="rgba(var(--scnInkRgb,255,255,255),.55)" stroke-width="4"/>',
+    box: '<rect x="70" y="86" width="270" height="150" rx="18" fill="var(--scnSurface,#26262B)" stroke="rgba(var(--scnInkRgb,255,255,255),.55)" stroke-width="4"/>',
   };
   const HEAT = {
     laptop: '<rect x="72" y="198" width="266" height="36" rx="10"/>',
@@ -23,7 +23,7 @@
     const arrows = (cls, colour) => Array.from({ length: ARROWS }, () => `<path class="${cls}" d="${arrow}" fill="none" stroke="${colour}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
     const vent = x => `<path d="M${x - 24} ${FLOOR}h48" stroke="#0E0E10" stroke-width="7" stroke-dasharray="7 5"/>`;
     const lid = i => `<g class="scn-af-lid"><rect x="${INTAKE_X[i] - 36}" y="${FLOOR + 6}" width="72" height="16" rx="8" fill="var(--problem)"/></g>`;
-    const label = (x, y, s, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="20" font-weight="800" fill="rgba(255,255,255,.7)">${txt(s)}</text>`;
+    const label = (x, y, s, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="20" font-weight="800" fill="rgba(var(--scnInkRgb,255,255,255),.7)">${txt(s)}</text>`;
     const html = `<div class="scn-card">
       <div class="scn-head"><span class="scn-title">${txt(d.title)}</span><div class="scn-pill scn-af-note"></div></div>
       <div style="padding:0 20px"><svg viewBox="0 0 460 330" width="460" height="330" style="display:block">
@@ -65,7 +65,7 @@
       const n = d.note || {}, s = shut > .5 ? n.blocked : n.free;
       note.innerHTML = txt(s);
       note.style.display = note.innerHTML ? 'block' : 'none';
-      note.style.color = shut > .5 ? 'var(--problem)' : '#fff';
+      note.style.color = shut > .5 ? 'var(--problem)' : 'var(--scnInk,#fff)';
       NS.beat(el, t, [m.flow, m.block, m.clear]);
     }
     return { el, render };

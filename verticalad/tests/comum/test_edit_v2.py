@@ -281,7 +281,8 @@ def test_migrate_rescales_rebases_and_never_overwrites(tmp_path):
     src_dir.mkdir()
     v1 = _v1(music={"file": "../trilhas/x.mp3", "license": "ok", "dropAt": 1, "dropOn": "R1"},
              overlay={"timeline": "timeline.js", "css": "scene.css"},
-             cover={"at": 1.0, "output": "Clips/p/capa.png"}, output="Clips/p/001.mp4")
+             cover={"at": 1.0, "output": "Clips/p/capa.png"}, output="Clips/p/001.mp4",
+             hooks=[{"id": "B", "title": [["a"]], "output": "p/b.mp4", "cover": {"at": 1.0, "output": "p/b.png"}}])
     inp = _write(src_dir, v1)
     before = inp.read_bytes()
     out = tmp_path / "out" / "edit-v2.json"
@@ -294,7 +295,8 @@ def test_migrate_rescales_rebases_and_never_overwrites(tmp_path):
     assert d["music"]["file"] == "../trilhas/x.mp3"                                        # tmp/trilhas from tmp/out
     assert d["overlay"] == {"timeline": "../ws/timeline.js", "css": "../ws/scene.css"}
     # (the equality above also says that overlay.color is not added: an old piece keeps its colours)
-    assert d["output"] == "Clips/p/001.mp4" and d["cover"]["output"] == "Clips/p/capa.png"  # repo-relative
+    assert d["output"] == "../ws/Clips/p/001.mp4" and d["cover"]["output"] == "../ws/Clips/p/capa.png"
+    assert d["hooks"][0]["output"] == "../ws/p/b.mp4" and d["hooks"][0]["cover"]["output"] == "../ws/p/b.png"
     assert [list(t)[:2] for t in d["takes"]] == [["id", "source"], ["id", "source"]]
     ed1, ed2 = adlib.load_edit(inp), adlib.load_edit(out)
     assert ed2.total_frames == ed1.total_frames

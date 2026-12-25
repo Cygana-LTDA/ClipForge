@@ -735,9 +735,32 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:48] or "cena"
 
 
+def wait_job(api: Api, status: dict[str, Any], timeout: float) -> dict[str, Any]:
+    """Follows a render or lint job of the machine queue until it ends."""
+    job = status["job"]["id"]
+    started = time.time()
+    while status["job"]["status"] in ("queued", "running"):
+        if time.time() - started > timeout:
+            raise ComposerError(f"o trabalho {job} passou de {timeout} s; ele continua na API (cancele com POST /api/animation/renders/{job}/cancel).")
+        status = api.get_json(f"/api/animation/renders/{job}/wait?timeoutSeconds=20")
+        print(f"\r{status['job']['status']} {status['job'].get('stage') or ''} {status['job'].get('progress', 0)}%   ",
+              end="", file=sys.stderr, flush=True)
+    print(file=sys.stderr)
+    return status
+
+
 def cmd_lint(args: argparse.Namespace) -> int:
     state, api, rev = load_state_api(args)
-    result = api.request("POST", f"/api/animation/projects/{state['projectId']}/revisions/{rev}/lint").json()
+    path = f"/api/animation/projects/{state['projectId']}/revisions/{rev}/lint"
+    result = api.request("POST", path).json()
+    # Not known yet: the answer is the job that makes it (202), and asking again reads the result.
+    if "job" in result:
+        status = wait_job(api, result, args.timeout)
+        if status["job"]["status"] != "completed":
+            raise ComposerError(f"lint {status['job']['status']}: {json.dumps(status.get('failure') or status['job'], ensure_ascii=False)[:1500]}")
+        result = api.request("POST", path).json()
+        if "job" in result:
+            raise ComposerError("as regras do lint mudaram enquanto ele rodava; rode de novo.")
     print(f"lint da revisão {rev}: {result['errors']} erros, {result['warnings']} avisos "
           f"(quadros de layout {result.get('layoutFrames')}, movimento {result.get('motionFrames')})")
     for issue in result.get("issues", []):
@@ -801,16 +824,14 @@ def cmd_render(args: argparse.Namespace) -> int:
         print(describe_error("POST", f"{base}/renders", resp), file=sys.stderr)
         print("Render recusado: corrija o lint e salve uma revisão nova (não force).", file=sys.stderr)
         return 1
-    status = resp.json()
+    status = wait_job(api, resp.json(), args.timeout)
     job = status["job"]["id"]
-    started = time.time()
-    while status["job"]["status"] in ("queued", "running"):
-        if time.time() - started > args.timeout:
-            raise ComposerError(f"render {job} passou de {args.timeout} s; ele continua na API (cancele com POST /renders/{job}/cancel).")
-        status = api.get_json(f"/api/animation/renders/{job}/wait?timeoutSeconds=20")
-        print(f"\r{status['job']['status']} {status['job'].get('stage') or ''} {status['job'].get('progress', 0)}%   ",
-              end="", file=sys.stderr, flush=True)
-    print(file=sys.stderr)
+    # A delivery whose lint nobody ran yet lints as the first step of the job: the same refusal of the 422, later.
+    if (status.get("failure") or {}).get("code") == "animation.lint_blocking":
+        for issue in (status.get("lint") or {}).get("issues", []):
+            print(format_issue(issue), file=sys.stderr)
+        print("Render recusado: corrija o lint e salve uma revisão nova (não force).", file=sys.stderr)
+        return 1
     if status["job"]["status"] != "completed":
         print(f"render {status['job']['status']}: {json.dumps(status.get('failure') or status['job'], ensure_ascii=False)[:1500]}", file=sys.stderr)
         return 1
@@ -927,6 +948,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(p)
     p.add_argument("--revision")
     p.add_argument("--out", help="salva o resultado JSON")
+    p.add_argument("--timeout", type=float, default=1800, help="segundos de espera pelo trabalho na fila (padrão 1800)")
     p.set_defaults(func=cmd_lint)
 
     p = sub.add_parser("preview", help="PNG do meio de cada cena e folha de contato")

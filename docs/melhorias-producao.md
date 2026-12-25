@@ -25,7 +25,6 @@ As perguntas estão em `docs/pendencias.md`.
 | S7 | Corte criado por intervalo avulso fica com origem desconhecida: a tela e um script fazem o mesmo pedido. | Gravar quem criou o corte, numa coluna nova. | API e banco | S3 |
 | S9 | A mixagem narrativa fica abaixo do alvo de −16 LUFS quando as vozes variam muito: −19,5 em 1 min e −17,8 em 5 min, numa fixture com 20 dB de variação. | Medir com uma narração real antes de decidir por duas passadas, que mudam o som das próximas peças. | `NarrativeRenderer.cs` | narração real |
 | S11 | Constantes escolhidas sem material real: janela de 0,6 s, contraste de 10 dB e `nearThreshold` de 3 dB. | Conferir numa gravação real com duas vozes e ajustar. | `speakers.py` | gravação nova |
-| S16 | Um `output` relativo no `edit.json` parte da raiz do repositório, não da pasta do `edit.json`, e o vídeo pode cair onde ninguém espera. | Aprovado em 24/12: resolver a partir da pasta do `edit.json`, com aviso quando o arquivo já existir no lugar antigo. | `verticalad/scripts/montagem/build.py` | nenhuma |
 
 ### Clipes verticais de live
 

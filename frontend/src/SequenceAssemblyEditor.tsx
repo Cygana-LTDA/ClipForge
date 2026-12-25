@@ -14,6 +14,8 @@ import SequenceFinishFields from './SequenceFinishFields'
 import SequenceTitleFields from './SequenceTitleFields'
 import { isFinishing, readFinishing, readTitle } from './sequenceFinishForm'
 import { voiceNote } from './sequenceVoice'
+import SequenceFadeFields from './SequenceFadeFields'
+import { fadeNote, readFade } from './sequenceFade'
 import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
@@ -36,14 +38,14 @@ const labels: Record<Operation['op'], string> = {
   'layout-caption': 'Ajustar quebra ou posição da legenda', undo: 'Desfazer última montagem',
   'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Tratar a voz e automatizar áudio do trecho',
   'finish-text': 'Estilizar título e legendas', 'mix-track': 'Tratar a voz e mixar faixa de áudio',
-  zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
+  'fast-fade': 'Transparência exata ou rápida', zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
   'put-title': 'Inserir ou editar título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
   'put-music': 'Pôr música sob a fala', 'delete-music': 'Tirar a música',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
-  op !== 'put-title' && op !== 'delete-title'
+  op !== 'put-title' && op !== 'delete-title' && op !== 'fast-fade'
 const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
@@ -101,6 +103,7 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'zoom': return readZoom(segmentId, data, usesWords)
     case 'put-title': return readTitle(data)
     case 'delete-title': return { op, id: value(data, 'titleId') }
+    case 'fast-fade': return readFade(data)
     case 'undo': return { op }
     default: throw new Error('Use o painel próprio para esta operação.')
   }
@@ -212,6 +215,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
             {voiceNote(operation)}
             {musicNote(operation)}
+            {fadeNote(operation)}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
@@ -221,7 +225,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
             {'word' in operation && ` · palavra ${operation.word.index}`}
             {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
             {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
-            {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
+            {'segmentId' in operation && operation.segmentId && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
               ?? basis.document.segments.find(s => s.id === operation.segmentId)?.label) || operation.segmentId.slice(0, 8)}`}
             <button type="button" className="mini-button" disabled={Boolean(busy)} aria-label={`Remover operação ${index + 1}`}
               onClick={() => update(operations.filter((_, position) => position !== index))}>Remover</button>
@@ -315,7 +319,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
         {offered.filter(type => !closed.includes(type)).map(type => <option value={type} key={type}
-          disabled={(withSegment(type) && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
+          disabled={((withSegment(type) || type === 'fast-fade') && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
           {labels[type]}</option>)}
         {closed.length > 0 && <optgroup label={refused.reason} disabled>
           {closed.map(type => <option value={type} key={type}>{labels[type]}</option>)}
@@ -374,6 +378,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
           entry={entry} document={document} segment={selected} length={length}
           path={path.replace(/\/transcripts$/, '')} batch={batch} />}
+        {op === 'fast-fade' && <SequenceFadeFields document={document} />}
         {op === 'put-title' && finishing && <SequenceTitleFields document={document} capabilities={finishing} />}
         {op === 'delete-title' && <label>Título para remover<select name="titleId" required>
           {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}

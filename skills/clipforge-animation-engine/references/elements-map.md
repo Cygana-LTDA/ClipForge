@@ -41,7 +41,7 @@ quadro; o que anima é cor, opacidade, recorte e câmera):
 
 | Valor | Uso |
 |---|---|
-| `equal-earth` | Mapa-múndi ou regional com área real (padrão de `map.reveal` e `map.territory-morph`). |
+| `equal-earth` | Mapa-múndi ou regional com área real (padrão de `map.reveal`, `map.route` e `map.territory-morph`). |
 | `natural-earth` | Visual de mapa-múndi das referências; não preserva área exatamente. |
 | `mercator` | Mapa familiar da web. **Infla os polos**: não use para comparar tamanhos. |
 | `azimuthal-equal-area` | Centrado no foco, área real. Padrão de silhuetas de um país (`map.flag-fill`, `data.sprite-swarm`, `maps.*`). |
@@ -49,14 +49,14 @@ quadro; o que anima é cor, opacidade, recorte e câmera):
 `focus` (lista de códigos) enquadra o mapa no continente desses países; vazio
 ou ausente = mundo inteiro. A caixa (`left`, `top`, `right`, `bottom`, em px
 de 1080 × 1920) tem padrão 60, 480, 1020, 1380 (palco de 25–72%). Nos mapas
-com terra de fundo (`map.reveal`, `map.territory-morph`, `maps.timeline`), a
+com terra de fundo (`map.reveal`, `map.route`, `map.territory-morph`, `maps.timeline`), a
 terra vai até as bordas laterais do quadro e some num degradê de 56 px no topo
 e na base da caixa; com `focus`, os países enquadrados ficam fora desse
 degradê.
 
-**Na tela deitada** as cinco entradas desta página mudam só a caixa e o enquadramento:
+**Na tela deitada** as seis entradas desta página mudam só a caixa e o enquadramento:
 
-- `map.reveal` e `map.territory-morph`: caixa 0–1920 × 0–728. A terra chega à borda da tela e some em 56 px no lado
+- `map.reveal`, `map.route` e `map.territory-morph`: caixa 0–1920 × 0–728. A terra chega à borda da tela e some em 56 px no lado
   da caixa que não encosta nela. Para pôr texto ao lado, mude `left` ou `right`; sem legenda, `bottom: 1080` usa a tela toda.
 - `map.flag-fill`, `data.sprite-swarm` e `data.scale-compare`: caixa 96–1824 × 56–704.
 - O enquadramento inclui as ilhas a até 3° do território principal. O mundo sai sem a Antártida, a menos que ela seja
@@ -75,6 +75,35 @@ degradê.
 | `startFrame`, `revealFrames`, `stagger` | 6, 18, 8 | Início do primeiro, duração de cada entrada, intervalo entre destaques. |
 | `projection`, `focus`, caixa | `equal-earth`, mundo, palco | Veja acima. |
 | `landColor`, `borderColor`, `borderWidth` | `#2E2E2E`, `#000000`, 3 | Fronteiras com no mínimo 3 px (o lint bloqueia traços mais finos). As fronteiras ficam por cima dos destaques, então vizinhos da mesma cor continuam separados. |
+
+### `map.route` v1 — rota entre lugares
+
+Linha entre 2 a 8 paradas, que pode se desenhar e levar camadas da cena (um avião, um pino). Exemplos:
+`animation/examples/route-demo.json` e `route-wide-demo.json`.
+
+```json
+{ "stops": [{ "lat": -23.55, "lon": -46.63, "label": "São Paulo", "labelSide": "below" }, { "lat": 38.72, "lon": -9.14, "label": "Lisboa" }],
+  "shape": "great-circle", "focus": ["BR", "PT"],
+  "progress": { "points": [{ "frame": 6, "value": 0, "curve": "ease-in-out" }, { "frame": 60, "value": 1 }] },
+  "layers": [{ "content": "<id do avião>", "anchorX": 540, "anchorY": 960 }], "direction": "rotate", "line": "stay" }
+```
+
+- `shape` é obrigatória. `great-circle` é o caminho mais curto no globo: use quando a peça fala do trajeto. `arc` é um
+  desenho, com a altura em `bulge` (parte da distância; negativo desce, 0 é reto): use quando importa só ligar os lugares.
+  Nenhuma das duas é a rota real de um voo ou navio; não diga que é.
+- Confira `lat` e `lon` numa fonte. Sul e oeste são negativos.
+- `progressIn: "stops"` conta em paradas (0 a primeira, 1 a segunda): serve para parar em cada uma. `length` conta pelo
+  comprimento inteiro: 0 a 1.
+- Fila, direção e linha são as do [`motion.path`](elements-frames.md), e valem as mesmas regras de escolha. `layers` vazio
+  deixa só a linha.
+- `stopSize` marca as paradas; 0 não marca. `stopsShow: "reached"` mostra a marca e o nome só quando a rota chega.
+- O nome fica ao lado da parada, e perto da borda pode sair da área segura (o lint aponta `labelSide`): mude o lado ou
+  diminua a caixa.
+- `highlights` pinta países, sem entrada. Para a entrada, ponha um `map.reveal` por baixo com o mesmo `focus`,
+  `projection` e caixa, e `land: false` na rota.
+- **A rota cruza a borda do mapa** (Nova York a Tóquio): a mensagem traz a `centerLongitude` que gira o mapa. Um
+  `map.reveal` por baixo não gira; nesse caso use o mapa da própria rota.
+- Olhe o trajeto antes do vídeo: `npm run path -- <doc>.json --layer <cena/camada> --out <trajeto>.png`.
 
 ### `map.flag-fill` v1 — país preenchido com a bandeira
 

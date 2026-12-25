@@ -238,12 +238,15 @@ Invoke-RestMethod "$api/projects/$id/imports/apply" -Method Post -ContentType "a
 
 ### Lint de layout
 
-`POST /projects/{id}/revisions/{rev}/lint` (sem corpo) → 200 `{ blocking,
+`POST /projects/{id}/revisions/{rev}/lint` (sem corpo) → com o resultado em
+cache, 200 `{ blocking,
 errors, warnings, layoutFrames, motionFrames, captureMethod, lintedAt, cached,
 issues, next }`. Área segura, tamanho de texto, traço, corte de texto,
 contraste no quadro renderizado, flash, trecho parado e gancho; cada issue tem
-`frame`. Em cache por revisão e ambiente; um navegador por vez, como os
-quadros. Códigos e correções em [`lint.md`](lint.md).
+`frame`. Sem cache, 202 com um job `animation_lint` na fila da máquina: siga
+como um render (`/renders/{jobId}/wait`, `/cancel`) e, quando ele terminar,
+peça o lint de novo para ler o resultado. Pedir duas vezes devolve o mesmo job.
+O cache é por revisão e ambiente. Códigos e correções em [`lint.md`](lint.md).
 
 ### Render
 
@@ -251,8 +254,11 @@ quadros. Códigos e correções em [`lint.md`](lint.md).
 `{ "profile": "delivery" }` → 202 (`Location: /api/animation/renders/{jobId}`)
 ou 200 se já concluído. A revisão é validada de novo e o ambiente é resolvido
 antes de criar o job: documento que não valida mais dá 422 e máquina
-incompleta dá 503, sem job. Um job `delivery` novo exige lint sem erros (roda
-o lint ou usa o cache; com erro, 422 `animation.lint_blocking`); o `draft` sai
+incompleta dá 503, sem job. Um job `delivery` só renderiza com lint sem erros.
+Se o cache já tem erros, 422 `animation.lint_blocking`. Se ninguém rodou o lint,
+o job o roda primeiro (`stage: "lint"`), numa vez pequena; com erro, falha com
+`failure.code: "animation.lint_blocking"` e as mesmas issues em `lint.issues`;
+sem erro, volta para a fila e espera a vez do render. O `draft` sai
 mesmo com erros de lint, e a resposta traz `lint` quando há lint em cache. Repetir o pedido devolve o mesmo job enquanto ele
 estiver na fila, rodando, ou concluído com o MP4 presente.
 
@@ -276,7 +282,7 @@ e a resposta do POST):
 }
 ```
 
-- `stage`: `preparing`, `capture`, `concat`, `mux`, `probing`.
+- `stage`: `lint` (só na entrega e no job de lint), `preparing`, `capture`, `concat`, `mux`, `probing`.
 - `/wait` volta quando o status muda ou termina, ou no prazo (padrão 20 s).
 - Concluído, `output` traz `video`, `frameHashes`, `sha256`, `bytes`,
   `probe` (codec, tamanho, `pixelFormat`, `frameRate`, `averageFrameRate`,
@@ -300,12 +306,12 @@ Tudo em `data/animation/`:
   recebidos) e `revision.json`;
 - `projects/{id}/imports/{sha256}.json`: recibo de cada importação aplicada
   (SHA-256 do arquivo → revisão), que torna a repetição idempotente;
-- `projects/{id}/renders/{rev}-{perfil}.json`: ponteiro do job da revisão;
+- `projects/{id}/renders/{rev}-{perfil}.json`: ponteiro do job da revisão (também `lint`);
 - `projects/{id}/previews/{rev}/{chave}/frame-{n}.png` e
   `contact-sheet-{samples}.png`;
 - `renders/{jobId}/`: `request.json`, `render-input.json`, `work/` (só durante
-  o render), `animation.mp4`, `result.json`, `frame-hashes.json` e, em falha,
-  `failure.json`.
+  o render), `animation.mp4`, `result.json`, `frame-hashes.json`, `lint.json`
+  (quando o job rodou o lint) e, em falha, `failure.json`.
 - `scratch/{id}/`: pasta curta e temporária de cada pedido de quadros (os
   perfis do Chromium ficam nela e precisam caber no limite de 260 caracteres
   do Windows); apagada ao fim do pedido.

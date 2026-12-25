@@ -1,5 +1,5 @@
 /**
- * Text that a motion.move or a motion.path brings from outside the screen, or takes there (docs/index.html#animacao-lint). It may cross
+ * Text that a motion.move or what makes it walk (motion.path, map.route) brings from outside the screen, or takes there (docs/index.html#animacao-lint). It may cross
  * the margins on the way, and only on the way (decision of the user, 24/12/2026): a text at rest outside the safe area,
  * or one that drags itself over the buttons of the network, is refused as before.
  *
@@ -10,10 +10,10 @@
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
 import type { ResolvedComposition } from '../composition/types.ts';
-import { layerWalk } from '../elements/shared/layer-walk.ts';
 import { walkerLength, walkOf } from '../elements/shared/walk.ts';
 import { pathAt } from '../time/path.ts';
 import { resolveTrack, trackAt, wordFrameFrom, type Track, type TrackTiming } from '../time/track.ts';
+import { layerWalk } from './layer-walk.ts';
 import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
 import type { MeasuredText, Rect } from './types.ts';
 
@@ -27,7 +27,7 @@ export const REST_PX = 0.5;
 /** It has stopped in the safe area when it rests there this long: 0.3 s, the shortest a caption stays on screen. */
 export const REST_MIN_FRAMES = 9;
 
-/** Where a motion.move or a motion.path puts a layer. Frames of the document. */
+/** Where a motion.move, a motion.path or a map.route puts a layer. Frames of the document. */
 export interface LayerMotion {
   /** Inclusive. */
   start: number;
@@ -58,7 +58,7 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
   const hosts = scene.layers.flatMap((host) => {
     const start = scene.startFrame + host.startFrame;
     const timing = { durationFrames: host.endFrame - host.startFrame, wordFrame: composition.words ? wordFrameFrom(composition.words, start) : undefined };
-    const carried = host.element.id === 'motion.move' ? moved(host.props, layer.id, timing) : walked(host, layer.id, timing);
+    const carried = host.element.id === 'motion.move' ? moved(host.props, layer.id, timing) : walked(host, layer.id, timing, composition.width > composition.height);
     return carried ? [{ ...carried, start, end: scene.startFrame + host.endFrame }] : [];
   });
   if (!hosts.some(({ moves }) => moves)) return null;
@@ -105,15 +105,15 @@ function moved(props: Readonly<Record<string, unknown>>, layer: string, timing: 
 }
 
 /** By the point that touches the line: what the text turns by is in the boxes, like a scale. */
-function walked(host: { element: { id: string }; props: Readonly<Record<string, unknown>> }, layer: string, timing: TrackTiming): Carried | null {
-  const found = layerWalk(host, timing);
+function walked(host: { element: { id: string }; props: Readonly<Record<string, unknown>> }, layer: string, timing: TrackTiming, horizontal: boolean): Carried | null {
+  const found = layerWalk(host, timing, horizontal);
   if (!found) return null;
-  const { path, progress, queue } = found;
+  const { path, progress, length, queue } = found;
   const places = queue.layers.flatMap(({ content }, k) => (same(content, layer) ? [k] : []));
   // Drawn in two places of the queue, no box of it can be told from the other.
   if (places.length !== 1) return null;
   const { anchorX, anchorY } = queue.layers[places[0]];
-  const [walk, steadyWalk] = [walkOf(path, progress), walkOf(path, calm(progress))];
+  const [walk, steadyWalk] = [walkOf(path, progress, length), walkOf(path, calm(progress), length)];
   return {
     moves: progress.kind === 'points',
     wobbles: Boolean(progress.wobble),

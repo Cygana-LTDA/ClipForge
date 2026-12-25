@@ -21,9 +21,11 @@ public sealed class RepositoryPathGuard(AppPaths paths)
     public string Resolve(string value, string? baseDirectory = null)
     {
         if (TryResolve(value, out var full, baseDirectory)) return full;
-        throw new VerticalAdRequestException(StatusCodes.Status403Forbidden, "path_outside_repository",
-            "O caminho aponta para fora da raiz do repositório e não pode ser lido nem escrito pelo app.");
+        throw Outside();
     }
+
+    public static VerticalAdRequestException Outside() => new(StatusCodes.Status403Forbidden, "path_outside_repository",
+        "O caminho aponta para fora da raiz do repositório e não pode ser lido nem escrito pelo app.");
 
     public bool TryResolve(string value, out string fullPath, string? baseDirectory = null)
     {

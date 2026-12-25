@@ -84,7 +84,7 @@ public sealed class SequenceFormatTests
         AssemblyOperation[] refused =
         [
             new SetVideoFinish(Piece, new()), new ZoomSegment(Piece, "in", 10, null, new(.5, .5, .2, .2), 1.2, 6, null),
-            new PutBroll(Guid.NewGuid(), "asset", 0, 10, true), new PutGraphics(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, 10, 0),
+            new PutBroll(Guid.NewGuid(), "asset", 0, 10, true),
             new SetCaptions(Piece, true), new PutCaption(Piece, "a", 0, 10, "Oi"), new LayoutCaption(Piece, "a", "Oi", null),
             new WordCaptions(Piece, Guid.NewGuid(), "", 3), new SetTextFinish(Piece, new("Oi")), new PutTitle(Guid.NewGuid(), "Oi", 0, 10, new())
         ];

@@ -289,6 +289,59 @@ def test_thermometer_refuses_a_bad_track(track):
     assert "increasing times" in _frames([scene], [0])["error"]
 
 
+COLORS_HARNESS = r"""
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const [tpl, spec] = [process.argv[2], JSON.parse(fs.readFileSync(0, 'utf8'))];
+const element = () => { const e = { vars: {}, dataset: {}, appendChild() {}, insertBefore() {} };
+  e.style = { setProperty(k, v) { e.vars[k] = v; } }; return e; };
+const made = [], create = () => (made.push(element()), made[made.length - 1]);
+const document = { getElementById: () => null, createElement: create, body: element(), documentElement: element(), querySelectorAll: () => [] };
+const ctx = vm.createContext({ document }); ctx.window = ctx;
+for (const f of ['engine.js', 'scenes/core.js']) vm.runInContext(fs.readFileSync(path.join(tpl, f), 'utf8'), ctx);
+let out;
+try {
+  if (spec.page) ctx.Scenes.colors(spec.page);
+  const el = ctx.Scenes.mount(document.body, 'x', '', { colors: spec.scene });
+  if ('logo' in spec) out = { html: ctx.Scenes.logo(spec.logo === null ? undefined : spec.logo, 40) };
+  else out = { page: document.documentElement.vars, scene: el.vars };
+} catch (e) { out = { error: e.message }; }
+console.log(JSON.stringify(out));
+"""
+
+
+def _colors(**spec):
+    r = subprocess.run(["node", "-e", COLORS_HARNESS, "x", str(TEMPLATE)], input=json.dumps(spec), capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@needs_node
+def test_colours_are_only_written_when_the_video_picks_them():
+    assert _colors() == {"page": {}, "scene": {}}
+    got = _colors(page={"ink": "#102030"}, scene={"accent": "#0A0B0C", "problemInk": "#FFFFFF"})
+    assert got["page"] == {"--scnInk": "#102030", "--scnInkRgb": "16,32,48"}
+    assert got["scene"] == {"--accent": "#0A0B0C", "--accentRgb": "10,11,12", "--problemInk": "#FFFFFF", "--problemInkRgb": "255,255,255",
+                            "--scnProblemInk": "#FFFFFF", "--scnProblemInkRgb": "255,255,255"}
+    assert "tinta" in _colors(scene={"tinta": "#102030"})["error"] and "#RRGGBB" in _colors(page={"ink": "red"})["error"]
+
+
+@needs_node
+def test_the_logo_of_a_card_is_the_symbol_until_the_video_picks_another():
+    symbol = {"html": '<img src="logo-symbol.svg" style="width:40px">'}
+    assert _colors(logo=None) == _colors(logo=True) == symbol and _colors(logo=False) == {"html": ""}
+    assert '<img src="logos/symbolDark.svg" style="width:40px" onerror=' in _colors(logo="symbolDark")["html"]
+    assert "kit" in _colors(logo="../x")["error"] and "kit" in _colors(logo="onDark")["error"]
+
+
+def test_every_scene_colour_has_a_place_and_a_fallback():
+    # a name with no place would be a silent no-op; a --scn* without fallback would change the videos that pick nothing
+    core = (SCENES_DIR / "core.js").read_text(encoding="utf-8")
+    names = re.findall(r"'(\w+)'", re.search(r"SCENE_COLORS = \[(.*?)\]", core).group(1))
+    code = "".join(p.read_text(encoding="utf-8") for p in [TEMPLATE / "engine.js", *SCENES_DIR.glob("*.*")])
+    used = re.findall(r"var\(--scn(\w+?)(?:Rgb)?([,)])", code)
+    assert {u[0].lower() + u[1:] for u, _ in used} == set(names) and all(end == "," for _, end in used)
+
+
 def test_every_factory_has_a_render_case():
     factories = set()
     for name in SCENE_SCRIPTS:

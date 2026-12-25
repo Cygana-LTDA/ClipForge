@@ -8,6 +8,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { generateManifestText } from '../scripts/build-manifest.ts';
+import { lintSource } from '../scripts/lib/determinism.ts';
 import { applyPlan, askFormat, describePlan, FORMAT_CHOICES, insertAboveMarker, insertManifestTestId, parseArgs, planScaffold, ScaffoldError, SKELETONS, skeletonFor, validateId, type Kind } from '../scripts/new-template.ts';
 import { frameFormat, type FrameFormatName } from '../src/frame-formats.ts';
 import type { AnimationManifest, CatalogEntry } from '../src/manifest/types.ts';
@@ -299,6 +300,7 @@ describe('the screen of the piece', () => {
         const plan = planScaffold(kind, id, root, choice);
         applyPlan(plan, root);
         for (const { path, content } of plan.files) if (path.endsWith('.ts')) assert.doesNotThrow(() => stripTypeScriptTypes(content), path);
+        for (const { path, content } of plan.files) if (/\.tsx?$/.test(path)) assert.deepEqual(lintSource(content, path, path.replace(/^src\//, '')), [], path);
         const entry = (await import(`file:///${join(root, plan.names.folder, 'manifest.ts').replaceAll('\\', '/')}`))[plan.names.entryVar] as CatalogEntry;
         assert.deepEqual(entry.constraints.sizes, screens[choice].map((name) => ({ width: frameFormat(name).width, height: frameFormat(name).height })));
         manifest[kind === 'template' ? 'templates' : 'elements'].push(JSON.parse(JSON.stringify(entry)));
@@ -319,12 +321,12 @@ describe('the screen of the piece', () => {
     });
   }
 
-  test('the horizontal one reads the screen and leaves no transform on a resting text', () => {
+  test('no screen leaves a transform on a resting text, and the horizontal one reads the screen', () => {
     const root = sharedRoot();
     const component = (choice: (typeof FORMAT_CHOICES)[number]) => planScaffold('template', 'weather.scene', root, choice).files.find(({ path }) => path.endsWith('.tsx'))!.content;
+    for (const choice of FORMAT_CHOICES) assert.match(component(choice), /\.\.\.\(titleY !== 0 && \{ transform/);
     for (const choice of ['horizontal', 'both'] as const) {
       assert.match(component(choice), /textArea, captionArea \} = useScreen\(\)/);
-      assert.match(component(choice), /\.\.\.\(titleY !== 0 && \{ transform/);
       assert.doesNotMatch(component(choice), /1080|1920/);
     }
     assert.match(component('both'), /horizontal\n +\? \{/);

@@ -59,6 +59,7 @@ public static class SequenceAssemblyContract
             ["fade"] = ["segmentId", "kind", "inFrames", "outFrames"],
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
+            ["fast-fade"] = ["segmentId | null", "fast | null"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],

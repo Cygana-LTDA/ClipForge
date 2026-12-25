@@ -284,7 +284,7 @@ public sealed partial class VerticalAdMusicService(
         if ((input.DropAt ?? track.DropAt) is { } effectiveDropAt)
             await EnsureDropAfterAnchorAsync(workspace, dropAnchor, effectiveDropAt, timeline, ct);
 
-        var delivered = Guard.Resolve(edit.Output);
+        if (!store.TryResolveOutput(workspace, edit, out var delivered)) throw RepositoryPathGuard.Outside();
         var outputPath = Guard.Resolve(Path.Combine(Path.GetDirectoryName(delivered)!, input.OutputName!));
         if (SameFullPath(outputPath, delivered) || File.Exists(outputPath))
             throw Conflict("output_exists", $"\"{input.OutputName}\" já existe na pasta da entrega. Escolha outro número ou título.");
@@ -347,8 +347,10 @@ public sealed partial class VerticalAdMusicService(
             : [loaded.Edit.Output, "voice.wav", "sfx.wav"];
         var missing = required.Select((value, index) => (value, index)).Where(item =>
         {
-            var baseFolder = stems is null && item.index == 0 ? Guard.Root : workspace.WorkFolder;
-            return !Guard.TryResolve(item.value, out var path, baseFolder) || !File.Exists(path);
+            var inside = stems is null && item.index == 0
+                ? store.TryResolveOutput(workspace, loaded.Edit, out var path)
+                : Guard.TryResolve(item.value, out path, workspace.WorkFolder);
+            return !inside || !File.Exists(path);
         }).Select(item => item.value).ToArray();
         if (missing.Length > 0)
             throw Conflict("music_inputs_missing", $"Faltam arquivos do render para remixar: {string.Join(", ", missing)}.");

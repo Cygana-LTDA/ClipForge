@@ -9,6 +9,8 @@ namespace ClipForge.Core.Animation;
 /// <para>Timing authority: the overlay holds the animation's own frames <c>[startFrame, endFrame)</c> one for one; the
 /// sequence only chooses where they start. There is no time stretch, so the composition must run at the sequence grid
 /// (30 fps).</para>
+/// <para>Size: an overlay has the format of its document, vertical or horizontal. Which sequence it may enter is the sequence's
+/// rule, not this one (<c>SequenceGraphics.SizeMismatch</c>).</para>
 /// <para>Audio: an overlay is silent (docs/index.html#animacao-overlay) and the sequence keeps its own mix. A revision with narration,
 /// music or Sonify is refused instead of silently dropping its audio, because its captions and timing were built for
 /// that audio. This is the conservative choice; allowing audio would need a sequence mix change.</para>
@@ -22,7 +24,6 @@ public static class AnimationOverlay
 
     public const string RangeInvalid = "overlay.range_invalid";
     public const string FpsMismatch = "overlay.fps_mismatch";
-    public const string SizeUnsupported = "overlay.size_unsupported";
     public const string AudioNotAllowed = "overlay.audio_not_allowed";
     public const string AlphaUnsupported = "overlay.alpha_unsupported";
 
@@ -42,15 +43,6 @@ public static class AnimationOverlay
             issues.Add(Error(FpsMismatch, "/fps",
                 $"A animação roda a {composition.Fps} fps e a sequência a {SequenceFps} fps; o overlay não reamostra o tempo.",
                 "Use uma revisão a 30 fps."));
-        }
-
-        // The sequence does not compare the size of an overlay with its own yet, and a lying overlay over a vertical video
-        // would come out cropped. Open this when it does (docs/index.html#animacao-overlay).
-        if (composition.GetFormat() != FrameFormat.Vertical)
-        {
-            issues.Add(Error(SizeUnsupported, "/width",
-                $"O overlay ainda só existe na vertical; esta animação é {composition.Width} × {composition.Height}.",
-                "Use uma revisão em 1080 × 1920, ou renderize a animação horizontal como vídeo."));
         }
 
         if (composition.Narration is not null || composition.Music is not null || composition.Sonify is not null)

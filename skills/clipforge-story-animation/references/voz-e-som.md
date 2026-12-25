@@ -13,8 +13,10 @@ Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. **Quem faz cada voz** s
   - Confira antes a licença: áudio do plano grátis do ElevenLabs é só para teste e não ganha licença depois. Para publicar, gere de novo no plano pago. Assinar é do usuário.
   - Voz de outro país sai com sotaque em português. Procure as nativas; as marcadas como premium não abrem no plano grátis.
   - Marca de direção curta e seca (`[deadpan]`, `[serious]`) saiu melhor que marca de respiração ou emoção forte, que virou gemido.
-  - Gere todas as falas de um personagem num bloco só, para a voz não mudar, e corte nos silêncios. O Whisper erra o começo da palavra depois da pausa: leve-o para a borda do som.
-  - Confira cada bloco com o Whisper contra o roteiro, mande os áudios ao usuário e deixe a escolha com ele: você não ouve o timbre.
+  - Gere todas as falas de um personagem num bloco só, para a voz não mudar. Transcreva o bloco com o Whisper e separe com `voz.py cortar`: ele confere as palavras contra o roteiro, corta nos silêncios e
+    leva o começo de cada fala para a borda do som, que o Whisper erra depois da pausa.
+  - Mande os áudios ao usuário e deixe a escolha com ele: você não ouve o timbre.
+- **Toque de robô** (opção, para personagem que é máquina): `--dose` em `voz.py cortar`, ou `voz.py robo` numa gravação solta. Mande mais de uma dose, por exemplo 0.25 (leve) e 0.45 (médio), ao lado da voz limpa.
 
 - **Narrador:** uma voz só do começo ao fim. Cada frase continua com o seu id e o seu arquivo; se a narração veio inteira num áudio, separe por frase antes de medir.
 - **Criança:** gravação só com autorização de quem responde por ela, e sem o nome em arquivo nenhum. Nenhuma voz infantil foi escolhida nem testada aqui: as outras saídas são um adulto interpretando, um narrador que conta

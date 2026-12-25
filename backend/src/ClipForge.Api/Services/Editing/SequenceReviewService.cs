@@ -235,6 +235,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await PublishAsync(inputs, async (signature, publish) =>
         {
             string name, type;
+            // Only the picture of a whole stretch pays for looking at the file. The pixels are the same with or without it, so
+            // it stays out of the signature.
+            if (!pictureless) plan = await renderer.ReadPictureAsync(plan, spec, project.SourcePath, ct);
             if (voiced)
             {
                 // The pause has its own window. The others hear a little of what is around theirs.

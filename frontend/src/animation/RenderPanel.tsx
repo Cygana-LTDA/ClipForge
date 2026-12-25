@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ValidationIssue } from '@clipforge/animation'
 import type { FrameFormat } from '../frameFormats'
 import JobWaitReason from '../JobWaitReason'
-import { AnimationApiError, animationApi, apiUrl, errorText, isAbort } from './animationApi'
+import { AnimationApiError, animationApi, apiUrl, errorText, followJob, isAbort, isTerminal } from './animationApi'
 import type { LintIssue, LintReport, RenderProfile, RenderStatus } from './animationApi'
 import { draftSize, sizeLabel } from './documentFormat'
 import { IssueItems } from './ValidationPanel'
@@ -14,11 +14,20 @@ import { IssueItems } from './ValidationPanel'
  * job with the long-poll route until it ends and shows progress, cancellation,
  * failure (renderer code, message, stderr) and the probe that admitted the MP4.
  *
- * Layout lint (docs/index.html#animacao-lint): a NEW delivery job is refused
- * with 422 `animation.lint_blocking` while the revision's lint has errors; the
- * card lists those issues. Draft never waits for the lint. "Rodar lint" asks
- * for the lint directly (cached by the API per revision and environment).
+ * Layout lint (docs/index.html#animacao-lint): a delivery lints first. Known
+ * errors refuse the request (422 `animation.lint_blocking`); otherwise the job
+ * runs the lint as its first step and fails with the same code. Either way the
+ * card lists the issues. Draft never waits for the lint. "Rodar lint" asks for
+ * the lint alone, a job of its own that is followed here like a render.
  */
+
+function JobProgress({ job, note }: { job: RenderStatus['job']; note?: string }) {
+  return <div role="status">
+    <progress max={100} value={job.progress}>{job.progress}%</progress>
+    <p className="animation-muted">{job.progress}% · {job.stage ? stageLabels[job.stage] ?? job.stage : job.status === 'queued' ? 'na fila' : 'iniciando'}{note}</p>
+    <JobWaitReason jobId={job.id} status={job.status} className="animation-muted" />
+  </div>
+}
 
 type FocusIssue = (issue: ValidationIssue) => void
 
@@ -34,27 +43,58 @@ function IssueSplit({ issues, onFocus }: { issues: LintIssue[]; onFocus: FocusIs
   </>
 }
 
-function LintCard({ projectId, revisionId, onFocus }: { projectId: string; revisionId: string; onFocus: FocusIssue }) {
+function LintCard({ projectId, revisionId, initialJob, onFocus }: { projectId: string; revisionId: string; initialJob?: string; onFocus: FocusIssue }) {
   const [report, setReport] = useState<LintReport | null>(null)
+  const [status, setStatus] = useState<RenderStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const controller = useRef<AbortController | null>(null)
-  // A lint takes about a minute; leaving the revision aborts the request.
-  useEffect(() => () => controller.current?.abort(), [])
 
-  async function run() {
+  // Leaving the revision stops following; the lint goes on in the queue and is found again on the way back.
+  const track = useCallback(async (work: (signal: AbortSignal) => Promise<void>) => {
     controller.current?.abort()
     const current = new AbortController()
     controller.current = current
     setBusy(true); setError('')
     try {
-      const next = await animationApi.lint(projectId, revisionId, current.signal)
-      if (!current.signal.aborted) setReport(next)
+      await work(current.signal)
     } catch (err) {
       if (!isAbort(err) && !current.signal.aborted) setError(errorText(err))
     } finally {
-      if (!current.signal.aborted) setBusy(false)
+      if (!current.signal.aborted) { setBusy(false); setStatus(null) }
     }
+  }, [])
+
+  const run = useCallback((existing?: string) => track(async signal => {
+    let job = existing
+    // Twice at most: the first answer is the job, the second its result.
+    for (let turn = 0; turn < 2; turn++) {
+      if (!job) {
+        const answer = await animationApi.lint(projectId, revisionId, signal)
+        if (!('job' in answer)) { setReport(answer); return }
+        job = answer.job.id
+      }
+      const end = await followJob(job, signal, setStatus)
+      if (end.job.status === 'cancelled') return
+      if (end.job.status === 'failed') throw new Error(end.job.errorMessage ?? 'O lint falhou.')
+      job = undefined
+    }
+    throw new Error('As regras do lint mudaram enquanto ele rodava. Rode de novo.')
+  }), [track, projectId, revisionId])
+
+  useEffect(() => {
+    if (!initialJob) return () => controller.current?.abort()
+    const first = new AbortController()
+    // Only a lint still on its way is taken up again; a finished one is read when asked.
+    animationApi.render(initialJob, first.signal)
+      .then(found => { if (!isTerminal(found.job.status)) void run(initialJob) })
+      .catch(() => { /* the button asks again */ })
+    return () => { first.abort(); controller.current?.abort() }
+  }, [initialJob, run])
+
+  async function cancel() {
+    if (!status) return
+    try { setStatus(await animationApi.cancelRender(status.job.id)) } catch (err) { setError(errorText(err)) }
   }
 
   return <article className="animation-render-card" aria-busy={busy}>
@@ -64,8 +104,9 @@ function LintCard({ projectId, revisionId, onFocus }: { projectId: string; revis
     </header>
     <div className="animation-row">
       <button type="button" disabled={busy} onClick={() => void run()}>{busy ? 'Rodando o lint…' : report ? 'Rodar lint de novo' : 'Rodar lint'}</button>
+      {busy && status && <button type="button" onClick={() => void cancel()}>Cancelar</button>}
     </div>
-    {busy && <p role="status" className="animation-muted">Medindo a revisão no navegador (cerca de 1 min; espera a vaga do Chromium).</p>}
+    {busy && status && <JobProgress job={status.job} />}
     {error && <p role="alert" className="animation-error">{error}</p>}
     {report && !busy && <>
       <p role="status" className={report.blocking ? 'animation-error' : 'animation-ok'}>
@@ -83,10 +124,8 @@ const profiles: { id: RenderProfile; label: string; size: (format: FrameFormat) 
   { id: 'delivery', label: 'Entrega', size: (format: FrameFormat) => sizeLabel(format) },
 ]
 
-const terminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
-
 const stageLabels: Record<string, string> = {
-  preparing: 'preparando', capture: 'capturando quadros', concat: 'juntando trechos', mux: 'multiplexando', probing: 'conferindo o MP4',
+  lint: 'conferindo o layout (lint)', preparing: 'preparando', capture: 'capturando quadros', concat: 'juntando trechos', mux: 'multiplexando', probing: 'conferindo o MP4',
 }
 
 const statusLabels: Record<string, string> = {
@@ -107,34 +146,17 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
     return () => { alive.current = false }
   }, [])
 
-  // Follows the job until it ends. The long-poll route only returns early on a
-  // STATUS change, so it is used while the job waits in the queue; while it
-  // runs, a plain read every second keeps the progress and stage current.
   useEffect(() => {
     if (!jobId) return
     const controller = new AbortController()
-    void (async () => {
-      try {
-        let current = await animationApi.render(jobId, controller.signal)
-        setStatus(current)
-        setBusy(state => (state === 'load' ? '' : state))
-        while (!terminal(current.job.status)) {
-          if (current.job.status === 'queued') current = await animationApi.waitRender(jobId, controller.signal)
-          else {
-            await new Promise<void>((resolve, reject) => {
-              const timer = window.setTimeout(resolve, 1000)
-              controller.signal.addEventListener('abort', () => { window.clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')) }, { once: true })
-            })
-            current = await animationApi.render(jobId, controller.signal)
-          }
-          setStatus(current)
-        }
-      } catch (err) {
-        if (isAbort(err)) return
-        setError(errorText(err))
-        setBusy('')
-      }
-    })()
+    followJob(jobId, controller.signal, current => {
+      setStatus(current)
+      setBusy(state => (state === 'load' ? '' : state))
+    }).catch(err => {
+      if (isAbort(err)) return
+      setError(errorText(err))
+      setBusy('')
+    })
     return () => controller.abort()
   }, [jobId])
 
@@ -167,9 +189,13 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
   }
 
   const job = status?.job
-  const active = !!job && !terminal(job.status)
+  const active = !!job && !isTerminal(job.status)
   const output = status?.output
-  const failure = status?.failure
+  // The lint that refused the delivery is read as a list of what to fix, not as a broken job.
+  const refused = status?.failure?.code === 'animation.lint_blocking'
+  const failure = refused ? null : status?.failure
+  const issues = lintBlocked ?? (refused ? status?.lint?.issues ?? [] : null)
+  const linted = profile.id === 'delivery' && job?.status === 'queued' && status?.lint && !status.lint.blocking
 
   return <article className="animation-render-card" aria-busy={active || busy !== ''}>
     <header>
@@ -184,16 +210,12 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
     </div>
     {busy === 'load' && <p role="status" className="animation-muted">Carregando o job existente…</p>}
     {error && <p role="alert" className="animation-error">{error}</p>}
-    {lintBlocked && <div className="animation-server-issues">
-      <h4>Lint de layout bloqueou a entrega (422)</h4>
-      <IssueSplit issues={lintBlocked} onFocus={onFocus} />
+    {issues && !active && <div className="animation-server-issues">
+      <h4>O lint de layout bloqueou a entrega</h4>
+      <IssueSplit issues={issues} onFocus={onFocus} />
       <p className="animation-muted">Corrija cada path e salve uma revisão nova. O rascunho continua permitido.</p>
     </div>}
-    {active && job && <div role="status">
-      <progress max={100} value={job.progress}>{job.progress}%</progress>
-      <p className="animation-muted">{job.progress}% · {job.stage ? stageLabels[job.stage] ?? job.stage : job.status === 'queued' ? 'na fila' : 'iniciando'}</p>
-      <JobWaitReason jobId={job.id} status={job.status} className="animation-muted" />
-    </div>}
+    {active && job && <JobProgress job={job} note={linted ? ' · lint sem erros, esperando a vez do render' : undefined} />}
     {job?.status === 'cancelled' && <p className="animation-muted">Cancelado; os parciais foram apagados.</p>}
     {failure && <div className="animation-failure" role="alert">
       <p><code>{failure.code}</code> {failure.message}{failure.exitCode !== null ? ' (saída ' + failure.exitCode + ')' : ''}</p>
@@ -201,7 +223,7 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
       {failure.stderrTail.length > 0 && <details><summary>stderr ({failure.stderrTail.length} linhas)</summary><pre>{failure.stderrTail.join('\n')}</pre></details>}
       {failure.detail != null && <details><summary>Detalhe</summary><pre>{JSON.stringify(failure.detail, null, 2)}</pre></details>}
     </div>}
-    {!failure && job?.status === 'failed' && job.errorMessage && <p role="alert" className="animation-error">{job.errorMessage}</p>}
+    {!failure && !refused && job?.status === 'failed' && job.errorMessage && <p role="alert" className="animation-error">{job.errorMessage}</p>}
     {output && <div className="animation-output">
       <video controls preload="metadata" src={apiUrl(output.video)} />
       <dl>
@@ -222,7 +244,7 @@ function ProfileCard({ format, projectId, revisionId, profile, initialJob, onFoc
 }
 
 export default function RenderPanel({ format, projectId, revisionId, revisionNumber, dirty, onFocus }: { format: FrameFormat; projectId: string; revisionId: string; revisionNumber: number; dirty: boolean; onFocus: FocusIssue }) {
-  const [jobs, setJobs] = useState<{ revisionId: string; draft?: string; delivery?: string } | null>(null)
+  const [jobs, setJobs] = useState<{ revisionId: string; draft?: string; delivery?: string; lint?: string } | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -241,6 +263,6 @@ export default function RenderPanel({ format, projectId, revisionId, revisionNum
     {jobs && jobs.revisionId === revisionId && <div className="animation-render-grid">
       {profiles.map(profile => <ProfileCard key={revisionId + profile.id} format={format} projectId={projectId} revisionId={revisionId} profile={profile} initialJob={jobs[profile.id]} onFocus={onFocus} />)}
     </div>}
-    <LintCard key={revisionId} projectId={projectId} revisionId={revisionId} onFocus={onFocus} />
+    {jobs && jobs.revisionId === revisionId && <LintCard key={revisionId} projectId={projectId} revisionId={revisionId} initialJob={jobs.lint} onFocus={onFocus} />}
   </section>
 }

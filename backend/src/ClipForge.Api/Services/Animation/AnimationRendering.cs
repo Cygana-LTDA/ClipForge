@@ -13,7 +13,11 @@ namespace ClipForge.Api.Services.Animation;
 /// <summary><see cref="Overlay"/> is the frame range of an <c>overlay</c> job; absent (not written) for the other profiles.</summary>
 internal sealed record AnimationRenderRequest(Guid ProjectId, Guid RevisionId, string Profile, DateTimeOffset CreatedAt,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AnimationRenderOverlay? Overlay = null);
+    AnimationRenderOverlay? Overlay = null,
+    // A delivery created before its lint existed: the job runs the lint first (AnimationRendering.Lint.cs). Absent in the older
+    // requests, whose lint had passed before the job was created.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool LintFirst = false);
 internal sealed record AnimationRenderPointer(Guid JobId);
 
 /// <summary>
@@ -42,7 +46,13 @@ public sealed class AnimationRenderFailedException(AnimationRenderFailure failur
 }
 
 public sealed record AnimationRenderStatus(Job Job, Guid ProjectId, Guid RevisionId, string Profile, AnimationRenderOutcome? Output,
-    AnimationRenderFailure? Failure, AnimationRenderOverlay? Overlay = null);
+    AnimationRenderFailure? Failure, AnimationRenderOverlay? Overlay = null)
+{
+    /// <summary>The lint this job ran: the result of a lint job, or the first step of a delivery. Null when it ran none (yet).</summary>
+    public AnimationLintReport? Lint { get; init; }
+    /// <summary>A delivery whose lint did not run yet.</summary>
+    public bool LintPending { get; init; }
+}
 
 /// <summary>The overlay range was refused by <see cref="AnimationOverlay.Check"/> (422 <c>animation.overlay_invalid</c>).</summary>
 public sealed class AnimationOverlayRefusedException(string message, IReadOnlyList<AnimationIssue> issues) : Exception(message)
@@ -59,8 +69,9 @@ public sealed record AnimationFrameFile(int Frame, string Path, string Sha256);
 public sealed record AnimationSheetTile(int Frame, int SceneIndex, string SceneName, bool SceneMiddle);
 
 /// <summary>
-/// Animation renders (<see cref="JobKinds.AnimationRender"/>, profiles <c>draft</c> and <c>delivery</c>) and one-off
-/// frame PNGs (profile <c>frame</c>) through the Node renderer (<c>animation/render/cli.mjs</c>).
+/// Animation renders (<see cref="JobKinds.AnimationRender"/>, profiles <c>draft</c> and <c>delivery</c>), layout lints
+/// (AnimationRendering.Lint.cs) and one-off frame PNGs (profile <c>frame</c>) through the Node renderer
+/// (<c>animation/render/cli.mjs</c>).
 /// </summary>
 /// <remarks>
 /// <para>Job folder <c>data/animation/renders/{job}</c>: <c>request.json</c> and <c>render-input.json</c> are written,
@@ -191,11 +202,14 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
         // Assets and the video frame bound are checked before any file or job exists (422 / 500, nothing written).
         RenderAssets(revision, revision.Composition, profile, null, null);
-        // Before the lint too, which takes minutes in a long document. ProcessAsync checks again: the queue may take hours.
-        if (!await HasReusableJobAsync(projectId, revisionId, profile, ct)) RequireDiskSpace(revision, profile);
-        // Lint gate (AnimationRendering.Lint.cs): a new delivery job needs a lint without errors (422 otherwise); a job
-        // that already exists is returned below as is. Runs before _requests: a first lint takes tens of seconds.
-        await RequireLintAsync(projectId, revisionId, profile, ct);
+        // ProcessAsync checks again: the queue may take hours. A job that already exists is returned below as is.
+        if (!await HasReusableJobAsync(projectId, revisionId, profile, ct))
+        {
+            RequireDiskSpace(revision, profile);
+            // Lint gate: known errors refuse the delivery at once (422). A lint nobody ran yet is the first step of the job.
+            if (profile == AnimationRenderProfiles.Delivery && await CachedLintAsync(projectId, revisionId, ct) is { Blocking: true } known)
+                throw new AnimationLintBlockedException(known);
+        }
         await _requests.WaitAsync(ct);
         try
         {
@@ -211,7 +225,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var next = Job.Create(JobKinds.AnimationRender);
             // Request, render input and pointer exist before the job row: a worker never finds a job without its files.
             // A dangling pointer after a failed DB write names no job and is replaced on the next request.
-            await AnimationStore.WriteAsync(Request(next.Id), new AnimationRenderRequest(projectId, revisionId, profile, DateTimeOffset.UtcNow), ct);
+            var lintFirst = profile == AnimationRenderProfiles.Delivery && await CachedLintAsync(projectId, revisionId, ct) is not { Blocking: false };
+            await AnimationStore.WriteAsync(Request(next.Id),
+                new AnimationRenderRequest(projectId, revisionId, profile, DateTimeOffset.UtcNow, LintFirst: lintFirst), ct);
             // Provisional input: the GPU LUID, the bundle and the audio mix (audio stays null here) are resolved again when
             // the job runs, and ProcessAsync rewrites the file before the renderer reads it.
             await WriteInputAsync(next.Id, revision, profile, environment, null, ct);
@@ -224,7 +240,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     }
 
     /// <summary>Runs a claimed job. Called by the queue, also after a restart (the job was re-queued as interrupted).</summary>
-    internal async Task ProcessAsync(Guid jobId, CancellationToken ct)
+    internal Task ProcessAsync(Guid jobId, CancellationToken ct) => WithFailureFileAsync(jobId, () => RenderAsync(jobId, ct));
+
+    private async Task RenderAsync(Guid jobId, CancellationToken ct)
     {
         var request = await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct)
             ?? throw new InvalidOperationException("Pedido de render de animação não encontrado.");
@@ -237,6 +255,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         var audio = AudioDirectory(jobId);
         try
         {
+            // The queue ran it in a turn of its own (LintTurnAsync). Here it only stops a delivery that was refused, or lints
+            // one that got here without that step: nothing with lint errors is ever rendered as a delivery.
+            if (request.LintFirst) await RunJobLintAsync(jobId, request, ct);
             progress.Set(jobId, new("preparing", 2, null, null, null, null));
             var revision = await store.LoadValidatedAsync(request.ProjectId, request.RevisionId, ct);
             // The input is written again: the GPU LUID changes at every boot and the bundle may have been rebuilt
@@ -311,6 +332,18 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             File.Delete(Failure(jobId));
             if (chunks is not null) await DeleteDirectoryAsync(chunks);
         }
+        finally
+        {
+            await DeleteDirectoryAsync(work);
+            await DeleteDirectoryAsync(audio);
+            progress.Remove(jobId);
+        }
+    }
+
+    /// <summary>Runs a step of a job and leaves why it failed in <c>failure.json</c>, for whoever follows the job.</summary>
+    private async Task WithFailureFileAsync(Guid jobId, Func<Task> step)
+    {
+        try { await step(); }
         catch (AnimationRenderFailedException error)
         {
             await AnimationStore.WriteAsync(Failure(jobId), error.Failure, CancellationToken.None);
@@ -335,12 +368,6 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var failure = new AnimationRenderFailure(AnimationEndpoints.VideoFramesCode(error.Code), error.Message, null, null, [], 0, [], [], DateTimeOffset.UtcNow);
             await AnimationStore.WriteAsync(Failure(jobId), failure, CancellationToken.None);
             throw new AnimationRenderFailedException(failure);
-        }
-        finally
-        {
-            await DeleteDirectoryAsync(work);
-            await DeleteDirectoryAsync(audio);
-            progress.Remove(jobId);
         }
     }
 
@@ -493,19 +520,24 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public async Task<AnimationRenderStatus?> GetStatusAsync(Guid jobId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == jobId && item.Kind == JobKinds.AnimationRender, ct);
+        var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == jobId &&
+            (item.Kind == JobKinds.AnimationRender || item.Kind == JobKinds.AnimationLint), ct);
         if (job is null || await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is not { } request) return null;
         var output = job.Status == JobStatus.Completed && File.Exists(OutputFor(jobId, request.Profile))
             ? await AnimationStore.ReadAsync<AnimationRenderOutcome>(Outcome(jobId), ct) : null;
         var failure = job.Status == JobStatus.Failed ? await AnimationStore.ReadAsync<AnimationRenderFailure>(Failure(jobId), ct) : null;
-        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure, request.Overlay);
+        var lint = request.LintFirst || request.Profile == AnimationRenderProfiles.Lint ? await JobLintAsync(jobId, ct) : null;
+        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure, request.Overlay)
+        {
+            Lint = lint, LintPending = request.LintFirst && lint is null,
+        };
     }
 
     /// <summary>Jobs of a revision by profile, from the idempotency pointers.</summary>
     public async Task<IReadOnlyDictionary<string, Guid>> RevisionJobsAsync(Guid projectId, Guid revisionId, CancellationToken ct)
     {
         var jobs = new Dictionary<string, Guid>();
-        foreach (var profile in new[] { AnimationRenderProfiles.Draft, AnimationRenderProfiles.Delivery })
+        foreach (var profile in new[] { AnimationRenderProfiles.Draft, AnimationRenderProfiles.Delivery, AnimationRenderProfiles.Lint })
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(store.RenderPointer(projectId, revisionId, profile), ct) is { } pointer)
                 jobs[profile] = pointer.JobId;
         return jobs;
@@ -801,5 +833,6 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     private string OutputFor(Guid id, string profile) => profile == AnimationRenderProfiles.Overlay ? OverlayOutput(id) : Output(id);
     private string Outcome(Guid id) => Path.Combine(store.RenderPath(id), "result.json");
     private string Failure(Guid id) => Path.Combine(store.RenderPath(id), "failure.json");
+    private string JobLint(Guid id) => Path.Combine(store.RenderPath(id), "lint.json");
     private string FrameHashes(Guid id) => Path.Combine(store.RenderPath(id), "frame-hashes.json");
 }

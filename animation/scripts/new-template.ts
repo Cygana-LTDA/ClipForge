@@ -340,10 +340,8 @@ const HORIZONTAL_NOTE = ` * On the horizontal screen the title and the support g
 function templateFiles(n: Names, format: FormatChoice): PlannedFile[] {
   const wide = format !== 'vertical';
   const tall = format !== 'horizontal';
-  // The horizontal one drops the transform once the text rests, which lint:determinism asks (no-resting-transform). The
-  // vertical one still leaves it for the author to fix: what it generates is kept as it was.
-  const entering = (name: string, offset: string) =>
-    wide ? `    ...(${name} !== 0 && { transform: \`translateY(\${${name}.toFixed(3)}px)\` }),` : `    transform: \`translateY(\${${offset}.toFixed(3)}px)\`,`;
+  // The transform goes away once the text rests, which lint:determinism asks (no-resting-transform).
+  const entering = (name: string) => `    ...(${name} !== 0 && { transform: \`translateY(\${${name}.toFixed(3)}px)\` }),`;
   const manifest = `import { ${catalogImports(SIZES[format].name)} } from '../../../catalog/define.ts';
 
 /**
@@ -420,7 +418,9 @@ ${wide ? `  const { ${tall ? 'horizontal, ' : ''}textArea, captionArea } = useSc
   const accent = useColor('accent');
   const display = useFontFamily('display');
   const body = useFontFamily('body');
-${wide ? '  const titleY = enterOffset(motion, frame);\n  const subtitleY = enterOffset(motion, frame, 6);\n' : ''}
+  const titleY = enterOffset(motion, frame);
+  const subtitleY = enterOffset(motion, frame, 6);
+
   const box: CSSProperties = ${TEMPLATE_BOX[format]};
   const title: CSSProperties = {
     margin: 0,
@@ -432,7 +432,7 @@ ${wide ? '  const titleY = enterOffset(motion, frame);\n  const subtitleY = ente
     letterSpacing: '-0.01em',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
-${entering('titleY', 'enterOffset(motion, frame)')}
+${entering('titleY')}
   };
   const subtitle: CSSProperties = {
     margin: 0,
@@ -441,7 +441,7 @@ ${entering('titleY', 'enterOffset(motion, frame)')}
     fontWeight: 500,
     fontSize: 48,
     lineHeight: 1.2,
-${wide ? "    gridArea: '1 / 2 / 3 / 3',\n" : ''}${entering('subtitleY', 'enterOffset(motion, frame, 6)')}
+${wide ? "    gridArea: '1 / 2 / 3 / 3',\n" : ''}${entering('subtitleY')}
   };
   return (
     <div style={{ position: 'absolute', inset: 0, background }}>

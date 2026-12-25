@@ -28,7 +28,7 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
   estilo; a arte dela não é copiada. Sem referência, sem protagonista fixo ou com um elenco: [quem conduz a história](references/elenco-e-reuso.md#quem-conduz-a-história).
 - **Nada de pessoa real no Git:** nome, foto e descrição de traços ficam fora de código, roteiro e documento. Pessoa retratada precisa concordar antes de publicar.
 - **Ficção é ficção.** Sem dado de cliente, preço, prazo ou promessa que o canal não faça.
-- **Entrega sempre com nome novo**, na pasta da história em `artifacts/historias/<nome>/`. Nada é baixado. Aprovar não autoriza publicar.
+- **Entrega sempre com nome novo**, na pasta da história em `artifacts/historias/<nome>/`, fora do Git. As fontes só vão para o repositório depois do vídeo aprovado (passo 8). Nada é baixado. Aprovar não autoriza publicar.
 
 ## Fluxo
 
@@ -112,7 +112,8 @@ boca e legenda se ajustam a ela.
 
 ### 8. O que aprendemos
 
-**Tudo o que o usuário aprovou (gente, lugar, objeto, movimento, efeito) entra no acervo antes de a história ser dada por terminada.** Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
+**Tudo o que o usuário aprovou (gente, lugar, objeto, movimento, efeito) entra no acervo antes de a história ser dada por terminada.** As fontes do
+vídeo aprovado vão para `pixelstudio/historias/<canal>-<nome-curto>/`, com `LEIA.md`: o que entra, o que nunca entra e a conferência estão em [história aprovada](../../pixelstudio/README.md#história-aprovada). Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
 ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 
 ## Abra quando

@@ -41,7 +41,7 @@ public sealed class AnimationVideoFramesTests
 
         var usages = AnimationVideoFrames.Usages(Composition(fixture["composition"]!.AsObject()), kinds, windows);
         Assert.Equal(Sorted(expected["usages"]!.AsArray().Select(item => new AnimationVideoUsage(item!["assetId"]!.GetValue<string>(),
-            item["start"]!.GetValue<int>(), item["length"]!.GetValue<int>(), item["loop"]!.GetValue<bool>()))), Sorted(usages));
+            item["start"]!.GetValue<int>(), item["length"]!.GetValue<int>(), item["loop"]!.GetValue<bool>()) { First = (item["first"] ?? item["start"])!.GetValue<int>() })), Sorted(usages));
         var ranges = AnimationVideoFrames.PrimaryRanges(usages);
         Assert.Equal(expected["primaryRanges"]!.AsObject().Select(pair => (pair.Key,
                 pair.Value!.AsArray().Select(range => (range![0]!.GetValue<int>(), range[1]!.GetValue<int>())).ToArray()))

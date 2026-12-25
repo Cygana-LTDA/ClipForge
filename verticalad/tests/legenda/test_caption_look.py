@@ -31,6 +31,17 @@ def test_the_look_resolves_per_take(tmp_path):
     assert capstyle.resolve({"keyword": {"look": "pill"}}, None) == {}                  # the kit's pill
 
 
+def test_what_only_hurts_the_reading_is_a_note_with_its_takes(tmp_path):
+    doc = irisac_doc()
+    ids = [t["id"] for t in doc["takes"][:2]]
+    doc["captions"] = {**doc.get("captions", {}), "style": {"size": 64, "outline": {"width": 4}, "shadow": "strong", "box": {"padding": 8}}}
+    assert capstyle.reading_notes(load(tmp_path, doc)) == []
+    for t in doc["takes"][:2]:
+        t["caption"] = {"size": 180, "outline": {"width": 20}}
+    size, outline = capstyle.reading_notes(load(tmp_path, doc))
+    assert "180px" in size and size.endswith(", ".join(ids)) and "20px" in outline
+
+
 LOOKS = json.loads((Path(__file__).parents[1] / "fixtures" / "captions" / "edit-looks.json").read_text(encoding="utf-8"))["cases"]
 
 

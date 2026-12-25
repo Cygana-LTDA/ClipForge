@@ -36,6 +36,9 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
     private readonly Channel<Guid> _sequenceReviews = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     // One worker: an animation render takes every HeavyWorkGate slot, so a second one could only wait for the first.
     private readonly Channel<Guid> _animationRenders = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    // Lints asked on their own and the first step of a delivery: one browser at a time, apart from the renders so that a
+    // short lint does not wait behind a long one (docs/index.html#animacao-lint).
+    private readonly Channel<Guid> _animationLints = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _running = new();
     private readonly ConcurrentDictionary<Guid, byte> _scheduled = new();
     // Jobs waiting for their heavy-work (and machine) slots, so a cancel of the queued job can end the wait.
@@ -80,7 +83,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 .ExecuteUpdateAsync(set => set.SetProperty(j => j.ErrorMessage, CancelRequestedMessage), ct);
             cancellation.Cancel();
         }
-        return await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+        var after = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
+        // A delivery goes back to the queue between its lint and its render (RequeueAsync), maybe after the first read above.
+        // The worker looks at the signal after that transition, and this looks at the row after the signal: one of them cancels.
+        return after?.Status == JobStatus.Queued ? await TryCancelQueuedAsync(db, id, ct) ?? after : after;
     }
 
     private async Task<Job?> TryCancelQueuedAsync(AppDbContext db, Guid id, CancellationToken ct)
@@ -162,6 +168,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         workers.Add(ConsumeAsync(_verticalAdMusic.Reader, stoppingToken));
         workers.Add(ConsumeAsync(_sequenceReviews.Reader, stoppingToken));
         workers.Add(ConsumeAsync(_animationRenders.Reader, stoppingToken));
+        workers.Add(ConsumeAsync(_animationLints.Reader, stoppingToken));
         workers.AddRange(Enumerable.Range(0, _options.RenderWorkers).Select(_ => ConsumeAsync(_renders.Reader, stoppingToken)));
         await Task.WhenAll(workers);
     }
@@ -188,7 +195,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 JobKinds.NarrativeRender or JobKinds.MotionRender => _narrativeRenders.Writer,
                 JobKinds.VerticalAdMusic => _verticalAdMusic.Writer,
                 JobKinds.SequenceReview => _sequenceReviews.Writer,
-                JobKinds.AnimationRender => _animationRenders.Writer,
+                JobKinds.AnimationRender when await LintTurnAsync(job, ct) is null => _animationRenders.Writer,
+                JobKinds.AnimationRender or JobKinds.AnimationLint => _animationLints.Writer,
                 JobKinds.Render or JobKinds.SourcePieces => _renders.Writer,
                 _ => null
             };
@@ -221,7 +229,12 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _scheduled.TryRemove(id, out _);
             return;
         }
-        var estimate = initialJob.Kind == JobKinds.SequenceReview ? await SequenceReviewEstimate.ReadAsync(initialDb, id, stoppingToken) : null;
+        // A delivery whose lint is still to run takes the small turn of a lint first, and comes back for the turn of the
+        // render, so one browser never keeps the whole machine. A lint another job already did takes no turn at all.
+        var lint = await LintTurnAsync(initialJob, stoppingToken);
+        var turn = lint is null ? initialJob.Kind : JobKinds.AnimationLint;
+        var estimate = lint is not null ? lint.EstimateS
+            : initialJob.Kind == JobKinds.SequenceReview ? await SequenceReviewEstimate.ReadAsync(initialDb, id, stoppingToken) : null;
         // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
         // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
         // machine queue, and the strict order makes the scripts behind it wait too (docs/index.html#agendador-regras).
@@ -232,8 +245,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _waiting[id] = waiting;
             try
             {
-                resource = await _heavyWork.AcquireAsync(initialJob.Kind, waiting.Token,
-                    JobWaitReasons.Describe(initialJob.Kind, id), estimate);
+                resource = lint is { Cached: true } ? NoTurn.Instance
+                    : await _heavyWork.AcquireAsync(turn, waiting.Token, JobWaitReasons.Describe(turn, id), estimate);
             }
             catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
             {
@@ -258,6 +271,7 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _scheduled.TryRemove(id, out _);
             return;
         }
+        var again = false;
         try
         {
             await OnStageAsync(JobQueueStage.BeforeClaim, id);
@@ -265,7 +279,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             await OnStageAsync(JobQueueStage.AfterClaim, id);
             await using var db = await factory.CreateDbContextAsync(stoppingToken);
             var job = await db.Jobs.SingleAsync(j => j.Id == id, stoppingToken);
-            await RunClaimedAsync(db, job, cancellation, linked.Token, stoppingToken);
+            again = await RunClaimedAsync(db, job, lint is not null, cancellation, linked.Token, stoppingToken);
+            if (again && cancellation.IsCancellationRequested) await CancelAsync(id, CancellationToken.None);
         }
         finally
         {
@@ -273,7 +288,12 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             _scheduled.TryRemove(id, out _);
             await OnStageAsync(JobQueueStage.Finished, id);
         }
+        if (again) Enqueue(id);
     }
+
+    /// <summary>The lint this animation job runs before anything else, or null when it has none (left).</summary>
+    private async Task<AnimationLintTurn?> LintTurnAsync(Job job, CancellationToken ct) =>
+        animation is not null && job.Kind is JobKinds.AnimationRender or JobKinds.AnimationLint ? await animation!.LintTurnAsync(job.Id, ct) : null;
 
     /// <summary>Atomic <c>Queued → Running</c>. Exactly one of this and <see cref="TryCancelQueuedAsync"/> wins.</summary>
     private async Task<bool> TryClaimAsync(Guid id, CancellationToken stoppingToken)
@@ -289,7 +309,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 .SetProperty(j => j.ErrorMessage, (string?)null), stoppingToken) == 1;
     }
 
-    private async Task RunClaimedAsync(AppDbContext db, Job job, CancellationTokenSource cancellation, CancellationToken ct,
+    /// <summary>Runs the work of a claimed job. True when the job went back to the queue for its next step.</summary>
+    private async Task<bool> RunClaimedAsync(AppDbContext db, Job job, bool lintStep, CancellationTokenSource cancellation, CancellationToken ct,
         CancellationToken stoppingToken)
     {
         try
@@ -305,7 +326,15 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
                 await narration.ProcessTestTranscriptionJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.NarrativeRender && narrativeTimeline is not null) await narrativeTimeline.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.MotionRender && motion is not null) await motion.ProcessAsync(job.Id, ct);
-            else if (job.Kind == JobKinds.AnimationRender && animation is not null) await animation.ProcessAsync(job.Id, ct);
+            else if (lintStep && animation is not null)
+            {
+                var timer = PipelineTimings.Start();
+                await animation.ProcessLintAsync(job.Id, ct);
+                PipelineTimings.Record(job, "lint", timer.Elapsed);
+                await db.SaveChangesAsync(CancellationToken.None);
+                if (job.Kind == JobKinds.AnimationRender) return await RequeueAsync(db, job.Id);
+            }
+            else if (job.Kind is JobKinds.AnimationRender or JobKinds.AnimationLint && animation is not null) await animation.ProcessAsync(job.Id, ct);
             else if (job.Kind == JobKinds.VerticalAdMusic && verticalAdMusic is not null) await verticalAdMusic.ProcessJobAsync(job.Id, ct);
             else if (job.Kind == JobKinds.SequenceReview && sequenceReview is not null) await sequenceReview.ProcessAsync(db, job, ct);
             else if (job.Kind == JobKinds.SourcePieces && sourcePieces is not null) await sourcePieces.ProcessAsync(db, job, ct);
@@ -365,6 +394,25 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             if (JobKinds.IsDownload(job.Kind)) downloadProgress.Set(job.Id, new("failed", job.Progress, null, null, null, null));
             else downloadProgress.Remove(job.Id);
         }
+        return false;
+    }
+
+    /// <summary>
+    /// <c>Running → Queued</c> of a delivery whose lint passed: the render waits for its own turn, with the job visible and
+    /// cancellable as any queued one, and a restart in between finds the lint done. False when the job is no longer running.
+    /// </summary>
+    private static async Task<bool> RequeueAsync(AppDbContext db, Guid id) =>
+        await db.Jobs.Where(j => j.Id == id && j.Status == JobStatus.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.Status, JobStatus.Queued)
+                .SetProperty(j => j.StartedAt, (DateTimeOffset?)null)
+                .SetProperty(j => j.Progress, 0)
+                .SetProperty(j => j.ErrorMessage, (string?)null), CancellationToken.None) == 1;
+
+    private sealed class NoTurn : IDisposable
+    {
+        public static readonly NoTurn Instance = new();
+        public void Dispose() { }
     }
 
     /// <summary>
@@ -498,10 +546,11 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
         Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
         var renderTimer = PipelineTimings.Start();
+        var picture = await media.ReadPictureAsync(clip.Project.SourcePath, start, end, appearance, ct);
         if (edit is null)
-            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance);
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance, picture);
         else
-            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct);
+            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct, picture);
         PipelineTimings.Record(job, "render", renderTimer.Elapsed);
         var validationTimer = PipelineTimings.Start();
         await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,

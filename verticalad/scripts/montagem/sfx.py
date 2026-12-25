@@ -1,7 +1,7 @@
 """Locally synthesized sound effects (no third-party samples, so no licence question).
 
-Events come from edit.json "sfx": {"type", "at" (anchor), optional "pan" -1..1, "gain" (peak 0..1)
-and type parameters}. Types: pop(freq,dur), click, tick, ding, whoosh(dur, up), glitch(dur),
+Events come from edit.json "sfx": {"type", "at" (anchor), optional "pan" -1..1, "gain" (peak 0..1; 0 is mute,
+absent is the volume of the type) and type parameters}. Types: pop(freq,dur), click, tick, ding, whoosh(dur, up), glitch(dur),
 impact, typing(until), ticks(count, step).
 """
 from __future__ import annotations
@@ -83,27 +83,29 @@ def impact(gain=.7):
 
 def expand(ev: dict, at: float, until: float | None):
     """One event -> list of (time, mono signal)."""
-    t = ev["type"]; g = ev.get("gain")
+    t = ev["type"]; asked = ev.get("gain")
+    vol = lambda default: default if asked is None else asked
     if t == "pop":
-        return [(at, pop(ev.get("freq", 900), ev.get("dur", .09), g or .3))]
+        return [(at, pop(ev.get("freq", 900), ev.get("dur", .09), vol(.3)))]
     if t == "click":
-        return [(at, click(g or .45))]
+        return [(at, click(vol(.45)))]
     if t == "tick":
-        return [(at, tick(g or .22))]
+        return [(at, tick(vol(.22)))]
     if t == "ding":
-        return [(at, ding(g or .3))]
+        return [(at, ding(vol(.3)))]
     if t == "whoosh":
-        return [(at, whoosh(ev.get("dur", .5), g or .45, ev.get("up", True)))]
+        return [(at, whoosh(ev.get("dur", .5), vol(.45), ev.get("up", True)))]
     if t == "glitch":
-        return [(at, glitch(ev.get("dur", .3), g or .4))]
+        return [(at, glitch(ev.get("dur", .3), vol(.4)))]
     if t == "impact":
-        return [(at, impact(g or .65))]
+        return [(at, impact(vol(.65)))]
     if t == "ticks":
-        return [(at + i * ev.get("step", .06), tick((g or .16) + .02 * i)) for i in range(ev.get("count", 6))]
+        rise = 0 if asked == 0 else .02            # each tick is a little louder than the last, unless muted
+        return [(at + i * ev.get("step", .06), tick(vol(.16) + rise * i)) for i in range(ev.get("count", 6))]
     if t == "typing":
         out, x = [], at
         while x < until:
-            out.append((x, tick(_rng.uniform(.12, .2) * (g or 1.0)))); x += _rng.uniform(.045, .09)
+            out.append((x, tick(_rng.uniform(.12, .2) * vol(1.0)))); x += _rng.uniform(.045, .09)
         return out
     raise ValueError(f"unknown sfx type {t}")
 

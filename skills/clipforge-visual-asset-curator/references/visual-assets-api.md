@@ -14,9 +14,19 @@ As duas mutações exigem `Idempotency-Key`. Após escrita, consulte o estado pa
 
 ### Biblioteca e proveniência
 
-Em `/imports/local`, use os campos multipart `file` e `metadata` (texto contendo JSON). O arquivo pode ser JPEG, PNG, WebP ou MP4/H.264 e ter até 256 MiB. `metadata` exige `title`, `creator`, `license`, `accessedAt` (data ISO), `authorization` e `authorized:true`. Inclua `sourceUrl` quando existir página de origem, `licenseUrl` quando houver termos públicos, `restrictions`, `reviewFlags` e `actor` conforme o caso. Use autoria conhecida ou responsável pelo acervo. Para mídia própria, informe a autorização de uso em `license` e seu contexto em `authorization`.
+Em `/imports/local`, use os campos multipart `file` e `metadata` (texto contendo JSON). O arquivo pode ser JPEG, PNG, WebP ou MP4/H.264 e ter até 256 MiB. `metadata` exige `title`, `creator`, `license`, `accessedAt` (só a data, `2026-12-24`; com hora, a API responde `invalid_asset_metadata` sem dizer o campo), `authorization` e `authorized:true`. Inclua `sourceUrl` quando existir página de origem, `licenseUrl` quando houver termos públicos, `restrictions`, `reviewFlags` e `actor` conforme o caso. Use autoria conhecida ou responsável pelo acervo. Para mídia própria, informe a autorização de uso em `license` e seu contexto em `authorization`.
 
 `reviewFlags` permite `brand`, `identifiable_person` e `sensitive`. Os alertas dependem de inspeção editorial do material. Guarde a justificativa da seleção de um item com alertas em `reason`. Os arquivos completos são materializados em `data/production/visual-assets/media/` pelo SHA-256 e a API confirma formato e dimensões pelo ffprobe.
+
+### Peça deitada do ClipForge
+
+O MP4 de 1920 × 1080 do motor de animação ou do estúdio em pixel art aparece inteiro na cena, sem corte nem barra (`docs/index.html#acervo-peca-deitada`). Antes de importar:
+
+- Faça a peça sem legenda própria e deixe o pé livre, de y 780 para baixo: a produção põe a legenda dela ali. Com três linhas, ela começa perto de y 800.
+- O som da peça é ignorado. Não ponha nela efeito ou música de que a cena dependa.
+- Dê à peça pelo menos a duração da cena; se for mais curta, o último quadro fica parado até o fim.
+- Uma peça longa pode servir a várias cenas: cada uma começa no seu `sourceInMilliseconds`, na timeline.
+- Confira o tamanho. O teste de 10 min em `delivery` deu 492 MiB, acima do limite de 256 MiB por arquivo.
 
 ### Assets antigos de bancos de imagem
 

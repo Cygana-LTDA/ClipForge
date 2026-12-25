@@ -31,10 +31,6 @@ estrutura que comporta uma biblioteca».
 Pronto quando: um item novo de qualquer módulo aparece na busca sem editar a biblioteca, e `check` acusa ficha sem licença,
 imagem velha e id repetido.
 
-## Decidido, falta fazer
-
-- Os arquivos que geram os vídeos aprovados vêm de `artifacts/` para este repositório (usuário, 24/12).
-
 ## O que espera o usuário
 
 - Em qual máquina está a pasta `Clips/_trilhas` com as músicas. A S13 funciona sem isso.

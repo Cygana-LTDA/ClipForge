@@ -23,7 +23,9 @@ usage: .venv/Scripts/python.exe verticalad/scripts/montagem/build.py EDIT.json -
        [--stages words,overlay,...] [--workers 2] [--output OUT.mp4] [--cover-output CAPA.png]
        [--overwrite] [--hook main,B,C] [--range A:B] [--cache-dir DIR] [--no-whisper]
        [--blocks | --no-blocks]
-The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
+A relative `output` / `cover.output` starts at the edit.json folder, like every path of the document
+(until 2026-12-24 it started at the repository root: a file found there is named in a warning and
+left alone). The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
 numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
 (paths relative to the current directory); the overwrite refusal applies to them as well.
 
@@ -125,10 +127,33 @@ def mix_settings(d: dict) -> dict:
     return {**MIX_DEFAULTS, **(d.get("mix") or {})}
 
 
-def repo_path(p: str) -> Path:
-    """Delivery paths in edit.json are relative to the repository root (e.g. Clips/<project>/...)."""
+def old_delivery(ed: adlib.Edit, p: str) -> Path | None:
+    """The file a relative `output` / `cover.output` names from the repository root, where these paths
+    started until 2026-12-24, when it exists and is not the file the path names today."""
+    old = REPO / p
+    if Path(p).is_absolute() or not old.is_file() or old.resolve() == ed.rel(p).resolve():
+        return None
+    return old
+
+
+def delivered_path(ed: adlib.Edit) -> Path:
+    """The MP4 this edit already delivered, to be read: at its place, or at the old one when only that
+    exists (a video built before the change)."""
+    p = ed.data["output"]
     q = Path(p)
-    return q if q.is_absolute() else REPO / q
+    if q.is_absolute():
+        return q
+    return ed.rel(p) if ed.rel(p).is_file() else old_delivery(ed, p) or ed.rel(p)
+
+
+def old_delivery_warnings(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> list[str]:
+    """What to say before a build whose edit.json already delivered to the old place. Nothing is moved,
+    deleted or replaced there; the paths of the command line never changed meaning."""
+    cover = (ed.data.get("cover") or {}).get("output")
+    asked = [("output", ed.data["output"], output), ("cover.output", cover, cover_output)]
+    return [f"{field} relativo agora parte da pasta do edit.json: vai para {ed.rel(p).resolve()}. Já existe um arquivo no "
+            f"lugar antigo, {old.resolve()}, e ele fica como está"
+            for field, p, override in asked if p and not override and (old := old_delivery(ed, p))]
 
 
 def loudness(path: Path) -> float:
@@ -661,14 +686,14 @@ def hex_rgb(h):
 
 def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
     """Kit colours with the edit's per-video `colors` applied (item 8: e.g. a chat-green problem
-    phase for one video). Only keys the kit already defines may be overridden: an unknown key would
-    produce a CSS variable no template rule reads, so it is a contract error, not a silent no-op."""
-    out = dict(kit)
-    unknown = sorted(set(overrides or {}) - set(kit))
-    if unknown:
-        raise ValueError(f"edit.json colors: unknown key(s) {', '.join(unknown)}; the brand kit defines {', '.join(sorted(kit))}")
-    out.update(overrides or {})
-    return out
+    phase for one video). A key the kit does not define is a colour of this video only, for its own
+    timeline, scene.css or a variable the template reads with a fallback. The template reads no other,
+    so the log names it: a typing error would otherwise change nothing, in silence."""
+    own = sorted(set(overrides or {}) - set(kit))
+    if own:
+        adlib.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
+                  f"o kit tem {', '.join(sorted(kit))}")
+    return {**kit, **(overrides or {})}
 
 
 def brand_css(colors: dict, font_name: str) -> str:
@@ -1271,6 +1296,8 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # Whisper queue) and edits without the fields keep the words stage's file byte for byte.
         # Before captions.fitSafe, so the fit measures the groups where they are drawn.
         import safearea
+        for note in capstyle.reading_notes(ed):
+            adlib.log(f"! {note}")
         adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
     # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
     # timelines may branch on HOOK.id); {id: null, title: null} for the main version
@@ -2691,16 +2718,16 @@ def write_stems_manifest(work: Path, *, fps: int, frames: int, total: float, mix
 
 def output_paths(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> tuple[Path, Path | None]:
     """Delivery and cover paths: CLI overrides (relative to the current directory) win over
-    edit.json (relative to the repository root). The regression renders elsewhere this way without
+    edit.json (relative to its own folder). The regression renders elsewhere this way without
     editing the approved edit.json."""
     d = ed.data
-    out = Path(output).resolve() if output else repo_path(d["output"])
+    out = Path(output).resolve() if output else ed.rel(d["output"]).resolve()
     cover = d.get("cover")
     if cover_output:
         if not cover or "at" not in cover:
             raise ValueError("--cover-output needs cover.at in edit.json")
         return out, Path(cover_output).resolve()
-    return out, (repo_path(cover["output"]) if cover else None)
+    return out, (ed.rel(cover["output"]).resolve() if cover else None)
 
 
 def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
@@ -3422,6 +3449,9 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        if "compose" in stages and getattr(args, "range", None) is None:
+            for warning in old_delivery_warnings(ed, args.output, args.cover_output):
+                adlib.log(f"! {warning}")
         if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
             ensure_sites(ed)
         preview_range = getattr(args, "range", None)

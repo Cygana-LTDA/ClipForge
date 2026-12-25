@@ -76,7 +76,9 @@ Vale para qualquer agente, em qualquer Skill.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: abaixo do normal e com teto de
   RAM (`--list`, `--status`). Há duas faixas na máquina, com um pedido por vez em cada: a rápida, para
   o que não renderiza e deve acabar em até 2 min, e a geral. Uma rodada focada não espera um
-  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Ao terminar uma mudança,
+  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Antes da fila ele diz o tempo previsto, somado
+  dos testes pedidos; «palpite» quer dizer que algum deles nunca rodou aqui, e o pedido não passa à frente. Ao terminar uma mudança,
+  (erro de compilação do C# aparece em segundos, antes da fila),
   `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
   importa), sem os testes de render (a marca
   `render` vai no arquivo que usa FFmpeg, navegador ou Blender e leva mais de 10 s sozinho);
@@ -106,10 +108,14 @@ Vale para qualquer agente, em qualquer Skill.
   que entraria. Os arquivos de todos (`AGENTS.md`, a página de arquitetura, `skills/README.md`,
   `scheduler/job-resources.json`) só entram por `--take`. O comando avisa quando um trecho leva linha
   que o padrão não cita: se ela for de outro agente, troque por `--take-lines`, que leva só as linhas
-  que casam, ou por `--patch`. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
+  que casam, ou por `--patch`. Se nenhum padrão separa as suas linhas, escolha pela lista: `--list` dá um
+  código a cada trecho e numera as linhas dele, e `--pick <arquivo> 3fa9,b210.2-4` leva o trecho `3fa9` e só
+  as linhas 2 a 4 do `b210`. O código não muda com o que os outros fazem no arquivo e deixa de valer se o próprio
+  trecho mudar. As opções por trecho dizem o que vai junto, inclusive linha apagada, e o que fica de fora: leia com
+  `--dry-run` antes. Depois, `python scripts/run_tests.py --commit HEAD <suíte>` diz se o
   commit funciona sozinho, sem o que ficou na worktree; antes do commit, `--changed --alone <caminhos
   seus>` responde o mesmo, e o arquivo pela metade de outro agente não derruba a rodada. De um arquivo
-  compartilhado, passe ao `--alone` os mesmos `--take`, `--take-lines` ou `--patch` do commit.
+  compartilhado, passe ao `--alone` os mesmos `--take`, `--take-lines`, `--pick` ou `--patch` do commit.
 - **Números datados.** Todo número medido que entra numa Skill diz quando e onde
   («medido em 19/12/2026, desktop RX»): sem isso ninguém sabe que ele envelheceu. Uma conferência feita
   à mão também: quem confere um item de «A conferir» escreve a data e o resultado na linha dele, ou, se

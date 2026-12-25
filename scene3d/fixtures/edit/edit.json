@@ -23,5 +23,5 @@
   "endCard": {"seconds": 2.0},
   "captions": {"maxWords": 3},
   "overlay": {"timeline": "timeline.js"},
-  "output": "artifacts/scene3d/_fixture/fixture.mp4"
+  "output": "../../../artifacts/scene3d/_fixture/fixture.mp4"
 }

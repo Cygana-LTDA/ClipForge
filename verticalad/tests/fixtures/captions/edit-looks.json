@@ -5,6 +5,8 @@
     {"name": "keyword as text", "style": {"keyword": {"look": "text", "color": "#00E5FF"}}},
     {"name": "the kit's pill", "style": {"keyword": {"look": "pill"}}},
     {"name": "right, words cut in", "style": {"align": "right", "enter": "cut", "case": "none"}},
+    {"name": "lower case, far past what reads well", "style": {"case": "lower", "size": 300, "outline": {"width": 30}, "shadow": {"x": 90, "blur": 200}, "box": {"padding": 60, "radius": 200}}},
+    {"name": "taller than the frame", "style": {"size": 1921}, "error": "size must"},
     {"name": "centred elsewhere, fading", "style": {"align": "center", "x": 600.5, "enter": "fade"}},
     {"name": "named colour", "style": {"color": "yellow"}, "error": "color must"},
     {"name": "colour with alpha", "style": {"color": "#FFE10080"}, "error": "color must"},
@@ -20,7 +22,7 @@
     {"name": "keyword without look", "style": {"keyword": {"color": "#FFFFFF"}}, "error": "keyword must"},
     {"name": "text keyword without colour", "style": {"keyword": {"look": "text"}}, "error": "color is required"},
     {"name": "ink of a text keyword", "style": {"keyword": {"look": "text", "color": "#FFFFFF", "ink": "#000000"}}, "error": "unknown field"},
-    {"name": "round pill out of range", "style": {"keyword": {"look": "pill", "radius": 41}}, "error": "radius must"},
+    {"name": "round pill out of range", "style": {"keyword": {"look": "pill", "radius": 1081}}, "error": "radius must"},
     {"name": "null ink", "style": {"keyword": {"look": "pill", "ink": null}}, "error": "ink must"},
     {"name": "typo", "style": {"colour": "#FFFFFF"}, "error": "unknown field"}
   ]

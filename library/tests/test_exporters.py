@@ -47,6 +47,14 @@ def test_the_owner_of_an_engine_item_is_what_the_entry_declares_and_never_a_gues
     assert [c["id"] for c in out.items if "grain" in c["id"]] == ["animation/element/texture.grain@1", "animation/element/texture.grain@2"]
 
 
+def test_every_icon_an_entry_draws_is_a_tag(tmp_path):
+    icon = {"type": "enum", "label": "Ícone", "values": ["none", "ship"]}
+    write(tmp_path / "animation/dist/animation.manifest.json", {"brands": [], "elements": [entry("data.ghost-icon", "data", props={"icon": icon})], "templates": [
+        entry("flow.handoff", "flow", props={"parties": {"type": "list", "of": {"type": "object", "fields": {"icon": {**icon, "values": ["gear"]}}}},
+                                             "patient": {"type": "object", "fields": {"icon": icon}}, "tint": {"type": "enum", "label": "Cor do ícone", "values": ["fg"]}})]})
+    assert {n: c["tags"] for n, c in by_name(animation.export(tmp_path)).items()} == {"data.ghost-icon": ["data", "ship"], "flow.handoff": ["flow", "gear", "ship"]}
+
+
 def test_an_engine_not_built_is_said_with_the_path_and_the_command(tmp_path):
     out = animation.export(tmp_path)
     assert out.items == [] and "animation/dist/animation.manifest.json" in out.notices[0] and "npm run build" in out.notices[0]
@@ -204,6 +212,17 @@ def test_the_sounds_of_the_studio_are_found_in_portuguese(real):
     assert ids("música engraçada de suspense") == ["pixelstudio/track/cygana_assalto"] == tracks("praia") == tracks("vibrafone") == tracks("detetive")
     assert tracks("romântica") == ["pixelstudio/track/irisac_orquestra"] == tracks("música com violino") == tracks("música para um pedido")
     assert all(c["license"] == "ClipForge" and "sem amostra" in c["summary"] for c in cards if c["module"] == "pixelstudio" and c["kind"] in ("sound", "track"))
+
+
+def test_every_icon_of_the_engine_is_found_in_portuguese(real):
+    """A new icon fails here until the glossary has its name."""
+    from library.search import newest, search
+    manifest = json.loads(animation._manifest(ROOT).read_text(encoding="utf-8"))
+    icons = {name for group in ("elements", "templates") for e in manifest[group] for name in animation._icons(e["props"])}
+    named = {w for alike in json.loads((ROOT / "library/glossary.json").read_text(encoding="utf-8"))["words"].values() for w in alike}
+    not_icons = {"shape", "dot", "square", "sound"}     # the outline and the points of data.sprite-swarm; «som» is already a kind
+    assert {"ship", "gear", "router"} <= icons and icons - not_icons <= named
+    assert [c["id"] for c in search(newest(real["animation"].items), "navio")[0]][0] == "animation/element/data.ghost-icon@1"
 
 
 def test_the_real_catalogues_are_whole(real):

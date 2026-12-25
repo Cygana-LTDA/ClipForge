@@ -146,3 +146,33 @@ def test_cutout_runs_matte_still_and_draws_over_the_background(tmp_path):
     cut = tmp_path / "work" / "capa-recorte.png"
     p = adlib.probe_source(str(cut))
     assert p["width"] == 1080 and (tmp_path / "capa.jpg").is_file()
+
+
+# ------------------------------------------------------------------ the look capa.json may choose (covers/look.js)
+
+LOOK = r"""
+const { look } = require(process.argv[1]);
+const [c, cfg] = JSON.parse(process.argv[2]);
+const pick = f => { try { return f(); } catch (e) { return { error: e.message }; } };
+console.log(JSON.stringify([pick(() => look({})), pick(() => look(c, cfg)),
+  ...[{ title: { colour: '#FFFFFF' } }, { pillInk: 'white' }, { shade: { top: 2 } }, { textArea: { left: 600, right: 500 } }, { title: null }]
+    .map(bad => pick(() => look(bad)).error || null)]));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_cover_keeps_the_approved_look_until_capa_json_chooses():
+    chosen = {"title": {"color": "#1C1B2E", "size": 60, "case": "lower", "shadow": "none"}, "backgroundColor": "#F6F1E7",
+              "shade": {"bottom": 0.5, "top": 0}, "edge": "none", "textArea": {"left": 70, "align": "left"}}
+    r = subprocess.run(["node", "-e", LOOK, str(COVER.with_name("look.js")), json.dumps([chosen, {"pillInk": "#101010", "edge": "#FF0000"}])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    plain, own, *errors = json.loads(r.stdout)
+    # the page of the covers approved until 24/12/2026, as it was written
+    assert plain["title"] == "color: #fff; font-weight: 800; font-size: 124px; line-height: 1.12; letter-spacing: -1px;"
+    assert (plain["left"], plain["right"], plain["width"], plain["size"], plain["minSize"], plain["align"]) == (140, 140, 800, 124, 80, "center")
+    assert (plain["paper"], plain["pillInk"], plain["titleShadow"]) == ("#0A0A0A", "#fff", "0 6px 28px rgba(0,0,0,.65)")
+    assert "to top, #0A0A0A 0, rgba(10,10,10,.97) 420px, rgba(10,10,10,.80) 700px" in plain["shade"]
+    assert (own["paper"], own["pillInk"], own["edge"], own["width"], own["minSize"]) == ("#F6F1E7", "#101010", "none", 870, 60)
+    assert "text-transform: lowercase" in own["title"] and "rgba(246,241,231,0) 0" in own["shade"] and "rgba(246,241,231,0.5) 0" in own["shade"]
+    assert len(errors) == 5 and all(errors)

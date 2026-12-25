@@ -428,6 +428,8 @@ public static class JobKinds
     public const string MotionRender = "motion_render";
     // Animation engine render (draft or delivery MP4); takes every HeavyWorkGate slot (docs/index.html#animacao-backend).
     public const string AnimationRender = "animation_render";
+    // Layout lint of an animation revision asked on its own; one browser, a smaller turn than a render (docs/index.html#animacao-lint).
+    public const string AnimationLint = "animation_lint";
     public const string SequenceReview = "sequence_review";
     // Copies the used stretches of a long original into a smaller file (docs/index.html#fonte-trechos).
     public const string SourcePieces = "source_pieces";

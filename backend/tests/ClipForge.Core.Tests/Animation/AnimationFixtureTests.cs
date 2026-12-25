@@ -172,18 +172,17 @@ public sealed class AnimationFixtureTests
             Plan(AnimationRenderPlan.ForVideo(300, Cuts(false, false))));
     }
 
-    /// <summary>The API refuses the overlay with the issues of this check (AnimationOverlayTests in the API tests).</summary>
+    /// <summary>The overlay is of the format of its document. The sequence is who compares sizes (SequenceGraphicsTests).</summary>
     [Theory]
-    [InlineData("horizontal-own-measures", true)]
-    [InlineData("vertical-base-measures", false)]
-    public void An_overlay_is_refused_only_in_the_horizontal(string document, bool refused)
+    [InlineData("horizontal-own-measures", 1920)]
+    [InlineData("vertical-base-measures", 1080)]
+    public void The_size_of_the_document_never_refuses_an_overlay(string document, int width)
     {
         var context = AnimationFixtures.LoadContext(AnimationFixtures.FullPath("context", "formats.context.json"));
         var composition = AnimationDocumentValidator.Validate(
             AnimationFixtures.ReadText(AnimationFixtures.FullPath("documents", "valid", document + ".json")), context).Composition!;
-        var size = AnimationOverlay.Check(composition, context.Manifest, 0, 30).Where(issue => issue.Code == AnimationOverlay.SizeUnsupported).ToArray();
-        Assert.Equal(refused ? ["/width"] : [], size.Select(issue => issue.Path));
-        Assert.All(size, issue => Assert.Contains("1920 × 1080", issue.Message));
+        Assert.Equal(width, composition.Width);
+        Assert.DoesNotContain(AnimationOverlay.Check(composition, context.Manifest, 0, 30), issue => issue.Path is "/width" or "/height");
     }
 
     private static void AssertIssues(JsonElement expectedRoot, IReadOnlyList<AnimationIssue> actual)

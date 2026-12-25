@@ -1,5 +1,12 @@
 # Elementos de mídia, texto e composição (F5)
 
+Conteúdo:
+
+- [Assets: imagem e vídeo do projeto](#assets-imagem-e-vídeo-do-projeto)
+- [Mídia](#mídia)
+- [Texto e composição](#texto-e-composição)
+- [Imagens e vídeo de exemplo](#imagens-e-vídeo-de-exemplo)
+
 Elementos de camada (`kind: "layers"`) da F5, em `animation/src/elements/`. Os
 quadros de cada elemento são relativos ao início da **camada**. Os templates
 `keyword-pill.scene`, `curiosity.scene` e `story.*` usam as mesmas peças.
@@ -39,6 +46,8 @@ Regra dos intervalos (a mesma no Core em C# e no renderer; fixtures em
   `render.video_frames_limit` (API: 422 `animation.video_frames_limit`, já ao
   pedir o render). Encurte as camadas de vídeo ou use menos vídeos ao mesmo
   tempo.
+- Um quadro ou trecho visto sozinho depois do fim do vídeo procura o fim para trás, até o começo da camada, e mostra
+  o mesmo que a peça inteira.
 - `startSeconds` depois do fim do vídeo (sem nenhum outro intervalo que revele
   o fim) é `render.video_start_after_end` (API: 422
   `animation.video_start_after_end`). Confira a duração em `video` do asset.

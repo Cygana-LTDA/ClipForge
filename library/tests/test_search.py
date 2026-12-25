@@ -58,3 +58,10 @@ def test_nothing_to_look_for_is_an_error_and_nothing_found_is_not():
 def test_only_the_last_version_shows_and_ten_comes_after_nine():
     cards = [item("a", "element", "caption", "x", version=v) for v in ("9", "10", "2")] + [item("a", "element", "chip", "x")]
     assert [c["id"] for c in newest(cards)] == ["a/element/caption@10", "a/element/chip"]
+
+
+def test_the_portuguese_name_of_an_icon_finds_the_piece_before_the_scene_and_never_before_the_kind_asked():
+    icons = [item("m", "template", "metric", "A cena", tags=["ship", "person"]), item("m", "element", "ghost-icon", "Ícone fantasma", tags=["ship", "person"]),
+             item("m", "character", "padeira", "padeira")]
+    assert ids(search(icons, "navio")[0]) == ["element/ghost-icon", "template/metric"]
+    assert ids(search(icons, "pessoas")[0]) == ["character/padeira", "element/ghost-icon", "template/metric"]
