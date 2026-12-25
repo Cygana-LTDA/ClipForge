@@ -296,9 +296,16 @@ def test_color_overrides_replace_kit_values_and_rgb_variables():
     assert build.brand_css(build.apply_color_overrides(KIT, None), "Font.ttf") == build.brand_css(KIT, "Font.ttf")
 
 
-def test_color_override_with_unknown_key_is_an_error():
-    with pytest.raises(ValueError, match="unknown key.*problme"):
-        build.apply_color_overrides(KIT, {"problme": "#F2A93B"})
+def test_a_colour_the_kit_lacks_is_accepted_and_named(monkeypatch):
+    said = []
+    monkeypatch.setattr(build.adlib, "log", said.append)
+    assert build.apply_color_overrides(KIT, {"mint": "#9FE8C7"}) == {**KIT, "mint": "#9FE8C7"}
+    assert len(said) == 1 and "mint" in said[0]
+    build.apply_color_overrides(KIT, {"problem": "#F2A93B"})
+    assert len(said) == 1
+    for key in ("font", "accentRgb", "a b", "1a", ""):
+        with pytest.raises(ValueError, match="cannot name a colour"):
+            build.adlib.validate_optional_fields({"colors": {key: "#F2A93B"}})
 
 
 def _edit(tmp_path, **extra):

@@ -195,15 +195,18 @@ public sealed class VerticalAdEditContractTests(ITestOutputHelper output)
         Assert.Equal("$.logo", error.Path);
     }
 
-    [Fact]
-    public void Color_overrides_must_exist_in_the_brand_kit()
+    [Theory]
+    [InlineData("mint", null)]          // not in the kit: a colour of this video (build.apply_color_overrides)
+    [InlineData("font", "invalid_color_key")]
+    [InlineData("accentRgb", "invalid_color_key")]
+    [InlineData("a b", "invalid_color_key")]
+    public void A_colour_key_only_has_to_be_a_name_brand_css_can_write(string key, string? code)
     {
-        var edit = VerticalAdEditContract.Parse(Read("edit-v2-pixel.json")).Require();
-
-        Assert.Empty(VerticalAdEditContract.ValidateColorKeys(edit, ["accent", "problem", "bg"]));
-        var error = Assert.Single(VerticalAdEditContract.ValidateColorKeys(edit, ["accent", "bg"]));
-        Assert.Equal("unknown_color_key", error.Code);
-        Assert.Equal("$.colors.problem", error.Path);
+        var doc = JsonNode.Parse(Read("edit-v2-pixel.json"))!.AsObject();
+        doc["colors"] = new JsonObject { [key] = "#9FE8C7" };
+        var result = VerticalAdEditContract.Parse(doc.ToJsonString());
+        if (code is null) Assert.Equal("#9FE8C7", result.Require().Colors[key]);
+        else Assert.Contains(result.Errors, error => error.Code == code && error.Path == $"$.colors.{key}");
     }
 
     [Fact]

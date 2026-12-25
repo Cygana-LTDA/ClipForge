@@ -299,7 +299,7 @@ public static class VerticalAdEditContract
     public const int SiteMaxKeys = 50;
     public const int SiteMaxTargets = 50;
     private static readonly Regex BrandRegex = new("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
-    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex ColorKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant);
     private static readonly Regex ColorValueRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
     private static readonly Regex LogoKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
 
@@ -311,16 +311,6 @@ public static class VerticalAdEditContract
         var edit = Read(document.RootElement, reader);
         return new(edit, reader.Errors);
     }
-
-    /// <summary>
-    /// <c>colors</c> may only override keys that the brand kit (<c>brands/&lt;brand&gt;/brand.json</c>) already
-    /// defines: an unknown key would become a CSS variable no template rule reads (same rule as
-    /// <c>build.apply_color_overrides</c>).
-    /// </summary>
-    public static IReadOnlyList<VerticalAdContractError> ValidateColorKeys(VerticalAdEdit edit, IReadOnlyCollection<string> kitKeys) =>
-        edit.Colors.Keys.Where(key => !kitKeys.Contains(key)).Order(StringComparer.Ordinal)
-            .Select(key => new VerticalAdContractError("unknown_color_key", $"$.colors.{key}",
-                $"O kit \"{edit.Brand}\" não define a cor \"{key}\" (chaves do kit: {string.Join(", ", kitKeys.Order(StringComparer.Ordinal))}).")).ToArray();
 
     /// <summary>
     /// <c>logo</c> must name a logo of the brand kit (a key of <c>brands/&lt;brand&gt;/brand.json</c> <c>logos</c> other
@@ -1449,9 +1439,10 @@ public static class VerticalAdEditContract
         foreach (var property in map.EnumerateObject())
         {
             var path = $"$.colors.{property.Name}";
-            if (!ColorKeyRegex.IsMatch(property.Name))
+            // adlib.COLOR_KEY: brand.css writes --<key> and --<key>Rgb next to --font. A key the kit lacks is a colour of this video.
+            if (!ColorKeyRegex.IsMatch(property.Name) || property.Name == "font" || property.Name.EndsWith("Rgb", StringComparison.Ordinal))
             {
-                reader.Error("invalid_color_key", path, "A chave de cor deve ser um nome de cor do brand.json.");
+                reader.Error("invalid_color_key", path, "A chave de cor deve ter só letras, números, _ e -, começar por letra e não ser \"font\" nem terminar em Rgb.");
                 continue;
             }
             var value = reader.ReadString(property.Value, path, 7, allowNull: false);

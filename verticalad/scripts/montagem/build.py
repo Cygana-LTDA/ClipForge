@@ -686,14 +686,14 @@ def hex_rgb(h):
 
 def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
     """Kit colours with the edit's per-video `colors` applied (item 8: e.g. a chat-green problem
-    phase for one video). Only keys the kit already defines may be overridden: an unknown key would
-    produce a CSS variable no template rule reads, so it is a contract error, not a silent no-op."""
-    out = dict(kit)
-    unknown = sorted(set(overrides or {}) - set(kit))
-    if unknown:
-        raise ValueError(f"edit.json colors: unknown key(s) {', '.join(unknown)}; the brand kit defines {', '.join(sorted(kit))}")
-    out.update(overrides or {})
-    return out
+    phase for one video). A key the kit does not define is a colour of this video only, for its own
+    timeline, scene.css or a variable the template reads with a fallback. The template reads no other,
+    so the log names it: a typing error would otherwise change nothing, in silence."""
+    own = sorted(set(overrides or {}) - set(kit))
+    if own:
+        adlib.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
+                  f"o kit tem {', '.join(sorted(kit))}")
+    return {**kit, **(overrides or {})}
 
 
 def brand_css(colors: dict, font_name: str) -> str:

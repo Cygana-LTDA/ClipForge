@@ -547,13 +547,18 @@ HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 def validate_optional_fields(d: dict) -> None:
     """Types of the optional additive fields (contract clipforge.vertical-ad-edit, accepted in v1
     and v2): `colors` and `overlay.html` / `overlay.css`. Edits without them load exactly as before.
-    Invalid values are rejected, never repaired. Whether a colour key exists in the brand kit and
-    whether the scene files exist is checked by build.py's overlay stage, which reads the kit."""
+    Invalid values are rejected, never repaired. A colour key the brand kit does not have is a colour of
+    this video, and build.py's overlay stage names it in the log; that stage also checks that the scene
+    files exist."""
     if "colors" in d:
         c = d["colors"]
         if not isinstance(c, dict):
-            raise ValueError("edit.json colors must be an object {\"<brand colour key>\": \"#RRGGBB\"}")
+            raise ValueError("edit.json colors must be an object {\"<colour key>\": \"#RRGGBB\"}")
         for k, v in c.items():
+            # the key becomes the CSS variables --<key> and --<key>Rgb of brand.css, next to its --font
+            if not COLOR_KEY.match(k) or k == "font" or k.endswith("Rgb"):
+                raise ValueError(f"edit.json colors: {k!r} cannot name a colour (letters, digits, _ and -, starting with a "
+                                 "letter; not \"font\" nor a name ending in Rgb, which brand.css already uses)")
             if not isinstance(v, str) or not HEX_COLOR.match(v):
                 raise ValueError(f"edit.json colors.{k} must be a \"#RRGGBB\" string, got {v!r}")
     ov = d.get("overlay")
@@ -691,6 +696,7 @@ def validate_overlay_data(v) -> dict:
     return v
 
 
+COLOR_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 LOGO_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 
 
