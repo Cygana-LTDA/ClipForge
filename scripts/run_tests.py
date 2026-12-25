@@ -15,7 +15,7 @@ usage (from anywhere; the standard library is enough, any Python can start it):
   python scripts/run_tests.py --changed --alone PATH ... the same on a copy of HEAD plus only these paths: another
                                                        agent's unfinished file cannot fail it
   ... --alone PATH --take docs/index.html REGEX        of a file others edit too, only your hunks: --take,
-                                                       --take-lines and --patch, as in commit_paths.py
+                                                       --take-lines, --pick and --patch, as in commit_paths.py
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
@@ -2325,7 +2325,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--alone", action="store_true",
                     help="com --changed e caminhos: testa numa cópia do último commit com só esses arquivos por cima, sem "
                          "o que outros agentes têm pela metade. De um arquivo que outros também mexem, --take, "
-                         "--take-lines e --patch levam só os seus trechos, como no commit_paths.py")
+                         "--take-lines, --pick e --patch levam só os seus trechos, como no commit_paths.py")
     commit_paths.add_part_options(ap)
     ap.add_argument("--no-reuse", action="store_true",
                     help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
@@ -2346,7 +2346,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
     import commit_checkout as cc
     if options.list or options.status:
         raise UsageError("--commit não vale com --list nem com --status")
-    parts = bool(options.take or options.take_lines or options.patch)
+    parts = bool(options.take or options.take_lines or options.pick or options.patch)
     if options.alone and (options.commit or options.base or not options.changed or not (options.suites or parts)):
         raise UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
     mine = named_files(options.suites) if options.alone else []
@@ -2362,7 +2362,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             for name in mine:
                 cc.put(ROOT / name, copy / name)
             if parts:
-                names, notes = cc.put_parts(ROOT, copy, commit, mine, *chosen)
+                names, notes = cc.put_parts(ROOT, copy, commit, mine, chosen)
                 mine = list(dict.fromkeys([*mine, *names]))
                 if not mine:
                     raise UsageError("nada muda com esses trechos")
@@ -2419,8 +2419,8 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
-    if (options.take or options.take_lines or options.patch) and not options.alone:
-        say("--take, --take-lines e --patch só valem com --changed --alone")
+    if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
+        say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
         return 2
     if options.commit or options.alone:
         if hasattr(signal, "SIGBREAK"):
