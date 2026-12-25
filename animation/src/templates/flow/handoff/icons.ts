@@ -9,11 +9,12 @@
  * Changing a shape or the list changes the frames or the enum of flow.handoff,
  * which needs a new template version (references/new-template.md, "Versões").
  * `diagram.icon-draw` v1 is untouched: if the Lousa dev needs these three, they
- * go into a v2 of it, with the same names.
+ * go into a later version of it, with the same names. The shared icons come from it: v3 of the template
+ * draws the shapes of its v2.
  */
 
 import { ellipsePoints, roundedRectPoints, type Pt } from '../../../elements/diagram/path.ts';
-import { ICONS as DIAGRAM_ICONS } from '../../../elements/diagram/icon-draw/icons.ts';
+import { iconStrokes, ICONS as DIAGRAM_ICONS, type IconName } from '../../../elements/diagram/icon-draw/icons.ts';
 
 export type IconStrokes = Pt[][];
 
@@ -44,8 +45,12 @@ export const FLOW_ICON_NAMES: readonly string[] = Object.keys(FLOW_ICONS).sort()
 /** The screen of the register icon (100 x 100 grid): filled when the patient comes back ("a tela acende"). */
 export const REGISTER_SCREEN = { x: 29, y: 15, w: 42, h: 24 } as const;
 
-/** Icon strokes placed in a `size` box centered on (cx, cy). Unknown names draw nothing. */
-export function iconAt(name: string, cx: number, cy: number, size: number): IconStrokes {
+/**
+ * Icon strokes placed in a `size` box centered on (cx, cy). Unknown names draw nothing. The icons shared with
+ * `diagram.icon-draw` are the shapes of its version `iconVersion` (flow.handoff v3 draws those of version 2).
+ */
+export function iconAt(name: string, cx: number, cy: number, size: number, iconVersion = 1): IconStrokes {
+  if ((SHARED as readonly string[]).includes(name)) return iconStrokes(name as IconName, cx - size / 2, cy - size / 2, size, iconVersion);
   const strokes = FLOW_ICONS[name];
   if (!strokes) return [];
   const k = size / 100;

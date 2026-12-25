@@ -93,8 +93,8 @@ import { MapsCompare } from '../templates/maps/compare/MapsCompare.tsx';
 import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
 import { MapsTimeline } from '../templates/maps/timeline/MapsTimeline.tsx';
 
-import { devBoardEntry, devBoardEntryV2 } from '../templates/dev-board/manifest.ts';
-import { DevBoard, DevBoardV2 } from '../templates/dev-board/DevBoard.tsx';
+import { devBoardEntry, devBoardEntryV2, devBoardEntryV3 } from '../templates/dev-board/manifest.ts';
+import { DevBoard, DevBoardV2, DevBoardV3 } from '../templates/dev-board/DevBoard.tsx';
 import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
 import { BitBoxes } from '../elements/diagram/bit-boxes/BitBoxes.tsx';
 import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
@@ -119,8 +119,8 @@ import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/m
 import { MenuCursor, MenuCursorV2 } from '../elements/ui/menu-cursor/MenuCursor.tsx';
 import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
 import { Terminal, TerminalV2 } from '../elements/ui/terminal/Terminal.tsx';
-import { handoffEntry, handoffEntryV2 } from '../templates/flow/handoff/manifest.ts';
-import { Handoff, HandoffV2 } from '../templates/flow/handoff/Handoff.tsx';
+import { handoffEntry, handoffEntryV2, handoffEntryV3 } from '../templates/flow/handoff/manifest.ts';
+import { Handoff, HandoffV2, HandoffV3 } from '../templates/flow/handoff/Handoff.tsx';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { FormulaBlock } from '../elements/text/formula-block/FormulaBlock.tsx';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
@@ -231,8 +231,10 @@ export const components: ComponentRegistry = {
     // F5 dev board (Lousa dev).
     [devBoardEntry, DevBoard],
     [devBoardEntryV2, DevBoardV2],
+    [devBoardEntryV3, DevBoardV3],
     [handoffEntry, Handoff],
     [handoffEntryV2, HandoffV2],
+    [handoffEntryV3, HandoffV3],
     // scaffold:templates
   ]),
   elements: register([

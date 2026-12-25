@@ -264,6 +264,8 @@ export interface ModelInput {
   color: Palette;
   /** Document frame of the scene's first frame (absoluteFrame - frame). */
   sceneStart?: number;
+  /** Version of the `diagram.icon-draw` shapes (absent: 1). */
+  iconVersion?: number;
 }
 
 /** Word clock for `wordAt`: transcript index -> scene-relative start frame, only inside the scene. */
@@ -460,6 +462,7 @@ export function handoffModel(input: ModelInput): DisplayList {
   const graphite = color('graphite');
   const dim = (hex: string, b: number) => (b >= 1 ? hex : mixHex(bg, hex, b));
   const cardFill = mixHex(bg, fg, 0.045);
+  const strokesAt = (name: string, cx: number, cy: number, size: number) => iconAt(name, cx, cy, size, input.iconVersion);
   const cardBorder = mixHex(bg, fg, 0.16);
   const m = moments(props, phase, D, wordAt);
   const count = props.parties.length;
@@ -622,8 +625,8 @@ export function handoffModel(input: ModelInput): DisplayList {
       const d = P(device);
       const t = P(target);
       out.boxes.push({ kind: 'box', x: d.x - size * 0.62, y: d.y - size * 0.62, w: size * 1.24, h: size * 1.24, radius: 16 * z, fill: cardFill, border: dim(cardBorder, 1 - exitT), borderWidth: 3 });
-      out.front.push({ kind: 'stroke', strokes: iconAt(props.trace.device, d.x, d.y, size), color: light, width: 4 * z, opacity: devices * (1 - exitT) });
-      out.front.push({ kind: 'stroke', strokes: iconAt(props.trace.target, t.x, t.y, size), color: light, width: 4 * z, opacity: devices * (1 - exitT) });
+      out.front.push({ kind: 'stroke', strokes: strokesAt(props.trace.device, d.x, d.y, size), color: light, width: 4 * z, opacity: devices * (1 - exitT) });
+      out.front.push({ kind: 'stroke', strokes: strokesAt(props.trace.target, t.x, t.y, size), color: light, width: 4 * z, opacity: devices * (1 - exitT) });
       const side = faultParty.x < PATIENT.x ? -1 : 1;
       out.front.push({ kind: 'stroke', strokes: [[P({ x: target.x - side * 34, y: target.y }), P({ x: PATIENT.x + side * (PATIENT_CARD / 2), y: target.y })]], color: light, width: 4 * z, opacity: devices * (1 - exitT) });
     }
@@ -659,7 +662,7 @@ export function handoffModel(input: ModelInput): DisplayList {
       nodeBox(PATIENT, PATIENT_CARD, nodeB, s, mixHex(cardBorder, accent, colorT), 3);
       const p = P(PATIENT);
       const iconSize = PATIENT_ICON * z * s;
-      out.front.push({ kind: 'stroke', strokes: iconAt(props.patient.icon, p.x, p.y, iconSize), color: dim(light, nodeB), width: ICON_STROKE * z * s, opacity: 1 });
+      out.front.push({ kind: 'stroke', strokes: strokesAt(props.patient.icon, p.x, p.y, iconSize), color: dim(light, nodeB), width: ICON_STROKE * z * s, opacity: 1 });
       if (props.patient.icon === 'register') {
         const lit = phase === 'fix' ? ramp(f, m.screen, 8) : after(phase, 'fix') ? 1 : 0;
         const k = iconSize / 100;
@@ -696,7 +699,7 @@ export function handoffModel(input: ModelInput): DisplayList {
     nodeBox(c, PARTY_CARD, b / presence, s * (lit ? memberPop : 1), lit ? accent : mixHex(cardBorder, accent, colorT), lit ? 4 : 3, presence);
     const icon = lit && members[i].icon ? members[i].icon! : party.icon;
     const p = P(c);
-    out.front.push({ kind: 'stroke', strokes: iconAt(icon, p.x, p.y, PARTY_ICON * z * s * (lit ? memberPop : 1)), color: dim(light, b), width: ICON_STROKE * z * s, opacity: 1 });
+    out.front.push({ kind: 'stroke', strokes: strokesAt(icon, p.x, p.y, PARTY_ICON * z * s * (lit ? memberPop : 1)), color: dim(light, b), width: ICON_STROKE * z * s, opacity: 1 });
     if (lit) {
       const member = members[i];
       nodeLabel(c, PARTY_CARD, member.label, shrink, { prop: `/merge/members/${i}/label` }, memberPop * shrink, member.sub ? { text: member.sub, mark: { prop: `/merge/members/${i}/sub` } } : undefined);
@@ -714,7 +717,7 @@ export function handoffModel(input: ModelInput): DisplayList {
       const c = toCenter(lerpPt(PATIENT, memberSlot(members.length, i), extraGrow(i)));
       nodeBox(c, PARTY_CARD, 1, grow, accent, 3);
       const p = P(c);
-      out.front.push({ kind: 'stroke', strokes: iconAt(members[i].icon ?? 'user', p.x, p.y, PARTY_ICON * grow), color: light, width: ICON_STROKE * grow, opacity: 1 });
+      out.front.push({ kind: 'stroke', strokes: strokesAt(members[i].icon ?? 'user', p.x, p.y, PARTY_ICON * grow), color: light, width: ICON_STROKE * grow, opacity: 1 });
       if (memberLight(i)) {
         const member = members[i];
         nodeLabel(c, PARTY_CARD, member.label, shrink, { prop: `/merge/members/${i}/label` }, phase === 'merge' ? pop(f, m.members[i], 0.7) : grow, member.sub ? { text: member.sub, mark: { prop: `/merge/members/${i}/sub` } } : undefined);
@@ -748,7 +751,7 @@ export function handoffModel(input: ModelInput): DisplayList {
       // Fixed places (the line grows to the right, a newcomer never shifts the others), so a cut does not move the queue.
       const at = { x: base.x + (k - 2) * QUEUE.spacing * qz + exitX(k), y: qy };
       if (at.x - QUEUE.glyph / 2 > 1080) continue;
-      strokes.push(...iconAt('user', at.x, at.y, QUEUE.glyph * qz * scale));
+      strokes.push(...strokesAt('user', at.x, at.y, QUEUE.glyph * qz * scale));
     }
     if (strokes.length > 0) out.front.push({ kind: 'stroke', strokes, color: dim(muted, Math.max(nodeB, 0.55)), width: 4 * qz, opacity: 1 });
   }

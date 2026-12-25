@@ -131,7 +131,7 @@ export interface PenOverText {
  * Nothing when the pencil is off or the steps do not plan (the render reports
  * those as runtime.render_failed).
  */
-export function penOverText(props: { pen: boolean; steps?: DevBoardStep[] }, words: readonly ResolvedWord[], sceneStartFrame: number, durationFrames: number): PenOverText[] {
+export function penOverText(props: { pen: boolean; steps?: DevBoardStep[] }, words: readonly ResolvedWord[], sceneStartFrame: number, durationFrames: number, iconVersion = 1): PenOverText[] {
   const steps = props.steps ?? [];
   if (!props.pen || steps.length === 0) return [];
   const plan = planSteps(steps, words, sceneStartFrame);
@@ -140,7 +140,7 @@ export function penOverText(props: { pen: boolean; steps?: DevBoardStep[] }, wor
   if (areas.every((area) => area === null)) return [];
   const found = new Map<string, PenOverText>();
   for (let frame = 0; frame < durationFrames; frame++) {
-    const pen = penAt(steps, plan.plans, frame);
+    const pen = penAt(steps, plan.plans, frame, iconVersion);
     if (!pen || (ANNOTATION_STEP_KINDS as readonly string[]).includes(steps[pen.step].kind)) continue;
     const samples = pencilSamples(pen.tip);
     areas.forEach((area, i) => {

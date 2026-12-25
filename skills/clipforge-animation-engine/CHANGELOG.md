@@ -11,6 +11,7 @@
 - **Pendências 138, 139, 141 e 154 (2026-12-25).** Opções em versões novas; documento salvo sai igual.
   - `diagram.icon-draw` v2 (base do `laptop`), `data.bar-reveal` v2 (`max`), `basic.text` v2 (`anchor`), `text.caption` v6 (`keywordTextColor`) e `map.reveal` v2 (`centerLongitude`).
   - Erro `props.route.crosses_border` na validação e avisos `lint.caption.keyword_contrast` e, por vínculo, `lint.text.wobble`.
+  - `dev-board.scene` v3 e `flow.handoff` v3: o mesmo `laptop` de base fechada.
 
 - **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
   - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).

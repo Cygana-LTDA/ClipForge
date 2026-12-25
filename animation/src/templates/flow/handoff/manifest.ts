@@ -232,6 +232,12 @@ export const handoffEntryV2 = defineEntry({
   props: { ...handoffEntry.props, caption: captionFieldV5(['pill', 'punch'], 'pill') },
 });
 
+/** `flow.handoff` v3: the laptop with its base closed (`diagram.icon-draw` v2). Same props. */
+export const handoffEntryV3 = defineEntry({
+  ...handoffEntryV2,
+  version: 3,
+});
+
 export interface HandoffNode {
   label: string;
   icon: string;

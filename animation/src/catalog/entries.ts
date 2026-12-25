@@ -53,7 +53,7 @@ import { hookRevealEntry, hookRevealEntryV2 } from '../templates/story/hook-reve
 import { mythTruthEntry, mythTruthEntryV2 } from '../templates/story/myth-truth.manifest.ts';
 import { rapidFactsEntry, rapidFactsEntryV2 } from '../templates/story/rapid-facts.manifest.ts';
 
-import { devBoardEntry, devBoardEntryV2 } from '../templates/dev-board/manifest.ts';
+import { devBoardEntry, devBoardEntryV2, devBoardEntryV3 } from '../templates/dev-board/manifest.ts';
 import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
 import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
 import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
@@ -66,7 +66,7 @@ import { treeEntry } from '../elements/diagram/tree/manifest.ts';
 import { typewriterEntry } from '../elements/text/typewriter/manifest.ts';
 import { menuCursorEntry, menuCursorEntryV2 } from '../elements/ui/menu-cursor/manifest.ts';
 import { terminalEntry, terminalEntryV2 } from '../elements/ui/terminal/manifest.ts';
-import { handoffEntry, handoffEntryV2 } from '../templates/flow/handoff/manifest.ts';
+import { handoffEntry, handoffEntryV2, handoffEntryV3 } from '../templates/flow/handoff/manifest.ts';
 import { formulaBlockEntry } from '../elements/text/formula-block/manifest.ts';
 import { blockEntry } from '../elements/basic/block/manifest.ts';
 import { brandGroundEntry } from '../elements/texture/brand-ground/manifest.ts';
@@ -132,8 +132,10 @@ export const templateEntries: readonly CatalogEntry[] = [
   mapsTimelineEntry,
   devBoardEntry,
   devBoardEntryV2,
+  devBoardEntryV3,
   handoffEntry,
   handoffEntryV2,
+  handoffEntryV3,
   // scaffold:templates
 ];
 

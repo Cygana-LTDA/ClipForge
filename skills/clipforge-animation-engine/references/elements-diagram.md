@@ -136,7 +136,7 @@ fraco e sem desenho). `name` (obrigatório): `bug`, `browser`, `cloud`, `code`,
 25% do desenho), `labelSize` (44), `font` (`hand`), `color`, `strokeWidth` (6),
 `drawFrames` (36; 0 ou 1 mostra o ícone pronto desde o primeiro quadro). Os ícones são formas originais numa grade 100 × 100; mudar
 uma forma muda os quadros de revisões que a usam (versão nova do elemento). A v2 fecha a base do `laptop`, que na v1
-saía na diagonal; o resto é igual. A lousa (`dev-board.scene`) e o `flow.handoff` ainda desenham a forma da v1.
+saía na diagonal; o resto é igual. Na lousa (`dev-board.scene`) e no `flow.handoff`, quem fecha a base é a v3 de cada um.
 
 ## `diagram.curved-arrow` v1
 

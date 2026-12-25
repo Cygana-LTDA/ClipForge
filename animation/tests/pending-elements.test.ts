@@ -1,15 +1,16 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ResolvedComposition } from '../src/composition/types.ts';
-import { elementEntries } from '../src/catalog/entries.ts';
+import { elementEntries, templateEntries } from '../src/catalog/entries.ts';
 import { barShares } from '../src/elements/data/bar-reveal/logic.ts';
 import { iconStrokes } from '../src/elements/diagram/icon-draw/icons.ts';
 import { captionToneIssues } from '../src/lint/caption-tone.ts';
+import { iconAt } from '../src/templates/flow/handoff/icons.ts';
 import { TextWobbleLint } from '../src/lint/text-wobble.ts';
 
 /** The new version only adds `added` to the published one, which stays as it was. */
 function adds(id: string, version: number, added: string[]): void {
-  const at = (n: number) => elementEntries.find((entry) => entry.id === id && entry.version === n)!;
+  const at = (n: number) => [...elementEntries, ...templateEntries].find((entry) => entry.id === id && entry.version === n)!;
   const before = Object.keys(at(version - 1).props);
   assert.deepEqual(Object.keys(at(version).props), [...before, ...added]);
 }
@@ -27,6 +28,15 @@ test('the laptop of v2 closes its base; v1 and the other icons draw what they dr
   assert.deepEqual(base(1), [[8, 68], [92, 68], [12, 78], [8, 68]]);
   assert.deepEqual(base(2), [[8, 68], [92, 68], [88, 78], [12, 78], [8, 68]]);
   assert.deepEqual(iconStrokes('gear', 0, 0, 100, 2), iconStrokes('gear', 0, 0, 100));
+});
+
+test('flow.handoff v3 and dev-board.scene v3 take the closed laptop; their older versions do not', () => {
+  adds('flow.handoff', 3, []);
+  adds('dev-board.scene', 3, []);
+  // Centered on (50, 50) with size 100, the box is the 0..100 grid itself.
+  assert.deepEqual(iconAt('laptop', 50, 50, 100), iconStrokes('laptop', 0, 0, 100, 1));
+  assert.deepEqual(iconAt('laptop', 50, 50, 100, 2), iconStrokes('laptop', 0, 0, 100, 2));
+  assert.deepEqual(iconAt('router', 50, 50, 100, 2), iconAt('router', 50, 50, 100));
 });
 
 test('a chosen maximum fills the track by the share of it, and no value passes it', () => {
