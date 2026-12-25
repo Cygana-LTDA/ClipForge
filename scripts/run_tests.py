@@ -69,6 +69,7 @@ import argparse
 import ast
 import difflib
 import hashlib
+import itertools
 import json
 import os
 import platform
@@ -2322,14 +2323,22 @@ def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_lim
     return 1 if broken else TOO_SLOW if guilty else 0
 
 
+# Where the integration test of the animation renderer writes (animation/render/test/integration/run.mjs). One name for the
+# whole run, and the renderer refuses a work folder that is not empty: each repetition gets its own.
+RENDER_OUT_ENV = "CLIPFORGE_F1_RENDER_OUT"
+
+
 def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python: str | None, ram_mib: int, env: dict[str, str],
                root: Path, lane: str) -> list[time_limit.Timed]:
     """The same tests with nothing else of ours running. When the program fails and no test says so, those it ran for did."""
     folder = Path(tempfile.mkdtemp(prefix="run-tests-times-"))
     env, times, trx = {**env, **dict(step.env)}, folder / "times.jsonl", None
+    render_out, turns = env.get(RENDER_OUT_ENV), itertools.count(2)
 
     def measure(cmd: list[str], chosen: list[time_limit.Timed]) -> list[time_limit.Timed]:
         times.unlink(missing_ok=True)
+        if render_out:
+            env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
         code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
         found = read_times(step, [trx or times], root)
         if code and not any(test.failed for test in found):
@@ -2962,7 +2971,7 @@ def main(argv: list[str] | None = None) -> int:
                         if heavy:
                             ticket_env |= {scheduler.HELD_ENV: granted[0], scheduler.MEASURE_HELD_ENV: str(granted[1])}
                             # the integration test would write into the main checkout of a worktree
-                            env.setdefault("CLIPFORGE_F1_RENDER_OUT", str(
+                            env.setdefault(RENDER_OUT_ENV, str(
                                 ROOT / "artifacts" / "test-runs" / f"{datetime.now():%Y%m%d-%H%M%S}-animation-integration"))
                         else:
                             ticket_env[scheduler.HELD_ENV] = granted
