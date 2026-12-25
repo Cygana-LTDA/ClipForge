@@ -1007,6 +1007,45 @@ def test_a_render_suite_takes_the_whole_machine(monkeypatch):
     assert run_tests.takes_heavy_lock({"api": []})
 
 
+def test_the_browser_that_compares_its_own_frames_takes_the_card_and_one_slot():
+    moved, whole = "test/integration/moved-layer/moved-layer.test.mjs", "test/integration/run.mjs"
+    need = run_tests.machine_need({"animation-integration": [moved]}, True)["need"]
+    assert (need.cpu_slots, need.gpu, need.whole) == (1, True, False)
+    for args in ([], [whole], [moved, whole], ["--test-name-pattern=retomado"]):
+        assert run_tests.machine_need({"animation-integration": args}, True)["need"].whole
+
+
+def test_the_class_of_a_run_in_the_machine_queue(monkeypatch):
+    focused = {"scripts": ["test_x.py"]}
+    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: True)
+    assert run_tests.job_class(focused, 30.0, False, False) is None                 # nobody knows that it is short
+    assert run_tests.job_class(focused, 30.0, False, True) == 4
+    monkeypatch.setattr(run_tests, "only_a_guess", lambda plan, quick: False)
+    assert run_tests.job_class(focused, 30.0, False, False) == 1
+    assert run_tests.job_class(focused, 300.0, False, False) is None
+    assert run_tests.job_class({"scripts": []}, 30.0, False, False) is None
+    assert run_tests.job_class(focused, 30.0, True, False) is None                  # --changed is a delivery
+    assert run_tests.job_class(focused, 30.0, False, True) == 4
+
+
+def test_a_focused_run_declares_the_cpu_it_uses_not_the_whole_suite(no_switch, monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
+    monkeypatch.setattr(run_tests, "may_render", lambda plan, *_: "Render" in str(plan))
+    monkeypatch.setattr(run_tests, "renders_for_real", lambda plan, *_: "Render" in str(plan))
+    row = run_tests.scheduler.resolve_need(run_tests.MACHINE_KIND, run_tests.scheduler.load_profile(), stage="api").cpu_percent
+    cpu = lambda name: need["need"].cpu_percent if "need" in (need := run_tests.machine_need({"api": ["--filter", name]}, False)) else row
+    keep = lambda name, used: run_tests.keep_seconds("api", ["--filter", name], False, 30, 0, 900, 800, cpu_percent=used)
+    assert cpu("A") == row                                                      # nothing is known
+    keep("Render", 40)
+    assert cpu("A") == row and cpu("Render") == 50 and cpu("OtherRender") == row
+    keep("B", 16)
+    assert cpu("A") == cpu("B") == 20 and cpu("OtherRender") == row             # another render says nothing
+    keep("A", 2)
+    assert cpu("A") == run_tests.CPU_FLOOR
+    keep("A", 90)
+    assert cpu("A") == row                                                      # never more than the whole suite
+
+
 def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     row = {"cpuSlots": 1, "gpu": False, "ramMiB": 900, "vramMiB": 90, "cpuPercent": 50,
            "stages": {"core": {"ramMiB": 400, "vramMiB": 0, "cpuPercent": 20},

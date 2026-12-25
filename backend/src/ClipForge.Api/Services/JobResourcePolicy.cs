@@ -65,25 +65,22 @@ public sealed class HeavyWorkGate
     /// Waits for the internal slot of <paramref name="kind"/> and, with a machine scheduler, for its machine slots.
     /// The returned lease is a <see cref="HeavyWorkLease"/> when the machine was asked.
     /// </summary>
-    /// <param name="estimateS">Seconds the job should take, for the order of the machine queue; null uses the median of the
-    /// last runs of the row, which every render of the API shares.</param>
-    public Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null, double? estimateS = null)
+    /// <param name="asked">What was asked of this job, beyond its kind: its time, whether it is a preview, which voice.</param>
+    internal Task<IDisposable> AcquireAsync(string kind, CancellationToken ct, string? description = null, JobTurn? asked = null)
     {
         var internalLease = AcquireInternal(kind, ct);
-        if (_machine is null || MachineKind(kind) is not { } machineKind) return internalLease;
-        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", estimateS, ct);
+        if (_machine is null || MachineKind(kind, asked?.CpuVoice ?? false) is not { } machineKind) return internalLease;
+        return AcquireMachineAsync(internalLease, machineKind, description ?? $"API ClipForge: job {kind}", asked ?? new(), ct);
     }
 
     /// <summary>
     /// The row of <c>job-resources.json</c> for an API job kind (before the internal normalization), or null for kinds
-    /// that take no slot. Narration asks for <c>narration-gpu</c> even when the engine is Kokoro on the CPU: the gate does
-    /// not know the engine, so it over-reserves the GPU for Kokoro (a known, conservative cost: a Kokoro narration waits
-    /// for a GPU job it would not disturb).
+    /// that take no slot. A narration asks for the GPU unless its voice is known to run on the CPU (<see cref="JobTurn.CpuVoice"/>).
     /// </summary>
-    internal static string? MachineKind(string kind) => kind switch
+    internal static string? MachineKind(string kind, bool cpuVoice = false) => kind switch
     {
         JobKinds.Transcribe or JobKinds.NarrationTranscribe or JobKinds.NarrationTestTranscribe => "whisper-api",
-        JobKinds.Narrate or JobKinds.NarrationTest => "narration-gpu",
+        JobKinds.Narrate or JobKinds.NarrationTest => cpuVoice ? "narration-kokoro" : "narration-gpu",
         JobKinds.Render or JobKinds.NarrativeRender or JobKinds.VerticalAdMusic or JobKinds.MotionRender or JobKinds.SequenceReview
             or JobKinds.SourcePieces => "api-ffmpeg-render",
         JobKinds.AnimationRender => "animation-render",
@@ -92,7 +89,7 @@ public sealed class HeavyWorkGate
     };
 
     private async Task<IDisposable> AcquireMachineAsync(Task<IDisposable> internalLease, string machineKind, string description,
-        double? estimateS, CancellationToken ct)
+        JobTurn asked, CancellationToken ct)
     {
         // Internal slot first, machine slots second, never the reverse: a job holding a machine ticket while it waits
         // for an internal slot could be ahead of the very job that holds that internal slot (strict order of the
@@ -101,7 +98,8 @@ public sealed class HeavyWorkGate
         var inner = await internalLease;
         try
         {
-            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, EstimateS: estimateS), ct);
+            var priority = asked.Preview ? TicketQueue.Short : TicketQueue.Long;
+            var machine = await _machine!.AcquireAsync(new MachineRequest(machineKind, description, priority, asked.EstimateS), ct);
             return new HeavyWorkLease(inner, machine);
         }
         catch

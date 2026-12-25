@@ -15,7 +15,7 @@ def declared(tmp_path, monkeypatch):
 
     def call(cmd, env):
         queue = scheduler.scheduler_dir() / "queue"
-        seen.append(json.loads((queue / env[scheduler.HELD_ENV].replace(".ticket", ".job.json")).read_text("utf-8"))["estimateS"])
+        seen.append(json.loads((queue / env[scheduler.HELD_ENV].replace(".ticket", ".job.json")).read_text("utf-8"))["remainingS"])
         return 0
     monkeypatch.setattr(whisper_lock.subprocess, "call", call)
 

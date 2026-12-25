@@ -107,9 +107,10 @@ public sealed class MachineSchedulerFixtureTests
             var jobs = item.GetProperty("tickets").EnumerateArray().Select(ticket =>
             {
                 var estimate = ticket.GetProperty("estimateS");
+                var source = ticket.TryGetProperty("source", out var from) ? from.GetString() : null;
                 return new MachineJob(TicketQueue.Parse(ticket.GetProperty("name").GetString()!),
                     new SidecarInfo(ticket.GetProperty("state").GetString(), estimate.ValueKind == JsonValueKind.Null ? null : estimate.GetDouble(),
-                        null, null, [], null, null));
+                        null, null, [], source, null));
             }).ToList();
             var expectOrder = item.GetProperty("expectOrder").EnumerateArray().Select(name => name.GetString()!).ToList();
             Assert.Equal(expectOrder, jobs.Where(job => job.State != MachineJob.Running)

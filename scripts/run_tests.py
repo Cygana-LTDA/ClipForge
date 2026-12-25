@@ -1320,6 +1320,29 @@ def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
     return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
+CPU_FLOOR = 10.0                        # beside other work a run gets less CPU than it would take alone
+
+
+def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | None:
+    """The share of the CPU a focused run declares: what this same request used the last time, else, when it renders
+    nothing, the most that one of the suite that renders nothing used, with a margin. None when nothing is known. The row
+    has the whole suite, parts side by side: two runs of 30 s declared its 52% each and waited 18 minutes with a slot free
+    and the CPU at 18%, because the running one had already declared 50% (24/12/2026)."""
+    same, seen = None, []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record["args"] and (used := float(record.get("cpuPercent") or 0)):
+                if record["args"] == args:
+                    same = used
+                elif not renders and not may_render({suite: record["args"]}):
+                    seen.append(used)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                                    # half written, or of an older runner
+    used = same or max(seen, default=None)
+    return None if used is None else max(CPU_FLOOR, used * 1.25)
+
+
 def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
     """What a focused run that renders for real declares: never more than one part of the suite, since it is one process
     after the other, nor than what this same request took here the last time it went to the end, with a margin. Another
@@ -1353,7 +1376,7 @@ def quick_ram_mib(suite: str) -> float | None:
 
 
 def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
-                 ram_mib: float = 0.0, compiled: bool = False) -> None:
+                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0) -> None:
     """How long this same request took. A failure only counts when it took longer than what is known or, before that,
     than the first guess: one that stops at the first line says nothing, not even of the memory. Only the queue uses it,
     so a write that fails is no error."""
@@ -1367,7 +1390,8 @@ def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code:
                 old.unlink(missing_ok=True)
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
         temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib),
-                                         "ramMiB": round(ram_mib), "compiled": compiled, "code": code}), encoding="utf-8")
+                                         "ramMiB": round(ram_mib), "compiled": compiled, "code": code,
+                                         "cpuPercent": round(cpu_percent, 1)}), encoding="utf-8")
         os.replace(temporary, path)
     except OSError:
         pass
@@ -1937,7 +1961,7 @@ REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, s
 RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
 NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
-               scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
+               scheduler.LABEL_ENV, scheduler.CLASS_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
 BROWSERS = tuple(f"C:/Program Files{x86}/{app}.exe" for x86 in ("", " (x86)")
@@ -2509,6 +2533,18 @@ def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     return False
 
 
+# Files of GPU_SUITES that open one browser at a time and compare its frames with each other (moved-layer: 835 MiB
+# committed, run_tests.py, 24/12/2026; VRAM and CPU above the lint's, which is the same browser). They hold the only GPU
+# slot, so nobody else draws on the card, but not the CPU slots: 11 s of test waited 475 for the whole machine.
+ONE_BROWSER = {"moved-layer.test.mjs"}
+ONE_BROWSER_NEED = scheduler.Need(1, True, 1200.0, 700.0, 25.0)
+
+
+def one_browser(plan: dict[str, list[str]]) -> bool:
+    files = plan.get("animation-integration") or []
+    return len(plan) == 1 and bool(files) and {Path(name).name for name in files} <= ONE_BROWSER
+
+
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
     """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
     focused run that renders nothing the most that such runs of it have used, when that is less (render_need for one
@@ -2517,6 +2553,8 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     together. A `--changed` (`quick`) declares less than the row when quick_ram_mib knows it.
     End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
     parts = parts or {}
+    if e2e and one_browser(plan):
+        return {"need": ONE_BROWSER_NEED}
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
     profile = scheduler.load_profile()
@@ -2524,13 +2562,18 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
         (suite, args), = plan.items()
         if suite in parts:
             return {"need": at_once_need(suite, parts[suite], profile)}
-        if args and renders_for_real(plan):
-            need = render_need(suite, args, profile)
+        row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+        renders = bool(args) and renders_for_real(plan)
+        cpu = focused_cpu_percent(suite, args, renders) if args and not row.whole else None
+        cpu = row.cpu_percent if cpu is None else min(cpu, row.cpu_percent)
+        if renders:
+            need = replace(render_need(suite, args, profile), cpu_percent=cpu)
             return {} if need == scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) else {"need": need}
         used = focused_ram_mib(suite, args, QUICK) if args else None
         if quick and not args:
             used = (quick_ram_mib(suite) or 0) / 1.1
-        row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+        if cpu < row.cpu_percent:
+            return {"need": replace(row, cpu_percent=cpu, ram_mib=min(row.ram_mib, round(used * 1.1)) if used else row.ram_mib)}
         return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
     needs = [at_once_need(suite, parts[suite], profile) if suite in parts
              else scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
@@ -2538,6 +2581,16 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     needs = [replace(need, ram_mib=min(need.ram_mib, used)) if used else need for need, used in zip(needs, known)]
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
     return {"need": replace(needs[0], **peaks)}
+
+
+def job_class(plan: dict[str, list[str]], expected: float, quick: bool, measure: bool) -> int | None:
+    """The class of the run in the machine queue (scheduler.py, «Order»), unless $CLIPFORGE_JOB_CLASS says another: a
+    measurement goes last, and a focused run, which somebody waits for to go on, first, when it is known to be short:
+    a guess of 30 s would pass everybody and then take minutes."""
+    if measure:
+        return 4
+    short = not quick and all(plan.values()) and expected <= scheduler.SHORT_TEST_S
+    return 1 if short and not only_a_guess(plan, quick) else None
 
 
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
@@ -2594,6 +2647,9 @@ def parser() -> argparse.ArgumentParser:
                     help="guarda tempo por teste, pico de RAM e de processos e mostra os 20 mais lentos")
     ap.add_argument("--report", type=Path, metavar="PASTA",
                     help="com --measure: onde gravar (padrão artifacts/test-runs/<data>-<hora>)")
+    ap.add_argument("--class", dest="job_class", metavar="CLASSE",
+                    help=f"lugar na fila da máquina: {', '.join(scheduler.CLASSES)} (o mesmo que {scheduler.CLASS_ENV}). Sem "
+                         "ela: teste focado e curto na frente, o resto como entrega, --measure por último")
     return ap
 
 
@@ -2676,6 +2732,7 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
+    scheduler.declare_class(parser(), options.job_class)
     if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
         say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
         return 2
@@ -2888,7 +2945,10 @@ def main(argv: list[str] | None = None) -> int:
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
                     parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
-                    with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
+                    seconds = expected_seconds(todo, options.changed)
+                    with place(description, stage, estimate_s=seconds,
+                               job_class=job_class(todo, seconds, options.changed, options.measure),
+                               guess=only_a_guess(todo, options.changed),
                                **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
                                   else machine_need(todo, e2e, parts, options.changed))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
@@ -2935,7 +2995,8 @@ def main(argv: list[str] | None = None) -> int:
                                 nothing_ran.append(name)
                             else:                               # a filter that found nothing took no time
                                 keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
-                                             peaks.private_mib, compiled)
+                                             peaks.private_mib, compiled,
+                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
                             if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse

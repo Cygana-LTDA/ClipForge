@@ -100,7 +100,7 @@ def measure(cmd: list[str], kind: str | None = None, estimate_s: float | None = 
 
     try:
         with scheduler.machine_turn(kind or KIND, f"medição: {subprocess.list2cmdline(cmd)}", poll=poll, label="medição na vez",
-                                    estimate_s=estimate_s) as turn:
+                                    estimate_s=estimate_s, job_class=4) as turn:
             watch = Watch(directory, turn.ticket, vram)
 
             class Peaks(tests.Peaks):

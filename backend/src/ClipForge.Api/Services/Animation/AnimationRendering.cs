@@ -663,6 +663,33 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             revision.Context.ProjectAssets.ToDictionary(file => file.Asset.AssetId.ToString(), file => file.Asset.Kind, StringComparer.Ordinal),
             AnimationVideoFrames.ProfileWindows(profile, frames, overlay)), AnimationVideoFrames.MaxExtractedFramesOf(composition.GetFormat()));
 
+    /// <summary>
+    /// Seconds a queued render should take, only to order the machine queue; null when the request cannot be read. The history
+    /// of the row is mostly of short examples: a resumed render of three minutes entered as one of 21 seconds. The chunks an
+    /// interrupted render left are not drawn again (docs/index.html#animacao-retomada).
+    /// </summary>
+    internal async Task<double?> RenderEstimateAsync(Guid jobId, CancellationToken ct)
+    {
+        try
+        {
+            if (await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is not { } request) return null;
+            if (request.Overlay is { } overlay) return RenderEstimate(overlay.Frames, 0);
+            var revision = await store.LoadValidatedAsync(request.ProjectId, request.RevisionId, ct);
+            // The renderer signs each finished chunk with a .json; one it later refuses only makes the estimate a little short.
+            var chunks = new DirectoryInfo(store.RenderChunksPath(revision.Revision.Id, request.Profile));
+            return RenderEstimate(revision.Composition.DurationFrames, chunks.Exists ? chunks.EnumerateFiles("chunk-*.json").Count() : 0);
+        }
+        // The job says what is wrong with the revision or the machine when it runs, not the queue.
+        catch (Exception error) when (error is not OperationCanceledException) { return null; }
+    }
+
+    internal static double RenderEstimate(int frames, int readyChunks) =>
+        RenderStartS + Math.Max(0, frames - readyChunks * AnimationRenderPlan.DefaultChunkFrames) * RenderFrameS;
+
+    // Two stretches of one 1920x1080 video on the desktop, 24/12/2026: 9,000 frames in 165 s and 9,710 in 180 s.
+    private const double RenderStartS = 5;
+    private const double RenderFrameS = 0.018;
+
     private void RequireDiskSpace(AnimationValidatedRevision revision, string profile)
     {
         var composition = revision.Composition;

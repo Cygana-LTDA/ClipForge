@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Classe do trabalho na fila (24/12/2026).** `references/fila-da-maquina.md`: `CLIPFORGE_JOB_CLASS` e `--class` (teste, entrega, video, pesquisa), a subida a cada 10 min de espera, o `--measure` que não segura mais a fila e a recomendação para quem coordena.
+
 - **1.25.0 — mais escolhas no anúncio e na capa (24/12/2026).** Sem escolha, tudo sai igual.
   - **Capa.** `title`, `pillInk`, `backgroundColor`, `shade`, `edge`, `textArea` e `logoAlign` no `capa.json` ([capa.md](references/capa.md#aparência-à-escolha)). Aviso novo quando o título entra na coluna de botões do Reels.
   - **Cores.** `colors` aceita uma cor que o kit não tem, só para aquele vídeo, e o build a nomeia no log. `font` e nomes terminados em `Rgb` são recusados.

@@ -21,11 +21,21 @@ internal static class SequenceReviewEstimate
         ? spec.Frames.Count * ImageS
         : Math.Max(0, spec.EndFrame - spec.StartFrame) * (SoundOnly(spec.Mode) ? SoundFrameS : PictureFrameS));
 
+    /// <summary>Everything the user looks at or listens to while editing: images and a stretch of at most
+    /// <see cref="SequenceReviewRequest.MaxPreviewFrames"/>. The export and its check draw the whole sequence.</summary>
+    internal static bool IsPreview(SequenceReviewSpec spec) => spec.Mode is not ("export" or "qc") &&
+        (spec.Frames.Count > 0 || spec.EndFrame - spec.StartFrame <= SequenceReviewRequest.MaxPreviewFrames);
+
     /// <summary>Null when the request cannot be read: the job itself says what is wrong with it, not the queue.</summary>
-    internal static async Task<double?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
+    internal static async Task<(double Seconds, bool Preview)?> ReadAsync(AppDbContext db, Guid jobId, CancellationToken ct)
     {
         var spec = await db.SequenceReviewWorks.AsNoTracking().Where(w => w.JobId == jobId).Select(w => w.SpecJson).SingleOrDefaultAsync(ct);
-        try { return spec is null ? null : Seconds(SequenceReviewJson.Read<SequenceReviewSpec>(spec)); }
+        try
+        {
+            if (spec is null) return null;
+            var asked = SequenceReviewJson.Read<SequenceReviewSpec>(spec);
+            return (Seconds(asked), IsPreview(asked));
+        }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
     }
 

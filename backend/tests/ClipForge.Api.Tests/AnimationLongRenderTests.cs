@@ -66,6 +66,25 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
     }
 
     [Fact]
+    public async Task The_estimate_of_a_render_follows_its_length_and_leaves_out_the_chunks_already_done()
+    {
+        Assert.InRange(AnimationRendering.RenderEstimate(18_710, 0), 330, 360);
+        Assert.InRange(AnimationRendering.RenderEstimate(18_710, 30), 160, 200);        // measured: 180 s for the other 33
+        Assert.True(AnimationRendering.RenderEstimate(400, 9) > 0);
+
+        using var sandbox = new AnimationSandbox();
+        var (project, revision) = await sandbox.SavedAsync(400);
+        var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
+        Assert.Equal(AnimationRendering.RenderEstimate(400, 0), await sandbox.Renderer.RenderEstimateAsync(job.Id, default));
+        var chunks = sandbox.Store.RenderChunksPath(revision.Id, "draft");
+        Directory.CreateDirectory(chunks);
+        await File.WriteAllTextAsync(Path.Combine(chunks, "chunk-0000.json"), "{}");
+        await File.WriteAllTextAsync(Path.Combine(chunks, "chunk-0001.mp4"), "sem recibo");
+        Assert.Equal(AnimationRendering.RenderEstimate(400, 1), await sandbox.Renderer.RenderEstimateAsync(job.Id, default));
+        Assert.Null(await sandbox.Renderer.RenderEstimateAsync(Guid.NewGuid(), default));
+    }
+
+    [Fact]
     public async Task A_failed_renderer_keeps_the_chunks_a_refused_video_does_not_and_a_single_chunk_is_never_resumed()
     {
         using var sandbox = new AnimationSandbox();
