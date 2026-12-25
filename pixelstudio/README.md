@@ -42,7 +42,7 @@ desenha. As duas são lidas como texto, então só aceitam valores escritos por 
   refaz o cache dos outros.
 
 Enquanto está em produção, o vídeo mora na **pasta dele, fora do repositório**: ali ficam `video.py`, `ambientes.py`, as falas, o cache, as folhas e o MP4. Aprovado,
-as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` mede e mistura as vozes.
+as fontes dele vêm para `historias/`. `comandos/novo.py` cria a pasta de uma história, `comandos/esqueleto.py` escreve o rascunho do `video.py` a partir das tabelas do roteiro, `comandos/acervo.py` mostra o que já existe para reusar (`vistas <id> saida.png` faz a folha de uma pessoa sozinha, em quatro vistas e close) e `comandos/voz.py` corta, mede e mistura as vozes.
 `python comandos/esqueleto.py <pasta>` lê «Elenco», «Ações por personagem», «Planos» e «Falas em ordem» de `roteiro.md` e grava `video-do-roteiro.py`, um plano por linha, que já roda em `planos` e `quadros`.
 O que ele não resolve (câmera, som, peça que ainda não existe) fica em comentário, com `FALTA:`. `--falas` grava a próxima versão das falas com o texto do roteiro. Nunca escreve por cima.
 `comandos/acervo.py exemplo quadro` escreve a chamada pronta, com o nome de cada argumento: a ordem deles muda de um móvel para outro, então chame pelo nome.
@@ -253,6 +253,17 @@ python comandos/voz.py mixar <video.mp4> <tempos.json> <vozes ou -> saida.mp4 --
 - **Música nova:** um arquivo com `partitura()`, em notas (`som/notas.py`), presa aos planos e às falas da história, e `tema(segundos)`, para outro vídeo da mesma marca. `sons.py provar` simula falas mais curtas e mais longas antes de gerar som. Música sem ficha completa
   não entra: `descricao` é de quem lê a partitura, `reuso` diz como usar de novo, e `medido` sai de `sons.py medido <música> <tempos.json>` e é conferido por teste.
 - `aprovacao` na ficha só com as palavras literais do usuário. Quem gera não ouve: mede, e diz isso.
+
+### Vozes: cortar um bloco e toque de robô
+
+```
+python comandos/voz.py cortar <pasta do vídeo> bloco.wav ouvido.json <quem> <pasta nova> --dose 0.25
+python comandos/voz.py robo entrada.wav saida.wav --dose 0.45
+```
+
+- `cortar` separa o áudio com todas as falas de um personagem, em ordem, em `<id>.wav` e `<id>.palavras.json`, prontos para `medir`. `ouvido.json` é o que o Whisper ouviu no bloco, `[["palavra", ini, fim], ...]` em segundos.
+  Palavra que não bate com o roteiro para tudo, e nada é gravado. O corte cai no silêncio mais longo entre duas falas, e silêncio curto demais vira aviso. O bloco recebe um volume só.
+- **Toque de robô (opção, desligada):** a mesma voz com a altura presa numa nota e um brilho de metal, por cima da original, que continua clara. `--dose` vai de 0 a 1: 0.25 é leve, 0.45 é médio. Duração e força não mudam. A conta está em `som/robo.py`.
 
 ## As cinco salas
 

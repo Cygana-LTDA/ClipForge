@@ -216,8 +216,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
-102. **Voz de robô no estúdio.** Aprovada pelo usuário em 24/12. Falta levar o efeito e o corte das falas (`vozes/robo.py` e
-    `vozes/cortar.py`, da história da Cygana) para o estúdio, com a dose como opção.
 103. **Olho da Cygana: acabamento com luz.** Escolhido pelo usuário em 24/12. Falta trocar no código o aviso de escolha provisória.
 
 ### Motor de animação
