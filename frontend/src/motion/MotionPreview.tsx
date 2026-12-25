@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
 import { API } from './api'
 import { AUDIO_RATE, FPS, activeSceneAt, audioPlan, audioVolumeAt, frameSize, loadFonts, loadMedia, paintFrame, transformAt, usedFonts } from './canvas.mjs'
 import type { Asset, Composition, Layer, Transform } from './types'
@@ -19,9 +19,7 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   const [fontsReady, setFontsReady] = useState(0)
   const [error, setError] = useState('')
   const { width: WIDTH, height: HEIGHT } = frameSize(composition)
-  // The preview canvas keeps the document proportion at a third of its export width.
-  const previewWidth = 360
-  const previewHeight = Math.round(previewWidth * HEIGHT / WIDTH)
+  // Painted at the export size: on a big screen the stage is almost as large as the exported frame.
   const fontKey = usedFonts(composition).join('|')
   const [audioError, setAudioError] = useState('')
   const audioId = composition.audio?.assetId
@@ -60,7 +58,7 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
       await paintFrame(canvas.current, composition, frame, media)
     }).catch(() => { if (active) setError('Não foi possível mostrar o quadro.') })
     return () => { active = false }
-  }, [composition, frame, media, fontsReady, previewHeight])
+  }, [composition, frame, media, fontsReady, WIDTH, HEIGHT])
 
   const track = useMemo(() => audioPlan(composition), [composition])
   useEffect(() => {
@@ -121,8 +119,8 @@ export default function MotionPreview({ projectId, composition, assets, frame, s
   return <div className="motion-preview">
     {audioId && <audio key={audioId} ref={audioElement} preload="auto" src={mediaPath + audioId}
       onCanPlay={() => setAudioError('')} onError={() => setAudioError('A trilha não abriu na prévia.')} />}
-    <div className="motion-stage" ref={stage} style={{ aspectRatio: WIDTH + ' / ' + HEIGHT }}>
-      <canvas aria-label={'Prévia da composição em ' + WIDTH + ' × ' + HEIGHT} width={previewWidth} height={previewHeight} ref={canvas} />
+    <div className="motion-stage" ref={stage} style={{ aspectRatio: WIDTH + ' / ' + HEIGHT, '--stage-ratio': WIDTH / HEIGHT } as CSSProperties}>
+      <canvas aria-label={'Prévia da composição em ' + WIDTH + ' × ' + HEIGHT} width={WIDTH} height={HEIGHT} ref={canvas} />
       {box && selected && <>
         <button type="button" className="motion-selection" aria-label={'Arrastar ' + selected.name}
           style={{ left: box.left / WIDTH * 100 + '%', top: box.top / HEIGHT * 100 + '%',

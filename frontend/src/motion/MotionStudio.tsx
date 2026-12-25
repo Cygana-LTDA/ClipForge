@@ -51,7 +51,7 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
     {workspace && <MotionEditor initial={workspace} />}
     {!projectId && <>
       <h1>Carrossel em vídeo</h1>
-      <form className="motion-create" onSubmit={event => void create(event)}>
+      <div className="motion-home"><form className="motion-create" onSubmit={event => void create(event)}>
         <label>Nome do carrossel<input type="text" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
         <label>Formato do quadro<select value={format} onChange={event => setFormat(event.target.value as FrameFormat)}>
           {FRAME_FORMATS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -61,7 +61,7 @@ export default function MotionStudio({ projectId }: { projectId?: string }) {
       </form>
       {projects.length > 0 && <ul className="motion-projects">{projects.map(project =>
         <li key={project.id}><a href={motionPath + '/' + project.id}>{project.name}</a></li>,
-      )}</ul>}
+      )}</ul>}</div>
     </>}
   </main>
 }

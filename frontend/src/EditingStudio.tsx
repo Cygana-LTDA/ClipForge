@@ -29,8 +29,9 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
 
   const selected = projects?.find(project => project.id.toLowerCase() === projectId)
   return <div className="app-shell">
-    <main>
+    <main className={projectId && 'editing-main'}>
       <header className="topbar editing-header">
+        {projectId && <a className="back-link" href={workspacePaths.editing}>← Escolher outro projeto</a>}
         <h1>Edição</h1>
         {projectId && projects?.length ? <label className="editing-picker">Projeto para editar
           <select value={projectId} onChange={event => navigate(projectPath(event.target.value))}>
@@ -43,10 +44,7 @@ export default function EditingStudio({ projectId }: { projectId?: string }) {
         <span role="alert">Não foi possível listar os projetos. {error}</span>
         <button type="button" className="secondary" onClick={() => void loadProjects()}>Tentar novamente</button>
       </div>}
-      {projectId ? <>
-        <a className="back-link" href={workspacePaths.editing}>← Escolher outro projeto</a>
-        <ProjectEditor key={projectId} projectId={projectId} onChanged={loadProjects} />
-      </> : <section className="editing-sources" aria-labelledby="editing-sources-title">
+      {projectId ? <ProjectEditor key={projectId} projectId={projectId} onChanged={loadProjects} /> : <section className="editing-sources" aria-labelledby="editing-sources-title">
         <h2 id="editing-sources-title">Projetos disponíveis</h2>
         {projects == null && !error && <p className="workspace-loading" role="status">Carregando projetos…</p>}
         {projects?.length === 0 && <p>Importe um vídeo em <a href={workspacePaths.projects}>Projetos</a> para começar a edição.</p>}

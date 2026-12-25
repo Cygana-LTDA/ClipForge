@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AutomationPanel from './AutomationPanel'
 import CandidateReviewPanel from './CandidateReviewPanel'
@@ -48,6 +48,10 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
   const [appearance, setAppearance] = useState(classicAppearance)
   const player = useRef<HTMLVideoElement>(null)
   const previewEnd = useRef<number | null>(null)
+  const [timelineDock, setTimelineDock] = useState<HTMLElement | null>(null)
+  const [inspectorDock, setInspectorDock] = useState<HTMLElement | null>(null)
+  const sourceSeconds = project?.durationSeconds ?? 0
+  const docks = useMemo(() => ({ timeline: timelineDock, inspector: inspectorDock, sourceSeconds }), [timelineDock, inspectorDock, sourceSeconds])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const [next, processing] = await Promise.all([
@@ -179,19 +183,18 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
   return <section className="editor-page" aria-label={'Edição de ' + project.name}>
     {(error || message) && <p className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{error || message}</p>}
     <div className="project-summary">
-      <div><h2>{project.name}</h2><p>{project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height}</p></div>
-      <div className="project-summary-status"><span>{clips.length} cortes</span><span>{project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</span></div>
+      <h2>{project.name}</h2>
+      <p>{project.originalCreator || project.originalFileName} · {formatTime(project.durationSeconds)} · {project.width}×{project.height} · {clips.length} cortes · {project.hasTranscript ? 'Transcrição pronta' : 'Sem transcrição'}</p>
+      <nav className="editor-jumps" aria-label="Etapas de edição">
+        <a href="#editing-transcription">Mesa de edição</a>
+        <a href="#editing-sequence">Sequência</a>
+        <a href="#editing-candidates">Candidatos</a>
+        <a href="#editing-cut">Novo corte</a>
+        <a href="#editing-renders">Cortes</a>
+      </nav>
     </div>
-    <nav className="editor-jumps" aria-label="Etapas de edição">
-      <a href="#editing-sequence">Sequência</a>
-      <a href="#editing-transcription">Fonte e transcrição</a>
-      <a href="#editing-candidates">Pacotes e candidatos</a>
-      <a href="#editing-cut">Novo corte</a>
-      <a href="#editing-renders">Cortes e renders</a>
-    </nav>
-    <EditingSequence projectId={projectId} clips={clips} onInspectSource={inspectSequenceSource} />
-    <section className="workspace-grid" id="editing-transcription" tabIndex={-1} aria-label="Fonte e transcrição">
-      <div className="card player-card">
+    <section className="edit-desk" id="editing-transcription" tabIndex={-1} aria-label="Fonte e transcrição">
+      <div className="player-card">
         <div className="card-title"><span>Vídeo original</span><small>{project.width}×{project.height} · {project.videoCodec}</small></div>
         <video ref={player} controls src={API + path + '/video'} onTimeUpdate={event => {
           if (previewEnd.current !== null && event.currentTarget.currentTime >= previewEnd.current) {
@@ -200,7 +203,7 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
           }
         }} />
       </div>
-      <div className="card transcript-card">
+      <div className="transcript-card">
         <div className="card-title"><span>Transcrição</span>{transcript && <div className="transcript-tools">
           <small>{transcript.language?.toUpperCase()} · {transcript.segments.length} segmentos{transcript.wordTimestamps ? ' · palavras sincronizadas' : ''}</small>
           <button type="button" className="mini-button" disabled={busy || !!transcriptionJob} onClick={transcribe}>Retranscrever</button>
@@ -219,8 +222,13 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
           <button type="button" className="primary" disabled={busy || !project.hasAudio} onClick={transcribe}>{project.hasAudio ? 'Transcrever vídeo' : 'Vídeo sem áudio'}</button>
         </div>}
       </div>
+      {/* Filled by the sequence: the version on screen shows its timeline and the selected piece next to the video. */}
+      <aside className="edit-inspector" aria-label="Trecho selecionado" ref={setInspectorDock} />
+      <div className="edit-timeline" ref={setTimelineDock} />
     </section>
 
+    <div className="editor-panels">
+    <EditingSequence projectId={projectId} clips={clips} docks={docks} onInspectSource={inspectSequenceSource} />
     <div id="editing-candidates" tabIndex={-1}>
       <CandidateReviewPanel projectId={projectId} onPreview={previewCandidate} onPromoted={refresh} />
     </div>
@@ -292,5 +300,6 @@ export default function ProjectEditor({ projectId, onChanged }: { projectId: str
       </div>
     </section>
     <AutomationPanel clipIds={clips.map(clip => clip.id)} />
+    </div>
   </section>
 }
