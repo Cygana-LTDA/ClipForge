@@ -53,8 +53,9 @@ def _fields(card: dict) -> list[tuple[float, bool, list[str]]]:
 
 def _match(word: str, card: dict, fields) -> float:
     """How well one word of the search fits the card, 0 for not at all."""
+    # The kind says more than a translated tag (2.0 * 0.8): «pessoa» is a character before the icon of a person.
     root, alike = stem(word), _glossary().get(stem(word), set())
-    best = 1.5 if _kinds().get(root) == card["kind"] else 0.0
+    best = 1.7 if _kinds().get(root) == card["kind"] else 0.0
     for weight, translated, found in fields:
         for w in found:
             fit = 1.0 if stem(w) == root else 0.8 if translated and stem(w) in alike else 0.6 if len(word) >= 4 and w.startswith(word) else 0.0
@@ -94,5 +95,6 @@ def search(cards: list[dict], text: str) -> tuple[list[dict], str]:
         key = max((i for i in range(len(asked)) if count[i]), key=lambda i: (stem(asked[i]) not in _kinds(), rare[i]))
         found = [(c, f) for c, f in fits if f[key]]
         kept = asked[key]
-    ranked = sorted(found, key=lambda cf: (-sum(a * b for a, b in zip(cf[1], rare)), cf[0]["title"].lower(), cf[0]["id"]))
+    # At the same score the piece comes before the scene that has it inside.
+    ranked = sorted(found, key=lambda cf: (-sum(a * b for a, b in zip(cf[1], rare)), cf[0]["kind"] == "template", cf[0]["title"].lower(), cf[0]["id"]))
     return [c for c, _ in ranked], kept

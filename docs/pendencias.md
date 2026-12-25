@@ -241,7 +241,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 ### Material de teste e ferramentas
 
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
-149. **A biblioteca não acha o navio.** Buscar «navio» não traz nada, embora o motor tenha o ícone `ship`, em `data.ghost-icon`.
 133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
     Falta uma regra única em `.gitattributes`.
 134. **Erros da API que não dizem a causa.** Serviço novo numa rota derruba os testes que montam a API à mão, com «The input does
