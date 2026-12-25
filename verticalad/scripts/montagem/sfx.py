@@ -1,8 +1,8 @@
-"""Locally synthesized sound effects (no third-party samples, so no licence question).
+"""Sound effects: synthesized here (no third-party samples, so no licence question) or a recording with owner and licence.
 
 Events come from edit.json "sfx": {"type", "at" (anchor), optional "pan" -1..1, "gain" (peak 0..1; 0 is mute,
 absent is the volume of the type) and type parameters}. Types: pop(freq,dur), click, tick, ding, whoosh(dur, up), glitch(dur),
-impact, typing(until), ticks(count, step).
+impact, typing(until), ticks(count, step), file(file or library, start, dur, until): a recording, read by sfxfile.py.
 """
 from __future__ import annotations
 
@@ -114,8 +114,11 @@ def render(events: list[tuple[float, np.ndarray, float]], duration: float, path:
     n = int(duration * SR)
     L = np.zeros(n + SR); R = np.zeros(n + SR)
     for at, x, pan in events:
-        i = max(0, int(at * SR)); j = min(len(L), i + len(x)); x = x[:j - i]
-        L[i:j] += x * np.sqrt((1 - pan) / 2); R[i:j] += x * np.sqrt((1 + pan) / 2)
+        i = max(0, int(at * SR)); j = min(len(L), i + x.shape[-1]); x = x[..., :max(0, j - i)]
+        if not x.shape[-1]:
+            continue                            # an effect anchored after the end of the video
+        left, right = (x[0], x[-1]) if x.ndim == 2 else (x, x)        # a recording may bring its own two sides
+        L[i:j] += left * np.sqrt((1 - pan) / 2); R[i:j] += right * np.sqrt((1 + pan) / 2)
     st = np.clip(np.stack([L[:n], R[:n]], 1), -1, 1)
     with wave.open(path, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)

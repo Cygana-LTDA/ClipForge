@@ -45,7 +45,7 @@ public sealed partial class SequenceReviewTests
         Assert.Throws<InvalidDataException>(() => SequenceService.ToRevision(row));
     }
 
-    /// <summary>The phone writes a standing video as a lying one with a rotation: its size alone would let it in.</summary>
+    /// <summary>Not without a choice. The phone writes a standing video as a lying one with a rotation: its size alone would let it in.</summary>
     [Theory]
     [InlineData("s=180x320", false)]
     [InlineData("s=320x180", true)]
@@ -62,22 +62,56 @@ public sealed partial class SequenceReviewTests
         var refused = await Assert.ThrowsAsync<ArgumentException>(() =>
             sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Deitada", [new(Guid.NewGuid(), null)], "horizontal"), default));
         Assert.Contains("Este original tem 180 × 320", refused.Message);
-        Assert.Equal("format", Assert.Single((await Assert.ThrowsAsync<MontageException>(() => sequences.MontageAsync(project, Lying(null), true, default))).Problems).Field);
-        Assert.Null((await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Vertical", [new(Guid.NewGuid(), null)], "vertical"), default)).Document.Format);
+        Assert.Equal("original", Assert.Single((await Assert.ThrowsAsync<MontageException>(() => sequences.MontageAsync(project, Lying(null), true, default))).Problems).Field);
+    }
+
+    private const string StandingPicture = "color=c=red:s=180x320:r=30:d=0.2";
+    private static SaveSequenceRequest Chosen() => new(Guid.NewGuid(), null, "Deitada", [new(Guid.NewGuid(), null)], "horizontal", new("fit", "blur"));
+
+    [Fact]
+    public async Task TheChoiceForTheOriginalIsPartOfTheRequestAndOnlyOfTheHorizontal()
+    {
+        var (project, _, _, _, sequences) = await SetupAsync(false, StandingPicture, "anullsrc=r=48000:d=0.2", .2);
+        Assert.Contains("só vale no vídeo deitado", (await Assert.ThrowsAsync<ArgumentException>(() =>
+            sequences.SaveAsync(project, Chosen() with { Format = null }, default))).Message);
+        var request = Chosen();
+        var first = await sequences.SaveAsync(project, request, default);
+        Assert.Equal(new SequenceOriginal(180, 320, null, "fit", "blur"), first.Document.Original);
+        Assert.Equal(first.Revision.Id, (await sequences.SaveAsync(project, request, default)).Revision.Id);
+        await Assert.ThrowsAsync<SequenceConflictException>(() => sequences.SaveAsync(project, request with { Original = new("fill") }, default));
     }
 
     [Fact]
-    public async Task ACutFramedForTheVerticalDoesNotEnterTheHorizontalAndACaptionedOneDoes()
+    public async Task TheNextVersionsKeepTheChoiceUntilAnotherOneIsGiven()
+    {
+        var (project, _, _, _, sequences) = await SetupAsync(false, StandingPicture, "anullsrc=r=48000:d=0.2", .2);
+        var first = await sequences.SaveAsync(project, Chosen(), default);
+        var cut = await sequences.AssembleAsync(project, Batch(first.Revision.Id, "Corte", new TrimSegment(first.Document.Segments[0].Id, 0, 3, null, "close")), false, default);
+        var montage = await sequences.MontageAsync(project, Lying(cut.Revision!.Id) with { Segments = [new(null, 0, .1m, null, null, null, null)] }, false, default);
+        Assert.All([cut.Document, montage.Document], document => Assert.Equal(first.Document.Original, document.Original));
+        var again = await sequences.MontageAsync(project, Lying(montage.Revision!.Id) with { Original = new("fill"), Segments = [new(null, 0, .1m, null, null, null, null)] }, true, default);
+        Assert.Equal(new SequenceOriginal(180, 320, null, "fill"), again.Document.Original);
+    }
+
+    [Fact]
+    public async Task ACutThatLeavesPartOfTheScreenEmptyDoesNotEnterTheHorizontalAndACaptionedOneDoes()
     {
         var (project, _, factory, _, sequences) = await SetupAsync(false, LyingPicture);
         var plain = await CutAsync(new(), new(false, [new("c", 0, .2, "Oi")]));
-        var framed = await CutAsync(new(Scale: 1.2), new(false, []));
+        var framed = await CutAsync(new(Scale: .8), new(false, []));
+        var closer = await CutAsync(new(Scale: 1.2), new(false, []));
         var captioned = await CutAsync(new(), new(true, [new("c", 0, .2, "Oi")]));
         var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Cortes", [new(Guid.NewGuid(), plain)], "horizontal"), default);
-        Assert.Contains("a posição de um corte salvo", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(framed))).Message);
+        Assert.Contains("O enquadramento deste corte salvo deixa parte", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(framed))).Message);
         var refused = await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.AssembleAsync(project,
             Batch(saved.Revision.Id, "Insere", new InsertSegment(Guid.NewGuid(), framed, 18, "gap")), true, default));
-        Assert.Contains("a posição de um corte salvo", refused.Message);
+        Assert.Contains("O enquadramento deste corte salvo deixa parte", refused.Message);
+        // The zoom starts from the framing of the cut, and nothing of it is left behind.
+        var near = Guid.NewGuid();
+        var zoomed = await sequences.AssembleAsync(project, Batch(saved.Revision.Id, "Insere", new InsertSegment(near, closer, 18, "gap"),
+            new ZoomSegment(near, "in", 20, null, new(.5, .5, .2, .2), 1.5, 3, null)), true, default);
+        var look = zoomed.Document.Assembly!.Segments.Single(item => item.Input.Id == near).VideoFinish!.Settings;
+        Assert.Equal(("fill", "black", 1.2, 1.8), (look.Fit, look.Background, look.Keys!["scaleX"][0].Value, Math.Round(look.Keys["scaleX"][^1].Value, 6)));
         Assert.Equal("Oi", Assert.Single((await SaveCutAsync(captioned)).Document.Tracks.Single(track => track.Kind == "captions").Items).Text);
 
         Task<SequenceRevision> SaveCutAsync(Guid edit) =>

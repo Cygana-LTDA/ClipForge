@@ -475,7 +475,8 @@ public static class VerticalAdEditContract
                     continue;
                 }
                 // Synthesis parameters belong to sfx.py; the contract only pins the type and the anchors.
-                reader.RequiredString(effect, "type", path + ".type", 40);
+                // The exception is a recording, which only enters with a safe path, an owner and a licence.
+                if (reader.RequiredString(effect, "type", path + ".type", 40) == "file") ReadSfxFile(reader, effect, path);
                 ReadAnchor(reader, effect, "at", path + ".at", takesById, required: true);
                 ReadAnchor(reader, effect, "until", path + ".until", takesById, required: false);
             }
@@ -1399,6 +1400,49 @@ public static class VerticalAdEditContract
             }
         }
         return new(scale, cropX, cropY, faceX, faceY);
+    }
+
+    // adlib.SFX_FILE_EXT, SFX_FILE_KEYS, SFX_FILE_RANGES and SFX_LIBRARY_ID.
+    private static readonly string[] SfxFileExtensions = [".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac"];
+    private static readonly string[] SfxFileKeys = ["type", "at", "until", "file", "library", "owner", "license", "gain", "pan", "start", "dur"];
+    private static readonly (string Key, double Min, double Max)[] SfxFileRanges =
+        [("gain", 0, 1), ("pan", -1, 1), ("start", 0, 600), ("dur", 0.001, 600)];
+    private static readonly Regex SfxLibraryId = new(@"^[a-z0-9-]+/(sound|track)/[A-Za-z0-9][A-Za-z0-9._:@-]*\z", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// An effect that is a recording (<c>"type": "file"</c>, <c>adlib.validate_sfx_file</c>): a path inside the folder of
+    /// edit.json with <c>owner</c> and <c>license</c>, or the id of a library sound, whose card already says both.
+    /// </summary>
+    private static void ReadSfxFile(ContractReader reader, JsonElement effect, string path)
+    {
+        foreach (var property in effect.EnumerateObject().Where(property => !SfxFileKeys.Contains(property.Name)))
+            reader.Error("unknown_field", $"{path}.{property.Name}", $"O efeito de arquivo aceita {string.Join(", ", SfxFileKeys)}.");
+        if (ContractReader.Has(effect, "file") == ContractReader.Has(effect, "library"))
+            reader.Error("invalid_value", path, "O efeito de arquivo precisa de file (dentro da pasta do edit.json) ou de library (um id), um dos dois.");
+        else if (ContractReader.Has(effect, "library"))
+        {
+            if (reader.RequiredString(effect, "library", path + ".library", 300) is { } id && !SfxLibraryId.IsMatch(id))
+                reader.Error("invalid_value", path + ".library", "library deve ser o id de um som da biblioteca, como pixelstudio/sound/trovao.");
+            foreach (var key in new[] { "owner", "license" })
+                if (ContractReader.Has(effect, key))
+                    reader.Error("invalid_value", $"{path}.{key}", "Dono e licença de um som da biblioteca vêm dela.");
+        }
+        else
+        {
+            if (reader.RequiredString(effect, "file", path + ".file", 1000) is { } file)
+            {
+                var parts = file.Split('/', '\\');
+                if (parts[0].Length == 0 || file.Contains(':') || parts.Contains(".."))
+                    reader.Error("invalid_path", path + ".file", "file deve ficar dentro da pasta do edit.json, sem unidade de disco nem \"..\".");
+                else if (!SfxFileExtensions.Any(extension => file.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
+                    reader.Error("invalid_value", path + ".file", $"file deve terminar em {string.Join(", ", SfxFileExtensions)}.");
+            }
+            reader.RequiredString(effect, "owner", path + ".owner", 1000);
+            reader.RequiredString(effect, "license", path + ".license", 1000);
+        }
+        foreach (var (key, min, max) in SfxFileRanges)
+            if (effect.TryGetProperty(key, out var value))
+                reader.ReadNumber(value, $"{path}.{key}", min, max, exclusiveMinimum: false, allowNull: false);
     }
 
     private static VerticalAdMusic? ReadMusic(ContractReader reader, JsonElement root, IReadOnlyDictionary<string, VerticalAdTake> takes)

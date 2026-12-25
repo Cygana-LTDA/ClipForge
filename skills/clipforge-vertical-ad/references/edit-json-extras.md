@@ -6,6 +6,7 @@ Conteúdo:
 
 - [Ganchos (`hooks`)](#ganchos-hooks): aberturas alternativas sobre o mesmo miolo;
 - [Final da trilha](#final-da-trilha): licenciada, gerada sob medida e `"ending": "outro"`;
+- [Efeito de arquivo](#efeito-de-arquivo-sfx-com-type-file): uma gravação ou um som da biblioteca no `sfx`;
 - [Tarja e desfoque (`redact`)](#tarja-e-desfoque-redact);
 - [Arquivos gerados na pasta de trabalho](#arquivos-gerados-na-pasta-de-trabalho);
 - [Trocar a trilha depois (`music.py apply`)](#trocar-a-trilha-depois-musicpy-apply): catálogo, `measureCheck` e `apply`.
@@ -44,6 +45,18 @@ Um gancho precisa mudar `title`, `takes` ou `intro`; campo desconhecido é erro.
 - **Licenciada:** `ending {start, at, ...}` emenda o final real da faixa; sem `ending`, 1 s de fade-out no fim.
 - **Gerada sob medida** (`musicgen.py --edit`, duração = total do vídeo, origem `generated` no catálogo ou na nota): sem `ending`, o build **não** faz o fade-out quando a faixa, a partir do início usado, dura o vídeo inteiro (tolerância 0,05 s): ela já termina na cadência.
 - **Gerada genérica** (por exemplo 30 s num vídeo de 22 s): `"ending": "outro"`. O trecho da faixa a partir de `outroAt` entra em total − (duração da faixa − `outroAt`), sem alinhamento ao compasso e sem fade (só 20 ms de declique na emenda), para a batida final cair no último quadro. `outroAt` vem de `music.outroAt`, do catálogo ou da nota (`Final:`). Erro se a emenda cair antes da virada.
+
+## Efeito de arquivo (`sfx` com `"type": "file"`)
+
+```json
+{ "type": "file", "file": "sons/porta.wav", "owner": "livre", "license": "gravação própria, sem restrição", "at": "R1:porta", "gain": 0.6 }
+{ "type": "file", "library": "pixelstudio/sound/trovao", "at": "R2-0.3" }
+```
+
+- **`file`:** WAV, MP3, M4A, AAC, OGG, OGA, OPUS ou FLAC dentro da pasta do `edit.json`. Caminho absoluto, `..`, endereço da internet e atalho que leva para fora são recusados. Pede `owner` (de quem é) e `license` (com que direito entra). O arquivo só é lido, nunca alterado, e nada é baixado.
+- **`library`:** o id de um som da biblioteca (`python -m library list --kind sound`), com a variante depois de dois-pontos quando ele tem várias (`pixelstudio/sound/patinho:triste`). Dono e licença vêm da ficha; sem eles, o som não entra.
+- **Opcionais:** `gain` (pico de 0 a 1; sem ele, o volume gravado), `pan` (−1 a 1), `start` e `dur` (segundos do arquivo) e `until` (âncora em que o som para). Um arquivo estéreo mantém os dois lados. O limite é de 10 minutos por arquivo.
+- O build diz no log o som, o momento, o dono e a licença.
 
 ## Tarja e desfoque (`redact`)
 

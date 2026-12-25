@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request, requestResponse } from './projectMedia'
+import { boardWidth } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 import SequenceAssetImport, { AssetCredits } from './SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from './sequenceAssembly'
 
@@ -115,6 +117,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
 export function SequenceBrollPreview({ path, body, items, duration }: {
   path: string; body: string; items: BrollPlacement[]; duration: number
 }) {
+  const { format } = useSequenceScreen()
   const [chosen, setChosen] = useState(items[0].id)
   const [image, setImage] = useState('')
   const [failure, setFailure] = useState('')
@@ -157,7 +160,7 @@ export function SequenceBrollPreview({ path, body, items, duration }: {
     </div>}
     {busy && <p role="status">Renderizando as bordas…</p>}
     {failure && <p role="alert">{failure}</p>}
-    {image && <figure style={{ maxWidth: 4 + frames.length * 274 }}>
+    {image && <figure style={{ maxWidth: boardWidth(format, frames.length) }}>
       <img src={image} alt={`B-roll nos quadros ${frames.join(', ')}, da esquerda para a direita`} />
       <figcaption style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
         {frames.map(frame => <span key={frame}>{frame} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}

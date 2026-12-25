@@ -24,7 +24,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         // change must still recover the original execution and its frozen values.
         var spec = input.Resolve(document, reference?.Document.DurationFrames,
             input.Mode == SequenceReviewRequest.AudioLevelMode && input.AudioLevel?.Profile is null
-                ? previous is null ? SequenceAudioDeliveryProfile.Local(configuration)
+                ? previous is null ? SequenceAudioDeliveryProfile.Local(configuration, document.Format)
                     : SequenceReviewJson.Read<SequenceReviewSpec>(previous.SpecJson).AudioLevel?.Profile
                 : null);
         var specJson = SequenceReviewJson.Write(spec);
@@ -378,7 +378,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             return new(other, Hash(reference.DocumentJson));
         }
         var original = SequenceProjection.Build(document.SequenceId, "Original", document.Source,
-            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])], document.Format);
+            [new(document.SequenceId, null, null, "Original", 0, document.Source.DurationMicroseconds / 1_000_000m, null, [])], document.Format, document.Original);
         return new(original, Hash(SequenceReviewJson.Write(original)));
     }
 

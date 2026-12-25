@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.25.0"
+  version: "1.26.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -46,7 +46,7 @@ na área Edição, use a
   (passo 4). Esquete de diálogo: a montagem no papel também espera o ok.
 - **Trilha, se houver, só licenciada ou gerada e aprovada.** Música só com licença confirmada pelo usuário
   ou gerada por `musicgen.py` e aprovada por ele **depois de ouvir**. Pergunte antes de baixar
-  qualquer faixa. Os efeitos sonoros são sintetizados por `sfx.py`.
+  qualquer faixa. Efeito sonoro é sintetizado por `sfx.py` ou é arquivo com dono e licença.
 - **Whisper primeiro, máquina depois.** Todo comando que carrega o Whisper passa pela fila do
   Whisper (`whisper_lock.py`) e só depois pede vaga ao agendador da máquina; render sempre pela
   fila ([fila-da-maquina.md](references/fila-da-maquina.md)). Ao cancelar à força, pare a árvore

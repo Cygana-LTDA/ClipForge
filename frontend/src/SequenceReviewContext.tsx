@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request } from './projectMedia'
 import type { AssemblyResult, RevisionInfo, SequenceRevision } from './sequenceAssembly'
-import { jsonPost, reviewIsActive, reviewModes, reviewStatusText } from './sequenceReviewApi'
+import { useSequenceScreen } from './useSequenceScreen'
+import { jsonPost, reviewIsActive, reviewModeName, reviewStatusText } from './sequenceReviewApi'
 import type { ReviewJob, ReviewMode, ReviewStatus } from './sequenceReviewApi'
 
 type FrameWindow = { startFrame: number; endFrame: number }
@@ -66,6 +67,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
   const duration = revision.document.durationFrames
   const sectionId = useId()
   const panel = useRef<HTMLElement>(null)
+  const { format } = useSequenceScreen()
   const [query, setQuery] = useState(() => initialQuery(duration))
   const [start, setStart] = useState(String(query.startFrame))
   const [end, setEnd] = useState(String(query.endFrame))
@@ -246,7 +248,7 @@ export default function SequenceReviewContext({ path, revision, history }: {
     {failure && <div className="sequence-feedback"><p role="alert">{failure}</p>
       <button className="secondary" type="button" onClick={() => { setFailure(''); setReload(value => value + 1) }}>Recarregar pacote</button></div>}
     {watch && <div className="sequence-heading">
-      <p role="status">{reviewModes[watch.mode]} · {reviewStatusText(live?.status ?? watch.status, live?.progress ?? watch.progress)}</p>
+      <p role="status">{reviewModeName(watch.mode, format.name)} · {reviewStatusText(live?.status ?? watch.status, live?.progress ?? watch.progress)}</p>
       <button className="secondary" type="button" onClick={() => {
         setWatch(null)
         setReload(value => value + 1)
@@ -338,12 +340,12 @@ export default function SequenceReviewContext({ path, revision, history }: {
       <h4>Execuções do trecho</h4>
       <ul>{visibleJobs.map(job => <li key={job.id}>
         <div className="sequence-heading">
-          <strong>{reviewModes[job.mode]} · {range(job)}</strong>
+          <strong>{reviewModeName(job.mode, format.name)} · {range(job)}</strong>
           <span role="status">{reviewStatusText(job.status, job.progress, job.cacheStatus)}</span>
         </div>
         {job.error && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.error}</p>}
         <div className="assembly-actions">
-          <a href={pageLink({ ...query, jobId: job.id })} aria-label={'Retomar execução ' + reviewModes[job.mode]}>Retomar execução</a>
+          <a href={pageLink({ ...query, jobId: job.id })} aria-label={'Retomar execução ' + reviewModeName(job.mode, format.name)}>Retomar execução</a>
           {reviewIsActive(job) && job.id !== watch?.id &&
             <button className="secondary" type="button" onClick={() => { setLive(job); setWatch(job) }}>Acompanhar</button>}
           {job.cancelHref && reviewIsActive(job) && job.id !== watch?.id &&

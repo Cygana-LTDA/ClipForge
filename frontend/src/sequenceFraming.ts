@@ -3,6 +3,7 @@
  * render graph (docs/index.html#enquadramento-fonte). The fixture source-framing.json keeps them together.
  */
 import { fitCurve, parseCurve } from '../../animation/src/time/curve.ts'
+import { frameFormat } from './frameFormats.ts'
 
 export type FramingPoint = { frame: number; x: number; y: number; curve: string }
 export type SourceFraming = { points: FramingPoint[]; size: number; aspect: number }
@@ -45,10 +46,10 @@ export function framingWindow({ points, size, aspect }: SourceFraming, frame: nu
   return { left: travel('x', sourceWidth, width), top: travel('y', sourceHeight, height), width, height }
 }
 
-/** Size of the window on the 1080 × 1920 canvas, before the position and scale keys. */
-export function framedPicture(aspect: number, fill: boolean) {
-  const byWidth = fill ? aspect <= 9 / 16 : aspect >= 9 / 16
-  return byWidth ? { width: 1080, height: 1080 / aspect } : { width: 1920 * aspect, height: 1920 }
+/** Size of the window on the screen of the sequence, before the position and scale keys. */
+export function framedPicture(aspect: number, fill: boolean, { width, height }: { width: number; height: number } = frameFormat()) {
+  const byWidth = fill ? aspect <= width / height : aspect >= width / height
+  return byWidth ? { width, height: width / aspect } : { width: height * aspect, height }
 }
 
 /** Places the centre of the window at a frame: moves the point already there or adds one, keeping the order. */

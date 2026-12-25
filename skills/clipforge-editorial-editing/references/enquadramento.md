@@ -34,7 +34,7 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 
 Na tela, **Compor e tratar imagem → Recorte da fonte → Enquadramento que se move na fonte** mostra o original com a janela por cima: arraste a janela em cada quadro que importa e confira ao lado o que vai aparecer. Em **Indicar uma região**, arraste de um canto ao outro em volta de quem seguir. Os campos numéricos continuam valendo.
 
-Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
+Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16; na deitada, 1.7778. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
 
 ## Aplique um preset de zoom na sequência
 

@@ -1,0 +1,75 @@
+"""An effect that is a recording (`sfx[]` with "type": "file"; adlib.validate_sfx_file and scripts/montagem/sfxfile.py)."""
+import json
+import wave
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+import adlib
+import sfx
+import sfxfile
+
+CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "overlay" / "sfx-file.json").read_text(encoding="utf-8"))["cases"]
+EV = {"type": "file", "file": "s.wav", "owner": "livre", "license": "gravação própria"}
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
+def test_the_entry_has_a_safe_path_an_owner_and_a_license(case):
+    if case["valid"]:
+        adlib.validate_optional_fields({"sfx": case["value"]})
+    else:
+        with pytest.raises(ValueError, match=r"sfx\[0\]"):
+            adlib.validate_optional_fields({"sfx": case["value"]})
+
+
+def write(path: Path, left, right) -> None:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(sfx.SR)
+        w.writeframes((np.stack([left, right], 1) * 32767).astype(np.int16).tobytes())
+
+
+def test_the_recording_plays_as_it_is_with_gain_cut_and_both_sides(tmp_path):
+    t = np.arange(sfx.SR) / sfx.SR
+    write(tmp_path / "s.wav", .5 * np.sin(2 * np.pi * 440 * t), np.zeros(sfx.SR))
+    before = (tmp_path / "s.wav").read_bytes()
+    ed = SimpleNamespace(path=tmp_path / "edit.json")
+    own = sfxfile.samples(ed, EV, 1.0, None)
+    assert own.shape == (2, sfx.SR) and abs(np.abs(own[0]).max() - .5) < .001 and not own[1].any()
+    assert abs(np.abs(sfxfile.samples(ed, {**EV, "gain": .9}, 1.0, None)).max() - .9) < 1e-6
+    assert not sfxfile.samples(ed, {**EV, "gain": 0}, 1.0, None).any()
+    cut = sfxfile.samples(ed, {**EV, "start": .25, "dur": .5}, 1.0, 1.1)       # the nearest end wins
+    assert abs(cut.shape[1] - .1 * sfx.SR) < 2 and cut[0, 0] == cut[0, -1] == 0
+    sfx.render([(1.0, own, 0.0)], 2.5, str(tmp_path / "out.wav"))
+    with wave.open(str(tmp_path / "out.wav")) as w:
+        out = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2)
+    assert out[sfx.SR:2 * sfx.SR, 0].any() and not out[:sfx.SR].any() and not out[:, 1].any()
+    assert (tmp_path / "s.wav").read_bytes() == before
+
+
+def test_what_is_not_sound_or_leaves_the_folder_is_refused(tmp_path, monkeypatch):
+    home = tmp_path / "ad"
+    home.mkdir()
+    ed = SimpleNamespace(path=home / "edit.json")
+    # a playlist named .wav, which FFmpeg would follow to other files
+    (home / "s.wav").write_text("#EXTM3U\n#EXTINF:1,\nfile:///C:/x.wav\n", encoding="utf-8")
+    with pytest.raises((ValueError, RuntimeError)):
+        sfxfile.samples(ed, EV, 0.0, None)
+    # a link inside the folder that leads outside it (resolve() is what follows it, on every system)
+    monkeypatch.setattr(Path, "resolve", lambda self, *a: tmp_path / "other" / self.name if self.name == "s.wav" else self)
+    with pytest.raises(ValueError, match="fora da pasta"):
+        sfxfile.video_file(ed, "s.wav")
+
+
+def test_a_library_sound_brings_its_own_owner_and_license(monkeypatch):
+    from library import index
+    card = {"id": "pixelstudio/sound/trovao", "module": "pixelstudio", "kind": "sound", "owner": "livre", "license": "ClipForge",
+            "source": "pixelstudio/acervo/sons/clima.py"}
+    monkeypatch.setattr(index, "load", lambda: SimpleNamespace(cards=[card, {**card, "id": "x/sound/sem", "license": ""}]))
+    sfxfile.library_sound.cache_clear()
+    assert sfxfile.library_sound("pixelstudio/sound/trovao") == (None, "livre", "ClipForge")
+    for ref, why in (("x/sound/sem", "sem licença"), ("pixelstudio/sound/nada", "não é um som")):
+        with pytest.raises(ValueError, match=why):
+            sfxfile.library_sound(ref)
+    sfxfile.library_sound.cache_clear()

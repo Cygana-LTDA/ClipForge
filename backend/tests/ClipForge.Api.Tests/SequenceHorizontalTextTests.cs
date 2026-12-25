@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -140,6 +141,20 @@ public sealed class SequenceHorizontalTextTests
             Assert.True(low.Proposal.Bounds!.Bottom <= 944);
         }
         finally { Directory.Delete(work, true); }
+    }
+
+    [Fact]
+    public void TheCapabilitiesBringThePlacesAndTheReadingProfileOfEachScreen()
+    {
+        var screens = JsonSerializer.SerializeToElement(SequenceAssemblyContract.Capabilities(), SequenceAssemblyContract.Json).GetProperty("formats").GetProperty("screens");
+        foreach (var (name, screen, bottom) in new[] { ("vertical", SequenceGeometry.Vertical, 1520), ("horizontal", SequenceGeometry.Horizontal, 944) })
+        {
+            var published = screens.GetProperty(name);
+            Assert.Equal(screen.TextPresets["clean-caption"].Y, published.GetProperty("textPresets").GetProperty("clean-caption").GetProperty("y").GetDouble());
+            Assert.Equal(screen.Title["y"].Max, published.GetProperty("title").GetProperty("y").GetProperty("max").GetDouble());
+            Assert.Equal(screen.TimedTitle["x"].Min, published.GetProperty("timedTitle").GetProperty("x").GetProperty("min").GetDouble());
+            Assert.Equal(bottom, published.GetProperty("textLegibility").GetProperty("bottom").GetInt32());
+        }
     }
 
     private static string Arial => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arialbd.ttf");

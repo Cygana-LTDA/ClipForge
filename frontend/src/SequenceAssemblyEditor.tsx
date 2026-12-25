@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
 import { isRefusal, request } from './projectMedia'
@@ -23,7 +23,9 @@ import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
 import SequenceMusicEditor from './SequenceMusicEditor'
 import { musicNote } from './sequenceMusic'
-import type { MusicCapabilities } from './sequenceMusic'
+import { finishingOn } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
+import type { CapabilitiesState } from './useSequenceScreen'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import type { StageReframe } from './SequenceReframeReport'
@@ -107,8 +109,8 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
   }
 }
 
-export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, onActivity, renderPlan, renderReview }: {
-  path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
+export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity, renderPlan, renderReview }: {
+  path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean; capabilities: CapabilitiesState
   onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
   onActivity: RecordActivity
   renderPlan: (document: SequenceDocument) => ReactNode
@@ -119,9 +121,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const [operationName, setOperationName] = useState(basis.revision.name)
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
-  const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities; music?: MusicCapabilities } | null>(null)
-  const [capabilitiesError, setCapabilitiesError] = useState('')
   const [previewFrames, setPreviewFrames] = useState(() => new Map<CaptionLayout, number>())
+  const { format, refused } = useSequenceScreen()
+  const finishing = useMemo(() => capabilities ? finishingOn(format, capabilities.finishing) : undefined, [capabilities, format])
   const latest = useRef<{ content: string; requestId: string } | null>(null)
   const draft = preview?.result.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
@@ -129,14 +131,6 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const proposedBroll = preview?.result.document.broll?.items.filter(item => inserted.has(item.id)) ?? []
   const placed = new Set(operations.flatMap(operation => operation.op === 'put-graphics' ? [operation.id] : []))
   const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void request<{ finishing: FinishCapabilities; zoom: ZoomCapabilities; music?: MusicCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
-      .then(result => setCapabilities(result))
-      .catch((reason: Error) => { if (!controller.signal.aborted) setCapabilitiesError(reason.message) })
-    return () => controller.abort()
-  }, [path])
 
   async function send(action: 'preview' | 'apply') {
     const from = readLocation()
@@ -203,15 +197,18 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
       {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
-        finishing={capabilities?.finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
+        finishing={finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
-      <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
-        canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
+      {refused.operations.has('put-broll') ? <Refused name="B-roll com fala contínua" reason={refused.reason} /> :
+        <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
+          canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />}
       <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
-      <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
-        canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
-      {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
+      {refused.operations.has('put-graphics') ? <Refused name="Gráficos do motor de animação (overlay)" reason={refused.reason} /> :
+        <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
+          canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />}
+      {capabilitiesError && <div className="assembly-actions"><p role="alert">O acabamento está indisponível. {capabilitiesError}</p>
+        <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>}
       {!!operations.length && <>
         <ol className="sequence-draft" aria-label="Operações do lote">
           {operations.map((operation, index) => <li key={index}>
@@ -269,11 +266,18 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   </>
 }
 
+/** A whole panel that this screen does not have yet. */
+function Refused({ name, reason }: { name: string; reason: string }) {
+  return <p className="sequence-refused"><strong>{name}</strong> · {reason}.</p>
+}
+
 function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, batch, onAdd }: {
   document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
   finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]
   onAdd: (operation: Operation) => void
 }) {
+  const { refused } = useSequenceScreen()
+  const note = useId()
   const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
   const [id, setId] = useState('')
   const [error, setError] = useState('')
@@ -291,7 +295,11 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const titles = document.assembly?.titles ?? []
-  const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
+  // The panels of B-roll, graphics and music have their own fields.
+  const offered = (Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
+    type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music' && (type !== 'undo' || canUndo))
+  const closed = offered.filter(type => refused.operations.has(type))
+  const canQueue = !refused.operations.has(op) && (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
     ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!needsFinishing(op) || Boolean(finishing)) &&
     (op !== 'delete-title' || titles.length > 0) &&
     (op !== 'zoom' || Boolean(zoom && (entry ? entry.video : selected)))
@@ -307,15 +315,17 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
 
   return <form className="sequence-form" onSubmit={submit}>
     <fieldset disabled={disabled}>
-      <label>Operação de montagem<select value={op} onChange={event => {
+      <label>Operação de montagem<select value={op} aria-describedby={closed.length ? note : undefined} onChange={event => {
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
-        {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
-          type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music').map(type =>
-          (type !== 'undo' || canUndo) && <option value={type} key={type}
-            disabled={((withSegment(type) || type === 'fast-fade') && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
-            {labels[type]}</option>)}
+        {offered.filter(type => !closed.includes(type)).map(type => <option value={type} key={type}
+          disabled={((withSegment(type) || type === 'fast-fade') && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
+          {labels[type]}</option>)}
+        {closed.length > 0 && <optgroup label={refused.reason} disabled>
+          {closed.map(type => <option value={type} key={type}>{labels[type]}</option>)}
+        </optgroup>}
       </select></label>
+      {closed.length > 0 && <p id={note} className="sequence-refused">{refused.reason}: {closed.map(type => labels[type]).join(', ')}.</p>}
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
         {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
           {index + 1} · {segment.label} · quadros {segment.startFrame}–{segment.endFrame}
@@ -421,6 +431,7 @@ function TrackFields({ operation, document, hasAudio, length, entry }: {
 function WordCaptionFields({ limit, path, pin, range, onRange }: {
   limit: number; path: string; pin?: TranscriptPin | null; range: boolean; onRange: (range: boolean) => void
 }) {
+  const { format } = useSequenceScreen()
   const [placed, setPlaced] = useState(false)
   return <>
     <p>As legendas deste intervalo são refeitas com o tempo de cada palavra da transcrição. O texto que você já corrigiu continua.</p>
@@ -432,8 +443,8 @@ function WordCaptionFields({ limit, path, pin, range, onRange }: {
     <label className="assembly-check"><input type="checkbox" name="wordPlacement" checked={placed}
       onChange={event => setPlaced(event.target.checked)} /> Escolher a posição destas legendas</label>
     {placed && <div className="assembly-pair">
-      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={1080} step="any" required /></label>
-      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={1920} step="any" required /></label>
+      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={format.width} step="any" required /></label>
+      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={format.height} step="any" required /></label>
     </div>}
   </>
 }

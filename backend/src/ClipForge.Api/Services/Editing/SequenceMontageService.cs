@@ -39,7 +39,7 @@ public static class SequenceMontageContract
     internal static object Capabilities => new
     {
         contract = SequenceMontage.Contract, version = SequenceMontage.Version, SequenceMontage.Layouts,
-        SequenceMontage.MinPartHeight, SequenceMontage.MaxGap, maxBreathSeconds = SequenceMontage.MaxBreath,
+        SequenceMontage.MinPartHeight, SequenceMontage.MinPartWidth, SequenceMontage.MaxGap, maxBreathSeconds = SequenceMontage.MaxBreath,
         maxLayers = SequenceAssembler.MaxSegments, maxPoints = SequenceFraming.MaxPoints, maxTitles = SequenceTitles.MaxItems, MaxBytes, formats = FrameFormat.All.Select(format => format.Name)
     };
 }
@@ -63,10 +63,11 @@ public sealed partial class SequenceService
         try { format = SequenceFormat.Next(before, montage.Format); }
         catch (ArgumentException error) { throw new MontageException("format", error.Message); }
         var created = current is null ? await sources.ReadAsync(project, ct) : null;
-        if (created is not null && SequenceHorizontal.Is(format))
+        var original = before?.Original;
+        if (created is not null || montage.Original is not null)
         {
-            try { await sources.RequireHorizontalAsync(project, ct); }
-            catch (ArgumentException error) { throw new MontageException("format", error.Message); }
+            try { original = await sources.ReadOriginalAsync(project, format, montage.Original, ct); }
+            catch (ArgumentException error) { throw new MontageException("original", error.Message); }
         }
         var music = await MontageMusicAsync(projectId, montage.Music, ct);
 
@@ -83,7 +84,7 @@ public sealed partial class SequenceService
         var source = created ?? before!.Source;
         var sequenceId = sequence?.Id ?? SequenceMontage.IdFor(montage.RequestId ?? Guid.Empty, "sequence");
         var result = SequenceMontage.Compile(montage, new(sequenceId, source, project.Width, project.Height,
-            await MontageTranscriptAsync(db, source, montage.Transcript, ct), music, format), ct);
+            await MontageTranscriptAsync(db, source, montage.Transcript, ct), music, format, original), ct);
         var problems = Enumerable.Range(0, montage.Titles?.Length ?? 0)
             .Select(index => (Index: index, Message: SequenceTitleMotion.Problem(result.Document, SequenceMontage.TitleId(montage.RequestId ?? Guid.Empty, index))))
             .Where(item => item.Message is not null).Select(item => new MontageProblem($"titles[{item.Index}].keys", item.Message!)).ToArray();
@@ -115,7 +116,7 @@ public sealed partial class SequenceService
         {
             var result = SequenceMontage.Compile(montage, new(row.SequenceId, saved.Document.Source, project.Width, project.Height,
                 await MontageTranscriptAsync(db, saved.Document.Source, montage.Transcript, ct),
-                await MontageMusicAsync(projectId, montage.Music, ct), saved.Document.Format), ct);
+                await MontageMusicAsync(projectId, montage.Music, ct), saved.Document.Format, saved.Document.Original), ct);
             return new(saved.Revision, saved.Document, result.Segments, result.Notes.Count == 0 ? null : result.Notes, warnings);
         }
         // The revision is the answer. A report that can no longer be rebuilt must not turn a saved clip into an error.

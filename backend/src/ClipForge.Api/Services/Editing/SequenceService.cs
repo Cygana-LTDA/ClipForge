@@ -10,10 +10,11 @@ namespace ClipForge.Api.Services.Editing;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SequenceSegmentRequest(Guid Id, Guid? EditRevisionId);
 
+/// <param name="Original">Only in the horizontal: how an original of another shape enters the screen. Omitted, the choice the sequence has.</param>
 /// <param name="Format"><c>vertical</c> or <c>horizontal</c>, chosen by the first revision. Omitted, the vertical, or the one the sequence has.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveSequenceRequest(Guid RequestId, [property: JsonRequired] Guid? ExpectedCurrentRevisionId,
-    string Name, IReadOnlyList<SequenceSegmentRequest> Segments, string? Format = null);
+    string Name, IReadOnlyList<SequenceSegmentRequest> Segments, string? Format = null, PictureFit? Original = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SelectSequenceRequest(Guid RevisionId, Guid ExpectedCurrentRevisionId);
@@ -66,8 +67,9 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
             RequireCurrent(currentId, request.ExpectedCurrentRevisionId);
         }
         var source = await sources.ReadAsync(project, ct);
-        // The shape of the original is checked once: every later revision is held to the same bytes.
-        if (currentId is null && SequenceHorizontal.Is(request.Format)) await sources.RequireHorizontalAsync(project, ct);
+        // The shape of the original is measured once, or again for a new choice: every later revision is held to the same bytes.
+        var chosen = currentId is null || request.Original is not null ? await sources.ReadOriginalAsync(project, currentId is null ? request.Format
+            : ToRevision(await FindRevisionAsync(db, projectId, currentId.Value, ct)).Document.Format, request.Original, ct) : null;
 
         // SQLite takes the write lock here. Recheck replay and current revision inside the same
         // transaction as the insert so independent app instances cannot fork the same write.
@@ -92,8 +94,9 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         }
 
         var format = SequenceFormat.Next(current, request.Format);
-        var segments = await ResolveSegmentsAsync(db, source, request.Segments, format, ct);
-        var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments, format);
+        var original = chosen ?? current?.Original;
+        var segments = await ResolveSegmentsAsync(db, source, request.Segments, format, original, ct);
+        var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments, format, original);
         var result = await AppendAsync(db, sequence, request.RequestId, request.ExpectedCurrentRevisionId, document, client, ct);
         await transaction.CommitAsync(ct);
         return result;
@@ -136,7 +139,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     }
 
     private static async Task<IReadOnlyList<SequenceSegmentInput>> ResolveSegmentsAsync(AppDbContext db,
-        SequenceSource source, IReadOnlyList<SequenceSegmentRequest> segments, string? format, CancellationToken ct)
+        SequenceSource source, IReadOnlyList<SequenceSegmentRequest> segments, string? format, SequenceOriginal? original, CancellationToken ct)
     {
         var duration = source.DurationMicroseconds / 1_000_000m;
         if (segments[0].EditRevisionId is null)
@@ -160,7 +163,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
             EditRevisionService.Validate(document, (double)duration);
             if ((decimal)document.StartSeconds >= duration)
                 throw new ArgumentException("O início de um corte está fora da duração medida do original.");
-            RequireCutFits(document, format);
+            RequireCutFits(document, format, original);
             var candidate = candidates.SingleOrDefault(c => c.PromotedClipId == edit.ClipId);
             var captions = document.Captions.Enabled
                 ? document.Captions.Cues.Select(c => new SequenceCaption(c.Id, (decimal)c.StartSeconds, (decimal)c.EndSeconds, c.Text)).ToArray()
@@ -199,6 +202,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         if (found.AssemblyRequestHash is not null || found.ParentRevisionId != request.ExpectedCurrentRevisionId || found.Name != request.Name ||
             // Only a first revision takes the vertical from the absence of the field; the others may have inherited any format.
             (request.Format is not null || found.ParentRevisionId is null) && SequenceFormat.Stored(request.Format) != replay.Document.Format ||
+            request.Original is { } original && (original.Fit, original.Background) != (replay.Document.Original?.Fit, replay.Document.Original?.Background) ||
             !replay.Document.Segments.Select(s => new SequenceSegmentRequest(s.Id, s.EditRevisionId)).SequenceEqual(request.Segments))
             throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
         return replay;

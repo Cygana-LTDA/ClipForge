@@ -7,6 +7,7 @@ import SequenceHighlightFields from './SequenceHighlightFields'
 import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
 import { currentMix, currentSound, soundTrackOf, voiceChoice } from './sequenceVoice'
 import type { FinishOperation } from './sequenceFinishForm'
+import { useSequenceScreen } from './useSequenceScreen'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
   Operation, Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
 
@@ -208,6 +209,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
 
 export function Typography({ prefix, label, capabilities, initial }: { prefix: string; label: string; capabilities: FinishCapabilities; initial: FinishType }) {
   const { fonts, heavyFonts } = capabilities
+  const { format } = useSequenceScreen()
   const [font, setFont] = useState(initial.font)
   return <details className="finish-details" open>
     <summary>{label}</summary>
@@ -223,8 +225,8 @@ export function Typography({ prefix, label, capabilities, initial }: { prefix: s
       <NumberField label="Contorno (px)" name={prefix + 'Outline'} initial={initial.outline} min={0} max={12} />
       <NumberField label="Sombra (px)" name={prefix + 'Shadow'} initial={initial.shadow} min={0} max={12} />
       <NumberField label="Espaçamento (px)" name={prefix + 'Tracking'} initial={initial.tracking} min={-4} max={16} />
-      <NumberField label="Posição horizontal (px)" name={prefix + 'X'} initial={initial.x} min={0} max={1080} />
-      <NumberField label="Posição vertical (px)" name={prefix + 'Y'} initial={initial.y} min={0} max={1920} />
+      <NumberField label="Posição horizontal (px)" name={prefix + 'X'} initial={initial.x} min={0} max={format.width} />
+      <NumberField label="Posição vertical (px)" name={prefix + 'Y'} initial={initial.y} min={0} max={format.height} />
       <label className="assembly-check"><input name={prefix + 'Bold'} type="checkbox" defaultChecked={initial.bold} /> Negrito</label>
       {(heavyFonts.includes(font) || initial.weight) && <label className="assembly-check"><input name={prefix + 'Heavy'} type="checkbox"
         defaultChecked={initial.weight === 'heavy'} /> Peso acima do negrito</label>}
