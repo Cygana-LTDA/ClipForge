@@ -9,6 +9,8 @@ FICHAS=[
  {'id': 'balcao_vidro', 'nome': 'balcão de vidro', 'resumo': 'balcão de padaria com vitrine', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 3.4], 'kw': {'pao': True}}},
  {'id': 'caixa_registradora', 'resumo': 'máquina do caixa com tela', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [0, 3], 'kw': {'y': 0}}},
  {'id': 'mesa_massa', 'resumo': 'mesa de madeira enfarinhada', 'canal': 'livre', 'cores': 'padaria.tinge'},
+ {'id': 'bacia', 'nome': 'bacia de metal', 'resumo': 'bacia ou panela de metal, a que fica embaixo da mesa de massa', 'canal': 'livre', 'cores': 'padaria.tinge',
+  'aprovacao': {'palavras': 'Eu gostei dos assets desse daqui', 'data': '2026-12-25', 'onde': 'prova P1, aprovada pelo usuário em 25/12/2026, sobre o vídeo p1-antes-depois'}},
  {'id': 'assadeira', 'resumo': 'assadeira com pãezinhos crus', 'canal': 'livre', 'cores': 'padaria.tinge'},
  {'id': 'bolas', 'resumo': 'bolas de massa', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [[[-0.2, 3, 0.13], [0.1, 3.1, 0.09], [0.3, 2.9, 0.07]]], 'kw': {'y': 0}}},
  {'id': 'lousa', 'resumo': 'lousa com cardápio, na parede direita', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'sem_imagem': True}},
@@ -19,7 +21,7 @@ FICHAS=[
  {'id': 'caixilho', 'resumo': 'moldura de madeira da vitrine', 'canal': 'livre', 'cores': 'padaria.tinge', 'exemplo': {'args': [4.9]}},
 ]
 EXEMPLOS={      # uma chamada que funciona, para copiar (comandos/acervo.py exemplo ID) e para a folha
- 'saco': {'args': [0, 3]}, 'cesto': {'args': [0, 3]}, 'mesa_massa': {'args': [0, 3]}, 'assadeira': {'args': [0, 3, 0.0]},
+ 'saco': {'args': [0, 3]}, 'bacia': {'args': [0, 3]}, 'cesto': {'args': [0, 3]}, 'mesa_massa': {'args': [0, 3]}, 'assadeira': {'args': [0, 3, 0.0]},
  'lousa': {'args': [3.0], 'camera': {'x': 0.4, 'z': 1.6, 'giro': 55}},
  'parede_frente': {'args': [1.0], 'sala': [], 'camera': {'x': 0.2, 'z': 5.5, 'giro': 180}},
 }
@@ -111,6 +113,7 @@ def mesa_massa(S,x,z,w=1.6,d=.78,h=.86):
         for a in (-1,1):
             for b in (-1,1): S.caixa(a*(w/2-.08),0,b*(d/2-.08),.09,h-.08,.09,'tabua',.02)
         with S.nome('sacos_mesa'): saco(S,-.42,.02,10,.26,.72); S.cilindro(.10,.26,0,.17,.16,'metal',.05,r2=.20); S.caixa(.50,.26,0,.32,.18,.3,'papelao')
+def bacia(S,x,z,y=0.): S.cilindro(x,y,z,.17,.16,'metal',.05,r2=.20)      # o mesmo desenho que mesa_massa leva embaixo
 def assadeira(S,x=-1.0,z=4.86,y=.865,col=4,lin=3):
     """Assadeira com pãezinhos crus em grade: cada um é 'pz0'...; estado={'pz3': dict(visivel=False)}."""
     with S.nome('trena'): S.caixa(x+.02,y,z-.31,.70,.012,.045,'ambar',.0,tex=lambda q:(fx(q,q.face=='topo','ambar',4),fx(q,(q.face=='topo')&(np.mod(q.u,.05)<q.fu)&(q.v>.018),'preto',1)),sombra=False); S.caixa(x+.40,y,z-.31,.10,.09,.10,'ambar',.05)

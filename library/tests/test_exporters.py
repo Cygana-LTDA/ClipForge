@@ -196,9 +196,11 @@ def test_every_real_card_is_valid_and_has_its_own_id(real):
 def test_no_real_card_carries_the_folder_of_the_user_or_an_invented_approval(real):
     text = json.dumps([e.items for e in real.values()], ensure_ascii=False)
     assert "clone-reference" not in text and "C:/" not in text and "Users" not in text
-    # only two catalogue entries record the user's words, each as they were said
+    # only these catalogue entries record the user's words, each as they were said
     said = {c["id"]: (c["approval"]["words"], c["approval"]["date"]) for e in real.values() for c in e.items if c["approval"]}
-    assert said == {"pixelstudio/track/irisac_orquestra": ("Gostei da terceira", "2026-12-23"), "pixelstudio/track/cygana_assalto": ("B", "2026-12-24")}
+    assert said == {"pixelstudio/track/irisac_orquestra": ("Gostei da terceira", "2026-12-23"), "pixelstudio/track/cygana_assalto": ("B", "2026-12-24"),
+                    # the pieces of the P1 proof that were not in the library yet
+                    **{f"pixelstudio/object/{n}": ("Eu gostei dos assets desse daqui", "2026-12-25") for n in ("bacia", "desenho_buque_girassois")}}
 
 
 def test_the_sounds_of_the_studio_are_found_in_portuguese(real):
