@@ -1,41 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request, requestResponse } from './projectMedia'
+import { boardWidth, pictureKey } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
+import SequencePictureFit from './SequencePictureFit'
+import SequenceAssetImport, { AssetCredits } from './SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from './sequenceAssembly'
-
-export function BrollCredits({ asset }: { asset: BrollAsset }) {
-  const { credit } = asset
-  return <dl className="sequence-times">
-    <div><dt>Autoria</dt><dd>{credit.creator}</dd></div>
-    <div><dt>Licença</dt><dd>{credit.license}</dd></div>
-    <div><dt>Autorização</dt><dd>{credit.authorization}</dd></div>
-    <div><dt>Data da consulta</dt><dd>{credit.accessedAt}</dd></div>
-    {credit.sourceUrl && <div><dt>Origem</dt><dd><a href={credit.sourceUrl} target="_blank" rel="noreferrer">Consultar origem</a></dd></div>}
-    {credit.licenseUrl && <div><dt>Licença na origem</dt><dd><a href={credit.licenseUrl} target="_blank" rel="noreferrer">Consultar licença</a></dd></div>}
-    {credit.restrictions && <div><dt>Restrições</dt><dd>{credit.restrictions}</dd></div>}
-    {credit.reviewFlags.length > 0 && <div><dt>Alertas de uso</dt><dd>{credit.reviewFlags.map(flag =>
-      ({ brand: 'Marca', identifiable_person: 'Pessoa identificável', sensitive: 'Conteúdo sensível' })[flag] ?? flag).join(', ')}</dd></div>}
-  </dl>
-}
 
 export default function SequenceBrollEditor({ path, items, duration, canStage, onStage }: {
   path: string; items: BrollPlacement[]; duration: number; canStage: boolean; onStage: (operation: BrollOperation) => void
 }) {
   const catalog = `${path}/broll-assets`
+  const { format, pictures } = useSequenceScreen()
   const [open, setOpen] = useState(false)
   const [assets, setAssets] = useState<BrollAsset[] | null>(null)
   const [id, setId] = useState('')
   const [assetId, setAssetId] = useState('')
+  const [picture, setPicture] = useState('')
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState('')
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
-  const pending = useRef<AbortController | null>(null)
   const placement = items.find(item => item.id === id)
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
   const maxDuration = asset?.media.durationSeconds == null ? duration : Math.floor((asset.media.durationSeconds + .000001) * 30)
+
+  function choose(next: string, chosen = '') {
+    setAssetId(next)
+    setPicture(chosen)
+    setSize(null)
+    setError('')
+  }
 
   useEffect(() => {
     if (!open) return
@@ -53,45 +49,6 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     }, 0)
     return () => { window.clearTimeout(timer); controller.abort() }
   }, [catalog, open])
-  useEffect(() => () => pending.current?.abort(), [])
-
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (uploading) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const body = new FormData()
-    const file = fields.get('file')
-    if (!(file instanceof File) || file.size === 0) return
-    const optional = (name: string) => String(fields.get(name) ?? '').trim() || undefined
-    body.set('file', file)
-    body.set('metadata', JSON.stringify({
-      title: fields.get('title'), creator: fields.get('creator'), license: fields.get('license'),
-      authorization: fields.get('authorization'), accessedAt: fields.get('accessedAt'),
-      authorized: fields.has('authorized'), sourceUrl: optional('sourceUrl'), licenseUrl: optional('licenseUrl'),
-      restrictions: optional('restrictions'),
-    }))
-    const controller = new AbortController()
-    pending.current = controller
-    setUploading(true)
-    setError('')
-    setNotice('')
-    try {
-      const result = await request<BrollAsset>(catalog, { method: 'POST', body, signal: controller.signal })
-      if (controller.signal.aborted) return
-      setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result])
-      setAssetId(result.id)
-      setNotice(`${result.credit.title} adicionado ao catálogo.`)
-      form.reset()
-    } catch (reason) {
-      if (!controller.signal.aborted) setError((reason as Error).message)
-    } finally {
-      if (pending.current === controller) {
-        pending.current = null
-        if (!controller.signal.aborted) setUploading(false)
-      }
-    }
-  }
 
   function stage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -108,7 +65,10 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     if (confirmation instanceof HTMLInputElement) confirmation.checked = false
     setError('')
     setNotice('Inserção adicionada ao lote. Simule para conferir as bordas.')
-    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true })
+    // Kept as it was saved when nobody changed it: the API takes a fill with a background, which has no option of its own here.
+    const chosen = picture && picture === pictureKey(placement?.picture) ? placement?.picture : pictures.find(item => item.key === picture)?.value
+    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true,
+      ...(chosen && { picture: chosen }) })
   }
 
   return <details className="finish-details sequence-broll" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -117,8 +77,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
       <select value={placement?.id ?? ''} onChange={event => {
         const item = items.find(item => item.id === event.target.value)
         setId(item?.id ?? '')
-        setAssetId(item?.asset.id ?? '')
-        setError('')
+        choose(item?.asset.id ?? '', pictureKey(item?.picture))
       }}>
         <option value="">Nova inserção</option>
         {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · quadros {item.startFrame}–{item.endFrame}</option>)}
@@ -128,7 +87,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     <form className="sequence-form" onSubmit={stage}>
       <fieldset disabled={!canStage || duration === 0}>
         <label>Asset visual
-          <select value={asset?.id ?? ''} onChange={event => { setAssetId(event.target.value); setError('') }} required>
+          <select value={asset?.id ?? ''} onChange={event => choose(event.target.value)} required>
             <option value="">Selecione um asset</option>
             {asset && !assets?.some(item => item.id === asset.id) && <option value={asset.id}>{asset.credit.title}</option>}
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
@@ -144,9 +103,15 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
         </div>
         {asset && <>
           {asset.media.extension === 'mp4' ?
-            <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata" /> :
-            <img className="sequence-broll-media" src={source} alt={asset.credit.title} loading="lazy" />}
-          <BrollCredits asset={asset} />
+            <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
+              onLoadedMetadata={({ currentTarget }) => setSize({ width: currentTarget.videoWidth, height: currentTarget.videoHeight })} /> :
+            <img className="sequence-broll-media" src={source} alt={asset.credit.title} loading="lazy"
+              onLoad={({ currentTarget }) => setSize({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })} />}
+          <AssetCredits credit={asset.credit} />
+          {pictures.length > 0 && <>
+            <SequencePictureFit label="Imagem que não tem a forma da tela" none="Sem escolha" choices={pictures} value={picture} onChange={setPicture} />
+            {size && <p>Este arquivo tem {size.width} × {size.height}, e a tela tem {format.width} × {format.height}.</p>}
+          </>}
           {asset.media.extension === 'mp4' && <p>Até {maxDuration} quadros na sequência. O áudio do asset fica fora da mixagem.</p>}
           <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
             Confirmei a autorização e os créditos desta inserção
@@ -161,34 +126,8 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
         </div>
       </fieldset>
     </form>
-    <details className="finish-details">
-      <summary>Importar arquivo autorizado</summary>
-      <form className="sequence-form" onSubmit={upload}>
-        <fieldset disabled={uploading}>
-          <label>Arquivo visual<input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4" required /></label>
-          <div className="assembly-pair">
-            <label>Título do asset<input name="title" maxLength={200} required /></label>
-            <label>Autor ou responsável<input name="creator" maxLength={200} required /></label>
-            <label>Licença ou permissão<input name="license" maxLength={300} required /></label>
-            <label>Data da consulta<input name="accessedAt" type="date" defaultValue={today} required /></label>
-          </div>
-          <label>Registro da autorização<textarea name="authorization" maxLength={1000} rows={2} required /></label>
-          <label>Restrições de uso<textarea name="restrictions" maxLength={1000} rows={2} /></label>
-          <div className="assembly-pair">
-            <label>URL da origem<input name="sourceUrl" type="url" maxLength={2048} /></label>
-            <label>URL da licença<input name="licenseUrl" type="url" maxLength={2048} /></label>
-          </div>
-          <label className="assembly-check"><input name="authorized" type="checkbox" required />Confirmo a autorização para usar este arquivo</label>
-          <button type="submit" className="secondary">Importar para o catálogo local</button>
-        </fieldset>
-      </form>
-      {uploading && <button type="button" className="secondary" onClick={() => {
-        pending.current?.abort()
-        setUploading(false)
-        setNotice('Importação cancelada.')
-      }}>Cancelar importação</button>}
-    </details>
-    {uploading && <p role="status">Importando e conferindo o arquivo…</p>}
+    <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Arquivo visual" titleLabel="Título do asset" accept=".jpg,.jpeg,.png,.webp,.mp4"
+      onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </details>
@@ -197,6 +136,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
 export function SequenceBrollPreview({ path, body, items, duration }: {
   path: string; body: string; items: BrollPlacement[]; duration: number
 }) {
+  const { format } = useSequenceScreen()
   const [chosen, setChosen] = useState(items[0].id)
   const [image, setImage] = useState('')
   const [failure, setFailure] = useState('')
@@ -239,7 +179,7 @@ export function SequenceBrollPreview({ path, body, items, duration }: {
     </div>}
     {busy && <p role="status">Renderizando as bordas…</p>}
     {failure && <p role="alert">{failure}</p>}
-    {image && <figure style={{ maxWidth: 4 + frames.length * 274 }}>
+    {image && <figure style={{ maxWidth: boardWidth(format, frames.length) }}>
       <img src={image} alt={`B-roll nos quadros ${frames.join(', ')}, da esquerda para a direita`} />
       <figcaption style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
         {frames.map(frame => <span key={frame}>{frame} · {frame < item.startFrame ? 'Antes' : frame >= item.endFrame ? 'Depois' : 'Durante'}</span>)}

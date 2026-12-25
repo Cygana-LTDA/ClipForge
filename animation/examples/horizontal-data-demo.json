@@ -1,0 +1,845 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "passageiros",
+      "label": "Passageiros por dia",
+      "unit": "pessoas",
+      "points": [
+        [
+          1,
+          310000
+        ],
+        [
+          2,
+          1250000
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    },
+    {
+      "id": "linhas",
+      "label": "Trens por hora em cada linha",
+      "unit": "trens",
+      "points": [
+        [
+          1,
+          32
+        ],
+        [
+          2,
+          27
+        ],
+        [
+          3,
+          21
+        ],
+        [
+          4,
+          16
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          6,
+          4
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    },
+    {
+      "id": "resumo",
+      "label": "Resumo da rede",
+      "points": [
+        [
+          1,
+          48
+        ],
+        [
+          2,
+          96.5
+        ],
+        [
+          3,
+          7
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    },
+    {
+      "id": "rede",
+      "label": "Quilômetros de trilho",
+      "unit": "km",
+      "points": [
+        [
+          1900,
+          12
+        ],
+        [
+          1910,
+          40
+        ],
+        [
+          1925,
+          95
+        ],
+        [
+          1940,
+          120
+        ],
+        [
+          1950,
+          118
+        ],
+        [
+          1965,
+          210
+        ],
+        [
+          1980,
+          340
+        ],
+        [
+          1995,
+          520
+        ],
+        [
+          2010,
+          610
+        ],
+        [
+          2025,
+          880
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    },
+    {
+      "id": "populacao",
+      "label": "População da cidade",
+      "points": [
+        [
+          1900,
+          180000
+        ],
+        [
+          1920,
+          420000
+        ],
+        [
+          1940,
+          900000
+        ],
+        [
+          1960,
+          2600000
+        ],
+        [
+          1980,
+          5400000
+        ],
+        [
+          2000,
+          7100000
+        ],
+        [
+          2025,
+          8300000
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    },
+    {
+      "id": "usinas",
+      "label": "Usinas ligadas",
+      "curve": "step",
+      "points": [
+        [
+          1900,
+          1
+        ],
+        [
+          1930,
+          3
+        ],
+        [
+          1955,
+          8
+        ],
+        [
+          1970,
+          14
+        ],
+        [
+          2000,
+          15
+        ],
+        [
+          2025,
+          22
+        ]
+      ],
+      "source": {
+        "publisher": "Situação ilustrativa",
+        "url": "https://example.com/ilustrativo",
+        "accessedAt": "2026-12-24",
+        "title": "Exemplo do repositório, sem dado real"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "f2da0000-0000-4000-8000-000200000004",
+      "name": "Contador com unidade",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000002",
+          "element": {
+            "id": "data.counter-metric",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "dataRef": "passageiros",
+            "label": "em um dia comum da semana"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000003",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000008",
+      "name": "Seis barras",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000005",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000006",
+          "element": {
+            "id": "data.bar-reveal",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "dataRef": "linhas",
+            "labels": [
+              "Linha do Centro",
+              "Linha do Porto",
+              "Linha da Serra",
+              "Aeroporto",
+              "Zona industrial",
+              "Ramal turístico"
+            ],
+            "emphasis": 0
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000007",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000013",
+      "name": "Três cards de número",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000009",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000010",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "text": "A rede hoje",
+            "x": 960,
+            "y": 100,
+            "size": 72
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000011",
+          "element": {
+            "id": "data.stat-card",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 3,
+          "props": {
+            "items": [
+              {
+                "dataRef": "resumo",
+                "point": 0,
+                "label": "estações abertas"
+              },
+              {
+                "dataRef": "resumo",
+                "point": 1,
+                "label": "das viagens saem no horário",
+                "unit": "%"
+              },
+              {
+                "dataRef": "resumo",
+                "point": 2,
+                "label": "linhas em operação"
+              }
+            ],
+            "emphasis": 1,
+            "y": 420
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000012",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000017",
+      "name": "Anel e lista",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 110
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000014",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000015",
+          "element": {
+            "id": "data.progress-ring",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 2,
+          "props": {
+            "items": [
+              "Trilho medido",
+              "Energia religada",
+              "Sinal testado",
+              "Trem vazio na linha",
+              "Portas conferidas"
+            ],
+            "startAt": 10,
+            "hold": 18,
+            "shape": "arcs"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000016",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 110,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000021",
+      "name": "Linha do tempo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 200
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000018",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 200,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000019",
+          "element": {
+            "id": "data.timeline-scroll",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 200,
+          "z": 2,
+          "props": {
+            "items": [
+              {
+                "title": "1902",
+                "text": "A primeira estação abre com um só trem"
+              },
+              {
+                "title": "1925",
+                "text": "O bonde perde o lugar para o trilho no centro da cidade"
+              },
+              {
+                "title": "1954",
+                "text": "Uma enchente fecha a rede por quarenta dias seguidos"
+              },
+              {
+                "title": "1978",
+                "text": "A linha chega ao porto e a carga muda de lado"
+              },
+              {
+                "title": "2025",
+                "text": "Toda a rede passa a ser elétrica"
+              }
+            ],
+            "hold": 31
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000020",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 200,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000026",
+      "name": "Dois marcos, só o título em destaque",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000022",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000023",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "Antes e depois",
+            "x": 960,
+            "y": 100,
+            "size": 72
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000024",
+          "element": {
+            "id": "data.timeline-scroll",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "items": [
+              {
+                "title": "Antes da obra",
+                "text": "Duas horas de viagem até o porto"
+              },
+              {
+                "title": "Depois da obra",
+                "text": "Vinte e cinco minutos, sem baldeação"
+              }
+            ],
+            "hold": 20,
+            "current": "text",
+            "y": 440
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000025",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000031",
+      "name": "Gráfico de linha com ícone",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 70
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000027",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 70,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000028",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 70,
+          "z": 2,
+          "props": {
+            "icon": "lightning"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000029",
+          "element": {
+            "id": "data.line-chart",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 70,
+          "z": 3,
+          "props": {
+            "dataRef": "rede",
+            "fill": true,
+            "lang": "pt-BR",
+            "notation": "plain",
+            "color": "accentHi"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000030",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 70,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000036",
+      "name": "Número solto e pontos",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2da0000-0000-4000-8000-000100000032",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000033",
+          "element": {
+            "id": "data.number-ticker",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "to": 880,
+            "unit": "km",
+            "lang": "pt-BR",
+            "notation": "plain",
+            "decimals": "0"
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000034",
+          "element": {
+            "id": "data.pagination-dots",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "count": 5,
+            "active": 3
+          }
+        },
+        {
+          "id": "f2da0000-0000-4000-8000-000100000035",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 20,
+          "props": {
+            "text": "Situação ilustrativa",
+            "x": 960,
+            "y": 984,
+            "size": 40,
+            "color": "muted"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000037",
+      "name": "DataSound, duas métricas",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.sequence",
+        "version": 3
+      },
+      "timing": {
+        "durationFrames": 120
+      },
+      "props": {
+        "pillText": "Se a cidade tivesse som",
+        "lang": "pt-BR",
+        "metrics": [
+          {
+            "dataRef": "populacao",
+            "color": "data.cyan",
+            "unit": "habitantes",
+            "icon": "people",
+            "fill": true
+          },
+          {
+            "dataRef": "usinas",
+            "title": "Usinas de energia ligadas ao mesmo tempo",
+            "color": "data.orange",
+            "notation": "plain",
+            "decimals": "0",
+            "unit": "usinas",
+            "icon": "lightning"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f2da0000-0000-4000-8000-000200000038",
+      "name": "DataSound sem legenda, fundo claro",
+      "kind": "template",
+      "template": {
+        "id": "data-sound.metric",
+        "version": 3
+      },
+      "timing": {
+        "durationFrames": 60
+      },
+      "props": {
+        "pillText": "Se a cidade tivesse som",
+        "lang": "pt-BR",
+        "surface": "light",
+        "layout": "reference",
+        "dataRef": "rede",
+        "unit": "km",
+        "notation": "plain",
+        "decimals": "0",
+        "page": 3,
+        "pageCount": 3
+      }
+    }
+  ]
+}

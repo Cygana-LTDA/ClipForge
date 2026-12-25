@@ -16,6 +16,7 @@ import {
   contrastRatio,
   groupLines,
   layoutScale,
+  lintRuler,
   marginOverrun,
   pixelContrast,
   quantile,
@@ -281,6 +282,18 @@ describe('layout analyzer', () => {
     assert.deepEqual(lint([frame(0, [text({ prop: '/xFormat', role: 'secondary', fontSize: 26, fontWeight: 600, color: [...hex(label), 1], lines: [box(400, 900, 600, 930)] })])], measured), []);
     // Still visibly dimmer than the labels the line already passed.
     assert.ok(lum(label) < lum(CHART_INK.tickPassed) / 2);
+  });
+
+  test('contrasts read ahead of time say the same as the capture', () => {
+    const background = solid(1080, 1920, '#dddddd');
+    const texts = [text({ lines: [box(100, 500, 600, 600)] }), text({ prop: '/hidden', opacity: 0, lines: [box(100, 700, 600, 800)] }), text({ prop: '/ornament', role: 'decorative', lines: [box(100, 900, 600, 1000)] })];
+    const [direct, ahead] = [new LayoutLint(), new LayoutLint()];
+    const contrasts = ahead.contrasts(texts, background);
+    assert.deepEqual(contrasts.map((contrast) => contrast !== null), [true, false, false]);
+    direct.add(frame(0, texts), background);
+    ahead.add(frame(0, texts), contrasts);
+    assert.ok(direct.issues().some(({ code }) => code === 'lint.contrast.low'));
+    assert.deepEqual(ahead.issues(), direct.issues());
   });
 
   test('contrast skips fade-in samples and reads the background behind the line boxes only', () => {
@@ -553,5 +566,36 @@ describe('layout lint: drawn scale', () => {
     assert.ok(Math.abs(layoutScale(69.6, 87) - 0.8) < 1e-9); // punch entrance at 80%
     assert.ok(3 * layoutScale(80, 87) < 3);
     assert.ok(Math.abs(layoutScale(112, 100) - 1.12) < 1e-9);
+  });
+});
+
+describe('horizontal ruler', () => {
+  const ruler = lintRuler({ width: 1920, height: 1080 });
+  const check = (...texts: MeasuredText[]) => {
+    const layout = new LayoutLint(undefined, undefined, undefined, ruler);
+    layout.add(frame(0, texts), solid(1920, 1080, '#000000'));
+    return layout.issues();
+  };
+
+  test('text may take the whole text area of the format, and one pixel more is an error that names it', () => {
+    assert.deepEqual(check(text({ lines: [box(96, 56, 1824, 1024)] })), []);
+    const issues = check(text({ lines: [box(90, 56, 1830, 1030)] }));
+    assert.deepEqual(issues.map(({ severity, code }) => [severity, code]), [['error', 'lint.safe_area.minimum']]);
+    assert.match(issues[0].hint!, /na tela deitada ela vai de x 96 a 1824 e de y 56 a 1024/);
+  });
+
+  test('a caption outside its area warns; critical text there does not', () => {
+    assert.deepEqual(check(text({ role: 'caption', lines: [box(336, 728, 1584, 928)] })), []);
+    const [low, ...others] = check(text({ role: 'caption', lines: [box(336, 800, 1584, 960)] }));
+    assert.deepEqual([low.severity, low.code, others.length], ['warning', 'lint.safe_area.conservative', 0]);
+    assert.match(low.hint!, /de x 336 a 1584 e até y 928/);
+  });
+
+  test('contrast is read from the pixels under the text, also right of x 1080', () => {
+    const background = solid(1920, 1080, '#000000');
+    for (let y = 400; y < 600; y++) for (let x = 1300; x < 1700; x++) background.data.set([255, 255, 255], (y * 1920 + x) * 3);
+    const layout = new LayoutLint(undefined, undefined, undefined, ruler);
+    layout.add(frame(0, [text({ lines: [box(1350, 420, 1650, 580)] })]), background);
+    assert.ok(layout.issues().some(({ severity, code }) => severity === 'error' && code === 'lint.contrast.low'));
   });
 });

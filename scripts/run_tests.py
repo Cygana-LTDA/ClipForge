@@ -14,18 +14,22 @@ usage (from anywhere; the standard library is enough, any Python can start it):
                                                        at the end: does it work without what is not committed?
   python scripts/run_tests.py --changed --alone PATH ... the same on a copy of HEAD plus only these paths: another
                                                        agent's unfinished file cannot fail it
+  ... --alone PATH --take docs/index.html REGEX        of a file others edit too, only your hunks: --take,
+                                                       --take-lines, --pick and --patch, as in commit_paths.py
   python scripts/run_tests.py --status                 who is testing now and who waits
   python scripts/run_tests.py --measure SUITE          per-test times, peak RAM and processes
                                                        (every suite in a row: measure_suites.py)
   --no-reuse                                           run again what already passed with this same tree
 
 What it guarantees (the agents used to make the computer unusable by testing together):
-- two lanes on the machine, one run at a time in each, shared by every worktree (section «lanes»): the
-  quick one takes what renders nothing for real and is expected to end within QUICK_LANE_S; the general one
-  takes the rest. Each lane is a queue with an OS lock, released by the system when its runner dies. Inside a
-  lane the shorter runs pass ahead of the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row;
+- three lanes on the machine, shared by every worktree, that let one run in at a time (section «lanes»): the
+  light one takes a focused run of seconds that is known to be small and runs beside anything; the quick one
+  what renders nothing for real and is expected to end within QUICK_LANE_S; the general one the rest. Each lane is
+  a queue with an OS lock, released by the system when its runner dies. Inside a lane the shorter runs pass ahead of
+  the longer ones, at most jobqueue.MAX_SHORT_BYPASS in a row. A run that waits long for the machine, takes longer than
+  its lane is for or, in the general one, got its place in the machine lets the next one in, one at a time (lane_for_who_waits);
 - a place in the machine scheduler (kind `test-suite`, long priority), so a run and a render never
-  fight for RAM, and the two lanes only run together when both fit; the lane comes first, the machine second;
+  fight for RAM, and the lanes only run together when they fit; the lane comes first, the machine second;
 - priority below normal for the whole process tree;
 - the tree runs inside a Windows Job Object with a RAM ceiling (--ram-mib, $CLIPFORGE_TEST_RAM_MIB,
   default DEFAULT_RAM_MIB, 0 = no ceiling). The ceiling is committed memory of all processes: an
@@ -40,13 +44,17 @@ or the branch against main when nothing is uncommitted; or the PATHs given) and 
 those files (CHANGE_RULES), with both sides of a shared contract, leaving out the tests marked
 `render` (pytest) or [Trait("Category", "Render")] (xUnit): the files that start FFmpeg, a browser or
 Blender for real and take more than 10 s on their own (pytest.ini). It ends saying how many it left out and which suites did not run.
-A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A filter that finds
-no .NET test fails too: `dotnet test` alone would call it a pass.
+A file no rule knows ends the run with code NO_RULE, unless NO_SUITE says that nothing tests it. A focused
+run where no test ran fails too, in every tool: `dotnet test` and node alone would call it a pass. A short name of a file
+(`captions`) is found (short_names); one that finds none, or more than one, is refused before the queue.
 
 The suites of RENDER_SUITES (golden frames, transitions, renderer integration, animation end to end) drive a real
 browser: only --full or their own name runs them, never --changed, which says so. They run after the others. Those of
 GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
 are drawn by software and take one CPU slot, like any other suite.
+
+A new test over its time limit fails the run with code TOO_SLOW, once it was measured again by itself (time_limit.py,
+docs/index.html#tempo-dos-testes-novos). The tests there were on 24/12/2026 have no limit.
 
 A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
@@ -59,7 +67,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import hashlib
+import itertools
 import json
 import os
 import platform
@@ -69,20 +79,26 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEDULER_SCRIPTS = ROOT / "scheduler"
-if str(SCHEDULER_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCHEDULER_SCRIPTS))
+for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
 
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
+import commit_paths  # noqa: E402  (beside this file)
+import deliveries  # noqa: E402
+import suite_parts  # noqa: E402
+import time_limit  # noqa: E402
 
 MACHINE_KIND = "test-suite"         # job-resources.json row
 
@@ -141,7 +157,9 @@ SUITES: dict[str, tuple[Step, ...]] = {
     "animation-golden": (Step("script", "tests/golden/run.ts", "animation"),
                          Step("script", "tests/golden/tilted-text.ts", "animation", tests=False)),
     "animation-transitions": (Step("script", "tests/golden/transitions.ts", "animation"),),
-    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),),
+    # tests=False: a focused run gives its files to the first step, and both steps would run them
+    "animation-integration": (Step("node", "test/integration/run.mjs", "animation/render"),
+                              Step("node", "test/integration/moved-layer/moved-layer.test.mjs", "animation/render", tests=False)),
     "animation-e2e": (Step("npm", "build", "animation", tests=False),
                       Step("dotnet", "backend/tests/ClipForge.Api.Tests/ClipForge.Api.Tests.csproj",
                            filter="FullyQualifiedName~EndToEnd", env=(("CLIPFORGE_ANIMATION_E2E", "1"),))),
@@ -183,11 +201,17 @@ AD_SUBJECTS: dict[str, list[str] | None] = {
 }
 # The api tests that read the fixtures of a production Skill.
 SKILL_FIXTURES_API = {"english-scriptwriter": "EnglishScriptServiceTests", "opportunity-researcher": "OpportunityServiceTests",
-                      "publication-packager": "PublicationArchiveTests", "visual-asset-curator": "VisualAssetServiceTests"}
+                      "publication-packager": "PublicationArchiveTests"}
 # The Cenário 3D tests that go through the ad's own code (scene3d/person/adlink.py), and the subjects it uses.
 AD_USERS_SCENE3D = ["test_author.py", "test_boards.py", "test_checks.py", "test_edit.py", "test_feet.py", "test_fit.py",
                     "test_front.py", "test_lint.py", "test_moves.py", "test_person.py", "test_relight.py", "test_stance.py"]
 AD_SUBJECTS_SCENE3D = ("comum", "montagem", "legenda", "recorte")
+
+# formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
+# A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
+FORMAT_USERS = {"scripts": ["test_formats.py"], "pixelstudio": ["test_formato.py"], "animation-composer": ["test_composer.py"]}
+FORMAT_PARITY = {**FORMAT_USERS, "core": ["--filter", "FullyQualifiedName~FrameFormat"],
+                 "animation": ["tests/frame-formats.test.ts"], "frontend": ["tests/frameFormats.test.ts"]}
 
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).
 # Every matching rule applies.
@@ -203,7 +227,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/(?!render/)", {"animation": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
-    (r"pixelstudio/(?!.*\.md$)", {"pixelstudio": None}),
+    (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
+    # the approved stories use the studio and nothing uses them
+    (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
     (r"library/(?!.*\.md$)", {"library": None}),
     # the catalogues the library reads: a change in their shape breaks its exporter
     (r"scene3d/(library/(library\.json|catalog\.py)|validate/registry\.py|rooms/.*\.json)$", {"library": None}),
@@ -215,7 +241,12 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(skills/clipforge-vertical-ad/brands/[^/]+/brand\.json|library/brand_copies\.py)$", {"motion-composer": None}),
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
+    (r"formats/formats\.json$", FORMAT_PARITY),
+    (r"formats/.*\.py$", FORMAT_USERS),
+    (r"animation/src/frame-formats\.ts$", {"frontend": ["tests/frameFormats.test.ts"]}),       # which reads that table
     (r"worker/", {"worker": None}),
+    # the real errors of yt-dlp, which Python and C# must read the same way
+    (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
     # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
     (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),
@@ -261,7 +292,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
 NO_SUITE = re.compile(r"(README\.md|docs/(?!index\.html$).*|library/.*\.md|radar/.*|pacotes/.*|data/.*|voices/.*"
                       r"|(.*/)?\.gitignore|\.gitattributes|dotnet-tools\.json)$")
 NO_RULE = 3                         # exit code: a changed file no rule knows
-NO_TEST_FOUND = 5                   # exit code: the filter found no test (pytest's own number for it)
+NO_TEST_FOUND = 5                   # exit code: no test ran in a focused run (pytest's own number for it)
 
 
 def plan_changed(files: list[str]) -> tuple[dict[str, list[str]], list[str]]:
@@ -450,6 +481,69 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
     return option
 
 
+# --- suites that run in parts (docs/index.html#fila-recursos, «Suítes em partes») -----------------
+
+@dataclass(frozen=True)
+class Split:
+    """How many parts of a suite may run at once, and what each part after the first adds to the machine. The suite's
+    row in job-resources.json is the measure of all of them together."""
+    parts: int
+    ram_mib: int
+    cpu_percent: int
+    ceiling_mib: int = 0                        # committed memory of one part; 0: one tree, with the ceiling of the run
+    together: tuple[tuple[str, ...], ...] = ()  # files that share a preparation: always in the same part
+    by_method: tuple[str, ...] = ()             # xUnit classes too long to be one unit (a class never leaves its thread)
+
+
+SPLITS = {
+    "animation-golden": Split(4, 300, 8),     # by itself: tests/golden/run.ts --jobs
+    "vertical-ad": Split(3, 1250, 8, ceiling_mib=4096, together=(
+        ("verticalad/tests/montagem/test_build_blocks.py", "verticalad/tests/montagem/test_build_plan.py"),)),
+    "api": Split(4, 1000, 13, ceiling_mib=3072, by_method=("SequenceReviewTests",)),
+}
+PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
+PARTS_DIFFER = 6                    # exit code: every part passed, but together they are not the suite
+
+
+def splits(suite: str, args: list[str]) -> bool:
+    """Only the whole suite runs in parts: a focused run is one process, as it was."""
+    return suite in SPLITS and not args
+
+
+def at_once_need(suite: str, parts: int, profile) -> scheduler.Need:
+    """The row of the suite, less the parts that will not run at the same time."""
+    row, split = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite), SPLITS[suite]
+    less = split.parts - parts
+    return replace(row, ram_mib=max(0.0, row.ram_mib - less * split.ram_mib),
+                   cpu_percent=max(0.0, row.cpu_percent - less * split.cpu_percent))
+
+
+def parts_that_fit(suite: str, mine: str = "") -> tuple[int, list[str]]:
+    """(how many parts fit in the machine as it is now, why not all of them). The scheduler lets a run that is alone
+    start whatever it declares; here the free memory counts even then, because the user's programs are not in its
+    queue. `mine` is the ticket this run already holds. Never less than one."""
+    profile = scheduler.load_profile()
+    usage = scheduler.usage_reader(profile)()
+    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")
+               if job.state == "running" and job.name != mine]
+    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
+    reasons: list[str] = []
+    for parts in range(SPLITS[suite].parts, 1, -1):
+        fits, why = scheduler.admission(at_once_need(suite, parts, profile), running or [nobody], usage, profile)
+        if fits:
+            return parts, reasons
+        reasons = reasons or why
+    return 1, reasons
+
+
+def parts_to_open(suite: str, ticket: str) -> tuple[int, list[str]]:
+    """parts_that_fit, looked at again when the suite starts: the run may have waited since it declared, and in --full
+    the suite may be the tenth. The machine hears of the parts that fit now before they open."""
+    now, why = parts_that_fit(suite, ticket)
+    scheduler.redeclare(ticket, at_once_need(suite, now, scheduler.load_profile()))
+    return now, why
+
+
 # --------------------------------------------------------------------------- commands
 
 # Options whose value is the next argument: that value is never read as the focused test path.
@@ -497,10 +591,128 @@ def missing_paths(plan: dict[str, list[str]], root: Path = ROOT) -> list[str]:
     return missing
 
 
+# node reads the value of these from the next argument too, where it would look like the name of a file
+_NODE_VALUES = {"--test-name-pattern", "--test-skip-pattern", "--test-reporter", "--test-reporter-destination",
+                "--test-timeout", "--test-concurrency"}
+
+
+def one_spelling(args: list[str]) -> list[str]:
+    """`--filter=X` as two arguments and the options of node as one: the rest of this file reads only these."""
+    out: list[str] = []
+    rest = iter(args)
+    for arg in rest:
+        if arg.startswith(("--filter=", "--filter:")):
+            out += ["--filter", arg[len("--filter="):]]
+        elif arg in _NODE_VALUES:
+            value = next(rest, None)
+            if value is None:
+                raise UsageError(f"{arg} está sem valor")
+            out.append(f"{arg}={value}")
+        else:
+            out.append(arg)
+    return out
+
+
+def suite_files(suite: str, root: Path = ROOT) -> list[str]:
+    """The test files of the pytest and node steps of a suite, from the root of the repository."""
+    found: set[str] = set()
+    for step in SUITES[suite]:
+        base = root / step.cwd
+        if step.kind == "node":
+            found |= {os.path.relpath(path, root) for path in base.glob(step.target) if "node_modules" not in path.parts}
+        elif step.kind == "pytest" and (base / step.target).is_dir():
+            found |= {os.path.relpath(base / name, root) for name in suite_parts.test_files(base / step.target, base)}
+        elif step.kind == "pytest":
+            found.add(step.target)
+    return sorted(name.replace("\\", "/") for name in found)
+
+
+def file_stem(name: str) -> str:
+    """What people call a test file: `captions` for captions.test.ts, `fit` for test_fit.py."""
+    stem = re.sub(r"(\.test)?\.(py|ts|mjs|js)$", "", name.rpartition("/")[2].lower()).replace("-", "_")
+    return stem.removeprefix("test_").removesuffix("_test")
+
+
+def alike(word: str, names, limit: int = 5) -> list[str]:
+    """The names that contain the word, or are written almost like it."""
+    known = {name.lower(): name for name in names}
+    inside = sorted((name for name in known if word.lower() in name), key=len)
+    close = difflib.get_close_matches(word.lower(), known, limit, 0.6)
+    return [known[name] for name in dict.fromkeys(inside + close)][:limit]
+
+
+def maybe(names: list[str]) -> str:
+    return f". Parecidos: {', '.join(names)}" if names else ""
+
+
+def alike_files(name: str, files: list[str]) -> list[str]:
+    stems: dict[str, list[str]] = {}
+    for file in files:
+        stems.setdefault(file_stem(file), []).append(file)
+    return [file for stem in alike(file_stem(name.replace("\\", "/")), stems) for file in stems[stem]][:5]
+
+
+def short_names(suite: str, args: list[str], root: Path = ROOT) -> tuple[list[str], list[str]]:
+    """(args with every name of a test file or folder written whole, what to say about it). node ignores a name it does
+    not find when another one is there, and without one the whole suite ran in its place: both ended in «ok»
+    (24/12/2026). So a name that is not of one file is an error here, and node only gets files."""
+    steps = [step for step in SUITES[suite] if step.tests and step.kind in ("pytest", "node")]
+    if not steps:
+        if args and not args[0].startswith("-") and any(step.kind == "script" for step in SUITES[suite]):
+            raise UsageError(f"{suite} não recebe nome solto: {args[0]}. O conjunto vai em --suite")
+        return args, []
+    out, notes, value_next, files = [], [], False, None
+    for arg in args:
+        head, sep, tail = arg.partition("::")
+        if value_next or head.startswith("-") or not head:
+            value_next = not value_next and arg in _VALUE_OPTIONS and arg != "-s"
+            out.append(arg)
+            continue
+        files = suite_files(suite, root) if files is None else files
+        found = {name for step in steps for name in [focus(step, [head], root)[0][0]] if focus(step, [head], root)[1]
+                 for name in [os.path.relpath(root / step.cwd / name, root).replace("\\", "/")]}
+        whole = next((name for name in sorted(found) if (root / name).is_file()), None)
+        if whole is not None:
+            if whole.endswith((".ts", ".mjs", ".js")):
+                if sep:
+                    raise UsageError(f"o node não escolhe teste com «::»: use {head} --test-name-pattern={tail or 'NOME'}")
+                if whole not in files and ".test." not in whole:
+                    raise UsageError(f"{arg} não é um arquivo de teste{maybe(alike_files(head, files))}")
+            out.append(arg)
+            continue
+        if any(char in head for char in "*?["):
+            chosen = [file for file in files if any(Path(file).match(pattern) for pattern in (head, f"**/{head}"))]
+        else:
+            # a folder only counts with tests of this suite inside: every suite sees the folders of the repository
+            folders = [folder for folder in dict.fromkeys([*sorted(found), *(f"{Path(step.cwd, step.target.split('*', 1)[0]).as_posix()}/{head}" for step in steps)])
+                       if any(file.startswith(folder.rstrip("/") + "/") for file in files)]
+            if folders:
+                folder = folders[0].rstrip("/")
+                inside = [file for file in files if file.startswith(folder + "/")]
+                out += inside if inside[0].endswith((".ts", ".mjs", ".js")) else [folder]
+                continue
+            stem = file_stem(head.replace("\\", "/"))
+            chosen = [file for file in files if file_stem(file) == stem] or [file for file in files if stem in file_stem(file)]
+            if len(chosen) > 1:
+                raise UsageError(f"«{arg}» serve para {len(chosen)} arquivos de teste de {suite}: {some(chosen)}. Escreva o nome de um, ou de cada um")
+        if not chosen:
+            raise UsageError(f"«{arg}» não é nenhum arquivo de teste de {suite}{maybe(alike_files(head, files))}")
+        out += [file + sep + tail for file in chosen] if not chosen[0].endswith((".ts", ".mjs", ".js")) or not sep else chosen
+        notes.append(f"«{arg}» é {some(chosen)}")
+    return out, notes
+
+
+def meant_for(step: Step, args: list[str], root: Path = ROOT) -> bool:
+    """Whether the files named are of this step's tool: a suite may have pytest and node."""
+    files = [arg.partition("::")[0] for arg in focus(step, args, root)[0] if not arg.startswith("-")]
+    kinds = {"py" if name.endswith(".py") else "js" for name in files if name.endswith((".py", ".ts", ".mjs", ".js"))}
+    return step.kind not in ("pytest", "node") or not kinds or ("py" if step.kind == "pytest" else "js") in kinds
+
+
 def command_for(step: Step, args: list[str], python: str | None, report: Path | None = None,
-                root: Path = ROOT, lane: str | None = None) -> list[str]:
+                root: Path = ROOT, lane: str | None = None, times: Path | None = None) -> list[str]:
     """The command line of a step. `report` (--measure) is the file for the per-test times; `lane` picks the
-    output folder of a .NET build."""
+    output folder of a .NET build; `times` is where node writes what the time limit of new tests reads."""
     if step.kind == "npm":
         npm = shutil.which("npm") or "npm"
         return [npm, "run", step.target]
@@ -526,9 +738,12 @@ def command_for(step: Step, args: list[str], python: str | None, report: Path | 
     options = [a for a in args if a.startswith("-")]
     files = [a for a in args if not a.startswith("-")]
     cmd = [shutil.which("node") or "node", "--test", *options]
+    if report is not None or times is not None:
+        cmd += ["--test-reporter=spec", "--test-reporter-destination=stdout"]
     if report is not None:
-        cmd += ["--test-reporter=spec", "--test-reporter-destination=stdout",
-                "--test-reporter=junit", f"--test-reporter-destination={report}"]
+        cmd += ["--test-reporter=junit", f"--test-reporter-destination={report}"]
+    if times is not None:
+        cmd += [f"--test-reporter={time_limit.NODE_REPORTER}", f"--test-reporter-destination={times}"]
     return cmd + (files if targeted else [step.target, *files])
 
 
@@ -571,7 +786,8 @@ if os.name == "nt":
         _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
             (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
                                            "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
-                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage", "PrivateUsage",
+                                                           "PrivateWorkingSetSize", "SharedCommitUsage")]
 
     _k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     _k32.CreateJobObjectW.restype = wintypes.HANDLE
@@ -627,14 +843,16 @@ class ProcessTree:
             info = _CompletionPort(None, self.port)
             _k32.SetInformationJobObject(self.job, _COMPLETION_PORT, ctypes.byref(info), ctypes.sizeof(info))
 
-    def start(self, cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen:
+    def start(self, cmd: list[str], cwd: Path, env: dict[str, str], log=None) -> subprocess.Popen:
+        """`log`: an open file for everything the tree prints; None is this terminal."""
+        output = {} if log is None else {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": subprocess.STDOUT}
         if os.name != "nt":
             self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True,
-                                         preexec_fn=lambda: os.nice(10))
+                                         preexec_fn=lambda: os.nice(10), **output)
             return self.proc
         # suspended until it is inside the job: a child started before that would escape it
         flags = subprocess.BELOW_NORMAL_PRIORITY_CLASS | _CREATE_SUSPENDED
-        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=flags)
+        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=flags, **output)
         handle = int(self.proc._handle)  # type: ignore[attr-defined]
         if not _k32.AssignProcessToJobObject(self.job, handle):
             error = ctypes.get_last_error()
@@ -710,8 +928,9 @@ class ProcessTree:
                 _k32.CloseHandle(handle)
 
 
-def process_info(pid: int) -> tuple[str, float] | None:
-    """(image name, working set MiB) of a live process, None when it cannot be read. Windows only."""
+def process_info(pid: int) -> tuple[str, float, float] | None:
+    """(image name, working set MiB, its part no other process shares) of a live process, None when it cannot be
+    read. Windows only; the private part needs Windows 10 22H2 and is the whole working set before it."""
     if os.name != "nt":
         return None
     handle = _k32.OpenProcess(0x1000 | 0x0010, False, pid)     # QUERY_LIMITED_INFORMATION | VM_READ
@@ -725,7 +944,12 @@ def process_info(pid: int) -> tuple[str, float] | None:
         counters = _MemoryCounters()
         counters.cb = ctypes.sizeof(counters)
         ok = _psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
-        return Path(buffer.value).name.lower(), counters.WorkingSetSize / (1024 * 1024) if ok else 0.0
+        if not ok:
+            counters.cb = _MemoryCounters.PrivateUsage.offset
+            ok = _psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
+            counters.PrivateWorkingSetSize = counters.WorkingSetSize
+        name, mib = Path(buffer.value).name.lower(), 1024 * 1024
+        return (name, counters.WorkingSetSize / mib, counters.PrivateWorkingSetSize / mib) if ok else (name, 0.0, 0.0)
     finally:
         _k32.CloseHandle(handle)
 
@@ -736,29 +960,32 @@ def process_info(pid: int) -> tuple[str, float] | None:
 class Peaks:
     """What a suite used: the peaks a ceiling and a table row need."""
     commit_mib: float = 0.0             # committed memory of the tree (what the ceiling limits)
-    working_set_mib: float = 0.0        # physical memory of the tree, sampled (--measure)
-    processes: int = 0                  # processes alive together, sampled (--measure)
+    working_set_mib: float = 0.0        # physical memory of the tree, sampled
+    private_mib: float = 0.0            # the same without the pages processes share: what the machine really loses
+    processes: int = 0                  # processes alive together, sampled
     total_processes: int = 0
-    tests: int | None = None            # tests a filtered .NET run really ran, None when nobody counted
+    tests: int | None = None            # tests a focused run really ran, None when nobody counted
+    new_tests_s: float = 0.0            # what the new tests of the changed files took (the budget of a phase)
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
-    images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen (--measure)
+    images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
 
-    def sample(self, tree: ProcessTree) -> None:
-        total = 0.0
+    def sample(self, *trees: ProcessTree) -> None:
+        total = private = 0.0
         alive = 0
-        for pid in tree.pids():
+        for pid in (pid for tree in trees for pid in tree.pids()):
             info = process_info(pid)
             if info is None:
                 continue
             alive += 1
             total += info[1]
+            private += info[2]
             self.images.setdefault(info[0], set()).add(pid)
         self.working_set_mib = max(self.working_set_mib, total)
+        self.private_mib = max(self.private_mib, private)
         self.processes = max(self.processes, alive)
 
 
-def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks,
-                sample: bool = False) -> int:
+def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks) -> int:
     """Run one step to its end inside its own tree. Ctrl+C gives the children a moment to print their
     summary (they got it too) and then kills the tree."""
     tree = ProcessTree(ram_mib)
@@ -766,9 +993,8 @@ def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, pe
         proc = tree.start(cmd, cwd, env)
         try:
             while proc.poll() is None:
-                if sample:
-                    peaks.sample(tree)
-                time.sleep(0.5 if sample else 0.2)
+                peaks.sample(tree)
+                time.sleep(0.25)
         except KeyboardInterrupt:
             try:
                 proc.wait(timeout=CTRL_C_GRACE_S)
@@ -776,27 +1002,102 @@ def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, pe
                 pass
             tree.kill(130)
             raise
-        deadline = time.monotonic() + LEFTOVER_GRACE_S
-        while tree.accounting()[1] and time.monotonic() < deadline:
-            time.sleep(0.1)
-        leftovers = [info[0] for info in map(process_info, tree.pids()) if info]
-        if leftovers:
-            say(f"encerrando {len(leftovers)} processo(s) que o passo deixou para trás: "
-                f"{', '.join(sorted(set(leftovers)))}")
-        tree.kill(0 if proc.returncode == 0 else 1)
-        peak = tree.peak_commit_mib() or 0.0
-        if tree.ceiling_hit():
-            say(f"o teto de RAM de {ram_mib} MiB recusou uma alocação: falhas de memória neste passo vêm dele. "
-                f"Se o uso for legítimo, suba com --ram-mib (ou {RAM_ENV}) e anote o pico")
-            peak = min(peak, ram_mib)       # Windows counts the refused request in the job's peak
-        peaks.commit_mib = max(peaks.commit_mib, peak)
-        peaks.total_processes += tree.accounting()[0]
-        peaks.cpu_seconds += tree.cpu_seconds()
+        end_tree(tree, peaks)
         return proc.returncode
     finally:
         if tree.proc is not None and tree.proc.poll() is None:
             tree.kill()
         tree.close()
+
+
+def end_tree(tree: ProcessTree, peaks: Peaks, who: str = "o passo") -> None:
+    """The first process of the tree ended: end what it left behind and add what the tree used to `peaks`."""
+    deadline = time.monotonic() + LEFTOVER_GRACE_S
+    while tree.accounting()[1] and time.monotonic() < deadline:
+        time.sleep(0.1)
+    leftovers = [info[0] for info in map(process_info, tree.pids()) if info]
+    if leftovers:
+        say(f"encerrando {len(leftovers)} processo(s) que {who} deixou para trás: "
+            f"{', '.join(sorted(set(leftovers)))}")
+    tree.kill(0 if tree.proc.returncode == 0 else 1)
+    peak = tree.peak_commit_mib() or 0.0
+    if tree.ceiling_hit():
+        say(f"o teto de RAM de {tree.ram_mib} MiB recusou uma alocação: falhas de memória neste passo vêm dele. "
+            f"Se o uso for legítimo, suba com --ram-mib (ou {RAM_ENV}) e anote o pico")
+        peak = min(peak, tree.ram_mib)      # Windows counts the refused request in the job's peak
+    peaks.commit_mib = max(peaks.commit_mib, peak)
+    peaks.total_processes += tree.accounting()[0]
+    peaks.cpu_seconds += tree.cpu_seconds()
+
+
+@dataclass
+class Part:
+    """One process of a suite that runs in parts."""
+    name: str
+    cmd: list[str]
+    log: Path
+    env: dict[str, str]
+    quiet: bool = False                 # its log only matters when it fails
+
+
+def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: int, peaks: Peaks) -> dict[str, int]:
+    """{part: exit code}. Each part has a tree, a ceiling and a log of its own, printed whole when it ends; a part that
+    fails does not stop the others, so one run shows every failure. A quiet one (the listing: small and short) runs
+    beside them and never opens the room for one more. Whatever ends this function ends them all."""
+    waiting, live, codes = list(parts), [], {}
+
+    def ended(part: Part, code: int, seconds: float, used: Peaks) -> None:
+        codes[part.name] = code
+        if part.quiet and not code:
+            return
+        say(f"{suite}, {part.name}: {'ok' if not code else f'FALHOU (código {code})'} em {seconds:.0f} s, "
+            f"pico de {used.commit_mib:.0f} MiB. O registro dela:")
+        try:
+            print(part.log.read_text(encoding="utf-8", errors="replace"), flush=True)
+        except OSError as error:
+            say(f"sem registro: {error}")
+
+    try:
+        while waiting or live:
+            while waiting and (waiting[0].quiet or sum(not part.quiet for part, *_ in live) < at_once):
+                part = waiting.pop(0)
+                tree, log = ProcessTree(ram_mib), None
+                try:
+                    log = open(part.log, "wb")
+                    tree.start(part.cmd, cwd, part.env, log)
+                except OSError as error:
+                    if log is not None:
+                        log.close()
+                    tree.close()
+                    say(f"{suite}, {part.name}: NÃO COMEÇOU: {error}")
+                    codes[part.name] = 1
+                    continue
+                live.append((part, tree, log, time.monotonic()))
+            peaks.sample(*(tree for _, tree, _, _ in live))
+            peaks.commit_mib = max(peaks.commit_mib, sum(tree.peak_commit_mib() or 0.0 for _, tree, _, _ in live))
+            for item in [item for item in live if item[1].proc.poll() is not None]:
+                part, tree, log, started = item
+                seconds, used = time.monotonic() - started, Peaks()
+                end_tree(tree, used, part.name)
+                live.remove(item)
+                tree.close()
+                log.close()
+                peaks.total_processes += used.total_processes
+                peaks.cpu_seconds += used.cpu_seconds
+                ended(part, tree.proc.returncode, seconds, used)
+            if live:
+                time.sleep(0.25)
+    except KeyboardInterrupt:
+        deadline = time.monotonic() + CTRL_C_GRACE_S            # they got it too: a moment to stop by themselves
+        while time.monotonic() < deadline and any(tree.proc.poll() is None for _, tree, _, _ in live):
+            time.sleep(0.1)
+        raise
+    finally:
+        for _, tree, log, _ in live:
+            tree.kill(130)
+            tree.close()
+            log.close()
+    return codes
 
 
 # --------------------------------------------------------------------------- measurement report
@@ -819,11 +1120,62 @@ def test_times(report: Path) -> list[tuple[str, float]]:
 
 
 def ran_tests(report: Path) -> int:
-    """How many tests a TRX lists; no file means that none ran."""
+    """How many tests of a TRX ran, without the skipped ones; no file means none."""
     try:
-        return sum(1 for item in ET.parse(report).getroot().iter() if item.tag.endswith("UnitTestResult"))
+        return sum(1 for item in ET.parse(report).getroot().iter()
+                   if item.tag.endswith("UnitTestResult") and item.get("outcome") != "NotExecuted")
     except (OSError, ET.ParseError):
         return 0
+
+
+def focused_count(step: Step, times: Path) -> tuple[int, int] | None:
+    """(tests that ran, tests that skipped themselves) of a focused run of pytest or node, by the lines that the
+    plugin and the reporter write; None when there is no file. node calls a file where no test was chosen a test that
+    passed, with the name of the file."""
+    try:
+        lines = times.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    ran = skipped = 0
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if step.kind == "node":
+            path = event.get("path") or []
+            if len(path) == 1 and Path(path[0]).name == Path(event.get("file") or "").name:
+                continue
+        elif "ended" not in event:
+            continue
+        ran, skipped = ran + (not event.get("skipped")), skipped + bool(event.get("skipped"))
+    return ran, skipped
+
+
+_FILTER_WORDS = {"and", "or", "not", "FullyQualifiedName", "Name", "DisplayName", "ClassName", "Category", "Render"}
+
+
+def alike_tests(suite: str, step: Step, args: list[str], root: Path = ROOT) -> list[str]:
+    """Names of tests written almost like the ones that the filter of a focused run asks for."""
+    asked = [arg.partition("=")[2] for arg in args if arg.startswith("--test-name-pattern=")]
+    asked += [args[i + 1] for i, arg in enumerate(args[:-1]) if arg in ("-k", "--filter")]
+    asked += [arg.rpartition("::")[2] for arg in args if "::" in arg and not arg.startswith("-")]
+    if step.kind == "node":
+        words = asked
+    else:
+        words = [part for text in asked for word in re.findall(r"[\w.]+", text) for part in [word.rpartition(".")[2]] if part and part not in _FILTER_WORDS]
+    if step.kind == "dotnet":
+        files, named = (root / step.target).parent.rglob("*.cs"), r"\bclass (\w+)|\b(?:void|Task) (\w+)\("
+    else:
+        chosen = [root / step.cwd / arg.partition("::")[0] for arg in focus(step, args, root)[0]]
+        files = [path for path in chosen if path.is_file()] or [root / name for name in suite_files(suite, root)]
+        named = r"^\s*(?:async )?def (test_\w+)" if step.kind == "pytest" else r"""\b(?:test|it|describe)\(\s*['"`](.+?)['"`],"""
+    names: set[str] = set()
+    for path in files if words else ():
+        if not {"bin", "obj"} & set(path.parts):
+            names |= {name for found in re.finditer(named, path.read_text(encoding="utf-8-sig", errors="replace"), re.M)
+                      for name in found.groups() if name}
+    return list(dict.fromkeys(name for word in words for name in alike(word, names)))[:5]
 
 
 def slowest_table(times: list[tuple[str, float]], limit: int = SLOWEST) -> str:
@@ -845,14 +1197,14 @@ def write_measure(directory: Path, suite: str, seconds: float, code: int, peaks:
     images = {name: len(pids) for name, pids in sorted(peaks.images.items())}
     cpu_percent = 100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0
     summary = {"suite": suite, "exitCode": code, "seconds": round(seconds, 1), "treeCpuPercent": round(cpu_percent, 1),
-               "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib),
+               "peakCommitMiB": round(peaks.commit_mib), "peakWorkingSetMiB": round(peaks.working_set_mib), "peakPrivateMiB": round(peaks.private_mib),
                "peakProcesses": peaks.processes, "totalProcesses": peaks.total_processes, "processesByImage": images,
                "slowest": [{"test": n, "seconds": round(s, 3)} for n, s in
                            sorted(times, key=lambda item: item[1], reverse=True)[:SLOWEST]],
                "tests": len(times), "testSeconds": round(sum(s for _, s in times), 1)}
     (directory / f"{suite}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"medição de {suite}: {seconds:.0f} s de relógio, pico de {peaks.commit_mib:.0f} MiB comprometidos "
-        f"({peaks.working_set_mib:.0f} MiB residentes), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
+        f"({peaks.working_set_mib:.0f} MiB residentes, {peaks.private_mib:.0f} sem o que dividem), {cpu_percent:.0f}% da CPU em média, {peaks.processes} processo(s) juntos, "
         f"{peaks.total_processes} no total: {', '.join(f'{n} ×{c}' for n, c in images.items()) or '-'}")
     if times:
         print(slowest_table(times), flush=True)
@@ -883,20 +1235,27 @@ def machine_place(description: str, stage: str | None = None, **need):
 # A run of seconds used to wait 6 to 14 minutes behind the whole suites of the other agents. The general lane keeps
 # the folder of the single queue there was before, so a runner of an older copy is still one at a time with it.
 
-GENERAL, QUICK = "geral", "rapida"
+GENERAL, QUICK, LIGHT = "geral", "rapida", "leve"
+LANES = {GENERAL: "faixa geral", QUICK: "faixa rápida", LIGHT: "faixa leve"}
+LIGHT_S = 60                    # the light lane: this long at most, this much memory, and nothing that renders. It
+LIGHT_RAM_MIB = 1000            # takes no slot of the machine, so its size is what keeps it from being a third heavy job
 QUICK_LANE_S = 120              # what the quick lane accepts; a run behind it waits about this much per run ahead
 QUICK_FIRST_S = 45              # inside the quick lane, these pass ahead
 GENERAL_FIRST_S = 300           # inside the general lane, these pass ahead
 UNKNOWN_FOCUS_S = 30            # a focused run never seen: one file, one class. Its second run knows better
 UNKNOWN_SUITE_S = 600           # a suite nobody timed yet
 TIMES_KEEP_S = 30 * 24 * 60 * 60
-# Seconds of a whole suite in the quick level and in full (desktop, 23/12/2026), until this machine has its own.
+WAITS_S = 20                    # who waits this long for the machine lets the next of its lane in, and so does
+# Who runs longer than its lane is for; in the general lane, who runs at all. So two whole suites run together at the
+# most there, and only when the scheduler finds room for the second (its limits are not looser for this).
+OVERRUNS_S = {QUICK: QUICK_LANE_S, LIGHT: 2 * LIGHT_S, GENERAL: 0}
+# Seconds of a whole suite in the quick level and in full (desktop, 24/12/2026), until this machine has its own.
 SUITE_SECONDS = {
-    "scripts": (60, 60), "scheduler": (65, 65), "vertical-ad": (240, 650), "scene3d": (70, 90), "pixelstudio": (55, 100),
-    "library": (5, 5), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
-    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (90, 400), "animation": (45, 45),
-    "animation-render": (5, 5), "frontend": (10, 10), "animation-golden": (490, 490), "animation-transitions": (60, 60),
-    "animation-integration": (240, 240), "animation-e2e": (170, 170),
+    "scripts": (85, 80), "scheduler": (65, 65), "vertical-ad": (230, 650), "scene3d": (65, 95), "pixelstudio": (155, 350),
+    "library": (5, 8), "worker": (25, 25), "animation-composer": (10, 10), "motion-composer": (10, 10),
+    "clip-producer": (5, 5), "animation-benchmarks": (5, 5), "core": (15, 15), "api": (70, 420), "animation": (40, 40),
+    "animation-render": (5, 5), "frontend": (5, 5), "animation-golden": (390, 390), "animation-transitions": (35, 35),
+    "animation-integration": (140, 140), "animation-e2e": (155, 155),
 }
 
 
@@ -912,24 +1271,176 @@ def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
         return None
 
 
-def focused_ram_mib(suite: str) -> float | None:
-    """The most memory a focused run of this suite that renders nothing committed here; None before the first. A
-    focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4 (23/12/2026)."""
-    seen = []
+# Physical memory of a .NET build from nothing (measured, 24/12/2026), and of a focused run that compiles nothing before
+# this machine has its own numbers. Compiling is most of what such a run uses, so it is told apart.
+DOTNET_BUILD_MIB = {"api": 860, "core": 330}
+DOTNET_TEST_MIB = 450
+DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
+
+
+# --- the DLL of a lane is of the C# there is now ---
+#
+# MSBuild compiles again only when a source is newer than the DLL. Another agent may save a file while the compiler, which
+# has already read it, still works: the DLL comes out newer than the file it does not have, and the folder keeps the old
+# code until somebody touches the file (a focused test failed twice with an error already repaired, 24/12/2026). The same
+# happens to a file that comes with an old date. So each folder keeps what the sources were when its last build began.
+
+SOURCES_SEEN = "fontes.json"
+DOTNET_TESTS = ("ClipForge.Api.Tests", "ClipForge.Core.Tests")
+
+
+def dotnet_sources(root: Path) -> dict[str, list[int]]:
+    """{file of backend/: [date, size]} of what MSBuild compiles."""
+    found = {}
+    for base, folders, files in os.walk(root / "backend"):
+        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        for name in files:
+            if name.endswith((".cs", ".csproj", ".props")):
+                path = Path(base, name)
+                with suppress(OSError):                 # it went away while we looked
+                    info = path.stat()
+                    found[path.relative_to(root).as_posix()] = [info.st_mtime_ns, info.st_size]
+    return found
+
+
+def outdated_dlls(lane: str, root: Path = ROOT, sources: dict[str, list[int]] | None = None) -> dict[str, Path]:
+    """{project: its DLL in obj/} of those MSBuild would take for good and that may not have the C# of now."""
+    output = root / DOTNET_OUTPUT / lane
+    try:
+        seen = json.loads((output / SOURCES_SEEN).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}                                       # a folder of before this file, or half written: all of it again
+    old = {}
+    for name, now in (dotnet_sources(root) if sources is None else sources).items():
+        project = (name.split("/") + [""])[2]           # backend/src|tests/<project>/…; Shared is compiled in both
+        for one in DOTNET_TESTS if project == "Shared" else (project,):
+            dll = output / "obj" / one / "debug" / f"{one}.dll"
+            if one not in old and seen.get(name) != now and dll.is_file() and dll.stat().st_mtime_ns >= now[0]:
+                old[one] = dll
+    return old
+
+
+def before_the_build(lane: str, root: Path = ROOT) -> None:
+    """Right before MSBuild, by who holds the folder: takes away the DLLs it would wrongly keep, and writes down the sources
+    it is going to read. Taken before it reads them, so what is saved from here on is seen as new by the next build."""
+    sources = dotnet_sources(root)
+    if old := outdated_dlls(lane, root, sources):
+        say(f"{', '.join(sorted(old))}: compilo de novo, porque um arquivo mudou durante a última compilação ou veio com data antiga (ou a pasta é de antes desta conferência)")
+        for dll in old.values():
+            dll.unlink(missing_ok=True)
+    stamp = root / DOTNET_OUTPUT / lane / SOURCES_SEEN
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.with_suffix(".tmp").write_text(json.dumps(sources), encoding="utf-8")
+    os.replace(stamp.with_suffix(".tmp"), stamp)
+
+
+def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
+    """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
+    neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
+    if suite not in DOTNET_BUILD_MIB:
+        return False
+    own, *others = sorted((Path(SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(SUITES[suite][0].target).stem)
+    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin" / own / "debug").glob("ClipForge.*.dll")), default=0.0)
+    for base, folders, files in os.walk(root / "backend"):
+        folders[:] = [f for f in folders if f not in ("bin", "obj", *others)]
+        for name in files:
+            try:
+                if name.endswith((".cs", ".csproj", ".props")) and os.stat(os.path.join(base, name)).st_mtime > built:
+                    return True
+            except OSError:
+                return True                         # it went away while we looked
+    return any(project not in others for project in outdated_dlls(lane, root))
+
+
+def record_ram_mib(suite: str, record: dict) -> float | None:
+    """The memory of a recorded run; None when it is not there. An older runner kept only what was committed, which is not
+    memory in use: one such record of 2,718 MiB made every new request of the ad declare 2,990 to use 414 (25/12/2026)."""
+    if suite in DOTNET_BUILD_MIB and record.get("compiled", True):
+        return None
+    return float(record.get("ramMiB") or 0) or None
+
+
+def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
+    """The memory a focused run takes: what this same request took the last time, else the most that one of the
+    suite that renders nothing did, and never less than the compiler when there is something to compile. None when
+    nothing is known. A focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4, and one
+    of 4 s that declared the largest of the others waited just the same (23 and 24/12/2026)."""
+    same, seen = None, []
     for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            if record["args"] and not renders_for_real({suite: record["args"]}):
-                seen.append(float(record["commitMiB"]))
+            if record["args"] and (used := record_ram_mib(suite, record)):
+                if record["args"] == args:
+                    same = used
+                elif not may_render({suite: record["args"]}):
+                    seen.append(used)
         except (OSError, ValueError, KeyError, TypeError):
             pass                                    # half written, or of an older runner
-    return max(seen, default=None)
+    used = same or max(seen, default=DOTNET_TEST_MIB if suite in DOTNET_BUILD_MIB else None)
+    return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
-def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0) -> None:
-    """How long this same request took. A failure only counts when it took longer than what is known: one that
-    stops at the first line says nothing. Only the queue uses it, so a write that fails is no error."""
-    if code and seconds < (known_seconds(suite, args, quick) or 0):
+CPU_FLOOR = 10.0                        # beside other work a run gets less CPU than it would take alone
+
+
+def focused_cpu_percent(suite: str, args: list[str], renders: bool) -> float | None:
+    """The share of the CPU a focused run declares: what this same request used the last time, else, when it renders
+    nothing, the most that one of the suite that renders nothing used, with a margin. None when nothing is known. The row
+    has the whole suite, parts side by side: two runs of 30 s declared its 52% each and waited 18 minutes with a slot free
+    and the CPU at 18%, because the running one had already declared 50% (24/12/2026)."""
+    same, seen = None, []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record["args"] and (used := float(record.get("cpuPercent") or 0)):
+                if record["args"] == args:
+                    same = used
+                elif not renders and not may_render({suite: record["args"]}):
+                    seen.append(used)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                                    # half written, or of an older runner
+    used = same or max(seen, default=None)
+    return None if used is None else max(CPU_FLOOR, used * 1.25)
+
+
+def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
+    """What a focused run that renders for real declares: never more than one part of the suite, since it is one process
+    after the other, nor than what this same request took here the last time it went to the end, with a margin. Another
+    request says nothing: the next file may render something larger. A run of 30 s waited 332 for the memory of the
+    whole suite (24/12/2026)."""
+    row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+    if suite in SPLITS:
+        row = at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
+    try:
+        record = json.loads(times_path(suite, args, False).read_text(encoding="utf-8"))
+        # without a code: of an older runner, which also kept the runs that died at the first line
+        used = record_ram_mib(suite, record) if "code" in record else None
+    except (OSError, ValueError, KeyError, TypeError):
+        used = None
+    if not used:
+        return row
+    used *= 1.25
+    return replace(row, ram_mib=min(row.ram_mib, max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, QUICK) else used))
+
+
+def quick_ram_mib(suite: str) -> float | None:
+    """The memory `--changed` of a suite took here the last time, with a margin; None when it is not known, and for .NET,
+    where it depends on what there is to compile. The row has the peak of the whole suite, render tests included: the
+    pixel art declared 3.1 GB, used 1.1 and waited with both slots free (24/12/2026)."""
+    if suite in DOTNET_BUILD_MIB:
+        return None
+    try:
+        return float(json.loads(times_path(suite, [], True).read_text(encoding="utf-8"))["ramMiB"]) * 1.25 or None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
+                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0) -> None:
+    """How long this same request took. A failure only counts when it took longer than what is known or, before that,
+    than the first guess: one that stops at the first line says nothing, not even of the memory. Only the queue uses it,
+    so a write that fails is no error."""
+    if code and seconds < (known_seconds(suite, args, quick) or expected_seconds({suite: args}, quick)):
         return
     path = times_path(suite, args, quick)
     try:
@@ -938,26 +1449,259 @@ def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code:
             if time.time() - old.stat().st_mtime > TIMES_KEEP_S:
                 old.unlink(missing_ok=True)
         temporary = path.with_suffix(f".{os.getpid()}.tmp")
-        temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib)}),
-                             encoding="utf-8")
+        temporary.write_text(json.dumps({"seconds": round(seconds, 1), "args": args, "commitMiB": round(commit_mib),
+                                         "ramMiB": round(ram_mib), "compiled": compiled, "code": code,
+                                         "cpuPercent": round(cpu_percent, 1)}), encoding="utf-8")
         os.replace(temporary, path)
     except OSError:
         pass
 
 
+def part_seconds_path(suite: str, quick: bool) -> Path:
+    return lock_dir() / "times" / f"partes-{suite}-{'rapida' if quick else 'inteira'}.json"
+
+
+def part_seconds(suite: str, quick: bool) -> dict[str, float]:
+    """What each file or class of a suite in parts took the last time it passed here."""
+    try:
+        return {str(unit): float(s) for unit, s in json.loads(part_seconds_path(suite, quick).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def keep_part_seconds(suite: str, quick: bool, seconds: dict[str, float]) -> None:
+    """Only the balance uses it, so a write that fails is no error."""
+    path = part_seconds_path(suite, quick)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(f".{os.getpid()}.tmp")
+        temporary.write_text(json.dumps({unit: round(s, 2) for unit, s in seconds.items()}), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
+# One set of golden frames nobody timed here, and one frame of a review with --frames (desktop, 24/12/2026: the sets
+# took from 3 to 23 s, and 0.5 to 0.6 s a frame). The table has the 390 s of all of them, for any request that was new.
+GOLDEN_SET_S = 12
+GOLDEN_FRAME_S = 0.6
+
+
+def option_values(args: list[str], option: str) -> list[str]:
+    """What a program of kind `script` gets in an option, its commas apart."""
+    return [value for i, arg in enumerate(args[:-1]) if arg == option for value in args[i + 1].split(",") if value]
+
+
+def golden_jobs(args: list[str]) -> int:
+    value = next(iter(option_values(args, "--jobs")), "1")
+    return min(max(int(value), 1), 8) if value.isdecimal() else 1
+
+
+def golden_seconds(args: list[str]) -> float | None:
+    """The sum of the sets of --suite, each by what it took alone; None when the request is of all of them."""
+    names = list(dict.fromkeys(option_values(args, "--suite")))
+    if frames := option_values(args, "--frames"):
+        return max(3.0, len(frames) * GOLDEN_FRAME_S) if names else None
+    alone = [known_seconds("animation-golden", ["--suite", name], False) or GOLDEN_SET_S for name in names]
+    return max(sum(alone) / golden_jobs(args), max(alone)) if alone else None
+
+
+# --- what a focused run nobody made before should take: the tests it chooses, each by what it took the last time ---
+#
+# One of 404 s went in as one of 30 (24/12/2026): every request that was new counted the same.
+
+START_S = {"dotnet": 8, "pytest": 2, "node": 1}         # the program itself, before the first test and after the last
+AT_ONCE = {"dotnet": 2, "node": max(1, (os.cpu_count() or 2) - 1)}      # classes (xunit.runner.json) and files run together
+
+
+def tests_path(suite: str) -> Path:
+    return lock_dir() / "times" / f"testes-{suite}.json"
+
+
+def known_tests(suite: str, quick: bool = False) -> dict[str, tuple[float, bool, str]]:
+    """{test: (seconds, whether it has the `render` mark, its file or class)}. Of a file or class with no test timed by
+    itself yet, what it took as a whole in the last run in parts."""
+    try:
+        found = {str(test): (float(took[0]), bool(took[1]), time_limit.split_name(test)[0]) for test, took in json.loads(tests_path(suite).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, AttributeError, TypeError, IndexError):
+        found = {}
+    timed, by_method = {group for *_, group in found.values()}, SPLITS[suite].by_method if suite in SPLITS else ()
+    for level in (quick, not quick):
+        for unit, seconds in part_seconds(suite, level).items():
+            owner = unit.rpartition(".")[0]
+            group = owner if not time_limit.is_file(unit) and owner.rpartition(".")[2] in by_method else unit
+            if group not in timed:
+                found.setdefault(unit, (seconds, False, group))
+    return found
+
+
+def keep_test_seconds(suite: str, timed: list[time_limit.Timed], whole: bool) -> None:
+    """What each test that passed took, for the next request that chooses it. The whole suite forgets the tests that are
+    gone. Only the queue uses it, so a write that fails is no error."""
+    now = {test.test: [round(sum(test.cases.values()), 3), test.kind == time_limit.RENDER]
+           for test in timed if not test.failed and not test.skipped}
+    if not now:
+        return
+    path = tests_path(suite)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock_dir() / "testes.lock", "a+b") as handle:             # two lanes may end together
+            for _ in range(100):
+                if jq._try_lock(handle):
+                    break
+                time.sleep(0.02)
+            else:
+                return
+            try:
+                try:
+                    before = {} if whole else json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    before = {}
+                temporary = path.with_suffix(f".{os.getpid()}.tmp")
+                temporary.write_text(json.dumps({**before, **now}, ensure_ascii=False), encoding="utf-8")
+                os.replace(temporary, path)
+            finally:
+                jq._unlock(handle)
+    except OSError:
+        pass
+
+
+def choice(expression: str, words: str, leaf):
+    """(test -> whether the expression chooses it, its positive conditions) of a filter of `dotnet test` or a `-k` of
+    pytest. `words` splits it; `leaf(text)` gives (test -> bool, whether it is positive). None when it does not parse."""
+    leaves, python, negated = [], [], False
+    for token in re.findall(words, expression):
+        token = token.strip()
+        if token in ("(", ")", "and", "or", "not", "|", "&"):
+            python.append({"|": "or", "&": "and"}.get(token, token))
+            negated = token == "not"
+        elif token:
+            holds, positive = leaf(token)
+            python.append(f"v[{len(leaves)}]")
+            leaves.append((holds, positive and not negated))
+            negated = False
+    try:
+        rule = compile(" ".join(python), "filtro", "eval")      # only our own words: v[n], and, or, not, parentheses
+    except (SyntaxError, ValueError):
+        return None
+    return (lambda test: bool(eval(rule, {"__builtins__": {}}, {"v": [holds(test) for holds, _ in leaves]})),
+            [holds for holds, positive in leaves if positive])
+
+
+def dotnet_choice(expression: str, known: dict, root: Path):
+    def leaf(text: str):
+        said = re.match(r"(\w+)\s*(!=|!~|=|~)(.*)", text)
+        name, how, value = said.groups() if said else ("FullyQualifiedName", "~", text)
+        value, positive = value.strip().lower(), not how.startswith("!")
+        if name == "Category":
+            render = lambda test: known[test][1] or time_limit.dotnet_kind(time_limit.Timed(*time_limit.split_name(test)), root) == time_limit.RENDER
+            return (lambda test: (value == "render" and render(test)) == positive), False
+        part = {"Name": lambda test: test.rpartition(".")[2], "ClassName": lambda test: test.rpartition(".")[0]}.get(name, lambda test: test)
+        same = (lambda text_: text_ == value) if how.endswith("=") else (lambda text_: value in text_)
+        return (lambda test: same(part(test).lower()) == positive), positive
+    return choice(expression, r"[()|&]|[^()|&]+", leaf)
+
+
+def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool, str]], root: Path) -> tuple[set[str], bool]:
+    """(the known tests that a focused run of this step chooses, whether every condition of it is known)."""
+    tests, sure = set(known), True
+
+    def only(found) -> None:
+        nonlocal tests, sure
+        if found is None:
+            tests, sure = set(), False
+            return
+        holds, positive = found
+        sure = sure and all(any(one(test) for test in known) for one in positive)
+        tests = {test for test in tests if holds(test)}
+
+    if step.kind == "dotnet":
+        at = args.index("--filter") + 1 if "--filter" in args[:-1] else 0
+        if at:
+            only(dotnet_choice(args[at], known, root))
+        if step.filter:
+            only(dotnet_choice(step.filter, known, root))
+        return tests, sure and bool(tests)
+    args, _ = focus(step, args, root)
+    places, value_of = [], ""
+    for arg in args:
+        option, _, value = arg.partition("=")
+        if value_of == "-k":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word.lower() in test.lower()), True)))
+        elif value_of == "-m":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word == "render" and known[test][1]), False)))
+        elif option == "--test-name-pattern" and value:
+            try:
+                pattern = re.compile(value)
+                only((lambda test: bool(pattern.search(time_limit.split_name(test)[1].replace(" > ", " "))), []))
+            except re.error:
+                sure = False
+        elif not value_of and not arg.startswith("-"):
+            places.append(re.sub(r"\[.*", "", ("" if step.cwd == "." else step.cwd + "/") + arg).rstrip("/"))
+        value_of = arg if arg in _VALUE_OPTIONS and arg != "-s" else ""
+    if places:
+        inside = lambda place, test: test == place or test.startswith((place + "::", place + "/"))
+        sure = sure and all(any(inside(place, test) for test in known) for place in places)
+        tests = {test for test in tests if any(inside(place, test) for place in places)}
+    return tests, sure and bool(tests)
+
+
+def seconds_by_test(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(what the tests that a focused run chooses take, whether all of them are known)."""
+    known, total, sure = known_tests(suite, quick), 0.0, False
+    for step in SUITES.get(suite, ()):
+        if not step.tests or step.kind not in START_S or not meant_for(step, args, root):
+            continue
+        tests, all_known = chosen_tests(step, args, known, root)
+        groups: dict[str, float] = {}
+        for test in tests:
+            seconds, _, group = known[test]
+            groups[group] = groups.get(group, 0.0) + seconds
+        # classes of xUnit and files of node run side by side, never faster than the longest one
+        together = max(sum(groups.values()) / AT_ONCE.get(step.kind, 1), max(groups.values(), default=0.0))
+        total, sure = total + START_S[step.kind] + together, sure or all_known
+    return total, sure
+
+
+def guess_seconds(suite: str) -> float:
+    """A focused run of tests nobody timed: as long as the longer quarter of the focused runs of its suite,
+    when there are some to tell, and never less than a file."""
+    took = []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            took += [float(record["seconds"])] if record["args"] else []
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return max(UNKNOWN_FOCUS_S, sorted(took)[len(took) * 3 // 4] if len(took) > 3 else 0.0)
+
+
+def foresee(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(how long the run should take, whether that is only a guess): the last time of the same request, else the sum of the
+    tests it chooses, else what is known of the suite."""
+    known = known_seconds(suite, args, quick)
+    building = DOTNET_BUILD_S if suite in DOTNET_BUILD_MIB and all(compiles(suite, folder) for folder in LANES) else 0
+    whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
+    if known is not None:
+        return known, False
+    if suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
+        return golden, False
+    if not args:
+        return whole, False
+    seconds, sure = seconds_by_test(suite, args, quick, root)
+    if sure:
+        return seconds + building, False
+    if renders_for_real({suite: args}, root) and not names_one_test(args):
+        return whole, True
+    return max(min(guess_seconds(suite), whole), seconds + building), True
+
+
 def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
-    """How long the run should take: the last time of the same request, else what is known of the suite."""
-    total = 0.0
-    for suite, args in plan.items():
-        known = known_seconds(suite, args, quick)
-        whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
-        if known is not None:
-            total += known
-        elif not args or (renders_for_real({suite: args}, root) and not names_one_test(args)):
-            total += whole
-        else:
-            total += min(UNKNOWN_FOCUS_S, whole)
-    return total
+    return sum(foresee(suite, args, quick, root)[0] for suite, args in plan.items())
+
+
+def only_a_guess(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> bool:
+    return any(foresee(suite, args, quick, root)[1] for suite, args in plan.items())
 
 
 def names_one_test(args: list[str]) -> bool:
@@ -965,9 +1709,24 @@ def names_one_test(args: list[str]) -> bool:
     return any("::" in arg or arg == "-k" or arg.startswith("--test-name-pattern") for arg in args)
 
 
+def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> float | None:
+    """What a light run declares, or None when the run is not light: a focused one, of seconds, that renders nothing
+    and is known to be small. What was never seen counts as the largest of its suite."""
+    if seconds > LIGHT_S or not all(plan.values()) or may_render(plan, root):
+        return None
+    table = scheduler.load_table()[MACHINE_KIND]["stages"]
+    used = [focused_ram_mib(suite, args, LIGHT) or table.get(suite, {}).get("ramMiB") or LIGHT_RAM_MIB for suite, args in plan.items()]
+    declared = round(max(used, default=0) * 1.1)
+    return declared if declared <= LIGHT_RAM_MIB else None
+
+
 def lane_of(plan: dict[str, list[str]], seconds: float, root: Path = ROOT) -> tuple[str, bool]:
     """(lane, whether the run passes ahead of the longer ones in it)."""
-    if seconds <= QUICK_LANE_S and not renders_for_real(plan, root):
+    if light_ram_mib(plan, seconds, root) is not None:
+        return LIGHT, seconds <= LIGHT_S / 2
+    # tests asked by name are a few, even of a file marked `render`: 3 of seconds waited 20 minutes behind whole suites
+    few = all(names_one_test(args) for args in plan.values()) and not RENDER_SUITES & set(plan) and not end_to_end(plan, root)
+    if seconds <= QUICK_LANE_S and (few or not renders_for_real(plan, root)):
         return QUICK, seconds <= QUICK_FIRST_S
     return GENERAL, seconds <= GENERAL_FIRST_S
 
@@ -1006,10 +1765,221 @@ def shared_output(suite: str, step: Step, poll: float = 0.5):
             (jq._unlock if writes else jq.unlock_shared)(handle)
 
 
+OUT_OF_THE_LANE = "fora-da-faixa"
+# Runs of the quick lane that may wait for the machine out of it, besides the one place that every lane has. With that
+# place alone, one that waited for 33 minutes and then ran for 8 kept the next two in the lane, 20 minutes each, and all
+# the short ones behind them (24/12/2026). They hold nothing while they wait: the slots of the machine limit who runs.
+# The general lane has none: its next whole suite is told what passed meanwhile, and joins the deliveries of the others.
+WAITERS_OUT = {QUICK: 4}
+
+
+class LaneTicket(str):
+    """The ticket of a lane, with what gives the lane to the next run (None inside the turn of another run)."""
+    let_go = None
+
+
 @contextmanager
-def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0):
+def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1.0):
+    """Around what a run does in its lane: when it waits for the machine longer than WAITS_S, or runs longer than
+    OVERRUNS_S, the lane goes to the next one and this run goes on with the place it has in the machine, which decides
+    what runs together. A run of 47 s that needed 1.8 GB held the lane for 6 minutes, in front of one that would have
+    fitted; and in the general lane six runs waited 20 minutes with half of the memory free (24/12/2026). One run at a time
+    out of each lane, and those of WAITERS_OUT that still wait; and only when somebody waits for something else: the same
+    request waits for this one and reuses it. Yields what tells whether the machine was given."""
+    clock = {"since": time.monotonic(), "running": False}
+
+    def machine_given(running: bool) -> None:
+        clock.update(since=time.monotonic(), running=running)
+
+    let_go = getattr(ticket, "let_go", None)
+    if let_go is None:
+        yield machine_given
+        return
+    queue, done = lane_queue(lane), threading.Event()
+    folder = queue.parent / OUT_OF_THE_LANE
+
+    def a_place(running: bool):
+        """The open and locked file of a free place out of the lane, or None. Who waits leaves for last the one place that
+        serves who runs too, and that older copies of this file know."""
+        extra = [] if running else [f"-{n}" for n in range(2, 2 + WAITERS_OUT.get(lane, 0))]
+        for name in (*extra, ""):
+            handle = open(folder.parent / f"{OUT_OF_THE_LANE}{name}.lock", "a+b")
+            if jq._try_lock(handle):
+                return handle
+            handle.close()
+        return None
+
+    def watch() -> None:
+        while not done.wait(poll):
+            running, limit = clock["running"], OVERRUNS_S[lane] if clock["running"] else WAITS_S
+            if time.monotonic() - clock["since"] < limit or not any(
+                    t.name != ticket and jq._description(t, 10000) != " ".join(description.split()) for t in jq.live_tickets(queue)):
+                continue
+            folder.mkdir(parents=True, exist_ok=True)
+            if (place := a_place(running)) is None:
+                continue
+            with place:
+                try:
+                    # the ticket goes on existing here: a run that one of our tests starts still finds its parent
+                    with open(folder / ticket, "w+", encoding="utf-8") as mine:
+                        mine.write(" ".join(description.split()))       # for --status; before the lock, which moves to its far offset
+                        mine.flush()
+                        jq._try_lock(mine)
+                        why = f"{'passei' if running else 'espero a máquina há mais'} de {limit:.0f} s: " if limit else ""
+                        say(f"{why}a {LANES[lane]} vai para o próximo, e eu sigo com o meu lugar na fila da máquina")
+                        let_go()
+                        done.wait()
+                        jq._unlock(mine)
+                    (folder / ticket).unlink(missing_ok=True)
+                finally:
+                    jq._unlock(place)
+            return
+
+    thread = threading.Thread(target=watch, daemon=True)
+    thread.start()
+    try:
+        yield machine_given
+    finally:
+        done.set()
+        thread.join(timeout=10)
+
+
+def lane_status(lane: str) -> None:
+    """The lane, and what each run that has its turn or has left it waits for in the machine."""
+    queue, now = lane_queue(lane), time.time_ns()
+    jq.status(queue, f"suítes de teste, {LANES[lane]}")
+    machine = scheduler.scheduler_dir() / "queue"
+    jobs = {job.ticket.pid: job for job in scheduler.live_jobs(machine)}
+
+    def in_the_machine(ticket) -> str:
+        if (job := jobs.get(ticket.pid)) is None:
+            return "sem trabalho na máquina neste momento"
+        return "rodando" if job.state == "running" else f"espera a máquina: {(job.info or {}).get('waitReason') or 'ainda sem motivo'}"
+
+    has_the_turn = (jq.read_running(queue) or {}).get("ticket")
+    for ticket in jq.live_tickets(queue) if queue.exists() else []:
+        if ticket.name == has_the_turn:
+            say(f"tem a vez, pid {ticket.pid}: {in_the_machine(ticket)}")
+    for path in sorted((queue.parent / OUT_OF_THE_LANE).glob("*.ticket")):
+        if not jq._is_stale(path, now):                                 # left by a run that was killed
+            ticket = jq.parse_ticket(path)
+            what = jq._description(ticket, 160)
+            if what == "?" and ticket.pid in jobs:                      # an older copy writes no description
+                what = jobs[ticket.pid].describe(160)
+            say(f"cedeu a faixa, há {(now - ticket.enqueued_ns) / 1e9:.0f} s, pid {ticket.pid}: {what} — {in_the_machine(ticket)}")
+
+
+@contextmanager
+def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
+    """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
+    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one, and take first the
+    folder, of any lane, where there is nothing to compile. None when all are taken and it is not to `wait`."""
+    group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
+    # a program of kind `script` writes where it wants: never two of them in one checkout
+    names = (lane,) if any(step.kind == "script" for step in SUITES[suite]) else (lane, f"{lane}-2")
+    if suite in DOTNET_BUILD_MIB:
+        ready = {name: not compiles(suite, name) for other in (lane, *LANES) for name in (other, f"{other}-2")}
+        names = sorted((name for name in ready if ready[name] or name in names), key=lambda name: not ready[name])
+    folder = lock_dir() / "outputs"
+    folder.mkdir(parents=True, exist_ok=True)
+    checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
+    while True:
+        for name in names:
+            with open(folder / f"{checkout}-{group}-{name}.lock", "a+b") as handle:
+                if jq._try_lock(handle):
+                    try:
+                        yield name
+                    finally:
+                        jq._unlock(handle)
+                    return
+        if not wait:
+            yield None
+            return
+        time.sleep(poll)
+
+
+# --- what does not compile is said before the queue ---
+
+BUILD_WAIT_S = 120              # for the compiler of another run; after this, it compiles in its turn, as before
+# suite: (folder, what tsc is asked). The type check that starts its build (about 1 s), so only for the whole suite
+TYPES_FIRST = {"animation": ("animation", ["-p", "tsconfig.json"]), "animation-e2e": ("animation", ["-p", "tsconfig.json"]),
+               "frontend": ("frontend", ["-b", "--noEmit"])}
+
+
+def may_compile_now(ram_mib: float) -> bool:
+    """Never beside a measurement, nor when the memory of the compiler would not fit in the machine."""
+    if scheduler.measure_lock_holder() is not None:
+        return False
+    profile = scheduler.load_profile()
+    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue") if job.state == "running"]
+    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
+    return scheduler.admission(scheduler.Need(0, False, ram_mib, 0.0, 0.0), running or [nobody], scheduler.usage_reader(profile)(), profile)[0]
+
+
+@contextmanager
+def only_compiler():
+    """One run at a time compiles ahead of the queue, in the whole machine. Gives False when it waited too long."""
+    lock_dir().mkdir(parents=True, exist_ok=True)
+    limit, told = time.monotonic() + BUILD_WAIT_S, False
+    with open(lock_dir() / "compila.lock", "a+b") as handle:
+        while not (got := jq._try_lock(handle)) and time.monotonic() < limit:
+            if not told:
+                say("espero a compilação de outra rodada, antes de entrar na fila")
+                told = True
+            time.sleep(0.5)
+        try:
+            yield got
+        finally:
+            if got:
+                jq._unlock(handle)
+
+
+def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = ROOT) -> dict[str, int]:
+    """{suite: code} of the suite that does not compile, found out before the run asks for its turn: an error of C# used to
+    come after the whole queue (24/12/2026). At the low priority of every step, with two processes. What it compiles stays
+    in the folder where the tests will look for it, so nothing is compiled twice."""
+    for name, args in plan.items():
+        if name in TYPES_FIRST and not args:
+            folder, options = TYPES_FIRST[name]
+            tsc = root / folder / "node_modules" / "typescript" / "bin" / "tsc"
+            if tsc.is_file() and (code := run_process([shutil.which("node") or "node", str(tsc), *options], root / folder, env, ram_mib, Peaks())):
+                return {name: code}
+    for name, args in plan.items():
+        if name not in DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
+            continue
+        with only_compiler() as alone, output_folder(name, lane, wait=False) if alone else nullcontext() as folder:
+            if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
+                continue
+            say(f"{name}: compilo antes de entrar na fila")
+            before_the_build(folder, root)
+            code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
+                               root, env, ram_mib, Peaks())
+            if code:
+                return {name: code}
+    return {}
+
+
+FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
+FIRST_LABEL = "[com prioridade]"
+DELIVERY_ENV = "CLIPFORGE_TEST_DELIVERY"    # the file where --alone tells the runner of the copy what it put there
+
+
+def first_place(queue: Path) -> int | None:
+    """The seniority that puts a short run ahead of the other short ones that wait. Never ahead of the oldest long one:
+    after jobqueue.MAX_SHORT_BYPASS passes the queue goes by seniority, and that is what gives the long one its turn."""
+    running = (jq.read_running(queue) or {}).get("ticket")
+    waiting = [t for t in jq.live_tickets(queue) if t.name != running]
+    long = min((t.seniority_ns for t in waiting if t.priority == jq.LONG), default=None)
+    shorts = min((t.seniority_ns for t in waiting if t.priority == jq.SHORT), default=None)
+    return None if shorts is None else max(shorts - 1, 0 if long is None else long + 1)
+
+
+@contextmanager
+def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Path | None = None, poll: float = 2.0,
+              first: bool = False, asked_ns: int | None = None, leave=None):
     """One test run at a time in each lane. A run started by a test of a run that holds a turn goes on inside it
-    (it would wait for its own parent for ever)."""
+    (it would wait for its own parent for ever). `first`: see FIRST_ENV; who runs is not interrupted.
+    `asked_ns` keeps the place of a run that left the queue and came back; `leave`: see jobqueue.fifo_turn."""
     queue = lane_queue(lane, directory)
     if scheduler.measuring_tree() is not None:
         # measured (scheduler.py --measure): a run that holds this queue may be waiting for the machine,
@@ -1017,14 +1987,18 @@ def test_turn(description: str, short: bool, lane: str = GENERAL, directory: Pat
         yield ""
         return
     held = os.environ.get(HELD_ENV, "").strip()
-    for any_lane in (GENERAL, QUICK) if held and jq._TICKET_RE.match(held) else ():
-        ticket = lane_queue(any_lane, directory) / held
-        if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
-            yield held
-            return
-    with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else "run_tests: faixa rápida",
-                      priority=jq.SHORT if short else jq.LONG) as turn:
-        yield turn.ticket
+    for any_lane in LANES if held and jq._TICKET_RE.match(held) else ():
+        queue_of = lane_queue(any_lane, directory)
+        for ticket in (queue_of / held, queue_of.parent / OUT_OF_THE_LANE / held):
+            if ticket.is_file() and not jq._is_stale(ticket, time.time_ns()):
+                yield LaneTicket(held)
+                return
+    with jq.fifo_turn(queue, description, poll=poll, label="run_tests" if lane == GENERAL else f"run_tests: {LANES[lane]}",
+                      priority=jq.SHORT if short or first else jq.LONG,
+                      seniority_ns=first_place(queue) if first else asked_ns, leave=leave) as turn:
+        ticket = LaneTicket(turn.ticket)
+        ticket.let_go = turn.let_go
+        yield ticket
 
 
 @contextmanager
@@ -1088,10 +2062,11 @@ def heavy_place(description: str, stage: str | None = None, poll: float = 2.0, *
 # list would turn into a false «ok».
 
 REUSE_MAX_AGE_S = 24 * 60 * 60      # what the key cannot see (fonts, drivers, system updates) gets a day at most
-RUNNER_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()    # the code running, not the file of later
+# the code running, not the files of later
+RUNNER_SHA = hashlib.sha256(b"".join(Path(file).read_bytes() for file in (__file__, suite_parts.__file__, time_limit.__file__))).hexdigest()
 # Variables that change at every run or shell and never what a test does. The RAM ceiling is in the key itself.
-NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, "CLIPFORGE_TEST_DESELECTED", scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
-               scheduler.LABEL_ENV, "CLIPFORGE_LOCK_OWNER"}
+NEUTRAL_ENV = {LOCK_DIR_ENV, HELD_ENV, RAM_ENV, FIRST_ENV, DELIVERY_ENV, "CLIPFORGE_TEST_DESELECTED", suite_parts.RECORD_ENV, scheduler.HELD_ENV, scheduler.MEASURE_HELD_ENV,
+               scheduler.LABEL_ENV, scheduler.CLASS_ENV, "CLIPFORGE_LOCK_OWNER"}
 ENV_PREFIXES = ("CLIPFORGE_", "PYTHON", "PYTEST_", "NODE_", "NPM_CONFIG_", "DOTNET_", "MSBUILD", "VSTEST", "NUGET_", "ASPNETCORE_")
 ENV_NAMES = {"CI", "TZ", "LANG", "LC_ALL", "CHROME_PATH"}
 BROWSERS = tuple(f"C:/Program Files{x86}/{app}.exe" for x86 in ("", " (x86)")
@@ -1101,6 +2076,9 @@ GENERATED = {"node_modules", "bin", "obj", "__pycache__", ".pytest_cache", "arti
              ".cache", ".vs", ".vscode", ".idea", "data", "Clips", "videos", "pacotes"}
 DIST = "animation/dist"             # ignored, and read by suites that do not build it
 REBUILDS_DIST = {"animation"}       # its first step builds it: the old content does not matter
+# Written by the `frontend` suite itself and read by no test (test_run_tests.py looks for one): dated in the key, it
+# threw away every result that had passed, at each run of that suite.
+WRITTEN_ONLY = ("frontend/dist",)
 
 
 @dataclass(frozen=True)
@@ -1135,12 +2113,13 @@ def tree_state(root: Path = ROOT) -> TreeState | None:
         ignored = git_lines(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
         for name in sorted(ignored):
             path = root / name
-            if GENERATED & set(Path(name).parts):
+            if GENERATED & set(Path(name).parts) or name.rstrip("/") in WRITTEN_ONLY:
                 continue
             # a voice, a model, a recording: too large to read each time, dated instead
             for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
                 inside = file.relative_to(root)
-                if file.is_file() and not GENERATED & set(inside.parts) and not inside.is_relative_to(DIST):
+                if file.is_file() and not GENERATED & set(inside.parts) \
+                        and not any(inside.is_relative_to(folder) for folder in (DIST, *WRITTEN_ONLY)):
                     info = file.stat()
                     content.update(f"{inside}\0{info.st_size}\0{info.st_mtime_ns}\n".encode("utf-8"))
         for file in sorted((root / DIST).rglob("*")):
@@ -1265,6 +2244,29 @@ def say_reused(suite: str, record: dict) -> None:
         "ferramentas. Para rodar de novo: --no-reuse")
 
 
+RUNS_LOG, RUNS_LOG_BYTES = "rodadas.jsonl", 1_000_000
+
+
+def note_run(record: dict) -> None:
+    """One line per run: when it was asked for, when it began and how it ended. The history of the scheduler does not know
+    the time in the lane nor who was tested with whom. Only for measuring, so a write that fails is no error."""
+    path = lock_dir() / RUNS_LOG
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > RUNS_LOG_BYTES:
+            os.replace(path, path.with_suffix(".old.jsonl"))
+        with open(path, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def say_together(suite: str, record: dict) -> None:
+    say(f"{suite}: PASSOU JUNTO com a mudança de outra(s) rodada(s) (há {(time.time() - record['finished']) / 60:.0f} min, levou "
+        f"{record['seconds']:.0f} s). Também estavam na cópia: {some(record['with']) or 'os mesmos arquivos'}")
+    say(f"{suite}: isto não prova a sua mudança sozinha. Se esses arquivos não entrarem no commit, rode de novo com --no-reuse")
+
+
 def takes_heavy_lock(plan: dict[str, list[str]]) -> bool:
     """Whether a test of the plan takes heavy-measure.lock by itself (see heavy_place)."""
     return any(suite in GPU_SUITES for suite in plan) or os.environ.get("CLIPFORGE_ANIMATION_E2E") == "1"
@@ -1292,47 +2294,296 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None) -> int:
+              peaks: Peaks | None = None, at_once: int = 1, touched: list[str] = ()) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run together. `touched`: the files this run was asked about."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
     code = 0
     for index, step in enumerate(SUITES[name]):
+        if step.kind in ("pytest", "dotnet") and splits(name, args):
+            in_parts = run_pytest_parts if step.kind == "pytest" else run_dotnet_parts
+            with shared_output(name, step):
+                step_code = in_parts(name, index, step, python, ram_mib, env, report_dir, root, quick, lane, peaks, at_once, reports)
+            if not step_code:
+                folder = root / PARTS_FOLDER / f"{name}-{lane}"
+                files = folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx")
+                took = read_times(step, files, root)
+                keep_test_seconds(name, took, not quick)
+                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched)
+            code = code or step_code
+            continue
         if args and not step.tests:
             say(f"{name}: execução focada, pulei «{step.kind} {step.target}»")
             continue
+        if args and not meant_for(step, args, root):
+            continue
         report = report_dir / report_name(name, index, step) if report_dir and step.kind not in ("npm", "script") else None
         step_args = args if step.tests else []
+        if step.kind == "dotnet" and not {"--artifacts-path", "--no-build"} & set(step_args):
+            before_the_build(lane, root)
         if quick and step.tests:
             step_args = quick_args(step, step_args)
-        counted = None
-        if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
-            counted = report or Path(tempfile.mkdtemp(prefix="run-tests-trx-")) / report_name(name, index, step)
-        cmd = command_for(step, step_args, python, report or counted, root, lane)
+        if step.kind == "script" and step.tests and splits(name, args):
+            step_args = ["--jobs", str(at_once)]
+        # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
+        timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
+        scratch = Path(tempfile.mkdtemp(prefix="run-tests-times-")) if timed else None
+        times = scratch / "times.jsonl" if timed else None
+        trx = (report or scratch / report_name(name, index, step)) if step.kind == "dotnet" else None
+        cmd = command_for(step, step_args, python, report or trx, root, lane, times if step.kind == "node" else None)
+        step_env = {**env, **dict(step.env)}
+        if step.kind == "pytest":
+            cmd += ["-p", "pytest_suite_part"]
+            step_env |= pytest_times(times, step_env)
         if quick and step.kind == "pytest":
             cmd += ["-p", "pytest_render_count"]       # scripts/pytest_render_count.py
         say(f"{name}: {subprocess.list2cmdline([Path(cmd[0]).name, *cmd[1:]])} (em {step.cwd})")
         with shared_output(name, step):
-            step_code = run_process(cmd, root / step.cwd, {**env, **dict(step.env)}, ram_mib, peaks, sample=report_dir is not None)
+            step_code = run_process(cmd, root / step.cwd, step_env, ram_mib, peaks)
         if quick and step.kind == "pytest" and step_code == 5:
             say(f"{name}: nenhum teste rápido nesta seleção")
             step_code = 0
-        if counted is not None:
-            peaks.tests = (peaks.tests or 0) + ran_tests(counted)
-            if report is None:
-                shutil.rmtree(counted.parent, ignore_errors=True)
+        if step.kind == "dotnet" and "--filter" in args:        # `dotnet test` passes when the filter finds nothing
+            peaks.tests = (peaks.tests or 0) + ran_tests(trx)
             if not peaks.tests and not step_code:
-                say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)")
+                say(f"{name}: o filtro não achou NENHUM teste nesta suíte (ele procura o nome da classe, que pode não ser o do arquivo)"
+                    + maybe(alike_tests(name, step, args, root)))
+        # in the quick level the render tests are out on purpose, and nothing may be left
+        if args and not quick and step.kind in ("pytest", "node") and not {"--collect-only", "--co"} & set(args):
+            count = focused_count(step, times) if timed else None
+            if count is not None:
+                peaks.tests = (peaks.tests or 0) + count[0]
+            elif not timed and not step_code:
+                say(f"{name}: com --test-reporter eu não conto os testes: confira na saída se algum rodou")
+            # pytest: 4 is a name it did not find, 5 a selection that left nothing
+            if step.kind == "pytest" and step_code in (4, 5) or not step_code and count is not None and not count[0]:
+                say(f"{name}: NENHUM teste rodou: " + (f"os {count[1]} escolhidos se pularam" if count and count[1] else
+                    f"«{subprocess.list2cmdline(step_args)}» não achou nenhum{maybe(alike_tests(name, step, args, root))}"))
         if report is not None and report.exists():
             reports.append(report)
+        if timed:
+            took = read_times(step, [trx or times], root)
+            keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
+            if not step_code:
+                step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
+                                            lane, peaks, touched)
+            shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
-        if step_code and step.kind != "script":
+        if step_code not in (0, TOO_SLOW) and step.kind != "script":
             break                       # a failed build makes the next steps meaningless; test programs are independent
     seconds = time.monotonic() - started
     if report_dir is not None:
         write_measure(report_dir, name, seconds, code, peaks, reports)
-    say(f"{name}: {'ok' if code == 0 else f'FALHOU (código {code})'} em {seconds:.0f} s, "
+    say(f"{name}: {f'FALHOU (código {code})' if code else 'NADA RODOU' if peaks.tests == 0 else 'ok'} em {seconds:.0f} s, "
         f"pico de {peaks.commit_mib:.0f} MiB")
+    return code
+
+
+# --- the time limit of new tests (docs/index.html#tempo-dos-testes-novos; the rules are in time_limit.py) ---
+#
+# The programs of kind `script` (golden frames, transitions) say no time per test: nothing here sees them.
+
+TOO_SLOW = 7                        # exit code: every test passed, and a new one is over its limit
+READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet": lambda path, root: time_limit.read_trx(path),
+              "node": time_limit.read_node}
+
+
+def read_times(step: Step, files, root: Path) -> list[time_limit.Timed]:
+    return [test for file in files for test in READ_TIMES[step.kind](file, root)]
+
+
+def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
+    """The environment that makes pytest_suite_part.py write there."""
+    return {suite_parts.RECORD_ENV: str(times),
+            "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")) if p)}
+
+
+def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
+                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
+    """TOO_SLOW when a new test is over its limit here and again by itself: its time is measured twice, because the machine
+    may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
+    fails the run (1), as an error and not as slowness."""
+    peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
+    kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
+    if name in RENDER_SUITES:
+        kind_of = lambda test: time_limit.RENDER
+    slow = time_limit.too_slow(timed, root, kind_of)
+    if not slow:
+        return 0
+    say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
+    before = time_limit.yardstick()
+    alone = {test.test: test for test in time_alone(step, args, [s.test for s in slow], python, ram_mib, env, root, lane)}
+    broken = time_limit.broken([s.test for s in slow], list(alone.values()))
+    for test, what in broken.items():
+        for line in time_limit.broken_advice(test, what):
+            say(line)
+    slower = time_limit.slowness(before, time_limit.yardstick())
+    again = {s.test.test: s for s in time_limit.too_slow(list(alone.values()), root, kind_of, slower)}
+    guilty = [s for s in slow if s.test.test in again and s.test.test not in broken]
+    for one in guilty:
+        for line in time_limit.advice(one, again[one.test.test].seconds):
+            say(line)
+    if not guilty and not broken:
+        say(f"{name}: sozinho(s), dentro do limite" + (f" (a máquina está {slower:.1f} vezes mais lenta que o normal)" if slower > 1.2 else ""))
+    return 1 if broken else TOO_SLOW if guilty else 0
+
+
+# Where the integration test of the animation renderer writes (animation/render/test/integration/run.mjs). One name for the
+# whole run, and the renderer refuses a work folder that is not empty: each repetition gets its own.
+RENDER_OUT_ENV = "CLIPFORGE_F1_RENDER_OUT"
+
+
+def time_alone(step: Step, args: list[str], slow: list[time_limit.Timed], python: str | None, ram_mib: int, env: dict[str, str],
+               root: Path, lane: str) -> list[time_limit.Timed]:
+    """The same tests with nothing else of ours running. When the program fails and no test says so, those it ran for did."""
+    folder = Path(tempfile.mkdtemp(prefix="run-tests-times-"))
+    env, times, trx = {**env, **dict(step.env)}, folder / "times.jsonl", None
+    render_out, turns = env.get(RENDER_OUT_ENV), itertools.count(2)
+
+    def measure(cmd: list[str], chosen: list[time_limit.Timed]) -> list[time_limit.Timed]:
+        times.unlink(missing_ok=True)
+        if render_out:
+            env[RENDER_OUT_ENV] = f"{render_out}-{next(turns)}"
+        code = run_process(cmd, root / step.cwd, env, ram_mib, Peaks())
+        found = time_limit.read_trx(trx, twice=True) if trx else read_times(step, [times], root)
+        if code and not any(test.failed for test in found):
+            say(f"a segunda medição terminou com o código {code}")
+            for test in found:
+                test.failed = test.test in {one.test for one in chosen}
+        return found
+
+    def measure_node(file: str) -> list[time_limit.Timed]:
+        """One file at a time, so a name that is in two of them is not mixed. Only the chosen tests, or the whole file when
+        node does not find one of them."""
+        chosen = [test for test in slow if test.group == file]
+        for options in ([time_limit.node_pattern(test.name) for test in chosen], []):
+            cmd = command_for(replace(step, target=""), options, None, None, root, None, times)[:-1]
+            found = measure([*cmd, str(root / file)], chosen)
+            if {test.test for test in chosen} <= {test.test for test in found}:
+                break
+        return found
+
+    if step.kind == "pytest":
+        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "pytest_suite_part", *(test.test for test in slow)]
+        env |= pytest_times(times, env)
+    elif step.kind == "dotnet":
+        trx, chosen = folder / "times.trx", "|".join(f"FullyQualifiedName={test.test}" for test in slow)
+        if "--filter" in args:
+            at = args.index("--filter")
+            args = [*args[:at], *args[at + 2:]]
+        cmd = [*command_for(step, [*args, "--filter", chosen], None, trx, root, lane), "--no-build"]
+        env[time_limit.TWICE_ENV] = "1"         # by itself, a test would pay for the start of the process
+    try:
+        if step.kind == "node":
+            return [test for file in sorted({test.group for test in slow}) for test in measure_node(file)]
+        return measure(cmd, slow)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def parts_folder(suite: str, lane: str, root: Path) -> Path:
+    folder = root / PARTS_FOLDER / f"{suite}-{lane}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def part_ceiling(suite: str, ram_mib: int) -> int:
+    """A ceiling of its own for each part, unless the user asked for another one."""
+    return SPLITS[suite].ceiling_mib if ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
+
+
+def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: dict[str, suite_parts.Record], folder: Path) -> int:
+    """The exit code of a suite that ran in parts: the first failure, else whether the parts were the suite."""
+    failed = [part for part, code in codes.items() if code]
+    problems = suite_parts.differences(listed, records)
+    for problem in problems:
+        say(f"{suite}: as partes não são a suíte: {problem}")
+    if failed:
+        say(f"{suite}: FALHARAM {', '.join(failed)}. O registro de cada uma está acima e em {folder}")
+        return codes[failed[0]]
+    if problems:
+        return PARTS_DIFFER
+    say(f"{suite}: os {len(set(listed))} testes da lista rodaram uma vez cada, em {len(records)} partes")
+    return 0
+
+
+def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: int, env: dict[str, str], report_dir: Path | None,
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+    split, folder = SPLITS[name], parts_folder(name, lane, root)
+    units = suite_parts.test_files(root / step.cwd / step.target, root / step.cwd)
+    spread = suite_parts.balance(units, part_seconds(name, quick), split.parts, split.together)
+    env = {**env, **dict(step.env), "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH", "")) if p)}
+    base = [python, "-m", "pytest", "-p", "no:cacheprovider", "-p", "pytest_suite_part"]
+    # pytest itself says what the suite is; it reads the files once more, beside the parts
+    parts = [Part("lista", [*base, "--collect-only", "-q", step.target], folder / "lista.log", {**env, suite_parts.RECORD_ENV: str(folder / "lista.jsonl")}, quiet=True)]
+    for number, files in enumerate(spread, 1):
+        part = f"parte {number} de {len(spread)}"
+        cmd = [*base, *files, *(["-m", "not render", "-p", "pytest_render_count"] if quick else [])]
+        if report_dir is not None:
+            reports.append(report_dir / f"{name}-{index}-p{number}.xml")
+            cmd.append(f"--junitxml={reports[-1]}")
+        parts.append(Part(part, cmd, folder / f"parte-{number}.log",
+                          {**env, suite_parts.RECORD_ENV: str(folder / f"parte-{number}.jsonl"),
+                           **({DESELECTED_ENV: str(folder / f"parte-{number}.fora")} if quick else {})}))
+        say(f"{name}, {part}: {len(files)} arquivo(s), registro em {parts[-1].log}")
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    records = {part.name: suite_parts.read_pytest(part.log.with_suffix(".jsonl"))[1] for part in parts[1:]}
+    if quick:
+        codes = {part: 0 if code == 5 else code for part, code in codes.items()}        # a part of render tests only
+        if DESELECTED_ENV in env:                                   # one file each: two processes never write the same one
+            with open(env[DESELECTED_ENV], "a", encoding="utf-8") as total:
+                total.writelines(file.read_text(encoding="utf-8") for file in sorted(folder.glob("*.fora")))
+    code = judge_parts(name, codes, suite_parts.read_pytest(folder / "lista.jsonl")[0], records, folder)
+    if not code:
+        seconds: dict[str, float] = {}
+        for record in records.values():
+            seconds |= suite_parts.file_seconds(record)
+        keep_part_seconds(name, quick, seconds)
+    return code
+
+
+def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_mib: int, env: dict[str, str], report_dir: Path | None,
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+    """Compiled once; then each part is a test process over the same DLL, with its own filter."""
+    split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
+    output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
+    before_the_build(lane, root)
+    code = run_process(["dotnet", "build", step.target, "-m:2", "--artifacts-path", str(output)], root / step.cwd, env, ram_mib, peaks)
+    if code:
+        return code
+    dll, listing = output / "bin" / project / "debug" / f"{project}.dll", folder / "lista.txt"
+    level = [f"--TestCaseFilter:{NOT_RENDER_DOTNET}"] if quick else []
+    code = run_process(["dotnet", "vstest", str(dll), "--ListFullyQualifiedTests", f"--ListTestsTargetPath:{listing}", *level],
+                       root / step.cwd, env, ram_mib, peaks)
+    listed = suite_parts.read_dotnet_list(listing)
+    if code or not listed:
+        say(f"{name}: não consegui a lista de testes, então não há como saber se as partes são a suíte")
+        return code or PARTS_DIFFER
+    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), split.parts, split.by_method)
+    parts, results = [], report_dir or folder
+    for number, expression in enumerate(filters, 1):
+        trx = f"{name}-{index}-p{number}.trx"
+        if quick:
+            expression = f"({expression})&{NOT_RENDER_DOTNET}" if expression else NOT_RENDER_DOTNET
+        parts.append(Part(f"parte {number} de {len(filters)}",
+                          ["dotnet", "test", str(dll), *(["--filter", expression] if expression else []),
+                           "--logger", f"trx;LogFileName={trx}", "--results-directory", str(results)],
+                          folder / f"parte-{number}.log", env))
+        say(f"{name}, {parts[-1].name}: registro em {parts[-1].log}")
+        if report_dir is not None:
+            reports.append(results / trx)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib), peaks)
+    records = {part.name: suite_parts.read_trx(results / f"{name}-{index}-p{number}.trx") for number, part in enumerate(parts, 1)}
+    code = judge_parts(name, codes, listed, records, folder)
+    if not code:
+        seconds: dict[str, float] = {}
+        for record in records.values():
+            for test, took in record.seconds.items():
+                unit = suite_parts.dotnet_unit(test, split.by_method)
+                seconds[unit] = seconds.get(unit, 0.0) + took
+        keep_part_seconds(name, quick, seconds)
     return code
 
 
@@ -1370,38 +2621,111 @@ def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
 
 
+def leaves_render_out(args: list[str]) -> bool:
+    return any(args[i:i + 2] == ["-m", "not render"] for i in range(len(args)))
+
+
+def asks_for_render(args: list[str]) -> bool:
+    """`-m render`: the render tests of the suite, with no file named. The `-m:2` of dotnet is one argument, not two."""
+    return any(arg == "-m" and re.search(r"(?<!not )\brender\b", args[i + 1]) for i, arg in enumerate(args[:-1]))
+
+
 def renders_for_real(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
-    """Whether a run draws or encodes for real by name (a render suite, end to end, a file or filter of render
-    tests). It never enters the quick lane, whatever it takes."""
+    """Whether a run draws or encodes for real by name (a render suite, end to end, a file, mark or filter of
+    render tests). It never enters the quick lane, whatever it takes."""
     return end_to_end(plan, root) or any(suite in RENDER_SUITES for suite in plan) \
-        or any("Category=Render" in arg for arg in dotnet_args(plan)) \
-        or any(marked_render(p) for p in focused_files(plan, root))
+        or any("Category=Render" in arg for arg in dotnet_args(plan)) or any(map(asks_for_render, plan.values())) \
+        or any(marked_render(p) for suite, args in plan.items() if not leaves_render_out(args)
+               for p in focused_files({suite: args}, root))
 
 
-def machine_need(plan: dict[str, list[str]], e2e: bool) -> dict:
-    """What the machine turn declares beyond the row of its stage. One suite: nothing, the row has it, or for a
-    focused run that renders nothing the most that such runs of it have used, when that is less. Several
-    run one after the other: the largest peaks among them, CPU too, or two lanes of small suites would never fit
-    together. End to end: the whole machine, GPU included."""
+def may_render(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
+    """renders_for_real, and a .NET filter that names a class with tests of Category=Render without leaving them
+    out. The careful reading, for the light lane only: any word of the filter found in such a file counts."""
+    if renders_for_real(plan, root):
+        return True
+    for suite, args in plan.items():
+        words = {word.rpartition(".")[2] for i, arg in enumerate(args[:-1]) if arg == "--filter" and NOT_RENDER_DOTNET not in args[i + 1]
+                 for word in re.findall(r"[\w.]+", args[i + 1])} - {"FullyQualifiedName", "Name", "DisplayName", "ClassName"}
+        for step in SUITES[suite] if words else ():
+            for path in (root / step.target).parent.rglob("*.cs") if step.kind == "dotnet" else ():
+                text = path.read_text(encoding="utf-8", errors="replace")
+                if RENDER_TRAIT in text and any(word in text for word in words):
+                    return True
+    return False
+
+
+# Files of GPU_SUITES that open one browser at a time and compare its frames with each other (moved-layer: 835 MiB
+# committed, run_tests.py, 24/12/2026; VRAM and CPU above the lint's, which is the same browser). They hold the only GPU
+# slot, so nobody else draws on the card, but not the CPU slots: 11 s of test waited 475 for the whole machine.
+ONE_BROWSER = {"moved-layer.test.mjs"}
+ONE_BROWSER_NEED = scheduler.Need(1, True, 1200.0, 700.0, 25.0)
+
+
+def one_browser(plan: dict[str, list[str]]) -> bool:
+    files = plan.get("animation-integration") or []
+    return len(plan) == 1 and bool(files) and {Path(name).name for name in files} <= ONE_BROWSER
+
+
+def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.Need:
+    """What one suite declares: its row or, for a focused run that renders nothing, the most that such runs of it have
+    used, when that is less (render_need for one that renders). A `--changed` (`quick`) declares less than the row when
+    quick_ram_mib knows it."""
+    row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
+    if row.whole:
+        return row
+    renders = bool(args) and renders_for_real({suite: args})
+    cpu = focused_cpu_percent(suite, args, renders) if args else None
+    need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
+    if renders:
+        return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
+    used = (focused_ram_mib(suite, args, QUICK) or 0) * 1.1 if args else quick_ram_mib(suite) if quick else None
+    return replace(need, ram_mib=min(row.ram_mib, round(used))) if used else need
+
+
+def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
+    """What the machine turn declares beyond the row of its stage: nothing when it is the row (suite_need). Several suites
+    run one after the other: the largest peaks among what each would declare alone, CPU too, or two lanes of small suites
+    would never fit together. Two focused suites that declared their whole rows, 4.2 GB, waited 18 and 21 minutes to use
+    less than 1.2 (25/12/2026).
+    End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
+    parts = parts or {}
+    if e2e and one_browser(plan):
+        return {"need": ONE_BROWSER_NEED}
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
     profile = scheduler.load_profile()
-    if len(plan) == 1:
-        (suite, args), = plan.items()
-        used = focused_ram_mib(suite) if args and not renders_for_real(plan) else None
+    needs = [at_once_need(suite, parts[suite], profile) if suite in parts else suite_need(suite, args, quick, profile)
+             for suite, args in plan.items()]
+    if len(plan) == 1 and not parts:
+        (suite,), (need,) = plan, needs
         row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
-        return {"declare": {"ramMiB": round(used * 1.1)}} if used and not row.whole and used * 1.1 < row.ram_mib else {}
-    needs = [scheduler.resolve_need(MACHINE_KIND, profile, stage=suite) for suite in plan]
+        if need == row:
+            return {}
+        if need == replace(row, ram_mib=need.ram_mib) and not renders_for_real(plan):
+            return {"declare": {"ramMiB": need.ram_mib}}
+        return {"need": need}
     peaks = {key: max(getattr(need, key) for need in needs) for key in ("ram_mib", "vram_mib", "cpu_percent")}
     return {"need": replace(needs[0], **peaks)}
 
 
+def job_class(plan: dict[str, list[str]], expected: float, quick: bool, measure: bool) -> int | None:
+    """The class of the run in the machine queue (scheduler.py, «Order»), unless $CLIPFORGE_JOB_CLASS says another: a
+    measurement goes last, and a focused run, which somebody waits for to go on, first, when it is known to be short:
+    a guess of 30 s would pass everybody and then take minutes."""
+    if measure:
+        return 4
+    short = not quick and all(plan.values()) and expected <= scheduler.SHORT_TEST_S
+    return 1 if short and not only_a_guess(plan, quick) else None
+
+
 def summarize(results: dict[str, int], plan: dict[str, list[str]], deselected: int, quick: bool,
-              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = ()) -> None:
+              reused: set[str] = frozenset(), left_out: str = "", touched: list[str] = (),
+              together: set[str] = frozenset()) -> None:
     """What passed and, above all, what did not run: «ok» of the quick level is not a full validation."""
     failed = [s for s, code in results.items() if code]
     say(f"{'FALHARAM: ' + ', '.join(failed) if failed else 'tudo ok'} "
-        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else '') for s in results)})")
+        f"({', '.join(s + (' [só o contrato]' if plan[s] else '') + (' [reaproveitado]' if s in reused else ' [junto com outra entrega]' if s in together else '') for s in results)})")
     if not quick:
         if left_out:
             say(f"validação INCOMPLETA: {', '.join(s for s in SUITES if s in RENDER_SUITES)} não rodaram, falta {left_out}")
@@ -1436,7 +2760,9 @@ def parser() -> argparse.ArgumentParser:
                          "--changed sem caminhos, vale o que o commit mudou")
     ap.add_argument("--alone", action="store_true",
                     help="com --changed e caminhos: testa numa cópia do último commit com só esses arquivos por cima, sem "
-                         "o que outros agentes têm pela metade")
+                         "o que outros agentes têm pela metade. De um arquivo que outros também mexem, --take, "
+                         "--take-lines, --pick e --patch levam só os seus trechos, como no commit_paths.py")
+    commit_paths.add_part_options(ap)
     ap.add_argument("--no-reuse", action="store_true",
                     help="roda de novo mesmo o que já passou com esta mesma árvore, argumentos e ferramentas")
     ap.add_argument("--list", action="store_true", help="mostra as suítes e o que cada uma roda")
@@ -1447,36 +2773,49 @@ def parser() -> argparse.ArgumentParser:
                     help="guarda tempo por teste, pico de RAM e de processos e mostra os 20 mais lentos")
     ap.add_argument("--report", type=Path, metavar="PASTA",
                     help="com --measure: onde gravar (padrão artifacts/test-runs/<data>-<hora>)")
+    ap.add_argument("--class", dest="job_class", metavar="CLASSE",
+                    help=f"lugar na fila da máquina: {', '.join(scheduler.CLASSES)} (o mesmo que {scheduler.CLASS_ENV}). Sem "
+                         "ela: teste focado e curto na frente, o resto como entrega, --measure por último")
     return ap
 
 
 def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
-    """The same request, by the runner of the commit, inside a temporary copy of it (commit_checkout.py). The child
-    waits for its turns like any other run; here only the copy is made and deleted."""
+    """The same request, by the runner of the commit, inside a copy of it (commit_checkout.py). The child waits for
+    its turns like any other run; here only the copy is made."""
     import commit_checkout as cc
     if options.list or options.status:
         raise UsageError("--commit não vale com --list nem com --status")
-    if options.alone and (options.commit or options.base or not options.changed or not options.suites):
+    parts = bool(options.take or options.take_lines or options.pick or options.patch)
+    if options.alone and (options.commit or options.base or not options.changed or not (options.suites or parts)):
         raise UsageError("--alone vale com --changed e os seus caminhos, sem --commit nem --base")
     mine = named_files(options.suites) if options.alone else []
     python = find_python()
     main_root = main_checkout()
     started = time.monotonic()
     try:
-        with cc.checkout_of(ROOT, options.commit or "HEAD", lock_dir() / "commits", jq._try_lock, jq._unlock,
+        chosen = commit_paths.asked_parts(mine, options, lambda name: commit_paths.relative(ROOT, str(ROOT / name)))
+        with cc.kept_checkout(ROOT, options.commit or "HEAD", lock_dir() / "copias", jq._try_lock, jq._unlock,
                             [ROOT] + ([main_root] if main_root else [])) as (copy, commit, missing):
             if missing:
                 say(f"sem node_modules em {', '.join(missing)}: o package-lock.json do commit não é o de nenhum checkout")
             for name in mine:
-                if (ROOT / name).is_file():
-                    (copy / name).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(ROOT / name, copy / name)
-                else:
-                    (copy / name).unlink(missing_ok=True)
+                cc.put(ROOT / name, copy / name)
+            if parts:
+                names, notes = cc.put_parts(ROOT, copy, commit, mine, chosen)
+                mine = list(dict.fromkeys([*mine, *names]))
+                if not mine:
+                    raise UsageError("nada muda com esses trechos")
+                for note in notes:
+                    say(note)
+            if warning := cc.anchors_left_out(ROOT, copy, mine):
+                say(warning)
+            about = copy.parent / "entrega.json"
+            about.write_text(json.dumps({"commit": commit, "worktree": str(ROOT), "taken": time.time(),
+                                         "files": {name: deliveries.sha(copy / name) for name in mine}}), encoding="utf-8")
             ask = mine or list(options.suites)
             if options.changed:
                 ask.insert(0, "--changed")
-                if options.base or not options.suites:
+                if options.base or not (options.suites or mine):
                     # read here: the copy has no branch besides main
                     base = options.base or f"{commit}~1"
                     ask += ["--base", cc.git(ROOT, "rev-parse", "--verify", f"{base}^{{commit}}")]
@@ -1490,6 +2829,9 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             if options.no_reuse:
                 ask.append("--no-reuse")
             env = child_env(python)
+            env.pop(DELIVERY_ENV, None)
+            if mine and not options.no_reuse and not options.measure and not options.report:
+                env[DELIVERY_ENV] = str(about)
             if (options.changed or options.full or {"library", "animation-e2e"} & set(options.suites)) \
                     and (copy / "animation" / "node_modules").is_dir():
                 # not versioned, and the library's tests read it
@@ -1500,7 +2842,7 @@ def run_on_commit(options: argparse.Namespace, args: list[str]) -> int:
             say(f"cópia do commit {commit[:8]} pronta em {time.monotonic() - started:.0f} s: {copy}")
             return run_process([python, str(copy / "scripts" / "run_tests.py"), *ask, *(["--", *args] if args else [])],
                                copy, env, 0, Peaks())
-    except cc.CheckoutError as error:
+    except (cc.CheckoutError, commit_paths.Refused, re.error) as error:
         raise UsageError(str(error)) from error
 
 
@@ -1516,6 +2858,10 @@ def main(argv: list[str] | None = None) -> int:
         cut = argv.index("--")
         argv, args = argv[:cut], argv[cut + 1:]
     options = parser().parse_args(argv)
+    scheduler.declare_class(parser(), options.job_class)
+    if (options.take or options.take_lines or options.pick or options.patch) and not options.alone:
+        say("--take, --take-lines, --pick e --patch só valem com --changed --alone")
+        return 2
     if options.commit or options.alone:
         if hasattr(signal, "SIGBREAK"):
             signal.signal(signal.SIGBREAK, signal.default_int_handler)
@@ -1534,13 +2880,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if options.status:
         try:
-            for lane, label in ((GENERAL, "suítes de teste, faixa geral"), (QUICK, "suítes de teste, faixa rápida")):
-                jq.status(lane_queue(lane), label)
-            say("quem tem a vez ainda pode estar esperando a máquina: scheduler.py --status mostra o trabalho test-suite")
+            for lane in LANES:
+                lane_status(lane)
         except OSError:                                         # `--status | head` closed the pipe
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
         return 0
     touched: list[str] = []
+    files: list[str] = []
+    new_tests_s = 0.0
     no_rule: list[str] = []
     others: list[str] = []
     left_out = ""
@@ -1587,10 +2934,16 @@ def main(argv: list[str] | None = None) -> int:
                 raise UsageError("argumentos depois de «--» valem para uma suíte só, ou para as de .NET juntas (api core)")
             if args and not any(step.tests for step in SUITES[options.suites[0]]):
                 raise UsageError(f"a suíte {options.suites[0]} não tem testes para focar")
+            args = one_spelling(args)
             plan = {name: args for name in options.suites}
             if lost := missing_paths(plan):
                 raise UsageError(f"não existe: {', '.join(lost)} (caminho a partir da raiz, da pasta da suíte ou "
-                                 "da pasta de testes dela)")
+                                 f"da pasta de testes dela){maybe(alike_files(lost[0].partition('::')[0], suite_files(options.suites[0])))}")
+            for name in options.suites if args else ():
+                plan[name], notes = short_names(name, args)
+                for note in notes:
+                    say(note)
+            args = plan[options.suites[0]]
         if any(name in RENDER_SUITES for name in plan) and (left_out := missing_for_render() or ""):
             if not options.full:
                 raise UsageError(f"falta {left_out}: {', '.join(s for s in plan if s in RENDER_SUITES)} não pode rodar aqui")
@@ -1617,6 +2970,10 @@ def main(argv: list[str] | None = None) -> int:
     what = "--changed: " if options.changed else "--full: " if options.full else ""
     description = f"{what}{' '.join(plan)}{' -- ' + ' '.join(args) if args else ''} ({ROOT.name})"
     env = child_env(python_for_env)
+    first = env.pop(FIRST_ENV, "") == "1"       # of this run, not of the ones its tests start
+    if first:
+        description = f"{FIRST_LABEL} {description}"
+    about = env.pop(DELIVERY_ENV, "")
     e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
@@ -1630,12 +2987,33 @@ def main(argv: list[str] | None = None) -> int:
     results: dict[str, int] = {}
     counts: list[int | None] = []
     reused: set[str] = set()
+    together: set[str] = set()
     deselected = 0
+    asked_ns = time.time_ns()
+    ran_at: list[float] = []
+    nothing_ran: list[str] = []
     # a measurement wants the run itself; an end-to-end switch depends on the GPU and on files outside the tree
     may_reuse = not e2e_switched and any(Reuse.allowed(s, a) for s, a in plan.items())
     identity = tools_identity(python_for_env, env) if may_reuse else {}
     reuses = [Reuse(identity, options.changed, ram, read=may_reuse and not options.no_reuse and report_dir is None and not e2e,
                     write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
+
+    delivery: deliveries.Delivery | None = None
+    said_expected = False
+    foreseen = {"expected": round(expected_seconds(plan, options.changed), 1), "guess": only_a_guess(plan, options.changed)}
+
+    def take_answers() -> None:
+        nonlocal deselected
+        for name, record in delivery.answers().items():
+            if name in plan and name not in results:
+                say_together(name, record)
+                results[name] = 0
+                together.add(name)
+                deselected += record["deselected"]
+
+    def called() -> bool:
+        """Whether there is something better than waiting for the turn: somebody tests my change, or has."""
+        return delivery.claimed() or bool(delivery.answers().keys() - results.keys())
 
     def take_what_passed() -> None:
         nonlocal deselected
@@ -1650,10 +3028,38 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         take_what_passed()
-        waiting = {name: focused for name, focused in plan.items() if name not in results}
-        if waiting:
-            lane, short = lane_of(waiting, expected_seconds(waiting, options.changed))
-            with test_turn(description, short, lane) as ticket:
+        # inside the turn of another run, or measured, it compiles where it always did
+        if report_dir is None and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
+            waiting = {name: focused for name, focused in plan.items() if name not in results}
+            if waiting and (broken := compile_first(waiting, lane_of(waiting, expected_seconds(waiting, options.changed))[0], env, ceilings[0])):
+                results |= broken
+                say(f"{', '.join(broken)}: não compila. Parei antes da fila e nenhum teste rodou")
+                return next(iter(broken.values()))
+        if about and options.changed and len(results) < len(plan):
+            delivery = deliveries.Delivery(lock_dir() / "entregas", ROOT, {**json.loads(Path(about).read_text(encoding="utf-8")),
+                                           "level": f"rapida {ceilings[0]}"}, {n: a for n, a in plan.items() if n not in results})
+        while waiting := {name: focused for name, focused in plan.items() if name not in results}:
+            if delivery is not None:
+                if delivery.claimed():
+                    say("outra rodada está testando a minha mudança junto com a dela: espero a resposta fora da fila")
+                    delivery.wait()
+                known = len(results)
+                take_answers()
+                if len(results) != known:
+                    continue
+            expected = expected_seconds(waiting, options.changed)
+            lane, short = lane_of(waiting, expected)
+            guess = only_a_guess(waiting, options.changed)
+            if not said_expected and any(waiting.values()):
+                say(f"tempo previsto: {expected:.0f} s" + (", só um palpite, porque há teste pedido que nunca rodou aqui: não passa à frente de quem espera" if guess else ""))
+                said_expected = True
+            short = short and not guess             # what nobody timed does not pass ahead as a short run
+            light = light_ram_mib(waiting, expected) if lane == LIGHT else None
+            with suppress(jq.Left), test_turn(description, short, lane, first=first, asked_ns=asked_ns,
+                                              leave=called if delivery is not None else None) as ticket, \
+                    lane_for_who_waits(ticket, lane, description) as machine_given:
+                if delivery is not None:
+                    take_answers()
                 take_what_passed()                  # the run this one waited for may have been the same
                 for (part, e2e), ram_mib, reuse in zip(phases, ceilings, reuses):
                     todo = {name: focused for name, focused in part.items() if name not in results}
@@ -1663,14 +3069,25 @@ def main(argv: list[str] | None = None) -> int:
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
-                    with place(description, stage, estimate_s=expected_seconds(todo, options.changed),
-                               **machine_need(todo, e2e)) as granted, \
+                    parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
+                    seconds = expected_seconds(todo, options.changed)
+                    with place(description, stage, estimate_s=seconds,
+                               job_class=job_class(todo, seconds, options.changed, options.measure),
+                               guess=only_a_guess(todo, options.changed),
+                               **({"need": scheduler.Need(0, False, light, 0.0, 0.0)} if light is not None
+                                  else machine_need(todo, e2e, parts, options.changed))) as granted, \
                             tempfile.TemporaryDirectory(prefix="run-tests-") as scratch:
+                        if delivery is not None:
+                            if not delivery.start():
+                                break               # who got the machine first is testing my change: its answer comes sooner
+                            take_answers()
+                            todo = {name: focused for name, focused in todo.items() if name not in results}
+                        machine_given(True)
                         ticket_env = {HELD_ENV: ticket}
                         if heavy:
                             ticket_env |= {scheduler.HELD_ENV: granted[0], scheduler.MEASURE_HELD_ENV: str(granted[1])}
                             # the integration test would write into the main checkout of a worktree
-                            env.setdefault("CLIPFORGE_F1_RENDER_OUT", str(
+                            env.setdefault(RENDER_OUT_ENV, str(
                                 ROOT / "artifacts" / "test-runs" / f"{datetime.now():%Y%m%d-%H%M%S}-animation-integration"))
                         else:
                             ticket_env[scheduler.HELD_ENV] = granted
@@ -1679,34 +3096,96 @@ def main(argv: list[str] | None = None) -> int:
                             ticket_env[DESELECTED_ENV] = str(counter)
                             ticket_env["PYTHONPATH"] = os.pathsep.join(
                                 p for p in [str(ROOT / "scripts"), os.environ.get("PYTHONPATH", "")] if p)
+                        ran_at.append(time.time())
                         state = tree_state() if reuse.write else None
-                        for name, focused in todo.items():
+
+                        def run_one(name: str, focused: list[str]) -> dict:
+                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`."""
+                            nonlocal state
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
                             peaks = Peaks()
-                            results[name] = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                      quick=options.changed, lane=lane, peaks=peaks)
+                            at_once = 1
+                            if name in parts:
+                                at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV])
+                                say(f"{name}: {at_once} de {SPLITS[name].parts} partes por vez"
+                                    + (f" ({'; '.join(why)})" if why else ""))
+                            with output_folder(name, lane) as folder:
+                                compiled = compiles(name, folder)
+                                code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
+                                                 quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
+                                                 touched=files)
                             seconds = time.monotonic() - started
-                            counts.append(peaks.tests)
-                            if peaks.tests != 0:                # a filter that found nothing took no time
-                                keep_seconds(name, focused, options.changed, seconds, results[name], peaks.commit_mib)
+                            if peaks.tests == 0:
+                                nothing_ran.append(name)
+                            else:                               # a filter that found nothing took no time
+                                keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
+                                             peaks.private_mib, compiled,
+                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
-                            deselected += skipped
                             after = tree_state() if reuse.write else None
-                            if peaks.tests != 0:
-                                reuse.keep(name, focused, state, after, results[name], seconds, skipped)
+                            if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse
+                                reuse.keep(name, focused, state, after, code, seconds, skipped)
                             state = after
+                            return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
+                                    "deselected": skipped, "finished": time.time()}
+
+                        def run_together(name: str, focused: list[str]) -> dict | None:
+                            """The same suite for who else waits for it (deliveries.py); None when it proved nothing."""
+                            nonlocal state
+                            team = delivery and delivery.gather(name, focused, lambda file: name in plan_changed([file])[0])
+                            if not team:
+                                return None
+                            mine, record = delivery.name, None
+                            try:
+                                with team.mounted() as ready:
+                                    if ready:
+                                        say(f"{name}: {len(team.others) + 1} entregas numa rodada só. Junto com a minha: {some(team.files_but(mine))}")
+                                        state = tree_state() if reuse.write else None
+                                        record = run_one(name, focused)
+                                if record and not record["code"]:
+                                    team.answer(record)
+                                    together.add(name)
+                                    say_together(name, {**record, "with": team.files_but(mine)})
+                                    return record
+                                say(f"{name}: " + ("falhou com as entregas juntas, o que não diz de quem é: rodo de novo só com a minha"
+                                                   if record else "as entregas não couberam numa cópia só: rodo a minha sozinha"))
+                                team.keep_apart()
+                                team.let_go()                   # they need not wait for the second run
+                                state = tree_state() if reuse.write else None
+                                return run_one(name, focused)
+                            finally:
+                                team.let_go()
+                                state = tree_state() if reuse.write else None       # what the next suite will see
+
+                        for name, focused in todo.items():
+                            record = run_together(name, focused) or run_one(name, focused)
+                            results[name] = record["code"]
+                            counts.append(record["tests"])
+                            new_tests_s += record["newTestsS"]
+                            deselected += record["deselected"]
+                    machine_given(False)
     except KeyboardInterrupt:
         say("interrompido: a árvore de processos foi encerrada")
         return 130
+    finally:
+        if delivery is not None:
+            delivery.close()
+        note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
+                  "lane": lane_of(plan, foreseen["expected"])[0], "first": first, **foreseen, "what": description[:200],
+                  "suites": results, "together": sorted(together), "reused": sorted(reused),
+                  **({"nothingRan": nothing_ran} if nothing_ran else {})})
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
-        summarize(results, plan, deselected, options.changed, reused, left_out, touched)
+        summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
+    if new_tests_s > time_limit.PHASE_BUDGET_S:
+        say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
+            f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")
     code = next((code for code in results.values() if code), 0)
     if code and others:
         say(f"há {len(others)} arquivo(s) mexido(s) fora dos caminhos que você passou, que podem ser a causa: {some(others)}")
     if counts and not any(count is None or count for count in counts) and not reused and not code:
-        say("nenhum teste rodou: o filtro não achou nada. Isto não é um «ok»")
+        say("nenhum teste rodou. Isto não é um «ok»")
         return NO_TEST_FOUND
     if no_rule:
         say_no_rule(no_rule)

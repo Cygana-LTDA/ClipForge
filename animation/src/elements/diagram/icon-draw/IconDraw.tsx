@@ -17,14 +17,16 @@ export function IconDrawView({
   fontFamily,
   progress,
   mark,
+  version,
 }: {
   props: Omit<IconDrawProps, 'color' | 'drawFrames'>;
   color: string;
   fontFamily: string;
   progress: number;
   mark?: TextMark;
+  version?: number;
 }) {
-  const drawing = iconDrawing(props, progress);
+  const drawing = iconDrawing(props, progress, version);
   const labelOpacity = interpolate(progress, [LABEL_FROM, 1], [0, 1]);
   return (
     <>
@@ -53,15 +55,28 @@ export function IconDrawView({
   );
 }
 
-/** diagram.icon-draw v1. */
+/**
+ * diagram.icon-draw v1. The drawing starts from nothing on frame 0, so with `drawFrames` 1 that frame would be empty and
+ * the icon would blink at the cut: 1 is drawn at once, like 0.
+ */
 export function IconDraw({ props }: { props: IconDrawProps }) {
+  return useIconDraw(props, 1);
+}
+
+/** diagram.icon-draw v2: v1 with the base of the laptop closed. */
+export function IconDrawV2({ props }: { props: IconDrawProps }) {
+  return useIconDraw(props, 2);
+}
+
+function useIconDraw(props: IconDrawProps, version: number) {
   return (
     <IconDrawView
       props={props}
       color={useColor(props.color)}
       fontFamily={useFontFamily(props.font)}
-      progress={drawProgress(useFrame(), props.drawFrames)}
+      progress={drawProgress(useFrame(), props.drawFrames === 1 ? 0 : props.drawFrames)}
       mark={{ prop: '/label', maxLines: 1 }}
+      version={version}
     />
   );
 }

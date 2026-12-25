@@ -1,0 +1,48 @@
+{
+  "document": "track-word.json",
+  "context": "../../context/templates.context.json",
+  "note": "Palavra que não existe; palavra dita antes de a camada começar; duas palavras fora de ordem; palavra no mesmo quadro de um ponto; palavra dita depois do fim da camada. A cena 2 não tem duração: a camada dela ainda sabe quando começa, e a cena 3 não, por isso nela só o quadro fora da duração aparece.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "track.word",
+      "path": "/scenes/0/layers/0/props/x/points/1/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/0/layers/1/props/x/points/0/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.order",
+      "path": "/scenes/0/layers/2/props/x/points/1/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.order",
+      "path": "/scenes/0/layers/3/props/x/points/1/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/0/layers/4/props/x/points/0/word"
+    },
+    {
+      "severity": "error",
+      "code": "scene.timing.missing",
+      "path": "/scenes/1/timing"
+    },
+    {
+      "severity": "error",
+      "code": "track.word",
+      "path": "/scenes/1/layers/0/props/x/points/0/word"
+    },
+    {
+      "severity": "error",
+      "code": "track.duration",
+      "path": "/scenes/2/layers/0/props/x/points/1/frame"
+    }
+  ]
+}

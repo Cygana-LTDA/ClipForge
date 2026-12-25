@@ -1,0 +1,789 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c1000000-0000-4000-8000-000000000001",
+      "transcriptRevisionId": "d1000000-0000-4000-8000-000000000001",
+      "transcriptContentHash": "420774904d3036f160628322d5062ec04abeae33b6aa2c4f77d4d908f8b554b5"
+    }
+  },
+  "scenes": [
+    {
+      "id": "f2d00000-0000-4000-8000-000000000001",
+      "name": "Título, legendas, fonte e marca do canal",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 270
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 270,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "text.scene-title",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 117,
+          "z": 1,
+          "props": {
+            "text": "O som que o oceano guarda [[no fundo]]",
+            "top": 180
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "label.chip",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 117,
+          "z": 2,
+          "props": {
+            "text": "Capítulo 1",
+            "x": 140,
+            "y": 128,
+            "align": "left"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "text.title-band",
+            "version": 2
+          },
+          "startFrame": 117,
+          "endFrame": 270,
+          "z": 3,
+          "props": {
+            "text": "De onde vem a energia das ondas",
+            "textColor": "accentHi"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "label.source-footnote",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 270,
+          "z": 4,
+          "props": {
+            "text": "Fonte: transcrição sintética dos testes",
+            "lang": "pt-BR"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "label.handle-watermark",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 270,
+          "z": 5,
+          "props": {
+            "handle": "@canal"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 0,
+          "endFrame": 51,
+          "z": 6,
+          "props": {
+            "mode": "punch"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 0,
+          "endFrame": 51,
+          "z": 7,
+          "props": {
+            "mode": "minimal",
+            "y": 620
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 51,
+          "endFrame": 117,
+          "z": 8,
+          "props": {
+            "mode": "progressive",
+            "keywords": [
+              8,
+              9
+            ]
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 51,
+          "endFrame": 117,
+          "z": 9,
+          "props": {
+            "mode": "pill",
+            "keywords": [
+              8,
+              9
+            ],
+            "y": 620
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 117,
+          "endFrame": 213,
+          "z": 10,
+          "props": {
+            "mode": "pill",
+            "tone": "solution",
+            "blocks": [
+              {
+                "from": 10,
+                "words": 7
+              }
+            ]
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000013",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 117,
+          "endFrame": 213,
+          "z": 11,
+          "props": {
+            "mode": "phrase",
+            "align": "left",
+            "y": 480
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000014",
+          "element": {
+            "id": "text.caption",
+            "version": 6
+          },
+          "startFrame": 213,
+          "endFrame": 270,
+          "z": 12,
+          "props": {
+            "mode": "window",
+            "keywords": [
+              18
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000015",
+      "name": "Frase e palavra lado a lado",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 75
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000016",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000017",
+          "element": {
+            "id": "text.word-rotate",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 75,
+          "z": 1,
+          "props": {
+            "prefix": "A luz muda a",
+            "words": [
+              "cor",
+              "sombra",
+              "distância"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000018",
+      "name": "Palavras em linha",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000019",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000020",
+          "element": {
+            "id": "text.kinetic-word-stack",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "words": [
+              "Três",
+              "perguntas",
+              "antes",
+              "de",
+              "começar"
+            ],
+            "emphasis": 1,
+            "exit": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000021",
+      "name": "Letras que assentam",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000022",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000023",
+          "element": {
+            "id": "text.char-scramble",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "lines": [
+              "A resposta estava",
+              "no fundo do mar"
+            ],
+            "settleAt": 4,
+            "settleEvery": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000024",
+      "name": "Letras que se montam",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000025",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000026",
+          "element": {
+            "id": "text.per-letter-scatter",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "text": "As peças voltam ao lugar certo"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000027",
+      "name": "Marca-texto",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000028",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000029",
+          "element": {
+            "id": "text.marker-highlight",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "text": "Antes de escolher a rota, [[desenhe o mapa inteiro]]",
+            "startAt": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000030",
+      "name": "Sigla em duas colunas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000031",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000032",
+          "element": {
+            "id": "text.acronym-reveal",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "items": [
+              {
+                "letter": "B",
+                "word": "Brasil"
+              },
+              {
+                "letter": "R",
+                "word": "Rússia"
+              },
+              {
+                "letter": "I",
+                "word": "Índia"
+              },
+              {
+                "letter": "C",
+                "word": "China"
+              },
+              {
+                "letter": "S",
+                "word": "South Africa"
+              }
+            ],
+            "openAt": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000033",
+      "name": "Fórmula e caixa de seleção",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000034",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000035",
+          "element": {
+            "id": "text.formula-block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "terms": [
+              {
+                "tex": "E"
+              },
+              {
+                "tex": "="
+              },
+              {
+                "tex": "m"
+              },
+              {
+                "tex": "c^2",
+                "emphasisAt": 30
+              }
+            ],
+            "size": 200,
+            "staggerFrames": 4
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000036",
+          "element": {
+            "id": "text.selection-box",
+            "version": 2
+          },
+          "startFrame": 30,
+          "endFrame": 45,
+          "z": 2,
+          "props": {
+            "x": 1186,
+            "y": 268,
+            "width": 156,
+            "height": 204,
+            "tag": "Luz ao quadrado"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000037",
+      "name": "Texto que entra de fora da tela",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000038",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000039",
+          "element": {
+            "id": "text.typewriter",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "Toda imagem nova começa\npor uma pergunta.",
+            "x": 140,
+            "y": 330,
+            "align": "left",
+            "font": "display",
+            "framesPerWord": 2,
+            "caret": true,
+            "underline": true,
+            "maxWidth": 1180
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000040",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "content": "f2d00000-0000-4000-8000-000000000039",
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -1400,
+                  "curve": "speed(0.15,0.55)"
+                },
+                {
+                  "frame": 16,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000041",
+          "element": {
+            "id": "text.number-badge",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "#1",
+            "x": 1600,
+            "y": 400
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000042",
+          "element": {
+            "id": "label.speed-badge",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000043",
+      "name": "Fala que surge",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000044",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000045",
+          "element": {
+            "id": "text.title-pop",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "text": "E se a gente começasse pelo fim da história?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000046",
+      "name": "Rótulo com linha-guia",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000047",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000048",
+          "element": {
+            "id": "text.pill",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "text": "Mapa do fundo do mar",
+            "icon": "sound"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000049",
+          "element": {
+            "id": "label.leader-line",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Fossa",
+            "anchorX": 820,
+            "anchorY": 500,
+            "labelX": 1180,
+            "labelY": 380,
+            "color": "accentHi"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000050",
+      "name": "Cartão de título",
+      "kind": "template",
+      "timing": {
+        "durationFrames": 30
+      },
+      "template": {
+        "id": "basic.title-card",
+        "version": 1
+      },
+      "props": {
+        "title": "O mapa que ninguém terminou de desenhar"
+      }
+    },
+    {
+      "id": "f2d00000-0000-4000-8000-000000000051",
+      "name": "Assinatura ao lado do logotipo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 45
+      },
+      "layers": [
+        {
+          "id": "f2d00000-0000-4000-8000-000000000052",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 0,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2d00000-0000-4000-8000-000000000053",
+          "element": {
+            "id": "brand.sign-off",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 45,
+          "z": 1,
+          "props": {
+            "slogan": "Pequenos detalhes, grandes soluções",
+            "site": "exemplo.com"
+          }
+        }
+      ]
+    }
+  ]
+}

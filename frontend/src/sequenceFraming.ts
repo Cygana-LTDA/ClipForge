@@ -2,16 +2,35 @@
  * Browser side of the framing on the source: the same arithmetic as `SequenceFraming.Window` in C# and the crop of the
  * render graph (docs/index.html#enquadramento-fonte). The fixture source-framing.json keeps them together.
  */
+import { fitCurve, parseCurve } from '../../animation/src/time/curve.ts'
+import type { CurveParse } from '../../animation/src/time/curve.ts'
+import { frameFormat } from './frameFormats.ts'
+
 export type FramingPoint = { frame: number; x: number; y: number; curve: string }
 export type SourceFraming = { points: FramingPoint[]; size: number; aspect: number }
 export type FramingWindow = { left: number; top: number; width: number; height: number }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+// The five simple curves of Edição: its ease-in-out is not the one of the animation engine.
 const eases: Record<string, (ratio: number) => number> = {
   hold: () => 0,
   'ease-in': ratio => ratio ** 3,
   'ease-out': ratio => 1 - (1 - ratio) ** 3,
   'ease-in-out': ratio => ratio * ratio * (3 - 2 * ratio),
+}
+
+/** How much of the way is done at `ratio` of the time, between two points `frames` apart. A curve still being typed counts as linear; the API refuses it. */
+export function progress(curve: string, ratio: number, frames: number): number {
+  if (eases[curve]) return eases[curve](ratio)
+  const shaped = parseCurve(curve)
+  return shaped.ok ? fitCurve(shaped.curve, frames).at(ratio) : ratio
+}
+
+/** A curve as Edição moves it, for its drawing: the text and the limits of the engine, with the simple ones of here. */
+export function editingCurve(curve: string): CurveParse {
+  const parsed = parseCurve(curve)
+  const ease = eases[curve]
+  return parsed.ok && ease ? { ok: true, curve: { ...parsed.curve, at: ratio => (ratio >= 1 ? 1 : ratio <= 0 ? 0 : ease(ratio)) } } : parsed
 }
 
 export function framingWindow({ points, size, aspect }: SourceFraming, frame: number,
@@ -27,17 +46,18 @@ export function framingWindow({ points, size, aspect }: SourceFraming, frame: nu
       const to = points[index]
       if (frame >= to.frame) continue
       const ratio = clamp((frame - from.frame) / (to.frame - from.frame), 0, 1)
-      return corner(from) + (corner(to) - corner(from)) * (eases[from.curve]?.(ratio) ?? ratio)
+      // A curve that passes its ends is held inside the picture too.
+      return clamp(corner(from) + (corner(to) - corner(from)) * progress(from.curve, ratio, to.frame - from.frame), 0, source - window)
     }
     return corner(points[points.length - 1])
   }
   return { left: travel('x', sourceWidth, width), top: travel('y', sourceHeight, height), width, height }
 }
 
-/** Size of the window on the 1080 × 1920 canvas, before the position and scale keys. */
-export function framedPicture(aspect: number, fill: boolean) {
-  const byWidth = fill ? aspect <= 9 / 16 : aspect >= 9 / 16
-  return byWidth ? { width: 1080, height: 1080 / aspect } : { width: 1920 * aspect, height: 1920 }
+/** Size of the window on the screen of the sequence, before the position and scale keys. */
+export function framedPicture(aspect: number, fill: boolean, { width, height }: { width: number; height: number } = frameFormat()) {
+  const byWidth = fill ? aspect <= width / height : aspect >= width / height
+  return byWidth ? { width, height: width / aspect } : { width: height * aspect, height }
 }
 
 /** Places the centre of the window at a frame: moves the point already there or adds one, keeping the order. */

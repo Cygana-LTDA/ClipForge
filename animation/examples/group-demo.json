@@ -1,0 +1,135 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f50000-0000-4000-8000-000100000000",
+      "name": "Um cartão que anda inteiro, com um selo dentro",
+      "kind": "layers",
+      "timing": {"durationFrames": 120},
+      "layers": [
+        {
+          "id": "f1f50000-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {"text": "Tudo junto", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000003",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {"x": 215, "y": 690, "width": 520, "height": 420, "color": "#24506B", "radius": 36}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000004",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 3,
+          "props": {"name": "folder", "x": 390, "y": 740, "size": 170, "strokeWidth": 10, "drawFrames": 0, "color": "#FFC94D"}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000005",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 4,
+          "props": {"text": "Entrega", "x": 475, "y": 975, "size": 72, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000006",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 5,
+          "props": {
+            "points": [{"x": 345, "y": 1045}, {"x": 605, "y": 1045}],
+            "strokeWidth": 10,
+            "drawFrames": 0,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000007",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 48,
+          "endFrame": 120,
+          "z": 6,
+          "props": {"x": 655, "y": 630, "width": 130, "height": 130, "color": "#C8372D", "radius": 65}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000008",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 48,
+          "endFrame": 120,
+          "z": 7,
+          "props": {"text": "3", "x": 720, "y": 695, "size": 76, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000009",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 48,
+          "endFrame": 120,
+          "z": 8,
+          "props": {
+            "content": ["f1f50000-0000-4000-8000-000100000007", "f1f50000-0000-4000-8000-000100000008"],
+            "pivotX": 720,
+            "pivotY": 695,
+            "scale": {"points": [{"frame": 0, "value": 0.05, "curve": "elastic(2,0.2)"}, {"frame": 36, "value": 1}]}
+          }
+        },
+        {
+          "id": "f1f50000-0000-4000-8000-000100000010",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 9,
+          "props": {
+            "content": [
+              "f1f50000-0000-4000-8000-000100000003",
+              "f1f50000-0000-4000-8000-000100000004",
+              "f1f50000-0000-4000-8000-000100000005",
+              "f1f50000-0000-4000-8000-000100000006",
+              "f1f50000-0000-4000-8000-000100000009"
+            ],
+            "pivotX": 475,
+            "pivotY": 900,
+            "y": {"points": [{"frame": 0, "value": 900, "curve": "ease-out"}, {"frame": 36, "value": 0}]},
+            "scale": {
+              "points": [
+                {"frame": 0, "value": 0.6, "curve": "ease-out"},
+                {"frame": 36, "value": 1, "curve": "hold"},
+                {"frame": 92, "value": 1, "curve": "ease-in-out"},
+                {"frame": 116, "value": 0.7}
+              ]
+            },
+            "rotation": {
+              "points": [
+                {"frame": 0, "value": -14, "curve": "ease-out"},
+                {"frame": 36, "value": 0, "curve": "hold"},
+                {"frame": 92, "value": 0, "curve": "ease-in-out"},
+                {"frame": 116, "value": 8}
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,11 @@
+import type { FrameFormatName } from './frameFormats'
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
+import type { FadeOperation } from './sequenceFade'
 import type { SourceFraming } from './sequenceFraming'
+import type { PictureFit } from './sequenceFormat'
+import type { MusicBed, MusicOperation } from './sequenceMusic'
+import type { AudioFinish, VoiceCapabilities, VoiceFinish } from './sequenceVoice'
 
 export type TranscriptPin = { revisionId: string; contentHash: string }
 export type WordRange = { transcriptRevisionId: string; contentHash: string; startWordIndex: number; endWordIndex: number }
@@ -16,7 +21,7 @@ type TimeBase = { numerator: number; denominator: number }
 type SourceStream = { index: number; kind: AvKind; timeBase: TimeBase; sampleRate: number | null }
 type SourceRange = { streamIndex: number; startPts: number; endPts: number }
 export type AvKind = 'video' | 'audio'
-export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics'
+export type TrackKind = AvKind | 'captions' | 'titles' | 'graphics' | 'music'
 export type TrackItem = { id: string; segmentId: string; start: number; end: number; source: SourceRange | null; text: string | null; assetId?: string }
 type Track = { id: string; kind: TrackKind; unit: 'frame' | 'sample'; items: TrackItem[] }
 type Fade = { inFrames: number; outFrames: number }
@@ -35,32 +40,37 @@ export type VideoFinish = {
   crop?: { left: number; top: number; right: number; bottom: number }
   transition?: { kind: string; frames: number; curve: string }
   keys?: FinishKeys; framing?: SourceFraming
+  /** Repetition and tremble, written by an agent. The form shows them and sends them back untouched. */
+  live?: Record<string, { repeat?: object; wobble?: object; frames?: number }>
 }
 export type FinishType = {
   font: string; size: number; bold: boolean; color: string; align: string; outline: number
   shadow: number; box: boolean; tracking: number; x: number; y: number; weight?: 'heavy'
 }
-export type TrackMix = { gain: number; pan: number; muted: boolean }
+export type TrackMix = { gain: number; pan: number; muted: boolean; voice?: VoiceFinish }
 export type TextFinish = { title?: string; titleStyle?: FinishType; captionStyle?: FinishType; keys?: FinishKeys
   highlight?: WordHighlight }
 /** Title that owns frames [startFrame, endFrame) of the sequence and crosses cuts. */
 export type TimedTitle = {
   id: string; text: string; startFrame: number; endFrame: number; style: FinishType
   lineColors?: string[]; fadeInFrames?: number; fadeOutFrames?: number
+  /** Movement of x, y and opacity, in frames from the start of the title. */
+  keys?: FinishKeys
 }
 export type FinishParameter = { default: number; min: number; max: number; unit: string }
 export type FinishCapabilities = {
   video: Record<string, FinishParameter>; audio: Record<string, FinishParameter>; title: Record<string, FinishParameter>
+  timedTitle: Record<string, FinishParameter>; motion: { curves: string[]; maxFrames: number }
   curves: string[]; transitions: string[]; fonts: string[]; heavyFonts: string[]; maxKeys: number; maxTransition: number; maxAnimatedTitle: number
   maxTimedTitles: number; maxTitleFade: number; wordCaptions: { maxWordsPerBlock: number; maxHighlightScale: number
     box: { maxRadius: number; maxPadding: number; maxBorder: number; maxMoveFrames: number; maxOvershoot: number; minEnterScale: number } }
   videoPresets: Record<string, VideoFinish>; textPresets: Record<string, FinishType>; mixPresets: Record<string, TrackMix>
-  framing: FramingCapabilities
+  framing: FramingCapabilities; voice: VoiceCapabilities
 }
 export type AssemblyEntry = {
   input: { id: string; captions: Cue[] }; video: Route | null; audio: Route | null; captionsEnabled: boolean
-  videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<{ keys?: FinishKeys }>
-  textFinish?: TimedFinish<TextFinish>
+  videoFinish?: TimedFinish<VideoFinish>; audioFinish?: TimedFinish<AudioFinish>
+  textFinish?: TimedFinish<TextFinish>; fastFade?: boolean
 }
 export const brollTrackId = 'broll:video'
 export type BrollAsset = {
@@ -70,8 +80,8 @@ export type BrollAsset = {
     sourceUrl: string | null; licenseUrl: string | null; reviewFlags: string[]
   }
 }
-export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset }
-export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true }
+export type BrollPlacement = { id: string; startFrame: number; endFrame: number; asset: BrollAsset; picture?: PictureFit }
+export type BrollOperation = { op: 'put-broll'; id: string; assetId: string; startFrame: number; endFrame: number; creditsConfirmed: true; picture?: PictureFit }
   | { op: 'delete-broll'; id: string }
 /** Graphics track of clipforge.sequence-document v5: animation overlays (RGBA MOV) composed above video and B-roll. */
 export const graphicsTrackId = 'graphics:overlay'
@@ -87,9 +97,13 @@ export type GraphicsOperation = {
   fromFrame: number; toFrame: number; startFrame: number; opacity?: number
 } | { op: 'delete-graphics'; id: string }
 export type SequenceDocument = {
+  /** Absent, the vertical (docs/index.html#formato-sequencia). */
+  format?: FrameFormatName
+  /** Only in the horizontal: how the recording is seen, and the choice made for one of another shape. */
+  original?: { width: number; height: number; fit?: string; background?: string }
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
-  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[] }
+  assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed; fastFade?: boolean }
   broll?: { baseVersion: number; items: BrollPlacement[] }
   graphics?: { baseVersion: number; items: GraphicsItem[] }
 }
@@ -102,7 +116,7 @@ export type ZoomCapabilities = { presets: Record<ZoomPreset, { factor: number; r
 type ZoomWord = { transcriptRevisionId: string; contentHash: string; index: number }
 export type ZoomOperation = {
   op: 'zoom'; segmentId: string; preset: ZoomPreset; region: { x: number; y: number; width: number; height: number }
-  factor: number; rampFrames: number; returnFrame?: number
+  factor: number; rampFrames: number; returnFrame?: number; curve?: string
 } & ({ atFrame: number } | { word: ZoomWord })
 export type ZoomPreview = { operationIndex: number; frames: { before: number | null; during: number; after: number | null } }
 
@@ -129,13 +143,15 @@ export type Operation =
   | WordCaptions
   | { op: 'finish-video'; segmentId: string; settings: VideoFinish | null; preserveClock?: boolean }
   | ZoomOperation
-  | { op: 'finish-audio'; segmentId: string; settings: { keys: FinishKeys } | null }
+  | { op: 'finish-audio'; segmentId: string; settings: AudioFinish | null; preserveClock?: boolean }
   | { op: 'finish-text'; segmentId: string; settings: TextFinish | null }
   | { op: 'mix-track'; trackId: string; settings: TrackMix | null }
   | BrollOperation
   | GraphicsOperation
   | ({ op: 'put-title' } & TimedTitle)
   | { op: 'delete-title'; id: string }
+  | MusicOperation
+  | FadeOperation
   | { op: 'undo' }
 
 type Changes = { added: string[]; removed: string[]; changed: string[] }
@@ -149,7 +165,7 @@ export type AssemblyResult = {
 }
 
 export const trackLabels: Record<TrackKind, string> = {
-  video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos', graphics: 'Gráficos',
+  video: 'Vídeo', audio: 'Áudio', captions: 'Legendas', titles: 'Títulos', graphics: 'Gráficos', music: 'Música',
 }
 export const trackName = (document: SequenceDocument, id: string, kind: TrackKind) =>
   id === brollTrackId ? 'B-roll' : id === graphicsTrackId ? 'Gráficos' : document.assembly?.tracks.find(track => track.id === id)?.name ?? trackLabels[kind]

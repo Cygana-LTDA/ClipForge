@@ -17,6 +17,11 @@
  *   (see TextRole).
  * - `data-cf-max-lines`: `maxLines` of the prop in the manifest; the lint
  *   compares it with the lines actually rendered after wrapping.
+ * - `data-cf-moves`: the element itself carries this text in from outside the
+ *   screen, or out of it; pointer of the prop that says for how long
+ *   (`/scroll`). The lint then follows it frame by frame and lets it cross the
+ *   margins under the rules of a passage (src/lint/passage.ts). It excuses no
+ *   text that stops outside.
  */
 
 /**
@@ -38,6 +43,7 @@ export const TEXT_MARK_ATTRIBUTES = {
   place: 'data-cf-place',
   role: 'data-cf-role',
   maxLines: 'data-cf-max-lines',
+  moves: 'data-cf-moves',
 } as const;
 
 export interface TextMark {
@@ -47,6 +53,8 @@ export interface TextMark {
   place?: string;
   role?: TextRole;
   maxLines?: number;
+  /** Pointer of the prop with the duration of the movement that brings the text from outside the screen (`/scroll`). */
+  moves?: string;
 }
 
 export type TextMarkAttributes = { [key: `data-cf-${string}`]: string };
@@ -68,5 +76,6 @@ export function textMark(mark: TextMark | undefined | null): TextMarkAttributes 
   if (mark.place !== undefined) attributes[TEXT_MARK_ATTRIBUTES.place] = mark.place;
   if (mark.role !== undefined && mark.role !== 'critical') attributes[TEXT_MARK_ATTRIBUTES.role] = mark.role;
   if (mark.maxLines !== undefined) attributes[TEXT_MARK_ATTRIBUTES.maxLines] = String(mark.maxLines);
+  if (mark.moves !== undefined) attributes[TEXT_MARK_ATTRIBUTES.moves] = mark.moves;
   return attributes;
 }

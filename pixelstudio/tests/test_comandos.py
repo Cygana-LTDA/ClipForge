@@ -1,5 +1,5 @@
 """acervo.py, novo.py e voz.py. O que desenha muito ou codifica vídeo inteiro leva a marca `render`."""
-import os,sys,re,json,inspect,subprocess,wave
+import os,sys,re,json,inspect,struct,subprocess,wave
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
@@ -107,6 +107,12 @@ def test_cela_do_que_vai_na_mao_so_tem_o_objeto():
     import gente; f=gente.go.na_mao; d={x['id']:x for x in acervo.itens()}; I=acervo.desenho(d['mao_chave_fenda'],96,90); m=(I!=acervo.CELA).any(-1); l,c=np.where(m)
     assert l.max()-l.min()>60 and c.max()-c.min()<30      # a chave inteira, em pé: com a pessoa junto, a cela enchia
     pele=gente.desenha('zelador','frente','em_pe',0.); assert gente.go.na_mao is f and pele['m'].any()
+@pytest.mark.parametrize('formato,tela',[('vertical',(360,560)),('horizontal',(960,540))])
+def test_imagem_de_efeito_no_formato_da_pasta(tmp_path,formato,tela):
+    """O comando não recebe um video.py: o projeto.json de onde ele roda, ou de uma pasta acima, diz a tela."""
+    if formato=='horizontal': (tmp_path/'projeto.json').write_text('{"formato":"horizontal"}')
+    d=tmp_path/'provas'; d.mkdir(); r=subprocess.run([sys.executable,'-X','utf8',os.path.join(P,'comandos','imagens.py'),'--pasta',str(tmp_path/'i'),'--item','efeito/moldura_cinema'],cwd=d,env={k:x for k,x in os.environ.items() if k!='PIXELSTUDIO_FORMATO'},capture_output=True,text=True,encoding='utf-8',timeout=60)
+    a=json.loads(r.stdout).get('file'); assert a,r.stdout+r.stderr[-1500:]; assert struct.unpack('>II',open(a,'rb').read(24)[16:])==tela
 def test_acervo_efeitos():
     import efeitos,cartelas; pacote.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
     assert E==set(efeitos.EFEITOS); assert _ids('efeito',pref='transicao_')==set(efeitos.TRANSICOES); assert _ids('efeito',pref='moldura_')==set(efeitos.MOLDURAS)
@@ -202,12 +208,35 @@ def test_medir_nova_versao(tmp_path,capsys):
     voz.medir(str(v),str(a)); assert not (v/'c.falas-v3.json').exists()                                        # nada mudou
     grava(a/'c-f01.wav',tom(2.,220)); (a/'c-f01.palavras.json').unlink(); voz.medir(str(v),str(a)); N=json.loads((v/'c.falas-v3.json').read_text('utf-8')); assert 'palavras' not in N[0]      # tempo velho não vale para áudio novo
     assert voz.falas_atual(str(v),'c').endswith('c.falas-v3.json')
+def bloco(tmp_path,W=None):
+    """Duas falas de `a` num áudio só, a segunda mais alta, e o que o Whisper teria ouvido; `b` fala no meio do roteiro."""
+    (tmp_path/'c.falas.json').write_text(json.dumps([dict(id='c-f01',quem='a',texto='Um, dois!'),dict(id='c-f02',quem='b',texto='nada'),dict(id='c-f03',quem='a',texto='Três')]),encoding='utf-8')
+    grava(tmp_path/'a.wav',np.r_[nada(.4),tom(.4,200,.1),nada(.1),tom(.5,200,.1),nada(.6),tom(.6,300,.4),nada(.5)]); (tmp_path/'w.json').write_text(json.dumps(W or [['um',-.1,.8],['Dois,',.9,1.3],['tres.',1.8,2.5]]))
+    return ['cortar',str(tmp_path),str(tmp_path/'a.wav'),str(tmp_path/'w.json')]
+def test_cortar_um_bloco(tmp_path,capsys):
+    c=bloco(tmp_path); s=tmp_path/'s'; assert voz.main(c+['a',str(s)])==0 and sorted(os.listdir(s))==['c-f01.palavras.json','c-f01.wav','c-f03.palavras.json','c-f03.wav']
+    x,y=voz.le_som(str(s/'c-f01.wav')),voz.le_som(str(s/'c-f03.wav')); assert 1.<=len(x)/R<=1.2 and .6<=len(y)/R<=.8 and forca(x,300,.1,.9)<.01<forca(x,200,.1,.4)
+    assert 3.5<forca(y,300,.2,.5)/forca(x,200,.15,.35)<4.5      # um volume para o bloco: a segunda continua mais alta
+    p=json.loads((s/'c-f01.palavras.json').read_text()); assert len(p)==2 and p[0][0]<.08 and abs(p[1][1]-1.05)<.08      # as pontas vão para a borda do som, e não para onde o Whisper disse
+    assert voz.main(['medir',str(tmp_path),str(s)])==0 and len(json.loads((tmp_path/'c.falas-v2.json').read_text('utf-8'))[0]['palavras'])==2
+    assert voz.main(c+['a',str(s)])==2 and voz.main(c+['z',str(tmp_path/'t')])==2 and 'há a, b' in capsys.readouterr().err
+@pytest.mark.parametrize('W,diz',[([['um',.4,.8],['doze',.9,1.3],['tres',1.8,2.5]],'não bate'),([['um',.4,.8],['dois',.9,1.3]],'não bate'),([['um',.4,.8],['dois',.3,1.3],['tres',1.8,2.5]],'fora de ordem'),([['um',.4]],'precisa ser'),([['um',.4,.8],['dois',.9,1.3],['tres',9.,9.5]],'fim do áudio')])
+def test_cortar_recusa_o_que_nao_bate(tmp_path,capsys,W,diz): assert voz.main(bloco(tmp_path,W)+['a',str(tmp_path/'s')])==2 and diz in capsys.readouterr().err and not (tmp_path/'s').exists()
+def test_robo(tmp_path):
+    """A dose vai do nada ao quase só robô; tamanho e força ficam. A voz sintética sobe e desce, e a do robô fica numa nota só."""
+    from som.robo import robo,altura
+    t=np.arange(R)/R; f=np.cumsum(150+30*np.sin(2*np.pi*1.5*t))/R; x=sum(np.sin(2*np.pi*f*k)/k for k in range(1,9))*.15; r=lambda y:float(np.sqrt((y**2).mean()))
+    assert np.array_equal(robo(x,0),x) and 120<altura(x)<185; Y=[robo(x,d) for d in (.25,.45,1.)]
+    assert all(len(y)==len(x) and abs(r(y)/r(x)-1)<1e-6 for y in Y) and r(Y[0]-x)<r(Y[1]-x)<r(Y[2]-x)
+    grava(tmp_path/'x.wav',x); a=str(tmp_path/'y.wav'); c=['robo',str(tmp_path/'x.wav'),a,'--dose']; assert voz.main(c+['0.25'])==0 and len(voz.le_som(a))==len(x) and voz.main(c+['0.25'])==2
+    assert voz.main(c[:2]+[str(tmp_path/'z.wav'),'--dose','2'])==2 and not (tmp_path/'z.wav').exists()
 @pytest.mark.parametrize('p',['[[0,1]]','[[0.5,0.2],[1,2]]','[[1,2],[0.1,0.5]]','[["a",1],[1,2]]','[[0,1],[1,99]]','{}'])
 def test_medir_recusa_palavras_tortas(tmp_path,p):
     (tmp_path/'c.falas.json').write_text(json.dumps([dict(id='c-f01',texto='um dois')])); grava(tmp_path/'c-f01.wav',tom(2.,220)); (tmp_path/'c-f01.palavras.json').write_text(p)
     assert voz.main(['medir',str(tmp_path),str(tmp_path)])==2 and not (tmp_path/'c.falas-v2.json').exists()
-def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch):
-    monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
+@pytest.mark.parametrize('formato',['vertical','horizontal'])
+def test_medir_diz_quanto_cresce(historia,tmp_path,capsys,monkeypatch,formato):
+    (historia/'projeto.json').write_text(json.dumps(dict(formato=formato))); monkeypatch.delenv('PIXELSTUDIO_FORMATO',raising=False); monkeypatch.setenv('PIXELSTUDIO',P); a=tmp_path/'a'; a.mkdir(); grava(a/'conto-f01.wav',np.r_[nada(.3),tom(2.2,220)]); assert voz.main(['medir',str(historia),str(a)])==0; s=capsys.readouterr().out; assert re.search(r'o vídeo cresce [01],\d\d s: de 6,\d\d para 7,\d\d s',s),s
 @pytest.fixture
 def pronto(tmp_path):
     """Um mp4 mudo de 8 s, os tempos de duas falas e os áudios delas."""

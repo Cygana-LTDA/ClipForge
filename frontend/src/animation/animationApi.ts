@@ -1,4 +1,5 @@
 import type { ResolvedComposition, ValidationIssue } from '@clipforge/animation'
+import type { FrameFormatName } from '../frameFormats'
 
 /**
  * Client of the local animation API (/api/animation, docs/index.html "API local",
@@ -18,6 +19,8 @@ export type AnimationProject = {
   name: string
   currentRevisionId: string | null
   revisionCount: number
+  /** Read by the API from the current document; vertical while there is no revision. */
+  format: FrameFormatName
   createdAt: string
   updatedAt: string
 }
@@ -40,7 +43,7 @@ export type ProjectDetail = { project: AnimationProject; revisions: AnimationRev
 export type RevisionDetail = {
   revision: AnimationRevision
   current: boolean
-  renders: { draft?: string; delivery?: string }
+  renders: { draft?: string; delivery?: string; lint?: string }
 }
 
 export type EnvironmentComponent = { name: string; ok: boolean; code: string | null; message: string | null; hint: string | null; detail: string | null }
@@ -109,17 +112,20 @@ export type RenderFailure = {
   failedAt: string
 }
 
+/** Also the status of a lint job, which has no `output`: the result is read by asking for the lint again. */
 export type RenderStatus = {
   job: { id: string; kind: string; status: string; progress: number; stage: string | null; errorMessage: string | null; createdAt: string; startedAt: string | null; completedAt: string | null }
   projectId: string
   revisionId: string
-  profile: RenderProfile
+  profile: RenderProfile | 'lint'
   output: null | {
     video: string; frameHashes: string; sha256: string; bytes: number; probe: RenderProbe
     encoder: string | null; captureMethod: string | null; elapsedMs: number | null; warnings: RenderWarning[]; completedAt: string
+    /** Frames reused from an interrupted render of the same revision; null when there were none. */
+    resumedFrames?: number | null
   }
   failure: RenderFailure | null
-  /** Cached lint of the revision, when one exists (draft never waits for the lint). */
+  /** The lint this job ran, or the cached one of the revision (a draft never waits for the lint). */
   lint?: { blocking: boolean; errors: number; warnings: number; issues: LintIssue[] } | null
   next: string
 }
@@ -127,7 +133,7 @@ export type RenderStatus = {
 /** A layout-lint issue (`lint.*` codes): a validation issue plus the frame of its worst occurrence. */
 export type LintIssue = ValidationIssue & { frame?: number | null }
 
-/** POST …/lint (docs/index.html#animacao-lint); `blocking` means a delivery render would get 422. */
+/** POST …/lint answered with the result (docs/index.html#animacao-lint); `blocking` means a delivery would be refused. */
 export type LintReport = {
   projectId: string
   revisionId: string
@@ -257,9 +263,32 @@ export const animationApi = {
     json<unknown>('/projects/' + project + '/imports/apply', fileBody(file, signal)),
   /** Brand and motion guide of a kit (`clipforge.animation-brand-guide` v1, one brand). */
   brandGuide: (brand: string, signal?: AbortSignal) => json<unknown>('/brands/' + encodeURIComponent(brand) + '/guide', { signal }),
-  /** Layout lint of a saved revision; the API caches it per revision and environment. */
+  /** Layout lint of a saved revision: the result when it is known, or the job that makes it (202). */
   lint: (project: string, revision: string, signal?: AbortSignal) =>
-    json<LintReport>('/projects/' + project + '/revisions/' + revision + '/lint', { method: 'POST', signal }),
+    json<LintReport | RenderStatus>('/projects/' + project + '/revisions/' + revision + '/lint', { method: 'POST', signal }),
+}
+
+export const isTerminal = (status: string) => status === 'completed' || status === 'failed' || status === 'cancelled'
+
+/**
+ * Follows a render or lint job until it ends. The long-poll route only returns early on a STATUS change, so it is used
+ * while the job waits in the queue; while it runs, a plain read every second keeps the progress and stage current.
+ */
+export async function followJob(jobId: string, signal: AbortSignal, onStatus: (status: RenderStatus) => void): Promise<RenderStatus> {
+  let current = await animationApi.render(jobId, signal)
+  onStatus(current)
+  while (!isTerminal(current.job.status)) {
+    if (current.job.status === 'queued') current = await animationApi.waitRender(jobId, signal)
+    else {
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(resolve, 1000)
+        signal.addEventListener('abort', () => { window.clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')) }, { once: true })
+      })
+      current = await animationApi.render(jobId, signal)
+    }
+    onStatus(current)
+  }
+  return current
 }
 
 export function errorText(error: unknown): string {

@@ -15,6 +15,7 @@
 //   text-formula-block examples/text-formula-block-demo.json  (terms in sequence, highlight, fractions, roots, sums; KaTeX fonts)
 //   gesture-<brand> examples/gesture-demo.json (three gray blocks in each kit: basic.block and the brand gestures)
 //   sign-off       examples/sign-off-demo.json (texture.brand-ground with lit cells, brand.sign-off)
+//   media          examples/media-demo.json (media.image, media.ken-burns and media.video: cover and contain, zoom, fade, the last frame held and the loop)
 //   media-lottie   examples/media-lottie-demo.json  (Lottie in a box: hold, loop, speed, matte, mask, glyph text)
 //   kinetic-text   examples/kinetic-text-demo.json (word rotate, word stack, char scramble, letter scatter, marker highlight)
 //   caption-brand  examples/caption-brand-demo.json (text.caption v2: phase pills and phrase; diagram.line-draw v2 with outline)
@@ -54,6 +55,16 @@
 //   <suite>-v2, tech-stage-v3  the same documents in the version whose caption follows text.caption v5 (few frames)
 //   english-speech examples/english-speech-demo.json (character.client v3: one opening of the mouth in «fine» or «note»)
 //   server-room-v3 examples/server-room-demo.json with the scene in v3 (the racks begin below the title in the shot detail)
+//   move           examples/move-demo.json (three layers that move, one of them on the words of the narration)
+//   live           examples/live-demo.json (an icon that bounces and squashes, a badge with elastic, a repeated arrow and a sign that sways and wobbles)
+//   path, path-wide  examples/path-demo.json and path-wide-demo.json (a layer that turns along a curve, a queue around a closed line; lying down, a queue in frames and one that flips)
+//   route, route-wide  examples/route-demo.json and route-wide-demo.json (three cities with a stop; lying down, a turned map and an arc over a map.reveal)
+//   group, group-wide  examples/group-demo.json and group-wide-demo.json (a card of four layers moved as one, with a badge that
+//                  comes in inside it; lying down, two cards that change places)
+//   link, link-wide  examples/link-demo.json and link-wide-demo.json (an arrow that follows a turned group and the bar of the
+//                  scene; lying down, gears, an arrow after a walker and the bar of the video over a cut)
+//   pattern, pattern-wide  examples/pattern-demo.json and pattern-wide-demo.json (a grid that arrives from its middle, scattered
+//                  gears each at its own point of a cycle; lying down, a wave in a line, arrows along a path, a circle)
 // scaffold:suite-docs (`npm run new` adds one line per new suite above this marker; keep it)
 // The F5 examples use the PLACEHOLDER B-roll of examples/assets (images committed; the video is built with FFmpeg
 // into the temp folder and extracted to frames by animation/render/lib/video-frames.mjs, as the renderer does).
@@ -83,13 +94,21 @@
 //   node tests/golden/run.ts --out <dir>     also write frame-<n>.png for visual review
 //   node tests/golden/run.ts --frames 0,60   other frames (with --out; not compared)
 //   node tests/golden/run.ts --doc <file>    another document (with --out; not compared)
-//   node tests/golden/run.ts --suite <name>  only one suite (needed with --update, --out, --frames, --doc)
+//   node tests/golden/run.ts --suite <a,b>   only these suites (needed with --update, --out, --frames, --doc); --update
+//                                            records them and no other; --out gets a folder for each when they are
+//                                            several; --frames and --doc take one suite
+//   node tests/golden/run.ts --jobs <n>      n suites at a time, each with its own browser and work folder (default 1);
+//                                            scripts/run_tests.py asks for as many as the free memory takes
+//
+// Without --suite the run only passes when every suite of SUITES ended once and every *.hashes.json of this folder
+// belongs to one of them: hashes nobody compares would look covered. A suite that throws fails by name and the others
+// go on.
 //
 // The browser draws by software, so a frame does not depend on who else uses the GPU: no heavy-measure lock is taken
 // here, and this never waits for a measurement nor makes one wait.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -103,6 +122,7 @@ import { validateDocument } from '../../src/validate/document.ts';
 import { buildExampleVideo, exampleAssets, exampleImagePath } from '../helpers/example-assets.ts';
 import { exampleContext } from '../helpers/example-context.ts';
 import { packageRoot, repoRoot } from '../helpers/fixtures.ts';
+import { parseGoldenRequest } from './request.ts';
 
 interface Suite {
   frames: number[];
@@ -137,6 +157,7 @@ const SUITES: Record<string, Suite> = {
   'text-formula-block': { frames: [0, 6, 13, 30, 58, 64, 99, 100, 112, 133, 150, 165, 199], hashes: 'text-formula-block.hashes.json', doc: 'text-formula-block-demo.json' },
   ...Object.fromEntries(brands.map((brand) => [`gesture-${brand.id}`, { frames: [0, 2, 5, 9, 14, 24, 60, 66, 71, 74], hashes: `gesture-${brand.id}.hashes.json`, doc: 'gesture-demo.json', brand: brand.id }])),
   'sign-off': { frames: [0, 10, 24, 29, 30, 36, 38, 40, 44, 60, 89], hashes: 'sign-off.hashes.json', doc: 'sign-off-demo.json' },
+  'media': { frames: [0, 15, 29, 30, 34, 59, 60, 74, 89], hashes: 'media.hashes.json', doc: 'media-demo.json' },
   'media-lottie': { frames: [0, 6, 14, 19, 23, 27, 32, 50, 74, 75, 83, 90, 119, 120, 149, 150, 157, 165, 180, 209], hashes: 'media-lottie.hashes.json', doc: 'media-lottie-demo.json' },
   'kinetic-text': { frames: [0, 29, 30, 32, 35, 90, 94, 119, 120, 124, 132, 150, 176, 179, 180, 184, 190, 200, 254, 255, 262, 275, 314, 315, 328, 334, 345, 374], hashes: 'kinetic-text.hashes.json', doc: 'kinetic-text-demo.json' },
   'caption-brand': { frames: [0, 3, 20, 44, 45, 60, 80, 100, 101, 120, 150, 200, 249, 250, 258, 266, 274, 294], hashes: 'caption-brand.hashes.json', doc: 'caption-brand-demo.json' },
@@ -183,19 +204,38 @@ const SUITES: Record<string, Suite> = {
   'light-studio-v3': { frames: [112, 205, 216, 227], hashes: 'light-studio-v3.hashes.json', doc: 'light-studio-person-demo.json', elementVersion: { id: 'scene.light-studio', version: 3 } },
   'english-speech': { frames: [34, 38, 110, 150], hashes: 'english-speech.hashes.json', doc: 'english-speech-demo.json' },
   'server-room-v3': { frames: [212, 250, 300], hashes: 'server-room-v3.hashes.json', doc: 'server-room-demo.json', elementVersion: { id: 'scene.server-room', version: 3 } },
+  'move': { frames: [5, 13, 46, 89], hashes: 'move.hashes.json', doc: 'move-demo.json' },
+  'live': { frames: [15, 16, 28, 50, 89], hashes: 'live.hashes.json', doc: 'live-demo.json' },
+  'path': { frames: [6, 30, 46, 70, 119], hashes: 'path.hashes.json', doc: 'path-demo.json' },
+  'path-wide': { frames: [12, 45, 60, 88], hashes: 'path-wide.hashes.json', doc: 'path-wide-demo.json' },
+  'route': { frames: [6, 30, 55, 84, 119], hashes: 'route.hashes.json', doc: 'route-demo.json' },
+  'route-wide': { frames: [5, 40, 89, 120, 179], hashes: 'route-wide.hashes.json', doc: 'route-wide-demo.json' },
+  'group': { frames: [10, 20, 40, 55, 105], hashes: 'group.hashes.json', doc: 'group-demo.json' },
+  'group-wide': { frames: [8, 45, 61, 75, 119], hashes: 'group-wide.hashes.json', doc: 'group-wide-demo.json' },
+  'link': { frames: [0, 13, 45, 90, 149], hashes: 'link.hashes.json', doc: 'link-demo.json' },
+  'link-wide': { frames: [13, 50, 99, 105, 149], hashes: 'link-wide.hashes.json', doc: 'link-wide-demo.json' },
+  'pattern': { frames: [4, 16, 40, 89, 100, 145], hashes: 'pattern.hashes.json', doc: 'pattern-demo.json' },
+  'pattern-wide': { frames: [0, 25, 79, 92, 110, 169], hashes: 'pattern-wide.hashes.json', doc: 'pattern-wide-demo.json' },
+  'horizontal-base': { frames: [0, 6, 14, 24, 42, 89, 90, 95, 149], hashes: 'horizontal-base.hashes.json', doc: 'horizontal-base-demo.json' },
+  'horizontal-map': { frames: [60, 89, 179, 220, 226, 269, 270, 310, 369, 409, 449, 459, 499, 525, 549, 583, 609], hashes: 'horizontal-map.hashes.json', doc: 'horizontal-map-demo.json' },
+  'horizontal-diagram': { frames: [40, 99, 209, 250, 299, 389, 440, 519, 560, 609, 610, 625, 680, 725, 789], hashes: 'horizontal-diagram.hashes.json', doc: 'horizontal-diagram-demo.json' },
+  'horizontal-data': { frames: [8, 49, 58, 109, 135, 159, 215, 269, 300, 309, 340, 351, 353, 360, 391, 450, 466, 529, 543, 565, 597, 599, 635, 700, 758, 818], hashes: 'horizontal-data.hashes.json', doc: 'horizontal-data-demo.json' },
+  'horizontal-text': { frames: [14, 40, 75, 98, 165, 190, 245, 303, 344, 372, 420, 445, 479, 520, 540, 614, 659, 668, 719, 749, 779, 809, 854], hashes: 'horizontal-text.hashes.json', doc: 'horizontal-text-demo.json' },
+  'horizontal-ground': { frames: [20, 45, 75, 105, 135, 189, 190, 229, 245, 270, 300, 329, 345, 375, 408, 410, 411, 412, 420, 445, 475, 486, 515, 535, 575, 611], hashes: 'horizontal-ground.hashes.json', doc: 'horizontal-ground-demo.json' },
   // scaffold:suites (`npm run new` adds a suite above this marker; record it with `--suite <name> --update`)
 };
 /** The two sides of the raster/decode() race of the live page (DecodeOrder in page-entry.tsx). */
 const DECODE_ORDERS = ['raster-first', 'decode-first'] as const;
 
-const args = process.argv.slice(2);
-const flag = (name: string) => args.includes(name);
-const option = (name: string) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
+const request = parseGoldenRequest(process.argv.slice(2), Object.keys(SUITES));
 
+let installed: { executablePath: string; version: string } | null | undefined;
 function browserInfo(): { executablePath: string; version: string } | null {
+  if (installed === undefined) installed = askBrowser();
+  return installed;
+}
+
+function askBrowser(): { executablePath: string; version: string } | null {
   try {
     const out = execFileSync(process.execPath, [join(packageRoot, 'render', 'tools', 'install-browser.mjs'), '--check'], { encoding: 'utf8' });
     const info = JSON.parse(out.trim().split('\n').pop() ?? '{}');
@@ -206,14 +246,34 @@ function browserInfo(): { executablePath: string; version: string } | null {
 }
 
 async function main(): Promise<number> {
-  const only = option('--suite');
-  if (only !== undefined && !SUITES[only]) throw new Error(`suite desconhecida: ${only} (${Object.keys(SUITES).join(', ')})`);
-  if (only === undefined && (flag('--update') || option('--out') || option('--frames') || option('--doc'))) {
-    throw new Error('--update, --out, --frames e --doc exigem --suite');
-  }
-  let code = 0;
-  for (const name of only ? [only] : Object.keys(SUITES)) code = Math.max(code, await runSuite(name, SUITES[name]));
-  return code;
+  const { suites: only, jobs } = request;
+  const names = only ?? Object.keys(SUITES);
+  const waiting = [...names];
+  const ended: string[] = [];
+  const failed: string[] = [];
+  const worker = async () => {
+    for (let name = waiting.shift(); name !== undefined; name = waiting.shift()) {
+      try {
+        if ((await runSuite(name, SUITES[name])) !== 0) failed.push(name);
+      } catch (error) {
+        failed.push(name);
+        console.error(`golden ${name}: FALHOU antes do fim`, error);
+      }
+      ended.push(name);
+    }
+  };
+  await Promise.all(Array.from({ length: jobs }, worker));
+  if (only?.length === 1) return failed.length > 0 ? 1 : 0;
+
+  const golden = join(packageRoot, 'tests', 'golden');
+  const compared = new Set(Object.values(SUITES).map(({ hashes }) => hashes));
+  // Hashes without a suite are the business of the whole run: another agent may be adding one.
+  const orphans = only ? [] : readdirSync(golden).filter((file) => file.endsWith('.hashes.json') && !compared.has(file));
+  if (orphans.length > 0) console.log(`golden: FALHOU, nenhum conjunto confere ${orphans.join(', ')}`);
+  const once = ended.length === names.length && names.every((name) => ended.includes(name));
+  if (!once) console.log(`golden: FALHOU, a lista de conjuntos não rodou inteira uma vez (${ended.length} de ${names.length})`);
+  console.log(`golden: ${ended.length} de ${names.length} conjuntos, ${jobs} por vez${failed.length > 0 ? `; FALHARAM: ${failed.join(', ')}` : ''}`);
+  return failed.length > 0 || orphans.length > 0 || !once ? 1 : 0;
 }
 
 /**
@@ -269,6 +329,20 @@ function suiteDocument(source: string, suite: Suite): string {
   return JSON.stringify(doc);
 }
 
+/** The page and the manifest are the same for every suite: compiled once per run. */
+let compiled: Promise<{ manifest: AnimationManifest; page: string }> | undefined;
+const compile = () => (compiled ??= build({
+  absWorkingDir: packageRoot,
+  entryPoints: ['tests/golden/page-entry.tsx'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'silent',
+}).then((bundle) => ({ manifest: JSON.parse(generateManifestText()) as AnimationManifest, page: bundle.outputFiles[0].text })));
+
 async function runSuite(name: string, suite: Suite): Promise<number> {
   const HASHES_FILE = join(packageRoot, 'tests', 'golden', suite.hashes);
   const DEFAULT_DOC = join(packageRoot, 'examples', suite.doc);
@@ -288,31 +362,19 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
   }
   const { chromiumArgs } = await import(pathToFileURL(join(packageRoot, 'render', 'lib', 'flags.mjs')).href);
 
-  const manifest = JSON.parse(generateManifestText()) as AnimationManifest;
-  const docPath = option('--doc');
+  const { manifest, page: pageScript } = await compile();
+  const docPath = request.doc;
   const docText = suiteDocument(readFileSync(docPath ?? DEFAULT_DOC, 'utf8'), suite);
   const result = validateDocument(docText, exampleContext(manifest));
   if (!result.composition) throw new Error(`demo inválido: ${JSON.stringify(result.issues)}`);
   const composition = result.composition;
   const brand = manifest.brands.find((b) => b.id === composition.brand)!;
 
-  const outDir = option('--out');
+  const outDir = request.out !== undefined && request.suites!.length > 1 ? join(request.out, name) : request.out;
   // Custom frames or document: review renders only, never compared or recorded.
-  const custom = option('--frames') ?? docPath;
-  const framesOption = option('--frames');
-  const frames = framesOption ? framesOption.split(',').map(Number) : GOLDEN_FRAMES;
+  const custom = request.frames !== undefined || docPath !== undefined;
+  const frames = request.frames ?? GOLDEN_FRAMES;
 
-  const bundle = await build({
-    absWorkingDir: packageRoot,
-    entryPoints: ['tests/golden/page-entry.tsx'],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    platform: 'browser',
-    jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    logLevel: 'silent',
-  });
   const work = mkdtempSync(join(tmpdir(), 'clipforge-golden-'));
   const boot = {
     composition: result.composition,
@@ -320,10 +382,10 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     // Every brand font (display, body, hand, mono...), so templates that use `useFontFamily('hand')` render.
     fonts: brand.fonts.map((f) => ({ token: f.token, family: f.family, url: pathToFileURL(join(repoRoot, f.file)).href, weight: `${f.weight.min} ${f.weight.max}`, style: f.style })),
   };
-  writeFileSync(join(work, 'page.js'), bundle.outputFiles[0].text);
+  writeFileSync(join(work, 'page.js'), pageScript);
   writeFileSync(
     join(work, 'index.html'),
-    `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}#root{width:1080px;height:1920px}</style></head>` +
+    `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}#root{width:${composition.width}px;height:${composition.height}px}</style></head>` +
       `<body><div id="root"></div><script>window.__reviewBoot=${JSON.stringify(boot).replace(/</g, '\\u003c')};</script><script src="page.js"></script></body></html>`,
   );
 
@@ -338,7 +400,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       headless: 'shell',
       pipe: true,
       args: chromiumArgs({ gpuMode: 'software', beginFrame: false }),
-      defaultViewport: { width: 1080, height: 1920, deviceScaleFactor: 1 },
+      defaultViewport: { width: composition.width, height: composition.height, deviceScaleFactor: 1 },
     });
     // A scene that throws leaves the page blank, and a blank frame has a hash like any other.
     const failures: string[] = [];
@@ -368,7 +430,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
         mkdirSync(outDir, { recursive: true });
         writeFileSync(join(outDir, `frame-${frame}.png`), png);
       }
-      if (flag('--update')) writeFileSync(join(work, `sheet-${frame}.png`), png);
+      if (request.update) writeFileSync(join(work, `sheet-${frame}.png`), png);
     }
     for (const frame of [...frames].reverse()) {
       const png = await capture(frame);
@@ -391,12 +453,12 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
         await context.close().catch(() => {});
       }
     }
-    if (flag('--update') && !custom) {
+    if (request.update) {
       const folder = join(repoRoot, 'artifacts', 'golden');
       mkdirSync(folder, { recursive: true });
       sheet = join(folder, `${name}.png`);
       const cells = frames.map((frame) => ({ label: `quadro ${frame}`, image: join(work, `sheet-${frame}.png`) }));
-      await writeSheet(browser.executablePath, cells, sheet, { title: `golden ${name}` });
+      await writeSheet(browser.executablePath, cells, sheet, { title: `golden ${name}`, frame: composition });
     }
   } finally {
     await instance?.close().catch(() => {});
@@ -408,19 +470,18 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
     const [a, b] = hashes[frame];
     if (a !== b) {
       failures++;
-      console.log(`FALHA determinismo: quadro ${frame} mudou com a ordem dos seeks (${a.slice(0, 12)} ≠ ${b.slice(0, 12)})`);
+      console.log(`golden ${name}: FALHA determinismo: quadro ${frame} mudou com a ordem dos seeks (${a.slice(0, 12)} ≠ ${b.slice(0, 12)})`);
     }
     for (const order of DECODE_ORDERS) {
       const other = decodeOrderHashes[frame]?.[order];
       if (other !== a) {
         failures++;
-        console.log(`FALHA decodificação: quadro ${frame} muda com a ordem raster/decode() das imagens (${order}: ${String(other).slice(0, 12)} ≠ ${a.slice(0, 12)})`);
+        console.log(`golden ${name}: FALHA decodificação: quadro ${frame} muda com a ordem raster/decode() das imagens (${order}: ${String(other).slice(0, 12)} ≠ ${a.slice(0, 12)})`);
       }
     }
   }
   const current = Object.fromEntries(frames.map((f) => [f, hashes[f][0]]));
-  if (flag('--update')) {
-    if (custom) throw new Error('--update grava só os quadros dourados padrão do demo');
+  if (request.update) {
     writeFileSync(HASHES_FILE, JSON.stringify({ environment, frames: current }, null, 2) + '\n');
     console.log(`golden ${name}: ${frames.length} hashes gravados em tests/golden/${suite.hashes}\n  olhe a folha antes do commit: ${sheet}`);
   } else if (!custom && existsSync(HASHES_FILE)) {
@@ -431,7 +492,7 @@ async function runSuite(name: string, suite: Suite): Promise<number> {
       for (const frame of frames) {
         if (stored.frames[frame] !== current[frame]) {
           failures++;
-          console.log(`FALHA golden: quadro ${frame} ${current[frame].slice(0, 12)} ≠ gravado ${String(stored.frames[frame]).slice(0, 12)}`);
+          console.log(`golden ${name}: FALHA golden: quadro ${frame} ${current[frame].slice(0, 12)} ≠ gravado ${String(stored.frames[frame]).slice(0, 12)}`);
         }
       }
     }

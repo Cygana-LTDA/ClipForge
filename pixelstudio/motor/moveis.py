@@ -32,7 +32,7 @@ def _mede(q,f,texto,linhas,m,p,x,y):
     if getattr(q,'letras',None) is None: return
     h,w=m.shape; W,H=float(np.max(q.w)),float(np.max(q.h)); x=W/2 if x is None else x; y=H/2 if y is None else y; n=len(q.u); fu,fv=(np.broadcast_to(a,n) for a in (q.fu,q.fv))
     k=np.broadcast_to(f,n)&(abs(q.u-x)<=w*p/2)&(abs(q.v-y)<=h*p/2); k=k if q.proj.all() else k&~q.proj
-    if k.any(): j=q.tela[k[:len(q.tela)]]; l,c=j//180,j%180; q.letras.append((texto,linhas,p/float(np.median(fv[k])),p/float(np.median(fu[k])),float((fu[k]*fv[k]).sum()/(w*h*p*p)),(c.min(),l.min(),c.max()+1,l.max()+1)))
+    if k.any(): j=q.tela[k[:len(q.tela)]]; l,c=j//motor.W,j%motor.W; q.letras.append((texto,linhas,p/float(np.median(fv[k])),p/float(np.median(fu[k])),float((fu[k]*fv[k]).sum()/(w*h*p*p)),(c.min(),l.min(),c.max()+1,l.max()+1)))
 def letreiro(q,f,texto,cor,alt=.3,x=None,y=None,tam='p'):
     """Escreve numa face: alt = altura da maiúscula em metros; (x, y) = centro do texto (o meio da face se faltar). Lê-se se
     alt*f/z >= 7 pixels (fonte 'p') ou 14 ('g')."""

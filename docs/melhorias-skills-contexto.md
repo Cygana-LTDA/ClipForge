@@ -16,7 +16,7 @@ Nenhum teste sai sem perder uma regra hoje. O que se ganharia e o que se perderi
 | `SequenceReviewTests.PerceptionLabelsScenes…(variable: False)` | 36 s | O caminho de taxa fixa, que é o comum; sobraria só o de taxa variável. |
 | `SequenceReviewTests.CompositeAndExport…(variable: False)` | 21 s | O mesmo. |
 | `SequenceReviewTests.FinishingShares…(False, "dip-white")` | 19 s | É o único que confere o pixel da transição para o branco. |
-| `test_site_tools::test_scroll_refuses_to_replace_a_changed_video_without_overwrite` | 7 s | Não sai; dá para juntar ao `test_scroll_redoes_only_what_changed`, que já grava a mesma página. |
+| `test_site_tools::test_scroll_refuses_to_replace_a_changed_video_without_overwrite` | 7 s | Não sai: é o que grava uma página com o Chrome comum. |
 
 Sem remover: `ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s; só o quadro poderia ser menor.
 

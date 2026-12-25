@@ -13,6 +13,7 @@
 // "absent", nothing is repaired or defaulted. Every issue carries a JSON path
 // ($.capture.quality) and a message that tells an agent what to write instead.
 import path from 'node:path';
+import { captureSize, nearestFormat } from './format.mjs';
 import { isFilesystemRoot, isInside, isStrictAbsolute, samePath } from './paths.mjs';
 import { videoPlanIssues } from './plan.mjs';
 
@@ -24,19 +25,20 @@ export const PROFILES = Object.freeze(['draft', 'delivery', 'frame', 'lint', 'ov
 export const MAX_REQUESTED_FRAMES = 32;
 // Profiles without video: no job, no plan, no encoder, no audio (frame PNGs and the layout lint).
 const STILL_PROFILES = Object.freeze(['frame', 'lint']);
-// 120 scenes x 5400 frames is the document maximum (animation-document v1).
+// 120 scenes x 5400 frames, the most a v1 document could say; over the 36 000 frames of the horizontal too.
 export const MAX_DURATION_FRAMES = 120 * 5400;
 
 // Per-profile capture values fixed by the contract (F0 decisions: JPEG q92 for
 // opaque video, PNG for single frames, 2/3 scale for the 720x1280 draft).
+// The size of the output is the frame of the composition at this scale (format.mjs).
 export const PROFILE_CAPTURE = Object.freeze({
-  draft: { format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667, outputWidth: 720, outputHeight: 1280 },
-  delivery: { format: 'jpeg', quality: 92, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
-  frame: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  draft: { format: 'jpeg', quality: 92, deviceScaleFactor: 0.6666667 },
+  delivery: { format: 'jpeg', quality: 92, deviceScaleFactor: 1 },
+  frame: { format: 'png', quality: null, deviceScaleFactor: 1 },
   // Layout pass of the lint; the motion pass runs at a fixed 0.25 scale (lib/lint.mjs).
-  lint: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  lint: { format: 'png', quality: null, deviceScaleFactor: 1 },
   // Alpha needs PNG (F0: PNG only with alpha); the page background is transparent.
-  overlay: { format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: 1080, outputHeight: 1920 },
+  overlay: { format: 'png', quality: null, deviceScaleFactor: 1 },
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,7 +135,7 @@ export function validateRenderInput(input) {
   assets(issues, input.assets);
   const rootsValid = roots(issues, input.allowedRoots);
   const workDirValid = absolute(issues, input.workDir, '$.workDir');
-  capture(issues, input.capture, profile);
+  capture(issues, input.capture, profile, nearestFormat(input.composition));
   const range = overlay(issues, input, durationFrames);
   plan(issues, input, durationFrames, range);
   frames(issues, input, durationFrames);
@@ -168,8 +170,9 @@ function composition(issues, value, revisionId) {
   }
   sha(issues, value.documentSha256, '$.composition.documentSha256');
   sha(issues, value.manifestSha256, '$.composition.manifestSha256');
-  exact(issues, value.width, '$.composition.width', 1080, ' (o rascunho é escala do render, não do documento)');
-  exact(issues, value.height, '$.composition.height', 1920);
+  const format = nearestFormat(value);
+  exact(issues, value.width, '$.composition.width', format.width, ' (o rascunho é escala do render, não do documento)');
+  exact(issues, value.height, '$.composition.height', format.height);
   exact(issues, value.fps, '$.composition.fps', 30);
   if (!Array.isArray(value.scenes) || value.scenes.length === 0) issues.add('$.composition.scenes', 'precisa ser lista não vazia');
   const duration = value.durationFrames;
@@ -277,11 +280,12 @@ function roots(issues, value) {
   return valid;
 }
 
-function capture(issues, value, profile) {
+function capture(issues, value, profile, format) {
   if (!closed(issues, value, '$.capture', ['method', 'fallback', 'format', 'quality', 'deviceScaleFactor', 'outputWidth', 'outputHeight'])) return;
   exact(issues, value.method, '$.capture.method', 'beginFrame', ' (decisão da F0)');
   if (value.fallback !== null && value.fallback !== 'captureScreenshot') issues.add('$.capture.fallback', 'precisa ser "captureScreenshot" ou null; recebido ' + describe(value.fallback));
-  const want = PROFILE_CAPTURE[profile];
+  const { deviceScaleFactor } = PROFILE_CAPTURE[profile];
+  const want = { ...PROFILE_CAPTURE[profile], ...captureSize(format, deviceScaleFactor) };
   for (const key of Object.keys(want)) exact(issues, value[key], '$.capture.' + key, want[key], ' no perfil ' + profile);
 }
 

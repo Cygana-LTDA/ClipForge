@@ -2,6 +2,105 @@
 
 ## Unreleased
 
+- **0.56.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
+
+- **Lint em até quatro navegadores (2026-12-25).** Cerca de quatro vezes mais rápido, com as mesmas regras e os mesmos achados (`docs/index.html#animacao-lint-fila`).
+
+- **Curva na tela (2026-12-25).** O motor e o documento não mudam.
+  - O Studio edita a curva de cada trecho arrastando, pelo teclado ou digitando, e ganha desfazer e refazer (`references/studio.md`).
+  - Os pontos de um valor também se arrastam, criam e apagam na tela, e um valor fixo começa a se mover por ali. No celular, a imagem fica presa no alto enquanto se mexe.
+  - O caminho se arrasta sobre a imagem da prévia, na vertical e na horizontal.
+
+- **0.55.0 (2026-12-25, padrões).** Opção nova; nenhum desenho publicado muda e nada disso é padrão.
+  - `motion.pattern` v1: uma camada repetida em linha, grade, círculo, espalhada ou por um caminho, com atraso ou fase por cópia, variação por semente e exceções. Guia em `references/elements-frames.md`; exemplos `animation/examples/pattern-demo.json` e `pattern-wide-demo.json`.
+  - Tipo de prop `pattern` e erros `pattern.*` (`docs/index.html#animacao-padrao`).
+  - `npm run sheet -- <doc>.json --seeds 1,2,3,4,5,6`: folha de variações, uma linha por semente.
+  - O lint mede cada cópia; avisos `lint.pattern.text_covered` e `lint.pattern.copy_off_screen`.
+
+- **Pendências 138, 139, 141 e 154 (2026-12-25).** Opções em versões novas; documento salvo sai igual.
+  - `diagram.icon-draw` v2 (base do `laptop`), `data.bar-reveal` v2 (`max`), `basic.text` v2 (`anchor`), `text.caption` v6 (`keywordTextColor`) e `map.reveal` v2 (`centerLongitude`).
+  - Erro `props.route.crosses_border` na validação e avisos `lint.caption.keyword_contrast` e, por vínculo, `lint.text.wobble`.
+  - `dev-board.scene` v3 e `flow.handoff` v3: o mesmo `laptop` de base fechada.
+  - Guias de marca indicam essas v3; os exemplos passam à versão nova onde ela desenha igual.
+
+- **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
+  - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).
+  - O modelo vertical que o `npm run new` cria já passa no `lint:determinism`.
+  - A lista do que o `squash` amassa tem a mesma prova em TypeScript e em C# (`animation/fixtures/layer-hosting/cases.json`).
+
+- **Avisos da prova deitada (2026-12-24).** `x` do `basic.text`, cor da palavra-chave no `pill` e a maior barra do `data.bar-reveal`. Só texto.
+
+- **0.54.0 (2026-12-24, conjunto).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
+  - `motion.move` v3 leva várias camadas como um desenho só, e um grupo pode levar outro. Guia em `references/elements-frames.md`; exemplos `animation/examples/group-demo.json` e `group-wide-demo.json`.
+  - Valor animado com `link`: segue o tempo da camada, da cena ou do vídeo, o valor de outra camada ou o lugar dela na tela (`docs/index.html#animacao-vinculo`).
+  - `ui.progress-bar` v1 (`references/elements-metrics.md`) e `diagram.follow-arrow` v1 (`references/elements-diagram.md`); exemplos `link-demo.json` e `link-wide-demo.json`.
+  - `npm run curves` desenha também o que segue outra camada.
+
+- **0.53.0 (2026-12-24, caminho).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
+  - Tipo de prop `path` e ponto de andamento por `node` (`docs/index.html#animacao-caminho`).
+  - `motion.path` v1: de 1 a 8 camadas andam por uma linha, com fila, direção e linha à vista opcionais. Guia em `references/elements-frames.md`; exemplos `animation/examples/path-demo.json` e `path-wide-demo.json`.
+  - `map.route` v1: rota entre 2 a 8 lugares do mapa, pelo caminho mais curto no globo ou num arco, que leva camadas. Guia em `references/elements-map.md`; exemplos `route-demo.json` e `route-wide-demo.json`.
+  - `npm run path` desenha o trajeto sobre a peça, para aprovar antes do vídeo.
+  - `npm run path:nodes` escreve os nós de uma forma pronta ou da linha de um SVG, do qual só lê o `d`.
+
+- **0.52.0 (2026-12-24, movimento vivo).** Opções novas; nenhum desenho publicado muda e nada disso é padrão.
+  - Curvas `elastic(n,força)` e `bounce(n,altura)`, com batidas e picos em quadros inteiros.
+  - Valor animado com `repeat` (recomeçar, vai e volta, somar) e `wobble` (tremor com semente).
+  - `motion.move` v2: `squash` amassa um ícone nas batidas do quique. Guia em `references/elements-frames.md`; exemplo `animation/examples/live-demo.json`.
+  - Avisos do lint: `lint.flash.red`, `lint.flash.sustained`, `lint.flash.stripes` e `lint.text.wobble`.
+  - `npm run curves` desenha também o que se repete e o que treme.
+
+- **As famílias na tela deitada (2026-12-24).** Nenhum desenho vertical muda, salvo o primeiro quadro de `diagram.icon-draw` com `drawFrames: 1`, que já mostra o ícone.
+  - Mapas, diagramas, dados, fundos, mídia, textos, legenda, assinatura e `data-sound.*` v3 aceitam 1920 × 1080. O arranjo de cada um está na reference da família.
+  - `fit: whole` e `fit: travel` para foto em pé, só na horizontal (`references/elements-media.md`).
+  - Marca `data-cf-moves`: o lint aceita o texto que o próprio elemento traz de fora da tela (`references/lint.md`).
+  - Formato do projeto fixo depois da primeira revisão (`animation.format_fixed`), render que continua dos trechos prontos e `environment.disk_space` (`references/api.md`).
+
+- **Overlay na tela deitada (2026-12-24).** O overlay sai no formato do documento e entra numa sequência do mesmo formato. `overlay.size_unsupported` deixou de existir; a sequência recusa tamanho diferente com `sequence.graphics.size_mismatch` (`references/overlay.md`).
+
+- **Lint na fila da máquina (2026-12-24).** O lint deixa de rodar dentro do pedido.
+  - `POST …/lint` responde 202 com um job quando não há resultado em cache; terminado, peça de novo (`references/api.md`).
+  - A entrega sem lint conhecido o roda como primeira etapa do job e, com erro, falha com `animation.lint_blocking` e as mesmas issues. Com lint conhecido, o 422 continua.
+  - `lint:example` espera a vez em vez de parar a fila inteira com a trava de medição.
+
+- **Template novo já no formato certo (2026-12-24).** `npm run new` recebe `--format vertical|horizontal|both`. Sem ele, pergunta a quem está no
+  terminal, ou para com as três opções quando não há ninguém. O que sai para a vertical não muda (`references/new-template.md`, seção 2).
+
+- **Dois avisos na tela deitada (2026-12-24).** Nenhum bloqueia a entrega (`references/lint.md`).
+  - `lint.picture.cropped`: foto ou vídeo em pé com `cover` que mostra menos da metade da altura.
+  - `lint.text.touching`: nomes vizinhos colados em `data.scale-compare`.
+
+- **Quadros dourados e imagens de exemplo (2026-12-24).** Nenhum desenho muda.
+  - `--suite a,b,c` em `tests/golden/run.ts`; argumento que ele não conhece é erro.
+  - `make-placeholders.mjs <arquivo>` gera só aquela imagem.
+  - Suíte `media`, com `media-demo.json`: foto, zoom e vídeo na vertical, que ainda não tinham quadro de referência.
+
+- **0.51.0 (2026-12-24, a tela chega aos elementos).** Nenhum desenho vertical muda.
+  - `basic.text`, `basic.solid` e `motion.move` aceitam 1920 × 1080, com arranjo próprio.
+  - Manifesto v2: `formats.horizontal` diz o que muda na duração e nas medidas das props. A v1 continua lida.
+  - `useScreen()` dá o tamanho e as áreas da tela ao componente. Como fazer a horizontal de uma entrada: `references/new-template.md`, seção 9.
+  - A guarda do quadro e `StrokeLayer` cobrem as duas telas, com a prova da camada em movimento também na horizontal.
+
+- **0.50.0 (2026-12-24, documento horizontal).** Nenhum desenho vertical muda.
+  - O documento v2 aceita 1920 × 1080, até 20 minutos e 800 cenas (`references/document-contract.md`, «Horizontal»). A vertical continua o padrão e com os limites de sempre.
+  - Validador, renderer e lint usam a tela do documento; as áreas da horizontal vêm de `formats/`.
+  - `constraint.size_unsupported` diz o que fazer, e também recusa `destination: "ad"` na horizontal. Erro novo no overlay: `overlay.size_unsupported`.
+
+- **0.49.0 (2026-12-24, texto que vem de fora da tela).** Nenhum desenho muda.
+  - O lint de área segura aceita o texto que um `motion.move` traz de fora da tela, ou leva para lá, quando ele só passa pela borda e para dentro da área (`references/lint.md`).
+  - `npm run curves`: desenha a posição e a velocidade de uma camada no tempo, com os pontos em segundos, quadros e palavras.
+  - `render:example --full` faz o MP4 em 1080 × 1920. Exemplo de antes e depois: `animation/examples/rhythm-demo.json`.
+
+- **0.48.0 (2026-12-24, mover camada).** Elemento novo; nenhum desenho publicado muda.
+  - `motion.move` v1: outra camada da cena anda, cresce, gira ou muda de opacidade, com valores animados (`references/elements-frames.md`). Exemplo: `animation/examples/move-demo.json`.
+  - Ponto por palavra (`word`) em todo valor animado, pelo tempo da transcrição.
+  - Erro `props.layer_ref.ground`: `motion.move` apontando a camada de fundo.
+  - O lint de layout mede também os pontos e os extremos de cada valor animado (`references/lint.md`).
+
+- **0.47.0 (2026-12-24, valor animado no contrato).** Nenhum desenho muda e nenhum item publicado usa ainda.
+  - Tipo de prop `track`: um número fixo ou com pontos no tempo e curva por trecho, conferido igual em TypeScript e C# (`docs/index.html#animacao-documento`).
+  - Erros `curve.*` e `track.*`, e os avisos `track.segment_short` e `track.ramp_short` (`docs/index.html#animacao-validacao`).
+
 - **0.46.2 (2026-12-23).** **Os testes citados passam pelo `scripts/run_tests.py` (23/12/2026).** Só texto.
 
 - **0.46.1 (2026-12-23, trilhas que a máquina tem).** Nenhum desenho muda.

@@ -172,7 +172,7 @@ def test_seat_and_turns_write_the_measured_remaining_time_beside_the_ticket():
                                 weights=[2, 1, 1], estimate_s=40.0) as turns:
         turns.begin("take R1", render=True)
         first = sidecar()
-        assert first["estimateS"] == pytest.approx(40.0)            # the forecast: nothing measured yet
+        assert first["remainingS"] == pytest.approx(40.0)            # the forecast: nothing measured yet
         assert first["pieces"] == {"done": 0, "left": 3, "cessions": 0}
         time.sleep(0.2)
         turns.end()
@@ -180,10 +180,12 @@ def test_seat_and_turns_write_the_measured_remaining_time_beside_the_ticket():
         assert seat["state"] == "seat"
         run = turns.stages[-1]["runS"]
         # 2 units in `run` seconds, 2 units left: pieces left x the time measured per piece
-        assert seat["estimateS"] == pytest.approx(run / 2 * 2)
+        assert seat["remainingS"] == pytest.approx(run / 2 * 2)
+        # the place of the seat: its class (delivery) and those seconds, in the number every client compares
+        assert seat["estimateS"] == pytest.approx(2 * scheduler.CLASS_STEP_S + run)
         assert seat["pieces"] == {"done": 1, "left": 2, "cessions": 0}
         turns.begin("take R2", render=True)
-        assert sidecar()["estimateS"] == pytest.approx(run / 2 * 2)
+        assert sidecar()["remainingS"] == pytest.approx(run / 2 * 2)
         turns.end()
         turns.begin("take R3", render=True)
         turns.end()

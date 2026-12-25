@@ -52,6 +52,11 @@ internal sealed class VisualAssetOperation
     public DateTimeOffset CreatedAt { get; init; }
 }
 
+/// <summary>
+/// Answers of the Pexels and Pixabay searches, removed on 2026-12-24. Nothing reads or writes it. The entity stays because the
+/// table exists in the users' databases: without it, the model stops matching the last migration and
+/// <c>MigrateAsync</c> refuses to open the database, and dropping the table would delete saved data.
+/// </summary>
 internal sealed class VisualAssetSearchCache
 {
     public required string Id { get; init; }

@@ -1,6 +1,7 @@
 import { useBrand, useColor, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { HostedLayer } from '../../../runtime/hosted-layers.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { Crop } from '../../shared/card.tsx';
 import { useCues } from '../../shared/gesture.tsx';
@@ -13,7 +14,7 @@ export function SplitScreen({ props }: { props: SplitScreenProps }) {
   const { motion } = useBrand();
   const dividerColor = useColor(props.dividerColor ?? useSurface().outline);
   const [start] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.startAt);
-  const { first, second, divider } = splitAt(frame, start, props, motion.enterCurve);
+  const { first, second, divider } = splitAt(frame, start, props, motion.enterCurve, useScreen());
   return (
     <>
       {first.width > 0 && first.height > 0 && (

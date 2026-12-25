@@ -12,6 +12,8 @@ FICHAS=[
  {'id': 'fita', 'resumo': 'fita de cetim pendurada', 'canal': 'livre', 'cores': 'floricultura.cores', 'exemplo': {'args': [0, 1.2, 3, 0.7, 'rosa']}},
  {'id': 'desenho_em', 'resumo': 'qualquer desenho de flores.py posto na sala', 'canal': 'livre', 'cores': 'floricultura.cores', 'exemplo': {'sem_imagem': True}},
  {'id': 'desenho_buque', 'nome': 'desenho de buquê', 'resumo': 'buquê de rosas ou de girassóis, para tela cheia', 'canal': 'livre', 'exemplo': {'chama': ['rosas']}, 'codigo': 'buque'},
+ {'id': 'desenho_buque_girassois', 'nome': 'buquê de girassóis', 'resumo': 'buquê de girassóis (girassol) pequeno, para pôr por cima da cena', 'canal': 'livre', 'exemplo': {'chama': ['girassois', 0.3]}, 'codigo': 'buque',
+  'aprovacao': {'palavras': 'Eu gostei dos assets desse daqui', 'data': '2026-12-25', 'onde': 'prova P1, aprovada pelo usuário em 25/12/2026, sobre o vídeo p1-antes-depois'}},
  {'id': 'desenho_cartao', 'nome': 'desenho de cartão', 'resumo': 'cartão legível, com até três linhas e figura', 'canal': 'livre', 'exemplo': {'chama': [['PARA', 'VOCÊ']]}, 'codigo': 'cartao'},
  {'id': 'desenho_verso', 'resumo': 'as costas de um cartão', 'canal': 'livre', 'exemplo': {'chama': []}, 'codigo': 'verso'},
  {'id': 'desenho_convite', 'resumo': 'convite de festa pequeno', 'canal': 'livre', 'exemplo': {'chama': []}, 'codigo': 'convite'},

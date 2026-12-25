@@ -1,0 +1,807 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f2e00000-0000-4000-8000-000001999999",
+      "name": "Fundo em grade, com partículas e grão",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000001000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "pattern": "grid",
+            "cells": [
+              {
+                "column": 20,
+                "row": 4
+              },
+              {
+                "column": 21,
+                "row": 5,
+                "at": 12
+              }
+            ]
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000001000002",
+          "element": {
+            "id": "texture.particles",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "x": 1500,
+            "y": 480,
+            "reach": 420,
+            "count": 60
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000001000003",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 3,
+          "props": {
+            "text": "Poeira no ar",
+            "x": 640,
+            "y": 480,
+            "size": 110,
+            "align": "left"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000001000004",
+          "element": {
+            "id": "texture.grain",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 4,
+          "props": {
+            "opacity": 0.08
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000002999999",
+      "name": "Fundo em trajetos",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000002000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "pattern": "paths",
+            "glowAlpha": 0.2
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000002000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Trajetos",
+            "x": 960,
+            "y": 540,
+            "size": 110
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000003999999",
+      "name": "Fundo em curvas",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000003000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "surface": "accent",
+            "pattern": "curves"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000003000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Curvas",
+            "x": 960,
+            "y": 540,
+            "size": 110
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000004999999",
+      "name": "Fundo de mesa",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000004000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "surface": "light",
+            "pattern": "desk"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000004000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Mesa",
+            "x": 960,
+            "y": 540,
+            "size": 110
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000005999999",
+      "name": "Fundo de bancada",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000005000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "surface": "light",
+            "pattern": "bench"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000005000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Bancada",
+            "x": 760,
+            "y": 400,
+            "size": 110
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000006999999",
+      "name": "Foto deitada com movimento de câmera",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000006000001",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007",
+            "toX": 30,
+            "toY": 60,
+            "dim": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000007999999",
+      "name": "Foto em pé inteira",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000007000001",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000008",
+            "fit": "whole"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000008999999",
+      "name": "Foto em pé de um lado e texto do outro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000008000001",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000008",
+            "fit": "whole",
+            "focusX": 85,
+            "zoomFrom": 1.12,
+            "zoomTo": 1
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000008000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "text": "A torre acende\nao anoitecer",
+            "x": 540,
+            "y": 480,
+            "size": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000009999999",
+      "name": "Foto em pé percorrida de cima a baixo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000009000001",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000008",
+            "fit": "travel",
+            "fromY": 0,
+            "toY": 100,
+            "zoomTo": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000010999999",
+      "name": "Imagem numa caixa",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000010000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000010000002",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000003",
+            "x": 1104,
+            "y": 108,
+            "width": 720,
+            "height": 864,
+            "focusY": 30,
+            "fadeFrames": 8
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000010000003",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 3,
+          "props": {
+            "text": "A foto numa caixa",
+            "x": 560,
+            "y": 540,
+            "size": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000011999999",
+      "name": "Vídeo em pé inteiro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000011000001",
+          "element": {
+            "id": "media.video",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000004",
+            "fit": "whole"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000012999999",
+      "name": "Lottie ao lado do texto",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000012000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000012000002",
+          "element": {
+            "id": "media.lottie",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000005",
+            "x": 140,
+            "y": 160,
+            "width": 760,
+            "height": 760
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000012000003",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "text": "Tudo certo",
+            "x": 1340,
+            "y": 540,
+            "size": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000013999999",
+      "name": "Tela dividida em esquerda e direita",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000013000001",
+          "element": {
+            "id": "media.ken-burns",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000008",
+            "fit": "whole",
+            "focusX": 10
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000013000002",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000003",
+            "x": 960,
+            "width": 960
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000013000003",
+          "element": {
+            "id": "layout.split-screen",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 3,
+          "props": {
+            "first": "f2e00000-0000-4000-8000-000013000001",
+            "second": "f2e00000-0000-4000-8000-000013000002",
+            "from": 1,
+            "to": 0.5,
+            "startAt": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000014999999",
+      "name": "Blocos com o gesto da marca",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000014000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "surface": "light",
+            "pattern": "none"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000014000002",
+          "element": {
+            "id": "basic.block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "x": 96,
+            "y": 240,
+            "width": 552,
+            "height": 420,
+            "index": 0,
+            "count": 3
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000014000003",
+          "element": {
+            "id": "basic.block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "x": 684,
+            "y": 240,
+            "width": 552,
+            "height": 420,
+            "index": 1,
+            "count": 3
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000014000004",
+          "element": {
+            "id": "basic.block",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 4,
+          "props": {
+            "x": 1272,
+            "y": 240,
+            "width": 552,
+            "height": 420,
+            "index": 2,
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000015999999",
+      "name": "Revelação em círculo",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000015000001",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007",
+            "dim": 50
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000015000002",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000015000003",
+          "element": {
+            "id": "motion.clip-wipe",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "content": "f2e00000-0000-4000-8000-000015000002",
+            "x": 1460,
+            "y": 560,
+            "startAt": 6,
+            "frames": 24
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000016999999",
+      "name": "Revelação em faixa",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000016000001",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007",
+            "dim": 50
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000016000002",
+          "element": {
+            "id": "media.image",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "asset": "f5a00000-0000-4000-8000-000000000007"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000016000003",
+          "element": {
+            "id": "motion.clip-wipe",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "content": "f2e00000-0000-4000-8000-000016000002",
+            "shape": "band",
+            "startAt": 6,
+            "frames": 24
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2e00000-0000-4000-8000-000017999999",
+      "name": "Pulso de zoom",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 30
+      },
+      "layers": [
+        {
+          "id": "f2e00000-0000-4000-8000-000017000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 1,
+          "props": {
+            "pattern": "grid"
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000017000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 2,
+          "props": {
+            "text": "Agora",
+            "x": 960,
+            "y": 540,
+            "size": 220
+          }
+        },
+        {
+          "id": "f2e00000-0000-4000-8000-000017000003",
+          "element": {
+            "id": "motion.zoom-pulse",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 3,
+          "props": {
+            "content": "f2e00000-0000-4000-8000-000017000002",
+            "at": [
+              10
+            ],
+            "peak": 1.2,
+            "frames": 12
+          }
+        }
+      ]
+    }
+  ]
+}

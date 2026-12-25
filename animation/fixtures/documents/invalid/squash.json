@@ -1,0 +1,184 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "motion.move",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "bounce(2,0.25)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "pivotY": 900,
+            "squash": 0.15
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.move",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000002",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "bounce(2,0.25)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "pivotY": 900,
+            "squash": 0.15
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "motion.move",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "squash": 0.15
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.move",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "bounce(2,0.25)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ],
+              "repeat": {
+                "mode": "restart",
+                "passes": 2
+              }
+            },
+            "pivotY": 900,
+            "squash": 0.15
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "motion.move",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000002",
+            "y": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -300,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "squash": 0
+          }
+        }
+      ]
+    }
+  ]
+}

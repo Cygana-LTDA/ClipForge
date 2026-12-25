@@ -22,6 +22,7 @@ function Chart({ props, ink }: { props: LineChartProps; ink: ChartInk }) {
   return (
     <LineChartView
       state={state}
+      frame={frame}
       box={box}
       color={color}
       fill={props.fill}

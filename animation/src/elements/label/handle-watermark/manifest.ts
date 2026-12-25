@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `label.handle-watermark` v1 (HandleWatermark): the "@handle" mark of the
@@ -16,7 +16,7 @@ export const handleWatermarkEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     handle: { type: 'text', required: true, maxChars: 30, maxLines: 1, label: '@handle', description: 'Escrito como deve aparecer, com o @.' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Âncora horizontal' },
@@ -25,6 +25,17 @@ export const handleWatermarkEntry = defineEntry({
     size: { type: 'integer', required: false, default: 30, min: 24, max: 56, label: 'Tamanho do texto' },
     opacity: { type: 'integer', required: false, default: 65, min: 20, max: 100, label: 'Opacidade (%)' },
     color: { type: 'color', required: false, default: 'fg', label: 'Cor' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        x: { default: 1824, max: 1920 },
+        y: { default: 999, max: 1080 },
+        align: { default: 'right' },
+        size: { default: 40, min: 40, max: 72 },
+      },
+    },
   },
 });
 

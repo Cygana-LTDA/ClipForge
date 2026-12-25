@@ -26,6 +26,6 @@
     {"type": "whoosh", "at": "end-0.2", "dur": 0.3, "gain": 0.3}
   ],
   "overlay": {"timeline": "timeline.js", "browser": "software", "color": "bt709"},
-  "cover": {"at": 0.1, "output": "artifacts/vertical-ad/_exemplos/anuncio/entrega/capa.png"},
-  "output": "artifacts/vertical-ad/_exemplos/anuncio/entrega/exemplo.mp4"
+  "cover": {"at": 0.1, "output": "../../../../artifacts/vertical-ad/_exemplos/anuncio/entrega/capa.png"},
+  "output": "../../../../artifacts/vertical-ad/_exemplos/anuncio/entrega/exemplo.mp4"
 }

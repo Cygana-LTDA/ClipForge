@@ -1,0 +1,5 @@
+{
+  "grounds": ["texture.brand-ground"],
+  "squash": ["diagram.icon-draw", "data.ghost-icon"],
+  "repeatable": ["basic.block", "basic.text", "data.ghost-icon", "data.pagination-dots", "data.progress-ring", "data.stat-card", "diagram.arrow", "diagram.bit-boxes", "diagram.curved-arrow", "diagram.icon-draw", "diagram.line-draw", "label.chip", "label.speed-badge", "media.image", "motion.move", "text.number-badge", "text.pill"]
+}

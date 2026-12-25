@@ -12,7 +12,7 @@ from gente_volume import F,NOME,Tela,Junta,material,hexs,rx,ry,rz,cone,caixa,eli
 FICHAS=[
  {'id': 'cygana', 'nome': 'Cygana', 'resumo': 'personagem principal do canal: o olho do símbolo, com mãos e pés soltos', 'canal': 'cygana', 'vistas': ['frente', 'lado', '3q_costas', 'costas'], 'acoes': ['parado', 'em_pe', 'falar', 'andar', 'correr', 'frear', 'susto', 'panico', 'desconfiar', 'cansado', 'satisfeito', 'apontar', 'avisar', 'nao', 'digitar', 'digitar_dormindo', 'piscar', 'empurrar_arco', 'boiar']},
 ]
-ACABAMENTO='luz'      # 'linha' (uma cor chapada) ou 'luz' (um degrau de luz em cima e um de sombra embaixo). O usuário aprovou os dois sem escolher: este é o padrão provisório.
+ACABAMENTO='luz'      # 'linha' (uma cor chapada) ou 'luz' (um degrau de luz em cima e um de sombra embaixo). O padrão é a escolha do usuário («com luz», 24/12/2026); 'linha' continua como opção.
 
 # a forma: o contorno de animation/src/brand/logos.data.ts, guardado aqui para o estúdio não depender do motor. tests/test_cygana.py falha se um dos dois mudar sozinho.
 QUADRO='88.805 194.974 257.455 161.509'

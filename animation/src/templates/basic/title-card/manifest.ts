@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 
 /**
  * `basic.title-card` v1: title over a solid background, the trivial template
@@ -13,7 +13,7 @@ export const titleCardEntry = defineEntry({
   category: 'basic',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     title: { type: 'text', required: true, maxChars: 80, maxLines: 3, label: 'Título' },
     background: { type: 'color', required: false, default: 'bg', label: 'Fundo' },

@@ -31,8 +31,15 @@ export interface CompareLayout {
   row: Box;
 }
 
-/** Shapes of `codes` at one scale, left to right by increasing area, bottoms on y = 0. */
-export function compareLayout(codes: readonly string[]): CompareLayout {
+/** Space between shapes, as a fraction of the tallest one. */
+const GAP = 0.08;
+
+/**
+ * Shapes of `codes` at one scale, left to right by increasing area, bottoms on y = 0. `slots` (world units, in the
+ * order of `codes`) is the least room each one takes in the row, centered in it: it opens space for the labels of
+ * small countries and never changes the scale of a shape against another.
+ */
+export function compareLayout(codes: readonly string[], slots?: readonly number[]): CompareLayout {
   const raw = codes.map((code, index) => {
     const main = mainland(countryFeature(code));
     const [lon, lat] = geoCentroid(main);
@@ -41,18 +48,42 @@ export function compareLayout(codes: readonly string[]): CompareLayout {
   });
   raw.sort((a, b) => a.area - b.area || a.index - b.index);
   const tallest = Math.max(...raw.map((r) => r.bounds.bottom - r.bounds.top));
-  const gap = tallest * 0.08;
+  const gap = tallest * GAP;
   let cursor = 0;
   const shapes: CompareShape[] = raw.map((r) => {
-    const dx = cursor - r.bounds.left;
+    const width = r.bounds.right - r.bounds.left;
+    const slot = Math.max(width, slots?.[r.index] ?? 0);
+    const left = cursor + (slot - width) / 2;
+    const dx = left - r.bounds.left;
     const dy = -r.bounds.bottom;
     r.projection.translate([dx, dy]);
-    const width = r.bounds.right - r.bounds.left;
-    const bounds = { left: cursor, right: cursor + width, top: r.bounds.top + dy, bottom: 0 };
-    cursor += width + gap;
+    const bounds = { left, right: left + width, top: r.bounds.top + dy, bottom: 0 };
+    cursor += slot + gap;
     return { code: r.code, index: r.index, d: projectedPath(r.projection, r.main), bounds, area: r.area };
   });
   return { shapes, row: { left: 0, right: cursor - gap, top: -tallest, bottom: 0 } };
+}
+
+/**
+ * Row where every label fits under its own country when the camera is at the end: finds the largest zoom at which the
+ * row, with each slot at least `labels[i]` px wide, still fits `width` × `height` px, and lays the row out for it.
+ */
+export function labeledLayout(codes: readonly string[], labels: readonly number[], width: number, height: number): CompareLayout {
+  const plain = compareLayout(codes);
+  const tallest = plain.row.bottom - plain.row.top;
+  const rowWidth = (zoom: number) =>
+    plain.shapes.reduce((sum, s) => sum + Math.max((s.bounds.right - s.bounds.left) * zoom, labels[s.index]), tallest * GAP * zoom * (codes.length - 1));
+  let low = 0;
+  let high = height / tallest;
+  if (rowWidth(high) <= width) low = high;
+  // A fixed number of steps, not a tolerance: the same row on every machine.
+  else for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (rowWidth(middle) <= width) low = middle;
+    else high = middle;
+  }
+  // Labels alone wider than the row: keep the plain one instead of shrinking the countries to nothing.
+  return low < 1e-6 ? plain : compareLayout(codes, labels.map((px) => px / low));
 }
 
 export interface Camera {

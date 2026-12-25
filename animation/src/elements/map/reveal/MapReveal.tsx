@@ -4,7 +4,7 @@ import { useColor } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
 import { countryFeature } from '../geo/atlas.ts';
 import { projectedPath } from '../geo/projection.ts';
-import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useProjection, useSvgId } from '../MapCommon.tsx';
+import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useLandPadding, useProjection, useSvgId } from '../MapCommon.tsx';
 import { boxOf } from '../shared-props.ts';
 import { drawThenFill, staggerProgress } from '../timing.ts';
 import type { MapHighlight, MapRevealProps, RevealMode } from './manifest.ts';
@@ -51,12 +51,11 @@ export function HighlightLayer({ projection, highlights, mode, frame, startFrame
   );
 }
 
-/** map.reveal v1 — fixed projection; highlights enter one after the other. */
+/** map.reveal v1 and v2 (`centerLongitude`) — fixed projection; highlights enter one after the other. */
 export function MapReveal({ props }: { props: MapRevealProps }) {
   const frame = useFrame();
   const box = boxOf(props);
-  // A focused map keeps its countries clear of the feathered top and bottom edges.
-  const projection = useProjection(props.projection, props.focus, box, props.focus && props.focus.length > 0 ? MAP_FEATHER : 0);
+  const projection = useProjection(props.projection, props.focus, box, useLandPadding(props.focus), props.highlights, props.centerLongitude);
   const land = useColor(props.landColor);
   const border = useColor(props.borderColor);
   const clipId = useSvgId('map-reveal-clip');

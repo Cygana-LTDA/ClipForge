@@ -62,7 +62,7 @@ public sealed class AnimationImportFixtureTests
     public void Expectation_files_name_the_sha256_of_the_shared_test_manifest()
     {
         var manifest = AnimationFixtures.LoadManifest(AnimationFixtures.FullPath("manifest", "animation.manifest.json"));
-        foreach (var name in new[] { "expectation.json", "expectation-empty.json" })
+        foreach (var name in new[] { "expectation.json", "expectation-empty.json", "expectation-horizontal.json" })
             Assert.Equal(manifest.Sha256, LoadExpectation(AnimationFixtures.FullPath("imports", name)).ManifestSha256);
     }
 
@@ -109,6 +109,6 @@ public sealed class AnimationImportFixtureTests
         var node = JsonNode.Parse(File.ReadAllBytes(path))!;
         var current = node["currentRevisionId"];
         return new(Guid.Parse(node["projectId"]!.GetValue<string>()), current is null ? null : Guid.Parse(current.GetValue<string>()),
-            node["manifestSha256"]!.GetValue<string>());
+            node["manifestSha256"]!.GetValue<string>(), node["format"] is { } format ? FrameFormat.Get(format.GetValue<string>()) : null);
     }
 }

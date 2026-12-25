@@ -9,7 +9,7 @@ FICHAS=[
 
 @ambiente('quarto')
 def _():
-    S=Sala(cx=90,horiz=150,olho=.62); cores(); S.amb,S.forca=.24,.44
+    S=Sala(cx=90,horiz=150,olho=.62); S.deitada=dict(cx=240,hz=140,f=335); cores(); S.amb,S.forca=.24,.44
     rampa('pessego','#4A2A30','#7C4A44','#AE7258','#D29A70','#E8BE8E','#F6DEB2'); rampa('assoalho','#2E1A20','#4E2E2A','#744634','#966044','#B47E58','#D2A076'); rampa('roupa','#3A2E4A','#5E4E70','#8A7896','#B4A4B4','#D6CCCC','#F0EAE0')
     E_,D_,F_,T_=-1.9,1.9,4.2,2.6
     def pap(q,a,f,l): q.pinta(l&(np.mod(a,.30)<.15),soma=.09); q.pinta(l&(q.y<.13),cor=('papel',3)); q.pinta(l&q._fio(q.y,q.fv,.14,.01),cor=('papel',5)); s=np.hypot(np.mod(a+.15*np.mod(np.floor(q.y/.4),2),.30)-.15,np.mod(q.y,.4)-.2); fx(q,l&(s<np.maximum(.018,f*.8))&(q.y>.2),'pessego',5)

@@ -1,0 +1,14 @@
+{
+  "description": "Contexto das fixtures de formato (vertical e horizontal). Formato do harness de teste, não é contrato público.",
+  "manifestFile": "../manifest/formats.manifest.json",
+  "transcriptFiles": [],
+  "narrations": [],
+  "assets": [],
+  "fonts": [
+    {
+      "file": "skills/clipforge-vertical-ad/brands/pixel/fonts/Exo2-VF.ttf",
+      "sha256": "205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5"
+    }
+  ],
+  "tracks": []
+}

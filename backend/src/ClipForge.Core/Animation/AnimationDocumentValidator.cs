@@ -15,7 +15,6 @@ public static class AnimationDocumentValidator
 {
     /// <summary>Upper bound of the document, in UTF-8 bytes after an optional BOM (2 MiB).</summary>
     public const int MaxDocumentBytes = AnimationStrictJson.MaxBytes;
-    public const int MaxScenes = 120;
     public const int MaxLayersPerScene = 32;
     public const int MaxDataSeries = 32;
     public const int MinDataPoints = 2;
@@ -83,6 +82,8 @@ internal sealed partial class AnimationDocumentValidation
 
     /// <summary>Version as written (1 or 2); decides which audio members exist and the composition shape.</summary>
     private int documentVersion = AnimationComposition.CurrentVersion;
+    /// <summary>Format as written, or the nearest one when the size is refused, so the other errors still make sense.</summary>
+    private FrameFormat format = FrameFormat.Default;
     private string? brandId;
     private AnimationBrand? brand;
     private string? destination;
@@ -134,6 +135,13 @@ internal sealed partial class AnimationDocumentValidation
         if (documentVersion != AnimationComposition.FirstVersion)
         {
             destination = ReadOptionalEnum(root, "destination", "", AnimationComposition.Destinations);
+            if (destination == AnimationComposition.Ad && format != FrameFormat.Vertical)
+            {
+                sink.Error(AnimationIssueCodes.ConstraintSizeUnsupported, "/destination",
+                    "destination \"ad\" só existe na vertical: a área livre de anúncio foi medida em telas de celular em pé.",
+                    expected: JsonValue.Create(SizeText(FrameFormat.Vertical)), actual: JsonValue.Create(SizeText(format)),
+                    hint: "Tire destination do documento horizontal, ou faça o anúncio em 1080 × 1920.");
+            }
         }
 
         ReadAudio(root);
@@ -209,28 +217,37 @@ internal sealed partial class AnimationDocumentValidation
 
     private void ReadFormat(JsonElement root)
     {
-        CheckFormatField(root, "width", AnimationComposition.RequiredWidth);
-        CheckFormatField(root, "height", AnimationComposition.RequiredHeight);
-        CheckFormatField(root, "fps", AnimationComposition.RequiredFps);
+        var width = ReadFormatField(root, "width");
+        var height = ReadFormatField(root, "height");
+        var fps = ReadFormatField(root, "fps");
+        // The document is in the format with more of its two measures, the vertical when they tie (All starts with it and
+        // MaxBy keeps the first), and only the measure that differs is an error. Twin of checkSize in
+        // animation/src/validate/document.ts.
+        format = AnimationComposition.FormatsOf(documentVersion).MaxBy(item => (width == item.Width ? 1 : 0) + (height == item.Height ? 1 : 0))!;
+        CheckFormatField("width", width, format.Width);
+        CheckFormatField("height", height, format.Height);
+        CheckFormatField("fps", fps, format.Fps);
     }
 
-    private void CheckFormatField(JsonElement root, string name, int required)
+    /// <summary>The measure as written; null when it is missing or is no integer, which already has its own error.</summary>
+    private double? ReadFormatField(JsonElement root, string name) =>
+        reader.TryGetRequired(root, name, "", out var element, hint: $"O documento é {AcceptedSizes()}, a 30 fps.") &&
+        reader.TryIntegerValue(element, "/" + name, out var value) ? value : null;
+
+    private void CheckFormatField(string name, double? value, int required)
     {
-        var path = "/" + name;
-        if (!reader.TryGetRequired(root, name, "", out var element, hint: "O documento é sempre 1080 × 1920 a 30 fps.") ||
-            !reader.TryIntegerValue(element, path, out var value))
+        if (value is { } written && written != required)
         {
-            return;
-        }
-
-        if (value != required)
-        {
-            sink.Error(AnimationIssueCodes.DocumentFormatUnsupported, path,
-                $"{name} = {AnimationFieldReader.Num(value)} não é aceito; a v1 só tem 1080 × 1920 a 30 fps.",
-                expected: JsonValue.Create(required), actual: JsonValue.Create(value),
-                hint: "O rascunho em 720 × 1280 é uma escala do render, não do documento: mantenha 1080, 1920 e 30.");
+            sink.Error(AnimationIssueCodes.DocumentFormatUnsupported, "/" + name,
+                $"{name} = {AnimationFieldReader.Num(written)} não é aceito: o documento v{documentVersion} é {AcceptedSizes()}, a 30 fps.",
+                expected: JsonValue.Create(required), actual: JsonValue.Create(written),
+                hint: "O rascunho menor é uma escala do render, não do documento: mantenha o tamanho cheio e 30.");
         }
     }
+
+    private string AcceptedSizes() => string.Join(" ou ", AnimationComposition.FormatsOf(documentVersion).Select(SizeText));
+
+    private static string SizeText(FrameFormat format) => $"{format.Width} × {format.Height}";
 
     private void ReadBrand(JsonElement root)
     {

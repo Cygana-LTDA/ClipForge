@@ -18,6 +18,7 @@ Linhas que não são som:
   {"silencio": {"plano": 14, "ate_plano": 15}, "menos": ["chiclete"]}      cala tudo, a música também, menos estes sons
   {"trilha_some": [20.1, 21.4]}                            cala só a música
   {"fala": "x-f03", "volume_db": 4}                        ajuste de uma voz (comandos/voz.py)
+  {"fala": "x-f03", "voz": {"lugar": "rua", "distancia": "longe"}}      de onde ela vem (som/espaco.py); com "personagem": "grilo" no lugar de "fala", todas as dele
 """
 import importlib
 import json
@@ -223,7 +224,7 @@ def acerta(lista, T, musica=None):
                 raise ruim("trilha_some é [de, até], em segundos")
             out.append(e)
             continue
-        if "fala" in e:      # de voz.py, que confere
+        if "fala" in e or "personagem" in e:      # de voz.py, que confere
             out.append(e)
             continue
         e = json.loads(json.dumps(e))
@@ -254,8 +255,29 @@ def acerta(lista, T, musica=None):
     return out
 
 
+class Camada:
+    """Um som no lugar dele, calculado só quando se lê um trecho: um fundo de dez minutos não ocupa a memória de dez minutos.
+    base(i, j) devolve as amostras i a j, (2, j - i); cada ganho(i, j), o que as multiplica, na ordem."""
+    def __init__(self, base, m):
+        self.base, self.shape, self.ganhos = base, (2, m), []
+
+    def le(self, i, j):
+        y = self.base(i, j)
+        for g in self.ganhos:
+            y = (y * g(i, j)).astype(y.dtype)      # um WAV aberto por voz.py é de 32 bits e continua sendo
+        return y
+
+
+def _lado(de, ate, m, i, j):
+    """O trecho i a j de np.linspace(de, ate, m), sem fazer o resto."""
+    p = np.arange(i, j) * ((ate - de) / max(1, m - 1)) + de
+    if j == m > 1:
+        p[-1] = ate
+    return p
+
+
 def camadas(lista, T, n, pasta=".", abre=B.le):
-    """[(linha, nome do som, segundo do vídeo, amostra inicial, som já no volume)], já com cortes e silêncios.
+    """[(linha, nome do som, segundo do vídeo, amostra inicial, Camada já no volume)], já com cortes e silêncios.
     `lista` já passou por `acerta`. `abre` lê um WAV da pasta da lista."""
     arquivos = {}
 
@@ -272,26 +294,33 @@ def camadas(lista, T, n, pasta=".", abre=B.le):
     cala = silencios(lista, T)
     out = []
 
-    def junta(e, nome, t, x):
+    def junta(e, nome, t, m, base):
         a = int(round(t * SR))
-        if a < 0:
-            x, a = x[:, -a:], 0
-        x = x[:, :max(0, n - a)].copy()
+        antes = max(0, -a)      # o que cai antes do vídeo
+        m, a = max(0, min(m - antes, n - max(0, a))), max(0, a)
+        ganhos = []
         if e.get("corta"):
             z = int(round(T.fim(e["plano"]) * SR)) - a
-            if x.shape[1] > z:
-                x = x[:, :max(0, z)]
-                b = min(max(0, z), int(.015 * SR))
-                x[:, x.shape[1] - b:] *= np.linspace(1, 0, b)
+            if m > z:
+                m = max(0, z)
+                ganhos.append(_sai(m, min(m, int(.015 * SR))))
         for p, q, menos in cala:
             if nome not in menos and nome.split(":")[0] not in menos:
                 p, q = int(round(p * SR)) - a, int(round(q * SR)) - a
-                if p < x.shape[1] and q > 0:
-                    b = int(.030 * SR)
-                    i = np.arange(x.shape[1])
-                    x *= np.maximum(np.clip((p - i) / b, 0, 1), np.clip((i - q) / 48, 0, 1))
-        if x.shape[1]:
+                if p < m and q > 0:
+                    ganhos.append(_cala(p, q))
+        if m:
+            x = Camada(lambda i, j: base(i + antes, j + antes), m)
+            x.ganhos = ganhos
             out.append((e, nome, t, a, x))
+
+    def inteiro(e, nome, t, x, *g):
+        def base(i, j):
+            y = x[:, i:j]
+            for q in g:
+                y = y * q
+            return y
+        junta(e, nome, t, x.shape[1], base)
 
     for e in lista:
         if not {"som", "arquivo"} & set(e):
@@ -304,55 +333,93 @@ def camadas(lista, T, n, pasta=".", abre=B.le):
             m = int(round((t1 - t0) * SR))
             if m <= 0:
                 raise Erro(f"o fundo {nomes[0]} do plano {e['plano']} acaba antes de começar")
-            t = np.arange(m) / SR
-            y = g * x[:, (np.arange(m) + int(e.get("entra", 0) * SR)) % x.shape[1]]
-            y *= np.sin(np.pi / 2 * np.clip(t / max(e.get("sobe", .05), 1e-3), 0, 1)) ** 2 * np.sin(np.pi / 2 * np.clip((t1 - t0 - t) / max(e.get("desce", .05), 1e-3), 0, 1)) ** 2
-            if "lado" in e:
-                p = np.linspace(*e["lado"], m)
-                y = y * np.sqrt(np.stack([1 - p, 1 + p]))
-            junta(e, nomes[0], t0, y)
+
+            def base(i, j, e=e, g=g, x=x, m=m, dura=t1 - t0):      # os valores desta linha: a leitura vem depois do laço
+                k = np.arange(i, j)
+                t = k / SR
+                y = g * x[:, (k + int(e.get("entra", 0) * SR)) % x.shape[1]]
+                y *= np.sin(np.pi / 2 * np.clip(t / max(e.get("sobe", .05), 1e-3), 0, 1)) ** 2 * np.sin(np.pi / 2 * np.clip((dura - t) / max(e.get("desce", .05), 1e-3), 0, 1)) ** 2
+                if "lado" in e:
+                    p = _lado(*e["lado"], m, i, j)
+                    y = y * np.sqrt(np.stack([1 - p, 1 + p]))
+                return y
+            junta(e, nomes[0], t0, m, base)
         elif "repete" in e:
             for t, k, db in batidas(e, T):
-                junta(e, nomes[k % len(nomes)], t, pega(e, nomes[k % len(nomes)]) * g * 10 ** (db / 20))
+                inteiro(e, nomes[k % len(nomes)], t, pega(e, nomes[k % len(nomes)]), g, 10 ** (db / 20))
         else:
-            junta(e, nomes[0], quando(e, T), pega(e, nomes[0]) * g)
+            inteiro(e, nomes[0], quando(e, T), pega(e, nomes[0]), g)
     return out
 
 
-def cede(C, n):
-    """Quantos dB a música desce em cada amostra: só enquanto o efeito está presente."""
-    d = np.zeros(n)
-    t = np.arange(n) / SR
+def _sai(m, b):
+    """Ganho de um som de m amostras que some nas últimas b."""
+    f = np.linspace(1, 0, b)
+
+    def g(i, j):
+        y = np.ones(j - i)
+        k = max(i, m - b)
+        if k < j:
+            y[k - i:] = f[k - (m - b):j - (m - b)]
+        return y
+    return g
+
+
+def _cala(p, q):
+    """Ganho que some antes da amostra p e volta depois da q."""
+    def g(i, j):
+        k = np.arange(i, j)
+        return np.maximum(np.clip((p - k) / int(.030 * SR), 0, 1), np.clip((k - q) / 48, 0, 1))
+    return g
+
+
+def _trechos(n, passo=10 * SR):
+    return ((i, min(n, i + passo)) for i in range(0, n, passo))
+
+
+def presencas(C):
+    """[(dB que a música desce, segundo em que o som começa, quanto ele está presente)] de quem pede cede_db."""
+    out = []
     for e, _, _, a, x in C:
         c = e.get("cede_db", 0)
         if c:
-            r = np.convolve(np.sqrt((x ** 2).mean(0)), np.ones(480) / 480, "same")
-            if not r.max():
-                continue
-            z = np.where(r > r.max() * .1)[0][-1] / SR      # da amplitude, não da potência: papel picado são estalos, e a potência os esticaria
-            q = t - a / SR
-            d = np.maximum(d, c * np.clip(1 + q / .06, 0, 1) * np.clip(1 - (q - z) / .30, 0, 1))
+            r = np.convolve(np.concatenate([np.sqrt((x.le(i, j) ** 2).mean(0)) for i, j in _trechos(x.shape[1])]), np.ones(480) / 480, "same")
+            if r.max():
+                out.append((c, a / SR, np.where(r > r.max() * .1)[0][-1] / SR))      # da amplitude, não da potência: papel picado são estalos, e a potência os esticaria
+    return out
+
+
+def cede(P, n, de=0):
+    """Quantos dB a música desce em cada amostra, de `de` em diante: só enquanto o efeito está presente. P = presencas(C)."""
+    d = np.zeros(n)
+    for c, a, z in P:
+        i, j = max(0, int((a - .07) * SR) - de), min(n, int((a + z + .31) * SR) - de)      # fora daqui ele não abaixa nada
+        if i < j:
+            q = np.arange(de + i, de + j) / SR - a
+            d[i:j] = np.maximum(d[i:j], c * np.clip(1 + q / .06, 0, 1) * np.clip(1 - (q - z) / .30, 0, 1))
     return d
 
 
-def abaixa(musica, lista, C, T):
-    """A música com o que a lista manda: cede embaixo dos efeitos e some nos silêncios."""
+def abaixa(musica, lista, C, T, de=0, P=None):
+    """A música com o que a lista manda: cede embaixo dos efeitos e some nos silêncios. Num pedaço dela, `de` é a amostra do
+    vídeo em que ele começa, e P = presencas(C), para não refazer a conta a cada pedaço."""
     n = musica.shape[1]
-    m = musica * 10 ** (-cede(C, n) / 20)
-    t = np.arange(n) / SR
+    m = musica * 10 ** (-cede(presencas(C) if P is None else P, n, de) / 20)
+    t = np.arange(de, de + n) / SR
     for p, q, _ in silencios(lista, T):
         m = m * np.maximum(np.clip((p - t) / .06, 0, 1), np.clip((t - q) / .01, 0, 1))
     return m
 
 
-def soma(C, n):
-    """A pista: os efeitos somados, com 10 ms de saída no fim do vídeo."""
-    y = np.zeros((2, n))
+def soma(C, n, de=0, ate=None):
+    """A pista de n amostras, ou só o trecho de `de` a `ate`: os efeitos somados, com 10 ms de saída no fim do vídeo."""
+    ate = n if ate is None else ate
+    y = np.zeros((2, ate - de))
     for _, _, _, a, x in C:
-        y[:, a:a + x.shape[1]] += x
-    b = int(.01 * SR)
-    y[:, -b:] *= np.linspace(1, 0, b)
-    return y
+        i, j = max(a, de), min(a + x.shape[1], ate)
+        if i < j:
+            y[:, i - de:j - de] += x.le(i - a, j - a)
+    return y * _sai(n, int(.01 * SR))(de, ate)
 
 
 def amostras(T):

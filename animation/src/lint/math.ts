@@ -4,6 +4,7 @@
  * imports this file in Node and the unit tests run it directly.
  */
 
+import { frameFormat, frameFormatForSize, type FrameFormat, type FrameFormatName } from '../frame-formats.ts';
 import type { MeasuredStroke, MeasuredText, Point, Quad, Rect } from './types.ts';
 
 export const FRAME_WIDTH = 1080;
@@ -50,7 +51,50 @@ export const CAPTION_LIMIT_Y = FRAME_HEIGHT - CAPTION_CONSERVATIVE_MARGINS.botto
 export const AD_FREE_AREA = { left: 120, right: 780, top: 288, bottom: 1248 } as const;
 export const AD_MARGINS: Margins = { top: AD_FREE_AREA.top, bottom: FRAME_HEIGHT - AD_FREE_AREA.bottom, left: AD_FREE_AREA.left, right: FRAME_WIDTH - AD_FREE_AREA.right };
 
-/** F1 decision: text below 24 px and strokes below 3 px in 1080 × 1920 block. */
+/** What the lint of one format compares with. The constants above are the vertical one, by name for who only draws it. */
+export interface LintRuler {
+  format: FrameFormatName;
+  frame: Rect;
+  /** Outside it, an error. */
+  minimum: Margins;
+  /** Outside it, a warning for critical text. */
+  conservative: Margins;
+  /** The same for a caption. */
+  caption: Margins;
+}
+
+const insets = ({ width, height }: FrameFormat, area: { left: number; top: number; right: number; bottom: number }): Margins =>
+  ({ top: area.top, bottom: height - area.bottom, left: area.left, right: width - area.right });
+
+/**
+ * The horizontal has the areas every module shares (formats/formats.json, docs/index.html#formato-video). No button of a
+ * network stays over it, so critical text has one limit only, the one that blocks. The caption also keeps inside the
+ * sides and above the floor of the caption area, where the bar of the player comes up; higher is a choice of the piece.
+ */
+function horizontalRuler(format: FrameFormat): LintRuler {
+  const text = insets(format, format.textArea!);
+  return {
+    format: format.name,
+    frame: { left: 0, top: 0, right: format.width, bottom: format.height },
+    minimum: text,
+    conservative: text,
+    caption: { ...insets(format, format.captionArea!), top: text.top },
+  };
+}
+
+export const LINT_RULERS: Readonly<Record<FrameFormatName, LintRuler>> = {
+  vertical: { format: 'vertical', frame: FRAME_RECT, minimum: MINIMUM_MARGINS, conservative: CONSERVATIVE_MARGINS, caption: CAPTION_CONSERVATIVE_MARGINS },
+  horizontal: horizontalRuler(frameFormat('horizontal')),
+};
+
+/** The ruler of a composition, by its size. */
+export function lintRuler({ width, height }: { width: number; height: number }): LintRuler {
+  const format = frameFormatForSize(width, height);
+  if (!format) throw new Error(`lint: ${width} × ${height} não é um formato de vídeo`);
+  return LINT_RULERS[format.name];
+}
+
+/** F1 decision: text below 24 px and strokes below 3 px block, in both formats: a phone held sideways shows the horizontal at the same scale. */
 export const MIN_TEXT_PX = 24;
 export const MIN_STROKE_PX = 3;
 /**
@@ -147,14 +191,14 @@ export function union(rects: readonly Rect[]): Rect | null {
 /**
  * How far a box goes past each margin, in pixels (0 when inside). The box is
  * compared with the frame inset by the margins: `bottom` is how far it goes
- * below y = 1920 − margins.bottom.
+ * below the frame height − margins.bottom.
  */
-export function marginOverrun(box: Rect, margins: Margins): Margins {
+export function marginOverrun(box: Rect, margins: Margins, frame: Rect = FRAME_RECT): Margins {
   return {
     top: Math.max(0, margins.top - box.top),
-    bottom: Math.max(0, box.bottom - (FRAME_HEIGHT - margins.bottom)),
+    bottom: Math.max(0, box.bottom - (frame.bottom - margins.bottom)),
     left: Math.max(0, margins.left - box.left),
-    right: Math.max(0, box.right - (FRAME_WIDTH - margins.right)),
+    right: Math.max(0, box.right - (frame.right - margins.right)),
   };
 }
 
@@ -163,8 +207,8 @@ export function worstOverrun(overrun: Margins): number {
 }
 
 /** Margins actually left by a box: distance from each frame edge. */
-export function marginsOf(box: Rect): Margins {
-  return { top: box.top, bottom: FRAME_HEIGHT - box.bottom, left: box.left, right: FRAME_WIDTH - box.right };
+export function marginsOf(box: Rect, frame: Rect = FRAME_RECT): Margins {
+  return { top: box.top, bottom: frame.bottom - box.bottom, left: box.left, right: frame.right - box.right };
 }
 
 /**

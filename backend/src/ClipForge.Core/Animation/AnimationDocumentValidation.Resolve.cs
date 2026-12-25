@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -27,11 +28,11 @@ internal sealed partial class AnimationDocumentValidation
 
     private void CheckTotal(int total)
     {
-        if (total > AnimationComposition.MaxDurationFrames)
+        if (total > format.MaxFrames)
         {
             sink.Error(AnimationIssueCodes.DocumentDurationExceeded, "/scenes",
-                $"O documento tem {total} quadros ({Seconds(total)} s); o limite é 5400 quadros (180 s, limite do Shorts).",
-                expected: new JsonObject { ["max"] = AnimationComposition.MaxDurationFrames }, actual: JsonValue.Create(total),
+                $"O documento tem {total} quadros ({Seconds(total)} s); o limite de {SizeText(format)} é {format.MaxFrames} quadros ({Seconds(format.MaxFrames)} s).",
+                expected: new JsonObject { ["max"] = format.MaxFrames }, actual: JsonValue.Create(total),
                 hint: "Encurte ou remova cenas.");
         }
 
@@ -110,7 +111,20 @@ internal sealed partial class AnimationDocumentValidation
 
     private void AddWarnings(int total)
     {
-        if (total > AnimationComposition.ReelsDurationFrames)
+        foreach (var (path, track) in tracks)
+        {
+            foreach (var warning in track.Warnings())
+            {
+                sink.Warning(warning.Code, path + warning.Path, warning.Message);
+            }
+        }
+
+        foreach (var twin in MotionWobble.Same(wobbles))
+        {
+            sink.Warning(twin.Code, twin.Path, twin.Message);
+        }
+
+        if (format == FrameFormat.Vertical && total > AnimationComposition.ReelsDurationFrames)
         {
             sink.Warning(AnimationIssueCodes.DocumentDurationOverReels, "/scenes",
                 $"O documento tem {Seconds(total)} s, acima de 90 s (limite do Reels do Facebook).",
@@ -216,9 +230,9 @@ internal sealed partial class AnimationDocumentValidation
             context.RevisionId,
             context.DocumentSha256 ?? documentSha256,
             context.ManifestSha256 ?? context.Manifest.Sha256,
-            AnimationComposition.RequiredWidth,
-            AnimationComposition.RequiredHeight,
-            AnimationComposition.RequiredFps,
+            format.Width,
+            format.Height,
+            format.Fps,
             total,
             brandId!,
             narrationReference,

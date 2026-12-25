@@ -27,14 +27,17 @@ Rode tudo dentro de `animation/`.
 | `npm run build:manifest` | Gera `dist/animation.manifest.json` e falha se uma fonte de marca faltar, tiver outro SHA-256 ou se o manifesto não validar. |
 | `npm test` | `node --test "tests/**/*.test.ts"`: primitivas, fixtures, manifesto, lint, runtime e render estático. |
 | `npm run lint:determinism` | Lint de determinismo sobre `src/`; sai com 1 e lista `arquivo:linha:coluna  regra  mensagem`. |
-| `npm run new -- template\|element <grupo>.<nome>` | Scaffold de um template ou elemento novo: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista). Guia em [`new-template.md`](new-template.md). |
-| `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU e lock pesado; `--software` dispensa os dois; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
-| `npm run sheet -- <doc>.json --out <folha>.jpg` | Quadros do documento lado a lado, antes de renderizar (nove, ou `--frames 0,30,60`). Usa a CPU: sem trava e sem fila. `--keep <pasta>` guarda os quadros inteiros. |
+| `npm run new -- template\|element <grupo>.<nome> --format vertical\|horizontal\|both` | Scaffold de um template ou elemento novo no formato pedido: arquivos, exemplo, suíte golden e registro no catálogo (`--dry-run` só lista; sem `--format`, pergunta). Guia em [`new-template.md`](new-template.md). |
+| `npm run lint:example -- examples/<arquivo>.json` | Lint de layout do exemplo pelo renderer real (perfil `lint`, GPU, na vez da fila da máquina; `--software` dispensa as duas; `--out <pasta>` guarda `lint.json`). Sai com 1 se houver erro. |
+| `npm run sheet -- <doc>.json --out <folha>.jpg` | Quadros do documento lado a lado, antes de renderizar (nove, ou `--frames 0,30,60`). Com `--seeds 1,2,3,4,5,6`, a folha de variações de um `motion.pattern`: uma linha por semente. Usa a CPU: sem trava e sem fila. `--keep <pasta>` guarda os quadros inteiros. |
 | `npm run preview -- --list` ou `--out <pasta> [--item <id>@<versão>]` | Uma imagem de cada item do catálogo, para a biblioteca (`python -m library previews`). Todo item precisa estar num exemplo de `animation/examples`; peça solta vai em `parts-demo.json`, e um teste cobra. |
+| `npm run curves -- <doc>.json --layer <id\|cena/camada>[=<título>] --out <gráfico>.png` | Como uma camada se move: o lugar e a velocidade no tempo, com os pontos em segundos, quadros e palavras, e o que cada trecho faz, em frases. `cena/camada` conta do 0. Repita `--layer` para comparar duas na mesma escala. Usa a CPU, sem fila. |
+| `npm run path:nodes -- --shape <forma> --box <x,y,largura,altura>` ou `--svg <arquivo>` | Escreve na tela os nós de uma forma pronta, ou da linha de um SVG, para colar no `path` de um documento. `--help` mostra as formas. |
+| `npm run path -- <doc>.json --layer <id\|cena/camada>[=<título>] --out <trajeto>.png` | Por onde anda uma camada levada por `motion.path` ou `map.route`, sobre um quadro da peça: sentido, uma marca a cada 0,1 s, o tempo em cada nó e avisos. Mostre ao usuário antes do vídeo. Usa a CPU, sem fila. |
 | `npm run moments -- <doc>.json` | Quando cada coisa acontece: o quadro de cada cena, frase da narração, estado de personagem e prop presa a uma palavra ou a um quadro. `--areas` mede por software a caixa que cada texto, objeto e personagem ocupa nesses quadros (ou nos de `--frames`), para escolher o lugar da legenda; `--json <arquivo>` guarda os mesmos dados. |
 | `npm run import:example -- examples/<arquivo>.json --name <projeto>` | Salva um exemplo num projeto pela API aberta: importa os arquivos dele, troca os `assetId` e grava a revisão (`--project <id>` usa um projeto que existe; `--api` muda o endereço). Exemplo com narração ou música é recusado antes de criar o projeto: elas entram pela API ([`api.md`](api.md)). |
 | `npm run poses -- <personagem> --out <folha>.jpg` | Todos os estados de um personagem numa folha: para a direita, para a esquerda e em silhueta. Serve para ver se duas poses se distinguem sem o rosto. Usa a CPU. Sem personagem, lista os que existem |
-| `npm run render:example -- <doc>.json --out <v>.mp4` | MP4 de rascunho do exemplo, pela fila da máquina. `--hashes <a>.json` guarda o hash de cada quadro; `--repeat 2` renderiza de novo e lista os quadros que mudaram, com o PSNR (sai com 1); `--replace` guarda o vídeo anterior como `<v>.anterior-1.mp4`. |
+| `npm run render:example -- <doc>.json --out <v>.mp4` | MP4 de rascunho do exemplo, pela fila da máquina. `--full` faz em 1080 × 1920, ainda sem som. `--hashes <a>.json` guarda o hash de cada quadro; `--repeat 2` renderiza de novo e lista os quadros que mudaram, com o PSNR (sai com 1); `--replace` guarda o vídeo anterior como `<v>.anterior-1.mp4`. |
 | `npm run compare:hashes -- a.json b.json` | Compara só os quadros de dois arquivos de `--hashes`. Sai com 0 se iguais, 1 se diferentes. |
 | `npm run test:tilted-text` | Lint de texto girado e em perspectiva num Chromium real, por software: cantos, tamanho e contraste. |
 | `npm run test:golden -- --suite <nome>` | Quadros dourados: determinismo em dois sentidos de seek e hashes gravados (`--update` grava, `--out <pasta>` guarda PNGs). Veja [`template-data-sound.md`](template-data-sound.md). |
@@ -158,7 +161,7 @@ window.__clipforge = { contractVersion: 1, durationFrames, ready, seek(frame) };
    serve: o Chromium recusa módulos em `file://`.
 3. Antes de navegar, injete o boot com `Page.addScriptToEvaluateOnNewDocument`
    (`window.__clipforgeBoot = {…}`), com URLs `file://` das fontes e assets.
-4. Viewport 1080 × 1920 (o rascunho só muda o `deviceScaleFactor`).
+4. Viewport do tamanho do documento, 1080 × 1920 ou 1920 × 1080 (o rascunho só muda o `deviceScaleFactor`).
 5. `await window.__clipforge.ready`; para cada quadro,
    `await window.__clipforge.seek(n)` e capture.
 6. `bundleSha256` = SHA-256 de `runtime.js` (também em `build-info.json`).
@@ -178,6 +181,7 @@ séries.
 const frame = useFrame();                       // quadro relativo à cena/camada/Sequence
 const { frame, fps, durationInFrames, absoluteFrame } = useFrameInfo();
 const scene = useScene();                       // cena resolvida ativa
+const { width, height, horizontal, textArea } = useScreen(); // tela do documento; nunca escreva 1080 ou 1920
 const color = useColor(props.background);       // token da marca ou #RRGGBB → hex
 const family = useFontFamily('display');        // família carregada, sem fallback
 const url = useAssetUrl(props.image);           // URL do asset do boot
@@ -200,8 +204,9 @@ O passo a passo completo (quando criar ou reaproveitar, scaffold, manifesto,
 regras de determinismo, lint, versões, quadros dourados, revisão no Git e
 checklist de qualidade) está em [`new-template.md`](new-template.md). Resumo:
 
-1. `npm run new -- template <família>.<nome>` (ou `element <grupo>.<nome>`)
-   cria o manifesto, o componente, a lógica pura, o teste, o exemplo e a suíte
+1. Pergunte a tela ao usuário, ou leia do projeto, e rode
+   `npm run new -- template <família>.<nome> --format <vertical|horizontal|both>`
+   (ou `element <grupo>.<nome>`). Ele cria o manifesto, o componente, a lógica pura, o teste, o exemplo e a suíte
    golden, e registra a entrada em `src/catalog/entries.ts`,
    `src/catalog/components.ts`, `tests/golden/run.ts` e (template)
    `tests/manifest.test.ts`. O teste `component registry` falha se as duas

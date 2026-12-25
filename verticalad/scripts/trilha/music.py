@@ -829,7 +829,7 @@ def cmd_apply(args) -> int:
             raise SystemExit(f"stems.json total {stems.get('total')} != edit total {ed.total:.4f}: the edit changed after the render")
     else:
         # workspaces rendered before stems existed: the delivered MP4 is the video source (-map 0:v)
-        video = build.repo_path(ed.data["output"]); voice = work / "voice.wav"; sfx = work / "sfx.wav"
+        video = build.delivered_path(ed); voice = work / "voice.wav"; sfx = work / "sfx.wav"
     for p in (video, voice, sfx):
         if not p.is_file():
             raise SystemExit(f"missing input: {p}")

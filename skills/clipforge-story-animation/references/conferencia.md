@@ -8,6 +8,7 @@
 - [ ] A história se entende só pelas imagens, na ordem; se é narrada, pelas imagens com o texto embaixo.
 - [ ] Nenhum rosto cortado, coberto por móvel ou por legenda.
 - [ ] Cada lugar tem frente, meio e fundo, e não se confunde com outro.
+- [ ] Na horizontal, quem está de corpo inteiro mostra os pés, e a lente é a do lugar ou uma escolha ([lentes](horizontal.md#as-duas-lentes)).
 - [ ] Tudo com o mesmo tamanho de pixel; nenhum pedaço liso.
 - [ ] A lista do que é novo confere com `reuso.md`.
 

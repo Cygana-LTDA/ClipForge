@@ -113,3 +113,14 @@ export function chunksForWorker(plan, worker) {
 export function chunkFileName(index) {
   return 'chunk-' + String(index).padStart(4, '0') + '.mp4';
 }
+
+// The receipt of a chunk kept for a resumed render (lib/resume.mjs).
+export function receiptFileName(index) {
+  return 'chunk-' + String(index).padStart(4, '0') + '.json';
+}
+
+// Limit of a step that takes longer in a longer video: `verticalMs`, as always, up to the 5 400 frames of a vertical
+// document, and the same time per frame above it. Twin of AnimationRendering.LongLimit.
+export function longLimitMs(verticalMs, frames) {
+  return Math.ceil(verticalMs * Math.max(1, frames / 5400));
+}

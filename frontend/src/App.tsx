@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import DownloadBatchPanel from './DownloadBatchPanel'
 import LocalSourceForm from './LocalSourceForm'
+import ProjectFrame from './ProjectFrame'
 import ProjectLibrary from './ProjectLibrary'
 import { projectPath, workspacePaths } from './navigation'
 import { API, formatTime, request } from './projectMedia'
@@ -37,6 +38,7 @@ function App({ view }: { view: AppView }) {
   const [showImport, setShowImport] = useState(false)
   const [hasOpenedImport, setHasOpenedImport] = useState(false)
   const [importMode, setImportMode] = useState<'file' | 'links'>('links')
+  const fileTab = useRef<HTMLButtonElement>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const loadProjects = useCallback(async () => {
     try { setProjects(await request<Project[]>('/projects')) }
@@ -47,6 +49,11 @@ function App({ view }: { view: AppView }) {
   // Initial data loading is the external synchronization performed by this effect.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void loadProjects() }, [loadProjects])
+
+  function importFile() {
+    setImportMode('file')
+    fileTab.current?.focus()
+  }
 
   function openImport() {
     setHasOpenedImport(true)
@@ -86,7 +93,7 @@ function App({ view }: { view: AppView }) {
   const pageTitle = view === 'dashboard' ? 'Visão geral' : 'Projetos'
 
   return <div className="app-shell">
-    <main>
+    <main className={view === 'projects' ? 'projects-main' : 'dashboard-main'}>
       <header className="topbar">
         <h1>{pageTitle}</h1>
         {view === 'projects' && <button className="topbar-import" type="button" onClick={openImport}><Icon name="import"/>Importar vídeo</button>}
@@ -106,7 +113,7 @@ function App({ view }: { view: AppView }) {
 
       {view === 'dashboard' && <section className="dashboard-page">
         <div className="dashboard-hero">
-          <div><span className="section-kicker">CLIPFORGE STUDIO</span><h2>Do vídeo longo ao corte pronto.</h2><p>Organize projetos, revise sugestões editoriais e finalize vídeos verticais sem sair do seu computador.</p><div className="hero-actions"><button className="primary" onClick={openImport}><Icon name="import"/>Importar vídeo</button><a className="secondary" href={workspacePaths.projects}>Abrir projetos</a></div></div>
+          <div><h2>Do vídeo longo ao corte pronto.</h2><p>Organize projetos, revise sugestões editoriais e finalize vídeos verticais sem sair do seu computador.</p><div className="hero-actions"><button className="primary" onClick={openImport}><Icon name="import"/>Importar vídeo</button><a className="secondary" href={workspacePaths.projects}>Abrir projetos</a></div></div>
           <div className="hero-visual" aria-hidden="true"><div className="frame frame-back"/><div className="frame frame-front"><span>9:16</span><i/><b/></div></div>
         </div>
         <div className="metric-grid">
@@ -116,8 +123,8 @@ function App({ view }: { view: AppView }) {
           <article><span><Icon name="export"/></span><div><strong>{renderedCount}</strong><small>prontos para exportar</small></div></article>
         </div>
         <div className="dashboard-grid">
-          <section className="card workflow-card"><span className="section-kicker">FLUXO DE TRABALHO</span><h2>Produção em quatro etapas</h2><div className="workflow-steps"><article><b>01</b><span><strong>Importe</strong><small>Arquivo local ou link de vídeo autorizado.</small></span></article><article><b>02</b><span><strong>Transcreva</strong><small>Whisper local com palavras sincronizadas.</small></span></article><article><b>03</b><span><strong>Revise e edite</strong><small>Candidatos P3 e editor não destrutivo P4.</small></span></article><article><b>04</b><span><strong>Renderize</strong><small>1080×1920 com FFmpeg e legendas.</small></span></article></div></section>
-          <section className="card next-card"><span className="section-kicker">CONTINUE PRODUZINDO</span>{projects[0] ? <><div className="mini-project-visual"><Icon name="video"/></div><h2>{projects[0].name}</h2><p>{formatTime(projects[0].durationSeconds)} · {projects[0].hasTranscript ? 'transcrição pronta' : 'aguardando transcrição'} · {projects[0].clips?.length ?? 0} cortes</p><a className="secondary full" href={projectPath(projects[0].id)}>Abrir na edição <span aria-hidden="true">→</span></a></> : <><div className="mini-project-visual empty"><Icon name="video"/></div><h2>Seu primeiro projeto começa aqui</h2><p>Importe um vídeo autorizado para iniciar o fluxo local.</p><button className="secondary full" onClick={openImport}>Importar vídeo <span>→</span></button></>}</section>
+          <section className="card workflow-card"><h2>Produção em quatro etapas</h2><div className="workflow-steps"><article><b>1</b><span><strong>Importe</strong><small>Arquivo local ou link de vídeo autorizado.</small></span></article><article><b>2</b><span><strong>Transcreva</strong><small>Whisper local com palavras sincronizadas.</small></span></article><article><b>3</b><span><strong>Revise e edite</strong><small>Candidatos sugeridos e editor que não altera o original.</small></span></article><article><b>4</b><span><strong>Renderize</strong><small>1080×1920 com FFmpeg e legendas.</small></span></article></div></section>
+          <section className="card next-card">{projects[0] ? <><div className="mini-project-visual" aria-hidden="true"><ProjectFrame project={projects[0]} eager /></div><h2>{projects[0].name}</h2><p>{formatTime(projects[0].durationSeconds)} · {projects[0].hasTranscript ? 'transcrição pronta' : 'aguardando transcrição'} · {projects[0].clips?.length ?? 0} cortes</p><a className="secondary full" href={projectPath(projects[0].id)}>Abrir na edição <span aria-hidden="true">→</span></a></> : <><div className="mini-project-visual empty"><Icon name="video"/></div><h2>Seu primeiro projeto começa aqui</h2><p>Importe um vídeo autorizado para iniciar o fluxo local.</p><button className="secondary full" onClick={openImport}>Importar vídeo <span>→</span></button></>}</section>
         </div>
       </section>}
 
@@ -129,16 +136,16 @@ function App({ view }: { view: AppView }) {
 
     {hasOpenedImport && <div hidden={!showImport}><div className="modal-backdrop" onMouseDown={() => !busy && setShowImport(false)}><div className={'modal' + (importMode === 'links' ? ' download-batch-modal' : '')} role="dialog" aria-modal="true" aria-labelledby="import-media-title" onMouseDown={e => e.stopPropagation()}>
       <button className="close" type="button" disabled={busy} aria-label="Fechar importação" onClick={() => setShowImport(false)}>×</button><h2 id="import-media-title">Importar mídia</h2>
-      <div className="import-tabs"><button type="button" disabled={busy} className={importMode === 'links' ? 'active' : ''} aria-pressed={importMode === 'links'} onClick={() => setImportMode('links')}>Links de vídeo</button><button type="button" disabled={busy} className={importMode === 'file' ? 'active' : ''} aria-pressed={importMode === 'file'} onClick={() => setImportMode('file')}>Arquivo local</button></div>
+      <div className="import-tabs"><button type="button" disabled={busy} className={importMode === 'links' ? 'active' : ''} aria-pressed={importMode === 'links'} onClick={() => setImportMode('links')}>Links de vídeo</button><button type="button" disabled={busy} ref={fileTab} className={importMode === 'file' ? 'active' : ''} aria-pressed={importMode === 'file'} onClick={() => setImportMode('file')}>Arquivo local</button></div>
       {error && <p className="import-error" role="alert">{error}</p>}
 
       <div hidden={importMode !== 'file'}><LocalSourceForm onVideoAvailable={loadProjects} /></div>
       {importMode === 'file' ? <><p>MP4, MOV ou MKV. O arquivo será copiado para o armazenamento local do ClipForge.</p>
         <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><label className="local-import-authorization"><input type="checkbox" name="authorizationConfirmed" value="true" required />Tenho autorização para usar este vídeo</label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
       </> : null}
-      <div hidden={importMode !== 'links'}><DownloadBatchPanel onVideoAvailable={loadProjects} /></div>
+      <div hidden={importMode !== 'links'}><DownloadBatchPanel open={showImport} onVideoAvailable={loadProjects} onImportFile={importFile} /></div>
     </div></div></div>}
-    {deletingProject && <div className="modal-backdrop" onMouseDown={() => !busy && setDeletingProject(null)}><div className="modal delete-project-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" onMouseDown={event => event.stopPropagation()}><button className="close" disabled={busy} onClick={() => setDeletingProject(null)}>×</button><span className="delete-modal-icon"><Icon name="trash"/></span><span className="section-kicker">EXCLUSÃO PERMANENTE</span><h2 id="delete-project-title">Excluir “{deletingProject.name}”?</h2><p>O vídeo original, a transcrição, os candidatos, cortes, revisões, renders e métricas vinculadas serão removidos deste computador. Esta ação não pode ser desfeita.</p><div className="delete-modal-actions"><button className="secondary" disabled={busy} onClick={() => setDeletingProject(null)}>Cancelar</button><button className="danger-confirm" disabled={busy} onClick={deleteProject}>{busy ? 'Excluindo…' : 'Excluir projeto'}</button></div></div></div>}
+    {deletingProject && <div className="modal-backdrop" onMouseDown={() => !busy && setDeletingProject(null)}><div className="modal delete-project-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" onMouseDown={event => event.stopPropagation()}><button className="close" type="button" aria-label="Fechar" disabled={busy} onClick={() => setDeletingProject(null)}>×</button><h2 id="delete-project-title">Excluir “{deletingProject.name}”?</h2><p>O vídeo original, a transcrição, os candidatos, cortes, revisões, renders e métricas vinculadas serão removidos deste computador. Esta ação não pode ser desfeita.</p><div className="delete-modal-actions"><button className="secondary" disabled={busy} onClick={() => setDeletingProject(null)}>Cancelar</button><button className="danger-confirm" disabled={busy} onClick={deleteProject}>{busy ? 'Excluindo…' : 'Excluir projeto'}</button></div></div></div>}
   </div>
 }
 

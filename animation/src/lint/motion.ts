@@ -5,7 +5,7 @@
  *
  * Grid: the motion pass captures at device scale 0.25 (270 × 480) and averages
  * 10 × 10 pixel blocks, so a block covers 40 × 40 layout pixels and the grid is
- * 27 × 48. Averaging linear luminance per block also removes the film grain of
+ * 27 × 48 (48 × 27 in the horizontal, at 480 × 270). Averaging linear luminance per block also removes the film grain of
  * the templates (2 px noise at 6% opacity), which would otherwise make every
  * frame "different".
  */
@@ -49,6 +49,8 @@ export interface BlockGrid {
 }
 
 const LINEAR = Float64Array.from({ length: 256 }, (_, value) => channelToLinear(value));
+/** What each channel value adds to the relative luminance: read for every pixel of every frame of the video. */
+export const LUMINANCE = { r: LINEAR.map((value) => 0.2126 * value), g: LINEAR.map((value) => 0.7152 * value), b: LINEAR.map((value) => 0.0722 * value) } as const;
 
 /** Mean WCAG relative luminance of each `block × block` square; partial edge blocks average what they have. */
 export function blockLuminance(image: PixelImage, block = MOTION_BLOCK): BlockGrid {
@@ -57,14 +59,13 @@ export function blockLuminance(image: PixelImage, block = MOTION_BLOCK): BlockGr
   const sums = new Float64Array(cols * rows);
   const counts = new Uint32Array(cols * rows);
   const { data, channels, width } = image;
-  for (let y = 0; y < image.height; y++) {
+  const { r, g, b } = LUMINANCE;
+  for (let y = 0, offset = 0; y < image.height; y++) {
     const rowBase = Math.floor(y / block) * cols;
-    for (let x = 0; x < width; x++) {
-      const offset = (y * width + x) * channels;
-      const l = 0.2126 * LINEAR[data[offset]] + 0.7152 * LINEAR[data[offset + 1]] + 0.0722 * LINEAR[data[offset + 2]];
-      const index = rowBase + Math.floor(x / block);
-      sums[index] += l;
-      counts[index]++;
+    for (let index = rowBase, x = 0; x < width; index++) {
+      const end = Math.min(x + block, width);
+      counts[index] += end - x;
+      for (; x < end; x++, offset += channels) sums[index] += r[data[offset]] + g[data[offset + 1]] + b[data[offset + 2]];
     }
   }
   const values = new Float32Array(cols * rows);
@@ -92,6 +93,8 @@ export interface FlashWindow {
  */
 export class FlashDetector {
   private readonly fps: number;
+  private readonly delta: number;
+  private readonly darkLimit: number;
   private cols = 0;
   private rows = 0;
   private direction: Int8Array = new Int8Array(0);
@@ -101,8 +104,11 @@ export class FlashDetector {
   private lastDirection = 0;
   private readonly transitions: number[] = [];
 
-  constructor(fps: number) {
+  /** The limits are those of the general flash; the red one (light.ts) counts with its own. */
+  constructor(fps: number, { delta = FLASH_DELTA, darkLimit = FLASH_DARK_LIMIT }: { delta?: number; darkLimit?: number } = {}) {
     this.fps = fps;
+    this.delta = delta;
+    this.darkLimit = darkLimit;
   }
 
   add(frame: number, grid: BlockGrid): void {
@@ -124,11 +130,11 @@ export class FlashDetector {
       const direction = this.direction[index];
       if (direction === 0) {
         // No turning point yet: compare with the darkest and brightest values seen.
-        if (value - this.low[index] >= FLASH_DELTA && this.low[index] < FLASH_DARK_LIMIT) {
+        if (value - this.low[index] >= this.delta && this.low[index] < this.darkLimit) {
           up[index] = 1;
           this.direction[index] = 1;
           this.extreme[index] = value;
-        } else if (this.high[index] - value >= FLASH_DELTA && value < FLASH_DARK_LIMIT) {
+        } else if (this.high[index] - value >= this.delta && value < this.darkLimit) {
           down[index] = 1;
           this.direction[index] = -1;
           this.extreme[index] = value;
@@ -138,14 +144,14 @@ export class FlashDetector {
         }
       } else if (direction === 1) {
         if (value > this.extreme[index]) this.extreme[index] = value;
-        else if (this.extreme[index] - value >= FLASH_DELTA && value < FLASH_DARK_LIMIT) {
+        else if (this.extreme[index] - value >= this.delta && value < this.darkLimit) {
           down[index] = 1;
           this.direction[index] = -1;
           this.extreme[index] = value;
         }
       } else {
         if (value < this.extreme[index]) this.extreme[index] = value;
-        else if (value - this.extreme[index] >= FLASH_DELTA && this.extreme[index] < FLASH_DARK_LIMIT) {
+        else if (value - this.extreme[index] >= this.delta && this.extreme[index] < this.darkLimit) {
           up[index] = 1;
           this.direction[index] = 1;
           this.extreme[index] = value;
@@ -306,6 +312,11 @@ export class MotionLint {
 
   get flashWindow(): FlashWindow | null {
     return this.flash.worstWindow();
+  }
+
+  /** Frames where the flash rule counted a change between light and dark. */
+  get flashFrames(): readonly number[] {
+    return this.flash.transitionFrames;
   }
 
   /** `firstFrameHasText` comes from the layout pass (frame 0 is always sampled). */

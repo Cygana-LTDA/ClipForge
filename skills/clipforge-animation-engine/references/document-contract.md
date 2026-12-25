@@ -61,14 +61,14 @@ TypeScript (pacote `animation/`) dão o mesmo resultado para o mesmo documento.
 | Campo | Regra |
 |---|---|
 | `contract`, `version` | `"clipforge.animation-document"` e `1`. Valor diferente encerra a validação com um único erro. |
-| `width`, `height`, `fps` | Sempre `1080`, `1920` e `30`. O rascunho 720 × 1280 é escala do render, não do documento. |
+| `width`, `height`, `fps` | `1080`, `1920` e `30`, a vertical, que é o padrão. Na v2, também `1920`, `1080` e `30`: veja [Horizontal](#horizontal). O rascunho menor é escala do render, não do documento. |
 | `brand` | Slug (`^[a-z0-9]+(-[a-z0-9]+)*$`, até 64) de uma marca do manifesto. As fontes da marca precisam existir no disco com o hash do manifesto; não há fonte substituta. |
 | `destination` | Opcional, só na v2: `organic` (post) ou `ad` (anúncio). Não muda o desenho nem a duração; em `ad`, o lint confere texto e legenda contra a área que nenhuma interface de anúncio cobre ([`lint.md`](lint.md)). Sem o campo, vale a régua do post. |
 | `audio` | Opcional. Na v1 só aceita `narration`, obrigatória quando `audio` existe. Na v2 aceita `narration`, `music` e `sonify`, todos opcionais e independentes. |
 | `audio.music`, `audio.sonify` | Só na v2. Música do catálogo de trilhas e tom que segue a linha DataSound; campos, padrões e escolha da faixa em [`audio.md`](audio.md). |
 | `audio.narration` | `narrationRevisionId` e `transcriptRevisionId` (UUID) e `transcriptContentHash` (SHA-256 em hexadecimal minúsculo). A transcrição precisa ser a da narração, com o hash registrado e palavras com tempo. A narração começa no quadro 0. |
 | `data[]` | Opcional, até 32 séries. Veja "Séries de dados". |
-| `scenes[]` | 1 a 120 cenas, contíguas na ordem do array. |
+| `scenes[]` | 1 a 120 cenas (800 na horizontal), contíguas na ordem do array. |
 
 UUID: formato `8-4-4-4-12` em hexadecimal, maiúsculas ou minúsculas, diferente
 do UUID nulo. UUIDs são comparados sem diferenciar maiúsculas. Tamanhos de
@@ -81,7 +81,7 @@ string contam **code points** Unicode (um emoji vale 1).
 | `id` | UUID único entre as cenas. |
 | `name` | 1 a 80 caracteres, não só espaços, único no documento (comparação exata). Agentes pedem ajustes pelo nome. |
 | `kind` | `template` ou `layers`. |
-| `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com 1080 × 1920 em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
+| `template` + `props` | Só em `kind: "template"`, ambos obrigatórios. `template` é `{ "id", "version" }` e precisa existir no manifesto com o tamanho do documento em `constraints.sizes`. `props` é objeto (pode ser `{}`). |
 | `layers` | Só em `kind: "layers"`: 1 a 32 camadas. |
 | `timing` | Obrigatório: `{ "durationFrames": n }` **ou** `{ "wordStart": i, "wordEnd": j }`. |
 | `transition` | Opcional; sem ela, corte seco. Na v1 só `{ "kind": "cut" }`; na v2, veja [Transição de entrada](#transição-de-entrada). |
@@ -95,9 +95,28 @@ relativos ao início da cena e `endFrame` é exclusivo: uma camada de um quadro 
 de `n` a `n + 1`, e `endFrame` vai no máximo até a duração da cena. As camadas
 são desenhadas em `z` crescente; empate segue a ordem do array.
 
+## Horizontal
+
+Só quando o pedido diz horizontal: `version` 2, `width` 1920, `height` 1080.
+
+- Até 36 000 quadros (20 min), no total ou numa cena, e até 800 cenas. O aviso
+  de 90 s do Reels não existe.
+- Texto em x 96–1824 e y 56–1024; legenda em x 336–1584 e y 728–928
+  (`docs/index.html#formato-video`).
+- Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`; o
+  padrão e a faixa de cada prop são os de `formats.horizontal`, quando a entrada
+  o tem (em `basic.text`, `x` 0–1920 e `y` 0–1080, com o meio da tela como
+  padrão; `align` só alinha as linhas dentro do bloco. `x` é o meio do bloco, e no
+  `basic.text` v2, com `anchor: "left"` ou `"right"`, passa a ser essa borda; o bloco então quebra antes da margem
+  oposta). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
+  tela, e nenhum é esticado, cortado ou posto no meio com barras.
+  Para listar os que servem: `$manifest.elements | Where-Object { $_.constraints.sizes.width -contains 1920 } | Select-Object id, version`
+  (o mesmo com `templates`). O arranjo deitado de cada família está na reference dela.
+- Sem `destination: "ad"` e sem overlay: os dois são da vertical.
+
 ## Tempo: quadros ou palavras
 
-**Por quadros.** `durationFrames` de 1 a 5400. A primeira cena começa no quadro 0
+**Por quadros.** `durationFrames` de 1 a 5400 (36 000 na horizontal). A primeira cena começa no quadro 0
 e cada cena começa onde a anterior termina.
 
 **Por palavras.** `wordStart` e `wordEnd` são índices (a partir de 0) das
@@ -120,7 +139,7 @@ Conversão de segundos para quadros, igual em C# e JavaScript:
 transcrição de teste: a palavra que termina em 3,35 s fecha no quadro 101
 (100,5 → 101); 5,00 s é exatamente o quadro 150; 8,31 s é o quadro 250.
 
-**Duração total.** Soma das cenas de até 5400 quadros (180 s, limite do Shorts).
+**Duração total.** Soma das cenas de até 5400 quadros (180 s, limite do Shorts); na horizontal, 36 000.
 Acima de 2700 (90 s, limite do Reels do Facebook) a validação só avisa. Com
 narração, nenhuma palavra pode terminar depois do fim do documento; se só o
 silêncio final do áudio passa do fim, o render corta o áudio e a validação avisa.
@@ -179,6 +198,9 @@ errado (inclusive `null`) é `props.type`.
 | `asset` | UUID de um asset do projeto com um dos `kinds` aceitos (`image`, `video`, `audio`, `lottie`). |
 | `dataRef` | `id` de uma série de `data[]`. |
 | `layerRef` | `id` de outra camada da mesma cena ([`elements-frames.md`](elements-frames.md)). |
+| `track` | Valor animado: `{ "value": n }` (fixo) ou `{ "points": [{ "frame", "value", "curve" }, …] }`, em `[min, max]` em todo o caminho (`docs/index.html#animacao-documento`). Um ponto também pode dizer quando com `word`, o índice de uma palavra da narração. `repeat` repete os pontos e `wobble` faz tremer, só quando pedido. `{ "link": … }` segue o tempo ou outra camada (`docs/index.html#animacao-vinculo`). Quem usa: `motion.move` ([`elements-frames.md`](elements-frames.md)). |
+| `path` | Caminho desenhado por 2 a 32 nós, em px do documento: `{ "nodes": [{ "x", "y", "in"?, "out"?, "corner"?, "id"? }, …], "closed"? }`. Forma e regras: `docs/index.html#animacao-caminho`. O `track` que o percorre aceita `"node": "<id>"` no lugar de `value`. |
+| `pattern` | Regra que repete uma camada: `{ "count", "seed", "place", "time", "vary"?, "except"? }`. Quem usa: `motion.pattern` ([`elements-frames.md`](elements-frames.md)); regras: `docs/index.html#animacao-padrao`. |
 | `list` | Array com `min` a `max` itens; cada item validado pelo schema `of`. Erro num item aponta o item, como `/scenes/0/props/metrics/1/title`. |
 | `object` | Objeto fechado, validado como as props de primeiro nível. |
 
@@ -187,7 +209,7 @@ composição resolvida; a revisão gravada fica como foi escrita. A aplicação 
 recursiva: um objeto (presente ou default) recebe os defaults dos seus campos, e
 cada item de lista também. Prop opcional sem default continua ausente. Default
 de cor é sempre hex ou token base (`bg`, `fg`, `accent`, `muted`), por isso vale
-em qualquer marca.
+em qualquer marca. Default de `track` é sempre fixo.
 
 ## Séries de dados
 
@@ -272,8 +294,8 @@ passa a ser verificável:
 |---|---|
 | `document.contract_unsupported` | `contract` diferente de `clipforge.animation-document`. |
 | `document.version_unsupported` | `version` diferente de 1 e 2. Escreva 2 em documentos novos; a v1 continua aceita. |
-| `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30. |
-| `document.duration_exceeded` | Total acima de 5400 quadros. Encurte ou remova cenas. |
+| `document.format_unsupported` | `width`, `height` ou `fps` fora de 1080, 1920 e 30 ou, na v2, 1920, 1080 e 30. |
+| `document.duration_exceeded` | Total acima de 5400 quadros (36 000 na horizontal). Encurte ou remova cenas. |
 | `document.duration_over_reels` (aviso) | Total acima de 2700 quadros. Só afeta o Reels do Facebook. |
 | `brand.not_found` | Marca fora do manifesto; `expected` lista as marcas. |
 | `brand.font_missing` | Fonte da marca ausente ou com outro hash (`actual` traz o arquivo). Restaure o kit ou troque de marca. |
@@ -297,7 +319,7 @@ passa a ser verificável:
 | `props.tex.invalid` | TeX fora da lista aceita numa fórmula. A mensagem traz a posição do trecho recusado; a lista e as trocas comuns estão em [`elements-formula.md`](elements-formula.md). |
 | `template.not_found`, `element.not_found` | `id` fora do manifesto; `expected` lista os ids. |
 | `template.version_not_found`, `element.version_not_found` | O `id` existe, a versão não; `expected` lista as versões. |
-| `constraint.size_unsupported` | Template ou elemento sem 1080 × 1920. Escolha outro. |
+| `constraint.size_unsupported` | Template ou elemento sem o tamanho do documento, ou `destination: "ad"` na horizontal. Escolha um que declare o tamanho, ou faça a peça no outro formato. |
 | `layer.frames_inverted` | `endFrame` ≤ `startFrame`. |
 | `layer.outside_scene` | `endFrame` além da duração da cena (`expected.max`). |
 
@@ -338,6 +360,13 @@ a duração da cena é desconhecida e o erro aponta `…/layers/j/endFrame`; só
 | `props.data_ref.not_found` | Série inexistente em `data[]`. |
 | `props.layer_ref.not_found` | O id não é o de outra camada da cena (não existe, é de outra cena ou é o da própria camada). |
 | `props.layer_ref.cycle` | Camadas que se hospedam em círculo e estão na tela juntas; nenhuma apareceria. Aponte outra camada ou separe os trechos no tempo. |
+| `props.squash.unsupported` | `squash` fora do caso dele: ícone que cai com `bounce` em `y`, sem repetição, com `pivotY` na base. |
+| `props.layer_ref.ground` | `motion.move`, `motion.path` ou `map.route` apontando a camada de fundo. Mova as outras camadas e deixe o fundo como camada comum. |
+| `props.layer_ref.interval` | Camada de um grupo (`motion.move` v3) fora do tempo dele. Encurte a camada ou alongue o grupo. |
+| `props.layer_ref.owner` | Camada de um grupo que está duas vezes na lista ou que outro elemento também leva. Deixe um dono só; para dois movimentos, ponha um grupo dentro do outro. |
+| `track.link` | Vínculo com campo errado, com `of` que não é outra camada da cena, com `prop` que ela não tem animada (a mensagem lista as que existem) ou que pede o lugar de uma camada dentro de quem não diz onde a desenha. Siga o elemento de fora. |
+| `track.link_circle` | O valor depende dele mesmo, às vezes por quem leva a camada. Siga outra coisa, ou tire a camada do grupo que a segue. |
+| `pattern.*` | Regra de `motion.pattern` errada; a mensagem diz o campo. `pattern.content`: a camada não pode ser repetida. `pattern.time`: o atraso ou a volta não cabem na duração da camada. `pattern.count`: mais de 120 cópias na cena. |
 | `props.list.length` | Quantidade de itens fora de `min`…`max`. |
 
 ### Dados e narração

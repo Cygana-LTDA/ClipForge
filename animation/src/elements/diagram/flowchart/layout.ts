@@ -60,16 +60,21 @@ export function effectiveEdges(count: number, edges: readonly FlowEdgeInput[] | 
   return Array.from({ length: Math.max(0, count - 1) }, (_, i) => ({ from: i, to: i + 1 }));
 }
 
+/** What a prop schema cannot say of the edges: both ends exist and differ. Null when valid. */
+export function edgeProblem(count: number, edges: readonly FlowEdgeInput[]): string | null {
+  for (const [k, edge] of edges.entries()) {
+    for (const end of ['from', 'to'] as const) {
+      if (!Number.isInteger(edge[end]) || edge[end] < 0 || edge[end] >= count) return `a ligação ${k} tem ${end} ${edge[end]}; precisa ser o índice de um nó (0 a ${count - 1}).`;
+    }
+    if (edge.from === edge.to) return `a ligação ${k} liga o nó ${edge.from} a ele mesmo.`;
+  }
+  return null;
+}
+
 export function flowLayout(nodes: readonly FlowNodeInput[], edgeInputs: readonly FlowEdgeInput[] | undefined, area: FlowArea): FlowLayout {
   const edgeList = effectiveEdges(nodes.length, edgeInputs);
-  for (const [k, edge] of edgeList.entries()) {
-    for (const end of ['from', 'to'] as const) {
-      if (!Number.isInteger(edge[end]) || edge[end] < 0 || edge[end] >= nodes.length) {
-        return { ok: false, reason: `a ligação ${k} tem ${end} ${edge[end]}; precisa ser o índice de um nó (0 a ${nodes.length - 1}).` };
-      }
-    }
-    if (edge.from === edge.to) return { ok: false, reason: `a ligação ${k} liga o nó ${edge.from} a ele mesmo.` };
-  }
+  const problem = edgeProblem(nodes.length, edgeList);
+  if (problem) return { ok: false, reason: problem };
   const centers = [0, 1, 2].map((col) => area.x + (area.width * (2 * col + 1)) / 6);
   const boxes: FlowNodeBox[] = nodes.map((node, i) => {
     const height = node.shape === 'decision' ? Math.round(area.nodeHeight * 1.55) : area.nodeHeight;

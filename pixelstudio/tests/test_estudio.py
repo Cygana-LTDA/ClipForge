@@ -222,3 +222,32 @@ def test_quadros_confere_e_final_pela_linha_de_comando(tmp_path):
     assert (tmp_path / "cafe.mp4").exists() and (tmp_path / "cafe-2.mp4").exists()
     tempos = json.loads((tmp_path / "cafe-tempos.json").read_text(encoding="utf8"))
     assert [p["plano"] for p in tempos["planos"]] == [1, 2] and tempos["falas"][0]["id"] == "a"
+
+
+# escuro em volta e closes -------------------------------------------------------------------------------------------
+def test_sombra_de_cima_segue_o_em(tmp_path):
+    """Com em=, o claro fica em volta do ponto; sem ele, no meio de sempre."""
+    import acervo.efeitos.extras as extras
+
+    claro = lambda im: tuple(int(round(np.where(im.min(-1) > 0.99)[e].mean())) for e in (1, 0))
+    tela = lambda pt: extras.sombra_de_cima(np.ones((320, 180, 3), np.float32), 0.0, 1.0, pt, {}, r=60)
+    assert claro(tela(None)) == (90, 150) and claro(tela((60, 90, 0.0))) == (60, 90)
+
+
+def test_dois_closes_escurecem_o_fundo_uma_vez(tmp_path, monkeypatch):
+    """O segundo close não escurece o primeiro, e o fundo mais escuro pedido vale para os dois."""
+    import salas
+    from comandos.acervo import Cenario
+
+    def lisa():
+        c = Cenario()
+        sala = c.nova()
+        c.fundo(sala)
+        return sala
+
+    monkeypatch.setitem(salas.AMBIENTES, "_lisa", lisa)  # só paredes: montar uma sala de verdade leva um segundo
+    a, b = Close("pixel", x=45, y=190, fundo=0), Close("atomx", x=140, y=230, fundo=2)
+    v = video(tmp_path, *(Plano("_lisa", dur=1, legenda=False, close=c) for c in ([a, b], [a])))
+    juntos, sozinho = (v.cena(p, 0.5) for p in v.planos)
+    rosto, alto = np.s_[110:150, 35:55], np.s_[:60]
+    assert np.array_equal(juntos[rosto], sozinho[rosto]) and juntos[alto].mean() < 0.7 * sozinho[alto].mean()

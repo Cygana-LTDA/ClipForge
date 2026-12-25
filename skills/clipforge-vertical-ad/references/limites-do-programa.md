@@ -25,7 +25,7 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 
 | Exigência | Como lidar |
 |---|---|
-| `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
+| `variant: "ad"` precisa do campo `endCard` | Com tela final, `{"seconds": x}`; sem ela, `"none"`. |
 | `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
 | Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
 | Os climas prontos do `musicgen.py` são três | Outro clima: `--mood-file` com [um clima próprio](trilha.md), ou faixa licenciada. |
@@ -36,12 +36,14 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 
 | Campo ausente | O que sai | Para escolher |
 |---|---|---|
-| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, o ponto de partida sem look |
+| `grade` (ou `preset` dentro dele) | `lotus-dark`: escuro, contrastado, pele quente, vinheta | `"defaults": "neutral"` ou `"grade": "neutral"`, sem look; outro ponto de partida, [escrito no vídeo ou no kit](edit-json-extras.md#ponto-de-partida-de-cor-preset-como-objeto) |
 | `endCard` em `organic` | tela final de 2,0 s | `"none"` ou `{"seconds": x}` |
 | `frame` | escala 1,2, corte x 0 e y 220, rosto em [648, 690]: corta as laterais, o topo e as **mãos** | `"defaults": "neutral"` (quadro inteiro) ou os quatro campos de `frame`, medidos no bruto |
 | `captions.style` | y 1180, 64 px, branco, negrito, centrado, com sombra; cada palavra salta | [as opções de legenda](edit-json.md#posição-e-estilo-da-legenda) |
 | `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
+| `colors` nas cenas `Scenes.*` | card escuro, texto branco e os tons dos vídeos aprovados | [`opts.colors` ou `Scenes.colors`](scenes.md#cores-das-cenas) |
+| `scenes.shape` | letra, cantos, linhas e sombra dos vídeos aprovados | [cinco campos para todas as cenas](scenes.md#formas-das-cenas); outra forma, em `overlay.css` |
 | palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
 O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; o `timeline.js` decide o que se vê e esconde o resto com `S($(id), 0)` em todo quadro (`examples/scenes-demo/` mostra como). Outro desenho vai em `overlay.html` e `overlay.css`.
@@ -53,7 +55,7 @@ As saídas que existem hoje, para misturar conforme o estilo escolhido:
 | Parte | Saídas |
 |---|---|
 | Abertura | `"intro": {"seconds": 0}` e nenhum `CONTENT.hook`: começa na gravação, sem título. Com título: outro tamanho, peso ou lugar para `#hook` em `overlay.css` (com `!important`, que o template também usa), sem `*` para não ter pílula. |
-| Final | `"variant": "organic"` com `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
+| Final | `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
 | Desenho próprio | `overlay.html` e `overlay.css`, com o `timeline.js` mostrando os seus elementos no lugar dos do template. |
 
 Vazio não esconde: sem `CONTENT.endButton`, o botão aparece sem texto. Confira num quadro do `preview.py`.
@@ -70,8 +72,8 @@ O `review.py` mede com os números do perfil da Lotus. São avisos, não bloquei
 ## Imagem e som que todo vídeo recebe
 
 - **HDR do iPhone:** o bruto HLG/Dolby Vision vira SDR com `zscale` + `tonemap=hable` (npl 100) antes do `grade`. Sem isso a imagem fica cinza.
-- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador.
+- **Voz:** cada trecho é igualado a −20 LUFS; depois passa-alta de 85 Hz, `afftdn`, EQ (−2 dB em 220 Hz, +2,5 dB em 3,2 kHz), gate suave, compressor e limitador. Dois desses filtros atrasam a voz em 30 ms; `"mix": {"voiceSync": true}` desconta.
 - **Trilha:** abaixa sozinha sob a voz (sidechain). Com `musicDb` −11, fica ~19–21 dB abaixo dela.
 - **Mixagem:** loudnorm em duas passagens; depois do AAC, o pico fica em torno de −1 dBFS.
-- **Efeitos:** sintetizados por `sfx.py`, só os que o `edit.json` lista.
+- **Efeitos:** só os que o `edit.json` lista: sintetizados por `sfx.py`, ou uma gravação com dono e licença.
 - **Dados:** a interface usa dados fictícios coerentes e diz isso na tela («Simulação · dados fictícios»).

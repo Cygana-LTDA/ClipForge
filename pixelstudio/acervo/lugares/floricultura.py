@@ -24,7 +24,7 @@ def _petalas(q,m,cores,passo=.13,dens=.35,s=3,x0=0):
     for n,c in enumerate(cores): fx(q,k&(np.floor(a/dens*len(cores)).astype(int)==n),*c)
 def floricultura(noite=False,arrumada=False):
     """noite apaga a rua e acende as luminárias; arrumada tira a bagunça e troca o verde pelo rosa."""
-    S=Sala(cx=90,horiz=160,olho=1.6); cores(); moveis.rampas(); rosa='rosado' if arrumada else 'salvia'
+    S=Sala(cx=90,horiz=160,olho=1.6); S.deitada=dict(cx=240,hz=87,f=335); cores(); moveis.rampas(); rosa='rosado' if arrumada else 'salvia'
     S.amb,S.forca=(.13,.22) if noite else (.30,.56); VIT=(-2.02,.92,.62,2.78); POR=(.98,0,1.88,2.28)
     def rodape(q,a,f):
         q.pinta(f&(q.y<1.02),'salvia',soma=.02); q.pinta(f&(q.y<1.02)&(np.mod(a,.22)<np.maximum(q.fu,.012)),nivel=-1); q.pinta(f&(np.abs(q.y-1.03)<np.maximum(q.fv*.8,.03)),cor=('cremosa',4 if not noite else 2)); q.pinta(f&(q.y<.10),'salvia',soma=-.16)

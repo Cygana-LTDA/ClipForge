@@ -1,0 +1,187 @@
+{
+  "document": "path.json",
+  "context": "../../context/templates.context.json",
+  "note": "O caminho passa intacto, com ponto por nó, por palavra e em voltas; facing recebe o 0 do manifesto. Um caminho pode levar outro.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "durationFrames": 270,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 45,
+        "props": {
+          "x": {
+            "points": [
+              {
+                "word": 2,
+                "value": 0,
+                "curve": "ease-out"
+              },
+              {
+                "word": 4,
+                "value": 300
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000002",
+        "startFrame": 45,
+        "endFrame": 101,
+        "layers": [
+          {
+            "id": "a1000000-0000-4000-8000-000000000001",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000002",
+            "props": {
+              "opacity": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000003",
+            "props": {
+              "layers": [
+                {
+                  "anchorX": 540,
+                  "anchorY": 960,
+                  "content": "a1000000-0000-4000-8000-000000000001",
+                  "facing": 0
+                },
+                {
+                  "anchorX": 540,
+                  "anchorY": 960,
+                  "content": "a1000000-0000-4000-8000-000000000002",
+                  "facing": -90
+                }
+              ],
+              "path": {
+                "nodes": [
+                  {
+                    "x": 120,
+                    "y": 900
+                  },
+                  {
+                    "id": "ponte",
+                    "x": 540,
+                    "y": 700,
+                    "in": [
+                      -180,
+                      0
+                    ],
+                    "out": [
+                      180,
+                      0
+                    ]
+                  },
+                  {
+                    "x": 960,
+                    "y": 900,
+                    "corner": true
+                  }
+                ]
+              },
+              "progress": {
+                "points": [
+                  {
+                    "word": 5,
+                    "value": 0,
+                    "curve": "speed(0.2,0.8)"
+                  },
+                  {
+                    "word": 7,
+                    "node": "ponte",
+                    "curve": "hold"
+                  },
+                  {
+                    "word": 9,
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "a1000000-0000-4000-8000-000000000004",
+            "props": {
+              "layers": [
+                {
+                  "anchorX": 540,
+                  "anchorY": 960,
+                  "content": "a1000000-0000-4000-8000-000000000003",
+                  "facing": 0
+                }
+              ],
+              "path": {
+                "closed": true,
+                "nodes": [
+                  {
+                    "x": 540,
+                    "y": 300
+                  },
+                  {
+                    "x": 900,
+                    "y": 1100
+                  },
+                  {
+                    "x": 180,
+                    "y": 1100
+                  }
+                ]
+              },
+              "progress": {
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": 0
+                  },
+                  {
+                    "frame": 20,
+                    "value": 1
+                  }
+                ],
+                "repeat": {
+                  "mode": "add",
+                  "finish": "cut"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "a0000000-0000-4000-8000-000000000003",
+        "startFrame": 101,
+        "endFrame": 270,
+        "props": {
+          "x": {
+            "points": [
+              {
+                "frame": 0,
+                "value": 0
+              },
+              {
+                "word": 10,
+                "value": 40
+              },
+              {
+                "word": 17,
+                "value": 0
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

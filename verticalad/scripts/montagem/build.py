@@ -23,7 +23,9 @@ usage: .venv/Scripts/python.exe verticalad/scripts/montagem/build.py EDIT.json -
        [--stages words,overlay,...] [--workers 2] [--output OUT.mp4] [--cover-output CAPA.png]
        [--overwrite] [--hook main,B,C] [--range A:B] [--cache-dir DIR] [--no-whisper]
        [--blocks | --no-blocks]
-The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
+A relative `output` / `cover.output` starts at the edit.json folder, like every path of the document
+(until 2026-12-24 it started at the repository root: a file found there is named in a warning and
+left alone). The output path in edit.json is never overwritten unless --overwrite is given (deliveries are
 numbered: 002, 003, ...). --output / --cover-output replace `output` / `cover.output` of edit.json
 (paths relative to the current directory); the overwrite refusal applies to them as well.
 
@@ -98,6 +100,7 @@ import scene_move
 from build_cache import (StageReceipt, content_hash, file_stamp, input_key, tool_stamp,
                          tree_content, workspace_lock, write_json)
 import sfx as sfxlib
+import sfxfile
 from render_lock import LONG, SHORT, BuildTurns, render_turn
 
 STAGES = ["words", "overlay", "base", "audio", "frames", "compose"]
@@ -125,10 +128,33 @@ def mix_settings(d: dict) -> dict:
     return {**MIX_DEFAULTS, **(d.get("mix") or {})}
 
 
-def repo_path(p: str) -> Path:
-    """Delivery paths in edit.json are relative to the repository root (e.g. Clips/<project>/...)."""
+def old_delivery(ed: adlib.Edit, p: str) -> Path | None:
+    """The file a relative `output` / `cover.output` names from the repository root, where these paths
+    started until 2026-12-24, when it exists and is not the file the path names today."""
+    old = REPO / p
+    if Path(p).is_absolute() or not old.is_file() or old.resolve() == ed.rel(p).resolve():
+        return None
+    return old
+
+
+def delivered_path(ed: adlib.Edit) -> Path:
+    """The MP4 this edit already delivered, to be read: at its place, or at the old one when only that
+    exists (a video built before the change)."""
+    p = ed.data["output"]
     q = Path(p)
-    return q if q.is_absolute() else REPO / q
+    if q.is_absolute():
+        return q
+    return ed.rel(p) if ed.rel(p).is_file() else old_delivery(ed, p) or ed.rel(p)
+
+
+def old_delivery_warnings(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> list[str]:
+    """What to say before a build whose edit.json already delivered to the old place. Nothing is moved,
+    deleted or replaced there; the paths of the command line never changed meaning."""
+    cover = (ed.data.get("cover") or {}).get("output")
+    asked = [("output", ed.data["output"], output), ("cover.output", cover, cover_output)]
+    return [f"{field} relativo agora parte da pasta do edit.json: vai para {ed.rel(p).resolve()}. Já existe um arquivo no "
+            f"lugar antigo, {old.resolve()}, e ele fica como está"
+            for field, p, override in asked if p and not override and (old := old_delivery(ed, p))]
 
 
 def loudness(path: Path) -> float:
@@ -661,14 +687,14 @@ def hex_rgb(h):
 
 def apply_color_overrides(kit: dict, overrides: dict | None) -> dict:
     """Kit colours with the edit's per-video `colors` applied (item 8: e.g. a chat-green problem
-    phase for one video). Only keys the kit already defines may be overridden: an unknown key would
-    produce a CSS variable no template rule reads, so it is a contract error, not a silent no-op."""
-    out = dict(kit)
-    unknown = sorted(set(overrides or {}) - set(kit))
-    if unknown:
-        raise ValueError(f"edit.json colors: unknown key(s) {', '.join(unknown)}; the brand kit defines {', '.join(sorted(kit))}")
-    out.update(overrides or {})
-    return out
+    phase for one video). A key the kit does not define is a colour of this video only, for its own
+    timeline, scene.css or a variable the template reads with a fallback. The template reads no other,
+    so the log names it: a typing error would otherwise change nothing, in silence."""
+    own = sorted(set(overrides or {}) - set(kit))
+    if own:
+        adlib.log(f"! edit.json colors: {', '.join(own)} não está no kit e vale só neste vídeo, como var(--{own[0]}); "
+                  f"o kit tem {', '.join(sorted(kit))}")
+    return {**kit, **(overrides or {})}
 
 
 def brand_css(colors: dict, font_name: str) -> str:
@@ -1254,8 +1280,11 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
-                                  encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else "")
+                                  + adlib.scene_shape_css(d.get("scenes")), encoding="utf-8")
+    text = ((d.get("scenes") or {}).get("shape") or {}).get("text", 1)
+    if not adlib.SCENE_TEXT_EASY[0] <= text <= adlib.SCENE_TEXT_EASY[1]:
+        adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")
@@ -1271,6 +1300,8 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
         # Whisper queue) and edits without the fields keep the words stage's file byte for byte.
         # Before captions.fitSafe, so the fit measures the groups where they are drawn.
         import safearea
+        for note in capstyle.reading_notes(ed):
+            adlib.log(f"! {note}")
         adlib.write_js(ov / "captions.js", "CAPS", capstyle.apply_to_caps(ed, safearea.read_caps(ov / "captions.js")))
     # window.HOOK: {id, title} of a hook version (engine.js uses title for the opening headline and
     # timelines may branch on HOOK.id); {id: null, title: null} for the main version
@@ -2172,6 +2203,20 @@ def take_voice_gain(k: adlib.Take, wav: Path, measure=None) -> str:
     return f"volume={-20.0 - (measure or loudness)(wav):.2f}dB"
 
 
+def voice_chain(sync: bool = False, rate: int = 48000) -> str:
+    """The treatment of the voice bus. Two of its filters hold the sound back: afftdn two of its steps of rate // 80
+    samples, and alimiter its look-ahead of 5 ms. Together, 1439 samples at 48 kHz: the voice came 30 ms after the mouth.
+
+    `sync` (`mix.voiceSync`) gives the time back where it is lost, at any rate, and the sound is otherwise the same: silence
+    after the last sample, so nothing is cut at the end, and the first samples of afftdn dropped; alimiter has its own switch.
+    It is a choice because a voice that moves changes every video already made (docs/index.html#contratos)."""
+    held = 2 * (rate // 80)
+    before, after, limiter = (f"apad=pad_len={held},", f"atrim=start_sample={held},asetpts=PTS-STARTPTS,", ":latency=1") if sync else ("",) * 3
+    return (f"{before}highpass=f=85,afftdn=nr=12:nf=-40:tn=1,{after}equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
+            "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
+            f"acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false{limiter}")
+
+
 def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
     """(mix, music, track, sfx events, take wavs, receipt or None) of the audio stage. The take words
     must already be loaded (anchors); build.py --plan loads them from its own words dry run."""
@@ -2183,7 +2228,8 @@ def audio_inputs(ed: adlib.Edit, work: Path, cache: Path | None):
                for ev in d.get("sfx", [])]
     # The synth's seeded generator is shared by the build and its hooks. Generate effects on
     # a hit too, so later variants keep the same sequence as a full build.
-    evs = [(t, x, float(ev.get("pan", 0))) for ev, at, until in effects for t, x in sfxlib.expand(ev, at, until)]
+    evs = [(t, x, float(ev.get("pan", 0))) for ev, at, until in effects
+           for t, x in ([(at, sfxfile.samples(ed, ev, at, until))] if ev["type"] == "file" else sfxlib.expand(ev, at, until))]
     audio_takes = [work / f"a_{k.id}.wav" for k in ed.takes]
     receipt = None
     if cache is not None:
@@ -2228,9 +2274,7 @@ def stage_audio(ed: adlib.Edit, work: Path, cache: Path | None = None):
     n = len(ed.takes)
     chains.append(f"anullsrc=r=48000:cl=mono,atrim=0:{ed.intro:.4f}[si]" +
                   (f";anullsrc=r=48000:cl=mono,atrim=0:{ed.end_frames / ed.fps:.4f}[se]" if ed.end_frames else ""))
-    chain = ("highpass=f=85,afftdn=nr=12:nf=-40:tn=1,equalizer=f=220:t=q:w=1.0:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,"
-             "equalizer=f=9000:t=h:g=1.5,agate=threshold=0.012:ratio=2:attack=5:release=180:range=0.35,"
-             "acompressor=threshold=-20dB:ratio=3:attack=6:release=90:makeup=2,alimiter=limit=0.9:level=false")
+    chain = voice_chain(mix.get("voiceSync") is True)
     tail, segs = ("[se]", n + 2) if ed.end_frames else ("", n + 1)
     chains.append("[si]" + "".join(f"[t{i}]" for i in range(n)) + f"{tail}concat=n={segs}:v=0:a=1,{chain},atrim=0:{ed.total:.4f}[v]")
     adlib.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chains), "-map", "[v]", "-ar", "48000", "-c:a", "pcm_s16le", str(work / "voice.wav")])
@@ -2691,16 +2735,16 @@ def write_stems_manifest(work: Path, *, fps: int, frames: int, total: float, mix
 
 def output_paths(ed: adlib.Edit, output: str | None = None, cover_output: str | None = None) -> tuple[Path, Path | None]:
     """Delivery and cover paths: CLI overrides (relative to the current directory) win over
-    edit.json (relative to the repository root). The regression renders elsewhere this way without
+    edit.json (relative to its own folder). The regression renders elsewhere this way without
     editing the approved edit.json."""
     d = ed.data
-    out = Path(output).resolve() if output else repo_path(d["output"])
+    out = Path(output).resolve() if output else ed.rel(d["output"]).resolve()
     cover = d.get("cover")
     if cover_output:
         if not cover or "at" not in cover:
             raise ValueError("--cover-output needs cover.at in edit.json")
         return out, Path(cover_output).resolve()
-    return out, (repo_path(cover["output"]) if cover else None)
+    return out, (ed.rel(cover["output"]).resolve() if cover else None)
 
 
 def compose_receipt(ed: adlib.Edit, work: Path, timing: dict, plan: list[dict] | None) -> StageReceipt:
@@ -3343,7 +3387,7 @@ def main():
         with workspace_lock(root), turns:
             run_build(main_ed, root, versions, stages, args, turns)
     except WordsNotCached as e:
-        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work)}")
+        raise SystemExit(f"--no-whisper: {e}. Rode a etapa words pela fila do Whisper:\n  {whisper_command(args.edit, args.work, len(e.takes))}")
     finally:
         if turns.stages:
             adlib.log(f"tempos: {turns.summary()}")
@@ -3365,14 +3409,14 @@ def set_redo(ed: adlib.Edit, takes: list[str], stages: list[str], no_whisper: bo
 def redo_command(ed: adlib.Edit, work: Path, takes: list[str]) -> str:
     """The queued command that transcribes these takes again over the cached words."""
     root, hook = (work.parents[1], f" --hook {ed.hook['id']}") if ed.hook else (work, "")
-    return f"{whisper_command(str(ed.path), str(root))} --redo-words {','.join(takes)}{hook}"
+    return f"{whisper_command(str(ed.path), str(root), len(takes))} --redo-words {','.join(takes)}{hook}"
 
 
-def whisper_command(edit: str, work: str) -> str:
+def whisper_command(edit: str, work: str, audios: int) -> str:
     """The queued words command for a message (SKILL.md: everything that loads Whisper goes
-    through whisper_lock.py)."""
+    through whisper_lock.py). `audios`: the takes it will hear, which give its place in the queue."""
     python = r".venv\Scripts\python.exe"
-    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" -- {python} '
+    return (f'{python} "{adpaths.SCHEDULER / "whisper_lock.py"}" --audios {audios} -- {python} '
             f'"{Path(__file__).resolve()}" "{edit}" --work "{work}" --stages words,overlay')
 
 
@@ -3422,6 +3466,9 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        if "compose" in stages and getattr(args, "range", None) is None:
+            for warning in old_delivery_warnings(ed, args.output, args.cover_output):
+                adlib.log(f"! {warning}")
         if any(s.kind == "site" for s in ed.sources.values()) and set(stages) & {"overlay", "base", "frames", "compose"}:
             ensure_sites(ed)
         preview_range = getattr(args, "range", None)

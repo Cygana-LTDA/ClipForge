@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { layerRefField } from '../../shared/layer-ref.ts';
 
 export const WIPE_SHAPES = ['circle', 'band'] as const;
@@ -17,7 +17,7 @@ export const clipWipeEntry = defineEntry({
   category: 'motion',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 6, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     content: layerRefField('Camada revelada'),
     shape: { type: 'enum', required: false, default: 'circle', values: [...WIPE_SHAPES], label: 'Forma' },
@@ -28,6 +28,12 @@ export const clipWipeEntry = defineEntry({
     y: { type: 'integer', required: false, default: 960, min: 0, max: 1920, label: 'Foco y (px)', description: 'Só no círculo.' },
     edgeWidth: { type: 'integer', required: false, default: 5, min: 0, max: 16, label: 'Contorno (px)', description: '0 tira o contorno; 1 e 2 são desenhados com 3 px, o mínimo do lint.' },
     edgeColor: { type: 'color', required: false, label: 'Cor do contorno', description: 'Sem valor, a cor de linha da marca.' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'range', minFrames: 6, maxFrames: 36_000 },
+      props: { startAt: { max: 35_994 }, x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 } },
+    },
   },
 });
 

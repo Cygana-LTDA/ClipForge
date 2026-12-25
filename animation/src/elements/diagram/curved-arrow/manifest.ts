@@ -1,7 +1,7 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { LineStyle } from '../draw.ts';
-import { arrowField, drawFramesField, handField, lineStyleField, seedField, strokeWidthField } from '../fields.ts';
+import { arrowField, drawFramesField, handField, lineStyleField, seedField, strokeWidthField, WIDE_ENDS } from '../fields.ts';
 import type { ArrowMode } from '../line.ts';
 
 /** Fields of a curved arrow, shared with the "Lousa dev" template (step kind `arrow`). */
@@ -52,8 +52,9 @@ export const curvedArrowEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: CURVED_ARROW_FIELDS,
+  formats: { horizontal: { props: WIDE_ENDS } },
 });
 
 export interface CurvedArrowProps {

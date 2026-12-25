@@ -1,5 +1,5 @@
 """Luz, sombra e tremor da imagem inteira."""
-import numpy as np
+import numpy as np, formato
 from motor import acaso
 from efeitos import C,XX,YY
 from efeitos import EFEITOS
@@ -17,6 +17,6 @@ def e_feixe(img,t,d,pt,info,para=None,abre=16,cor='#FDEFC6',forca=.22):
     return img
 def e_tremor(img,t,d,pt,info,px=2): k=int(t*12); f=1-t/max(d,.1); return np.roll(img,(int(round((acaso('a',k)*2-1)*px*f)),int(round((acaso('b',k)*2-1)*px*f))),(0,1))
 def e_clarao(img,t,d,pt,info,cor='#FFF8E2',forca=1.): v=np.ceil(max(0,1-t/max(d,.05))*4)/4*forca; return img+(C(cor)-img)*v
-def e_escuro(img,t,d,pt,info,r=70,cor='#0B0B12'): x,y=(pt[0],pt[1]) if pt else (90,150); q=np.hypot(XX-x,(YY-y)*.8); o=img; c=C(cor); o[q>r]=o[q>r]*.45+c*.55; o[q>r*1.35]=o[q>r*1.35]*.4+c*.6; return o
+def e_escuro(img,t,d,pt,info,r=70,cor='#0B0B12'): x,y=(pt[0],pt[1]) if pt else formato.escolhe((90,150),(240,126)); q=np.hypot(XX-x,(YY-y)*.8); o=img; c=C(cor); o[q>r]=o[q>r]*.45+c*.55; o[q>r*1.35]=o[q>r*1.35]*.4+c*.6; return o
 
 EFEITOS.update(feixe=e_feixe,clarao=e_clarao,escuro=e_escuro,tremor=e_tremor)

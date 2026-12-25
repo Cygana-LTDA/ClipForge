@@ -10,9 +10,11 @@ namespace ClipForge.Api.Services.Editing;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SequenceSegmentRequest(Guid Id, Guid? EditRevisionId);
 
+/// <param name="Original">Only in the horizontal: how an original of another shape enters the screen. Omitted, the choice the sequence has.</param>
+/// <param name="Format"><c>vertical</c> or <c>horizontal</c>, chosen by the first revision. Omitted, the vertical, or the one the sequence has.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveSequenceRequest(Guid RequestId, [property: JsonRequired] Guid? ExpectedCurrentRevisionId,
-    string Name, IReadOnlyList<SequenceSegmentRequest> Segments);
+    string Name, IReadOnlyList<SequenceSegmentRequest> Segments, string? Format = null, PictureFit? Original = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SelectSequenceRequest(Guid RevisionId, Guid ExpectedCurrentRevisionId);
@@ -25,7 +27,7 @@ public sealed class SequenceConflictException(string message) : Exception(messag
 
 public sealed partial class SequenceService(IDbContextFactory<AppDbContext> factory, SequenceSourceReader sources, TimeProvider clock,
     ClipForge.Core.Transcripts.ITranscriptSnapshotReader snapshotReader, SequenceBrollAssets brollAssets,
-    SequenceGraphicsAssets? graphicsAssets = null)
+    SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -65,6 +67,9 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
             RequireCurrent(currentId, request.ExpectedCurrentRevisionId);
         }
         var source = await sources.ReadAsync(project, ct);
+        // The shape of the original is measured once, or again for a new choice: every later revision is held to the same bytes.
+        var chosen = currentId is null || request.Original is not null ? await sources.ReadOriginalAsync(project, currentId is null ? request.Format
+            : ToRevision(await FindRevisionAsync(db, projectId, currentId.Value, ct)).Document.Format, request.Original, ct) : null;
 
         // SQLite takes the write lock here. Recheck replay and current revision inside the same
         // transaction as the insert so independent app instances cannot fork the same write.
@@ -75,6 +80,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         RequireCurrent(sequence?.CurrentRevisionId, request.ExpectedCurrentRevisionId);
         if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.SourcePath == project.SourcePath, ct))
             throw new SequenceConflictException("O projeto ou o vídeo original mudou durante a leitura.");
+        SequenceDocument? current = null;
         if (sequence is null)
         {
             sequence = new() { Id = Guid.NewGuid(), ProjectId = projectId };
@@ -82,13 +88,15 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         }
         else
         {
-            var current = ToRevision(await FindRevisionAsync(db, projectId, sequence.CurrentRevisionId, ct));
-            if (current.Document.Source.Sha256 != source.Sha256)
+            current = ToRevision(await FindRevisionAsync(db, projectId, sequence.CurrentRevisionId, ct)).Document;
+            if (current.Source.Sha256 != source.Sha256)
                 throw new SequenceConflictException("O arquivo original tem um SHA-256 diferente do registrado na sequência.");
         }
 
-        var segments = await ResolveSegmentsAsync(db, source, request.Segments, ct);
-        var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments);
+        var format = SequenceFormat.Next(current, request.Format);
+        var original = chosen ?? current?.Original;
+        var segments = await ResolveSegmentsAsync(db, source, request.Segments, format, original, ct);
+        var document = SequenceProjection.Build(sequence.Id, request.Name, source, segments, format, original);
         var result = await AppendAsync(db, sequence, request.RequestId, request.ExpectedCurrentRevisionId, document, client, ct);
         await transaction.CommitAsync(ct);
         return result;
@@ -131,7 +139,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     }
 
     private static async Task<IReadOnlyList<SequenceSegmentInput>> ResolveSegmentsAsync(AppDbContext db,
-        SequenceSource source, IReadOnlyList<SequenceSegmentRequest> segments, CancellationToken ct)
+        SequenceSource source, IReadOnlyList<SequenceSegmentRequest> segments, string? format, SequenceOriginal? original, CancellationToken ct)
     {
         var duration = source.DurationMicroseconds / 1_000_000m;
         if (segments[0].EditRevisionId is null)
@@ -155,6 +163,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
             EditRevisionService.Validate(document, (double)duration);
             if ((decimal)document.StartSeconds >= duration)
                 throw new ArgumentException("O início de um corte está fora da duração medida do original.");
+            RequireCutFits(document, format, original);
             var candidate = candidates.SingleOrDefault(c => c.PromotedClipId == edit.ClipId);
             var captions = document.Captions.Enabled
                 ? document.Captions.Cues.Select(c => new SequenceCaption(c.Id, (decimal)c.StartSeconds, (decimal)c.EndSeconds, c.Text)).ToArray()
@@ -173,6 +182,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     private static void Validate(SaveSequenceRequest request)
     {
         if (request.RequestId == Guid.Empty) throw new ArgumentException("Informe um requestId válido.");
+        SequenceFormat.Stored(request.Format);
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 120)
             throw new ArgumentException("Informe um nome de versão com até 120 caracteres.");
         if (request.Segments is not { Count: >= 1 and <= 50 } ||
@@ -190,6 +200,9 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         if (found is null) return null;
         var replay = ToRevision(found);
         if (found.AssemblyRequestHash is not null || found.ParentRevisionId != request.ExpectedCurrentRevisionId || found.Name != request.Name ||
+            // Only a first revision takes the vertical from the absence of the field; the others may have inherited any format.
+            (request.Format is not null || found.ParentRevisionId is null) && SequenceFormat.Stored(request.Format) != replay.Document.Format ||
+            request.Original is { } original && (original.Fit, original.Background) != (replay.Document.Original?.Fit, replay.Document.Original?.Background) ||
             !replay.Document.Segments.Select(s => new SequenceSegmentRequest(s.Id, s.EditRevisionId)).SequenceEqual(request.Segments))
             throw new SequenceConflictException("Este requestId já pertence a outro pedido de versão.");
         return replay;
@@ -208,15 +221,17 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
     internal static SequenceRevision ToRevision(EditingSequenceRevision row)
     {
         var document = JsonSerializer.Deserialize<SequenceDocument>(row.DocumentJson, Json);
-        if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId ||
-            !((document.BaseVersion == SequenceProjection.Version && document.Assembly is null) ||
-                (document.BaseVersion is SequenceAssembler.Version or SequenceAssembler.FinishVersion && document.Assembly is not null)) ||
+        // What v6 wraps follows the rules of v1–v5.
+        var under = document is null ? null : SequenceFormat.Unwrap(document);
+        if (document is not { Schema: SequenceProjection.Schema } || document.SequenceId != row.SequenceId || under is null ||
+            !((under.BaseVersion == SequenceProjection.Version && under.Assembly is null) ||
+                (under.BaseVersion is SequenceAssembler.Version or SequenceAssembler.FinishVersion && under.Assembly is not null)) ||
             // v5 = graphics over a v1–v4 projection; v4 = B-roll over v1–v3. Each layer exists only with items.
-            !(document.Version == SequenceGraphics.DocumentVersion
-                ? document.Graphics is { Items.Count: > 0, BaseVersion: >= 1 and < SequenceGraphics.DocumentVersion }
-                : document.Graphics is null) ||
-            !((document.Graphics?.BaseVersion ?? document.Version) == SequenceBroll.DocumentVersion
-                ? document.Broll is { Items.Count: > 0 } : document.Broll is null))
+            !(under.Version == SequenceGraphics.DocumentVersion
+                ? under.Graphics is { Items.Count: > 0, BaseVersion: >= 1 and < SequenceGraphics.DocumentVersion }
+                : under.Graphics is null) ||
+            !((under.Graphics?.BaseVersion ?? under.Version) == SequenceBroll.DocumentVersion
+                ? under.Broll is { Items.Count: > 0 } : under.Broll is null))
             throw new InvalidDataException("O documento da sequência é incompatível.");
         return new(Info(row), document);
     }

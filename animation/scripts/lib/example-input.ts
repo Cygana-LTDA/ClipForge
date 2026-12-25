@@ -58,6 +58,11 @@ function editedText(text: string, { brand, edit }: PrepareOptions): string {
   return JSON.stringify(edit ? edit(document) : document);
 }
 
+/** `capture` of a whole frame as PNG, in the size of the document. */
+export function frameCapture({ width, height }: { width: number; height: number }, method: 'beginFrame' | 'captureScreenshot' = 'beginFrame') {
+  return { method, fallback: 'captureScreenshot', format: 'png', quality: null, deviceScaleFactor: 1, outputWidth: width, outputHeight: height };
+}
+
 let bundled: RuntimeBuildOutput | undefined;
 
 /**

@@ -1,8 +1,10 @@
 /** Pure layout of text.scene-title (no React). */
 import type { KeywordShape } from '../../../brand/types.ts';
-import { advance, textWidth, type TypeFace } from '../shared/glyphs.ts';
+import { advance, balanced, textWidth, type TypeFace } from '../shared/glyphs.ts';
 
 export const TITLE_LINES = 3;
+/** On the wide screen two long lines read better than three short ones, and leave the middle of the frame free. */
+const WIDE_TITLE_LINES = 2;
 const MIN_SIZE = 52;
 
 /** Room of each shape around the word, em. */
@@ -59,11 +61,14 @@ function breakLines(face: TypeFace, parts: readonly TitlePart[], size: number, w
   return lines;
 }
 
-/** Largest size, down from `max`, at which the title fits the column in three lines. */
-export function titleLayout(face: TypeFace, text: string, width: number, max: number, shape: KeywordShape): { size: number; lines: TitleLine[] } {
+/** Largest size, down from `max`, at which the title fits the column in three lines; in the horizontal, in two of about the same length. */
+export function titleLayout(face: TypeFace, text: string, width: number, max: number, shape: KeywordShape, horizontal = false): { size: number; lines: TitleLine[] } {
+  const most = horizontal ? WIDE_TITLE_LINES : TITLE_LINES;
   const parts = titleParts(text);
   for (let size = max; ; size -= 2) {
     const lines = breakLines(face, parts, size, width, shape);
-    if (size <= MIN_SIZE || (lines.length <= TITLE_LINES && lines.every((line) => line.width <= width))) return { size, lines };
+    if (size <= MIN_SIZE || (lines.length <= most && lines.every((line) => line.width <= width))) {
+      return { size, lines: horizontal ? balanced(width, (room) => breakLines(face, parts, size, room, shape)) : lines };
+    }
   }
 }

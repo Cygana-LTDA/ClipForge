@@ -56,6 +56,49 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
         }
     }
 
+    /// <summary>The size of the first frame as it is shown. A phone writes a standing video as a lying one with a rotation, and a photo
+    /// says its turn only in the frame, so the frame is asked as well as the stream.</summary>
+    /// <param name="what">How the message names the file.</param>
+    internal async Task<PictureShape> ReadShapeAsync(string path, string what, CancellationToken ct)
+    {
+        try
+        {
+            var result = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "V:0", "-read_intervals", "%+#1",
+                "-show_entries", "stream=width,height,sample_aspect_ratio:stream_side_data=rotation:frame=sample_aspect_ratio:frame_side_data=rotation", "-of", "json", path],
+                ct, timeout: TimeSpan.FromMinutes(2));
+            using var json = JsonDocument.Parse(result.StandardOutput);
+            var stream = json.RootElement.GetProperty("streams").EnumerateArray().First();
+            var frame = json.RootElement.TryGetProperty("frames", out var frames) ? frames.EnumerateArray().FirstOrDefault() : default;
+            return PictureShape.From(stream.GetProperty("width").GetInt32(), stream.GetProperty("height").GetInt32(),
+                Rotation(stream) ?? Rotation(frame) ?? 0, PixelAspect(stream) ?? PixelAspect(frame));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new SequenceMediaException($"A leitura do tamanho da imagem {what} excedeu o tempo limite.");
+        }
+        catch (Exception error) when (error is ProcessFailedException or JsonException or InvalidOperationException or KeyNotFoundException
+            or FormatException or Win32Exception)
+        {
+            throw new SequenceMediaException($"Não foi possível ler o tamanho da imagem {what}. Confira o arquivo e o ffprobe.");
+        }
+
+        static double? Rotation(JsonElement item) => item.ValueKind == JsonValueKind.Object && item.TryGetProperty("side_data_list", out var data)
+            ? data.EnumerateArray().Select(side => double.TryParse(GetText(side, "rotation"), CultureInfo.InvariantCulture, out var angle) ? angle : (double?)null)
+                .FirstOrDefault(angle => angle is not null) : null;
+
+        // Absent or 0:1 means that the file does not say.
+        static double? PixelAspect(JsonElement item) => item.ValueKind == JsonValueKind.Object && GetText(item, "sample_aspect_ratio")?.Split(':') is [var across, var down] &&
+            int.TryParse(across, out var x) && int.TryParse(down, out var y) && x > 0 && y > 0 ? (double)x / y : null;
+    }
+
+    /// <summary>What the document of a sequence keeps about its original: nothing in the vertical, whose framing asks no question.</summary>
+    /// <exception cref="ArgumentException">The original has another shape and nobody said how it enters. The message says the choices.</exception>
+    internal async Task<SequenceOriginal?> ReadOriginalAsync(Project project, string? format, PictureFit? choice, CancellationToken ct)
+    {
+        if (SequenceHorizontal.Is(format)) return SequenceHorizontalPicture.Original(await ReadShapeAsync(project.SourcePath, "do original", ct), choice);
+        return choice is null ? null : throw new ArgumentException("O campo original só vale no vídeo deitado. No vertical, o enquadramento é de cada trecho.");
+    }
+
     // The original was released. Its identity is what the sequences were cut from, and the kept file stands for it only while
     // its own bytes are the ones that were checked.
     private static async Task<SequenceSource> ReadKeptAsync(Project project, Sources.KeptSource kept, CancellationToken ct)
@@ -109,4 +152,4 @@ public sealed class SequenceSourceReader(IExternalProcessRunner runner)
         ? value : throw new InvalidDataException();
 }
 
-public sealed class SequenceMediaException(string message) : Exception(message);
+public class SequenceMediaException(string message) : Exception(message);

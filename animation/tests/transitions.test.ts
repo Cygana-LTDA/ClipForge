@@ -181,12 +181,26 @@ describe('<Composition> with transitions', () => {
     }
   });
 
+  /** Points by word as frames: the same scene twice cannot be at the time of the same words both times. */
+  const withWordsOnFrames = (scene: ResolvedScene, words: ResolvedComposition['words']): ResolvedScene => (scene.kind !== 'layers' ? scene : {
+    ...scene,
+    layers: scene.layers.map((layer) => ({
+      ...layer,
+      props: JSON.parse(JSON.stringify(layer.props), (_, value) => {
+        if (typeof value?.word !== 'number' || !('value' in value)) return value;
+        const { word, ...point } = value;
+        return { frame: words![word].startFrame - scene.startFrame - layer.startFrame, ...point };
+      }),
+    })),
+  });
+
   test('no id of one side can be used by the other, with the same scene on both', () => {
     let ids = 0;
     for (const name of EXAMPLES) {
       const base = example(name);
-      for (const scene of base.scenes) {
-        if (scene.durationFrames < 8) continue;
+      for (const written of base.scenes) {
+        if (written.durationFrames < 8) continue;
+        const scene = withWordsOnFrames(written, base.words);
         const twin: ResolvedScene = { ...scene, id: `${scene.id.slice(0, -4)}ffff`, startFrame: scene.durationFrames, endFrame: 2 * scene.durationFrames, transition: fade(4) };
         const composition: ResolvedComposition = { ...base, durationFrames: twin.endFrame, scenes: [{ ...scene, startFrame: 0, endFrame: scene.durationFrames, transition: { kind: 'cut' } }, twin] };
         const defined = new Map<string, string>();

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { layerRefField } from '../../shared/layer-ref.ts';
 
 /**
@@ -15,7 +15,7 @@ export const zoomPulseEntry = defineEntry({
   category: 'motion',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 6, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     content: layerRefField('Camada que pulsa'),
     at: { type: 'list', required: false, min: 0, max: 6, of: { type: 'integer', min: 0, max: 5394 }, label: 'Quadros do pulso', description: 'Sem valor (nem cueWords), um pulso no quadro 0.' },
@@ -24,6 +24,12 @@ export const zoomPulseEntry = defineEntry({
     frames: { type: 'integer', required: false, default: 8, min: 4, max: 24, label: 'Quadros do pulso, ida e volta' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Ponto x (px)' },
     y: { type: 'integer', required: false, default: 960, min: 0, max: 1920, label: 'Ponto y (px)' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'range', minFrames: 6, maxFrames: 36_000 },
+      props: { at: { of: { max: 35_994 } }, x: { default: 960, max: 1920 }, y: { default: 540, max: 1080 } },
+    },
   },
 });
 

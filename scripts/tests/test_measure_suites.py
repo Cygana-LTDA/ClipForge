@@ -36,7 +36,7 @@ def test_each_suite_runs_alone_under_measure_and_the_table_is_written(tmp_path, 
     assert "| `core` | 1 |" in text and "| `api` | não medida |" in text
     assert "| 2.50 | `a::devagar/x` |" in text
     cmd = measure_suites.command("py", "core", tmp_path / "core", None)
-    assert cmd[1:4] == [str(measure_suites.SCHEDULER), "--measure", "--"] and cmd[-1] == "core"
+    assert cmd[1:6] == [str(measure_suites.SCHEDULER), "--measure", "--hold-s", "900", "--"] and cmd[-1] == "core"
 
 
 def test_a_measured_suite_is_not_measured_again_unless_asked(tmp_path, monkeypatch, capsys):
@@ -51,5 +51,5 @@ def test_a_measured_suite_is_not_measured_again_unless_asked(tmp_path, monkeypat
     capsys.readouterr()
     assert measure_suites.main(["--plano", "--saida", str(tmp_path)]) == 0
     plan = capsys.readouterr().out
-    assert "scripts: já medida" in plan and "--measure -- py" in plan and ran == ["scripts", "scripts"]
+    assert "scripts: já medida" in plan and "--measure --hold-s 900 -- py" in plan and ran == ["scripts", "scripts"]
     assert measure_suites.main(["nada"]) == 2

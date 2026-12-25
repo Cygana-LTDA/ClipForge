@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 
 export const POP_SHAPES = ['balloon', 'none'] as const;
 export const POP_TAILS = ['left', 'right'] as const;
@@ -17,7 +17,7 @@ export const titlePopEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 900 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 48, maxLines: 3, label: 'Texto' },
     shape: { type: 'enum', required: false, default: 'balloon', values: [...POP_SHAPES], label: 'Forma' },
@@ -27,6 +27,14 @@ export const titlePopEntry = defineEntry({
     from: { type: 'number', required: false, default: 0.9, min: 0.7, max: 1, label: 'Escala em que surge' },
     y: { type: 'integer', required: false, default: 760, min: 300, max: 1300, label: 'Centro (px)' },
     size: { type: 'integer', required: false, default: 120, min: 48, max: 180, label: 'Tamanho máximo (px)' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        y: { default: 400, min: 120, max: 960 },
+        size: { default: 128, max: 220 },
+      },
+    },
   },
 });
 

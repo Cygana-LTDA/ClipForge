@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 
 export const TIMELINE_CURRENT = ['block', 'text'] as const;
@@ -18,7 +18,7 @@ export const timelineScrollEntry = defineEntry({
   category: 'data',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 1800 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     items: {
       type: 'list',
@@ -39,6 +39,14 @@ export const timelineScrollEntry = defineEntry({
     cueWords: cueWordsField(8, 'etapa'),
     current: { type: 'enum', required: false, default: 'block', values: [...TIMELINE_CURRENT], label: 'Etapa atual', description: '`block` enche o card na cor da marca; `text` só pinta o título.' },
     y: { type: 'integer', required: false, default: 780, min: 400, max: 1100, label: 'Altura em que a câmera para (px)' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        items: { of: { fields: { text: { maxLines: 3 } } } },
+        y: { default: 390, min: 280, max: 800, description: 'Meio do conjunto, linha e cards.' },
+      },
+    },
   },
 });
 

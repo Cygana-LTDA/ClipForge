@@ -20,19 +20,24 @@ Código: `frontend/src/animation/`. Rota registrada em
 
 | Área | O que faz |
 |---|---|
-| Lista de animações | Cria um projeto (`POST /projects`) e lista os existentes. |
+| Lista de animações | Cria um projeto (`POST /projects`), vertical ou horizontal, e lista os existentes com o formato. A horizontal já nasce com a revisão 1; depois disso o formato não muda (`docs/index.html#formato-video`). |
 | Revisões | Histórico imutável (número, data, cenas, duração, avisos, SHA-256). "Abrir" carrega os bytes gravados no editor; "Tornar atual" só move o ponteiro (`PUT /projects/{id}/current`). |
 | Cenas | Lista com ordem, template ou número de camadas, duração escrita (quadros ou palavras) e quadros resolvidos. Subir, descer, duplicar (IDs novos), remover e adicionar cena de template ou de camadas. Clicar numa cena leva o Player ao primeiro quadro dela. |
 | Aba Cena | Nome, tempo (`durationFrames` ou `wordStart`/`wordEnd`), template e o **formulário de props gerado do manifesto** (`GET /manifest`); o campo de superfície lista só as da marca do documento. Cenas de camadas: elemento, `startFrame`, `endFrame`, `z` e props de cada camada. |
+| Pontos de um valor que se move | «Editar o movimento», no campo da camada: o desenho do valor no tempo. Um ponto vai para os lados (quadro inteiro, sem passar do vizinho) ou para cima e para baixo (valor), um de cada vez; setas do teclado, Delete e os números fazem o mesmo. Tocar no desenho leva a prévia àquele quadro, e «Pôr ponto no quadro N» cria um ali, com o valor que já se via. Ponto por palavra, por nó ou contado do fim continua assim: «Soltar da palavra» é um botão à parte. Num valor fixo, «Fazer se mover» cria o primeiro ponto. |
+| Curva de um valor que se move | No mesmo lugar, abaixo dos pontos: um trecho por vez, com as formas em miniatura, o desenho com alças de arrastar (também pelas setas do teclado) e os números ao lado. Escreve no documento o mesmo texto que o agente escreve (`speed(0.1,0.6)`). «Ver o ritmo» toca o trecho no tempo real; «Mostrar o meio na prévia» leva o Player até ele. Serve também para a curva de um vínculo. |
+| Caminho | «Arrastar na prévia», no campo do caminho: os nós sobre a imagem, em pé ou deitada, com os puxadores do nó escolhido. O nó pode ser suave (a curva sai dos vizinhos), ter puxadores ou ser um canto. «Pôr nó depois» não muda a linha; «Apagar nó» muda, e o andamento preso a ele vira o número onde estava. Um pontinho por quadro mostra o ritmo. Setas do teclado, Delete e números fazem o mesmo. |
 | Aba Dados | Editor mínimo de `data[]`: ID, rótulo, unidade, curva, pontos (`x, y` por linha) e fonte (publicador, título, URL, data de acesso). |
 | Aba Documento | Marca, destino (post ou anúncio), formato fixo e o bloco `audio` (somente leitura). |
 | Aba JSON | O documento cru. É o texto enviado à API, byte a byte. "Formatar" reescreve com indentação de 2 espaços. |
-| Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. |
-| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). |
+| Desfazer e refazer | Botões no alto e Ctrl+Z / Ctrl+Y; dentro de um campo de texto, o Ctrl+Z é o do navegador. Um arraste é um passo. Desfazer tudo devolve os bytes abertos. Abrir outra revisão recomeça a lista. |
+| Prévia no celular | Com um movimento aberto, a imagem fica pequena e presa no alto enquanto se arrasta; o resto da prévia fica embaixo do editor. |
+| Player | Desenha o quadro com o mesmo `<Composition>` e o mesmo registro de componentes do renderer. Scrub, quadro a quadro, número do quadro, reproduzir/pausar, repetir e faixa de cenas. A partir de 1 min, também tempo em minutos, saltos de 10 s, cena anterior e próxima e «Editar cena N». |
+| Guias de área segura | Só na prévia: mínima (topo 120, base 340, esquerda 48, direita 130; bloqueia no lint) e conservadora (topo 200, base 540, esquerda 70, direita 200; aviso), com a linha de legenda em y 1460 (base 460; em documento de anúncio, a guia vira a área livre dos anúncios; valores da área segura orgânica de 15/12/2026, `animation/src/lint/math.ts`). Na horizontal, a área de texto e a faixa da legenda. |
 | Paridade | Pede o PNG do quadro atual ao backend (`GET …/frames/{n}`) e mostra lado a lado, sobreposto com opacidade ou em "Diferença" (preto = igual). |
 | Validação e lint | Validador TypeScript do pacote a cada edição; "Validar na API" roda o validador em C#; a recusa 422 ao salvar aparece igual. Clicar numa issue foca o campo do `path`. |
-| Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. Se a entrega voltar 422 `animation.lint_blocking`, o cartão lista as issues do lint (código, path, mensagem, dica, quadro). |
-| Lint de layout | "Rodar lint" chama `POST …/revisions/{rev}/lint` ([`lint.md`](lint.md)) na revisão aberta: estado de carregamento (~1 min), falha, contagem de erros e avisos, se bloqueia a entrega, e as issues com o quadro da pior ocorrência. Clicar numa issue foca o campo do `path`. |
+| Render | Rascunho (720 × 1280) e entrega (1080 × 1920) da revisão aberta, com progresso, etapa, cancelamento, falha com `code`/`message`/stderr e, no fim, o probe, o vídeo e o link do MP4. A entrega confere o lint primeiro. Recusada por ele (`animation.lint_blocking`), o cartão lista as issues (código, path, mensagem, dica, quadro). |
+| Lint de layout | "Rodar lint" chama `POST …/revisions/{rev}/lint` ([`lint.md`](lint.md)) na revisão aberta e acompanha o job na fila: progresso, motivo da espera, cancelamento, falha, contagem de erros e avisos, se bloqueia a entrega, e as issues com o quadro da pior ocorrência. Clicar numa issue foca o campo do `path`. |
 | Intercâmbio | Exporta o pacote da revisão atual (`POST …/package`: idioma, briefing, marca, narração opcional) como `clipforge-animation-package_<projeto>_rev<N>_<idioma>.json`. Importa a resposta em dois passos: o arquivo é validado por `…/imports/preview` (veredito, revisão base, o que muda, issues com caminho) e só é gravado por `…/imports/apply` depois de uma confirmação explícita; 409 pede um pacote novo, 422 lista as issues e reimportar o mesmo arquivo mostra "já aplicado", sem duplicar. A narração do pacote é informada por UUID (o Studio não lista narrações). |
 | Guia da marca | Painel de leitura de `GET /brands/{marca}/guide`: tom, faça/não faça, ritmo, cores com amostra, fontes na própria fonte do kit, movimento e templates "quando usar". Não edita nada. |
 | Pontos de aprovação | Roteiro, voz, primeiro corte e final, como marcadores **locais** (localStorage deste navegador). |
@@ -47,7 +52,7 @@ Código: `frontend/src/animation/`. Rota registrada em
 - **Fluidez não se mede no painel do navegador do app.** Ali a mesma animação
   mostra de 1 a 18 quadros por segundo, e no Chrome sem janela roda de 56 a 60.
   Meça no Chrome sem janela antes de dizer que algo trava; o MP4 não depende disso.
-- **Mesmo ambiente do renderer.** O palco é desenhado em 1080 × 1920 e só
+- **Mesmo ambiente do renderer.** O palco é desenhado no tamanho do documento e só
   escalado na tela. O hospedeiro do palco descarta os estilos do app (fonte,
   cor, `box-sizing`, regras de `h1`), como a página do renderer, que não tem
   CSS. As fontes são os arquivos dos kits de marca declarados no manifesto,
@@ -104,14 +109,18 @@ quadro: no Studio, o campo "Quadro" do Player leva direto a ele.
 
 ## Limites atuais
 
-- Assets (imagem, vídeo, áudio) ainda não têm rota de importação nem de
-  leitura na API: props `asset` aceitam só o UUID digitado e o Player não
-  carrega arquivos de asset.
 - Narração: o validador local não enxerga transcrições nem revisões de
   narração. Documentos com `audio.narration` ou cenas por palavras precisam de
   "Validar na API"; o Player usa a composição devolvida pela API nesse caso.
+- Repetição, tremor, fonte de um vínculo e o `id` de um nó ainda se editam na aba
+  JSON.
+- Num caminho levado por outra camada (`motion.move`, um grupo), a linha de editar
+  fica no lugar escrito, e a tela avisa que o desenho pode sair deslocado.
+- Com um ponto por palavra, o desenho dos pontos só aparece com a composição da
+  API; os números e a forma da curva continuam ali.
 - O lint de layout mede a revisão **salva**, não o texto do editor; o Studio
   não roda o lint sozinho (só pelo botão ou na recusa da entrega).
+- Template, elemento ou versão sem o tamanho do projeto aparece desativado, com o motivo.
 - A comparação "Diferença" é visual (modo de mesclagem); o Studio não calcula
   uma diferença numérica de pixels.
 - Os pontos de aprovação são locais ao navegador; não há rota de aprovação na

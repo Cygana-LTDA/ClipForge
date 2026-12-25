@@ -44,8 +44,8 @@ novas acrescentam, para você escolher:
 
 | Entrada | O que dá para escolher |
 |---|---|
-| `text.caption` v5 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
-| `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2, `flow.handoff` v2, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
+| `text.caption` v5 e v6 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
+| `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2 e v3, `flow.handoff` v2 e v3, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
 | `text.title-band` v2 | A faixa segue a marca, então `textColor` é obrigatória. |
 | `scene.support-desk` v4 | `area: "ad"` afasta a câmera e deixa o HD e o notebook na área que nenhum anúncio cobre. |
 | `scene.light-studio` v3 | O bloco de recados inteiro dentro da margem conservadora. |
@@ -55,7 +55,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
 
 ## Montar o documento
 
-- `clipforge.animation-document` **v2**, 1080 × 1920 a 30 fps, `brand` do
+- `clipforge.animation-document` **v2**, 1080 × 1920 ou 1920 × 1080 a 30 fps, `brand` do
   guia que você leu.
 - `audio.narration`: o bloco `work/audio-narration.json` (`narrationRevisionId`,
   `transcriptRevisionId`, `transcriptContentHash`). Copie-o sem mudar.
@@ -83,7 +83,7 @@ avisar texto e legenda fora da área livre dos anúncios. Não muda o desenho.
   desconhecida. O documento é gravado **como foi escrito**: não o reformate entre
   a validação e a gravação.
 - A duração é do estilo; a validação avisa acima de 90 s e recusa acima de
-  180 s.
+  180 s. Na horizontal não há aviso, e o limite é 20 min.
 
 ## Tropeços já vistos
 

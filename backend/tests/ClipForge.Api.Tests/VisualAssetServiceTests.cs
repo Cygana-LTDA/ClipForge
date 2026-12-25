@@ -1,20 +1,21 @@
-using System.Net;
 using System.Security.Cryptography;
 using ClipForge.Api.Data;
+using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.VisualAssets;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class VisualAssetServiceTests
+public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("asset-request", "asset-run", "clipforge-visual-asset-curator", "1.0.0");
@@ -27,13 +28,12 @@ public sealed class VisualAssetServiceTests
     [Fact]
     public async Task Local_import_preserves_media_and_provenance_without_providers()
     {
-        using var lab = new AssetSandbox();
+        using var lab = new AssetSandbox(migrated);
         var project = await lab.SeedProjectAsync();
         var assets = lab.OpenAssets();
         var before = await assets.GetAsync(project.Id, Ct);
         Assert.True(before.Capabilities.CanImport);
         Assert.False(before.Capabilities.CanCurate);
-        Assert.All(before.Providers, provider => Assert.False(provider.Configured));
 
         using var deniedStream = OpenPng();
         var denied = await Assert.ThrowsAsync<ProductionRequestException>(() =>
@@ -66,7 +66,7 @@ public sealed class VisualAssetServiceTests
     [Fact]
     public async Task Selection_requires_current_human_decision_and_reports_only_current_credits()
     {
-        using var lab = new AssetSandbox();
+        using var lab = new AssetSandbox(migrated);
         var project = await lab.SeedProjectAsync();
         var script = await lab.ApproveScriptAsync(project);
         var assets = lab.OpenAssets();
@@ -114,116 +114,44 @@ public sealed class VisualAssetServiceTests
     }
 
     [Fact]
-    public async Task Provider_cache_survives_restart_and_authorized_download_survives_provider_expiry()
+    public async Task Assets_saved_from_the_removed_providers_still_open_select_and_credit()
     {
-        using var lab = new AssetSandbox();
+        using var lab = new AssetSandbox(migrated);
         var project = await lab.SeedProjectAsync();
-        using var transport = new FixtureTransport(await FixtureAsync("pexels-photo.json"), await FixtureAsync("pixabay-video.json"));
-        var options = new VisualAssetProviderOptions { PexelsApiKey = "fake-pexels", PixabayApiKey = "fake-pixabay" };
-        var initial = lab.OpenAssets(transport, options);
-        var search = new VisualAssetSearchQuery("pexels", "image", "Estuary", "landscape", 1600, null, null, null);
-        var searched = await initial.SearchAsync(project.Id, search, Ct);
-        var result = Assert.Single(searched.Items);
-        Assert.Equal(TimeSpan.FromHours(24), searched.ExpiresAt - searched.CachedAt);
-        var reopened = lab.OpenAssets(transport, options);
-        var filtered = await reopened.SearchAsync(project.Id, search with { Q = "Estuary  ", MinWidth = 2000 }, Ct);
-        Assert.Empty(filtered.Items);
-        Assert.Equal(1, transport.PexelsSearches);
-        var video = await reopened.SearchAsync(project.Id, new("pixabay", "video", "Estuary", "landscape", 1280, 720, 10, 15), Ct);
-        Assert.Equal(12, Assert.Single(video.Items).DurationSeconds);
-        Assert.Equal(1, transport.PixabaySearches);
+        var script = await lab.ApproveScriptAsync(project);
+        var assets = lab.OpenAssets();
+        foreach (var (provider, license) in new[] { ("pexels", "Pexels License"), ("pixabay", "Pixabay Content License") })
+        {
+            using var image = OpenPng();
+            var id = (await assets.ImportLocalAsync(project.Id, LocalProvenance with { Title = provider }, image, provider, Ct)).Asset.Id;
+            await lab.MarkAsDownloadedAsync(id, provider, license);
+        }
 
-        var download = new DownloadVisualAssetInput("pexels", result.Id, false, "Conferido para laboratório", Actor: Agent);
-        var unauthorized = await Assert.ThrowsAsync<ProductionRequestException>(() => reopened.DownloadAsync(project.Id, download, "denied", Ct));
-        Assert.Equal("authorization_required", unauthorized.Code);
-        Assert.Equal(0, transport.Downloads);
-        var saved = await reopened.DownloadAsync(project.Id, download with { Authorized = true }, "provider-asset", Ct);
-        Assert.Equal("Pexels License", saved.Asset.License);
-        Assert.Equal("Synthetic fixture creator", saved.Asset.Creator);
-        Assert.Equal(1, transport.Downloads);
-        lab.Clock.Now = lab.Clock.Now.AddHours(25);
-        var offline = lab.OpenAssets();
-        var replay = await offline.DownloadAsync(project.Id, download with { Authorized = true }, "provider-asset", Ct);
-        Assert.True(replay.Replayed);
-        Assert.Equal(saved.Asset.Id, replay.Asset.Id);
-        var expired = await Assert.ThrowsAsync<ProductionRequestException>(() =>
-            offline.DownloadAsync(project.Id, download with { Authorized = true }, "expired", Ct));
-        Assert.Equal("asset_result_expired", expired.Code);
-        var content = await offline.GetContentAsync(project.Id, saved.Asset.Id, Ct);
-        Assert.Equal(Png, await File.ReadAllBytesAsync(content.AbsolutePath, Ct));
-        Assert.Single((await offline.GetAsync(project.Id, Ct)).Library);
-    }
-
-    [Theory]
-    [InlineData("pexels", "Retry-After", "90", 90, "90 s")]
-    [InlineData("pixabay", "X-RateLimit-Reset", "42", 42, "42 s")]
-    [InlineData("pixabay", "Retry-After", "7200", 7200, "2 h")]
-    // On Pexels this header is the turn of the monthly quota, not a wait.
-    [InlineData("pexels", "X-Ratelimit-Reset", "1790000000", null, "Aguarde")]
-    [InlineData("pixabay", "X-RateLimit-Reset", "logo", null, "Aguarde")]
-    public async Task Quota_reports_the_wait_and_holds_new_searches_until_it_ends(string provider, string header, string value,
-        int? seconds, string message)
-    {
-        using var lab = new AssetSandbox();
-        var project = await lab.SeedProjectAsync();
-        using var transport = new QuotaTransport(header, value);
-        var assets = lab.OpenAssets(transport, new() { PexelsApiKey = "fake-pexels", PixabayApiKey = "fake-pixabay" });
-        var query = new VisualAssetSearchQuery(provider, "image", "Estuary", null, null, null, null, null);
-
-        var refused = await SearchAsync();
-        Assert.Equal((429, "asset_provider_quota"), (refused.StatusCode, refused.Code));
-        Assert.Equal(seconds, refused.RetryAfter?.TotalSeconds);
-        Assert.Contains(message, refused.Message);
-        Assert.DoesNotContain("fake-", refused.ToString());
-
-        await SearchAsync();
-        Assert.Equal(seconds is null ? 2 : 1, transport.Requests);
-        lab.Clock.Now = lab.Clock.Now.AddSeconds(seconds ?? 0);
-        await SearchAsync();
-        Assert.Equal(seconds is null ? 3 : 2, transport.Requests);
-
-        Task<ProductionRequestException> SearchAsync() =>
-            Assert.ThrowsAsync<ProductionRequestException>(() => assets.SearchAsync(project.Id, query, Ct));
+        var state = await lab.OpenAssets().GetAsync(project.Id, Ct);
+        Assert.Equal(["pexels", "pixabay"], state.Library.Select(asset => asset.Provider).Order());
+        foreach (var (asset, scene) in state.Library.Zip(state.Scenes))
+        {
+            Assert.Equal(Png, await File.ReadAllBytesAsync((await assets.GetContentAsync(project.Id, asset.Id, Ct)).AbsolutePath, Ct));
+            await assets.SelectAsync(project.Id, scene.Id, new(script.Id, null, asset.Id, true), $"use-{asset.Provider}", Ct);
+        }
+        Assert.Equal([("pexels", "Fotógrafo", "Pexels License"), ("pixabay", "Fotógrafo", "Pixabay Content License")],
+            (await assets.GetCreditsAsync(project.Id, Ct)).Credits.Select(credit => (credit.Provider, credit.Creator, credit.License)));
     }
 
     [Fact]
-    public async Task The_wait_reaches_the_client_as_header_and_field()
+    public async Task Only_the_local_library_has_routes()
     {
-        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext
-        {
-            RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
-        };
-        using var body = new MemoryStream();
-        context.Response.Body = body;
-        var result = await ProductionEditorialHttp.ReadAsync<string>(() =>
-            throw new ProductionRequestException(429, "asset_provider_quota", "espera") { RetryAfter = TimeSpan.FromSeconds(41.2) });
-        await result.ExecuteAsync(context);
-        Assert.Equal((429, "42"), (context.Response.StatusCode, context.Response.Headers.RetryAfter.ToString()));
-        Assert.Contains("\"retryAfterSeconds\":42", System.Text.Encoding.UTF8.GetString(body.ToArray()));
-    }
-
-    [Fact]
-    public async Task Api_keys_never_reach_the_database_or_the_answer()
-    {
-        using var lab = new AssetSandbox();
-        var project = await lab.SeedProjectAsync();
-        using var transport = new FixtureTransport(await FixtureAsync("pexels-photo.json"), await FixtureAsync("pixabay-video.json"));
-        var assets = lab.OpenAssets(transport, new() { PexelsApiKey = "fake-pexels", PixabayApiKey = "fake-pixabay" });
-        foreach (var query in new VisualAssetSearchQuery[]
-            { new("pexels", "image", "Estuary", null, null, null, null, null), new("pixabay", "video", "Estuary", null, null, null, null, null) })
-            Assert.DoesNotContain("fake-", System.Text.Json.JsonSerializer.Serialize(await assets.SearchAsync(project.Id, query, Ct)));
-        Assert.All(Directory.GetFiles(lab.DatabaseFolder), file =>
-        {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
-            Assert.DoesNotContain("fake-", reader.ReadToEnd());
-        });
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddVisualAssets();
+        await using var app = builder.Build();
+        app.MapVisualAssetEndpoints();
+        const string root = "/api/production-projects/{id:guid}/assets";
+        Assert.Equal([root, $"{root}/credits", $"{root}/imports/local", $"{root}/scenes/{{sceneId:guid}}/selection", $"{root}/{{assetId:guid}}/content"],
+            ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>()
+                .Select(endpoint => endpoint.RoutePattern.RawText!.TrimEnd('/')).Order(StringComparer.Ordinal));
     }
 
     private static MemoryStream OpenPng() => new(Png, writable: false);
-
-    private static Task<string> FixtureAsync(string name) =>
-        File.ReadAllTextAsync(RepositoryRoot.PathOf("skills", "clipforge-visual-asset-curator", "fixtures", name), Ct);
 
     private sealed class AssetSandbox : IDisposable
     {
@@ -231,27 +159,34 @@ public sealed class VisualAssetServiceTests
         private readonly AppPaths paths;
         private readonly TestDbFactory factory;
 
-        public AssetSandbox()
+        public AssetSandbox(MigratedDatabase migrated)
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
             var connection = new SqliteConnectionStringBuilder
             {
                 DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
             };
+            migrated.CopyTo(connection.DataSource);
             factory = new TestDbFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
         }
 
         public TestClock Clock { get; } = new();
-        public string DatabaseFolder => Path.Combine(paths.Root, "database");
 
-        public VisualAssetService OpenAssets(HttpMessageHandler? handler = null, VisualAssetProviderOptions? options = null) =>
-            new(factory, new VisualAssetStorage(paths, new PngProbe()),
-                new VisualAssetProviderService(factory, new TestClientFactory(handler), Options.Create(options ?? new()), Clock), Clock);
+        public VisualAssetService OpenAssets() => new(factory, new VisualAssetStorage(paths, new PngProbe()), Clock);
+
+        /// <summary>Leaves the rows as the removed download wrote them.</summary>
+        public async Task MarkAsDownloadedAsync(Guid id, string provider, string license)
+        {
+            await using var db = factory.CreateDbContext();
+            await db.Set<VisualAsset>().Where(row => row.Id == id).ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.Provider, provider).SetProperty(row => row.Creator, "Fotógrafo")
+                .SetProperty(row => row.SourceUrl, $"https://{provider}.com/photo/1/").SetProperty(row => row.License, license), Ct);
+            await db.Set<VisualAssetOperation>().Where(row => row.AssetId == id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Action, "download_asset"), Ct);
+        }
 
         public async Task<ProductionDetail> SeedProjectAsync()
         {
-            await using (var db = factory.CreateDbContext())
-                await db.Database.MigrateAsync(Ct);
             var production = OpenProduction();
             var project = (await production.CreateAsync(new(new("Estuary", "en", "Viewers", "16:9", 30), null), "project", Ct)).Detail;
             return (await production.ReviewAsync(project.Id, project.CurrentRevisionId, new("approved", true, null, null), "brief", Ct)).Detail;
@@ -287,59 +222,6 @@ public sealed class VisualAssetServiceTests
     private sealed class TestDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
     {
         public AppDbContext CreateDbContext() => new(options);
-    }
-
-    private sealed class TestClientFactory(HttpMessageHandler? handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) =>
-            new(handler ?? throw new InvalidOperationException("O modo local não deve chamar o provedor."), disposeHandler: false);
-    }
-
-    private sealed class FixtureTransport(string pexels, string pixabay) : HttpMessageHandler
-    {
-        public int PexelsSearches { get; private set; }
-        public int PixabaySearches { get; private set; }
-        public int Downloads { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            var uri = Assert.IsType<Uri>(request.RequestUri);
-            HttpContent content;
-            switch (uri.Host)
-            {
-                case "api.pexels.com":
-                    PexelsSearches++;
-                    Assert.Equal("fake-pexels", Assert.Single(request.Headers.GetValues("Authorization")));
-                    content = new StringContent(pexels);
-                    break;
-                case "pixabay.com":
-                    PixabaySearches++;
-                    Assert.Contains("key=fake-pixabay", uri.Query);
-                    content = new StringContent(pixabay);
-                    break;
-                case "images.pexels.com":
-                    Downloads++;
-                    Assert.False(request.Headers.Contains("Authorization"));
-                    content = new ByteArrayContent(Png);
-                    break;
-                default:
-                    throw new InvalidOperationException($"Transporte não simulado: {uri.Host}");
-            }
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
-        }
-    }
-
-    private sealed class QuotaTransport(string header, string value) : HttpMessageHandler
-    {
-        public int Requests { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Requests++;
-            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("API rate limit exceeded") };
-            Assert.True(response.Headers.TryAddWithoutValidation(header, value));
-            return Task.FromResult(response);
-        }
     }
 
     private sealed class PngProbe : IExternalProcessRunner

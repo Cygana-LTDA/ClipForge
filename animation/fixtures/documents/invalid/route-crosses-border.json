@@ -1,0 +1,141 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "map.route",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {
+            "stops": [
+              {
+                "lat": -12,
+                "lon": -77
+              },
+              {
+                "lat": 35.7,
+                "lon": 139.7
+              },
+              {
+                "lat": 37.8,
+                "lon": -122.4
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "map.route",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "stops": [
+              {
+                "lat": 35.7,
+                "lon": 139.7
+              },
+              {
+                "lat": 37.8,
+                "lon": -122.4
+              }
+            ],
+            "centerLongitude": 180
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "map.route",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "stops": [
+              {
+                "lat": 35.7,
+                "lon": 139.7
+              },
+              {
+                "lat": 37.8,
+                "lon": -122.4
+              }
+            ],
+            "projection": "azimuthal-equal-area"
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "map.route",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "stops": [
+              {
+                "lat": 35.7,
+                "lon": 139.7
+              },
+              {
+                "lat": 37.8,
+                "lon": -122.4
+              }
+            ],
+            "focus": [
+              "JP",
+              "US"
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "map.route",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "stops": [
+              {
+                "lat": 0,
+                "lon": 10
+              },
+              {
+                "lat": 0,
+                "lon": -30
+              }
+            ],
+            "centerLongitude": 170
+          }
+        }
+      ]
+    }
+  ]
+}

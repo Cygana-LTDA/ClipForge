@@ -3,7 +3,9 @@ import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useProje
 import { TerritoryLayer } from '../../../elements/map/territory-morph/TerritoryMorph.tsx';
 import { morphState } from '../../../elements/map/timing.ts';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
+import { repaintKey } from '../../../elements/text/shared/repaint.ts';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import type { MapsTimelineProps, TimelineKeyframe } from './manifest.ts';
 
@@ -23,7 +25,24 @@ export const TIMELINE_LAYOUT = {
   footnoteTop: 1440,
   footnoteSize: 26,
 } as const;
-const L = TIMELINE_LAYOUT;
+
+/**
+ * Horizontal (1920 × 1080): year and label in a column on the left, the map
+ * on the right running to the top and right edges and fading out above the
+ * caption band and beside the column, the source line below the band. The year
+ * stays put when a keyframe has no label.
+ */
+export const TIMELINE_LAYOUT_HORIZONTAL = {
+  ...TIMELINE_LAYOUT,
+  column: { left: 96, width: 700 },
+  yearY: 320,
+  yearSize: 240,
+  labelTop: 468,
+  labelSize: 52,
+  map: { left: 800, top: 0, right: 1920, bottom: 728 },
+  footnoteTop: 924,
+  footnoteSize: 40,
+} as const;
 
 /**
  * Year shown at a morph state: during the cross-fade it counts from the
@@ -44,6 +63,9 @@ export function defaultFocus(keyframes: readonly TimelineKeyframe[]): string[] {
 /** maps.timeline v1. */
 export function MapsTimeline({ props }: { props: MapsTimelineProps }) {
   const { frame, durationInFrames } = useFrameInfo();
+  const { horizontal } = useScreen();
+  const L = horizontal ? TIMELINE_LAYOUT_HORIZONTAL : TIMELINE_LAYOUT;
+  const { left, width } = TIMELINE_LAYOUT_HORIZONTAL.column;
   const background = useColor(props.background);
   const color = useColor(props.color);
   const outline = useColor(props.outlineColor);
@@ -74,14 +96,14 @@ export function MapsTimeline({ props }: { props: MapsTimelineProps }) {
         </g>
       </FullFrameSvg>
       <div
+        key={repaintKey(horizontal, pop)}
         {...textMark({ prop: `/keyframes/${state.index}/year`, maxLines: 1 })}
         style={{
           position: 'absolute',
-          left: 0,
-          right: 0,
+          ...(horizontal ? { left, width } : { left: 0, right: 0 }),
           top: L.yearY - L.yearSize / 2,
           height: L.yearSize,
-          textAlign: 'center',
+          textAlign: horizontal ? 'left' : 'center',
           fontFamily: display,
           fontSize: L.yearSize,
           fontWeight: 900,
@@ -90,14 +112,15 @@ export function MapsTimeline({ props }: { props: MapsTimelineProps }) {
           color: fg,
           transform: `scale(${pop})`,
           whiteSpace: 'nowrap',
+          ...(horizontal ? { transformOrigin: 'left center' } : {}),
         }}
       >
         {displayedYear(props.keyframes, state.index, state.mix)}
       </div>
       {keyframe.label !== undefined && (
         <div
-          {...textMark({ prop: `/keyframes/${state.index}/label`, maxLines: 1 })}
-          style={{ position: 'absolute', left: 130, right: 130, top: L.labelTop, textAlign: 'center', fontFamily: display, fontSize: L.labelSize, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: labelColor, whiteSpace: 'nowrap', opacity: state.index > 0 ? state.mix : 1 }}
+          {...textMark({ prop: `/keyframes/${state.index}/label`, maxLines: horizontal ? 2 : 1 })}
+          style={{ position: 'absolute', ...(horizontal ? { left, width, lineHeight: 1.15 } : { left: 130, right: 130 }), top: L.labelTop, textAlign: horizontal ? 'left' : 'center', fontFamily: display, fontSize: L.labelSize, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: labelColor, whiteSpace: horizontal ? 'normal' : 'nowrap', opacity: state.index > 0 ? state.mix : 1 }}
         >
           {keyframe.label}
         </div>

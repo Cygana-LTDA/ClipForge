@@ -13,8 +13,10 @@ Um arquivo por fala, com o id no nome: `<nome>-f01.wav`. **Quem faz cada voz** s
   - Confira antes a licença: áudio do plano grátis do ElevenLabs é só para teste e não ganha licença depois. Para publicar, gere de novo no plano pago. Assinar é do usuário.
   - Voz de outro país sai com sotaque em português. Procure as nativas; as marcadas como premium não abrem no plano grátis.
   - Marca de direção curta e seca (`[deadpan]`, `[serious]`) saiu melhor que marca de respiração ou emoção forte, que virou gemido.
-  - Gere todas as falas de um personagem num bloco só, para a voz não mudar, e corte nos silêncios. O Whisper erra o começo da palavra depois da pausa: leve-o para a borda do som.
-  - Confira cada bloco com o Whisper contra o roteiro, mande os áudios ao usuário e deixe a escolha com ele: você não ouve o timbre.
+  - Gere todas as falas de um personagem num bloco só, para a voz não mudar. Transcreva o bloco com o Whisper e separe com `voz.py cortar`: ele confere as palavras contra o roteiro, corta nos silêncios e
+    leva o começo de cada fala para a borda do som, que o Whisper erra depois da pausa.
+  - Mande os áudios ao usuário e deixe a escolha com ele: você não ouve o timbre.
+- **Toque de robô** (opção, para personagem que é máquina): `--dose` em `voz.py cortar`, ou `voz.py robo` numa gravação solta. Mande mais de uma dose, por exemplo 0.25 (leve) e 0.45 (médio), ao lado da voz limpa.
 
 - **Narrador:** uma voz só do começo ao fim. Cada frase continua com o seu id e o seu arquivo; se a narração veio inteira num áudio, separe por frase antes de medir.
 - **Criança:** gravação só com autorização de quem responde por ela, e sem o nome em arquivo nenhum. Nenhuma voz infantil foi escolhida nem testada aqui: as outras saídas são um adulto interpretando, um narrador que conta
@@ -56,6 +58,20 @@ Os comandos e o formato da lista estão em [Som](../../../pixelstudio/README.md#
 
 `voz.py mixar` põe cada fala no tempo, abaixa a música embaixo da voz e não mexe na imagem. Com `--cama`, música e efeitos feitos um para o outro mantêm a relação entre eles; sem ela, `--volume-trilha` muda o nível
 de uma faixa qualquer. Ele não iguala as falas sozinho: a que está bem mais alta ou baixa vira aviso, com a linha pronta (`{"fala": "x-f03", "volume_db": 4}` na lista de `--efeitos`). Sussurro e grito ficam como estão.
+
+**De onde a voz vem** (opção; sem ela, a voz sai como foi gravada). Serve quando a cena pede que se ouça a distância: alguém chama do outro lado da rua, um segredo ao ouvido, um aviso na estação. É uma linha na lista de `--efeitos`,
+por personagem ou por fala, com o formato em [Som](../../../pixelstudio/README.md#som):
+
+```json
+[{"personagem": "grilo", "voz": {"lugar": "rua", "distancia": "longe", "lado": -0.4}},
+ {"fala": "x-f07", "voz": {"lugar": "ouvido"}}]
+```
+
+- Só mexe no som: não precisa medir de novo nem refazer o vídeo.
+- No alto-falante do celular o lado some. Distância que importa para a história vai em `distancia`, não em `lado`.
+- Fala longe é mais baixa, e a música não abaixa por causa dela. Quando música ou efeito a encobrem, `mixar` avisa: suba a fala (`volume_db` na mesma linha), use `média` ou baixe o que está por cima (`--volume-trilha`, ou o
+  `volume_db` do efeito). Com `--cama` isso acontece mais, porque a música fica mais perto da voz. Se todas as falas estão longe, `volume_db` nelas sobe a música junto: baixe a trilha. Confira as palavras com o Whisper.
+- A gravação precisa ser seca. Eco que já veio nela não sai, e «ouvido» não o esconde.
 
 Quem gera o som não ouve. Meça (`sons.py medir`: volume, pico, cliques), **diga que não ouviu** e peça a audição antes de chamar de pronto. O que o usuário aprovar entra no acervo, com as palavras dele.
 

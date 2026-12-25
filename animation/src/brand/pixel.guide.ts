@@ -104,7 +104,7 @@ export const pixelGuide: BrandGuideSource = {
     { id: 'data-sound.sequence', use: '«If [X] had sound» com tempo fixo por métrica: várias métricas de séries com fonte numa cena, sem narração obrigatória.' },
     { id: 'data-sound.metric', use: 'Uma cena por métrica do DataSound, quando cada métrica segue um trecho da narração ou precisa de duração própria.' },
     { id: 'tech-stage.scene', versions: [3], use: 'Explicação tech narrada: palco preto, legenda progressive no topo, mockups, rótulos e tabela de specs. Use a v3 em documentos novos.' },
-    { id: 'dev-board.scene', versions: [2], use: 'Lousa dev: diagrama que se constrói passo a passo numa tomada longa, com letra à mão, terminal e menu.' },
+    { id: 'dev-board.scene', versions: [3], use: 'Lousa dev: diagrama que se constrói passo a passo numa tomada longa, com letra à mão, terminal e menu.' },
     { id: 'keyword-pill.scene', versions: [2], use: 'Gancho com pill na palavra-chave sobre B-roll do projeto e legenda pill.' },
     { id: 'curiosity.scene', versions: [2], use: 'Curiosidade pt-BR com legenda punch, faixa de título, setas, rótulos, selo de acelerado e CTA sobre B-roll.' },
     { id: 'maps.compare', use: 'Comparação «A = B × N» de áreas, com N calculado de duas séries com fonte.' },

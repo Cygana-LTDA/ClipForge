@@ -12,7 +12,7 @@ Conteúdo:
 
 Um único componente de legenda, sincronizado pelas palavras da transcrição da
 narração (`docs/index.html#animacao-legendas`). Ele aparece como elemento
-(`text.caption`, numa cena `layers`; **peça nova usa a v5**) e embutido nos templates (o
+(`text.caption`, numa cena `layers`; **peça nova usa a v6**) e embutido nos templates (o
 `tech-stage.scene` usa o modo `progressive`). Código em
 `animation/src/elements/text/caption/`.
 
@@ -70,6 +70,10 @@ aviso enquanto o bloco termina até y 1460, só aviso abaixo disso, e nunca pass
 de 1560 (a margem mínima de 1580 bloqueia). O bloco fica entre
 recuos de 200 px dos dois lados (margem conservadora direita espelhada).
 
+**Na tela deitada**, todo modo fica no meio da faixa da legenda (x 336–1584, y 728–928; `y` padrão 828), em até duas linhas, com
+56 px ou mais. Tamanho padrão: `punch` 124, `minimal` 72, `progressive`, `pill` e `phrase` 68, `window` 64. O agrupamento e o
+tempo são os da vertical.
+
 ## Props (`text.caption` e o objeto `caption` dos templates)
 
 | Prop | Tipo | Padrão | Uso |
@@ -80,7 +84,8 @@ recuos de 200 px dos dois lados (margem conservadora direita espelhada).
 | `y` | inteiro 160–1560 | do modo | Centro vertical do bloco. |
 | `textCase` | `auto`, `upper`, `lower`, `none` | `auto` | `auto`: caixa alta no `punch`, minúsculas no `minimal`, como foi dito nos outros. |
 | `color` | cor | `fg` | Texto. |
-| `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill; `progressive`: cor da SelectionBox. |
+| `keywordColor` | cor | do modo | `punch`/`minimal`: cor da palavra; `pill`: fundo do pill (com cor clara, escolha também `keywordTextColor`); `progressive`: cor da SelectionBox. |
+| `keywordTextColor` | cor | a de `color` | Só na v6, na `pill` sem `tone`: as letras da palavra-chave dentro do destaque. |
 | `upcomingColor` | cor | `#707070` | Palavras por dizer no `progressive` (3,9:1 sobre o preto, acima do mínimo de texto grande). |
 | `blocks` | lista de `{ from, words }` (até 64; `words` 1–8) | — | Só na v5 e nos templates que a seguem: blocos com exatamente essas palavras. |
 | `size` | inteiro 24–160 | do modo | Tamanho da fonte; no `punch` é o máximo (a palavra encolhe para caber, até 56 px). |

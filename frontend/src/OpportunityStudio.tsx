@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  applyOpportunityImport, collectTrends, createOpportunity, listOpportunities, opportunityPath,
-  previewOpportunityImport, readOpportunity, readTrendsStatus, reviewOpportunity,
+  collectTrends, createOpportunity, listOpportunities, opportunityPath, readOpportunity, readTrendsStatus, reviewOpportunity,
 } from './opportunityApi'
 import type {
   IngestResult, Observation, Opportunity, OpportunityDetail, OpportunityList, OpportunityStatus, ReviewDecision,
@@ -22,7 +21,6 @@ const signals: Record<string, string> = {
   vidiq_inverse_competition: 'Competição no vidIQ (menor competição rende mais pontos)',
   vidiq_overall_score: 'Pontuação geral informada pelo vidIQ',
 }
-const effects = { new_opportunity: 'Nova oportunidade', new_observation: 'Nova observação', duplicate: 'Já registrada' }
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const number = new Intl.NumberFormat('pt-BR')
 const pageSize = 20
@@ -45,7 +43,8 @@ function ingestMessage(result: IngestResult) {
   return `${result.createdOpportunities} oportunidades novas, ${result.createdObservations} observações novas, ${result.skippedObservations} já registradas.`
 }
 
-function observedCosts(cost: Pick<Observation, 'observedCredits' | 'observedCost' | 'currency'>) {
+/** Only the observations of the removed vidIQ import have costs. */
+function observedCosts(cost: Observation) {
   return [
     cost.observedCredits === null ? 'Créditos não informados' : `${number.format(cost.observedCredits)} créditos observados`,
     cost.observedCost === null ? 'Custo em dinheiro não informado' : `${number.format(cost.observedCost)} ${cost.currency}`,
@@ -68,7 +67,9 @@ function ObservationCard({ observation, source }: { observation: Observation; so
       {observation.providerOverallScore !== null && <div><dt>Pontuação vidIQ</dt><dd>{number.format(observation.providerOverallScore)}</dd></div>}
       <div><dt>Prioridade de pesquisa</dt><dd>{scores.length ? `${observation.rank.score}/100` : 'Sem sinais de ranking'}</dd></div>
       {source === 'vidiq' && <div className="is-wide"><dt>Custos observados</dt><dd>{observedCosts(observation)}</dd></div>}
-      {observation.sourceReference && <div className="is-wide"><dt>Referência de origem</dt><dd>{observation.sourceReference}</dd></div>}
+      {observation.sourceReference && <div className="is-wide"><dt>Referência de origem</dt>
+        <dd>{/^https?:\/\//i.test(observation.sourceReference)
+          ? <a href={observation.sourceReference} target="_blank" rel="noreferrer">{observation.sourceReference}</a> : observation.sourceReference}</dd></div>}
     </dl>
     {scores.length > 0 && <ul aria-label="Sinais do ranking" className="opportunity-signals">{scores.map(signal =>
       <li key={signal.name}>{signals[signal.name] ?? signal.name} ({number.format(signal.value)}) · {signal.points}/{signal.maximumPoints} pontos</li>)}</ul>}
@@ -243,13 +244,18 @@ function OpportunityRecord({ id }: { id: string }) {
   </>
 }
 
+/** The day on this computer's clock, as a date field writes it. */
+function localDate(value: Date) {
+  return [value.getFullYear(), value.getMonth() + 1, value.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+}
+
 function DiscoveryTools({ applied }: { applied: () => void }) {
   const [status, setStatus] = useState<TrendsStatus>()
   const [statusError, setStatusError] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
-  const [preview, setPreview] = useState<{ result: IngestResult; text: string; key: string }>()
+  const [today] = useState(() => localDate(new Date()))
   useEffect(() => {
     const controller = new AbortController()
     void readTrendsStatus(controller.signal).then(setStatus)
@@ -271,9 +277,13 @@ function DiscoveryTools({ applied }: { applied: () => void }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const from = window.location.href
+    const visited = formText(form, 'observedOn')
     void run('Cadastrando tema…', async () => {
       const created = await createOpportunity({
         term: formText(form, 'term'), region: formText(form, 'region') || undefined, language: formText(form, 'language') || undefined,
+        sourceUrl: formText(form, 'sourceUrl') || undefined,
+        // Today is the API's own clock; another day is noon here, which stays on that day in any time zone shown.
+        observedAt: visited && visited !== today ? new Date(`${visited}T12:00:00`).toISOString() : undefined,
       })
       const checked = await readOpportunity(created.opportunity.id)
       navigate(`${opportunityPath}/${checked.opportunity.id}`, from)
@@ -290,19 +300,6 @@ function DiscoveryTools({ applied }: { applied: () => void }) {
     })
   }
 
-  function previewPackage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const file = new FormData(event.currentTarget).get('package')
-    setPreview(undefined)
-    void run('Validando pacote vidIQ…', async () => {
-      if (!(file instanceof File) || !file.size) throw new Error('Selecione um arquivo JSON.')
-      if (file.size > 256 * 1024) throw new Error('O arquivo excede o limite de 256 KiB.')
-      const text = await file.text()
-      const result = await previewOpportunityImport(text)
-      setPreview({ result, text, key: crypto.randomUUID() })
-    })
-  }
-
   return <div className="opportunity-tools">
     {busy && <p className="production-feedback" role="status">{busy}</p>}
     {error && <p className="production-feedback is-error" role="alert">{error}</p>}
@@ -315,6 +312,8 @@ function DiscoveryTools({ applied }: { applied: () => void }) {
           <div className="opportunity-columns">
             <label>Região (opcional)<input name="region" maxLength={6} placeholder="BR" /></label>
             <label>Idioma (opcional)<input name="language" maxLength={32} placeholder="pt-BR" /></label>
+            <label>Link da fonte (opcional)<input name="sourceUrl" type="url" maxLength={1000} /></label>
+            <label>Data da consulta<input name="observedOn" type="date" max={today} defaultValue={today} /></label>
           </div>
           <div className="production-actions"><button className="production-button is-primary">Cadastrar tema</button></div>
         </fieldset>
@@ -331,28 +330,6 @@ function DiscoveryTools({ applied }: { applied: () => void }) {
           <div className="production-actions"><button className="production-button">Coletar RSS agora</button></div>
         </fieldset>
       </form>
-    </details>
-    <details className="production-panel opportunity-tool">
-      <summary>Importar vidIQ</summary>
-      <form className="production-form" onSubmit={previewPackage}>
-        <fieldset disabled={!!busy}>
-          <label>Pacote JSON vidIQ<input type="file" name="package" accept=".json,application/json" required onChange={() => setPreview(undefined)} /></label>
-          <div className="production-actions"><button className="production-button">Validar pacote</button></div>
-        </fieldset>
-      </form>
-      {preview && <section className="opportunity-import-preview" aria-labelledby="opportunity-import-preview">
-        <h3 id="opportunity-import-preview">Prévia de importação</h3>
-        <p>{ingestMessage(preview.result)}</p>
-        <ul>{preview.result.items.map((entry, index) => <li key={index}>
-          <strong>{entry.term}</strong> · {effects[entry.effect]}<br />{observedCosts(entry)}
-        </li>)}</ul>
-        <button className="production-button is-primary" disabled={!!busy} onClick={() => void run('Importando observações…', async () => {
-          const result = await applyOpportunityImport(preview.text, preview.key)
-          setPreview(undefined)
-          setFeedback(ingestMessage(result))
-          applied()
-        })}>Aplicar importação</button>
-      </section>}
     </details>
   </div>
 }
@@ -412,7 +389,7 @@ function OpportunityBoard() {
               <label>Estado<select name="status"><option value="">Todos</option>
                 {Object.entries(statuses).map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select></label>
               <label>Fonte<select name="source"><option value="">Todas</option>
-                {Object.entries(sources).map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select></label>
+                {Object.entries(sources).filter(([key]) => key !== 'vidiq').map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select></label>
               <label>Região<input name="region" maxLength={6} placeholder="BR" /></label>
               <label>Idioma<input name="language" maxLength={32} placeholder="pt-BR" /></label>
             </div>

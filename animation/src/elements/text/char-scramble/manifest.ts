@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { ALIGN_VALUES, type ColumnAlign } from '../shared/column.ts';
 
 /**
@@ -15,7 +15,7 @@ export const charScrambleEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 600 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     lines: { type: 'list', required: true, min: 1, max: 3, of: { type: 'text', maxChars: 14, maxLines: 1 }, label: 'Linhas' },
     settleAt: { type: 'integer', required: false, default: 0, min: 0, max: 300, label: 'Quadro em que a primeira letra assenta', description: 'Antes disso, tudo fica embaralhado: é o tempo da dúvida.' },
@@ -26,6 +26,15 @@ export const charScrambleEntry = defineEntry({
     align: { type: 'enum', required: false, default: 'left', values: ALIGN_VALUES, label: 'Alinhamento' },
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor da frase' },
     scrambleColor: { type: 'color', required: false, default: 'muted', label: 'Cor das letras embaralhadas' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        lines: { of: { maxChars: 26 } },
+        y: { default: 400, min: 120, max: 960 },
+        size: { default: 160, max: 260 },
+      },
+    },
   },
 });
 

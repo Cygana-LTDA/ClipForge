@@ -86,11 +86,29 @@ public static class AnimationDucking
         ArgumentOutOfRangeException.ThrowIfNegative(samples);
         ArgumentOutOfRangeException.ThrowIfLessThan(sampleRate, 1);
         var envelope = new float[samples];
-        for (var i = 0; i < samples; i++)
-        {
-            envelope[i] = (float)GainAt(i / (double)sampleRate, regions);
-        }
-
+        Fill(envelope, 0, regions, sampleRate);
         return envelope;
+    }
+
+    /// <summary>
+    /// The part of the curve that starts at <paramref name="firstSample"/>, so that a 20 min document never holds the
+    /// whole curve in memory. Each stretch asks only the regions that reach it: with every region per sample, the hundreds
+    /// of a long narration would take minutes. The values are the ones of <see cref="GainAt"/> with all of them.
+    /// </summary>
+    public static void Fill(Span<float> target, long firstSample, IReadOnlyList<AnimationSpeechRegion> regions, int sampleRate)
+    {
+        const int Stretch = 4096;
+        for (var offset = 0; offset < target.Length; offset += Stretch)
+        {
+            var part = target[offset..Math.Min(offset + Stretch, target.Length)];
+            var first = firstSample + offset;
+            var from = first / (double)sampleRate;
+            var to = (first + part.Length - 1) / (double)sampleRate;
+            var near = regions.Where(region => region.StartSeconds - AttackSeconds <= to && region.EndSeconds + ReleaseSeconds >= from).ToArray();
+            for (var i = 0; i < part.Length; i++)
+            {
+                part[i] = (float)GainAt((first + i) / (double)sampleRate, near);
+            }
+        }
     }
 }

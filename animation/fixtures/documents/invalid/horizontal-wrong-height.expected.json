@@ -1,0 +1,13 @@
+{
+  "document": "horizontal-wrong-height.json",
+  "context": "../../context/formats.context.json",
+  "note": "A largura diz que é a horizontal; só a altura está errada.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.format_unsupported",
+      "path": "/height"
+    }
+  ]
+}

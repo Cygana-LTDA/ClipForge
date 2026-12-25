@@ -6,6 +6,8 @@ Conteúdo:
 
 - [Ganchos (`hooks`)](#ganchos-hooks): aberturas alternativas sobre o mesmo miolo;
 - [Final da trilha](#final-da-trilha): licenciada, gerada sob medida e `"ending": "outro"`;
+- [Efeito de arquivo](#efeito-de-arquivo-sfx-com-type-file): uma gravação ou um som da biblioteca no `sfx`;
+- [Ponto de partida de cor](#ponto-de-partida-de-cor-preset-como-objeto): o do vídeo ou do kit, em `grade.preset`;
 - [Tarja e desfoque (`redact`)](#tarja-e-desfoque-redact);
 - [Arquivos gerados na pasta de trabalho](#arquivos-gerados-na-pasta-de-trabalho);
 - [Trocar a trilha depois (`music.py apply`)](#trocar-a-trilha-depois-musicpy-apply): catálogo, `measureCheck` e `apply`.
@@ -20,7 +22,7 @@ Várias aberturas sobre o mesmo miolo, para Trial Reels (comparar trial com tria
   {"id": "dor", "title": [["Sábado", "sem"], ["*resposta?"]],
    "takes": [{"id": "R1", "start": 12.40, "end": 15.10, "zoom": 1.0,
               "text": "Cliente que manda|mensagem no *sábado|e fica sem resposta"}],
-   "intro": {"seconds": 3.0}, "cover": {"at": 1.8, "output": "Clips/IRISAC/capa 004 - dor.png"}}
+   "intro": {"seconds": 3.0}, "cover": {"at": 1.8, "output": "../../../Clips/IRISAC/capa 004 - dor.png"}}
 ]
 ```
 
@@ -44,6 +46,31 @@ Um gancho precisa mudar `title`, `takes` ou `intro`; campo desconhecido é erro.
 - **Licenciada:** `ending {start, at, ...}` emenda o final real da faixa; sem `ending`, 1 s de fade-out no fim.
 - **Gerada sob medida** (`musicgen.py --edit`, duração = total do vídeo, origem `generated` no catálogo ou na nota): sem `ending`, o build **não** faz o fade-out quando a faixa, a partir do início usado, dura o vídeo inteiro (tolerância 0,05 s): ela já termina na cadência.
 - **Gerada genérica** (por exemplo 30 s num vídeo de 22 s): `"ending": "outro"`. O trecho da faixa a partir de `outroAt` entra em total − (duração da faixa − `outroAt`), sem alinhamento ao compasso e sem fade (só 20 ms de declique na emenda), para a batida final cair no último quadro. `outroAt` vem de `music.outroAt`, do catálogo ou da nota (`Final:`). Erro se a emenda cair antes da virada.
+
+## Efeito de arquivo (`sfx` com `"type": "file"`)
+
+```json
+{ "type": "file", "file": "sons/porta.wav", "owner": "livre", "license": "gravação própria, sem restrição", "at": "R1:porta", "gain": 0.6 }
+{ "type": "file", "library": "pixelstudio/sound/trovao", "at": "R2-0.3" }
+```
+
+- **`file`:** WAV, MP3, M4A, AAC, OGG, OGA, OPUS ou FLAC dentro da pasta do `edit.json`. Caminho absoluto, `..`, endereço da internet e atalho que leva para fora são recusados. Pede `owner` (de quem é) e `license` (com que direito entra). O arquivo só é lido, nunca alterado, e nada é baixado.
+- **`library`:** o id de um som da biblioteca (`python -m library list --kind sound`), com a variante depois de dois-pontos quando ele tem várias (`pixelstudio/sound/patinho:triste`). Dono e licença vêm da ficha; sem eles, o som não entra.
+- **Opcionais:** `gain` (pico de 0 a 1; sem ele, o volume gravado), `pan` (−1 a 1), `start` e `dur` (segundos do arquivo) e `until` (âncora em que o som para). Um arquivo estéreo mantém os dois lados. O limite é de 10 minutos por arquivo.
+- O build diz no log o som, o momento, o dono e a licença.
+
+## Ponto de partida de cor: `preset` como objeto
+
+Em `grade.preset`, um objeto no lugar do nome começa da imagem gravada, sem look nenhum, e aplica só o que você escreveu:
+
+```json
+"grade": {"preset": {"contrast": 1.05, "gamma": 0.95, "shadows": [-0.02, 0, 0.04], "curve": [[0, 0.03], [0.5, 0.52], [1, 0.98]]}, "exposure": 0.1}
+```
+
+- **Campos:** os seis ajustes [da tabela](edit-json.md#cor-grade-como-objeto), mais `brightness` (−0,5 a 0,5, a faixa da Edição), `gamma` (0,1 a 10, neutro 1), `shadows`, `midtones` e `highlights` (`[vermelho, verde, azul]`, de −1 a 1 cada) e `curve` (2 a 16 pontos `[entrada, saída]`, de 0 a 1, com a entrada crescendo). Todos opcionais; `{}` é a imagem como foi gravada.
+- **Ordem:** `exposure`, `temperature`, `tint`, contraste com saturação, gama e brilho, balanço por tom, curva e vinheta. Os ajustes ao lado do `preset` entram depois.
+- **Do kit:** `"grade": "kit:estudio"`, ou `{"preset": "kit:estudio", "exposure": 0.1}`, usa o objeto `grades.estudio` do `brand.json` ([brands/README.md](../brands/README.md)). Nome que o kit não tem é erro, com a lista dos que ele tem.
+- **`lotus-dark` por extenso**, para partir dele e mudar um pedaço: `{"contrast": 1.12, "saturation": 1.12, "gamma": 0.92, "brightness": -0.02, "shadows": [-0.04, 0, 0.05], "midtones": [0.03, -0.01, -0.03], "highlights": [0.04, 0, -0.03], "curve": [[0, 0], [0.25, 0.2], [0.6, 0.6], [1, 0.97]], "vignette": 0.714}`.
 
 ## Tarja e desfoque (`redact`)
 

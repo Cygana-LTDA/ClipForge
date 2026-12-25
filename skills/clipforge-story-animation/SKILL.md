@@ -1,19 +1,19 @@
 ---
 name: clipforge-story-animation
-description: Conduz animações com história e personagens, para qualquer canal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
+description: Conduz animações com história e personagens, para qualquer canal, em vídeo vertical ou horizontal, do contexto ao MP4: roteiro, reuso ou criação de assets, quadros parados, vídeo mudo, voz e som, com aprovação do usuário em cada etapa. Use para "faça um vídeo com história" ou uma série deles; não para animação narrada sobre dados, carrossel ou anúncio com vídeo gravado.
 metadata:
-  version: "0.6.0"
+  version: "0.8.0"
 ---
 
 # Animação com história
 
-Do canal e do tema a um vídeo vertical encenado por personagens. O trabalho anda **em pedaços, do mais barato para o mais
+Do canal e do tema a um vídeo encenado por personagens, em pé ou deitado. O trabalho anda **em pedaços, do mais barato para o mais
 caro**, e cada pedaço espera a aprovação do usuário antes do próximo. O contexto manda em tudo: o canal decide o jeito de contar, o
 ritmo, o som e o visual; o roteiro
 decide o elenco e os lugares, e só então se desenha.
 
-O desenho é feito pelo estúdio [`pixelstudio/`](../../pixelstudio/README.md): pixel art de 180 × 320 ampliado para 1080 × 1920, 12
-desenhos por segundo num MP4 de 30 fps. Hoje é o único visual pronto: conte isso ao usuário já nas opções. Outro visual é decisão dele e trabalho novo ([elenco e
+O desenho é feito pelo estúdio [`pixelstudio/`](../../pixelstudio/README.md): pixel art com 12 desenhos por segundo num MP4 de 30 fps, na
+vertical (1080 × 1920) ou na horizontal (1920 × 1080). Hoje é o único visual pronto: conte isso ao usuário já nas opções. Outro visual é decisão dele e trabalho novo ([elenco e
 reuso](references/elenco-e-reuso.md#estilo-novo)).
 
 ## Regras que não mudam
@@ -23,11 +23,12 @@ reuso](references/elenco-e-reuso.md#estilo-novo)).
 - **Juntar portões** só se o usuário pedir. Vale oferecer quando tudo o que aparece já foi aprovado antes.
 - **Opção não é regra.** Passagem entre planos, primeira imagem, final, ritmo, legenda e som são escolhas desta história, feitas no roteiro. Repetir a do vídeo anterior também é
   escolha: diga por quê.
+- **O formato é um só por história** e se decide no contexto, antes do primeiro desenho; para ter os dois, abra duas pastas. Formato e lente são opções, nunca parte do estilo do canal ([tela deitada](references/horizontal.md)).
 - **Referência antes de estilo.** Personagem principal ou estilo novo começa por uma referência do usuário, nunca por tentativa. A referência dá o
   estilo; a arte dela não é copiada. Sem referência, sem protagonista fixo ou com um elenco: [quem conduz a história](references/elenco-e-reuso.md#quem-conduz-a-história).
 - **Nada de pessoa real no Git:** nome, foto e descrição de traços ficam fora de código, roteiro e documento. Pessoa retratada precisa concordar antes de publicar.
 - **Ficção é ficção.** Sem dado de cliente, preço, prazo ou promessa que o canal não faça.
-- **Entrega sempre com nome novo**, na pasta da história em `artifacts/historias/<nome>/`. Nada é baixado. Aprovar não autoriza publicar.
+- **Entrega sempre com nome novo**, na pasta da história em `artifacts/historias/<nome>/`, fora do Git. As fontes só vão para o repositório depois do vídeo aprovado (passo 8). Nada é baixado. Aprovar não autoriza publicar.
 
 ## Fluxo
 
@@ -42,7 +43,7 @@ passa a ser a primeira parte do portão 2; a ficha do canal é escrita depois de
 Pergunte já aqui quem faz cada voz, porque isso decide quem pode falar. O estilo e o plano da série se aprovam antes dos portões ([o que vai em cada mensagem](references/contexto.md#o-que-aprovar-e-em-que-mensagem)).
 
 ```powershell
-& $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>
+& $py pixelstudio/comandos/novo.py artifacts/historias/<nome> --nome <nome> --canal <canal>    # vertical; na horizontal, some --formato horizontal
 ```
 
 ### 2. Roteiro
@@ -91,7 +92,7 @@ Com mais de um vídeo, um agente dirige cada um ([agentes](references/agentes.md
 & $py artifacts/historias/<nome>/video.py folha     # quadros do vídeo todo, para olhar
 & $py artifacts/historias/<nome>/video.py confere   # avisos
 & $py artifacts/historias/<nome>/video.py previa numeros=1    # MP4 pequeno, para ver no celular em movimento
-& $py artifacts/historias/<nome>/video.py final     # pede a vez da máquina: MP4 1080 × 1920 e o arquivo de tempos; nunca sobrescreve
+& $py artifacts/historias/<nome>/video.py final     # pede a vez da máquina: MP4 no tamanho do formato e o arquivo de tempos; nunca sobrescreve
 ```
 
 > **Portão 3.** Mande o MP4, diga o que ainda está fraco e que falta a voz. «Você aprova o vídeo mudo para eu pôr as vozes, ou quer ajustes?»
@@ -111,7 +112,8 @@ boca e legenda se ajustam a ela.
 
 ### 8. O que aprendemos
 
-**Tudo o que o usuário aprovou (gente, lugar, objeto, movimento, efeito) entra no acervo antes de a história ser dada por terminada.** Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
+**Tudo o que o usuário aprovou (gente, lugar, objeto, movimento, efeito) entra no acervo antes de a história ser dada por terminada.** As fontes do
+vídeo aprovado vão para `pixelstudio/historias/<canal>-<nome-curto>/`, com `LEIA.md`: o que entra, o que nunca entra e a conferência estão em [história aprovada](../../pixelstudio/README.md#história-aprovada). Feche o `relatorio.md`. Dificuldades vão para `docs/pendencias.md`, soluções técnicas para o plano da área, e a ficha do canal
 ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 
 ## Abra quando
@@ -123,6 +125,7 @@ ganha a história contada, o elenco novo e o que o usuário gostou ou recusou.
 | Decidir reuso, criar personagem ou estilo | [`elenco-e-reuso.md`](references/elenco-e-reuso.md) |
 | Fazer um lugar | [`ambientes.md`](references/ambientes.md) |
 | Montar planos, câmera, legenda e ritmo | [`direcao.md`](references/direcao.md) |
+| Vídeo deitado, ou cena deitada para outro projeto | [`horizontal.md`](references/horizontal.md) |
 | Vários vídeos, ou subagentes | [`agentes.md`](references/agentes.md) |
 | Antes de mostrar qualquer coisa | [`conferencia.md`](references/conferencia.md) |
 | Voz, trilha e efeitos | [`voz-e-som.md`](references/voz-e-som.md) |

@@ -1,0 +1,213 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000061",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000061",
+      "transcriptContentHash": "97269d06c5468aaa0945b1ddd6d821361f9ef17af961e623b211107280887861"
+    }
+  },
+  "scenes": [
+    {
+      "id": "f1d00000-0000-4000-8000-000000000100",
+      "name": "Camadas que se movem",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "f1d00000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "texture.brand-ground",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {
+            "text": "O ritmo",
+            "x": 480,
+            "y": 620,
+            "size": 120
+          }
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "name": "gear",
+            "x": 350,
+            "y": 830,
+            "size": 260,
+            "strokeWidth": 8,
+            "drawFrames": 1
+          }
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "text": "guia o olhar",
+            "x": 480,
+            "y": 1260,
+            "size": 84
+          }
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "content": "f1d00000-0000-4000-8000-000000000002",
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": -200,
+                  "curve": "speed(0.15,0.55)"
+                },
+                {
+                  "frame": 18,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0.2,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 10,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "content": "f1d00000-0000-4000-8000-000000000003",
+            "pivotX": 480,
+            "pivotY": 960,
+            "scale": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0.4,
+                  "curve": "bezier(.34,1.56,.64,1)"
+                },
+                {
+                  "frame": 20,
+                  "value": 1
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "word": 2,
+                  "value": 0,
+                  "curve": "speed(0.3,0.4)"
+                },
+                {
+                  "frame": 0,
+                  "from": "end",
+                  "value": 180
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1d00000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {
+            "content": "f1d00000-0000-4000-8000-000000000004",
+            "y": {
+              "points": [
+                {
+                  "word": 2,
+                  "value": 160,
+                  "curve": "ease-out"
+                },
+                {
+                  "word": 4,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0,
+                  "curve": "hold"
+                },
+                {
+                  "word": 2,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "word": 4,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

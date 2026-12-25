@@ -4,7 +4,7 @@ import { useColor } from '../../../runtime/environment.tsx';
 import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { countryFeature, mergedTerritory } from '../geo/atlas.ts';
 import { projectedPath } from '../geo/projection.ts';
-import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useProjection, useSvgId } from '../MapCommon.tsx';
+import { BorderLines, FeatherMask, FullFrameSvg, MAP_FEATHER, LandFill, useLandPadding, useProjection, useSvgId } from '../MapCommon.tsx';
 import { boxOf } from '../shared-props.ts';
 import { morphState, type MorphState } from '../timing.ts';
 import type { TerritoryKeyframe, TerritoryMorphProps } from './manifest.ts';
@@ -74,8 +74,7 @@ export function TerritoryLayer({ projection, keyframes, state, part, color, outl
 export function TerritoryMorph({ props }: { props: TerritoryMorphProps }) {
   const { frame, durationInFrames } = useFrameInfo();
   const box = boxOf(props);
-  // A focused map keeps its countries clear of the feathered top and bottom edges.
-  const projection = useProjection(props.projection, props.focus, box, props.focus && props.focus.length > 0 ? MAP_FEATHER : 0);
+  const projection = useProjection(props.projection, props.focus, box, useLandPadding(props.focus), props.keyframes.flatMap((k) => k.codes.map((code) => ({ code }))));
   const color = useColor(props.color);
   const outline = useColor(props.outlineColor);
   const land = useColor(props.landColor);

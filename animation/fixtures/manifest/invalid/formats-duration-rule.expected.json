@@ -1,0 +1,12 @@
+{
+  "manifest": "formats-duration-rule.json",
+  "note": "A regra da horizontal vai até 36000 quadros, e o que está errado nela aparece no lugar dela.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "manifest.duration_rule_invalid",
+      "path": "/templates/0/formats/horizontal/durationRule/maxFrames"
+    }
+  ]
+}

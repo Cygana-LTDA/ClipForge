@@ -2,10 +2,11 @@
 
 Conteúdo:
 
+- [Na tela deitada](#na-tela-deitada)
 - [Fontes locais: Caveat e JetBrains Mono](#fontes-locais-caveat-e-jetbrains-mono)
 - [Como o traço é desenhado (vale para todos os `diagram.*`)](#como-o-traço-é-desenhado-vale-para-todos-os-diagram)
 - [`diagram.line-draw` v1](#diagramline-draw-v1)
-- [`diagram.icon-draw` v1](#diagramicon-draw-v1)
+- [`diagram.icon-draw` v2](#diagramicon-draw-v2)
 - [`diagram.curved-arrow` v1](#diagramcurved-arrow-v1)
 - [`diagram.tree` v1](#diagramtree-v1)
 - [`diagram.flowchart` v1](#diagramflowchart-v1)
@@ -13,6 +14,7 @@ Conteúdo:
 - [`diagram.bit-boxes` v1](#diagrambit-boxes-v1)
 - [`diagram.hand-annotation` v1](#diagramhand-annotation-v1)
 - [`diagram.pen-cursor` v1](#diagrampen-cursor-v1)
+- [`diagram.follow-arrow` v1](#diagramfollow-arrow-v1)
 - [`text.typewriter` v1](#texttypewriter-v1)
 - [`ui.terminal`](#uiterminal)
 - [`ui.menu-cursor`](#uimenu-cursor)
@@ -25,6 +27,20 @@ em `animation/src/elements/diagram/`, `elements/text/typewriter/`,
 `elements/ui/terminal/` e `elements/ui/menu-cursor/`. Coordenadas e tamanhos em
 px de 1080 × 1920 quando o elemento é usado sozinho; dentro do template, os
 passos usam coordenadas do canvas (veja o template).
+
+## Na tela deitada
+
+Todos os `diagram.*` aceitam 1920 × 1080. Os que têm padrão ocupam de x 96 a 1824 e deixam livre a faixa da legenda; os de
+pontos aceitam a tela inteira. Exemplo: `animation/examples/horizontal-diagram-demo.json`.
+
+- `flowchart`: da esquerda para a direita. `col` é a faixa (0 em cima, 1 no meio, 2 embaixo) e `rowPitch` (190), a distância
+  entre faixas. Nós seguidos na lista, em faixas diferentes e sem ligação entre si dividem o mesmo passo: ponha os ramos de
+  uma decisão um depois do outro e escreva as `edges`. Cabem 5 passos em 1728 px; com mais, o fluxo continua embaixo. Seta que
+  volta contorna por baixo ou por cima. Rótulo do nó até 22 caracteres, em até duas linhas.
+- `tree`: em pé enquanto cada folha tiver 230 px (7 em 1728 px) e até 4 níveis; senão deita, com os níveis da esquerda para a
+  direita. Deitada, com os padrões, entra na faixa da legenda acima de 9 folhas. Níveis demais para a largura falham o render.
+- `table-draw`: até 6 colunas, com largura pelo texto mais longo de cada uma. Seis linhas e o cabeçalho ficam acima da legenda.
+- `bit-boxes`: 16 quadrados de 92 px por fileira.
 
 ## Fontes locais: Caveat e JetBrains Mono
 
@@ -109,7 +125,7 @@ Polilinha que se desenha do primeiro ao último ponto. Props: `points`
 0 é sem contorno) e `outlineColor` (`fg`). É o traço de cabo e de fita: o contorno separa um traço de cor
 parecida com a do fundo. Vale também para tracejado e seta. A lousa continua com os campos da v1.
 
-## `diagram.icon-draw` v1
+## `diagram.icon-draw` v2
 
 Ícone de traço do próprio motor, desenhado linha a linha (não estava na lista
 P2: a lousa precisa de "ícones por traço", e `data.ghost-icon` é um fundo
@@ -118,8 +134,9 @@ fraco e sem desenho). `name` (obrigatório): `bug`, `browser`, `cloud`, `code`,
 `server`, `user`. `x`, `y` (canto superior esquerdo), `size` (80–700, padrão
 240), `label` (até 16, manuscrito, centrado sob o ícone, aparece nos últimos
 25% do desenho), `labelSize` (44), `font` (`hand`), `color`, `strokeWidth` (6),
-`drawFrames` (36). Os ícones são formas originais numa grade 100 × 100; mudar
-uma forma muda os quadros de revisões que a usam (versão nova do elemento).
+`drawFrames` (36; 0 ou 1 mostra o ícone pronto desde o primeiro quadro). Os ícones são formas originais numa grade 100 × 100; mudar
+uma forma muda os quadros de revisões que a usam (versão nova do elemento). A v2 fecha a base do `laptop`, que na v1
+saía na diagonal; o resto é igual. Na lousa (`dev-board.scene`) e no `flow.handoff`, quem fecha a base é a v3 de cada um.
 
 ## `diagram.curved-arrow` v1
 
@@ -246,6 +263,27 @@ lista falha o render), `font` (`body`), `fontSize` (32), `highlight`
 (`accent`), `moveStart` (14), `moveFrames` (36), `clickFrames` (12). `x`, `y`,
 `menuWidth` (200, 700, 520). O cursor percorre um arco em forma fechada, e o
 clique acontece 2 quadros depois da chegada.
+
+## `diagram.follow-arrow` v1
+
+Seta reta grossa que aponta um lugar que se move e, se pedido, vai e volta para chamar a atenção.
+
+```json
+{ "x": { "link": "other.x", "of": "<id>", "at": [475, 1010], "from": [-3840, 3840], "to": [-3840, 3840] },
+  "y": { "link": "other.y", "of": "<id>", "at": [475, 1010], "from": [-3840, 3840], "to": [-3840, 3840] },
+  "side": { "value": 90 }, "gap": 24,
+  "away": { "points": [{ "frame": 0, "value": 24, "curve": "speed(0.3,0.7)" }, { "frame": 13, "value": 0 }],
+            "repeat": { "mode": "ping-pong", "passes": 5 } } }
+```
+
+- `x` e `y` são o lugar apontado. `at` é a **borda** da camada do lado em que a seta fica, não o meio dela.
+- `side`, em graus: 0 à direita, 90 embaixo, 180 à esquerda, −90 em cima. A seta aponta sempre para o lugar.
+- `gap` é a folga até a ponta, no mínimo 12 px. `away` soma nela e nunca a diminui: a seta não encosta.
+- **O vai e volta usa `passes`** (5 ou 6) e para; ímpar, partindo de longe, termina perto do lugar. De 12 a 15 quadros por
+  passada. Laço sem fim cansa, e `fit` muda o ritmo com a duração.
+- Se o lugar gira com um grupo, ligue `side` ao giro: `{ "link": "other.value", "of": "<grupo>", "prop": "rotation", "from": [-90, 90], "to": [0, 180] }`.
+- Está inteira desde o primeiro quadro. A que se desenha é `diagram.arrow` ([`elements-media.md`](elements-media.md)).
+- Exemplos: `animation/examples/link-demo.json` e `link-wide-demo.json`.
 
 ## Testes e quadros dourados
 

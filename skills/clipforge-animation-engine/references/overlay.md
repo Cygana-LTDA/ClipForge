@@ -31,6 +31,10 @@ overlay com o FFmpeg. Especificação normativa:
   na transcrição da sequência e escolha `startFrame`; não há timing por
   palavras entre os dois documentos.
 
+- **O mesmo formato dos dois lados.** O overlay sai na tela do documento (1080 ×
+  1920 ou 1920 × 1080) e só entra numa sequência igual. Diferente, a sequência
+  recusa (`sequence.graphics.size_mismatch`): faça a animação no formato dela.
+
 ## Passo a passo pela API
 
 1. Salve a revisão (`POST /api/animation/projects/{id}/revisions`) e confira os
@@ -49,7 +53,7 @@ overlay com o FFmpeg. Especificação normativa:
    `path` (tabela abaixo); corrija o documento ou o trecho e salve outra
    revisão. `startFrame`/`endFrame` em outro perfil é 400.
 3. Espere `completed` em `/api/animation/renders/{jobId}/wait`. A fase
-   `pack` monta o MOV; a API confere `png`, `rgba`, 1080 × 1920, `30/1`, o
+   `pack` monta o MOV; a API confere `png`, `rgba`, o tamanho, `30/1`, o
    número de quadros e a ausência de áudio antes de promover
    `overlay.mov`. `/renders/{jobId}/video` serve o MOV (`video/quicktime`).
 4. Na sequência, envie `put-graphics` no envelope
@@ -68,6 +72,7 @@ overlay com o FFmpeg. Especificação normativa:
 | `overlay.audio_not_allowed` | `/audio` | Tire narração, música e Sonify da revisão do overlay. |
 | `overlay.alpha_unsupported` | `/scenes/i/template` ou `/scenes/i/layers/j/element` | Troque a entrada por uma com `alpha: true`, ou tire do trecho a camada que desenha fundo (camadas fora do trecho não contam; se ele começa dentro de uma transição, conta o último quadro da cena anterior). |
 | `sequence.graphics.overlay_missing` | operação | Renderize o overlay de exatamente esse trecho (ou o MOV mudou depois de fixado). |
+| `sequence.graphics.size_mismatch` | operação | A animação é vertical e a sequência é deitada, ou o contrário. Use uma revisão no formato da sequência. |
 | `sequence.graphics.position_invalid` | operação | O item precisa caber inteiro na sequência, também depois das outras operações do lote. |
 | `sequence.graphics.overlap` | operação | Dois gráficos não podem se sobrepor; até 20 por sequência (`sequence.graphics.limit`). |
 

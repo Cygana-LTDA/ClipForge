@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
 import { CURVE_VALUES, LOCALE_VALUES, NOTATION_VALUES, X_FORMAT_VALUES, Y_SCALE_VALUES, type CurveProp, type NumberLocale, type Notation, type XFormat, type YScale } from '../shared-props.ts';
 
 /**
@@ -51,7 +51,15 @@ export const lineChartEntry = defineEntry({
 export const lineChartEntryV2 = defineEntry({
   ...lineChartEntry,
   version: 2,
+  constraints: { ...lineChartEntry.constraints, sizes: BOTH_SIZES },
   props: { ...lineChartEntry.props, color: { type: 'color', required: false, label: 'Cor da linha', description: 'Sem valor, a cor de destaque da superfície: a da marca, ou a tinta quando o fundo já é a cor da marca.' } },
+  formats: {
+    horizontal: {
+      durationRule: { kind: 'range', minFrames: 15, maxFrames: 36_000 },
+      // The whole width; the labels of the axis end above the caption area.
+      props: { plotLeft: { default: 150, max: 1920 }, plotRight: { default: 1770, max: 1920 }, plotTop: { default: 150, max: 1080 }, plotBottom: { default: 620, max: 1080 } },
+    },
+  },
 });
 
 export interface LineChartProps {

@@ -83,7 +83,7 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         return Create(actual, folder, edit);
     }
 
-    /// <summary>Parses edit.json and, when it overrides colors, checks the keys against the brand kit.</summary>
+    /// <summary>Parses edit.json and, when it chooses a logo or a grade of the kit, checks it against the brand kit.</summary>
     public async Task<(VerticalAdEdit? Edit, IReadOnlyList<VerticalAdContractError> Errors)> ParseEditAsync(
         VerticalAdWorkspace workspace, CancellationToken ct)
     {
@@ -91,25 +91,26 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         if (text is null) return (null, [readError!]);
         var result = VerticalAdEditContract.Parse(text);
         if (!result.IsValid) return (null, result.Errors);
-        var edit = result.Value!;
-        if (edit.Colors.Count == 0) return await ValidateLogoAsync(edit, ct);
-        var kit = await ReadBrandColorKeysAsync(edit.Brand, ct);
-        if (kit is null)
-            return (null, [new("brand_kit_unavailable", "$.brand", $"O kit da marca \"{edit.Brand}\" não foi encontrado para validar colors.")]);
-        var colorErrors = VerticalAdEditContract.ValidateColorKeys(edit, kit);
-        return colorErrors.Count == 0 ? await ValidateLogoAsync(edit, ct) : (null, colorErrors);
+        return await ValidateKitAsync(result.Value!, ct);
     }
 
-    /// <summary><c>logo</c> must name a logo of the brand kit (build.overlay_logo_key); edits without it skip the kit.</summary>
-    private async Task<(VerticalAdEdit? Edit, IReadOnlyList<VerticalAdContractError> Errors)> ValidateLogoAsync(
+    /// <summary>
+    /// <c>logo</c> must name a logo of the brand kit (build.overlay_logo_key) and a <c>kit:</c> grade one of its starting
+    /// points (adlib.kit_grade); edits without them skip the kit.
+    /// </summary>
+    private async Task<(VerticalAdEdit? Edit, IReadOnlyList<VerticalAdContractError> Errors)> ValidateKitAsync(
         VerticalAdEdit edit, CancellationToken ct)
     {
-        if (edit.Logo is null) return (edit, []);
-        var logos = await ReadBrandLogoKeysAsync(edit.Brand, ct);
-        if (logos is null)
-            return (null, [new("brand_kit_unavailable", "$.brand", $"O kit da marca \"{edit.Brand}\" não foi encontrado para validar logo.")]);
-        var logoErrors = VerticalAdEditContract.ValidateLogo(edit, logos);
-        return logoErrors.Count == 0 ? (edit, []) : (null, logoErrors);
+        var grade = edit.Grade.StartsWith("kit:", StringComparison.Ordinal);
+        if (edit.Logo is null && !grade) return (edit, []);
+        using var kit = await ReadBrandKitAsync(edit.Brand, ct);
+        var logos = kit is null ? null : LogoKeys(kit.RootElement);
+        if (kit is null || edit.Logo is not null && logos is null)
+            return (null, [new("brand_kit_unavailable", "$.brand",
+                $"O kit da marca \"{edit.Brand}\" não foi encontrado para validar {(edit.Logo is null ? "grade" : "logo")}.")]);
+        VerticalAdContractError[] errors = [.. edit.Logo is null ? [] : VerticalAdEditContract.ValidateLogo(edit, logos!),
+            .. VerticalAdEditContract.ValidateKitGrade(edit, kit.RootElement.TryGetProperty("grades", out var grades) ? grades : (JsonElement?)null)];
+        return errors.Length == 0 ? (edit, []) : (null, errors);
     }
 
     /// <summary>Loads and validates the edit; an invalid document is a 422 with every contract error.</summary>
@@ -194,9 +195,6 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    /// <summary>Delivered MP4 of the edit (<c>output</c> is relative to the repository root, like build.repo_path).</summary>
-    public string OutputPathOf(VerticalAdEdit edit) => guard.Combine(edit.Output);
-
     /// <summary>
     /// Existence of a source for display. Sources are relative to the edit.json folder and, unlike everything the app
     /// serves or writes, may legitimately live outside the repository (raw takes in <c>C:/Users/.../Downloads</c>), so
@@ -226,8 +224,25 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
 
     private static bool IsSeparator(char value) => value is '/' or '\\';
 
-    public bool OutputExists(VerticalAdEdit edit) =>
-        guard.TryResolve(edit.Output, out var output) && File.Exists(output);
+    /// <summary>
+    /// Delivered MP4 of the edit, like build.delivered_path: a relative <c>output</c> starts at the edit.json folder.
+    /// Until 24/12/2026 it started at the repository root, so a delivery that only exists there is still the one of
+    /// this edit. False when the path leaves the repository.
+    /// </summary>
+    public bool TryResolveOutput(VerticalAdWorkspace workspace, VerticalAdEdit edit, out string path)
+    {
+        var inside = guard.TryResolve(edit.Output, out path, Path.GetDirectoryName(workspace.EditPath));
+        if (inside && File.Exists(path) || !guard.TryResolve(edit.Output, out var old) || !File.Exists(old)) return inside;
+        path = old;
+        return true;
+    }
+
+    /// <summary>The delivery for display: a relative <c>output</c> is shown from the repository root, where the file really is.</summary>
+    public VerticalAdOutputDto DescribeOutput(VerticalAdWorkspace workspace, VerticalAdEdit edit)
+    {
+        var inside = TryResolveOutput(workspace, edit, out var path);
+        return new(inside && !Path.IsPathRooted(edit.Output) ? guard.ToRelative(path) : edit.Output, inside && File.Exists(path));
+    }
 
     /// <summary>
     /// Reads a document while allowing the Skill to replace it concurrently. Python's os.replace fails on Windows when
@@ -271,34 +286,26 @@ public sealed class VerticalAdWorkspaceStore(RepositoryPathGuard guard, IOptions
         }
     }
 
-    /// <summary>Keys of the kit's <c>logos</c> that name a file (every key but <c>onDark</c>, which names one of them).</summary>
-    private async Task<IReadOnlyCollection<string>?> ReadBrandLogoKeysAsync(string brand, CancellationToken ct)
+    private async Task<JsonDocument?> ReadBrandKitAsync(string brand, CancellationToken ct)
     {
         if (!guard.TryResolve(Path.Combine(BrandsRoot, brand, "brand.json"), out var path) || !File.Exists(path)) return null;
         var (text, _) = await TryReadTextAsync(path, 1024 * 1024, ct);
         if (text is null) return null; // reported as brand_kit_unavailable by the caller
         try
         {
-            using var document = JsonDocument.Parse(text);
-            if (!document.RootElement.TryGetProperty("logos", out var logos) || logos.ValueKind != JsonValueKind.Object) return null;
-            return logos.EnumerateObject().Where(logo => logo.Name != "onDark").Select(logo => logo.Name).ToHashSet(StringComparer.Ordinal);
+            var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind == JsonValueKind.Object) return document;
+            document.Dispose();
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { /* the same answer as a kit that is not there */ }
+        return null;
     }
 
-    private async Task<IReadOnlyCollection<string>?> ReadBrandColorKeysAsync(string brand, CancellationToken ct)
-    {
-        if (!guard.TryResolve(Path.Combine(BrandsRoot, brand, "brand.json"), out var path) || !File.Exists(path)) return null;
-        var (text, _) = await TryReadTextAsync(path, 1024 * 1024, ct);
-        if (text is null) return null; // reported as brand_kit_unavailable by the caller
-        try
-        {
-            using var document = JsonDocument.Parse(text);
-            if (!document.RootElement.TryGetProperty("colors", out var colors) || colors.ValueKind != JsonValueKind.Object) return null;
-            return colors.EnumerateObject().Select(color => color.Name).ToHashSet(StringComparer.Ordinal);
-        }
-        catch (JsonException) { return null; }
-    }
+    /// <summary>Keys of the kit's <c>logos</c> that name a file (every key but <c>onDark</c>, which names one of them).</summary>
+    private static IReadOnlyCollection<string>? LogoKeys(JsonElement kit) =>
+        kit.TryGetProperty("logos", out var logos) && logos.ValueKind == JsonValueKind.Object
+            ? logos.EnumerateObject().Where(logo => logo.Name != "onDark").Select(logo => logo.Name).ToHashSet(StringComparer.Ordinal)
+            : null;
 
     private VerticalAdWorkspace Create(string slug, string folder, string edit)
     {

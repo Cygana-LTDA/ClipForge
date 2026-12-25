@@ -3,6 +3,7 @@ momentos: paredes, forno e janelas não saem do lugar) e rua_padaria_tarde, rua_
 Móveis soltos: forno, saco, fileira (pães), cesto, prateleiras, balcao_vidro, caixa_registradora, mesa_massa, assadeira, bolas, lousa, faixa,
 porta_loja. Fora da padaria, chame tinge('pronta') antes: é ele que cria as cores que os móveis usam.
 Estados: porta 0..1, fila 0..4 (luzes), forno dict(fogo=0..1), faixa dict(tomba=), aviso dict(oito=1), paes0..2, luz0..3, bola0.., pz0.."""
+import formato
 from salas import *
 from acervo.objetos.padaria import *
 FICHAS=[
@@ -24,7 +25,7 @@ CEU=dict(vazia=(['#5E6670','#747B82','#8A9094','#A0A4A4','#B4B5B0','#C6C4BA'],['
 def padaria(estado):
     """estado: 'vazia' (cinza, com caixas e faixa), 'obra', 'pronta' (fim de tarde), 'massa' (com massa na mesa) ou 'pao' (manhã, cheia de pão)."""
     vz=estado=='vazia'; ob=estado=='obra'; pao=estado=='pao'; ms=estado=='massa'; tinge(estado); rampa('ceup',*CEU['vazia' if vz else 'pao' if pao or ob else 'pronta'][0]); rampa('prediop',*CEU['vazia' if vz else 'pao' if pao or ob else 'pronta'][1])
-    S=Sala(cx=90,horiz=158,olho=1.55); S.amb,S.forca=(.27,.50) if vz else (.25,.50) if not pao else (.29,.54)
+    S=Sala(cx=90,horiz=158,olho=1.55); S.deitada=dict(cx=240,hz=130,f=252); S.amb,S.forca=(.27,.50) if vz else (.25,.50) if not pao else (.29,.54)
     def par(q):
         """Azulejo até 1,20 m, friso e reboco em cima: o mesmo desenho nas quatro paredes."""
         lado=(q.face=='dir')|(q.face=='esq'); f=lado|(q.face=='frente')|(q.face=='tras'); a=np.where(lado,q.z,q.x); z_=q.y<1.18; i,j=np.floor(a/.20).astype(int),np.floor(q.y/.20).astype(int); s=acaso_v(i,j,6)
@@ -53,7 +54,7 @@ def padaria(estado):
         balcao_vidro(S,1.22,5.35,sujo=True)
         faixa(S)
         for a in ((-1.75,2.55,12,.55,.42,.48,0.),(-1.72,2.6,-9,.46,.34,.40,.42),(-1.62,3.35,-20,.44,.30,.36,0.)): caixa_papelao(S,a[0],a[1],a[2],a[3],a[4],a[5],y=a[6],aberta=a[6]>0)
-        caixa_papelao(S,1.05,5.30,8,.42,.30,.34,y=1.06); caixa_papelao(S,1.72,3.0,14,.50,.40,.44); caixa_papelao(S,1.80,2.35,-12,.42,.30,.38,aberta=True)
+        caixa_papelao(S,1.05,5.30,8,.42,.30,.34,y=1.06); caixa_papelao(S,1.72,3.0,14,.50,.40,.44); caixa_papelao(S,1.80,formato.escolhe(2.35,1.5),-12,.42,.30,.38,aberta=True)
         for a in ((-1.75,4.75,0),(-1.30,4.95,20),(-1.78,5.25,-15)): saco(S,*a)
         saco(S,-1.55,5.0,8,.55,.9)
         with S.nome('escada'): escada(S,1.55,4.25,-25,h=1.7,degraus=5)
@@ -94,7 +95,7 @@ def banho(nomes,mult,soma=(0,0,0)):
 def rua(hora,fria=False):
     """hora: 'tarde' (quente) ou 'alva' (azul-arroxeada, janela acesa). Fachadas em z=4,6; calçada de 2,2 a 4,6; asfalto na frente."""
     alva=hora=='alva'; tinge('pronta'); rampa('creme',*FIXO['creme']); rampa('verdao','#12211E','#1E3A32','#2F5A48','#4A7C5E','#74A078','#A8C49A'); rampa('lilas','#2E2436','#523E56','#7C6076','#A08492','#C2A8AC','#E0CCC4'); rampa('marrom',*FIXAS['marrom'])
-    S=Sala(cx=90,horiz=176,olho=1.5); S.amb,S.forca=(.30,.52) if not alva else (.20,.26)
+    S=Sala(cx=90,horiz=176,olho=1.5); S.deitada=dict(cx=240,hz=130,f=252); XA=formato.escolhe(-2.95,-3.9); S.amb,S.forca=(.30,.52) if not alva else (.20,.26)
     rampa('ceur',*(('#6A4A6E','#A8606A','#DC8A5E','#F2B46C','#F9D690','#FDEDBE') if not alva else ('#141430','#23214A','#3C3264','#64487A','#A0647E','#DC9478')))
     exterior(S,rua=(-2.4,2.2),larg=44,longe=24,cidade_=False); S.alcance=5.
     S.ceu=cidade(90,180,[(-99,('ceur',5)),(14,('ceur',4)),(40,('ceur',3)),(74,('ceur',2)),(112,('ceur',1)),(150,('ceur',0))],[('lilas',2 if not alva else 1,40,11),('lilas',1 if not alva else 0,24,8)],janelas=('luz',2) if alva else ('lilas',3))
@@ -129,8 +130,9 @@ def rua(hora,fria=False):
     if alva: S.lampada(-.95,1.6,Z0-.5,.42,2.6); S.lampada(.9,1.6,Z0-.5,.34,2.2)      # a luz da vitrine cai na calçada
     # calçada: poste, árvores, banco, lixeira, bicicletário
     with S.nome('poste'): poste(S,2.75,2.75,h=4.4,braco=-.8,aceso=alva)
-    arvore(S,-2.95,2.75,alt=3.9,copa=1.15,semente=2); arvore(S,6.6,2.75,alt=3.7,copa=1.1,semente=4); arvore(S,-7.6,2.75,alt=3.8,copa=1.1,semente=5); arvore(S,11.2,2.75,alt=3.8,copa=1.1,semente=6)
-    for x in (-2.95,6.6,-7.6,11.2): S.caixa(x,.0,2.75,.62,.05,.62,'marrom',-.05,**k)
+    # a árvore da esquerda recua na tela deitada: a copa e o canteiro ficavam cortados no canto
+    arvore(S,XA,2.75,alt=3.9,copa=1.15,semente=2); arvore(S,6.6,2.75,alt=3.7,copa=1.1,semente=4); arvore(S,-7.6,2.75,alt=3.8,copa=1.1,semente=5); arvore(S,11.2,2.75,alt=3.8,copa=1.1,semente=6)
+    for x in (XA,6.6,-7.6,11.2): S.caixa(x,.0,2.75,.62,.05,.62,'marrom',-.05,**k)
     banco_praca(S,-5.2,3.9); S.cilindro(2.1,0,Z0-.35,.16,.62,'aco',.05,r2=.18)
     for x,m in ((-2.05,'friso'),(1.85,'friso')): planta_redonda(S,x,Z0-.32,0.,.95,.17,.34,.09,.9,mat='verdao',vaso=m)
     with S.nome('carro'): carro(S,9.,-.9,180,mat='friso',nome='carro1')

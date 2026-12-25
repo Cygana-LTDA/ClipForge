@@ -68,3 +68,32 @@ export const DATA_SOUND_LAYOUTS: Record<DataSoundLayoutName, DataSoundLayout> = 
     sourceTop: 1494, // two lines end at ~1554 < 1580
   },
 };
+
+/**
+ * The same frame on the horizontal, 1920 × 1080: what is being told on the left, the chart on the right. `safe` ends
+ * above the caption area; `reference` is for a piece without captions and takes that room for the chart.
+ */
+export interface DataSoundWideLayout {
+  /** Left edge of the pill and of the column of text. */
+  left: number;
+  columnWidth: number;
+  columnTop: number;
+  columnBottom: number;
+  pillY: number;
+  pillHeight: number;
+  pillWidth: number;
+  /** The dots stay over the chart, on the line of the pill. */
+  dotsY: number;
+  scaleLabelY: number;
+  plot: { left: number; right: number; top: number; bottom: number };
+  axisLabelY: number;
+  sourceTop: number;
+}
+
+const WIDE = { left: 96, columnWidth: 590, columnTop: 186, pillY: 98, pillHeight: 84, pillWidth: 702, dotsY: 98, scaleLabelY: 206, sourceTop: 930 } as const;
+const WIDE_PLOT = { left: 780, right: 1764, top: 250 } as const;
+
+export const DATA_SOUND_WIDE_LAYOUTS: Record<DataSoundLayoutName, DataSoundWideLayout> = {
+  safe: { ...WIDE, columnBottom: 690, plot: { ...WIDE_PLOT, bottom: 630 }, axisLabelY: 676 },
+  reference: { ...WIDE, columnBottom: 890, plot: { ...WIDE_PLOT, bottom: 820 }, axisLabelY: 866 },
+};

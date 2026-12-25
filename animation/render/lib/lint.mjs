@@ -1,18 +1,22 @@
 // Lint profile (docs/index.html#animacao-lint): measures the composition in
 // the browser and writes the layout lint issues, without encoding anything.
 //
-// Two passes, one Chromium at a time (the API runs a lint like a frame
-// request, never in parallel with another browser of its own):
-//   1. layout, device scale 1 (1080 × 1920): for each sampled frame
+// Two passes, one after the other, each with up to LINT_WORKERS browsers. Nearly all the time of a lint is a browser
+// waiting for the GPU to hand back a capture, with the CPU idle, so several of them wait together (docs/index.html#animacao-lint-fila):
+//   1. layout, device scale 1 (the size of the composition): for each sampled frame
 //      (input.frames, chosen by the API: scene start/middle/end, layer edges
 //      and every 10th frame), seek, measure texts and strokes through
 //      window.__clipforgeLint, hide the glyphs and capture a PNG of what is
 //      behind them for the contrast rule.
-//   2. motion, device scale 0.25 (270 × 480): every frame in order, PNG,
+//   2. motion, device scale 0.25 (270 × 480, or 480 × 270 in the horizontal): every frame in order, PNG,
 //      reduced to 10 × 10 luminance blocks for the flash, static-segment and
 //      first-frame rules. Flashes and stills need consecutive frames; a
 //      quarter-size capture keeps that affordable (a 25 s piece is 750
 //      captures) and the 40-px blocks it yields are far below the 10° field.
+//
+// What a rule reads in one frame alone is read as soon as it is captured; the analyzers, which compare frames, receive
+// it in frame order (inOrder). The plan is a function of the number of frames only, never of the machine, so a lint
+// repeated anywhere captures each frame with the same history (#animacao-determinismo).
 //
 // The analyzers are the TypeScript modules of animation/src/lint, imported
 // directly (Node strips the types): the unit tests of the package and this
@@ -23,14 +27,21 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertPageHealthy, captureFrame, evaluate, seekFrame } from './browser.mjs';
 import { RenderError } from './errors.mjs';
+import { captureSize, formatOf } from './format.mjs';
 import { decodePng } from './png.mjs';
+import { chunksForWorker } from './plan.mjs';
 import { ProgressCounter } from './protocol.mjs';
 import { captureSettings, environmentOf, openRuntimePage, startBrowsers, startWatchdog, writeFrameHashes } from './render.mjs';
 
-// Fixed by the contract: the API's cache of lint results depends on them.
+// Fixed by the contract: the API's cache of lint results depends on it.
 export const MOTION_DEVICE_SCALE = 0.25;
-export const MOTION_WIDTH = 270;
-export const MOTION_HEIGHT = 480;
+
+// Browsers of each pass. The memory they take is in the `animation-lint` row of scheduler/job-resources.json: measure it
+// again when this changes.
+export const LINT_WORKERS = 4;
+// Frames of a chunk. Fewer than the first are not worth a browser, and the last bounds what waits for its turn in memory.
+const LAYOUT_CHUNK = { min: 20, max: 150 };
+const MOTION_CHUNK = { min: 100, max: 600 };
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -41,7 +52,9 @@ const HOOKS_EXPRESSION = `(() => {
 
 async function loadAnalyzers() {
   try {
-    const [analyze, math, motion, templates, lottie, transition, objects, tone, place] = await Promise.all([
+    const wide = await import('../../src/lint/wide-screen.ts');
+    const pattern = await import('../../src/lint/pattern.ts');
+    const [analyze, math, motion, templates, lottie, transition, objects, tone, place, passage, wobble, light] = await Promise.all([
       import('../../src/lint/analyze.ts'), import('../../src/lint/math.ts'), import('../../src/lint/motion.ts'),
       // Static template checks (F5): computed from the composition alone, no capture (src/templates/static-checks.ts).
       import('../../src/templates/static-checks.ts'),
@@ -49,9 +62,10 @@ async function loadAnalyzers() {
       import('../../src/lint/transition.ts'),
       import('../../src/lint/caption-objects.ts'), import('../../src/lint/caption-tone.ts'),
       import('../../src/lint/horizontal-place.ts'),
+      import('../../src/lint/passage.ts'), import('../../src/lint/text-wobble.ts'), import('../../src/lint/light.ts'),
     ]);
-    return { ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
-      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace };
+    return { ...wide, ...pattern, ...analyze, withQuads: math.withQuads, withStrokeQuad: math.withStrokeQuad, lintRuler: math.lintRuler, ...motion, templateStaticIssues: templates.templateStaticIssues, lottieTextIssues: lottie.lottieTextIssues, transitionIssues: transition.transitionIssues,
+      CaptionObjectsLint: objects.CaptionObjectsLint, captionToneIssues: tone.captionToneIssues, horizontalPlace: place.horizontalPlace, layerMotion: passage.layerMotion, MovedTexts: passage.MovedTexts, TextWobbleLint: wobble.TextWobbleLint, LightLint: light.LightLint, lightSample: light.lightSample };
   } catch (error) {
     throw new RenderError('render.lint_unavailable', 'Não foi possível carregar animation/src/lint (o lint exige Node com suporte a TypeScript, 22.18 ou mais novo): ' + error.message);
   }
@@ -105,7 +119,71 @@ function decode(bytes, at) {
 
 // The input of the motion pass: same composition and browser, smaller device scale.
 export function motionInput(input) {
-  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, outputWidth: MOTION_WIDTH, outputHeight: MOTION_HEIGHT } };
+  return { ...input, capture: { ...input.capture, deviceScaleFactor: MOTION_DEVICE_SCALE, ...captureSize(formatOf(input.composition), MOTION_DEVICE_SCALE) } };
+}
+
+// Positions [startFrame, endFrame) of a list of `count` frames and the worker that captures them: one stretch each while
+// the list is short, chunks in turns when it is long.
+export function lintPlan(count, { min, max }, workers = LINT_WORKERS) {
+  const size = Math.min(max, Math.max(min, Math.ceil(count / workers)));
+  const chunks = Array.from({ length: Math.ceil(count / size) }, (_, index) => ({ index, startFrame: index * size, endFrame: Math.min(count, (index + 1) * size), worker: index % workers }));
+  return { workers: Math.min(workers, chunks.length), chunks };
+}
+
+// Hands to `take` what arrives out of order, by position: 0, 1, 2, …
+export function inOrder(take) {
+  const waiting = new Map();
+  let next = 0;
+  return (position, item) => {
+    waiting.set(position, item);
+    for (; waiting.has(next); next++) {
+      const ready = waiting.get(next);
+      waiting.delete(next);
+      take(ready);
+    }
+  };
+}
+
+// `reduce` of the last capture, again, when the next one has the same bytes: a still stretch is decoded once.
+function remember(reduce) {
+  let last = null;
+  return (bytes, at) => {
+    if (!last?.bytes.equals(bytes)) last = { bytes, value: reduce(decode(bytes, at)) };
+    return last.value;
+  };
+}
+
+// Captures `frames` in the browsers of `started`. `visitor()` gives, for each page, the function that visits a frame and
+// returns what the rules need of it; `take` receives that in frame order.
+async function capturePass(input, started, plan, frames, { visitor, take, progress, ctx, abortWith, now }) {
+  const activity = started.browsers.map(() => now());
+  const stopWatchdog = startWatchdog(activity, abortWith);
+  const arrive = inOrder(take);
+  const runWorker = async worker => {
+    for (const chunk of chunksForWorker(plan, worker)) {
+      if (ctx.aborted) return;
+      const { page, session, state } = await openRuntimePage(input, started.browsers[worker], started.method, { frame: frames[chunk.startFrame] });
+      const visit = await visitor(session, state);
+      activity[worker] = now();
+      for (let position = chunk.startFrame; position < chunk.endFrame; position++) {
+        if (ctx.aborted) return;
+        const at = { frame: frames[position] };
+        await seekFrame(session, at.frame, { beginFrame: started.method === 'beginFrame', where: at });
+        arrive(position, await visit(at.frame, at));
+        progress.add(1);
+        activity[worker] = now();
+      }
+      await page.close().catch(() => {});
+      activity[worker] = now();
+    }
+    activity[worker] = null; // done: the watchdog ignores it
+  };
+  try {
+    await Promise.allSettled(started.browsers.map((_, worker) => runWorker(worker).catch(error => abortWith(error))));
+  } finally {
+    stopWatchdog();
+  }
+  if (ctx.aborted) throw ctx.aborted;
 }
 
 async function closeBrowsers(started, cleanup) {
@@ -118,98 +196,113 @@ export async function renderLint(input, job, { protocol, cleanup, ctx, abortWith
   const composition = input.composition;
   const layoutFrames = input.frames;
   const durationFrames = composition.durationFrames;
-  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination);
-  const captions = new analyzers.CaptionObjectsLint();
-  const motion = new analyzers.MotionLint(composition.fps, composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame })));
+  const ruler = analyzers.lintRuler(composition);
+  const carried = analyzers.layerMotion(composition, analyzers.VISIBLE_ALPHA);
+  const moved = new analyzers.MovedTexts(composition, analyzers.VISIBLE_ALPHA);
+  const layout = new analyzers.LayoutLint(analyzers.horizontalPlace(composition), composition.destination,
+    text => moved.motionOf(text) ?? carried(text), ruler);
+  const captions = new analyzers.CaptionObjectsLint(ruler.frame);
+  const wide = new analyzers.WideScreenLint(composition);
+  const wobbling = new analyzers.TextWobbleLint(composition);
+  const patterns = new analyzers.PatternLint(composition);
+  const spans = composition.scenes.map(scene => ({ startFrame: scene.startFrame, endFrame: scene.endFrame }));
+  const motion = new analyzers.MotionLint(composition.fps, spans);
+  const light = new analyzers.LightLint(composition.fps, spans);
   const progress = new ProgressCounter(protocol, layoutFrames.length + durationFrames);
   const hashes = [];
   let environment = null;
   let captureMethod = null;
-  const activity = [now()];
-  const stopWatchdog = startWatchdog(activity, abortWith);
   await mkdir(job.privateDir, { recursive: true });
 
   try {
     // Pass 1: layout and contrast at full size.
     const settings = captureSettings(input);
     const layoutJob = { ...job, privateDir: path.join(job.privateDir, 'layout') };
-    const started = await startBrowsers(input, layoutJob, 1, { cleanup, protocol, ctx, forceFallback });
+    const layoutPlan = lintPlan(layoutFrames.length, LAYOUT_CHUNK);
+    const started = await startBrowsers(input, layoutJob, layoutPlan.workers, { cleanup, protocol, ctx, forceFallback });
     captureMethod = started.method;
     environment = { ...environmentOf(input, { args: started.args, gpuRenderer: started.gpuRenderer, ffmpeg: null, rendererVersion }), motionDeviceScaleFactor: MOTION_DEVICE_SCALE };
     protocol.started({ profile: 'lint', captureMethod, encoder: null, environment });
     protocol.phase('capture');
     progress.flush();
-    const beginFrame = captureMethod === 'beginFrame';
-    {
-      const { page, session, state } = await openRuntimePage(input, started.browsers[0], captureMethod, {});
-      if (await evaluate(session, HOOKS_EXPRESSION) !== 1) {
-        throw new RenderError('render.runtime_error', 'O bundle do runtime não tem window.__clipforgeLint v1; rode npm run build em animation/.');
-      }
-      activity[0] = now();
-      for (const frame of layoutFrames) {
-        if (ctx.aborted) throw ctx.aborted;
-        const at = { frame };
-        await seekFrame(session, frame, { beginFrame, where: at });
-        const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
-        const texts = await withTiltedQuads(session, measured.texts, analyzers);
-        const strokes = await withStrokeQuads(session, measured.strokes, analyzers);
-        await evaluate(session, 'window.__clipforgeLint.setTextHidden(true)');
-        const bytes = await captureFrame(session, { method: captureMethod, ...settings, where: at });
-        await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
-        assertPageHealthy(state, at);
-        hashes.push({ frame, sha256: sha256(bytes) });
-        layout.add({ frame, texts, strokes }, decode(bytes, at));
-        captions.add({ frame, texts, strokes, objects: measured.objects });
-        progress.add(1);
-        activity[0] = now();
-      }
-      await page.close().catch(() => {});
-    }
+    await capturePass(input, started, layoutPlan, layoutFrames, {
+      progress, ctx, abortWith, now,
+      visitor: async (session, state) => {
+        if (await evaluate(session, HOOKS_EXPRESSION) !== 1) {
+          throw new RenderError('render.runtime_error', 'O bundle do runtime não tem window.__clipforgeLint v1; rode npm run build em animation/.');
+        }
+        const pixels = remember(image => image);
+        return async (frame, at) => {
+          const measured = await evaluate(session, 'window.__clipforgeLint.measure()');
+          const texts = await withTiltedQuads(session, measured.texts, analyzers);
+          const strokes = await withStrokeQuads(session, measured.strokes, analyzers);
+          await evaluate(session, 'window.__clipforgeLint.setTextHidden(true)');
+          const bytes = await captureFrame(session, { method: captureMethod, ...settings, fast: true, where: at });
+          await evaluate(session, 'window.__clipforgeLint.setTextHidden(false)');
+          assertPageHealthy(state, at);
+          const pictures = await evaluate(session, analyzers.PICTURES_EXPRESSION);
+          return { frame, texts, strokes, objects: measured.objects, copies: measured.copies, pictures, sha256: sha256(bytes), contrasts: layout.contrasts(texts, pixels(bytes, at)) };
+        };
+      },
+      take: ({ frame, texts, strokes, objects, copies, pictures, sha256: hash, contrasts }) => {
+        hashes.push({ frame, sha256: hash });
+        moved.expect(texts);
+        layout.add({ frame, texts, strokes }, contrasts);
+        wobbling.add(frame, texts);
+        patterns.add(frame, copies);
+        captions.add({ frame, texts, strokes, objects });
+        wide.add(frame, texts, pictures);
+      },
+    });
     await closeBrowsers(started, cleanup);
 
     // Pass 2: every frame at quarter size for flashes, stills and the first frame.
     const small = motionInput(input);
     const motionSettings = captureSettings(small);
     const motionJob = { ...job, privateDir: path.join(job.privateDir, 'motion') };
-    const second = await startBrowsers(small, motionJob, 1, { cleanup, protocol, ctx, forceFallback });
+    const motionPlan = lintPlan(durationFrames, MOTION_CHUNK);
+    const second = await startBrowsers(small, motionJob, motionPlan.workers, { cleanup, protocol, ctx, forceFallback });
     if (second.method !== captureMethod) {
       protocol.warning('render.capture_fallback', 'A passada de movimento do lint usou ' + second.method + '; a de layout usou ' + captureMethod + '.');
     }
-    {
-      const { page, session, state } = await openRuntimePage(small, second.browsers[0], second.method, {});
-      activity[0] = now();
-      for (let frame = 0; frame < durationFrames; frame++) {
-        if (ctx.aborted) throw ctx.aborted;
-        const at = { frame };
-        await seekFrame(session, frame, { beginFrame: second.method === 'beginFrame', where: at });
-        const bytes = await captureFrame(session, { method: second.method, ...motionSettings, where: at });
-        assertPageHealthy(state, at);
-        motion.add(frame, analyzers.blockLuminance(decode(bytes, at)));
-        progress.add(1);
-        activity[0] = now();
-      }
-      await page.close().catch(() => {});
-    }
+    await capturePass(small, second, motionPlan, Array.from({ length: durationFrames }, (_, frame) => frame), {
+      progress, ctx, abortWith, now,
+      visitor: async (session, state) => {
+        const read = remember(image => ({ blocks: analyzers.blockLuminance(image), seen: analyzers.lightSample(image) }));
+        return async (frame, at) => {
+          // Every frame passes here, so this is where a text carried by its own element is followed (src/lint/passage.ts).
+          const texts = moved.needs(frame) ? (await evaluate(session, 'window.__clipforgeLint.measure()')).texts : null;
+          const bytes = await captureFrame(session, { method: second.method, ...motionSettings, fast: true, where: at });
+          assertPageHealthy(state, at);
+          return { frame, texts, ...read(bytes, at) };
+        };
+      },
+      take: ({ frame, texts, blocks, seen }) => {
+        if (texts) moved.add(frame, texts);
+        motion.add(frame, blocks);
+        light.add(frame, seen);
+      },
+    });
     await closeBrowsers(second, cleanup);
   } catch (error) {
     abortWith(error);
-  } finally {
-    stopWatchdog();
   }
   if (ctx.aborted) throw ctx.aborted;
 
-  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...analyzers.templateStaticIssues(composition),
+  const issues = analyzers.sortIssues([...layout.issues(), ...motion.issues(layout.firstFrameHasText), ...light.issues(motion.flashFrames), ...analyzers.templateStaticIssues(composition),
     ...analyzers.lottieTextIssues(composition, input.assets), ...analyzers.transitionIssues(composition),
-    ...captions.issues(), ...analyzers.captionToneIssues(composition)]);
+    ...wide.issues(),
+    ...captions.issues(), ...wobbling.issues(), ...patterns.issues(), ...analyzers.captionToneIssues(composition)]);
   const summary = { errors: issues.filter(issue => issue.severity === 'error').length, warnings: issues.filter(issue => issue.severity === 'warning').length };
   const flash = motion.flashWindow;
+  const motionSize = captureSize(formatOf(composition), MOTION_DEVICE_SCALE);
   const document = {
     revisionId: input.revisionId,
     documentSha256: composition.documentSha256,
     profile: 'lint',
     environment,
     layoutFrames,
-    motion: { frames: motion.frames, width: MOTION_WIDTH, height: MOTION_HEIGHT, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
+    motion: { frames: motion.frames, width: motionSize.outputWidth, height: motionSize.outputHeight, block: analyzers.MOTION_BLOCK, maxFlashesPerSecond: flash ? flash.flashes : 0 },
     summary,
     issues,
   };

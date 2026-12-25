@@ -1,0 +1,126 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f30000-0000-4000-8000-000100000000",
+      "name": "Andar por um caminho",
+      "kind": "layers",
+      "timing": {"durationFrames": 120},
+      "layers": [
+        {
+          "id": "f1f30000-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 1,
+          "props": {"text": "Pelo caminho", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000003",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 2,
+          "props": {
+            "points": [
+              {"x": 630, "y": 960},
+              {"x": 470, "y": 898},
+              {"x": 506, "y": 960},
+              {"x": 470, "y": 1022},
+              {"x": 630, "y": 960}
+            ],
+            "strokeWidth": 14,
+            "drawFrames": 0,
+            "color": "#FFC94D"
+          }
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000004",
+          "element": {"id": "motion.path", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 3,
+          "props": {
+            "path": {"nodes": [{"x": 150, "y": 980}, {"id": "curva", "x": 480, "y": 620}, {"x": 820, "y": 980}]},
+            "progress": {
+              "points": [
+                {"frame": 6, "value": 0, "curve": "ease-in-out"},
+                {"frame": 46, "node": "curva", "curve": "ease-in-out"},
+                {"frame": 90, "value": 1}
+              ]
+            },
+            "layers": [{"content": "f1f30000-0000-4000-8000-000100000003", "anchorX": 540, "anchorY": 960}],
+            "direction": "rotate",
+            "line": "stay",
+            "lineColor": "#6FC3FF",
+            "lineWidth": 10
+          }
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000005",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 4,
+          "props": {"name": "file", "x": 475, "y": 895, "size": 130, "strokeWidth": 8, "drawFrames": 0}
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000006",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 5,
+          "props": {"name": "file", "x": 475, "y": 895, "size": 130, "strokeWidth": 8, "drawFrames": 0}
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000007",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 6,
+          "props": {"name": "file", "x": 475, "y": 895, "size": 130, "strokeWidth": 8, "drawFrames": 0}
+        },
+        {
+          "id": "f1f30000-0000-4000-8000-000100000008",
+          "element": {"id": "motion.path", "version": 1},
+          "startFrame": 0,
+          "endFrame": 120,
+          "z": 7,
+          "props": {
+            "path": {
+              "closed": true,
+              "nodes": [{"x": 480, "y": 1200}, {"x": 740, "y": 1400}, {"x": 480, "y": 1600}, {"x": 220, "y": 1400}]
+            },
+            "progress": {
+              "points": [{"frame": 0, "value": 0, "curve": "linear"}, {"frame": 80, "value": 1}],
+              "repeat": {"mode": "add", "finish": "cut"}
+            },
+            "layers": [
+              {"content": "f1f30000-0000-4000-8000-000100000005", "anchorX": 540, "anchorY": 960},
+              {"content": "f1f30000-0000-4000-8000-000100000006", "anchorX": 540, "anchorY": 960},
+              {"content": "f1f30000-0000-4000-8000-000100000007", "anchorX": 540, "anchorY": 960}
+            ],
+            "spacing": 190,
+            "line": "whole",
+            "lineColor": "#FFFFFF",
+            "lineWidth": 6,
+            "lineStyle": "dotted"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MAX_FRAMES_PER_METRIC, METRIC_FIELDS, METRIC_FIELDS_V3, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, SHARED_FIELDS_V3, type MetricProps, type SharedProps } from '../props.ts';
+import { BOTH_SIZES, defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { HORIZONTAL_SHARED, HORIZONTAL_TITLE, MAX_FRAMES_PER_METRIC, METRIC_FIELDS, METRIC_FIELDS_V3, MIN_FRAMES_PER_METRIC, SHARED_FIELDS, SHARED_FIELDS_V2, SHARED_FIELDS_V3, type MetricProps, type SharedProps } from '../props.ts';
 
 /**
  * `data-sound.sequence` v1: the whole DataSound structure in one scene
@@ -43,7 +43,9 @@ export const dataSoundSequenceEntryV2 = defineEntry({
 export const dataSoundSequenceEntryV3 = defineEntry({
   ...dataSoundSequenceEntryV2,
   version: 3,
+  constraints: { ...dataSoundSequenceEntryV2.constraints, sizes: BOTH_SIZES },
   props: { ...dataSoundSequenceEntryV2.props, metrics: { ...dataSoundSequenceEntryV2.props.metrics, of: { type: 'object', fields: METRIC_FIELDS_V3 } }, ...SHARED_FIELDS_V3 },
+  formats: { horizontal: { props: { metrics: { of: { fields: { title: HORIZONTAL_TITLE } } }, ...HORIZONTAL_SHARED } } },
 });
 
 export interface DataSoundSequenceProps extends SharedProps {

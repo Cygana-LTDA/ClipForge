@@ -1,11 +1,12 @@
 import { useBrand, useColor, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues } from '../../shared/gesture.tsx';
-import { COLUMN, lineLeft } from '../shared/column.ts';
+import { columnOf, lineLeft } from '../shared/column.ts';
 import { useTitleFace } from '../shared/face.ts';
-import { fitLines, KERNING_OFF, letters, placeWords } from '../shared/glyphs.ts';
+import { balanced, fitLines, KERNING_OFF, letters, placeWords } from '../shared/glyphs.ts';
 import { bandsOf, bandWidths, markedWords } from './logic.ts';
 import { markerHighlightEntry, type MarkerHighlightProps } from './manifest.ts';
 
@@ -25,10 +26,11 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
   const bandColor = useColor(props.bandColor ?? block.fill);
   const bandInk = useColor(props.bandTextColor ?? block.ink);
   const [start] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.startAt);
-  const column = COLUMN[props.align];
+  const { horizontal } = useScreen();
+  const column = columnOf(props.align, 'post', horizontal);
   const { words, marked } = markedWords(props.text);
-  const size = fitLines(face, words, column.width, MAX_LINES, props.size, 52);
-  const lines = placeWords(face, words, size, column.width);
+  const size = fitLines(face, words, column.width, horizontal ? 2 : MAX_LINES, props.size, 52);
+  const lines = horizontal ? balanced(column.width, (room) => placeWords(face, words, size, room)) : placeWords(face, words, size, column.width);
   const bands = bandsOf(lines, marked);
   const widths = bandWidths(bands, frame, start, props.frames, motion.enterCurve);
   const height = Math.round(size * LINE_HEIGHT);
@@ -44,7 +46,7 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
             key={i}
             style={{
               position: 'absolute',
-              left: lineLeft(props.align, lines[band.line].width) + band.x - bleed,
+              left: lineLeft(props.align, lines[band.line].width, 'post', horizontal) + band.x - bleed,
               top: top + band.line * height + height * 0.06,
               width: Number((widths[i] + 2 * bleed).toFixed(3)),
               height: height * 0.88,
@@ -56,7 +58,7 @@ export function MarkerHighlight({ props }: { props: MarkerHighlightProps }) {
       )}
       <div {...textMark({ prop: '/text', place: '/y', maxLines: MAX_LINES })} style={{ position: 'absolute', left: 0, top: 0, color, fontFamily: family, fontWeight: face.weight, fontSize: size, lineHeight: `${height}px`, whiteSpace: 'pre', ...KERNING_OFF }}>
         {lines.map((line, l) => (
-          <span key={l} style={{ position: 'absolute', left: lineLeft(props.align, line.width), top: top + l * height }}>
+          <span key={l} style={{ position: 'absolute', left: lineLeft(props.align, line.width, 'post', horizontal), top: top + l * height }}>
             {line.words.map((word, w) => (
               <span key={w}>
                 {marked.has(word.index) ? letters(face, word.text, size).map(({ char, middle }, c) => <span key={c} style={covered(l, word.x + middle) ? { color: bandInk } : {}}>{char}</span>) : word.text}{' '}

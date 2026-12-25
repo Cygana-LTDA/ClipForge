@@ -1,0 +1,28 @@
+{
+  "narrationRevisionId": "c2000000-0000-4000-8000-000000000062",
+  "transcript": {
+    "transcriptRevisionId": "d2000000-0000-4000-8000-000000000062",
+    "schemaVersion": 1,
+    "language": "pt",
+    "durationSeconds": 17.6,
+    "contentHash": "a28f12b3118774013446c1d1be157482eb214c02e252637f248769aa0dcab62d",
+    "isWordAnalysisCompatible": true,
+    "incompatibilityReason": null,
+    "words": [
+      {"index": 0, "startSeconds": 13.335, "endSeconds": 13.631, "text": "Quando", "probability": 0.98},
+      {"index": 1, "startSeconds": 13.669, "endSeconds": 13.798, "text": "eu", "probability": 0.98},
+      {"index": 2, "startSeconds": 13.835, "endSeconds": 14.098, "text": "digo", "probability": 0.98},
+      {"index": 3, "startSeconds": 14.135, "endSeconds": 14.565, "text": "agora,", "probability": 0.98},
+      {"index": 4, "startSeconds": 14.602, "endSeconds": 14.665, "text": "a", "probability": 0.98},
+      {"index": 5, "startSeconds": 14.702, "endSeconds": 14.831, "text": "peça", "probability": 0.98},
+      {"index": 6, "startSeconds": 14.869, "endSeconds": 15.065, "text": "entra.", "probability": 0.98},
+      {"index": 7, "startSeconds": 15.735, "endSeconds": 16.031, "text": "Quando", "probability": 0.98},
+      {"index": 8, "startSeconds": 16.069, "endSeconds": 16.198, "text": "eu", "probability": 0.98},
+      {"index": 9, "startSeconds": 16.235, "endSeconds": 16.498, "text": "digo", "probability": 0.98},
+      {"index": 10, "startSeconds": 16.535, "endSeconds": 16.965, "text": "agora,", "probability": 0.98},
+      {"index": 11, "startSeconds": 17.002, "endSeconds": 17.065, "text": "a", "probability": 0.98},
+      {"index": 12, "startSeconds": 17.102, "endSeconds": 17.231, "text": "peça", "probability": 0.98},
+      {"index": 13, "startSeconds": 17.269, "endSeconds": 17.465, "text": "entra.", "probability": 0.98}
+    ]
+  }
+}

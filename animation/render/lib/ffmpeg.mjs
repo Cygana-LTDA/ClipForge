@@ -5,6 +5,8 @@
 // docs/index.html#animacao-render-input (profiles) + #animacao-renderer (F0: h264_amf for draft AND delivery,
 // libx264 as the fallback and the path without an AMD GPU).
 
+import { VERTICAL } from './format.mjs';
+
 export const FPS = 30;
 
 // Chromium frames are full-range RGB that the MJPEG/PNG decoder hands over as
@@ -116,8 +118,8 @@ export function packOverlayArgs({ framesDir, output }) {
 }
 
 // The checks the API applies to the overlay MOV: one PNG stream with alpha
-// (rgba), 1080x1920, constant 30 fps, the exact frame count and no audio.
-export function overlayProbeMismatches(probe, { frames }) {
+// (rgba), the size of the frame, constant 30 fps, the exact frame count and no audio.
+export function overlayProbeMismatches(probe, { width = VERTICAL.width, height = VERTICAL.height, frames }) {
   const problems = [];
   const expect = (label, actual, expected) => {
     if (actual !== expected) problems.push(label + ': esperado ' + JSON.stringify(expected) + ', obtido ' + JSON.stringify(actual));
@@ -126,8 +128,8 @@ export function overlayProbeMismatches(probe, { frames }) {
   const v = probe.video;
   if (v) {
     expect('codec de vídeo', v.codec, 'png');
-    expect('largura', v.width, 1080);
-    expect('altura', v.height, 1920);
+    expect('largura', v.width, width);
+    expect('altura', v.height, height);
     expect('pix_fmt', v.pixFmt, 'rgba');
     if (v.rFrameRate === null || Math.abs(v.rFrameRate - FPS) > 1e-6 || v.avgFrameRate === null || Math.abs(v.avgFrameRate - FPS) > 1e-6) {
       problems.push('fps: esperado 30 constante, obtido r=' + v.rFrameRate + ' avg=' + v.avgFrameRate);
@@ -194,6 +196,7 @@ export function parseProbe(text) {
       profile: a.profile ?? null,
       sampleRate: a.sample_rate !== undefined ? Number(a.sample_rate) : null,
       channels: a.channels ?? null,
+      durationSeconds: Number.isFinite(Number(a.duration ?? NaN)) ? Number(a.duration) : null,
     } : null,
     durationSeconds: Number.isFinite(duration) ? duration : null,
   };
@@ -202,8 +205,9 @@ export function parseProbe(text) {
 // The checks the API applies to the partial (docs/index.html#animacao-render-input):
 // H.264, profile size, constant 30 fps, frame count, duration within 0.05 s,
 // BT.709 tags, AAC 48 kHz stereo only when the input has audio. Returns the list
-// of mismatches ([] when the file passes).
-export function probeMismatches(probe, { width, height, frames, hasAudio }) {
+// of mismatches ([] when the file passes). `mixed`: the audio is the API's mix, as long as the document, so the track
+// has to end with the last frame; a v1 narration may end before it.
+export function probeMismatches(probe, { width, height, frames, hasAudio, mixed = false }) {
   const problems = [];
   const expect = (label, actual, expected) => {
     if (actual !== expected) problems.push(label + ': esperado ' + JSON.stringify(expected) + ', obtido ' + JSON.stringify(actual));
@@ -235,6 +239,9 @@ export function probeMismatches(probe, { width, height, frames, hasAudio }) {
       expect('perfil de áudio', probe.audio.profile, 'LC');
       expect('taxa de amostragem', probe.audio.sampleRate, 48000);
       expect('canais', probe.audio.channels, 2);
+      if (mixed && (probe.audio.durationSeconds === null || Math.abs(probe.audio.durationSeconds - duration) > 0.05)) {
+        problems.push('duração do som: esperado ' + duration.toFixed(3) + ' s ± 0,05, obtido ' + probe.audio.durationSeconds);
+      }
     }
   } else {
     expect('streams de áudio', probe.audioStreams, 0);

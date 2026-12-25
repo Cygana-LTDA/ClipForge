@@ -13,7 +13,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
     AssemblyRoute? Audio, bool CaptionsEnabled, WordRange? WordSelection = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<VideoFinish>? VideoFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<AudioFinish>? AudioFinish = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
 {
     [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
     [JsonIgnore] public long EndFrame => StartFrame + Length;
@@ -21,12 +22,22 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 
 /// <summary>The editable decisions behind the v2 and v3 projections. Media and saved cut revisions are pinned by reference.</summary>
 /// <remarks><see cref="Broll"/> and <see cref="Graphics"/> travel with the assembly while operations run but are stored in
-/// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>.</remarks>
+/// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>. So do <see cref="Format"/>, which says
+/// on which screen the operations are checked, and <see cref="Original"/>, the shape of the picture on it.</remarks>
+/// <param name="FastFade">How the segments without a choice of their own fade: see <see cref="SetFastFade"/>.</param>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null,
+    [property: JsonIgnore] string? Format = null,
+    [property: JsonIgnore] SequenceOriginal? Original = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
+{
+    /// <summary>The segment wins over the project; without either, the way that never changed a pixel.</summary>
+    public bool FadesFast(AssemblySegment segment) => segment.FastFade ?? FastFade ?? false;
+}
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -58,6 +69,9 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(DeleteGraphics), "delete-graphics")]
 [JsonDerivedType(typeof(PutTitle), "put-title")]
 [JsonDerivedType(typeof(DeleteTitle), "delete-title")]
+[JsonDerivedType(typeof(PutMusic), "put-music")]
+[JsonDerivedType(typeof(DeleteMusic), "delete-music")]
+[JsonDerivedType(typeof(SetFastFade), "fast-fade")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -78,13 +92,25 @@ public sealed record LayoutCaption(Guid SegmentId, string CueId, string? Text, C
     bool ClearPosition = false) : AssemblyOperation;
 public sealed record DeleteCaption(Guid SegmentId, string CueId) : AssemblyOperation;
 public sealed record SetVideoFinish(Guid SegmentId, [property: JsonRequired] VideoFinish? Settings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation
+{
+    public const string FitField = "fit", BackgroundField = "background", AspectField = "framing.aspect";
+    /// <summary>The fields above that the request left out. Their defaults are those of the vertical, so the horizontal has to know
+    /// (<see cref="SequenceHorizontalPicture.Settle"/>). Null, as in an operation made by the program, says everything was written.</summary>
+    [JsonIgnore] public IReadOnlyCollection<string>? Unsaid { get; init; }
+}
+public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
-public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] AudioFinish? Settings) : AssemblyOperation;
 public sealed record SetTextFinish(Guid SegmentId, [property: JsonRequired] TextFinish? Settings) : AssemblyOperation;
 public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackMix? Settings) : AssemblyOperation;
+/// <summary>How the transparency of the picture is drawn (docs/index.html#transparencia-rapida): one value for the whole frame, which
+/// exports faster, or pixel by pixel. An option of each project and segment, never decided here.</summary>
+/// <param name="SegmentId">Null chooses for the whole project.</param>
+/// <param name="Fast">Null takes the choice back.</param>
+public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [property: JsonRequired] bool? Fast) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
 
-public sealed class AssemblyOperationException(int index, string message) : Exception(message)
+public sealed class AssemblyOperationException(int index, string message, Exception? cause = null) : Exception(message, cause)
 {
     public int Index { get; } = index;
 }
@@ -110,15 +136,19 @@ public static class SequenceAssembler
         CancellationToken ct = default, IReadOnlyDictionary<Guid, VideoFinish>? cutFraming = null,
         Action<int, AssemblySegment, ZoomFrames>? reportZoom = null,
         IReadOnlyDictionary<int, SequenceBrollAsset>? visualAssets = null,
-        IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null)
+        IReadOnlyDictionary<int, SequenceGraphicsSource>? graphicsSources = null,
+        IReadOnlyDictionary<int, SequenceMusicAsset>? musicAssets = null)
     {
+        var geometry = SequenceGeometry.For(original.Format);
         var tracks = original.Tracks.ToList();
         var segments = original.Segments.ToList();
         var broll = (original.Broll ?? []).ToList();
         var graphics = (original.Graphics ?? []).ToList();
         var timedTitles = (original.Titles ?? []).ToList();
+        var music = new SequenceMusicEdit(original.Music, original.DurationFrames);
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
+        var fastFade = original.FastFade;
         for (var index = 0; index < commands.Count; index++)
         {
             ct.ThrowIfCancellationRequested();
@@ -180,7 +210,7 @@ public static class SequenceAssembler
                         SetCue(segments, cue);
                         break;
                     case LayoutCaption layout:
-                        SetCaptionLayout(segments, layout);
+                        SetCaptionLayout(segments, layout, geometry);
                         break;
                     case DeleteCaption cue:
                         var captioned = Find(segments, cue.SegmentId);
@@ -192,7 +222,7 @@ public static class SequenceAssembler
                         var spoken = Find(segments, request.SegmentId);
                         if (request.StartWordIndex.HasValue != request.EndWordIndex.HasValue)
                             throw Invalid("Informe as duas palavras do intervalo ou nenhuma, para legendar o trecho inteiro.");
-                        RequirePosition(request.Position);
+                        RequirePosition(request.Position, geometry);
                         var spokenRange = new WordRange(request.TranscriptRevisionId, request.ContentHash,
                             request.StartWordIndex ?? 0, request.EndWordIndex ?? 0);
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
@@ -204,8 +234,10 @@ public static class SequenceAssembler
                         var clock = finish.PreserveClock ? visual.VideoFinish : null;
                         if (finish.PreserveClock && (clock is null || finish.Settings is null))
                             throw Invalid("Preservar o relógio exige um acabamento de imagem existente e novos ajustes.");
-                        Replace(segments, FinishVideo(visual, finish.Settings, clock?.Offset ?? 0,
-                            clock?.Settings));
+                        var look = finish.Settings is { } said && SequenceHorizontal.Is(original.Format)
+                            ? SequenceHorizontalPicture.Settle(said, finish.Unsaid, original.Original, clock?.Offset ?? 0, visual.Length) : finish.Settings;
+                        Replace(segments, FinishVideo(visual, look, clock?.Offset ?? 0,
+                            clock?.Settings, geometry));
                         break;
                     case ZoomSegment zoom:
                         var zoomed = Find(segments, zoom.SegmentId);
@@ -213,25 +245,39 @@ public static class SequenceAssembler
                         if (zoomed.VideoFinish is null && zoomed.Input.EditRevisionId is Guid cutId &&
                             cutFraming is not null && !cutFraming.TryGetValue(cutId, out inherited))
                             throw Invalid("O enquadramento do corte salvo não está disponível.");
+                        if (SequenceHorizontal.Is(original.Format)) inherited ??= SequenceHorizontalPicture.Base(original.Original);
                         var zoomFrame = ResolveZoomAnchor(zoomed, zoom, transcript);
-                        var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame);
+                        var (zoomFinish, frames) = SequenceZoom.Compile(zoomed, inherited, zoom, zoomFrame, geometry);
+                        if (SequenceHorizontal.Is(original.Format))
+                            SequenceHorizontalPicture.RequireZoomCovers(zoomed.VideoFinish?.Settings ?? inherited!, zoomFinish, original.Original, zoomed.VideoFinish?.Offset ?? 0, zoomed.Length);
                         Replace(segments, FinishVideo(zoomed, zoomFinish, zoomed.VideoFinish?.Offset ?? 0,
-                            zoomed.VideoFinish?.Settings));
+                            zoomed.VideoFinish?.Settings, geometry));
                         reportZoom?.Invoke(index, zoomed, frames);
                         break;
                     case SetAudioFinish finish:
                         var audible = Find(segments, finish.SegmentId);
+                        // Without it, changing only the voice of a trimmed segment would restart its volume animation.
+                        var heard = finish.PreserveClock ? audible.AudioFinish : null;
+                        if (finish.PreserveClock && (heard is null || finish.Settings is null))
+                            throw Invalid("Preservar o relógio exige um acabamento de som existente e novos ajustes.");
                         if (finish.Settings is { } audio)
                         {
                             if (audible.Audio is null) throw Invalid("Associe o trecho a uma faixa de áudio antes do acabamento.");
-                            SequenceFinishing.Validate(audio, audible.Length);
+                            SequenceFinishing.Validate(audio, audible.Length, heard?.Offset ?? 0, heard?.Settings);
                         }
-                        Replace(segments, audible with { AudioFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        Replace(segments, audible with { AudioFinish = finish.Settings is null ? null
+                            : new(finish.Settings, heard?.Offset ?? 0) });
                         break;
                     case SetTextFinish finish:
                         var text = Find(segments, finish.SegmentId);
-                        if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length);
+                        if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length, geometry);
                         Replace(segments, text with { TextFinish = finish.Settings is null ? null : new(finish.Settings) });
+                        break;
+                    case SetFastFade { SegmentId: null } fade:
+                        fastFade = fade.Fast;
+                        break;
+                    case SetFastFade { SegmentId: { } fading } fade:
+                        Replace(segments, Find(segments, fading) with { FastFade = fade.Fast });
                         break;
                     case SetTrackMix mix:
                         var trackIndex = tracks.FindIndex(t => t.Id == mix.TrackId && t.Kind == "audio");
@@ -245,8 +291,11 @@ public static class SequenceAssembler
                     case PutTitle or DeleteTitle:
                         SequenceTitles.Change(timedTitles, commands[index]);
                         break;
+                    case PutMusic or DeleteMusic:
+                        music.Change(index, commands[index], musicAssets?.GetValueOrDefault(index), duration);
+                        break;
                     case PutGraphics or DeleteGraphics:
-                        SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index));
+                        SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index), original.Format);
                         break;
                     default: throw Invalid("Operação não permitida no lote.");
                 }
@@ -255,17 +304,19 @@ public static class SequenceAssembler
                 ValidatePlacement(segments, duration);
                 SequenceBroll.Validate(broll, duration);
                 SequenceGraphics.Validate(graphics, duration);
-                SequenceTitles.Validate(timedTitles, duration);
+                SequenceTitles.Validate(timedTitles, duration, geometry);
             }
-            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message); }
+            catch (ArgumentException error) { throw new AssemblyOperationException(index, error.Message, error); }
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
-            original.Loudness);
+            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format, original.Original, fastFade);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
     {
+        if (basis.Format is { } format)
+            return SequenceFormat.Wrap(Project(SequenceFormat.Strip(basis), name, assembly), format);
         var items = assembly.Tracks.ToDictionary(t => t.Id, _ => new List<SequenceItem>(), StringComparer.Ordinal);
         var captions = new List<SequenceItem>();
         var titles = new List<SequenceItem>();
@@ -304,8 +355,10 @@ public static class SequenceAssembler
         tracks.Add(new("captions", "captions", "frame", captions.OrderBy(i => i.Start).ThenBy(i => i.Id, StringComparer.Ordinal).ToArray()));
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
-        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
-            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
+        if (assembly.Music is { } music) tracks.Add(SequenceMusic.Track(music));
+        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Music is not null ||
+            assembly.FastFade is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
+            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null || s.FastFade is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.
         var under = SequenceGraphics.Strip(basis);
@@ -418,11 +471,12 @@ public static class SequenceAssembler
     }
 
     private static AssemblySegment FinishVideo(AssemblySegment entry, VideoFinish? settings, long offset,
-        VideoFinish? inherited)
+        VideoFinish? inherited, SequenceGeometry geometry)
     {
         if (settings is null) return entry with { VideoFinish = null };
         if (entry.Video is null) throw Invalid("Associe o trecho a uma faixa de vídeo antes do acabamento.");
-        SequenceFinishing.Validate(settings, entry.Length, offset, inherited);
+        settings = SequenceLive.Timed(settings, entry.Length + offset);
+        SequenceFinishing.Validate(settings, entry.Length, offset, inherited, geometry);
         return entry with { VideoFinish = new(settings, offset) };
     }
 
@@ -498,14 +552,14 @@ public static class SequenceAssembler
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
     }
 
-    private static void SetCaptionLayout(List<AssemblySegment> segments, LayoutCaption layout)
+    private static void SetCaptionLayout(List<AssemblySegment> segments, LayoutCaption layout, SequenceGeometry geometry)
     {
         var entry = Find(segments, layout.SegmentId);
         var cues = entry.Input.Captions.ToArray();
         var index = Array.FindIndex(cues, cue => cue.Id == layout.CueId);
         if (index < 0) throw Invalid("Cue não encontrado.");
-        if (layout is { Position: not null, ClearPosition: true }) throw Invalid(OutsideFrame);
-        RequirePosition(layout.Position);
+        if (layout is { Position: not null, ClearPosition: true }) throw Invalid(OutsideFrame(geometry));
+        RequirePosition(layout.Position, geometry);
         if (layout.Text is null && layout.Position is null && !layout.ClearPosition)
             throw Invalid("Informe uma quebra de texto ou posição para o cue.");
 
@@ -523,12 +577,12 @@ public static class SequenceAssembler
         Replace(segments, entry with { Input = entry.Input with { Captions = cues } });
     }
 
-    private const string OutsideFrame = "A posição deve estar no quadro de 1080 × 1920.";
+    private static string OutsideFrame(SequenceGeometry geometry) => $"A posição deve estar no quadro de {geometry.Size}.";
 
-    private static void RequirePosition(CaptionPosition? position)
+    private static void RequirePosition(CaptionPosition? position, SequenceGeometry geometry)
     {
         if (position is not null && (!double.IsFinite(position.X) || !double.IsFinite(position.Y) ||
-            position.X is < 0 or > 1080 || position.Y is < 0 or > 1920)) throw Invalid(OutsideFrame);
+            position.X < 0 || position.X > geometry.Width || position.Y < 0 || position.Y > geometry.Height)) throw Invalid(OutsideFrame(geometry));
     }
 
     private static void SetFades(List<AssemblySegment> segments, SetFade fade)

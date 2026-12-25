@@ -77,7 +77,8 @@ usar o auxiliar:
 ```
 
 O comando cria a produção a partir do `narrative.json` (uma seção do roteiro
-por cena, em estrutura livre, e um parágrafo por frase), **aprova briefing, pesquisa e roteiro por
+por cena, em estrutura livre, e um parágrafo por frase; o roteiro aceita até 80
+seções e 400 parágrafos, a conta de um vídeo de 20 minutos, e o que passa é recusado), **aprova briefing, pesquisa e roteiro por
 conta própria** (daí o `--scratch-approve`), cria o perfil e o job, espera a
 transcrição e grava em `--out`:
 

@@ -1,0 +1,300 @@
+=== exportacao / argumentos
+-hide_banner
+-nostdin
+-loglevel
+error
+-nostats
+-xerror
+-n
+-copyts
+-filter_complex_threads
+2
+-threads
+1
+-protocol_whitelist
+file
+-noaccurate_seek
+-ss
+0
+-i
+fonte.mp4
+-threads
+1
+-protocol_whitelist
+file
+-noaccurate_seek
+-ss
+1
+-i
+fonte.mp4
+-threads
+1
+-protocol_whitelist
+file
+-f
+mov
+-enable_drefs
+0
+-i
+<pasta>/broll-eeee.mp4
+-threads
+1
+-protocol_whitelist
+file
+-f
+png_pipe
+-i
+<pasta>/broll-dddd.png
+-threads
+1
+-protocol_whitelist
+file
+-f
+mov
+-enable_drefs
+0
+-i
+<pasta>/grafico-ffff.mov
+-threads
+1
+-protocol_whitelist
+file
+-f
+mov
+-enable_drefs
+0
+-i
+<pasta>/grafico-ffff.mov
+-/filter_complex
+sequence.ffgraph
+-map
+[video]
+-map
+[audio]
+-c:v
+libx264
+-threads:v
+2
+-preset
+veryfast
+-crf
+18
+-pix_fmt
+yuv420p
+-fps_mode
+passthrough
+-c:a
+aac
+-b:a
+192k
+-movflags
++faststart
+sequencia.mp4
+=== exportacao / grafo
+color=c=black:s=1080x1920:r=30,trim=end_frame=90,setsar=1[base];
+anullsrc=r=48000:cl=stereo,atrim=end_sample=144000,aformat=sample_fmts=fltp[silence];
+[0:0]settb=1/15360,trim=end_pts=30720,setpts=PTS-(0),fps=fps=30:start_time=0:round=up,tpad=start=0:start_mode=clone:stop=60:stop_mode=clone,trim=start_frame=0:end_frame=60,setpts=PTS-STARTPTS,setsar=1[raw0];
+[raw0]null[fg0];
+color=c=black:s=1080x1920:r=30,format=yuva420p,trim=end_frame=60[b0];
+[fg0]crop='max(2,floor(iw*1/2)*2)':'max(2,floor(ih*1/2)*2)':iw*0:ih*0,scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920,format=yuva420p,setsar=1[f0];
+[b0][f0]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p[layer0];
+[layer0]setpts=PTS+0[time1];
+[base][time1]overlay=x=0:eof_action=pass:repeatlast=0[picture2];
+[1:0]settb=1/15360,trim=end_pts=61440,setpts=PTS-(46080),fps=fps=30:start_time=0:round=up,tpad=start=0:start_mode=clone:stop=30:stop_mode=clone,trim=start_frame=0:end_frame=30,setpts=PTS-STARTPTS,setsar=1[raw3];
+[raw3]split=2[bg3][fg3];
+[bg3]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[b3];
+[fg3]crop=iw*1:ih*1:iw*0:ih*0,scale=1080:1920:force_original_aspect_ratio=decrease,scale=trunc(iw*1/2)*2:trunc(ih*1/2)*2,setsar=1[f3];
+[b3][f3]overlay=(W-w)/2+(0):(H-h)/2+(0),format=yuva420p[layer3];
+[layer3]setpts=PTS+60[time4];
+[picture2][time4]overlay=x=0:eof_action=pass:repeatlast=0[picture5];
+[2:V:0]setpts=PTS-STARTPTS,fps=fps=30:start_time=0:round=up,tpad=stop=1:stop_mode=clone,trim=start_frame=0:end_frame=30,scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,settb=1/30,setpts=N+10[broll6];
+[picture5][broll6]overlay=x=0:eof_action=pass:repeatlast=0:enable='between(t,(10-0.5)/30,(40-0.5)/30)'[picture7];
+[3:V:0]trim=end_frame=1,settb=1/30,setpts=0,tpad=stop=34:stop_mode=clone,trim=end_frame=35,scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,settb=1/30,setpts=N+40[broll8];
+[picture7][broll8]overlay=x=0:eof_action=pass:repeatlast=0:enable='between(t,(40-0.5)/30,(75-0.5)/30)'[picture9];
+[4:V:0]setpts=PTS-STARTPTS,trim=start_frame=0:end_frame=60,format=rgba,colorchannelmixer=aa=0.8,scale,format=yuva420p,settb=1/30,setpts=N+20[graphics10];
+[picture9][graphics10]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='between(t,(20-0.5)/30,(80-0.5)/30)'[picture11];
+[5:V:0]setpts=PTS-STARTPTS,trim=start_frame=0:end_frame=9,format=rgba,scale,format=yuva420p,settb=1/30,setpts=N+80[graphics12];
+[picture11][graphics12]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='between(t,(80-0.5)/30,(89-0.5)/30)'[picture13];
+[0:1]asettb=1/48000,atrim=start_pts=0:end_pts=96000,asetpts=PTS-(0),aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=96000,adelay=0S:all=1,volume=0.9,afade=t=in:ss=0:ns=9600,afade=t=out:ss=86400:ns=9600,atrim=start_sample=0:end_sample=96000,asetpts=N/SR/TB,adelay=0S:all=1[sound14];
+[1:1]asettb=1/48000,atrim=start_pts=144000:end_pts=192000,asetpts=PTS-(144000),aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=48000,adelay=0S:all=1,volume=1,atrim=start_sample=0:end_sample=48000,asetpts=N/SR/TB,adelay=96000S:all=1[sound15];
+[picture13]settb=1/30,setpts=N,format=yuv420p,setpts=PTS+0,subtitles=sequence.ass,setpts=PTS-STARTPTS[video];
+[silence][sound14][sound15]amix=inputs=3:duration=first:normalize=0:dropout_transition=0,atrim=end_sample=144000,asetpts=N/SR/TB[audio]
+=== exportacao / sequence.ass
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption0,Arial,68,&H00FFFFFF,&H0000E8FF,&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,5,1,2,70,70,420,1
+Style: Caption1,Arial,68,&H00FFFFFF,&H0000E8FF,&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,5,1,2,70,70,420,1
+Style: Timed00000006000340008000000000000001,Arial,64,&H00FFFFFF,&H00FFFFFF,&H30000000,&H78000000,-1,0,0,0,100,100,0,0,1,4,1,5,70,70,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.03,0:00:00.30,Caption0,,0,0,0,,Legenda do corte
+Dialogue: 0,0:00:00.30,0:00:00.46,Caption0,,0,0,0,,Chaves ｛＼b1｝ e barra ＼N
+Dialogue: 0,0:00:02.03,0:00:02.30,Caption1,,0,0,0,,Legenda do corte
+Dialogue: 0,0:00:02.30,0:00:02.46,Caption1,,0,0,0,,Chaves ｛＼b1｝ e barra ＼N
+Dialogue: 1,0:00:00.50,0:00:01.66,Timed00000006000340008000000000000001,,0,0,0,,{\pos(540,300)\alpha&H00&}Por cima
+
+=== trecho-dentro-do-grafico / argumentos
+-hide_banner
+-nostdin
+-loglevel
+error
+-nostats
+-xerror
+-n
+-copyts
+-filter_complex_threads
+2
+-threads
+1
+-protocol_whitelist
+file
+-noaccurate_seek
+-ss
+0
+-i
+fonte.mp4
+-threads
+1
+-protocol_whitelist
+file
+-noaccurate_seek
+-ss
+1
+-i
+fonte.mp4
+-threads
+1
+-protocol_whitelist
+file
+-f
+png_pipe
+-i
+<pasta>/broll-dddd.png
+-threads
+1
+-protocol_whitelist
+file
+-f
+mov
+-enable_drefs
+0
+-i
+<pasta>/grafico-ffff.mov
+-threads
+1
+-protocol_whitelist
+file
+-f
+mov
+-enable_drefs
+0
+-i
+<pasta>/grafico-ffff.mov
+-/filter_complex
+sequence.ffgraph
+-map
+[video]
+-map
+[audio]
+-c:v
+libx264
+-threads:v
+2
+-preset
+veryfast
+-crf
+18
+-pix_fmt
+yuv420p
+-fps_mode
+passthrough
+-c:a
+aac
+-b:a
+192k
+-movflags
++faststart
+trecho.mp4
+=== trecho-dentro-do-grafico / grafo
+color=c=black:s=1080x1920:r=30,trim=end_frame=35,setsar=1[base];
+anullsrc=r=48000:cl=stereo,atrim=end_sample=56000,aformat=sample_fmts=fltp[silence];
+[0:0]settb=1/15360,trim=end_pts=30720,setpts=PTS-(0),fps=fps=30:start_time=0:round=up,tpad=start=0:start_mode=clone:stop=60:stop_mode=clone,trim=start_frame=50:end_frame=60,setpts=PTS-STARTPTS,setsar=1[raw0];
+[raw0]null[fg0];
+color=c=black:s=1080x1920:r=30,format=yuva420p,trim=end_frame=10[b0];
+[fg0]crop='max(2,floor(iw*1/2)*2)':'max(2,floor(ih*1/2)*2)':iw*0:ih*0,scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920,format=yuva420p,setsar=1[f0];
+[b0][f0]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p[layer0];
+[layer0]setpts=PTS+0[time1];
+[base][time1]overlay=x=0:eof_action=pass:repeatlast=0[picture2];
+[1:0]settb=1/15360,trim=end_pts=61440,setpts=PTS-(46080),fps=fps=30:start_time=0:round=up,tpad=start=0:start_mode=clone:stop=30:stop_mode=clone,trim=start_frame=0:end_frame=25,setpts=PTS-STARTPTS,setsar=1[raw3];
+[raw3]split=2[bg3][fg3];
+[bg3]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:10[b3];
+[fg3]crop=iw*1:ih*1:iw*0:ih*0,scale=1080:1920:force_original_aspect_ratio=decrease,scale=trunc(iw*1/2)*2:trunc(ih*1/2)*2,setsar=1[f3];
+[b3][f3]overlay=(W-w)/2+(0):(H-h)/2+(0),format=yuva420p[layer3];
+[layer3]setpts=PTS+10[time4];
+[picture2][time4]overlay=x=0:eof_action=pass:repeatlast=0[picture5];
+[2:V:0]trim=end_frame=1,settb=1/30,setpts=0,tpad=stop=24:stop_mode=clone,trim=end_frame=25,scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,settb=1/30,setpts=N+0[broll6];
+[picture5][broll6]overlay=x=0:eof_action=pass:repeatlast=0:enable='between(t,(0-0.5)/30,(25-0.5)/30)'[picture7];
+[3:V:0]setpts=PTS-STARTPTS,trim=start_frame=30:end_frame=60,format=rgba,colorchannelmixer=aa=0.8,scale,format=yuva420p,settb=1/30,setpts=N+0[graphics8];
+[picture7][graphics8]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='between(t,(0-0.5)/30,(30-0.5)/30)'[picture9];
+[4:V:0]setpts=PTS-STARTPTS,trim=start_frame=0:end_frame=5,format=rgba,scale,format=yuva420p,settb=1/30,setpts=N+30[graphics10];
+[picture9][graphics10]overlay=x=0:y=0:format=auto:alpha=straight:eof_action=pass:repeatlast=0:enable='between(t,(30-0.5)/30,(35-0.5)/30)'[picture11];
+[0:1]asettb=1/48000,atrim=start_pts=0:end_pts=96000,asetpts=PTS-(0),aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=96000,adelay=0S:all=1,volume=0.9,afade=t=in:ss=0:ns=9600,afade=t=out:ss=86400:ns=9600,atrim=start_sample=80000:end_sample=96000,asetpts=N/SR/TB,adelay=0S:all=1[sound12];
+[1:1]asettb=1/48000,atrim=start_pts=144000:end_pts=192000,asetpts=PTS-(144000),aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=48000,adelay=0S:all=1,volume=1,atrim=start_sample=0:end_sample=40000,asetpts=N/SR/TB,adelay=16000S:all=1[sound13];
+[picture11]settb=1/30,setpts=N,format=yuv420p,setpts=PTS+50,subtitles=sequence.ass,setpts=PTS-STARTPTS[video];
+[silence][sound12][sound13]amix=inputs=3:duration=first:normalize=0:dropout_transition=0,atrim=end_sample=56000,asetpts=N/SR/TB[audio]
+=== trecho-dentro-do-grafico / sequence.ass
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption0,Arial,68,&H00FFFFFF,&H0000E8FF,&H90000000,&H78000000,-1,0,0,0,100,100,0,0,1,5,1,2,70,70,420,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:02.03,0:00:02.30,Caption0,,0,0,0,,Legenda do corte
+Dialogue: 0,0:00:02.30,0:00:02.46,Caption0,,0,0,0,,Chaves ｛＼b1｝ e barra ＼N
+
+=== som / argumentos
+-hide_banner
+-nostdin
+-loglevel
+error
+-nostats
+-xerror
+-n
+-copyts
+-filter_complex_threads
+2
+-threads
+1
+-protocol_whitelist
+file
+-noaccurate_seek
+-ss
+0
+-i
+fonte.mp4
+-/filter_complex
+sequence.ffgraph
+-map
+[audio]
+-c:a
+pcm_s16le
+audio.wav
+=== som / grafo
+anullsrc=r=48000:cl=stereo,atrim=end_sample=48000,aformat=sample_fmts=fltp[silence];
+[0:1]asettb=1/48000,atrim=start_pts=0:end_pts=96000,asetpts=PTS-(0),aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=96000,adelay=0S:all=1,volume=0.9,afade=t=in:ss=0:ns=9600,afade=t=out:ss=86400:ns=9600,atrim=start_sample=32000:end_sample=80000,asetpts=N/SR/TB,adelay=0S:all=1[sound0];
+[silence][sound0]amix=inputs=2:duration=first:normalize=0:dropout_transition=0,atrim=end_sample=48000,asetpts=N/SR/TB[audio]

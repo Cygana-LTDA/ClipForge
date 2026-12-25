@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do motor do ClipForge do tema ao MP4: narrativa em cenas nomeadas aprovada pelo usuário, narração, documento, lint, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" ou para ajustar uma cena pelo nome; não para carrosséis, anúncios com vídeo gravado ou templates novos.
 metadata:
-  version: "0.5.1"
+  version: "0.6.0"
 ---
 
 # Compor uma animação narrada no ClipForge
@@ -201,7 +201,8 @@ estão em [`lint.md`](../clipforge-animation-engine/references/lint.md). Erro:
 corrija o documento, grave outra revisão e rode o lint de novo. Alguns
 erros dependem do quadro medido (por exemplo, o carimbo de um template de
 história): veja a tabela de tropeços em [`document.md`](references/document.md#tropeços-já-vistos).
-O render `delivery` é recusado com erros de lint; não contorne.
+O lint espera a vez na fila da máquina, e o comando espera por ele. O render
+`delivery` confere o lint primeiro e é recusado com erros; não contorne.
 
 ## 6. Prévia
 
@@ -238,14 +239,26 @@ Cada ajuste é uma revisão nova; a anterior continua disponível.
 & $py $c render --state work/composer-state.json --profile delivery --out work/peca.mp4 --check-dir work/mp4-frames
 ```
 
-`--profile draft` (720 × 1280) serve para uma olhada rápida; a entrega é um
+`--profile draft` (dois terços do tamanho: 720 × 1280, ou 1280 × 720 na horizontal) serve para uma olhada rápida; a entrega é um
 render novo do mesmo documento. O comando espera o job, baixa o MP4 e confere
-o `probe` da API (tamanho do perfil, H.264, 30 fps, número de quadros e, com
+o `probe` da API (tamanho do documento no perfil, H.264, 30 fps, número de quadros e, com
 narração, AAC 48 kHz); com `ffprobe`/`ffmpeg` no PATH também grava um quadro do
 MP4 por cena em `--check-dir`: **olhe alguns**. Informe os caminhos (MP4,
 documento, narração, transcrição, lint, PNGs) e os identificadores (projeto,
 revisão, job). O render ocupa a GPU: se outro trabalho pesado estiver em curso,
 espere a vez.
+
+Se o render caiu, falhou ou foi cancelado, peça de novo a mesma revisão no mesmo
+perfil: ele continua dos trechos prontos por até 7 dias. Se foi a API que caiu, basta
+abri-la: ela põe o mesmo job na fila de novo. Documento mudado é outra
+revisão e começa do zero. Com `environment.disk_space`, libere o espaço que a
+mensagem diz e peça de novo. Estimativa da entrega horizontal: cerca de 6 min para
+10 min de vídeo e 12 min para 20; cenas pesadas demoram mais. O lint vem antes e
+leva mais ou menos o mesmo: 5 min 14 s num vídeo de 10 min 24 s. Acerte antes um trecho curto do vídeo, com os
+mesmos layouts, e passe o longo inteiro só no fim (`--timeout` maior que esse tempo).
+
+Se a peça vai entrar numa produção narrativa, ela sai sem legenda e com o pé livre:
+[peça deitada numa cena](../clipforge-visual-asset-curator/references/visual-assets-api.md#peça-deitada-do-clipforge).
 
 ## Caminho alternativo: autor externo
 

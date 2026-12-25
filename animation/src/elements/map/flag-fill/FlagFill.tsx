@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { GeoProjection } from 'd3-geo';
 import { useColor } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { countryFeature } from '../geo/atlas.ts';
 import { projectedBounds, projectedPath, type Box } from '../geo/projection.ts';
 import { flagSymbolId } from '../flags/flags.ts';
@@ -35,13 +36,16 @@ export function FlagShape({ code, projection, box, reveal, progress, silhouetteC
   const wipeId = useSvgId('flag-wipe');
   const boxId = useSvgId('flag-box');
   const { rect } = geometry;
+  // The country touches the box: in the horizontal the outline goes whole around it (the vertical keeps its cut).
+  const over = useScreen().horizontal ? outlineWidth : 0;
+  const clip = { left: box.left - over, top: box.top - over, right: box.right + over, bottom: box.bottom + over };
   const p = reveal === 'none' ? 1 : progress;
   const wipeWidth = (rect.right - rect.left) * p;
   return (
     <g>
       <defs>
         <FlagSymbol code={code} />
-        <BoxClip id={boxId} box={box} />
+        <BoxClip id={boxId} box={clip} />
         <clipPath id={shapeId}>
           <path d={geometry.d} />
         </clipPath>

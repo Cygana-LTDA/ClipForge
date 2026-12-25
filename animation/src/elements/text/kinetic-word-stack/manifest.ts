@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import { cueWordsField } from '../../shared/cue-field.ts';
 import { ALIGN_VALUES, type ColumnAlign } from '../shared/column.ts';
 
@@ -16,7 +16,7 @@ export const kineticWordStackEntry = defineEntry({
   category: 'text',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 20, maxFrames: 600 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     words: { type: 'list', required: true, min: 2, max: 5, of: { type: 'text', maxChars: 14, maxLines: 1 }, label: 'Palavras' },
     cueWords: cueWordsField(5, 'palavra'),
@@ -27,6 +27,14 @@ export const kineticWordStackEntry = defineEntry({
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor do texto' },
     emphasisColor: { type: 'color', required: false, label: 'Cor do destaque', description: 'Sem valor, a cor de destaque da marca.' },
     exit: { type: 'boolean', required: false, default: false, label: 'Sai com o gesto no fim da camada' },
+  },
+  formats: {
+    horizontal: {
+      props: {
+        y: { default: 400, min: 120, max: 960 },
+        size: { default: 176, max: 260 },
+      },
+    },
   },
 });
 

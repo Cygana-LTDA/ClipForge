@@ -63,7 +63,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -299,10 +301,14 @@ def release(queue: Path, name: str, fh) -> None:
         _unlock(fh)
     finally:
         fh.close()
-        try:
-            (queue / name).unlink()
-        except OSError:
-            pass
+        # Windows refuses to delete a file another process has open, and every waiting job opens each ticket when it looks
+        # at the queue. A ticket left behind blocks the next in line until it counts as abandoned (STALE_GRACE_S).
+        for _ in range(50):
+            try:
+                (queue / name).unlink(missing_ok=True)
+                return
+            except OSError:
+                time.sleep(0.01)
 
 
 def _running_path(queue: Path) -> Path:
@@ -579,12 +585,18 @@ class Turn:
     wait_s: float = 0.0
     run_s: float | None = None
     held: bool = False                  # True: ran inside the parent's turn ($CLIPFORGE_WHISPER_LOCK_HELD)
+    # gives the queue to the next one while the block goes on (any thread, once); None inside the parent's turn
+    let_go: Callable[[], None] | None = None
+
+
+class Left(Exception):
+    """The caller of fifo_turn no longer needs its turn: it left the queue while it waited."""
 
 
 @contextmanager
 def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whisper_lock",
               priority: str = LONG, seniority_ns: int | None = None, report_every: float = REPORT_EVERY_S,
-              replaces: tuple | None = None):
+              replaces: tuple | None = None, leave: Callable[[], bool] | None = None):
     """Keep the ticket locked throughout the caller's work, even when it raises.
 
     `priority` is SHORT for jobs of a few minutes at most (range previews), LONG otherwise; the
@@ -592,6 +604,7 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
     the queue with that turn's place, for a job that releases the slot between its stages.
     `replaces` is a (name, fh) seat from enqueue() that this turn takes over: it is released
     only once the new ticket is in the queue, so the job never leaves the queue in between.
+    `leave` is asked at each look while the job waits: True takes it out of the queue, with Left.
     Yields a Turn with the queue wait; its run time is filled when the block exits.
 
     Inside a command wrapped by whisper_lock.py (its live ticket of this queue in
@@ -616,6 +629,21 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
             release(queue, *replaces)
     me = parse_ticket(queue / name)
     turn = Turn(name, priority, me.seniority_ns)
+    guard, gone = threading.Lock(), False
+
+    def drop(active=None) -> None:
+        nonlocal gone
+        with guard:
+            if gone:
+                return
+            gone = True
+            try:
+                if active is not None:
+                    _clear_running(queue, name)
+                    _unlock(active)
+            finally:
+                release(queue, name, fh)
+
     try:
         with (queue.parent / "active.lock").open("a+b") as active:
             started = time.monotonic()
@@ -628,6 +656,8 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 first = shorts_first(queue)
                 if not ahead_of(me, live, first) and _try_lock(active):
                     break
+                if leave is not None and leave():
+                    raise Left
                 running = read_running(queue)
                 ahead = queue_view(me, live, running, first)
                 waited = time.monotonic() - started
@@ -654,15 +684,16 @@ def fifo_turn(queue: Path, command: str, poll: float = 2.0, label: str = "whispe
                 _write_running(queue, me, command)
                 _say(f"[{label}] vez obtida após {turn.wait_s:.0f} s de fila: {_description(me, 80)}")
                 ran = time.monotonic()
+                turn.let_go = lambda: drop(active)
                 try:
                     yield turn
                 finally:
                     turn.run_s = time.monotonic() - ran
-                    _clear_running(queue, name)
-                    _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
+                    if not gone:
+                        _say(f"[{label}] vez liberada após {turn.run_s:.0f} s de execução")
             finally:
-                _unlock(active)
+                drop(active)
     finally:
-        release(queue, name, fh)
+        drop()
 
 

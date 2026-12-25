@@ -37,7 +37,7 @@
           "id": "5c1e2a70-3b4d-4c5e-8f60-000000000003",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 0,
           "endFrame": 101,
@@ -92,7 +92,7 @@
           "id": "5c1e2a70-3b4d-4c5e-8f60-000000000006",
           "element": {
             "id": "text.caption",
-            "version": 5
+            "version": 6
           },
           "startFrame": 0,
           "endFrame": 149,

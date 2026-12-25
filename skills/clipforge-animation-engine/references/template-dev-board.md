@@ -1,4 +1,4 @@
-# Template "Lousa dev" (`dev-board.scene` v2)
+# Template "Lousa dev" (`dev-board.scene` v3)
 
 Conteúdo:
 
@@ -14,7 +14,8 @@ kodekloud). Uma lousa preta manuscrita em que um diagrama se constrói por
 traço, numa tomada longa (2 a 3 minutos, sem cortes), a partir de uma lista de
 passos com tempo. Código em `animation/src/templates/dev-board/`; os elementos
 estão em [`elements-diagram.md`](elements-diagram.md) (fontes Caveat e
-JetBrains Mono incluídas). A v2 é a v1 com a legenda da `text.caption` v5.
+JetBrains Mono incluídas). A v2 é a v1 com a legenda da `text.caption` v5; a v3
+é a v2 com a base do ícone `laptop` fechada (`diagram.icon-draw` v2).
 
 ## O quadro
 

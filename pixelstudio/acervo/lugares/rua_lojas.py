@@ -1,6 +1,7 @@
 """Rua de lojas, comprida para câmera que corre de lado. Lugares: rua_chuva (chão molhado que reflete, postes acesos) e rua_sol.
 Para outra placa na loja de vidro, registre o seu lugar: ambiente('minha_rua')(lambda: rua_lojas.rua(True, 'FLIPERAMA')).
 Controle: entrada 0..1 (a porta de vidro abre). Combine rua_chuva com Efeito('chuva') e com guarda_chuva, de acervo/efeitos/extras.py."""
+import formato
 from salas import *
 from motor import acaso_v,cidade
 from acervo.objetos.recepcao import cores
@@ -13,7 +14,7 @@ LOJA=4.0      # x do meio da loja de vidro
 def _agua(x,z): return np.sin(x*1.9+z*.8)+np.sin(x*.83-z*2.3+1.4)+.7*np.sin(x*3.7+z*3.1+.5)+.4*np.sin(x*7.3-z*5.7)
 def rua(sol=False,loja='CONSERTOS'):
     """Quatro lojas: padaria, livraria, café e uma de vidro, com o nome em `loja`."""
-    S=Sala(cx=90,horiz=150,olho=.95); cores(); S.alcance=5.
+    S=Sala(cx=90,horiz=150,olho=.95); S.deitada=dict(cx=240,hz=142,f=252,x=.2); cores(); S.alcance=5.
     if sol: S.amb,S.forca=.33,.58; rampa('lajota','#4A4652','#6E6870','#98908E','#BEB4A6','#DCD2BD','#F2EAD3'); rampa('nuvem','#6FA3C4','#86B6D0','#A6CCDA','#CBE0DE','#E9EEDF','#FBF6E4')
     else: S.amb,S.forca=.29,.40; rampa('lajota','#23283A','#343B4E','#4C5566','#69737F','#89929A','#ACB3B5'); rampa('nuvem','#55606E','#6C7886','#8592A0','#9FAAB2','#B6BEC1','#CDD2CF')
     vit=[(-7.35,-5.75),(-3.95,-1.45),(-.65,.65),(2.35,4.05)]
@@ -50,7 +51,7 @@ def rua(sol=False,loja='CONSERTOS'):
     balcao(S,LOJA+1.0,Z+2.2,w=1.2,mat='gaveta',faixa='preto'); relogio(S,LOJA-.8,1.9,Z+2.58,r=.2)
     for a in(-1.75,.18): vaso(S,LOJA+a,Z-.32,.17,.34,'preto'); planta_redonda(S,LOJA+a,Z-.32,alt=1.05,r=.17,h=.34,vaso='preto')
     # frente: o que passa rápido entre a câmera e a corrida
-    for a in(-3.75,1.75): poste(S,a,2.05,h=4.4,aceso=not sol)
+    for a in(-3.75,formato.escolhe(1.75,2.5)): poste(S,a,2.05,h=4.4,aceso=not sol)
     arvore(S,-7.6,4.1); arvore(S,7.2,4.2,semente=3); banco_praca(S,-3.1,5.1); S.cilindro(-.9,0,2.15,.17,.62,'verde',.1); S.cilindro(-.9,.62,2.15,.18,.06,'verde',.2)
     with S.em(-8.6,2.6): S.caixa(0,0,0,.8,.36,.32,'nogueira',.05); planta_redonda(S,-.2,0,.12,alt=.8,r=.14,h=.24,fr=.09); planta_redonda(S,.22,0,.12,alt=.72,r=.14,h=.24,fr=.09)
     from motor import cidade; S.ceu=cidade(S.cx,152,[(-99,('nuvem',4)),(30,('nuvem',3)),(75,('nuvem',2)),(110,('nuvem',1))],[('nuvem',1 if not sol else 2,70,11),('nuvem',0 if not sol else 1,46,9)],janelas=('nuvem',2)); S.livre=dict(x=(-7,7),y=(.12,5),z=(-2.8,5)); return S

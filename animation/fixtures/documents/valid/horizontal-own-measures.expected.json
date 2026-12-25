@@ -1,0 +1,44 @@
+{
+  "document": "horizontal-own-measures.json",
+  "context": "../../context/formats.context.json",
+  "note": "O elemento muda na horizontal: padrão de x e de size, três itens, rótulo de até 20 letras e a duração do documento inteiro.",
+  "valid": true,
+  "issues": [],
+  "resolved": {
+    "width": 1920,
+    "height": 1080,
+    "durationFrames": 36000,
+    "scenes": [
+      {
+        "id": "a0000000-0000-4000-8000-000000000001",
+        "startFrame": 0,
+        "endFrame": 36000,
+        "layers": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "props": {
+              "x": 960,
+              "items": [
+                {
+                  "label": "Dezesseis letras",
+                  "size": 40
+                },
+                {
+                  "label": "dois",
+                  "size": 40
+                },
+                {
+                  "label": "três",
+                  "size": 40
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "version": 2,
+    "music": null,
+    "sonify": null
+  }
+}

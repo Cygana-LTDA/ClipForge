@@ -14,16 +14,16 @@
 
 import { retiredEntry } from '../catalog/retired.ts';
 import type { AnimationManifest, CatalogEntry, DurationRule } from '../manifest/types.ts';
+import { entryForFormat } from '../manifest/entry-formats.ts';
 import { entryKey } from '../manifest/types.ts';
 import {
   DESTINATIONS,
   DOCUMENT_CONTRACT,
   DOCUMENT_FPS,
-  DOCUMENT_HEIGHT,
   DOCUMENT_VERSION,
   DOCUMENT_VERSIONS,
   DIRECTED_TRANSITIONS,
-  DOCUMENT_WIDTH,
+  MAX_SCENES,
   MUSIC_DEFAULTS,
   MUSIC_MAX_START_SECONDS,
   MUSIC_TRACK_ID_MAX_LENGTH,
@@ -37,6 +37,7 @@ import {
   TRANSITION_DIRECTIONS,
   TRANSITION_FRAMES,
   TRANSITION_KINDS,
+  documentFormats,
   microsecondsToFrameCeil,
   microsecondsToFrameFloor,
   secondsToMicroseconds,
@@ -55,6 +56,8 @@ import {
   type SceneTiming,
   type Transition,
 } from '../composition/types.ts';
+import { frameFormat, type FrameFormat } from '../frame-formats.ts';
+import { sameWobbles, trackWarnings, wordFrameFrom, type PlacedWobble, type Track } from '../time/track.ts';
 import { decodeUtf8, isWellFormedUtf16, parseJson, toPlain, type JsonNode, type JsonObjectNode } from './json.ts';
 import {
   ENTRY_ID_PATTERN,
@@ -67,20 +70,19 @@ import {
   sameUuid,
   type ValidationIssue,
 } from './issues.ts';
-import { countNewWords, resolveProps, validateProps, visibleTexts, type PropContext } from './props.ts';
-import { hostingCycles, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
+import { checkTrack, countNewWords, propOf, resolveProps, validateProps, visibleTexts, type PropContext, type TrackUse } from './props.ts';
+import { wrongLinks } from './links.ts';
+import { hostedGrounds, hostingCycles, wrongMembers, wrongPatterns, wrongSquashes, type HostingLayer, type LayerRefUse } from './layer-hosting.ts';
 import { INT32_MAX, Reader } from './reader.ts';
 import { sha256Hex } from './sha256.ts';
 import { FRAME_BEYOND_SCENE, framesBeyondScene } from './scene-frames.ts';
 import { invalidTex, TEX_INVALID } from './tex.ts';
+import { checkRoute } from './route.ts';
 import { isSonifiedTemplate, SONIFIED_TEMPLATES } from '../audio/sonify-templates.ts';
 
 /** Maximum document size in UTF-8 bytes. */
 export const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
-export const MAX_TOTAL_FRAMES = 5400; // 180 s, YouTube Shorts limit
-export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit
-export const MAX_SCENE_FRAMES = 5400;
-export const MAX_SCENES = 120;
+export const REELS_WARNING_FRAMES = 2700; // 90 s, Facebook Reels limit; Reels is vertical
 export const MAX_LAYERS = 32;
 export const MAX_SERIES = 32;
 export const MIN_POINTS = 2;
@@ -235,12 +237,15 @@ class DocumentValidator {
   private readonly issues = new IssueList();
   private readonly read = new Reader(this.issues);
   private readonly context: ValidationContext;
-  private readonly templates: Map<string, CatalogEntry[]>;
-  private readonly elements: Map<string, CatalogEntry[]>;
+  /** The catalogue as the format of the document sees it (manifest/entry-formats.ts). */
+  private templates: Map<string, CatalogEntry[]>;
+  private elements: Map<string, CatalogEntry[]>;
   private brandColors: Set<string> | null = null;
   private brandSurfaces: readonly string[] | null = null;
   /** Version as written; decides the audio members and the composition shape. */
   private version: DocumentVersion = DOCUMENT_VERSION;
+  /** Format as written, or the nearest one when the size is refused, so the other errors still make sense. */
+  private format: FrameFormat = frameFormat();
   private narration: NarrationState = { status: 'absent' };
   private music: ResolvedMusic | null = null;
   private musicTrack: MusicTrackSnapshot | null = null;
@@ -252,6 +257,8 @@ class DocumentValidator {
    */
   private dataIds: Set<string> | null = new Set<string>();
   private readonly usedDataIds = new Set<string>();
+  /** Good track props of the whole document, for their warnings. */
+  private readonly tracks: (Omit<PlacedWobble, 'wobble'> & { track: Track })[] = [];
   private readonly assets: Map<string, string>;
   private readonly documentHash: () => string;
 
@@ -278,12 +285,18 @@ class DocumentValidator {
     const width = this.read.integer(root, 'width', '', { required: true });
     const height = this.read.integer(root, 'height', '', { required: true });
     const fps = this.read.integer(root, 'fps', '', { required: true });
-    this.checkFormat('width', width, DOCUMENT_WIDTH);
-    this.checkFormat('height', height, DOCUMENT_HEIGHT);
-    this.checkFormat('fps', fps, DOCUMENT_FPS);
+    this.checkSize(width, height);
+    if (fps !== undefined && fps !== DOCUMENT_FPS) this.formatError('fps', fps, DOCUMENT_FPS);
 
     const brand = this.checkBrand(root);
     const destination = this.version === 1 ? undefined : this.read.enumeration(root, 'destination', '', DESTINATIONS);
+    if (destination === 'ad' && this.format.name !== 'vertical') {
+      this.issues.error('constraint.size_unsupported', '/destination', `destination "ad" só existe na vertical: a área livre de anúncio foi medida em telas de celular em pé.`, {
+        expected: frameSize(frameFormat()),
+        actual: frameSize(this.format),
+        hint: 'Tire destination do documento horizontal, ou faça o anúncio em 1080 × 1920.',
+      });
+    }
     this.checkAudio(root);
     const data = this.checkData(root);
     const scenes = this.checkScenes(root);
@@ -327,13 +340,29 @@ class DocumentValidator {
     return null;
   }
 
-  private checkFormat(field: string, value: number | undefined, expected: number): void {
-    if (value !== undefined && value !== expected) {
-      this.issues.error('document.format_unsupported', `/${field}`, `${field} precisa ser ${expected} (formato 1080 × 1920 a 30 fps).`, {
-        expected,
-        actual: value,
-      });
+  /**
+   * The document is in the format with more of its two measures, the vertical when they tie, and only the measure that
+   * differs is an error: 1920 × 1200 is a horizontal with a wrong height. A measure that is missing or is no integer has
+   * its own error and does not count.
+   */
+  private checkSize(width: number | undefined, height: number | undefined): void {
+    const matches = (format: FrameFormat) => Number(width === format.width) + Number(height === format.height);
+    this.format = documentFormats(this.version).reduce((best, format) => (matches(format) > matches(best) ? format : best), frameFormat());
+    if (this.format.name !== 'vertical') {
+      const seen = (entries: CatalogEntry[]) => groupEntries(entries.map((entry) => entryForFormat(entry, this.format.name)));
+      this.templates = seen(this.context.manifest.templates);
+      this.elements = seen(this.context.manifest.elements);
     }
+    if (width !== undefined && width !== this.format.width) this.formatError('width', width, this.format.width);
+    if (height !== undefined && height !== this.format.height) this.formatError('height', height, this.format.height);
+  }
+
+  private formatError(field: string, value: number, expected: number): void {
+    const sizes = documentFormats(this.version).map(frameSize).join(' ou ');
+    this.issues.error('document.format_unsupported', `/${field}`, `${field} precisa ser ${expected}: o documento v${this.version} é ${sizes}, a 30 fps.`, {
+      expected,
+      actual: value,
+    });
   }
 
   private checkBrand(root: JsonObjectNode): string | undefined {
@@ -635,7 +664,7 @@ class DocumentValidator {
   private checkScenes(root: JsonObjectNode): SceneOutcome[] | null {
     const list = this.read.array(this.read.required(root, 'scenes', ''), '/scenes');
     if (!list) return null;
-    this.read.arrayLength(list, '/scenes', 1, MAX_SCENES);
+    this.read.arrayLength(list, '/scenes', 1, MAX_SCENES[this.format.name]);
     if (list.items.length === 0) return null;
 
     const sceneIds = new Set<string>();
@@ -698,9 +727,9 @@ class DocumentValidator {
 
       let body: SceneBody | undefined;
       if (kind === 'template' && scene.map.has('template')) {
-        body = this.checkTemplateScene(scene, path, duration, timing.written);
+        body = this.checkTemplateScene(scene, path, duration, timing.written, cursor);
       } else if (kind === 'layers' && scene.map.has('layers')) {
-        body = this.checkLayersScene(scene, path, duration, layerIds);
+        body = this.checkLayersScene(scene, path, duration, layerIds, cursor);
       }
       outcomes.push({ duration, body, id, name, timing: timing.written, transition });
       cursor = cursor !== null && duration !== null ? cursor + duration : null;
@@ -781,7 +810,7 @@ class DocumentValidator {
       return { duration: null };
     }
     if (hasDuration) {
-      const frames = this.read.integer(timing, 'durationFrames', timingPath, { min: 1, max: MAX_SCENE_FRAMES });
+      const frames = this.read.integer(timing, 'durationFrames', timingPath, { min: 1, max: this.format.maxFrames });
       if (frames === undefined || this.issues.errorCount !== errors) return { duration: null };
       return { duration: frames, written: { durationFrames: frames } };
     }
@@ -881,15 +910,20 @@ class DocumentValidator {
       return null;
     }
     // An unsupported size does not suppress anything else.
-    if (!entry.constraints.sizes.some((s) => s.width === DOCUMENT_WIDTH && s.height === DOCUMENT_HEIGHT)) {
-      this.issues.error('constraint.size_unsupported', refPath, `"${id}" v${version} não aceita 1080 × 1920.`, {
+    const fits = (e: CatalogEntry) => e.constraints.sizes.some((s) => s.width === this.format.width && s.height === this.format.height);
+    if (!fits(entry)) {
+      const other = candidates.filter(fits).map((e) => `v${e.version}`).pop();
+      const noun = field === 'template' ? 'outro template' : 'outro elemento';
+      this.issues.error('constraint.size_unsupported', refPath, `"${id}" v${version} ainda não tem arranjo para ${frameSize(this.format)}.`, {
         expected: entry.constraints.sizes,
+        actual: { width: this.format.width, height: this.format.height },
+        hint: `Use ${other ? `"${id}" ${other}` : `${noun} que declare ${frameSize(this.format)} em constraints.sizes no manifesto`}, ou faça a peça em ${entry.constraints.sizes.map(frameSize).join(' ou ')}.`,
       });
     }
     return entry;
   }
 
-  private propContext(entryId: string, siblingLayerIds: ReadonlySet<string> | null, layerRefs?: LayerRefUse[]): PropContext {
+  private propContext(entryId: string, siblingLayerIds: ReadonlySet<string> | null, layerRefs: LayerRefUse[] | undefined, tracks: TrackUse[]): PropContext {
     return {
       entryId,
       documentVersion: this.version,
@@ -899,16 +933,30 @@ class DocumentValidator {
       dataIds: this.dataIds,
       siblingLayerIds,
       layerRefs,
+      tracks,
       colorMode: 'document',
       usedDataIds: this.usedDataIds,
     };
   }
 
-  /** Props of a template or element: the manifest schema, then the rules the schema cannot express. */
-  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
+  /**
+   * Props of a template or element: the manifest schema, then the rules the schema cannot express. `durationFrames` is
+   * the one of the layer or template scene and `startFrame` its absolute start; null when not known.
+   */
+  private checkEntryProps(entry: CatalogEntry, propsNode: JsonNode | undefined, path: string, durationFrames: number | null, startFrame: number | null, siblingLayerIds: ReadonlySet<string> | null = new Set(), layerRefs?: LayerRefUse[]): void {
     if (propsNode === undefined) return;
-    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs), this.issues);
+    const tracks: TrackUse[] = [];
+    validateProps(propsNode, entry.props, `${path}/props`, this.propContext(entry.id, siblingLayerIds, layerRefs, tracks), this.issues);
+    // Without narration a point by word is an error. With one in error, or an unknown start, nobody can tell.
+    const wordFrame = this.narration.status === 'absent' ? undefined
+      : this.narration.status === 'error' || startFrame === null ? null
+      : wordFrameFrom(this.narration.words, startFrame);
+    for (const use of tracks) {
+      const track = checkTrack(use, { durationFrames, wordFrame, link: {} }, this.issues);
+      if (track) this.tracks.push({ path: use.path, track, owner: path, prop: propOf(use), start: startFrame ?? 0, end: (startFrame ?? 0) + (durationFrames ?? 0) });
+    }
     if (propsNode.kind !== 'object') return;
+    checkRoute(entry.id, toPlain(propsNode) as Record<string, unknown>, `${path}/props`, this.issues);
     for (const hit of invalidTex(entry, toPlain(propsNode) as Record<string, unknown>)) {
       this.issues.error(TEX_INVALID, `${path}/props${hit.pointer}`, `TeX recusado na posição ${hit.error.at + 1}: ${hit.error.message}.`, {
         actual: hit.tex,
@@ -917,17 +965,29 @@ class DocumentValidator {
     }
   }
 
+  /** The links written since `first`, once every layer of the scene was read. */
+  private checkLinks(first: number, layers: readonly HostingLayer[], ids: readonly (string | null)[]): void {
+    // A layer without a readable id: nobody can tell what is missing.
+    if (ids.includes(null)) return;
+    const uses = this.tracks.slice(first).flatMap(({ path, owner, track }) => (track.kind === 'link' && track.source ? [{ path, owner, source: track.source }] : []));
+    const tracksOf = ({ element, version }: HostingLayer) => Object.entries(this.elements.get(element)?.find((entry) => entry.version === version)?.props ?? {}).flatMap(([name, schema]) => (schema.type === 'track' ? [name] : []));
+    for (const { code, path, message } of wrongLinks(uses, layers, new Set(ids as string[]), tracksOf)) this.issues.error(code, path, message);
+  }
+
   private checkTemplateScene(
     scene: JsonObjectNode,
     path: string,
     duration: number | null,
     written: SceneTiming | undefined,
+    sceneStart: number | null,
   ): SceneBody | undefined {
     // An unknown template suppresses the props and duration-rule checks.
     const entry = this.lookupEntry(scene, 'template', path, this.templates);
     if (!entry) return undefined;
     const propsNode = scene.map.get('props');
-    this.checkEntryProps(entry, propsNode, path);
+    const first = this.tracks.length;
+    this.checkEntryProps(entry, propsNode, path, duration, sceneStart);
+    this.checkLinks(first, [], []);
     if (duration !== null && written) {
       const isWords = 'wordStart' in written;
       this.checkDurationRule(entry, duration, {
@@ -961,6 +1021,7 @@ class DocumentValidator {
     path: string,
     sceneDuration: number | null,
     layerIds: Set<string>,
+    sceneStart: number | null,
   ): SceneBody | undefined {
     const layersPath = `${path}/layers`;
     const list = this.read.array(scene.map.get('layers'), layersPath);
@@ -968,6 +1029,7 @@ class DocumentValidator {
     this.read.arrayLength(list, layersPath, 1, MAX_LAYERS);
     const layers: ResolvedLayer[] = [];
     const hosting: HostingLayer[] = [];
+    const firstTrack = this.tracks.length;
     const sceneIds = list.items.map((item) => {
       const id = item.kind === 'object' ? item.map.get('id') : undefined;
       return id?.kind === 'string' ? id.value.toLowerCase() : null;
@@ -1008,8 +1070,9 @@ class DocumentValidator {
       if (!entry) return;
       const siblings = sceneIds.includes(null) ? null : new Set(sceneIds.filter((other): other is string => other !== sceneIds[j]));
       const refs: LayerRefUse[] = [];
-      this.checkEntryProps(entry, propsNode, layerPath, siblings, refs);
-      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), startFrame: startFrame!, endFrame: endFrame!, refs });
+      const layerStart = sceneStart === null || startFrame === undefined ? null : sceneStart + startFrame;
+      this.checkEntryProps(entry, propsNode, layerPath, frames, layerStart, siblings, refs);
+      if (id !== undefined && frames !== null) hosting.push({ id: id.toLowerCase(), element: entry.id, version: entry.version, startFrame: startFrame!, endFrame: endFrame!, refs, path: layerPath, props: propsNode?.kind === 'object' ? (toPlain(propsNode) as Record<string, unknown>) : undefined });
       if (frames !== null) {
         this.checkDurationRule(entry, frames, {
           isWords: false,
@@ -1036,6 +1099,33 @@ class DocumentValidator {
         hint: 'Uma camada desenhada dentro de outra não pode hospedar quem a desenha. Aponte outra camada, ou separe os trechos no tempo.',
       });
     }
+    for (const ref of hostedGrounds(hosting)) {
+      this.issues.error('props.layer_ref.ground', ref.path, 'Uma camada de fundo não pode ser movida: dentro de outra ela deixa de dizer a cor das letras da cena.', {
+        actual: ref.target,
+        hint: 'Aponte a camada que se move e deixe o fundo como camada comum, parado.',
+      });
+    }
+    for (const { ref, kind, child, host } of wrongMembers(hosting)) {
+      if (kind === 'owner') {
+        this.issues.error('props.layer_ref.owner', ref.path, 'Uma camada só pode estar em um lugar, e esta já está em outro elemento da cena, ou repetida neste.', {
+          actual: ref.target,
+          hint: 'Tire a camada de um dos dois. Para mover tudo, ponha um motion.move dentro do outro.',
+        });
+      } else {
+        this.issues.error('props.layer_ref.interval', ref.path, `A camada vai do quadro ${child.startFrame} ao ${child.endFrame}, e o elemento que a leva, do ${host.startFrame} ao ${host.endFrame}: fora dele ela saltaria para o lugar dela.`, {
+          expected: { min: host.startFrame, max: host.endFrame },
+          actual: { startFrame: child.startFrame, endFrame: child.endFrame },
+          hint: 'Aumente o tempo de quem leva, ou diminua o da camada.',
+        });
+      }
+    }
+    for (const { code, path: at, message } of wrongPatterns(hosting)) this.issues.error(code, at, message);
+    for (const { path: at, lacks } of wrongSquashes(hosting)) {
+      this.issues.error('props.squash.unsupported', at, `Para amassar no quique é preciso que ${lacks.join('; que ')}.`, {
+        hint: 'Amassar é só para ícone que cai. Tire squash, ou acerte o que falta.',
+      });
+    }
+    this.checkLinks(firstTrack, hosting, sceneIds);
     return { kind: 'layers', layers };
   }
 
@@ -1093,9 +1183,10 @@ class DocumentValidator {
   }
 
   private checkTotals(total: number, scenes: SceneOutcome[]): void {
-    if (total > MAX_TOTAL_FRAMES) {
-      this.issues.error('document.duration_exceeded', '/scenes', `O total de ${total} quadros passa de ${MAX_TOTAL_FRAMES} (180 s).`, {
-        expected: { max: MAX_TOTAL_FRAMES },
+    const { maxFrames, fps } = this.format;
+    if (total > maxFrames) {
+      this.issues.error('document.duration_exceeded', '/scenes', `O total de ${total} quadros passa de ${maxFrames} (${maxFrames / fps} s), o limite de ${frameSize(this.format)}.`, {
+        expected: { max: maxFrames },
         actual: total,
       });
     }
@@ -1146,13 +1237,18 @@ class DocumentValidator {
 
   /** Warnings are only computed when there is no error. */
   private computeWarnings(total: number, dataNodes: (JsonObjectNode | undefined)[], scenes: SceneOutcome[]): void {
+    for (const { path, track } of this.tracks) {
+      for (const warning of trackWarnings(track)) this.issues.warning(warning.code, path + warning.path, warning.message);
+    }
+    const wobbles = this.tracks.flatMap(({ track, ...place }) => (track.wobble ? [{ ...place, wobble: track.wobble }] : []));
+    for (const twin of sameWobbles(wobbles)) this.issues.warning(twin.code, twin.path, twin.message);
     dataNodes.forEach((node, i) => {
       const id = node?.map.get('id');
       if (id?.kind === 'string' && !this.usedDataIds.has(id.value)) {
         this.issues.warning('data.unused', `/data/${i}`, `A série "${id.value}" não é referenciada por nenhum dataRef.`);
       }
     });
-    if (total > REELS_WARNING_FRAMES) {
+    if (this.format.name === 'vertical' && total > REELS_WARNING_FRAMES) {
       this.issues.warning('document.duration_over_reels', '/scenes', `${total} quadros passam de 90 s, o limite do Reels do Facebook.`, {
         expected: { max: REELS_WARNING_FRAMES },
         actual: total,
@@ -1252,8 +1348,8 @@ class DocumentValidator {
       revisionId: this.context.revisionId ?? null,
       documentSha256: this.context.documentSha256 ?? this.documentHash(),
       manifestSha256: this.context.manifestSha256 ?? null,
-      width: DOCUMENT_WIDTH,
-      height: DOCUMENT_HEIGHT,
+      width: this.format.width,
+      height: this.format.height,
       fps: DOCUMENT_FPS,
       durationFrames: total,
       brand,
@@ -1267,6 +1363,10 @@ class DocumentValidator {
       scenes,
     };
   }
+}
+
+function frameSize({ width, height }: { width: number; height: number }): string {
+  return `${width} × ${height}`;
 }
 
 function groupEntries(entries: CatalogEntry[]): Map<string, CatalogEntry[]> {

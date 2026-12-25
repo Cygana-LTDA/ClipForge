@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Publication;
+using ClipForge.Core.Editing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -109,7 +110,7 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         }
         var plan = new SequenceVariantPlan(SequenceVariantRequest.Contract, SequenceVariantRequest.ContractVersion, projectId, revisionId,
             revisionSha, request.RequestId, approved, request.Editorial, tags, duration,
-            document.Broll?.Items.Select(item => item.Asset).DistinctBy(asset => asset.Id).ToArray());
+            document.Broll?.Items.Select(item => item.Asset).DistinctBy(asset => asset.Id).ToArray()) { Screen = document.Geometry };
         return (new(plan, SequenceReviewService.Hash(SequenceReviewJson.Write(plan))), movie);
     }
 
@@ -169,7 +170,7 @@ internal sealed class SequenceAccountVariantService(IDbContextFactory<AppDbConte
         };
         if (plan.Editorial.CoverFrame is { } frame)
         {
-            await media.CaptureCoverAsync(staging, frame, ct);
+            await media.CaptureCoverAsync(staging, frame, plan.Screen, ct);
             files.Add(await SequenceAccountVariantMedia.DescribeAsync(staging, SequenceVariantRequest.CoverName, "image/png", ct));
         }
         var stamp = clock.GetUtcNow();

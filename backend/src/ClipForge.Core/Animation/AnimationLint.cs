@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Motion;
 
 namespace ClipForge.Core.Animation;
 
@@ -37,13 +38,23 @@ public static partial class AnimationLint
         "lint.transition.event_covered", "lint.transition.reading_time",
         // Caption over a face, a text or something that moves, and its change of tone inside a sentence
         // (animation/src/lint/caption-objects.ts and caption-tone.ts).
-        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence",
+        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence", "lint.caption.keyword_contrast",
+        // What goes wrong only on the horizontal screen (animation/src/lint/wide-screen.ts).
+        "lint.picture.cropped", "lint.text.touching",
+        // Text that a motion.move makes wobble more than a phone lets one read (animation/src/lint/text-wobble.ts).
+        "lint.text.wobble",
+        // One copy of a motion.pattern: other copies over its text, or never on the screen (animation/src/lint/pattern.ts).
+        "lint.pattern.text_covered",
+        "lint.pattern.copy_off_screen",
+        // Within the flash limit and still bad for people sensitive to light (animation/src/lint/light.ts).
+        "lint.flash.red", "lint.flash.sustained", "lint.flash.stripes",
     ];
 
     /// <summary>
     /// Sampled frames of the layout pass, ascending and unique: frame 0 (the hook rule needs it) and every
     /// <see cref="SampleStride"/>-th frame, the last frame, the start, middle and last frame of each scene, the first after its transition, and the
-    /// first and last frame of each layer (entrances and exits are where text moves the most).
+    /// first and last frame of each layer (entrances and exits are where text moves the most), and every point and turn of an
+    /// animated value: where what it moves reaches farthest. Of one that repeats or wobbles, its lowest and highest frame.
     /// </summary>
     public static IReadOnlyList<int> SampleFrames(AnimationComposition composition)
     {
@@ -59,13 +70,41 @@ public static partial class AnimationLint
             frames.Add(scene.EndFrame - 1);
             // First frame of the scene alone: the renderer measures nothing while it enters.
             if (scene.Transition.DurationFrames is { } entering) frames.Add(scene.StartFrame + entering);
+            frames.UnionWith(TrackFrames(scene.Props, scene.StartFrame, scene.DurationFrames, composition, scene));
             foreach (var layer in scene.Layers ?? [])
             {
                 frames.Add(scene.StartFrame + layer.StartFrame);
                 frames.Add(scene.StartFrame + Math.Min(layer.EndFrame, scene.DurationFrames) - 1);
+                frames.UnionWith(TrackFrames(layer.Props, scene.StartFrame + layer.StartFrame, layer.EndFrame - layer.StartFrame, composition, scene));
             }
         }
         return frames.Where(frame => frame >= 0 && frame <= last).ToArray();
+    }
+
+    /// <summary>
+    /// Document frames of every animated value in the props, at any depth. The composition does not say which props are
+    /// tracks, so what counts is an object that reads as one that moves; no other prop has that shape.
+    /// </summary>
+    private static IEnumerable<int> TrackFrames(JsonNode? node, int start, int duration, AnimationComposition composition, AnimationCompositionScene scene, string prop = "", MotionPath? path = null)
+    {
+        if (node is JsonArray list) return list.SelectMany(item => TrackFrames(item, start, duration, composition, scene));
+        if (node is not JsonObject props) return [];
+        if (props["points"] is JsonArray || props["wobble"] is JsonObject || props["link"] is JsonValue)
+        {
+            var words = composition.Words;
+            var timing = new MotionTiming(duration, words is null ? null : word => word < words.Count ? words[word].StartFrame - start : null, Prop: prop,
+                NodeAt: path is null ? null : path.NodeShare, Links: true, Clock: clock => clock switch
+                {
+                    "layer.progress" => (0, duration),
+                    "scene.progress" => (scene.StartFrame - start, scene.DurationFrames),
+                    _ => (-start, composition.DurationFrames),
+                });
+            if (MotionTrack.Resolve(JsonSerializer.SerializeToElement(props), timing).Track is { } track) return track.Frames(duration).Select(frame => start + frame);
+        }
+        // A point by node is of the path beside it.
+        var walked = props.Select(property => property.Value).FirstOrDefault(value => value is JsonObject && value["nodes"] is JsonArray);
+        var nodes = walked is null ? null : MotionPath.Resolve(JsonSerializer.SerializeToElement(walked)).Path;
+        return props.SelectMany(property => TrackFrames(property.Value, start, duration, composition, scene, property.Key, nodes));
     }
 
     /// <summary>
@@ -128,7 +167,9 @@ public static partial class AnimationLint
         "lint.safe_area.conservative" or "lint.safe_area.ad" or "lint.contrast.near" or "lint.static_segment" or "lint.hook.empty_first_frame"
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
-            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" => AnimationIssue.WarningSeverity,
+            or "lint.picture.cropped" or "lint.text.touching"
+            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" or "lint.caption.keyword_contrast"
+            or "lint.text.wobble" or "lint.pattern.text_covered" or "lint.pattern.copy_off_screen" or "lint.flash.red" or "lint.flash.sustained" or "lint.flash.stripes" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };
 

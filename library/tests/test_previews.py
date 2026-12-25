@@ -96,6 +96,16 @@ def test_an_equal_picture_of_another_checkout_is_used_and_an_old_one_nobody_name
     assert sorted(p.name for p in folder.iterdir()) == ["nova.png", "s1.png"]
 
 
+def test_the_ready_ones_of_another_checkout_are_used_without_drawing_the_rest(tmp_path):
+    folder = previews.store(tmp_path) / "a"
+    folder.mkdir(parents=True)
+    (folder / "s1.png").write_bytes(b"x")
+    drawer = Drawer(um=Want("s1"), dois=Want("s2"))
+    done = run(drawer, tmp_path, ready_only=True)
+    assert (done.kept, done.drawn, done.left) == (1, [], 1) and not drawer.asked
+    assert list(previews.known(tmp_path)[0]) == ["a/object/um"]
+
+
 def test_the_picture_reaches_the_card_and_the_reason_reaches_the_sheet(tmp_path, monkeypatch):
     class Module:
         MODULE = "a"

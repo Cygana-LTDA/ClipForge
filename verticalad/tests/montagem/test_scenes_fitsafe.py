@@ -27,6 +27,18 @@ def test_scenes_field_rejects_anything_else(value):
         adlib.validate_optional_fields({"scenes": value})
 
 
+SHARED = json.loads((MODULE / "tests" / "fixtures" / "overlay" / "scenes.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", SHARED, ids=lambda c: c["name"])
+def test_the_two_readers_take_the_same_scenes(case):
+    if case["valid"]:
+        adlib.validate_optional_fields({"scenes": case["value"]})
+    else:
+        with pytest.raises(ValueError, match="scenes"):
+            adlib.validate_optional_fields({"scenes": case["value"]})
+
+
 def _edit(tmp_path, **extra):
     d = {"schema": "clipforge.vertical-ad-edit", "version": 1, "fps": 30, "intro": {"seconds": 1}, "brand": "irisac",
          "takes": [{"id": "R1", "start": 0, "end": 1}], "endCard": {"seconds": 1},
@@ -58,6 +70,13 @@ def test_stage_overlay_loads_fitsafe_only_when_asked(tmp_path):
     ov = _stage(tmp_path, scenes={"fitSafe": False})
     assert not (ov / "safe.js").exists() and not (ov / "fitsafe.js").exists()
     assert (ov / "overlay.html").read_bytes() == (MODULE / "template" / "overlay.html").read_bytes()
+
+
+def test_the_shape_goes_to_the_page_only_when_asked(tmp_path, capsys):
+    plain = (_stage(tmp_path) / "brand.css").read_text(encoding="utf-8")
+    assert "scn" not in plain
+    css = (_stage(tmp_path, scenes={"shape": {"corners": 0, "text": 1.5}}) / "brand.css").read_text(encoding="utf-8")
+    assert css == plain + ":root{--scnText:1.5;--scnCorner:0}\n" and "scenes.shape.text 1.5" in "".join(capsys.readouterr())
 
 
 def test_fitsafe_is_not_part_of_the_template():

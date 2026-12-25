@@ -132,7 +132,7 @@ public sealed class MachineScheduler
             Stage = request.Stage,
             Description = description,
             Need = need,
-            EstimateS = request.EstimateS ?? HistoryEstimate(request.Kind, request.Stage),
+            EstimateS = request.EstimateS ?? HistoryEstimate(request.Kind, request.Stage) ?? UnknownEstimateS,
             UpdatedNs = SchedulerFormat.NowNs(),
         };
         var (name, ticket, bridge, seniority) = Enqueue(info, request.Priority);
@@ -331,7 +331,7 @@ public sealed class MachineScheduler
     /// <summary><c>scheduler.machine_key</c>; with the starvation guard on (<paramref name="fifo"/>) everyone is ordered by
     /// seniority.</summary>
     public static MachineOrderKey MachineKey(MachineJob job, bool fifo) => fifo
-        ? new MachineOrderKey(1, 0.0, job.Ticket.SeniorityNs, job.Name)
+        ? new MachineOrderKey(job.OnScreen ? 0 : 1, 0.0, job.Ticket.SeniorityNs, job.Name)
         : new MachineOrderKey(job.Preview ? 0 : 1, job.EstimateS ?? double.PositiveInfinity, job.Ticket.SeniorityNs, job.Name);
 
     /// <summary>Waiting (or seat) tickets ahead of <paramref name="me"/>, in key order. Running tickets are ignored: the
@@ -622,7 +622,8 @@ public sealed class MachineScheduler
         try
         {
             var folder = Path.Combine(Directory, "bypass");
-            var passed = jobs.Any(job => job.Name != me.Name && job.State != MachineJob.Running
+            // A preview from the screen leaves no mark: after three of them the user's own export would wait for the agents.
+            var passed = !me.OnScreen && jobs.Any(job => job.Name != me.Name && job.State != MachineJob.Running
                 && job.Ticket.SeniorityNs < me.Ticket.SeniorityNs);
             if (passed)
             {
@@ -630,7 +631,7 @@ public sealed class MachineScheduler
                 using var mark = new FileStream(Path.Combine(folder, me.Ticket.Stem + ".mark"), FileMode.OpenOrCreate,
                     FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             }
-            else if (System.IO.Directory.Exists(folder))
+            else if (!me.OnScreen && System.IO.Directory.Exists(folder))
             {
                 foreach (var mark in Files(folder, ".mark")) SchedulerFormat.TryDelete(mark);
             }
@@ -661,6 +662,11 @@ public sealed class MachineScheduler
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>What the sidecar says when nobody knows how long the job takes. The scripts write a class above the seconds in
+    /// this same field (<c>scheduler.order_seconds</c>): without a number, a job asked for on the screen would wait behind all
+    /// of them; with this one it is the last among the API's jobs and ahead of every class (<c>scheduler.API_UNKNOWN_S</c>).</summary>
+    internal const double UnknownEstimateS = 40_000;
 
     /// <summary>Median run time of the last 20 runs of this kind (and stage, when given), from the tail of the history
     /// (<c>scheduler.history_estimate</c>); null without history.</summary>

@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { RenderError, untrustedHead, untrustedTail } from './errors.mjs';
-import { LAYOUT_HEIGHT, LAYOUT_WIDTH } from './flags.mjs';
+import { VERTICAL } from './format.mjs';
 import { WEBGL_INFO_EXPRESSION } from './gpu.mjs';
 import { imageSize } from './image.mjs';
 import { checkRequestUrl } from './paths.mjs';
@@ -51,13 +51,13 @@ export async function launchBrowser({ executablePath, args, userDataDir }) {
 // HeadlessExperimental.beginFrame (F0 item 2).
 // `transparent` (overlay profile): the default page background becomes fully
 // transparent, so a capture keeps alpha wherever the composition paints nothing.
-export async function openPage(browser, { beginFrame, deviceScaleFactor, transparent = false }) {
+export async function openPage(browser, { beginFrame, deviceScaleFactor, transparent = false, layout = VERTICAL }) {
   let page;
   if (beginFrame) {
     const browserSession = await browser.target().createCDPSession();
     try {
       const { targetId } = await browserSession.send('Target.createTarget', {
-        url: 'about:blank', enableBeginFrameControl: true, width: LAYOUT_WIDTH, height: LAYOUT_HEIGHT,
+        url: 'about:blank', enableBeginFrameControl: true, width: layout.width, height: layout.height,
       });
       const target = await browser.waitForTarget(candidate => candidate._targetId === targetId, { timeout: 30_000 });
       page = await target.page();
@@ -68,9 +68,9 @@ export async function openPage(browser, { beginFrame, deviceScaleFactor, transpa
     page = await browser.newPage();
   }
   const session = await page.createCDPSession();
-  // The layout is always 1080x1920 CSS pixels; the draft only changes the
-  // device scale factor (720x1280 captures of the same composition).
-  await session.send('Emulation.setDeviceMetricsOverride', { width: LAYOUT_WIDTH, height: LAYOUT_HEIGHT, deviceScaleFactor, mobile: false });
+  // The layout always has the size of the composition in CSS pixels; the draft
+  // only changes the device scale factor (720x1280 captures of a 1080x1920 one).
+  await session.send('Emulation.setDeviceMetricsOverride', { width: layout.width, height: layout.height, deviceScaleFactor, mobile: false });
   if (transparent) await session.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   return { page, session };
 }
@@ -226,9 +226,10 @@ export async function seekFrame(session, frame, { beginFrame, where }) {
 
 // One capture. beginFrame draws exactly one frame and screenshots it in the
 // same call; screenshotData can be missing while the renderer initializes, so
-// a few draws are attempted before failing.
-export async function captureFrame(session, { method, format, quality, width, height, where }) {
-  const screenshot = { format };
+// a few draws are attempted before failing. `fast` compresses a PNG less, with
+// the same pixels: for the lint, which decodes the capture and throws it away.
+export async function captureFrame(session, { method, format, quality, width, height, where, fast = false }) {
+  const screenshot = { format, ...(fast ? { optimizeForSpeed: true } : {}) };
   if (format === 'jpeg') screenshot.quality = quality;
   const attempt = async () => {
     if (method === 'beginFrame') {
@@ -258,8 +259,8 @@ export async function captureFrame(session, { method, format, quality, width, he
 // Startup checks of one browser, in a throwaway page: WebGL renderer string
 // (GPU identity) and whether beginFrame can deliver a screenshot of the right
 // size. Returns { webgl, beginFrameOk, beginFrameReason }.
-export async function probeBrowser(browser, { beginFrame, deviceScaleFactor, format, quality, width, height }) {
-  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor });
+export async function probeBrowser(browser, { beginFrame, deviceScaleFactor, format, quality, width, height, layout }) {
+  const { page, session } = await openPage(browser, { beginFrame, deviceScaleFactor, layout });
   try {
     const webgl = await withTimeout(beginFrame ? whilePumping(session, evaluate(session, WEBGL_INFO_EXPRESSION)) : evaluate(session, WEBGL_INFO_EXPRESSION),
       30_000, () => new Error('WebGL sem resposta'));

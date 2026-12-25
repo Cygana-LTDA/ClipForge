@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
 import type { DiagramFont } from '../draw.ts';
 import { fontField, strokeWidthField } from '../fields.ts';
@@ -66,13 +66,26 @@ export const flowchartEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: false, default: 70, min: 0, max: 1080, label: 'Esquerda (x)' },
     y: { type: 'integer', required: false, default: 540, min: 0, max: 1920, label: 'Topo (y)' },
     flowWidth: { type: 'integer', required: false, default: 880, min: 400, max: 1080, label: 'Largura da área' },
     ...FLOWCHART_FIELDS,
   },
+  formats: { horizontal: { props: {
+        x: { default: 96, max: 1920 },
+        y: { default: 104, max: 1080 },
+        flowWidth: { default: 1728, min: 700, max: 1920 },
+        nodes: {
+          description: 'Da esquerda para a direita, na ordem da lista. Nós em faixas diferentes e sem ligação entre si dividem o mesmo passo.',
+          of: { fields: { label: { maxChars: 22, description: 'Em até duas linhas.' }, col: { description: 'Na tela deitada é a faixa: 0 em cima, 1 no meio, 2 embaixo.' } } },
+        },
+        edges: { description: 'Sem a lista, cada nó liga ao seguinte. Ligação para trás contorna por baixo ou por cima. Um índice fora da lista é erro de render.' },
+        size: { default: 44, min: 40 },
+        rowPitch: { default: 190, description: 'Entre os centros de duas faixas.' },
+        nodeHeight: { default: 110 },
+      } } },
 });
 
 export interface FlowchartContentProps {

@@ -53,12 +53,31 @@ public sealed record AnimationComposition(
     public static readonly IReadOnlyList<string> Destinations = [Organic, Ad];
 
     public static bool IsSupportedVersion(double version) => version is FirstVersion or CurrentVersion;
+
+    /// <summary>
+    /// The formats a document version accepts: v1 is only vertical. A document says its format by <c>width</c> and
+    /// <c>height</c>; there is no other field. Same rule as <c>documentFormats</c> in animation/src/composition/types.ts.
+    /// </summary>
+    public static IReadOnlyList<FrameFormat> FormatsOf(int version) =>
+        version == FirstVersion ? [FrameFormat.Vertical] : FrameFormat.All;
+
+    /// <summary>
+    /// Scenes of a document in <paramref name="format"/>. The horizontal keeps the rhythm of the vertical at its longest,
+    /// one scene each 1.5 s. Same numbers as <c>MAX_SCENES</c> in animation/src/composition/types.ts.
+    /// </summary>
+    public static int MaxScenes(FrameFormat format) => format == FrameFormat.Horizontal ? 800 : 120;
+
+    /// <summary>The format of this composition; validated, so its size is always one of them. A method, not a property: it stays out of the JSON.</summary>
+    public FrameFormat GetFormat() => FrameFormat.ForSize(Width, Height)
+        ?? throw new InvalidOperationException($"A composição de {Width} × {Height} não está em nenhum formato de vídeo.");
+
+    /// <summary>The vertical, which is every v1 document and the default of a new one.</summary>
     public const int RequiredWidth = 1080;
     public const int RequiredHeight = 1920;
     public const int RequiredFps = 30;
-    /// <summary>180 s, the YouTube Shorts limit.</summary>
+    /// <summary>180 s, the YouTube Shorts limit; the horizontal has its own (<see cref="FrameFormat.MaxFrames"/>).</summary>
     public const int MaxDurationFrames = 5400;
-    /// <summary>90 s, the Facebook Reels limit; above it validation warns.</summary>
+    /// <summary>90 s, the Facebook Reels limit; above it validation warns, in the vertical.</summary>
     public const int ReelsDurationFrames = 2700;
 
     public AnimationComposition WithRevisionId(Guid revisionId) => this with { RevisionId = revisionId };

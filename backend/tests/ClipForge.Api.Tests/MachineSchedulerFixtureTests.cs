@@ -107,9 +107,10 @@ public sealed class MachineSchedulerFixtureTests
             var jobs = item.GetProperty("tickets").EnumerateArray().Select(ticket =>
             {
                 var estimate = ticket.GetProperty("estimateS");
+                var source = ticket.TryGetProperty("source", out var from) ? from.GetString() : null;
                 return new MachineJob(TicketQueue.Parse(ticket.GetProperty("name").GetString()!),
                     new SidecarInfo(ticket.GetProperty("state").GetString(), estimate.ValueKind == JsonValueKind.Null ? null : estimate.GetDouble(),
-                        null, null, [], null, null));
+                        null, null, [], source, null));
             }).ToList();
             var expectOrder = item.GetProperty("expectOrder").EnumerateArray().Select(name => name.GetString()!).ToList();
             Assert.Equal(expectOrder, jobs.Where(job => job.State != MachineJob.Running)
@@ -175,7 +176,7 @@ public sealed class MachineSchedulerFixtureTests
         }
         // A test run takes one CPU slot and declares its suite's peaks (the first word of the stage).
         Assert.True(table.ResolveNeed("test-suite", two, "core focada") is { CpuSlots: 1, Gpu: false, RamMiB: 455, WholeMachine: false });
-        Assert.True(table.ResolveNeed("test-suite", two, "--full") is { CpuSlots: 1, RamMiB: 2258, VramMiB: 418 });
+        Assert.True(table.ResolveNeed("test-suite", two, "--full") is { CpuSlots: 1, RamMiB: 4160, VramMiB: 418 });
         // Measured with scheduler.py --measure on the desktop, quiet machine, measurement lock held (18/12/2026): one
         // CPU slot each and no GPU slot (the build encodes with libx264; its Chrome's VRAM is declared instead).
         // whisper-script: faster-whisper medium int8 on the CPU (revision 08e178d4 of Systran/faster-whisper-medium).

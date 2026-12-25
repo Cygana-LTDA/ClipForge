@@ -13,3 +13,4 @@ export type { Severity, ValidationIssue } from './issues.ts';
 export { parseRichText } from './props.ts';
 export { validateManifest, validateManifestText } from '../manifest/validate-manifest.ts';
 export type { ManifestValidationResult } from '../manifest/validate-manifest.ts';
+export { entryForFormat } from '../manifest/entry-formats.ts';

@@ -43,13 +43,17 @@ def _estado(S,est,diz):
     for n,v in est.items(): abre(n,v)
 def erros(v):
     """A lista de nomes errados do vídeo, com o nome certo quando dá para adivinhar."""
-    import efeitos,salas; from estudio import valor,SUAVE,_eh_chaves; from motor import Camera
+    import efeitos,salas,curvas as C; from estudio import valor,SUAVE,_eh_chaves; from motor import Camera
+    def curva_errada(n):
+        if n in SUAVE: return None
+        try: C.ler(n)
+        except C.CurvaInvalida as e: return str(e) if '(' in n else f'não conheço a curva {n!r}.'+quis(n,[*SUAVE,*C.SIMPLES])
     v.monta(); R=[]; CAM={*Camera.__slots__,'mira','na_tela','treme','encaixa'}
     for p in v.planos:
         for q in [p]+list(p.quadros or []):
             diz=lambda m:R.append(f'plano {p.i+1}: {m}')
             def curvas(x,onde):
-                if _eh_chaves(x): [diz(f'{onde}: não conheço a curva {k[2]!r}.'+quis(k[2],SUAVE)) for k in x if len(k)>2 and k[2] not in SUAVE]; [curvas(k[1],onde) for k in x]
+                if _eh_chaves(x): [diz(f'{onde}: {m}') for k in x if len(k)>2 for m in [curva_errada(k[2])] if m]; [curvas(k[1],onde) for k in x]
                 elif isinstance(x,dict): [curvas(b,f'{onde}, {a!r}') for a,b in x.items()]
             def resolve(x,onde):
                 """O valor no começo, no meio e no fim do plano; [] se nem dá para calcular."""

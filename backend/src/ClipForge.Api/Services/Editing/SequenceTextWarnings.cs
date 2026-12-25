@@ -13,6 +13,7 @@ internal static class SequenceTextWarnings
         var warnings = new List<SequenceTextWarning>();
         var captioned = document.Tracks.Where(track => track.Kind == "captions").SelectMany(track => track.Items)
             .Select(item => item.SegmentId).ToHashSet();
+        var lying = SequenceHorizontal.Is(document.Format);
         var assembly = (document.Assembly?.Segments ?? []).ToDictionary(segment => segment.Input.Id);
         foreach (var segment in document.Segments)
         {
@@ -22,26 +23,46 @@ internal static class SequenceTextWarnings
             if (captioned.Contains(id))
             {
                 if (text?.CaptionStyle is { } style) Font(plan.Fonts!.Resolve(style).Warning, "captions", segment: id);
-                else if (segment.EditRevisionId is Guid cut) Font(MissingFont(edits[cut]), "captions", segment: id);
+                else if (segment.EditRevisionId is Guid cut)
+                {
+                    Font(MissingFont(edits[cut]), "captions", segment: id);
+                    if (lying) warnings.Add(new("caption-from-vertical-cut", "A legenda deste trecho vem de um corte feito para a tela em pé. " +
+                        $"No vídeo deitado ela mantém a letra e as cores do corte, com {plan.Geometry.TextPresets["clean-caption"].Size} px e no lugar padrão da tela deitada. Para escolher, informe captionStyle em finish-text.",
+                        "captions", SegmentId: id));
+                }
+                Place(text?.CaptionStyle, "captions", segment: id);
             }
             if (text?.Highlight is not null && captioned.Contains(id) && entry!.Input.Captions.All(cue => cue.Words is null))
                 warnings.Add(new("highlight-without-words",
                     "O destaque não aparece: as legendas deste trecho não têm o tempo de cada palavra. Gere a legenda por palavra (word-captions).",
                     "captions", SegmentId: id));
-            if (captioned.Contains(id) && SequenceCaptionContrast.Colors(text, plan.CaptionStyle(segment),
+            if (captioned.Contains(id) && SequenceCaptionContrast.Colors(text, plan.DeliveredCaptionStyle(segment),
                     entry?.Input.Captions.Any(cue => cue.Words is not null) == true) is { } colors && CaptionContrast.Inside(colors) is { } weak)
                 warnings.Add(new(SequenceCaptionContrast.Code, CaptionContrast.Message(weak), "captions", SegmentId: id));
+            if (text?.Title is not null) Place(text.TitleStyle, SequenceAssembler.TitleTrackId, $"{id:N}:title", id);
             if (text?.Title is not null)
-                Font(plan.Fonts!.Resolve(text.TitleStyle ?? SequenceFinishing.TextPresets["safe-title"]).Warning,
+                Font(plan.Fonts!.Resolve(text.TitleStyle ?? plan.Geometry.TextPresets["safe-title"]).Warning,
                     SequenceAssembler.TitleTrackId, $"{id:N}:title", id);
         }
         foreach (var title in document.Assembly?.Titles ?? [])
+        {
             Font(plan.Fonts!.Resolve(title.Style).Warning, SequenceTitles.TrackId, SequenceTitles.ItemId(title));
+            if (title.Keys?.ContainsKey("x") != true) Place(title.Style, SequenceTitles.TrackId, SequenceTitles.ItemId(title));
+        }
         return warnings.ToArray();
 
         void Font(string? message, string track, string? item = null, Guid? segment = null)
         {
             if (message is not null) warnings.Add(new("font-missing", message, track, item, segment));
+        }
+
+        // A style that leaves x out is read as the middle of the vertical screen, and here nobody can tell it from a chosen 540. The
+        // place is kept as it was read, and said: moving it would be guessing.
+        void Place(FinishType? style, string track, string? item = null, Guid? segment = null)
+        {
+            if (lying && style?.X == SequenceGeometry.Vertical.Width / 2d)
+                warnings.Add(new("x-of-vertical", $"O texto está em x 540, o meio da tela em pé e o valor de quem não informa x. No vídeo deitado o meio é {SequenceGeometry.Horizontal.Width / 2}. Informe x se este não é o lugar escolhido.",
+                    track, item, segment));
         }
     }
 

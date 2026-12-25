@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ClipForge.Core;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -32,10 +33,26 @@ public static class SequenceAssemblyContract
         NumberHandling = JsonNumberHandling.Strict
     };
 
-    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null) => new
+    // Read from the record, so a part added in Core is announced without a second list.
+    private static readonly string[] VoiceParts = typeof(VoiceFinish).GetProperties().Where(part => part.PropertyType == typeof(int?))
+        .Select(part => JsonNamingPolicy.CamelCase.ConvertName(part.Name)).ToArray();
+
+    public static object Capabilities(SequenceAudioDeliveryProfile? localAudioProfile = null, bool cleanerInstalled = false,
+        SequenceAudioDeliveryProfile? horizontalAudioProfile = null) => new
     {
         contract = Name, version = Version, documentVersions = new[] { 1, SequenceAssembler.Version, SequenceAssembler.FinishVersion, SequenceBroll.DocumentVersion,
-            SequenceGraphics.DocumentVersion },
+            SequenceGraphics.DocumentVersion, SequenceFormat.DocumentVersion },
+        formats = new
+        {
+            names = FrameFormat.All.Select(format => format.Name), chosenBy = "first-revision", horizontalMaxFrames = FrameFormat.Horizontal.MaxFrames,
+            // The picture, the text and the volume of each screen. The blocks further down are those of the vertical.
+            screens = new Dictionary<string, object>
+            {
+                [FrameFormat.Vertical.Name] = Screen(SequenceGeometry.Vertical, SequenceFinishing.VideoPresets, localAudioProfile ?? SequenceAudioDeliveryProfile.Default),
+                [FrameFormat.Horizontal.Name] = Screen(SequenceGeometry.Horizontal, SequenceHorizontalPicture.VideoPresets, horizontalAudioProfile ?? SequenceAudioDeliveryProfile.Horizontal)
+            },
+            original = new { fits = new[] { "fill", "fit" }, backgrounds = new[] { "blur", "black" } }
+        },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -48,17 +65,20 @@ public static class SequenceAssemblyContract
             ["fade"] = ["segmentId", "kind", "inFrames", "outFrames"],
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
+            ["fast-fade"] = ["segmentId | null", "fast | null"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
-            ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings"],
-            ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?"],
+            ["finish-video"] = ["segmentId", "settings", "preserveClock?"], ["finish-audio"] = ["segmentId", "settings", "preserveClock?"],
+            ["zoom"] = ["segmentId", "preset", "atFrame | word", "region", "factor", "rampFrames", "returnFrame?", "curve?"],
             ["finish-text"] = ["segmentId", "settings"], ["mix-track"] = ["trackId", "settings"],
-            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed"], ["delete-broll"] = ["id"],
+            ["put-broll"] = ["id", "assetId", "startFrame", "endFrame", "creditsConfirmed", "picture?"], ["delete-broll"] = ["id"],
             ["put-graphics"] = ["id", "animationProjectId", "animationRevisionId", "fromFrame", "toFrame", "startFrame", "opacity?"],
             ["delete-graphics"] = ["id"],
-            ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?"],
-            ["delete-title"] = ["id"]
+            ["put-title"] = ["id", "text", "startFrame", "endFrame", "style", "lineColors?", "fadeInFrames?", "fadeOutFrames?", "keys?"],
+            ["delete-title"] = ["id"],
+            ["put-music"] = ["assetId", "startFrame", "endFrame", "gainDb", "fromSeconds?", "fadeInFrames?", "fadeOutFrames?", "duckDb?", "loop?"],
+            ["delete-music"] = []
         },
         montage = SequenceMontageContract.Capabilities,
         gaps = new[] { "keep", "close" }, placements = new[] { "gap", "ripple" },
@@ -71,6 +91,8 @@ public static class SequenceAssemblyContract
         broll = new { SequenceBroll.TrackId, SequenceBroll.MaxItems, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
         graphics = new { SequenceGraphics.TrackId, kind = SequenceGraphics.TrackKind, SequenceGraphics.MaxItems,
             overlayProfile = Core.Animation.AnimationRenderProfiles.Overlay, fps = 30 },
+        music = new { SequenceMusic.TrackId, kind = SequenceMusic.TrackKind, SequenceMusic.MinGainDb, SequenceMusic.MaxGainDb,
+            SequenceMusic.MinDuckDb, SequenceMusic.MaxDuckDb, formats = SequenceMusicAssets.Formats, maxBytes = VisualAssets.VisualAssetStorage.MaximumBytes },
         review = new { contract = SequenceReviewRequest.Contract, version = 1, modes = SequenceReviewRequest.Modes,
             maxPreviewFrames = SequenceReviewRequest.MaxPreviewFrames },
         audioLevel = new { profile = localAudioProfile ?? SequenceAudioDeliveryProfile.Default,
@@ -81,32 +103,44 @@ public static class SequenceAssemblyContract
         textLegibility = new { profile = SequenceReelsProfile.Default, SequenceTextLegibility.MaxCaptions },
         zoom = new { SequenceZoom.Presets, word = new[] { "transcriptRevisionId", "contentHash", "index" },
             region = new[] { "x", "y", "width", "height" }, previewFrames = 3 },
-        finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title,
+        finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title, timedTitle = SequenceTitles.Motion,
             SequenceFinishing.Curves, SequenceFinishing.Transitions, SequenceFinishing.Fonts, heavyFonts = new SequenceFonts().HeavyFonts(),
             SequenceFinishing.MaxKeys, SequenceFinishing.MaxTransition, SequenceFinishing.MaxAnimatedTitle,
             SequenceFinishing.VideoPresets, SequenceFinishing.TextPresets, SequenceFinishing.MixPresets,
+            voice = new { parts = VoiceParts, SequenceVoice.MinStrength, SequenceVoice.MaxStrength, SequenceVoice.Presets,
+                // The cleaner takes the place of the reduction, and is a program that a machine may not have.
+                cleaner = new { part = "clean", replaces = "noise", installed = cleanerInstalled } },
             wordCaptions = new { SequenceWordCaptions.MaxWordsPerBlock, maxHighlightScale = SequenceWordCaptions.MaxScale,
                 box = new { maxRadius = SequenceWordCaptions.MaxBoxRadius, maxPadding = SequenceWordCaptions.MaxBoxPadding,
                     maxBorder = SequenceWordCaptions.MaxBoxBorder, SequenceWordCaptions.MaxMoveFrames, SequenceWordCaptions.MaxOvershoot,
                     SequenceWordCaptions.MinEnterScale } },
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
+            // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
+            motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames, live = SequenceLive.Parameters,
+                video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,
                 SequenceFraming.MaxAspect, SequenceFraming.CanvasAspect } }
     };
 
+    private static object Screen(SequenceGeometry screen, IReadOnlyDictionary<string, VideoFinish> videoPresets, SequenceAudioDeliveryProfile audioLevel) =>
+        new { screen.Width, screen.Height, canvasAspect = screen.Aspect, screen.Video, videoPresets,
+            screen.TextPresets, screen.Title, screen.TimedTitle, textLegibility = SequenceReelsProfile.For(screen), audioLevel };
+
+    /// <summary>The fields of a finish that are not in the JSON. Once read, an absent one looks like the default of the vertical.</summary>
+    private static string[]? Unsaid(JsonElement operation)
+    {
+        if (!operation.TryGetProperty("settings", out var settings) || settings.ValueKind != JsonValueKind.Object) return null;
+        var missing = new[] { SetVideoFinish.FitField, SetVideoFinish.BackgroundField }.Where(name => !settings.TryGetProperty(name, out _)).ToList();
+        if (settings.TryGetProperty("framing", out var framing) && framing.ValueKind == JsonValueKind.Object && !framing.TryGetProperty("aspect", out _))
+            missing.Add(SetVideoFinish.AspectField);
+        return missing.Count == 0 ? null : missing.ToArray();
+    }
+
     public static AssemblyRequest Parse(JsonElement payload)
     {
-        Envelope envelope;
-        try
-        {
-            RequireUniqueProperties(payload, recurse: false);
-            envelope = payload.Deserialize<Envelope>(Json) ?? throw new JsonException();
-        }
-        catch (JsonException) { throw new ArgumentException("Envelope de operações inválido."); }
-        if (envelope.Contract != Name || envelope.Version != Version || envelope.RequestId == Guid.Empty ||
-            envelope.ExpectedCurrentRevisionId == Guid.Empty || string.IsNullOrWhiteSpace(envelope.Name) ||
-            envelope.Name.Length > 120 || envelope.Operations is not { Length: >= 1 and <= SequenceAssembler.MaxOperations })
-            throw new ArgumentException("Informe contrato, versão, UUID do pedido, revisão atual esperada, nome e um lote válido.");
+        var problems = EnvelopeProblems(payload);
+        if (problems.Length > 0) throw new ArgumentException($"Pedido de operações inválido. {string.Join(' ', problems)}");
+        var envelope = payload.Deserialize<Envelope>(Json)!;
 
         var operations = new AssemblyOperation[envelope.Operations.Length];
         for (var i = 0; i < operations.Length; i++)
@@ -116,10 +150,11 @@ public static class SequenceAssemblyContract
                 var operation = envelope.Operations[i];
                 RequireUniqueProperties(operation);
                 operations[i] = operation.Deserialize<AssemblyOperation>(Json) ?? throw new JsonException();
+                if (operations[i] is SetVideoFinish finish) operations[i] = finish with { Unsaid = Unsaid(operation) };
             }
             catch (JsonException)
             {
-                throw new AssemblyOperationException(i, "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
+                throw new AssemblyOperationException(i, SequenceTitleMotion.Refusal(envelope.Operations[i]) ?? "Operação desconhecida ou com campos inválidos, repetidos ou ausentes.");
             }
             if (operations.Length != 1 && operations[i] is UndoAssembly)
                 throw new AssemblyOperationException(i, "Desfazer precisa ser a única operação do pedido.");
@@ -127,7 +162,33 @@ public static class SequenceAssemblyContract
         return new(envelope.Contract, envelope.Version, envelope.RequestId, envelope.ExpectedCurrentRevisionId, envelope.Name, operations);
     }
 
-    private static void RequireUniqueProperties(JsonElement value, bool recurse = true)
+    /// <summary>What is wrong with the fields around the operations, one sentence for each. Empty means that they can be read.</summary>
+    private static string[] EnvelopeProblems(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object) return ["Envie um objeto JSON."];
+        var given = payload.EnumerateObject().Select(property => property.Name).ToArray();
+        return given.GroupBy(name => name).Where(name => name.Count() > 1).Select(name => $"{name.Key}: campo repetido.")
+            .Concat(given.Distinct().Where(name => !Fields.ContainsKey(name))
+                .Select(name => $"{name}: campo desconhecido. Os campos são {string.Join(", ", Fields.Keys)}."))
+            .Concat(Fields.Where(field => !payload.TryGetProperty(field.Key, out var value) || !field.Value.Valid(value))
+                .Select(field => $"{field.Key}: {field.Value.Expected}.")).ToArray();
+    }
+
+    private static readonly Dictionary<string, (Func<JsonElement, bool> Valid, string Expected)> Fields = new()
+    {
+        ["contract"] = (value => value.ValueKind == JsonValueKind.String && value.GetString() == Name, $"use «{Name}»"),
+        ["version"] = (value => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var version) && version == Version, $"use {Version}"),
+        ["requestId"] = (IsId, "informe um UUID novo para o pedido"),
+        ["expectedCurrentRevisionId"] = (IsId, "informe o UUID da versão atual da sequência"),
+        ["name"] = (value => value.ValueKind == JsonValueKind.String && value.GetString() is { Length: <= 120 } name && !string.IsNullOrWhiteSpace(name),
+            "informe um nome de até 120 caracteres"),
+        ["operations"] = (value => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() is >= 1 and <= SequenceAssembler.MaxOperations,
+            $"informe uma lista de 1 a {SequenceAssembler.MaxOperations} operações")
+    };
+
+    private static bool IsId(JsonElement value) => value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id) && id != Guid.Empty;
+
+    private static void RequireUniqueProperties(JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -135,10 +196,10 @@ public static class SequenceAssemblyContract
             foreach (var property in value.EnumerateObject())
             {
                 if (!properties.Add(property.Name)) throw new JsonException();
-                if (recurse) RequireUniqueProperties(property.Value);
+                RequireUniqueProperties(property.Value);
             }
         }
-        else if (recurse && value.ValueKind == JsonValueKind.Array)
+        else if (value.ValueKind == JsonValueKind.Array)
             foreach (var element in value.EnumerateArray()) RequireUniqueProperties(element);
     }
 

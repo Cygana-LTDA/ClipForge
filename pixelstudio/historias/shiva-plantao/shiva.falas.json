@@ -1,0 +1,100 @@
+[
+  {
+    "id": "shiva-f01",
+    "quem": "mae",
+    "texto": "Ele parou de respirar!",
+    "dur_estimada_s": 1.79,
+    "intencao": "Desespero de novela, correndo."
+  },
+  {
+    "id": "shiva-f02",
+    "quem": "shiva",
+    "texto": "Calma. Deita ele aqui.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Grave e sereno, de médico de plantão."
+  },
+  {
+    "id": "shiva-f03",
+    "quem": "shiva",
+    "texto": "A ventoinha travou.",
+    "dur_estimada_s": 1.4,
+    "intencao": "Baixo, com o ouvido encostado, concentrado."
+  },
+  {
+    "id": "shiva-f04",
+    "quem": "mae",
+    "texto": "Ele esquenta, apaga e não volta.",
+    "dur_estimada_s": 2.56,
+    "intencao": "Contando sintoma para o médico, aflita."
+  },
+  {
+    "id": "shiva-f05",
+    "quem": "shiva",
+    "texto": "Vou abrir, descobrir e te falar. Você decide.",
+    "dur_estimada_s": 3.33,
+    "intencao": "Olho no olho, sem pressa. É a frase da marca."
+  },
+  {
+    "id": "shiva-f06",
+    "quem": "crianca",
+    "texto": "Mãe, ele vai viver?",
+    "dur_estimada_s": 1.79,
+    "intencao": "Baixinho, com culpa."
+  },
+  {
+    "id": "shiva-f07",
+    "quem": "shiva",
+    "texto": "Achei o motivo. Três bolachas e um dinossauro.",
+    "dur_estimada_s": 3.33,
+    "intencao": "Seríssimo, como quem dá um laudo."
+  },
+  {
+    "id": "shiva-f08",
+    "quem": "crianca",
+    "texto": "Ele tava com fome.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Depois de um silêncio longo. Simples, sem gracinha."
+  },
+  {
+    "id": "shiva-f09",
+    "quem": "mae",
+    "texto": "E o dinossauro?",
+    "dur_estimada_s": 1.4,
+    "intencao": "Segurando o riso."
+  },
+  {
+    "id": "shiva-f10",
+    "quem": "crianca",
+    "texto": "Era pra fazer companhia.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Como se fosse óbvio."
+  },
+  {
+    "id": "shiva-f11",
+    "quem": "shiva",
+    "texto": "Esse é o orçamento. Limpo e testo. Posso?",
+    "dur_estimada_s": 3.33,
+    "intencao": "Claro e direto. Espera a resposta de verdade."
+  },
+  {
+    "id": "shiva-f12",
+    "quem": "mae",
+    "texto": "Pode.",
+    "dur_estimada_s": 0.63,
+    "intencao": "Aliviada, sorrindo."
+  },
+  {
+    "id": "shiva-f13",
+    "quem": "crianca",
+    "texto": "Respirou!",
+    "dur_estimada_s": 0.63,
+    "intencao": "Explosão de alegria."
+  },
+  {
+    "id": "shiva-f14",
+    "quem": "crianca",
+    "texto": "Você também tá com fome?",
+    "dur_estimada_s": 2.17,
+    "intencao": "Doce, oferecendo a bolacha."
+  }
+]

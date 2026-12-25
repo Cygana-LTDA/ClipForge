@@ -1,6 +1,6 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
 import type { PropSchema } from '../../../manifest/types.ts';
-import { drawFramesField, POINT_ITEM, strokeWidthField } from '../fields.ts';
+import { drawFramesField, POINT_ITEM, strokeWidthField, WIDE_POINTS } from '../fields.ts';
 
 /**
  * `diagram.pen-cursor` v1 (PenCursor): a pencil whose tip follows the head of
@@ -19,7 +19,7 @@ export const penCursorEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     points: { type: 'list', required: true, min: 2, max: 12, of: POINT_ITEM, label: 'Pontos do traço', description: 'O mesmo caminho do elemento de traço que o lápis acompanha.' },
     drawFrames: drawFramesField(30),
@@ -31,6 +31,7 @@ export const penCursorEntry = defineEntry({
     color: { type: 'color', required: false, default: 'fg', label: 'Cor do traço (com trail)' },
     strokeWidth: strokeWidthField(5),
   } satisfies Record<string, PropSchema>,
+  formats: { horizontal: { props: { points: WIDE_POINTS } } },
 });
 
 export interface PenCursorProps {

@@ -41,6 +41,7 @@ describe('document fixtures', () => {
         assert.equal(composition.durationFrames, fixture.resolved!.durationFrames);
         const resolved = fixture.resolved!;
         if (resolved.version !== undefined) assert.equal(composition.version, resolved.version);
+        if (resolved.width !== undefined) assert.deepEqual([composition.width, composition.height], [resolved.width, resolved.height]);
         if ('music' in resolved) assert.deepEqual(composition.music, resolved.music);
         if ('sonify' in resolved) assert.deepEqual(composition.sonify, resolved.sonify);
         assert.equal(composition.destination, resolved.destination);

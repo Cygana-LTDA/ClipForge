@@ -1,0 +1,129 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 9,
+          "endFrame": 9,
+          "z": 10,
+          "props": {
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 500,
+                  "value": 1
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "from": "end",
+                  "value": 9
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 11,
+          "props": {
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 500,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "name": "Cena 2",
+      "kind": "template",
+      "template": {
+        "id": "test.track-scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 0
+      },
+      "props": {
+        "x": {
+          "points": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "frame": 500,
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "name": "Cena 3",
+      "kind": "template",
+      "template": {
+        "id": "test.track-scene",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 0
+      },
+      "props": {
+        "x": {
+          "points": [
+            {
+              "frame": 9,
+              "value": 0
+            },
+            {
+              "frame": 9,
+              "value": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

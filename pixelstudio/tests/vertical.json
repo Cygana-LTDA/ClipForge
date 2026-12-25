@@ -1,0 +1,1332 @@
+{
+ "medidas": {
+  "tela do motor": [
+   180.0,
+   320.0,
+   6.0
+  ],
+  "tela do render": [
+   180.0,
+   320.0,
+   12.0,
+   30.0
+  ],
+  "camera padrão": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "camera da sala padrão": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   112.0,
+   168.0,
+   1.63
+  ],
+  "grão da sala": "54b27e0c8f1e466a"
+ },
+ "lugares": {
+  "atomx": "0ed06b97db2b46ed",
+  "casa": "49bace2d4be55033",
+  "cygana": "f28c099b9aa1b55a",
+  "cygana_amanhecer": "b9c72b24969cd9d6",
+  "cygana_apagada": "20535be76bc03517",
+  "cygana_noite": "c54773208b274765",
+  "dentro_do_computador": "142242276fa7b5cf",
+  "escritorio_noite": "1c1efd98fd112992",
+  "floricultura": "39c8f92fc93c6df5",
+  "floricultura_arrumada": "5816ec84bf0ff432",
+  "floricultura_noite": "4a766b79a4b0c986",
+  "galpao": "b1843d24fcaa1a03",
+  "galpao_cafe": "4d888a30592143b8",
+  "galpao_patio": "598a6e711e5211c9",
+  "irisac": "cca6dbdf5e8b3600",
+  "lotus": "d1ecdeb5ea723090",
+  "oficina": "08d90e053e5e9dcf",
+  "padaria_massa": "3be196a8ddbe838a",
+  "padaria_obra": "1fd3207e26a072cf",
+  "padaria_pao": "5778c980d1475b7f",
+  "padaria_pronta": "462cc060bd4e79b3",
+  "padaria_vazia": "0bed135bd06a9d6e",
+  "pixel": "3d2ef4d089434b38",
+  "praia": "92cec2301c9a1021",
+  "praia_tarde": "7895d4646bf8bcc8",
+  "quarto": "4fc503de6b8c543c",
+  "recepcao_chuva": "483ac7b148917bd8",
+  "recepcao_sol": "5182ea0a24d6ae82",
+  "rua_chuva": "da924978638f32f9",
+  "rua_padaria_alva": "e46e08bc176509af",
+  "rua_padaria_tarde": "3e1e9f48a03874cb",
+  "rua_padaria_vazia": "053b63c6bfe2ac09",
+  "rua_sol": "2e4b4b3cd229d9b9",
+  "shiva": "92d53aab5aac46b8",
+  "terraco": "e950a942c40d3262"
+ },
+ "lugares_camera": {
+  "atomx": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   66.0,
+   168.0
+  ],
+  "casa": [
+   0.0,
+   1.42,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "cygana": [
+   0.0,
+   1.42,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   166.0
+  ],
+  "cygana_amanhecer": [
+   0.0,
+   1.42,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   166.0
+  ],
+  "cygana_apagada": [
+   0.0,
+   1.42,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   166.0
+  ],
+  "cygana_noite": [
+   0.0,
+   1.42,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   166.0
+  ],
+  "dentro_do_computador": [
+   0.0,
+   1.15,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "escritorio_noite": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "floricultura": [
+   0.0,
+   1.6,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "floricultura_arrumada": [
+   0.0,
+   1.6,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "floricultura_noite": [
+   0.0,
+   1.6,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "galpao": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "galpao_cafe": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "galpao_patio": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   172.0
+  ],
+  "irisac": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   80.0,
+   168.0
+  ],
+  "lotus": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   112.0,
+   168.0
+  ],
+  "oficina": [
+   0.0,
+   1.58,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   160.0
+  ],
+  "padaria_massa": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "padaria_obra": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "padaria_pao": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "padaria_pronta": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "padaria_vazia": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "pixel": [
+   0.0,
+   1.63,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   54.0,
+   168.0
+  ],
+  "praia": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "praia_tarde": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "quarto": [
+   0.0,
+   0.62,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "recepcao_chuva": [
+   0.0,
+   1.45,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "recepcao_sol": [
+   0.0,
+   1.45,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   158.0
+  ],
+  "rua_chuva": [
+   0.0,
+   0.95,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "rua_padaria_alva": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   176.0
+  ],
+  "rua_padaria_tarde": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   176.0
+  ],
+  "rua_padaria_vazia": [
+   0.0,
+   1.5,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   176.0
+  ],
+  "rua_sol": [
+   0.0,
+   0.95,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   150.0
+  ],
+  "shiva": [
+   0.0,
+   1.85,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   74.0,
+   155.0
+  ],
+  "terraco": [
+   0.0,
+   1.55,
+   0.0,
+   0.0,
+   0.0,
+   252.0,
+   90.0,
+   166.0
+  ]
+ },
+ "lugares_letras": {
+  "atomx": "2d5843f976d8a63b",
+  "casa": "d46dcfe5a0c3ad00",
+  "cygana": "2d5843f976d8a63b",
+  "cygana_amanhecer": "2d5843f976d8a63b",
+  "cygana_apagada": "2d5843f976d8a63b",
+  "cygana_noite": "2d5843f976d8a63b",
+  "dentro_do_computador": "2d5843f976d8a63b",
+  "escritorio_noite": "b0e855d01d70ed1a",
+  "floricultura": "c7acab46cbf9b2a8",
+  "floricultura_arrumada": "c7acab46cbf9b2a8",
+  "floricultura_noite": "c7acab46cbf9b2a8",
+  "galpao": "2d5843f976d8a63b",
+  "galpao_cafe": "2d5843f976d8a63b",
+  "galpao_patio": "2d5843f976d8a63b",
+  "irisac": "2d5843f976d8a63b",
+  "lotus": "2d5843f976d8a63b",
+  "oficina": "2d5843f976d8a63b",
+  "padaria_massa": "2d5843f976d8a63b",
+  "padaria_obra": "2d5843f976d8a63b",
+  "padaria_pao": "2d5843f976d8a63b",
+  "padaria_pronta": "2d5843f976d8a63b",
+  "padaria_vazia": "158934eb1a6650d6",
+  "pixel": "2d5843f976d8a63b",
+  "praia": "2d5843f976d8a63b",
+  "praia_tarde": "2d5843f976d8a63b",
+  "quarto": "2d5843f976d8a63b",
+  "recepcao_chuva": "0fcba38aafbe74d3",
+  "recepcao_sol": "0fcba38aafbe74d3",
+  "rua_chuva": "c1a8893625e96e4f",
+  "rua_padaria_alva": "aaaa9b1303eea90b",
+  "rua_padaria_tarde": "aaaa9b1303eea90b",
+  "rua_padaria_vazia": "aaaa9b1303eea90b",
+  "rua_sol": "c1a8893625e96e4f",
+  "shiva": "2d5843f976d8a63b",
+  "terraco": "2d5843f976d8a63b"
+ },
+ "contraplanos": {
+  "lotus giro 55": "b197fb78feb1d813",
+  "lotus giro 180": "1401c2eed3eb79d9",
+  "pixel giro -30": "554593e18988e806",
+  "pixel giro 180": "ba26d3c972cf4a99",
+  "atomx giro -55": "ed38dd6b248a125b",
+  "atomx giro 180": "65591bce5ecb7b67",
+  "shiva giro -40": "7ed53ea0f7af71c1",
+  "shiva giro 180": "373457229c9bc2e8",
+  "irisac giro 110": "cc955039d9737c31",
+  "irisac giro -40": "a248c59ab70cbc83"
+ },
+ "demo": {
+  "q018": "7813fd2d2126eaa5",
+  "q035": "329eab706762b9c0",
+  "q053": "96e80e058d3d3f3e",
+  "q077": "dd4efdac659d0ba3",
+  "q096": "15b0858b097e84a0",
+  "q107": "a3e05bfa2df29e57",
+  "q120": "f353e0164163c7f9",
+  "q144": "a295f9916dc413f4",
+  "q152": "08d385ba3e54afe9",
+  "q170": "e0d8dc146502e316"
+ },
+ "cenas": {
+  "close-frente q16": "a9c942b8c57c0d4f",
+  "close-mao-lustre q06": "461ccc16a1776df3",
+  "close-sem-lustre q06": "3b3645cc20973852",
+  "close-deitado q06": "1f4831c711a402f7",
+  "close-cygana q06": "a6c5262d7f1df2d1",
+  "legenda-auto q10": "1b2196933b1e2cad",
+  "legenda-auto q54": "137686c3a43a56a2",
+  "legenda-auto-segue q12": "5cd11dfc4dc29951",
+  "baloes q00": "01130250705a2ad5",
+  "baloes q12": "25b5791df8265e77",
+  "textos q10": "ae797ab9b66a2664",
+  "cai-livre q04": "7aeb111632f07ea9",
+  "celular q02": "5c9fc3d2257096b0",
+  "celular q22": "adc077e7f3525500",
+  "papel-recado q18": "250cd433753108e8",
+  "tela-cheia q06": "87ad20df8703074c",
+  "divisao-v q01": "8932466416da355f",
+  "divisao-v q09": "df9f3635dc213fd2",
+  "divisao-h q06": "3f566327eaba9c03",
+  "divisao-diag q06": "33c43b49a0ca7680",
+  "camera q01": "5650cf0d287d5fc2",
+  "camera q12": "bdc23e0045112ce0",
+  "moldura-faixa q06": "c59aeb43b78c1b22",
+  "cartao-pixel q02": "e9243389e4d22dfd",
+  "cartao-atomx q18": "e5b13e7d6436cbb7",
+  "cartao-shiva q18": "ec90554c60a14d98",
+  "cartao-irisac q18": "6da0c4d2a7cd877b",
+  "cartao-lotus q18": "342dcba9be3819e8",
+  "cartao-cygana q18": "5ef463d44c9dd747",
+  "cartao-padaria q18": "7c46cd9259702fc5"
+ },
+ "caixas": {
+  "close-frente q16": [
+   [
+    "pixel",
+    [
+     53.0,
+     92.0,
+     123.0,
+     162.0
+    ],
+    []
+   ]
+  ],
+  "close-mao-lustre q06": [
+   [
+    "lotus",
+    [
+     30.0,
+     82.0,
+     103.0,
+     152.0
+    ],
+    [
+     [
+      79.0,
+      169.0,
+      107.0,
+      199.0
+     ]
+    ]
+   ]
+  ],
+  "close-sem-lustre q06": [
+   [
+    "zelador",
+    [
+     73.0,
+     143.0,
+     163.0,
+     213.0
+    ],
+    []
+   ]
+  ],
+  "close-deitado q06": [
+   [
+    "pixel",
+    [
+     87.0,
+     55.0,
+     157.0,
+     124.0
+    ],
+    [
+     [
+      45.0,
+      56.0,
+      91.0,
+      93.0
+     ]
+    ]
+   ],
+   [
+    "atomx",
+    [
+     25.0,
+     200.0,
+     95.0,
+     270.0
+    ],
+    []
+   ]
+  ],
+  "close-cygana q06": [
+   [
+    "cygana",
+    [
+     4.0,
+     119.0,
+     174.0,
+     177.0
+    ],
+    []
+   ]
+  ],
+  "legenda-auto q10": [
+   [
+    "pixel",
+    [
+     55.0,
+     145.0,
+     124.0,
+     215.0
+    ],
+    []
+   ]
+  ],
+  "legenda-auto q54": [
+   [
+    "pixel",
+    [
+     55.0,
+     145.0,
+     124.0,
+     215.0
+    ],
+    []
+   ]
+  ],
+  "legenda-auto-segue q12": [
+   [
+    "pixel",
+    [
+     58.16,
+     147.09,
+     88.16,
+     182.09
+    ],
+    [
+     [
+      37.66,
+      206.24,
+      60.99,
+      229.57
+     ],
+     [
+      66.53,
+      208.11,
+      89.86,
+      231.44
+     ]
+    ]
+   ]
+  ],
+  "baloes q00": [
+   [
+    "pixel",
+    [
+     -12.37,
+     155.5,
+     10.13,
+     181.75
+    ],
+    [
+     [
+      -20.5,
+      215.5,
+      -3.0,
+      233.0
+     ],
+     [
+      12.63,
+      228.0,
+      30.13,
+      245.5
+     ]
+    ]
+   ],
+   [
+    "atomx",
+    [
+     97.58,
+     157.74,
+     116.53,
+     179.85
+    ],
+    [
+     [
+      91.81,
+      194.5,
+      106.55,
+      209.24
+     ],
+     [
+      115.96,
+      196.6,
+      130.7,
+      211.34
+     ]
+    ]
+   ]
+  ],
+  "baloes q12": [
+   [
+    "pixel",
+    [
+     -12.37,
+     154.5,
+     10.13,
+     180.75
+    ],
+    [
+     [
+      -20.5,
+      215.5,
+      -3.0,
+      233.0
+     ],
+     [
+      12.63,
+      228.0,
+      30.13,
+      245.5
+     ]
+    ]
+   ],
+   [
+    "atomx",
+    [
+     97.58,
+     156.74,
+     116.53,
+     178.85
+    ],
+    [
+     [
+      91.81,
+      193.5,
+      106.55,
+      208.24
+     ],
+     [
+      115.96,
+      195.6,
+      130.7,
+      210.34
+     ]
+    ]
+   ]
+  ],
+  "cai-livre q04": [
+   [
+    "pixel",
+    [
+     55.0,
+     113.0,
+     124.0,
+     183.0
+    ],
+    []
+   ]
+  ],
+  "divisao-v q01": [
+   [
+    "pixel",
+    [
+     30.0,
+     93.0,
+     90.0,
+     163.0
+    ],
+    []
+   ],
+   [
+    "atomx",
+    [
+     90.0,
+     95.0,
+     140.0,
+     165.0
+    ],
+    []
+   ]
+  ],
+  "divisao-v q09": [
+   [
+    "pixel",
+    [
+     30.0,
+     93.0,
+     90.0,
+     163.0
+    ],
+    []
+   ],
+   [
+    "atomx",
+    [
+     90.0,
+     95.0,
+     140.0,
+     165.0
+    ],
+    []
+   ]
+  ],
+  "divisao-h q06": [
+   [
+    "pixel",
+    [
+     42.0,
+     45.52,
+     66.0,
+     73.52
+    ],
+    [
+     [
+      33.4,
+      109.15,
+      52.07,
+      127.82
+     ],
+     [
+      68.52,
+      122.4,
+      87.18,
+      141.07
+     ]
+    ]
+   ],
+   [
+    "atomx",
+    [
+     55.41,
+     246.39,
+     76.59,
+     271.09
+    ],
+    [
+     [
+      48.95,
+      287.52,
+      65.42,
+      303.99
+     ],
+     [
+      75.98,
+      289.87,
+      92.45,
+      306.34
+     ]
+    ]
+   ]
+  ],
+  "divisao-diag q06": [
+   [
+    "pixel",
+    [
+     0.0,
+     93.0,
+     60.0,
+     163.0
+    ],
+    []
+   ],
+   [
+    "atomx",
+    [
+     85.0,
+     95.0,
+     120.0,
+     165.0
+    ],
+    []
+   ],
+   [
+    "lotus",
+    [
+     120.0,
+     83.0,
+     159.0,
+     153.0
+    ],
+    []
+   ]
+  ],
+  "camera q01": [
+   [
+    "florista",
+    [
+     67.95,
+     115.22,
+     89.53,
+     140.4
+    ],
+    [
+     [
+      60.76,
+      183.56,
+      77.54,
+      200.34
+     ],
+     [
+      89.57,
+      182.97,
+      106.35,
+      199.75
+     ]
+    ]
+   ]
+  ],
+  "camera q12": [
+   [
+    "florista",
+    [
+     64.02,
+     112.6,
+     86.71,
+     139.07
+    ],
+    [
+     [
+      58.46,
+      183.78,
+      76.11,
+      201.43
+     ],
+     [
+      85.13,
+      183.96,
+      102.77,
+      201.61
+     ]
+    ]
+   ]
+  ],
+  "moldura-faixa q06": [
+   [
+    "pixel",
+    [
+     55.0,
+     93.0,
+     124.0,
+     163.0
+    ],
+    []
+   ]
+  ]
+ },
+ "legenda_linha": {
+  "close-frente": 188.0,
+  "close-mao-lustre": 205.0,
+  "legenda-auto": 227.0,
+  "legenda-auto-segue": 128.0,
+  "divisao-v": 188.0
+ },
+ "queda": {
+  "cai-livre CHEGOU": 40.0,
+  "cai-livre por baixo": 25.0
+ },
+ "camera": {
+  "camera": [
+   0.0,
+   1.58,
+   0.3,
+   7.05,
+   -5.91,
+   252.0,
+   91.0,
+   155.0
+  ]
+ },
+ "transicoes": {
+  "blocos u0.3": "ca95265f881837c9",
+  "blocos u0.7": "d2bd3dd456a2d387",
+  "chicote u0.3": "3d7675e9111aebaa",
+  "chicote u0.7": "91f242cedb5dc769",
+  "clarao u0.3": "66b33c252b9feb76",
+  "clarao u0.7": "d720cb90de18c62d",
+  "corte u0.3": "13e1dac5c67f149b",
+  "corte u0.7": "6adbcb27e739bb09",
+  "empurra u0.3": "459a48c8f184d041",
+  "empurra u0.7": "4158a010aa90dc53",
+  "escurece u0.3": "c44979ee7987c545",
+  "escurece u0.7": "0ab14b455f4876ab",
+  "fusao u0.3": "fd61b5f1a7c3e739",
+  "fusao u0.7": "8d3cd47b314abd15",
+  "iris u0.3": "01caa83c112f06c3",
+  "iris u0.7": "d3c0ebc71d9a226e",
+  "linha u0.3": "1665d1bb7fae312e",
+  "linha u0.7": "5644fbe42ac68490",
+  "porta u0.3": "5be93220d2297e03",
+  "porta u0.7": "c2cfe53093eac2ad",
+  "empurra esquerda": "95739f195a131f2a",
+  "chicote volta": "1db12c9a821b8bfa"
+ },
+ "efeitos": {
+  "base": "a88057d40faee661",
+  "chuva": "f64c558321f836aa",
+  "respingo": "d2d5b2cd6fa73d57",
+  "fumaca": "e4f5f8cf86d33b93",
+  "poeira": "9f1e699786f2c177",
+  "particulas": "5271dba28aa8914a",
+  "faisca": "a8fe69d891e1017c",
+  "linhas": "ece7c91554564838",
+  "exclama": "495c2477f075b44c",
+  "brilho": "90e453fdaacbc103",
+  "coracao": "07e5174e40e818be",
+  "nota": "0c605d3f2a7d1a39",
+  "zzz": "6873cb8d9c57495d",
+  "gota": "ea97eb48efd8eb47",
+  "confete": "0561189a93a35f05",
+  "onda": "d6ccafe01a3aa205",
+  "sinal": "36c1d4d8327947e6",
+  "feixe": "b7d0c19bd9ebb957",
+  "clarao": "8a14a9826004239d",
+  "escuro": "3a07c0822ae63885",
+  "tremor": "e4e6fdbfadb583d4",
+  "luz_em": "797cd6076aab04dd",
+  "contra": "f01445f3b67732a6",
+  "ofusca": "2abea29e97cebbab",
+  "facho": "baafb443745e544b",
+  "raio_ceu": "f62dc29e91de3f62",
+  "vidro_molhado": "79b13e0b92092902",
+  "sombra_de_cima": "1536a06215ce8b0b",
+  "claraboia": "75ff769ddef24b8d",
+  "poeira_luz": "82c673686d24b5bc",
+  "bolha": "e77bd6168b532090",
+  "onda_ap": "127ea5151a5bd750",
+  "guarda_chuva": "bfcff916b098b1b0",
+  "farelo": "86dc65daa26f4950",
+  "vento": "87527ef208c3f16d",
+  "plim": "70fd5990d0caa0cc",
+  "sol": "79fe94b7be493cc9",
+  "luz_de_lado": "b5ed802f9e3c6313",
+  "contraluz": "2484e87be1d3d16d"
+ },
+ "molduras": {
+  "cinema": "26fb34634e55daf9",
+  "faixa": "6174b1e43bb3f3e8",
+  "faixa_fecha": "21fe26656a3f99a6",
+  "lembranca": "799fd87c182af114"
+ },
+ "letreiros": {
+  "legenda dos canais": "8ce03836b2ec0ff0",
+  "caixas da legenda": [
+   [
+    41.0,
+    22.0,
+    118.0,
+    50.0
+   ],
+   [
+    10.0,
+    59.0,
+    87.0,
+    87.0
+   ],
+   [
+    69.0,
+    96.0,
+    146.0,
+    124.0
+   ],
+   [
+    52.0,
+    133.0,
+    129.0,
+    161.0
+   ],
+   [
+    41.0,
+    170.0,
+    118.0,
+    198.0
+   ],
+   [
+    10.0,
+    207.0,
+    87.0,
+    235.0
+   ],
+   [
+    69.0,
+    244.0,
+    146.0,
+    272.0
+   ],
+   [
+    52.0,
+    281.0,
+    129.0,
+    309.0
+   ]
+  ],
+  "balão, queda e fundo de close": "42ea1f30d199cc6b",
+  "logotipos": "f594c270351ec7f0",
+  "janelas": [
+   [
+    [
+     0.0,
+     0.0,
+     0.0,
+     90.0
+    ],
+    [
+     0.0,
+     0.0,
+     90.0,
+     180.0
+    ]
+   ],
+   [
+    [
+     0.0,
+     97.0,
+     0.0,
+     106.0
+    ],
+    [
+     0.0,
+     -106.0,
+     106.0,
+     213.0
+    ],
+    [
+     0.0,
+     0.0,
+     213.0,
+     320.0
+    ]
+   ],
+   [
+    [
+     -12.0,
+     0.0,
+     0.0,
+     60.0
+    ],
+    [
+     0.0,
+     0.0,
+     60.0,
+     120.0
+    ],
+    [
+     12.0,
+     0.0,
+     120.0,
+     180.0
+    ]
+   ]
+  ]
+ },
+ "na_tela": {
+  "aviao alto": "817bc49c6b55029f",
+  "aviao": "b62a2e1f74daa140",
+  "chamada": "eb45e7bd8d16a0a3",
+  "palpebras": "a81cbc6a501b3095"
+ },
+ "saidas": {
+  "folha": "9cc0d72a9f0dbf78",
+  "quadros para aprovar": "54ae9bf909571389",
+  "instante de cada plano": [
+   0.25,
+   1.17,
+   0.25
+  ],
+  "final x6 ffmpeg": [
+   "ffmpeg",
+   "-v",
+   "error",
+   "-y",
+   "-f",
+   "rawvideo",
+   "-pix_fmt",
+   "rgb24",
+   "-s",
+   "180x320",
+   "-r",
+   "30",
+   "-i",
+   "-",
+   "-vf",
+   "scale=1080:1920:flags=neighbor:out_color_matrix=bt709:out_range=tv",
+   "-c:v",
+   "libx264",
+   "-preset",
+   "medium",
+   "-crf",
+   "14",
+   "-pix_fmt",
+   "yuv420p",
+   "-colorspace",
+   "bt709",
+   "-color_primaries",
+   "bt709",
+   "-color_trc",
+   "bt709",
+   "-bsf:v",
+   "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
+   "-threads",
+   "4",
+   "-movflags",
+   "+faststart",
+   "PASTA/final x6.mp4.parcial.mp4"
+  ],
+  "final x6 quadros": [
+   102.0,
+   172800.0,
+   "67861bb1aecb799a"
+  ],
+  "previa x4 ffmpeg": [
+   "ffmpeg",
+   "-v",
+   "error",
+   "-y",
+   "-f",
+   "rawvideo",
+   "-pix_fmt",
+   "rgb24",
+   "-s",
+   "180x320",
+   "-r",
+   "30",
+   "-i",
+   "-",
+   "-ss",
+   "0.250",
+   "-i",
+   "PASTA/voz.wav",
+   "-map",
+   "0:v",
+   "-map",
+   "1:a",
+   "-c:a",
+   "aac",
+   "-b:a",
+   "96k",
+   "-af",
+   "apad",
+   "-t",
+   "0.733",
+   "-vf",
+   "scale=720:1280:flags=neighbor:out_color_matrix=bt709:out_range=tv",
+   "-c:v",
+   "libx264",
+   "-preset",
+   "medium",
+   "-crf",
+   "20",
+   "-maxrate",
+   "80194k",
+   "-bufsize",
+   "160388k",
+   "-pix_fmt",
+   "yuv420p",
+   "-colorspace",
+   "bt709",
+   "-color_primaries",
+   "bt709",
+   "-color_trc",
+   "bt709",
+   "-bsf:v",
+   "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
+   "-threads",
+   "4",
+   "-movflags",
+   "+faststart",
+   "PASTA/previa x4.mp4.parcial.mp4"
+  ],
+  "previa x4 quadros": [
+   22.0,
+   172800.0,
+   "ec146f1c15d69f44"
+  ],
+  "numero da previa": "8aac033043e5d486"
+ },
+ "imagens": {
+  "celas e zoom": [
+   {
+    "personagem": [
+     100.0,
+     150.0
+    ],
+    "lugar": [
+     180.0,
+     320.0
+    ],
+    "objeto": [
+     170.0,
+     170.0
+    ],
+    "acao": [
+     110.0,
+     150.0
+    ],
+    "efeito": [
+     180.0,
+     280.0
+    ]
+   },
+   {
+    "lugar": 2.0,
+    "efeito": 2.0
+   },
+   1.0
+  ],
+  "personagem/lotus": "098b2d8aeb3d74ab",
+  "personagem/lotus ampliado": 3.0,
+  "lugar/galpao_patio": "a03f2183971c66e5",
+  "lugar/galpao_patio ampliado": 2.0,
+  "acao/acenar": "4942842c24097c48",
+  "acao/acenar ampliado": 3.0,
+  "objeto/mesa_redonda": "ff3ea788447a0cc4",
+  "objeto/mesa_redonda ampliado": 3.0,
+  "efeito/gota": "0c837fd293f4f9a5",
+  "efeito/gota ampliado": 3.0,
+  "efeito/raio_ceu": "e773cf5a16ab0b32",
+  "efeito/raio_ceu ampliado": 2.0,
+  "efeito/transicao_iris": "09c043484ec35e0d",
+  "efeito/transicao_iris ampliado": 2.0,
+  "efeito/moldura_cinema": "5a78b31be199f0b0",
+  "efeito/moldura_cinema ampliado": 2.0,
+  "efeito/cartela_recado": "cd22189be835c5f0",
+  "efeito/cartela_recado ampliado": 3.0,
+  "efeito/tremor": "9c4d3910117306d7",
+  "efeito/tremor ampliado": 2.0,
+  "objeto/exterior": "9679359ef141b689",
+  "objeto/exterior ampliado": 3.0,
+  "objeto/mao_caneta": "8426f2e97497bf9c",
+  "objeto/mao_caneta ampliado": 3.0
+ }
+}

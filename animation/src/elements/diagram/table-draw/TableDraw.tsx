@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
 import { drawProgress } from '../draw.ts';
 import { toPathData } from '../path.ts';
 import { StrokeLayer } from '../StrokeLayer.tsx';
-import { cellIndex, cellOpacity, cellText, gridSequence, tableArea, tableGeometry } from './layout.ts';
+import { cellIndex, cellOpacity, cellText, columnWeights, gridSequence, tableArea, tableGeometry } from './layout.ts';
 import type { TableContentProps, TableDrawProps } from './manifest.ts';
 
 export interface TableViewProps {
@@ -24,7 +25,8 @@ export interface TableViewProps {
 /** The table at a frame: grid strokes, then cells. */
 export function TableView({ props, x, y, width, color, headerColor, fontFamily, frame, base }: TableViewProps) {
   const area = tableArea(props, x, y, width);
-  const geometry = tableGeometry(props.columns.length, props.rows.length, area);
+  const { horizontal } = useScreen();
+  const geometry = tableGeometry(props.columns.length, props.rows.length, area, horizontal ? columnWeights(props.columns, props.rows) : undefined);
   const grid = gridSequence(geometry, area, drawProgress(frame, props.drawFrames));
   const timing = { drawFrames: props.drawFrames, cellFrames: props.cellFrames };
   const columnCount = props.columns.length;
@@ -32,7 +34,7 @@ export function TableView({ props, x, y, width, color, headerColor, fontFamily, 
     position: 'absolute',
     left: geometry.columnLefts[column],
     top: geometry.rowTops[row + 1],
-    width: geometry.columnWidth,
+    width: geometry.columnWidths[column],
     height: area.rowHeight,
     display: 'flex',
     alignItems: 'center',

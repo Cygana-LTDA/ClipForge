@@ -24,7 +24,7 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 
 ## Siga uma pessoa com o recorte
 
-É uma opção: a proposta parada continua sendo a que sai sem pedir.
+É uma opção: a proposta parada continua sendo a que sai sem pedir. Na sequência deitada, siga [a pessoa na tela deitada](pessoa-na-tela-deitada.md).
 
 1. No mesmo modo **Reenquadramento assistido**, marque **Propor um recorte de tela cheia que segue a pessoa** (`followPerson: true` na API).
 2. Com uma pessoa só na imagem, basta isso. Com mais de uma, fundo cor de pele ou rosto virado, selecione o item e marque também **Indicar uma região** (`reframeRegion`): cabeça e tronco de quem seguir, como estão no **primeiro quadro do item**.
@@ -34,7 +34,7 @@ Para medir o tempo de correção, use duas cópias da mesma revisão e alterne a
 
 Na tela, **Compor e tratar imagem → Recorte da fonte → Enquadramento que se move na fonte** mostra o original com a janela por cima: arraste a janela em cada quadro que importa e confira ao lado o que vai aparecer. Em **Indicar uma região**, arraste de um canto ao outro em volta de quem seguir. Os campos numéricos continuam valendo.
 
-Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
+Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.framing` no lugar de `crop`: uma janela de tamanho fixo (`size`, `aspect`) que percorre a imagem original por até 64 `points` (`frame`, `x`, `y`, `curve`). O centro é fração da imagem original, e `aspect` 0.5625 enche a tela 9:16; na deitada, 1.7778. Dividir e aparar mantêm o movimento. [Regras](../../../docs/index.html#enquadramento-fonte)
 
 ## Aplique um preset de zoom na sequência
 
@@ -42,6 +42,45 @@ Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.fr
 2. Fixe o primeiro quadro ou a palavra que motiva o movimento. Consulte a transcrição vinculada e use o índice exato quando a escolha acompanhar a fala. Meça o centro e o tamanho da região de interesse no quadro vertical da composição. Informe o fator relativo ao enquadramento atual e indique em qual quadro ele deve voltar ao enquadramento de base, quando houver retorno.
 3. Adicione ao lote, simule e use **Gerar quadros do zoom**. Compare os números de quadros e avalie a região de interesse antes, durante e depois. Quando já existir animação de posição ou escala na janela, revise as chaves diretamente em **Compor e tratar imagem** ou escolha uma janela estável. Após aplicar, use o mesmo editor para ajustar as chaves geradas. Valide no MP4 o movimento contínuo, as emendas e a coincidência com fala e legendas.
 4. Pela API, consulte `capabilities.zoom`. Envie a operação `zoom` no mesmo envelope a `/operations/preview`, confira `zoomPreviews` e peça o PNG em `/operations/preview/zoom/{operationIndex}`. Aplique o envelope revisado em `/operations/apply`. Registre a revisão, o índice da palavra ou o quadro, a região de interesse e os quadros conferidos. [Formato da operação e da prévia](../../../docs/index.html#api-zoom-sequencia)
+
+## Dê ritmo a um movimento
+
+Sem pedido, o movimento usa as curvas simples. Quando a pessoa quiser escolher como ele acelera e freia, mostre um trecho curto com duas opções e deixe que ela decida: ritmo não é padrão nem regra de estilo.
+
+- **Acelerar, seguir e frear**, `speed(a,b)`: `a` é até quando acelera e `b`, a partir de quando freia, em frações do tempo do movimento. `speed(0.2,0.6)` freia devagar; `speed(0.5,1)` sai acelerando e não freia.
+- **Curva livre**, `bezier(x1,y1,x2,y2)`: os quatro números das curvas do navegador.
+- **Passar do ponto e voltar**, `elastic(n,força)`, e **cair e quicar**, `bounce(n,altura)`: de 1 a 4 vezes, com o segundo número de 0 a 0,5. Dão humor à imagem: use só quando a pessoa pedir.
+
+Escreva a curva no campo `curve` da chave de **onde o movimento parte**. Vale na imagem, no enquadramento, na rampa do zoom e nos títulos; no som e na transição, só as simples. Na tela, «Ver e arrastar a curva» mostra o desenho para arrastar e escreve o mesmo texto. Um trecho aceita até 2 minutos de movimento com ritmo. [Regras e limites](../../../docs/index.html#ritmo-edicao)
+
+### Repetir e tremer
+
+Só a pedido, na posição, no giro e na escala da imagem, em `settings.live` do `finish-video`:
+
+```json
+"settings": { "fit": "fill", "keys": { "scaleX": [ { "frame": 0, "value": 1.05 } ], "scaleY": [ { "frame": 0, "value": 1.05 } ] },
+  "live": { "x": { "wobble": { "amount": 8, "hz": 0.5, "smooth": 0.9, "seed": 11 } }, "y": { "wobble": { "amount": 6, "hz": 0.4, "smooth": 0.9, "seed": 11 } } } }
+```
+
+- `wobble` treme de leve, e a mesma `seed` dá sempre o mesmo movimento. Em tela cheia precisa de folga na escala; a recusa diz quanto. `repeat` repete as chaves daquele parâmetro.
+- Confira a legenda por cima e mostre um trecho em vídeo antes de aplicar. Título não repete nem treme. [Campos e limites](../../../docs/index.html#ritmo-edicao-vivo)
+
+## Escolha a transparência exata ou rápida
+
+Fade, opacidade, dissolução e dip têm dois jeitos de desenho. A escolha é do projeto e de cada trecho, e o trecho vence. Sem escolha, sai a exata.
+
+| Opção | Quando ajuda |
+|---|---|
+| **Rápida** | Muitos trechos somem, aparecem ou se misturam, a transparência dura muito ou vem uma série de exportações para revisar. Nos testes, 10 s caíram de 44–91 s para 5–18 s. |
+| **Exata** | A versão precisa sair igual, ponto a ponto, a uma que já foi aprovada, ou a transparência é tão curta que o tempo não pesa. |
+
+A cor difere em no máximo 1 ponto de 255. Diga isso e o ganho à pessoa quando a exportação demorar, e siga o que o roteiro pedir. Em **Montagem**, use **Transparência exata ou rápida**. Pela API:
+
+```json
+{ "op": "fast-fade", "segmentId": null, "fast": true }
+```
+
+`segmentId: null` é o projeto inteiro; `fast: null` retira a escolha. [Regras e tempos](../../../docs/index.html#transparencia-rapida)
 
 ## Insira B-roll com fala contínua
 
@@ -53,7 +92,7 @@ Para escrever ou corrigir os pontos pela API, `finish-video` aceita `settings.fr
 
 ## Sobreponha gráficos do motor de animação
 
-1. Prepare o gráfico no **Estúdio de animação** e salve a revisão. Para entrar na sequência, o trecho usa só templates e elementos com alpha no manifesto, como a pílula, o chip, o número em destaque e a linha de chamada, e não tem narração, música nem Sonify: o overlay é mudo e não altera a mixagem da sequência.
+1. Prepare o gráfico no **Estúdio de animação** e salve a revisão. Para entrar na sequência, o trecho usa só templates e elementos com alpha no manifesto, como a pílula, o chip, o número em destaque e a linha de chamada, e não tem narração, música nem Sonify: o overlay é mudo e não altera a mixagem da sequência. A animação precisa ter o formato da sequência, vertical ou deitado; se for outro, ela é recusada em vez de esticada ou cortada.
 2. Em **Montagem → Gráficos do motor de animação (overlay)**, escolha o projeto, a revisão e o trecho de quadros da animação, com fim exclusivo. Use **Renderizar overlay do trecho** e acompanhe a fila, o progresso e o cancelamento. Um trecho recusado mostra o código e o caminho do elemento sem alpha.
 3. Com o overlay pronto, escolha o quadro inicial na sequência e a opacidade. Os quadros da animação entram um a um na grade de 30 fps da sequência; mover ou aparar trechos depois não move o gráfico. Use **Adicionar gráfico ao lote**, **Simular lote** e **Gerar quadros do gráfico** para conferir o quadro anterior, o primeiro, o último e o posterior. O gráfico fica acima do vídeo e do B-roll e abaixo de legendas e títulos: confira se não cobre a legenda nem rostos.
 4. Para trocar o trecho ou a posição, escolha o item existente e renderize o overlay do novo trecho antes de readicioná-lo. **Remover gráfico no lote** retira o item; sem gráficos, a revisão volta ao formato anterior.

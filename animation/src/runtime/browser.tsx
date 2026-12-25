@@ -53,6 +53,11 @@ export function installBrowserRuntime(win: Window, options: BrowserRuntimeOption
     doc.documentElement.style.background = 'transparent';
     doc.body.style.background = 'transparent';
   }
+  // The page is written in the size of the vertical; the frame is the one of the composition.
+  if (typeof boot !== 'string') {
+    const size = { width: `${boot.composition.width}px`, height: `${boot.composition.height}px` };
+    for (const element of [doc.documentElement, doc.body, options.container]) Object.assign(element.style, size);
+  }
   const render = (composition: ResolvedComposition, environment: RenderEnvironment, frame: number) => {
     if (!root) root = createRoot(options.container);
     const target = root;

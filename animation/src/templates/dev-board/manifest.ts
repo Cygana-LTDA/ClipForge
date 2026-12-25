@@ -146,6 +146,12 @@ export const devBoardEntryV2 = defineEntry({
   props: { ...devBoardEntry.props, caption: { ...devBoardEntry.props.caption, fields: { ...devBoardEntry.props.caption.fields, ...CAPTION_FIELDS_V5 } } },
 });
 
+/** `dev-board.scene` v3: the laptop icon with its base closed (`diagram.icon-draw` v2). Same props. */
+export const devBoardEntryV3 = defineEntry({
+  ...devBoardEntryV2,
+  version: 3,
+});
+
 export interface DevBoardStep {
   kind: StepKind;
   from?: number;

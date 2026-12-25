@@ -36,8 +36,10 @@ import { GrainView } from '../../elements/texture/grain/GrainView.tsx';
 import type { ResolvedSurface } from '../../brand/surfaces.ts';
 import { useFillOn } from '../../elements/text-on.ts';
 import { useFontFamily, useSurface } from '../../runtime/environment.tsx';
+import { useScreen } from '../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../runtime/text-marks.ts';
 import { DATA_SOUND_LAYOUTS } from './layout.ts';
+import { WideMetric } from './WideMetric.tsx';
 import { METRIC_FIELDS, SHARED_FIELDS, type MetricProps, type SharedProps } from './props.ts';
 
 // Visual constants of data-sound.*, on `dark`: changing any of them changes the
@@ -47,6 +49,8 @@ export { HOLD_FRAMES } from './timing.ts';
 import { HOLD_FRAMES } from './timing.ts';
 const DARK = { background: '#000000', ghost: '#8C8C8C', value: '#FFFFFF', pill: { fill: '#FFFFFF', ink: '#000000' }, dots: '#4A4A4A', source: '#8A8A8A', chart: CHART_INK };
 
+export type MetricInks = typeof DARK;
+
 /** The same roles in the inks of a surface of the brand. */
 function inksOf(surface: ResolvedSurface): typeof DARK {
   if (surface.name === 'dark') return DARK;
@@ -54,9 +58,9 @@ function inksOf(surface: ResolvedSurface): typeof DARK {
   const chart = chartInk(surface);
   return { background: ground, ghost: inkSoft, value: ink, pill: { fill: ink, ink: ground }, dots: track, source: chart.scaleLabel, chart };
 }
-const GHOST_OPACITY = { metric: 0.2, gray: 0.16 } as const;
-const GHOST_SIZE = 324; // 30% of 1080
-const GRAIN = { seed: 84, opacity: 0.06, grainSize: 2 } as const;
+export const GHOST_OPACITY = { metric: 0.2, gray: 0.16 } as const;
+export const GHOST_SIZE = 324; // 30% of 1080
+export const GRAIN = { seed: 84, opacity: 0.06, grainSize: 2 } as const;
 const YEAR_SIZE = 40;
 const TITLE_BOX = { left: 130, right: 130 } as const;
 
@@ -110,11 +114,15 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
   const inks = inksOf(useSurface());
   const display = useFontFamily('display');
   const body = useFontFamily('body');
+  const { horizontal } = useScreen();
   const zones = DATA_SOUND_LAYOUTS[shared.layout];
   const curve = curveOf(metric.curve, series.curve);
   const state = chartFrameState(series.points, curve, frame, durationInFrames, HOLD_FRAMES, shared.yScale);
 
   const valueFormat: NumberFormat = numberFormatOf({ ...metric, lang: shared.lang });
+  if (horizontal) {
+    return <WideMetric {...{ metric, shared, page, frame, absoluteFrame, propBase, repaintIcon, series, state, valueFormat, color, inks }} />;
+  }
   const points = series.points;
   const peak = points.reduce((best, p) => (Math.abs(p[1]) > Math.abs(best) ? p[1] : best), points[0][1]);
   const valueSize = valueFontSize([points[0][1], points[points.length - 1][1], peak].map((v) => formatNumber(v, valueFormat)));
@@ -139,6 +147,7 @@ export function MetricView({ metric, shared, page, frame, durationInFrames, abso
       )}
       <LineChartView
         state={state}
+        frame={absoluteFrame}
         box={zones.plot}
         color={color}
         fill={metric.fill}

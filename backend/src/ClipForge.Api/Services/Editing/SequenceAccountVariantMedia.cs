@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ClipForge.Api.Services.Publication;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 
@@ -8,7 +9,7 @@ internal sealed class SequenceAccountVariantMedia(IExternalProcessRunner process
 {
     private static readonly HashSet<string> ContainerTags =
         new(StringComparer.Ordinal) { "major_brand", "minor_version", "compatible_brands", "encoder" };
-    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromMinutes(10);
 
     internal async Task<SequenceVariantStream[]> CopyMovieAsync(string folder, FileStream movie, SequenceVariantPlan plan,
         CancellationToken ct)
@@ -44,19 +45,21 @@ internal sealed class SequenceAccountVariantMedia(IExternalProcessRunner process
         return after.Streams;
     }
 
-    internal async Task CaptureCoverAsync(string folder, long frame, CancellationToken ct)
+    internal async Task CaptureCoverAsync(string folder, long frame, SequenceGeometry screen, CancellationToken ct)
     {
+        // Half of the screen: 540 × 960, or 960 × 540 when it lies down.
+        var (width, height) = (screen.Width / 2, screen.Height / 2);
         // These are constant-rate exports. Seek just before the chosen frame's presentation timestamp
         // so a rounding difference does not advance to its successor during accurate seek.
         var timestamp = (Math.Max(0m, frame - .05m) / SequenceRenderPlan.Fps).ToString("0.000000", CultureInfo.InvariantCulture);
         await FfmpegAsync(folder, ["-protocol_whitelist", "file", "-ss", timestamp, "-i", SequenceVariantRequest.MovieName,
-            "-map", "0:v:0", "-an", "-frames:v", "1", "-vf", "scale=540:960:flags=lanczos", "-threads:v", "1",
+            "-map", "0:v:0", "-an", "-frames:v", "1", "-vf", FormattableString.Invariant($"scale={width}:{height}:flags=lanczos"), "-threads:v", "1",
             "-map_metadata", "-1", "-c:v", "png", "-update", "1", SequenceVariantRequest.CoverName], ct);
         using var probe = await ProbeAsync(folder, SequenceVariantRequest.CoverName, "stream=codec_name,width,height", ct);
         if (!probe.RootElement.TryGetProperty("streams", out var streams) || streams.GetArrayLength() != 1 ||
             streams[0].GetProperty("codec_name").GetString() != "png" ||
-            streams[0].GetProperty("width").GetInt32() != 540 || streams[0].GetProperty("height").GetInt32() != 960)
-            throw new SequenceMediaException("O FFmpeg não produziu a capa vertical no quadro solicitado.");
+            streams[0].GetProperty("width").GetInt32() != width || streams[0].GetProperty("height").GetInt32() != height)
+            throw new SequenceMediaException("O FFmpeg não produziu a capa no quadro solicitado.");
     }
 
     internal static async Task<PublicationManifestEntry> DescribeAsync(string folder, string name, string type, CancellationToken ct)

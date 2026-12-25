@@ -14,7 +14,7 @@ public sealed partial class SequenceReviewRenderer
     private const int ReductionDb = 12;
     private const int NoiseFloorDb = -42;
     private const int DelaySamples = 1200;
-    private const int ContextFrames = 2;
+    internal const int ContextFrames = 2;
     internal const string BeforeRecovery = "antes.wav";
     internal const string AfterRecovery = "reduzido.wav";
 

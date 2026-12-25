@@ -1,14 +1,15 @@
 ---
 name: clipforge-animation-engine
-description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
+description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 e horizontais 1920 × 1080 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.46.2"
+  version: "0.56.0"
 ---
 
 # Motor de animação do ClipForge
 
 O motor transforma um documento JSON versionado (`clipforge.animation-document`
-v2; a v1 continua aceita) em MP4 vertical. O documento descreve cenas de template ou de camadas; o
+v2; a v1 continua aceita) em MP4 vertical ou, quando pedido, horizontal
+(`references/document-contract.md`, «Horizontal»). O documento descreve cenas de template ou de camadas; o
 renderer Node (`animation/render/`) desenha cada quadro num
 `chrome-headless-shell` fixado e codifica com FFmpeg. Tudo roda na máquina: a
 API valida, guarda revisões imutáveis e controla os jobs.
@@ -70,7 +71,7 @@ Referências desta Skill:
   "Mapas" (`maps.compare` "A = B × N" e `maps.timeline`), com número só vindo
   de série com fonte.
 - [`references/elements-map.md`](references/elements-map.md): mapa com
-  destaques, país com bandeira, território que muda, enxame de ícones,
+  destaques, rota entre lugares, país com bandeira, território que muda, enxame de ícones,
   comparação de tamanho; códigos ISO, projeções, bandeiras e licenças.
 - [`references/template-dev-board.md`](references/template-dev-board.md):
   template "Lousa dev" (`dev-board.scene`): rótulo laranja, título digitado e um
@@ -78,7 +79,7 @@ Referências desta Skill:
   narração), terminal, menu e lápis opcional.
 - [`references/elements-diagram.md`](references/elements-diagram.md): elementos
   de diagrama (traço, ícone, seta curva, árvore, fluxograma, tabela, bits,
-  anotação à mão, lápis), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
+  anotação à mão, lápis, seta que segue), `text.typewriter`, `ui.terminal`, `ui.menu-cursor` e
   as fontes locais Caveat e JetBrains Mono (origem, versão, SHA-256, licença).
 - [`references/elements-formula.md`](references/elements-formula.md): fórmula em
   TeX por termos (`text.formula-block`), o TeX aceito e as fontes do KaTeX.
@@ -86,9 +87,9 @@ Referências desta Skill:
   palavra que troca, pilha de palavras, letras embaralhadas ou espalhadas e
   marca-texto, com a marca e a narração mandando no movimento.
 - [`references/elements-frames.md`](references/elements-frames.md): elementos que
-  desenham outra camada da cena: revelar, pulsar, emoldurar e dividir.
+  desenham outra camada da cena: revelar, mover, pulsar, emoldurar e dividir.
 - [`references/elements-metrics.md`](references/elements-metrics.md): contador,
-  cards de número, barras, anel por item e linha do tempo.
+  cards de número, barras, anel por item, linha do tempo e barra de progresso.
 - [`references/elements-characters.md`](references/elements-characters.md): a
   personagem em pixel art (`character.client`), as falas dela e os personagens retirados.
 - [`references/elements-perspective.md`](references/elements-perspective.md): a mesa
@@ -142,10 +143,12 @@ A especificação normativa e as decisões de desenho ficam em
   `brand` ao pedir o pacote com mais de uma marca.
 - O motor não tem estilo próprio: os templates e exemplos mostram o que existe, e
   a escolha vem do canal ([`canais/README.md`](../../canais/README.md)).
+- Antes de criar um template ou elemento, pergunte ao usuário se ele é vertical, horizontal ou
+  os dois, ou leia o formato do projeto, e passe a resposta em `--format`.
 - O scaffold de template (`npm run new`) lê as margens conservadoras do lint
   (`CONSERVATIVE_MARGINS`); não copie números de área segura à mão.
 - Use sempre a versão mais nova de um template no manifesto (as antigas ficam
-  só para revisões salvas renderizarem igual): por exemplo `data-sound.*` v2,
+  só para revisões salvas renderizarem igual): por exemplo `data-sound.*` v3,
   cujo layout padrão `safe` passa no lint de entrega.
 
 ## 1. Preparar e conferir a máquina
@@ -267,7 +270,7 @@ Invoke-RestMethod "$api/projects/$($project.id)/revisions/$rev/frames?at=0,45,89
 - A **folha de contato** mostra o quadro do meio de cada cena e `samples`
   quadros espaçados do início ao fim (até 48 blocos), com o número do quadro e
   o nome da cena embaixo. O cabeçalho `X-Animation-Frames` lista os quadros.
-- O PNG avulso tem 1080 × 1920. Os quadros ficam em cache por revisão e por
+- O PNG avulso tem o tamanho do documento. Os quadros ficam em cache por revisão e por
   versão do runtime e do manifesto; pedir de novo é instantâneo.
 - Um navegador por vez: pedidos de quadro esperam um pelo outro.
 
@@ -285,7 +288,7 @@ $status.job.status; $status.output.probe; $status.next
 Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
 ```
 
-- `draft` sai em 720 × 1280 com o mesmo layout; `delivery` em 1080 × 1920. A
+- `draft` sai em 2/3 do tamanho com o mesmo layout; `delivery`, no tamanho cheio. A
   entrega é sempre um render novo do mesmo documento, nunca ampliação do
   rascunho.
 - O pedido é idempotente por revisão e perfil: repetir devolve o job em
@@ -297,7 +300,9 @@ Invoke-WebRequest "$api/renders/$($job.job.id)/video" -OutFile rascunho.mp4
   estéreo). Um MP4 que não passa nunca é promovido.
 - Com narração, música ou Sonify, a API monta o áudio antes do render (fase
   `audio`, −14 LUFS) e `output.audio` traz as fontes e a loudness medida.
-- Cancelar: `POST $api/renders/{jobId}/cancel`. Os parciais são apagados.
+- Cancelar: `POST $api/renders/{jobId}/cancel`.
+- Render que caiu, falhou ou foi cancelado: peça de novo a mesma revisão no mesmo
+  perfil. Ele continua dos trechos prontos (`docs/index.html#animacao-retomada`).
 
 ## 8. Ler falhas e decidir o que fazer
 

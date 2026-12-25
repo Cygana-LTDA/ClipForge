@@ -29,6 +29,7 @@ export const SCENE_FRAME_PROPS: Readonly<Record<string, readonly string[]>> = {
   'curiosity.scene@2': ['titleBand/at', 'labels/*/at', 'arrows/*/at', 'speedBadge/at', 'cta/at'],
   'dev-board.scene@1': ['steps/*/from'],
   'dev-board.scene@2': ['steps/*/from'],
+  'dev-board.scene@3': ['steps/*/from'],
 };
 
 export interface SceneFrameHit {

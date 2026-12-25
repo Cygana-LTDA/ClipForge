@@ -1,8 +1,10 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AD_FREE_AREA, CONSERVATIVE_MARGINS, DESTINATIONS, MINIMUM_MARGINS, RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
+  AD_FREE_AREA, CONSERVATIVE_MARGINS, DESTINATIONS, MAX_SCENES, MINIMUM_MARGINS, RUNTIME_CONTRACT_VERSION, brands, buildManifest, components, elementEntries, serializeManifest, templateEntries, validateDocument,
 } from '@clipforge/animation'
 import type { AnimationManifest, RenderEnvironment, ResolvedComposition, ValidationContext, ValidationIssue } from '@clipforge/animation'
+import { frameFormatForSize } from '../frameFormats'
+import type { FrameArea } from '../frameFormats'
 import AnimationPlayer, { ScaledStage } from './AnimationPlayer'
 import BrandGuidePanel from './BrandGuidePanel'
 import type { Guides } from './AnimationPlayer'
@@ -14,24 +16,31 @@ import { loadBrandFonts } from './brandFonts'
 import type { FontTokens } from './brandFonts'
 import Checkpoints from './Checkpoints'
 import DataEditor from './DataEditor'
+import { draftSize, formatChange, formatLabel, formatOfText, limitLabel, manifestForFormat, sizeLabel } from './documentFormat'
+import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './documentHistory'
 import ExchangePanel from './ExchangePanel'
 import {
-  asArr, asObj, dataIds, entryKey, findEntry, layersScene, locatePointer, newId, parseDocument, pointerSegments, serializeDocument,
-  starterDocument, templateScene, timingLabel, uniqueSceneName,
+  asArr, asObj, clock, dataIds, entryKey, layersScene, locatePointer, parseDocument, pointerSegments, serializeDocument,
+  starterDocument, templateScene, uniqueSceneName,
 } from './documentModel'
 import type { Obj } from './documentModel'
+import { EntryOptions, UnavailableNote } from './EntryOptions'
 import ParityCheck, { ParityOverlay } from './ParityCheck'
 import { awaitsAssets } from './playerAssets'
 import { usePlayerAssets, useProjectAssets } from './projectAssets'
 import type { ParityMode, ParityShot } from './ParityCheck'
+import type { StageView } from './layerClock'
 import type { FieldContext } from './PropsForm'
 import RenderPanel from './RenderPanel'
 import SceneEditor from './SceneEditor'
+import SceneList from './SceneList'
 import ValidationPanel from './ValidationPanel'
 import type { ServerCheck } from './ValidationPanel'
 
 /** Text of a safe area, from the numbers the lint judges with. */
 const margins = (area: typeof MINIMUM_MARGINS) => 'topo ' + area.top + ', base ' + area.bottom + ', esquerda ' + area.left + ', direita ' + area.right
+
+const edges = (area: FrameArea) => 'x ' + area.left + ' a ' + area.right + ', y ' + area.top + ' a ' + area.bottom
 
 type Catalog = { manifest: AnimationManifest; matches: boolean; missing: string[] }
 type Tab = 'scene' | 'data' | 'document' | 'json' | 'exchange' | 'guide'
@@ -60,6 +69,8 @@ function readCatalog(text: string): Catalog {
   return { manifest, matches: local === text, missing }
 }
 
+const noEntries: AnimationManifest['templates'] = []
+
 const tabLabels: Record<Tab, string> = { scene: 'Cena', data: 'Dados', document: 'Documento', json: 'JSON', exchange: 'Intercâmbio', guide: 'Guia da marca' }
 
 export default function AnimationWorkspace({ projectId }: { projectId: string }) {
@@ -71,10 +82,25 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   const [loadError, setLoadError] = useState('')
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [opening, setOpening] = useState('')
-  const [text, setText] = useState('')
+  const [history, setHistory] = useState(() => startHistory(''))
+  const text = history.present
+  /** A change made by the person: one more step to undo. */
+  const setText = useCallback((next: string | ((current: string) => string)) => {
+    const gesture = gestureOf(document.activeElement)
+    setHistory(current => record(current, typeof next === 'string' ? next : next(current.present), gesture))
+  }, [])
+  const undoStep = useCallback(() => setHistory(undo), [])
+  const redoStep = useCallback(() => setHistory(redo), [])
+  /** Another document in the editor: there is nothing of it to undo. */
+  const openText = useCallback((next: string) => setHistory(startHistory(next)), [])
   const [sceneIndex, setSceneIndex] = useState(0)
   const [tab, setTab] = useState<Tab>('scene')
   const [frame, setFrame] = useState(0)
+  // What a field draws over the picture (layerClock.ts, StageSheet).
+  const [over, setOver] = useState<HTMLElement | null>(null)
+  const [below, setBelow] = useState<HTMLElement | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [view, setView] = useState<StageView | null>(null)
   const [guides, setGuides] = useState<Guides>({ minimum: true, conservative: false })
   const [fonts, setFonts] = useState<{ brand: string; attempt: number; tokens?: FontTokens; error?: string } | null>(null)
   const [fontAttempt, setFontAttempt] = useState(0)
@@ -114,19 +140,19 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       const current = project.project.currentRevisionId
       if (!current) {
         setLoaded({ revisionId: null, text: '' })
-        setText(starterDocument(first.manifest))
+        openText(starterDocument(first.manifest))
         return
       }
       try {
         const document = await animationApi.document(projectId, current, signal)
         setLoaded({ revisionId: current, text: document })
-        setText(document)
+        openText(document)
       } catch (err) {
         if (!isAbort(err)) setLoadError(errorText(err))
       }
     }, () => { /* each failure is already shown by its own handler above */ })
     return () => controller.abort()
-  }, [projectId])
+  }, [projectId, openText])
 
   const dirty = !!loaded && (loaded.revisionId === null || text !== loaded.text)
   useEffect(() => {
@@ -182,7 +208,13 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     brand && brandFonts?.tokens && !waitingAssets ? { colors: brand.colors, fonts: brandFonts.tokens, assets: playerAssets.assets } : null, [brand, brandFonts, playerAssets.assets, waitingAssets])
 
   const doc = parsed.ok ? parsed.doc : null
-  const scenes = doc ? asArr(doc.scenes) : []
+  const scenes = useMemo(() => asArr(doc?.scenes), [doc])
+  // The format is the one the project opened with, not the one being typed: it does not change after creation.
+  const format = useMemo(() => formatOfText(loaded?.text ?? ''), [loaded])
+  const otherFormat = formatChange(doc, format)
+  const manifest = useMemo(() => catalog && manifestForFormat(catalog.manifest, format), [catalog, format])
+  // The composition on screen may still be of a document in the other size: it is drawn in its own.
+  const stage = (composition && frameFormatForSize(composition.width, composition.height)) ?? format
   const selected = Math.min(sceneIndex, Math.max(0, scenes.length - 1))
 
   const drawingIssues = useMemo(() => (fresh ? compositionIssues(fresh) : []), [fresh])
@@ -204,14 +236,36 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
       const seen = new Set<string>()
       return issues.filter(issue => issue.path === pointer && !seen.has(issue.code) && seen.add(issue.code))
     },
-  }), [documentBrand, doc, issues, assetList, assetError, importFile])
+    issuesUnder: pointer => {
+      const seen = new Set<string>()
+      return issues.filter(({ path, code }) => path.startsWith(pointer + '/') && !seen.has(code + path) && seen.add(code + path))
+    },
+    undo: { can: history.past.length > 0, run: undoStep },
+  }), [history.past.length, undoStep, documentBrand, doc, issues, assetList, assetError, importFile])
 
   const edit = useCallback((change: (doc: Obj) => void) => setText(current => {
     const next = parseDocument(current)
     if (!next.ok) return current
     change(next.doc)
     return serializeDocument(next.doc)
-  }), [])
+  }), [setText])
+
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || isTyped(document.activeElement)) return
+      const key = event.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      event.preventDefault()
+      if (key === 'y' || event.shiftKey) redoStep()
+      else undoStep()
+    }
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [undoStep, redoStep])
+  /** A drag, a held key and a field left behind each end their step. */
+  const endGesture = (event: { target: EventTarget }) => {
+    if ((event.target as Element).closest?.('[data-gesture]')) setHistory(seal)
+  }
 
   // Focus the field an issue points to, after the tab/scene switch rendered.
   useEffect(() => {
@@ -253,11 +307,27 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     setPendingFocus({ pointer: issue.path })
   }
 
-  function selectScene(index: number) {
+  const selectScene = useCallback((index: number) => {
     setSceneIndex(index)
     setTab('scene')
     const scene = composition?.scenes[index]
     if (scene) setFrame(scene.startFrame)
+  }, [composition])
+
+  /** From a value that moves: where the picture is below the editor, as on a phone, the page goes to it. */
+  function showFrame(next: number) {
+    setFrame(next)
+    const stage = root.current?.querySelector('.animation-stage-box')?.getBoundingClientRect()
+    // In sight already, the page stays still: a drag is asking for this frame.
+    if (stage && (stage.top < 0 || stage.bottom > window.innerHeight)) root.current?.querySelector('.animation-player')?.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** From the Player: the scene on screen opens in the editor, and the frame stays. */
+  function editSceneOnScreen(id: string) {
+    const index = scenes.findIndex(scene => asObj(scene).id === id)
+    if (index < 0) return
+    setSceneIndex(index)
+    setTab('scene')
   }
 
   async function openRevision(revisionId: string) {
@@ -266,7 +336,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     try {
       const document = await animationApi.document(projectId, revisionId)
       setLoaded({ revisionId, text: document })
-      setText(document)
+      openText(document)
       setServerCheck(null); setShot(null); setSaveMessage(null)
     } catch (err) {
       setLoadError(errorText(err))
@@ -298,7 +368,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   }
 
   async function save() {
-    if (!detail) return
+    if (!detail || otherFormat) return
     const sent = text
     setSaving(true); setSaveMessage(null)
     try {
@@ -334,49 +404,21 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
   }
 
   function addScene(value: string) {
-    if (!catalog) return
+    if (!manifest) return
     edit(next => {
       const list = asArr(next.scenes)
       const context = { dataIds: dataIds(next), brandSurfaces: documentBrand?.surfaces }
       if (value === 'layers') {
-        const element = catalog.manifest.elements.find(item => item.id === 'basic.solid') ?? catalog.manifest.elements[0]
+        const element = manifest.elements.find(item => item.id === 'basic.solid') ?? manifest.elements[0]
         if (element) list.push(layersScene(element, uniqueSceneName(next, 'Cena livre'), context))
       } else {
-        const template = catalog.manifest.templates.find(item => entryKey(item) === value)
+        const template = manifest.templates.find(item => entryKey(item) === value)
         if (template) list.push(templateScene(template, uniqueSceneName(next, template.name), context))
       }
       next.scenes = list
     })
     setSceneIndex(scenes.length)
     setTab('scene')
-  }
-
-  function moveScene(from: number, to: number) {
-    edit(next => {
-      const list = asArr(next.scenes)
-      const [item] = list.splice(from, 1)
-      list.splice(to, 0, item)
-    })
-    setSceneIndex(to)
-  }
-
-  function duplicateScene(index: number) {
-    edit(next => {
-      const list = asArr(next.scenes)
-      const copy = structuredClone(asObj(list[index]))
-      copy.id = newId()
-      copy.name = uniqueSceneName(next, String(copy.name ?? 'Cena') + ' (cópia)')
-      if (Array.isArray(copy.layers)) copy.layers = copy.layers.map(layer => ({ ...asObj(layer), id: newId() }))
-      list.splice(index + 1, 0, copy)
-    })
-    setSceneIndex(index + 1)
-  }
-
-  function removeScene(index: number) {
-    const name = String(asObj(scenes[index]).name ?? 'cena ' + (index + 1))
-    if (!window.confirm('Remover a cena "' + name + '"?')) return
-    edit(next => { next.scenes = asArr(next.scenes).filter((_, i) => i !== index) })
-    setSceneIndex(Math.max(0, index - 1))
   }
 
   const revisions = detail?.revisions ?? []
@@ -413,18 +455,21 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     <p role="alert" className="animation-error">{loadError}</p>
   </main>
 
-  return <main className="animation-studio" ref={root}>
+  return <main className="animation-studio" ref={root} onBlur={() => setHistory(seal)} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyUp={endGesture}>
     <nav aria-label="Navegação do Studio"><a href="/animation">← Todas as animações</a></nav>
     <header className="animation-head">
       <div>
         <h1>{detail?.project.name ?? 'Carregando…'}</h1>
         <p className="animation-muted">
           {loaded?.revisionId ? 'Revisão ' + (loadedRevision?.number ?? '?') + (detail?.project.currentRevisionId === loaded.revisionId ? ' (atual)' : ' (não é a atual)') : 'Documento novo, ainda sem revisão'}
+          {loaded && ' · ' + formatLabel(format)}
           {dirty && ' · alterações não salvas'}
         </p>
       </div>
       <div className="animation-row">
-        <button type="button" className="animation-primary" disabled={!dirty || saving || !parsed.ok || !detail} onClick={() => void save()}>
+        <button type="button" disabled={history.past.length === 0} title="Ctrl+Z" onClick={undoStep}>Desfazer</button>
+        <button type="button" disabled={history.future.length === 0} title="Ctrl+Y" onClick={redoStep}>Refazer</button>
+        <button type="button" className="animation-primary" disabled={!dirty || saving || !parsed.ok || !detail || !!otherFormat} onClick={() => void save()}>
           {saving ? 'Salvando…' : 'Salvar revisão'}
         </button>
         {loaded?.revisionId && dirty && <button type="button" onClick={() => { if (window.confirm('Descartar as alterações não salvas?')) setText(loaded.text) }}>Descartar alterações</button>}
@@ -433,6 +478,9 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
     {saveMessage && <p role={saveMessage.kind === 'error' ? 'alert' : 'status'} className={saveMessage.kind === 'error' ? 'animation-error' : 'animation-ok'}>
       {saveMessage.text}
       {saveMessage.conflict && <> <button type="button" className="animation-link" onClick={() => void reloadDetail()}>Recarregar o projeto</button></>}
+    </p>}
+    {otherFormat && <p role="alert" className="animation-error">
+      {otherFormat} <button type="button" onClick={() => edit(target => { target.width = format.width; target.height = format.height })}>Voltar para {formatLabel(format)}</button>
     </p>}
     {loadError && <p role="alert" className="animation-error">{loadError}</p>}
     <div className="animation-status-bar">
@@ -447,7 +495,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         : <span className="animation-error" title={catalog.missing.join(', ')}>O catálogo do Studio difere do manifesto da API: rode npm run build em animation/ e recarregue. A prévia pode divergir do render.{catalog.missing.length ? ' Sem componente: ' + catalog.missing.join(', ') + '.' : ''}</span>)}
     </div>
 
-    <div className="animation-layout">
+    <div className="animation-layout" data-format={format.name}>
       <aside className="animation-side">
         <section className="animation-panel" aria-labelledby="animation-revisions-title">
           <h2 id="animation-revisions-title">Revisões</h2>
@@ -475,40 +523,18 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         <section className="animation-panel" aria-labelledby="animation-scenes-title">
           <h2 id="animation-scenes-title">Cenas</h2>
           {!doc && <p className="animation-error">JSON inválido: corrija na aba JSON.</p>}
-          <ol className="animation-scenes">
-            {scenes.map((raw, index) => {
-              const scene = asObj(raw)
-              const resolved = composition?.scenes.find(item => item.id === scene.id)
-              const template = catalog && scene.kind === 'template' ? findEntry(catalog.manifest.templates, scene.template) : undefined
-              const sceneErrors = issues.filter(issue => issue.severity === 'error' && issue.path.startsWith('/scenes/' + index + '/')).length
-              return <li key={typeof scene.id === 'string' ? scene.id + index : index} aria-current={index === selected ? 'true' : undefined}>
-                <button type="button" className="animation-scene-button" onClick={() => selectScene(index)}>
-                  <strong>{index + 1}. {typeof scene.name === 'string' && scene.name ? scene.name : '(sem nome)'}</strong>
-                  <span className="animation-muted">
-                    {scene.kind === 'template' ? template?.name ?? String(asObj(scene.template).id ?? 'template?') : asArr(scene.layers).length + ' camadas'}
-                    {' · '}{timingLabel(scene.timing)}
-                    {resolved && ' · ' + resolved.startFrame + '–' + (resolved.endFrame - 1)}
-                  </span>
-                  {sceneErrors > 0 && <span className="animation-error">{sceneErrors} {sceneErrors === 1 ? 'erro' : 'erros'}</span>}
-                </button>
-                <div className="animation-row">
-                  <button type="button" disabled={index === 0} onClick={() => moveScene(index, index - 1)} aria-label={'Subir cena ' + (index + 1)}>↑</button>
-                  <button type="button" disabled={index === scenes.length - 1} onClick={() => moveScene(index, index + 1)} aria-label={'Descer cena ' + (index + 1)}>↓</button>
-                  <button type="button" onClick={() => duplicateScene(index)}>Duplicar</button>
-                  <button type="button" disabled={scenes.length <= 1} onClick={() => removeScene(index)}>Remover</button>
-                </div>
-              </li>
-            })}
-          </ol>
-          {doc && catalog && <label className="animation-field">
+          <SceneList scenes={scenes} selected={selected} composition={composition} issues={issues} templates={manifest?.templates ?? noEntries} onSelect={selectScene} onSelected={setSceneIndex} onEdit={edit} />
+          {doc && manifest && <label className="animation-field">
             <span className="animation-field-label">Adicionar cena</span>
-            <select value="" onChange={event => { if (event.target.value) addScene(event.target.value) }}>
+            <select value="" disabled={scenes.length >= MAX_SCENES[format.name]} onChange={event => { if (event.target.value) addScene(event.target.value) }}>
               <option value="">— template ou camadas —</option>
-              {catalog.manifest.templates.map(entry => <option key={entryKey(entry)} value={entryKey(entry)}>{entry.name} ({entryKey(entry)})</option>)}
               <option value="layers">Cena livre com camadas</option>
+              <EntryOptions entries={manifest.templates} format={format} />
             </select>
+            <UnavailableNote entries={manifest.templates} format={format} one="modelo" many="modelos" />
           </label>}
-          {composition && <p className="animation-muted">Total: {composition.durationFrames} quadros · {(composition.durationFrames / composition.fps).toFixed(2).replace('.', ',')} s{stale ? ' (última versão válida)' : ''}</p>}
+          {composition && <p className="animation-muted">Total: {composition.durationFrames} quadros · {(composition.durationFrames / composition.fps).toFixed(2).replace('.', ',')} s{composition.durationFrames >= 60 * composition.fps ? ' (' + clock(composition.durationFrames, composition.fps, true) + ')' : ''}{stale ? ' (última versão válida)' : ''}</p>}
+          <p className="animation-muted">Limite na {format.name === 'horizontal' ? 'tela deitada' : 'tela em pé'}: {limitLabel(format)} e {MAX_SCENES[format.name]} cenas.</p>
         </section>
 
         <Checkpoints projectId={projectId} revisionNumber={loadedRevision?.number ?? null} />
@@ -521,8 +547,9 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
         <div className="animation-tab-body" role="tabpanel" aria-label={tabLabels[tab]}>
           {!loaded && <p role="status" className="animation-muted">{opening ? 'Abrindo a revisão…' : 'Carregando o documento…'}</p>}
           {loaded && tab !== 'json' && tab !== 'exchange' && tab !== 'guide' && !doc && <p className="animation-error">O texto não é JSON válido ({parsed.ok ? '' : parsed.error}). Corrija na aba JSON.</p>}
-          {loaded && tab === 'scene' && doc && catalog && (scenes.length
-            ? <SceneEditor key={selected} doc={doc} index={selected} manifest={catalog.manifest} context={fieldContext} onEdit={edit} />
+          {loaded && tab === 'scene' && doc && manifest && (scenes.length
+            ? <SceneEditor key={selected} doc={doc} index={selected} manifest={manifest} format={format} context={fieldContext} onEdit={edit}
+              preview={{ composition, frame, onSeek: showFrame, sheet: { size: stage, over, below, editing, onEditing: setEditing, onView: setView } }} />
             : <p className="animation-muted">Sem cenas. Adicione uma na lista de cenas.</p>)}
           {loaded && tab === 'data' && doc && <DataEditor data={doc.data} context={fieldContext} referenced={referenced}
             onChange={next => edit(target => { if (next === undefined) delete target.data; else target.data = next })} />}
@@ -541,12 +568,14 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
                 onChange={event => edit(target => { if (event.target.value === '') delete target.destination; else target.destination = event.target.value })}>
                 <option value="">(não informado: vale a régua do post)</option>
                 <option value="organic">Post</option>
-                <option value="ad">Anúncio</option>
+                <option value="ad" disabled={format.name !== 'vertical'}>Anúncio{format.name === 'vertical' ? '' : ' (indisponível na tela deitada)'}</option>
                 {typeof doc.destination === 'string' && !(DESTINATIONS as readonly string[]).includes(doc.destination) && <option value={doc.destination}>{doc.destination} (inválido)</option>}
               </select>
-              <span className="animation-muted">Não muda o desenho. Em anúncio, o lint avisa texto e legenda que a interface dos anúncios pode cobrir.</span>
+              <span className="animation-muted">{format.name === 'vertical'
+                ? 'Não muda o desenho. Em anúncio, o lint avisa texto e legenda que a interface dos anúncios pode cobrir.'
+                : 'Não muda o desenho. A área livre de anúncio só foi medida com o celular em pé.'}</span>
             </label>}
-            <p className="animation-muted">Formato fixo da v1: {String(doc.width)} × {String(doc.height)}, {String(doc.fps)} fps. O rascunho sai em 720 × 1280 com o mesmo layout.</p>
+            <p className="animation-muted">Formato: {formatLabel(format)}, {String(doc.fps)} fps, fixo desde a criação; para trocar, crie outra animação. O rascunho sai em {sizeLabel(draftSize(format))} com o mesmo layout.</p>
             <div className="animation-field" data-pointer="/audio" tabIndex={-1}>
               <span className="animation-field-label">Áudio</span>
               {doc.audio === undefined
@@ -554,7 +583,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
                 : <pre className="animation-code">{JSON.stringify(doc.audio, null, 2)}</pre>}
             </div>
           </div>}
-          {tab === 'exchange' && <ExchangePanel projectId={projectId} project={detail?.project ?? null}
+          {tab === 'exchange' && <ExchangePanel key={format.name} projectId={projectId} format={format} project={detail?.project ?? null}
             currentRevision={revisions.find(item => item.id === detail?.project.currentRevisionId) ?? null}
             brands={catalog?.manifest.brands.map(item => ({ id: item.id, name: item.name })) ?? []}
             editorDocument={doc} dirty={dirty} onApplied={importApplied} onOpenRevision={id => void openRevision(id)} />}
@@ -571,7 +600,7 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
 
       <section className="animation-preview" aria-label="Prévia">
         <div className={'animation-preview-row' + (shot && parityMode === 'side' ? ' is-split' : '')}>
-          <AnimationPlayer composition={composition} environment={environmentForPlayer} blocked={blocked} frame={frame} onFrameChange={setFrame} guides={guides}
+          <AnimationPlayer format={stage} composition={composition} environment={environmentForPlayer} blocked={blocked} frame={frame} onFrameChange={setFrame} onEditScene={editSceneOnScreen} guides={guides} view={view} onSheet={setOver} onBelow={setBelow}
             overlay={shot ? <ParityOverlay shot={shot} mode={parityMode} opacity={parityOpacity} /> : undefined}
             note={<>
               {stale && <p className="animation-note">Prévia da última versão válida: o documento atual tem erros.</p>}
@@ -579,24 +608,24 @@ export default function AnimationWorkspace({ projectId }: { projectId: string })
               {playerAssets.error && <p role="alert" className="animation-error">Assets da prévia: {playerAssets.error} <button type="button" onClick={playerAssets.retry}>Tentar de novo</button></p>}
             </>} />
           {shot && parityMode === 'side' && <figure className="animation-parity-side">
-            <ScaledStage label={'PNG do backend, quadro ' + shot.frame}>
-              <img src={shot.url} alt={'PNG renderizado pelo backend, quadro ' + shot.frame} width={1080} height={1920} />
+            <ScaledStage label={'PNG do backend, quadro ' + shot.frame} size={format}>
+              <img src={shot.url} alt={'PNG renderizado pelo backend, quadro ' + shot.frame} width={format.width} height={format.height} />
             </ScaledStage>
             <figcaption>Backend · quadro {shot.frame}</figcaption>
           </figure>}
         </div>
         <fieldset className="animation-guides-toggle">
           <legend>Guias de área segura (só na prévia)</legend>
-          <label><input type="checkbox" checked={guides.minimum} onChange={event => setGuides({ ...guides, minimum: event.target.checked })} /> Mínima: {margins(MINIMUM_MARGINS)}</label>
-          <label><input type="checkbox" checked={guides.conservative} onChange={event => setGuides({ ...guides, conservative: event.target.checked })} /> {doc?.destination === 'ad' ? 'Livre no anúncio: x ' + AD_FREE_AREA.left + ' a ' + AD_FREE_AREA.right + ', y ' + AD_FREE_AREA.top + ' a ' + AD_FREE_AREA.bottom : 'Conservadora: ' + margins(CONSERVATIVE_MARGINS)}</label>
+          <label><input type="checkbox" checked={guides.minimum} onChange={event => setGuides({ ...guides, minimum: event.target.checked })} /> {stage.textArea ? 'Área de texto: ' + edges(stage.textArea) : 'Mínima: ' + margins(MINIMUM_MARGINS)}</label>
+          <label><input type="checkbox" checked={guides.conservative} onChange={event => setGuides({ ...guides, conservative: event.target.checked })} /> {stage.captionArea ? 'Faixa da legenda: ' + edges(stage.captionArea) : doc?.destination === 'ad' ? 'Livre no anúncio: x ' + AD_FREE_AREA.left + ' a ' + AD_FREE_AREA.right + ', y ' + AD_FREE_AREA.top + ' a ' + AD_FREE_AREA.bottom : 'Conservadora: ' + margins(CONSERVATIVE_MARGINS)}</label>
         </fieldset>
-        <ParityCheck projectId={projectId} revisionId={loaded?.revisionId ?? null} revisionNumber={loadedRevision?.number ?? null} frame={frame}
+        <ParityCheck format={format} projectId={projectId} revisionId={loaded?.revisionId ?? null} revisionNumber={loadedRevision?.number ?? null} frame={frame}
           blockedReason={parityBlocked} shot={shot} onShot={setShot} mode={parityMode} onMode={setParityMode} opacity={parityOpacity} onOpacity={setParityOpacity}
           onSeek={setFrame} />
         <ValidationPanel localIssues={local?.issues ?? null} drawingIssues={drawingIssues} serverCheck={serverCheck} currentText={text} checking={checking} serverError={serverError}
           onServerCheck={() => void checkOnServer()} onFocus={focusIssue}
           needsServer={!!doc && (doc.audio !== undefined || !!local?.issues.some(issue => /^(audio\.narration\.|audio\.music\.|props\.asset\.)/.test(issue.code)))} />
-        {loaded?.revisionId && loadedRevision && <RenderPanel projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}
+        {loaded?.revisionId && loadedRevision && <RenderPanel format={format} projectId={projectId} revisionId={loaded.revisionId} revisionNumber={loadedRevision.number} dirty={dirty} onFocus={focusIssue} />}
         {!loaded?.revisionId && <section className="animation-panel"><h2>Render</h2><p className="animation-muted">Salve uma revisão para renderizar o rascunho ou a entrega.</p></section>}
       </section>
     </div>

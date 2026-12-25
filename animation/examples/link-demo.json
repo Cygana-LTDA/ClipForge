@@ -1,0 +1,164 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f50002-0000-4000-8000-000100000000",
+      "name": "A seta segue o cartão, e a barra segue a cena",
+      "kind": "layers",
+      "timing": {"durationFrames": 150},
+      "layers": [
+        {
+          "id": "f1f50002-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 1,
+          "props": {"text": "Um segue o outro", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000003",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 2,
+          "props": {"x": 215, "y": 590, "width": 520, "height": 420, "color": "#24506B", "radius": 36}
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000004",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 3,
+          "props": {"name": "folder", "x": 390, "y": 640, "size": 170, "strokeWidth": 10, "drawFrames": 0, "color": "#FFC94D"}
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000005",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 4,
+          "props": {"text": "Entrega", "x": 475, "y": 875, "size": 72, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000006",
+          "element": {"id": "diagram.line-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 5,
+          "props": {
+            "points": [{"x": 345, "y": 945}, {"x": 605, "y": 945}],
+            "strokeWidth": 10,
+            "drawFrames": 0,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000007",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 6,
+          "props": {
+            "content": [
+              "f1f50002-0000-4000-8000-000100000003",
+              "f1f50002-0000-4000-8000-000100000004",
+              "f1f50002-0000-4000-8000-000100000005",
+              "f1f50002-0000-4000-8000-000100000006"
+            ],
+            "pivotX": 475,
+            "pivotY": 800,
+            "x": {
+              "points": [
+                {"frame": 0, "value": -130, "curve": "ease-in-out"},
+                {"frame": 90, "value": 130, "curve": "ease-in-out"},
+                {"frame": 149, "value": 0}
+              ]
+            },
+            "y": {
+              "points": [
+                {"frame": 0, "value": -120, "curve": "ease-in-out"},
+                {"frame": 90, "value": 140, "curve": "ease-in-out"},
+                {"frame": 149, "value": 60}
+              ]
+            },
+            "rotation": {
+              "points": [
+                {"frame": 0, "value": -6, "curve": "ease-in-out"},
+                {"frame": 90, "value": 6, "curve": "ease-in-out"},
+                {"frame": 149, "value": 0}
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000008",
+          "element": {"id": "diagram.follow-arrow", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 7,
+          "props": {
+            "x": {
+              "link": "other.x",
+              "of": "f1f50002-0000-4000-8000-000100000003",
+              "at": [475, 1010],
+              "from": [-3840, 3840],
+              "to": [-3840, 3840]
+            },
+            "y": {
+              "link": "other.y",
+              "of": "f1f50002-0000-4000-8000-000100000003",
+              "at": [475, 1010],
+              "from": [-3840, 3840],
+              "to": [-3840, 3840]
+            },
+            "side": {
+              "link": "other.value",
+              "of": "f1f50002-0000-4000-8000-000100000007",
+              "prop": "rotation",
+              "from": [-90, 90],
+              "to": [0, 180]
+            },
+            "gap": 24,
+            "away": {
+              "points": [{"frame": 0, "value": 24, "curve": "speed(0.3,0.7)"}, {"frame": 13, "value": 0}],
+              "repeat": {"mode": "ping-pong", "passes": 5}
+            },
+            "length": 190,
+            "thickness": 18,
+            "color": "#FFC94D"
+          }
+        },
+        {
+          "id": "f1f50002-0000-4000-8000-000100000009",
+          "element": {"id": "ui.progress-bar", "version": 1},
+          "startFrame": 0,
+          "endFrame": 150,
+          "z": 8,
+          "props": {
+            "x": 115,
+            "y": 1500,
+            "width": 720,
+            "height": 28,
+            "color": "#6FC3FF",
+            "trackColor": "#FFFFFF",
+            "trackOpacity": 0.2,
+            "progress": {"link": "scene.progress"}
+          }
+        }
+      ]
+    }
+  ]
+}

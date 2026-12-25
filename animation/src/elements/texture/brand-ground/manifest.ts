@@ -1,5 +1,5 @@
 import { brands } from '../../../brand/index.ts';
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 import type { GlowCorner, GroundPattern, SurfaceName } from '../../../brand/types.ts';
 
 /** `brand` follows the kit; the others are the keys of patterns.ts. A new texture needs `version: 2`. */
@@ -23,7 +23,7 @@ export const brandGroundEntry = defineEntry({
   category: 'texture',
   owner: 'lotus',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     surface: { type: 'enum', required: false, default: 'dark', values: [...GROUND_SURFACES], brandSurface: true, label: 'Superfície', description: 'Fundo do kit em que a cena inteira é desenhada: texto, cards, linhas e logotipo das outras camadas seguem as cores dela. `dark` existe em toda marca; a que o kit não tem é recusada.' },
     pattern: { type: 'enum', required: false, default: 'brand', values: [...GROUND_PATTERNS], label: 'Textura' },
@@ -47,6 +47,13 @@ export const brandGroundEntry = defineEntry({
           at: { type: 'integer', required: false, default: 0, min: 0, max: 5399, label: 'Quadro em que acende' },
         },
       },
+    },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      // 26 whole cells between the edges of the text area and 15 rows (logic.ts, GRID_LEFT).
+      props: { cells: { of: { fields: { column: { max: 25 }, row: { max: 14 }, at: { max: 35_999 } } } } },
     },
   },
 });

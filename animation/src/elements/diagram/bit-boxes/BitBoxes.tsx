@@ -1,5 +1,6 @@
 import { useColor, useFontFamily } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { joinPointer, textMark } from '../../../runtime/text-marks.ts';
 import { drawProgress, drawSequence, ramp } from '../draw.ts';
 import { toPathData } from '../path.ts';
@@ -25,6 +26,7 @@ export interface BitBoxesViewProps {
 
 /** The bit boxes at a frame: boxes, bits, highlight outlines and labels. */
 export function BitBoxesView({ props, x, y, width, color, highlightColors, fontFamily, labelFamily, frame, base }: BitBoxesViewProps) {
+  const { horizontal } = useScreen();
   const chars = bitChars(props.bits);
   const problem = highlightProblem(chars.length, props.highlights);
   if (problem) throw new Error(`runtime.render_failed: diagram.bit-boxes: ${problem}`);
@@ -91,7 +93,7 @@ export function BitBoxesView({ props, x, y, width, color, highlightColors, fontF
               transform: 'translateX(-50%)',
               color: highlightColors[k],
               fontFamily: labelFamily,
-              fontSize: 38,
+              fontSize: horizontal ? 42 : 38,
               fontWeight: 600,
               lineHeight: 1.1,
               whiteSpace: 'nowrap',

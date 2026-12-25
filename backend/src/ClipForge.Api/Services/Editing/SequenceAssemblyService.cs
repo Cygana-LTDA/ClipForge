@@ -55,6 +55,9 @@ public sealed partial class SequenceService
         }
         else proposed = await CompileAsync(db, basis.Document, request, zooms, ct);
 
+        for (var index = 0; index < request.Operations.Count; index++)
+            if (request.Operations[index] is PutTitle put && SequenceTitleMotion.Problem(proposed, put.Id) is { } problem)
+                throw new AssemblyOperationException(index, problem);
         var diff = Compare(basis.Document, proposed);
         var warnings = await TextWarningsAsync(db, proposed, ct);
         if (transaction is null)
@@ -99,18 +102,19 @@ public sealed partial class SequenceService
     private async Task<SequenceDocument> CompileAsync(AppDbContext db, SequenceDocument basis, AssemblyRequest request,
         List<ZoomTrace>? zooms, CancellationToken ct)
     {
-        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, ct);
+        var visualAssets = await ReadInsertionAssetsAsync(basis.Source.ProjectId, request.Operations, basis.Format, ct);
         var graphicsSources = await ReadGraphicsSourcesAsync(request.Operations, ct);
         if (request.Operations.All(operation => operation is PutBroll or DeleteBroll or PutGraphics or DeleteGraphics))
         {
             // A visual-only batch leaves even v1 historical stream ranges and clocks untouched.
-            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items, basis.Graphics?.Items);
+            var visual = new SequenceAssembly(basis.DurationFrames, [], [], basis.Broll?.Items, basis.Graphics?.Items, Format: basis.Format);
             var updated = SequenceAssembler.Apply(visual, request.Operations, false,
                 new Dictionary<int, AssemblySegment>(), new Dictionary<int, AssemblyTranscript>(), ct, visualAssets: visualAssets,
                 graphicsSources: graphicsSources);
             return SequenceGraphics.Project(SequenceBroll.Project(SequenceGraphics.Strip(basis), request.Name, updated.Broll),
                 request.Name, updated.Graphics);
         }
+        var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct);
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
         var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
@@ -142,6 +146,7 @@ public sealed partial class SequenceService
                         EditRevisionService.Validate(edit, (double)duration);
                         if ((decimal)edit.StartSeconds >= duration || (decimal)edit.EndSeconds > duration)
                             throw new ArgumentException("O corte precisa estar dentro da duração medida do original.");
+                        RequireCutFits(edit, basis.Format, basis.Original);
                         var candidate = await db.ClipCandidates.AsNoTracking().Include(c => c.TranscriptRevision)
                             .SingleOrDefaultAsync(c => c.PromotedClipId == row.ClipId, ct);
                         insertions[i] = CutEntry(new(insert.NewSegmentId, editId, row.ClipId, row.Clip.Title,
@@ -169,19 +174,20 @@ public sealed partial class SequenceService
             }
             catch (Exception error) when (error is ArgumentException or TranscriptValidationException)
             {
-                throw new AssemblyOperationException(i, error.Message);
+                throw new AssemblyOperationException(i, error.Message, error);
             }
         }
-        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => EditRevisionService.Parse(e.Value) is var edit ? CutFraming(edit.Layout, edit.Appearance) : null!) : null;
+        var cutFraming = hasZoom ? edits.ToDictionary(e => e.Key, e => SegmentFraming(EditRevisionService.Parse(e.Value), basis)) : null;
         return SequenceAssembler.Project(basis, request.Name, SequenceAssembler.Apply(assembly, request.Operations,
             hasAudio, insertions, transcripts, ct, cutFraming,
-            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources));
+            zooms is null ? null : (index, segment, frames) => zooms.Add(new(index, segment, frames)), visualAssets, graphicsSources, musicAssets));
     }
 
     private async Task<Dictionary<int, SequenceBrollAsset>> ReadInsertionAssetsAsync(Guid projectId,
-        IReadOnlyList<AssemblyOperation> operations, CancellationToken ct)
+        IReadOnlyList<AssemblyOperation> operations, string? format, CancellationToken ct)
     {
         var assets = new Dictionary<int, SequenceBrollAsset>();
+        var shapes = new Dictionary<string, PictureShape>(StringComparer.Ordinal);
         var verified = new Dictionary<string, SequenceBrollAsset>(StringComparer.Ordinal);
         for (var index = 0; index < operations.Count; index++)
         {
@@ -196,13 +202,16 @@ public sealed partial class SequenceService
                 {
                     asset = await brollAssets.GetAsync(projectId, operation.AssetId, ct);
                     await using var input = await brollAssets.VerifyAsync([new(operation.Id, operation.StartFrame, operation.EndFrame, asset)], ct);
+                    // The catalogue keeps the size of the stored picture, which a phone turns. Only the file says how it is shown.
+                    if (SequenceHorizontal.Is(format)) shapes.Add(asset.Id, await sources.ReadShapeAsync(input.PathFor(asset.Media), "do B-roll", ct));
                     verified.Add(asset.Id, asset);
                 }
+                if (shapes.TryGetValue(asset.Id, out var shape) && SequenceHorizontalPicture.BrollProblem(shape, operation.Picture) is { } problem) throw problem;
                 assets.Add(index, asset);
             }
             catch (Exception error) when (error is ArgumentException or KeyNotFoundException or SequenceMediaException)
             {
-                throw new AssemblyOperationException(index, error.Message);
+                throw new AssemblyOperationException(index, error.Message, error);
             }
         }
         return assets;
@@ -222,8 +231,10 @@ public sealed partial class SequenceService
         return sources;
     }
 
-    internal static VideoFinish CutFraming(EditLayout layout, ClipAppearance? appearance = null)
+    /// <param name="geometry">The screen of the sequence; null is the vertical.</param>
+    internal static VideoFinish CutFraming(EditLayout layout, ClipAppearance? appearance = null, SequenceGeometry? geometry = null)
     {
+        geometry ??= SequenceGeometry.Vertical;
         // A saved cut keeps its static crop, fit, scale and normalized position when its
         // layout first becomes editable as sequence finishing. The saved cut stays pinned.
         var crop = new FinishCrop(layout.CropX, layout.CropY, Math.Max(0, 1 - layout.CropX - layout.CropWidth),
@@ -231,10 +242,32 @@ public sealed partial class SequenceService
         var fills = appearance is { FillsScreen: true };
         return new(Fit: fills ? "fill" : "fit", Background: fills ? "black" : "blur", Crop: crop, Keys: new Dictionary<string, FinishKey[]>
         {
-            ["x"] = [new(0, layout.PositionX * SequenceRenderPlan.Width / 2)],
-            ["y"] = [new(0, layout.PositionY * SequenceRenderPlan.Height / 2)],
+            ["x"] = [new(0, layout.PositionX * geometry.Width / 2)],
+            ["y"] = [new(0, layout.PositionY * geometry.Height / 2)],
             ["scaleX"] = [new(0, layout.Scale)], ["scaleY"] = [new(0, layout.Scale)]
         });
+    }
+
+    /// <summary>The framing of a segment before it has a finish of its own, on the screen of its sequence. In the vertical it is that of the
+    /// saved cut. In the horizontal the cut brings what it crops, enlarges and moves, and what is left around is the choice of the sequence.</summary>
+    /// <param name="edit">Null for a piece of the original.</param>
+    internal static VideoFinish SegmentFraming(EditDocument? edit, SequenceDocument document) => SequenceHorizontal.Is(document.Format)
+        ? LyingFraming(edit, document.Original) : CutFraming(edit?.Layout ?? new(), edit?.Appearance);
+
+    private static VideoFinish LyingFraming(EditDocument? edit, SequenceOriginal? original)
+    {
+        var start = SequenceHorizontalPicture.Base(original);
+        return edit is null || edit.Layout == new EditLayout() ? start
+            : CutFraming(edit.Layout, edit.Appearance, SequenceGeometry.Horizontal) with { Fit = start.Fit, Background = start.Background };
+    }
+
+    /// <summary>A saved cut was made on the vertical screen. In the horizontal its framing enters when it hides or uncovers nothing that
+    /// nobody chose.</summary>
+    private static void RequireCutFits(EditDocument edit, string? format, SequenceOriginal? original)
+    {
+        if (!SequenceHorizontal.Is(format)) return;
+        if (edit.Layout != new EditLayout() && SequenceHorizontalPicture.CutProblem(LyingFraming(edit, original), original,
+            edit.Appearance is { FillsScreen: true }) is { } problem) throw problem;
     }
 
     private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)
@@ -271,7 +304,7 @@ public sealed partial class SequenceService
     internal static SequenceAssembly AssemblyBasis(SequenceDocument basis, IReadOnlyDictionary<Guid, EditRevision> edits,
         bool hasAudio) => (basis.Assembly ?? new SequenceAssembly(basis.DurationFrames, SequenceAssembler.DefaultTracks,
             basis.Segments.Select(s => HydrateHistorical(s, edits, hasAudio)).ToArray())) with
-        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items };
+        { Broll = basis.Broll?.Items, Graphics = basis.Graphics?.Items, Format = basis.Format, Original = basis.Original };
 
     private static AssemblySegment HydrateHistorical(SequenceSegment segment,
         IReadOnlyDictionary<Guid, EditRevision> edits, bool hasAudio)
@@ -348,6 +381,7 @@ public sealed partial class SequenceService
             Changes(before.Tracks, after.Tracks, t => t.Id, (a, b) => a.Kind == b.Kind && a.Unit == b.Unit &&
                 a.Items.SequenceEqual(b.Items) &&
                 (a.Id != SequenceTitles.TrackId || StructuralEqual(before.Assembly?.Titles, after.Assembly?.Titles)) &&
+                (a.Id != SequenceMusic.TrackId || before.Assembly?.Music == after.Assembly?.Music) &&
                 before.Assembly?.Tracks.SingleOrDefault(t => t.Id == a.Id)?.Mix ==
                 after.Assembly?.Tracks.SingleOrDefault(t => t.Id == b.Id)?.Mix));
 

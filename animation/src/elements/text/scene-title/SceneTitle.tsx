@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { KeywordShape } from '../../../brand/types.ts';
 import { useBrand, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCues, useGesture } from '../../shared/gesture.tsx';
@@ -28,14 +29,15 @@ export function SceneTitle({ props }: { props: SceneTitleProps }) {
   const { ink, accent, ground, block, keyword: shape } = useSurface();
   const [enterAt] = useCues(1, props.cueWord === undefined ? undefined : [props.cueWord], 0, props.keywordAt);
   const part = useGesture();
-  const { size, lines } = titleLayout(face, props.text, columnOf(props.align, props.area).width, props.size, shape);
+  const { horizontal } = useScreen();
+  const { size, lines } = titleLayout(face, props.text, columnOf(props.align, props.area, horizontal).width, props.size, shape, horizontal);
   const height = Math.round(size * lineHeightOf(shape));
   const shapeHeight = Math.round(size * SHAPE_HEIGHT);
   const shapeTop = (height - shapeHeight) / 2 + Math.round(size * SHAPE_DROP);
   // On screen from frame 0, the word is at rest: a hook does not start with its main word on the way.
   const moving = enterAt > 0 && frame < enterAt + motion.enterFrames;
   const entrance = enterAt > 0 ? part(0, 1, { start: enterAt }) : {};
-  const placed = lines.flatMap((line, l) => line.parts.map((item) => ({ ...item, left: lineLeft(props.align, line.width, props.area) + item.x, top: props.top + l * height })));
+  const placed = lines.flatMap((line, l) => line.parts.map((item) => ({ ...item, left: lineLeft(props.align, line.width, props.area, horizontal) + item.x, top: props.top + l * height })));
   const mark = textMark({ prop: '/text', place: '/top', maxLines: TITLE_LINES });
   const type = { fontFamily, fontWeight: face.weight, fontSize: size, lineHeight: `${height}px`, whiteSpace: 'pre', ...KERNING_OFF } as const;
   return (

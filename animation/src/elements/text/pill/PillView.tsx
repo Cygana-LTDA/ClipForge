@@ -1,10 +1,11 @@
 /**
- * Presentational pill: rounded bar centered horizontally on 540 with one line
+ * Presentational pill: rounded bar centered horizontally on the screen with one line
  * of text and an optional speaker glyph. The glyph is our own SVG instead of
  * the 🔊 emoji: an emoji would come from a system font (not from the brand
  * kit) and look different on each machine.
  */
 
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark, type TextMark } from '../../../runtime/text-marks.ts';
 import type { PillIcon } from './manifest.ts';
 
@@ -32,7 +33,7 @@ export function PillView({ text, icon, y, width, height, background, textColor, 
       {...textMark(mark)}
       style={{
         position: 'absolute',
-        left: 540 - width / 2,
+        left: useScreen().width / 2 - width / 2,
         top: y - height / 2,
         width,
         height,

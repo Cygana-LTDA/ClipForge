@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -211,7 +212,8 @@ def test_admission_fixture(case):
 
 
 def _job(entry):
-    info = {"schema": scheduler.TICKET_SCHEMA, "version": 1, "state": entry["state"], "estimateS": entry["estimateS"]}
+    info = {"schema": scheduler.TICKET_SCHEMA, "version": 1, "state": entry["state"], "estimateS": entry["estimateS"],
+            "source": entry.get("source", "python")}
     return scheduler.Job(jobqueue.parse_ticket(Path(entry["name"])), info)
 
 
@@ -233,15 +235,23 @@ def test_a_ticket_without_a_readable_sidecar_counts_as_a_waiting_whole_machine_j
 
 
 def test_the_starvation_guard_marks_a_pass_and_clears_when_nobody_older_waits(tmp_path):
-    def job(sen, state="waiting"):
-        return scheduler.Job(jobqueue.parse_ticket(Path(f"{sen:020d}-1-long-{sen:020d}-0.ticket")), {"state": state})
-    older, me, younger = job(1), job(5), job(9)
-    scheduler._note_acquired(tmp_path, me, [older, me, younger])
-    assert jobqueue.bypass_count(tmp_path / "queue") == 1
+    def job(sen, state="waiting", prio="long"):
+        return scheduler.Job(jobqueue.parse_ticket(Path(f"{sen:020d}-1-{prio}-{sen:020d}-0.ticket")), {"state": state})
+
+    def counts():
+        return jobqueue.bypass_count(tmp_path / "queue"), scheduler.beside_count(tmp_path)
+    older, me, younger, preview = job(1), job(5), job(9), job(5, prio="short")
+    scheduler._note_acquired(tmp_path, preview, [older, preview, younger])
+    assert counts() == (1, 0)
+    scheduler._note_acquired(tmp_path, me, [older, me, younger])                # by class or by time: the older goes up
+    assert counts() == (1, 0)
     scheduler._note_acquired(tmp_path, me, [job(1, "running"), me, younger])    # a running job is not passed
-    assert jobqueue.bypass_count(tmp_path / "queue") == 0
+    assert counts() == (0, 0)
     scheduler._note_acquired(tmp_path, me, [me, younger], beside=True)          # it passed a younger preview
-    assert jobqueue.bypass_count(tmp_path / "queue") == 1
+    scheduler._note_acquired(tmp_path, younger, [older, younger], beside=True)
+    assert counts() == (0, 2)
+    scheduler._note_acquired(tmp_path, older, [older, me])                      # the first of the line went
+    assert counts() == (0, 0)
 
 
 BIG_MIB, SMALL = 8000.0, scheduler.Need(1, False, 100.0, 0.0, 5.0)
@@ -251,6 +261,8 @@ BIG_MIB, SMALL = 8000.0, scheduler.Need(1, False, 100.0, 0.0, 5.0)
     ({}, True),
     ({"estimate": None}, False),                        # nobody knows how long it takes
     ({"estimate": scheduler.BESIDE_S + 1}, False),
+    ({"guess": True}, False),                           # nor when the time is only a guess
+    ({"guess": True, "need": scheduler.Need(0, False, 100.0, 0.0, 0.0)}, True),     # it keeps no slot from anybody
     ({"need": scheduler.Need(1, True, 100.0, 0.0, 5.0)}, False),
     ({"need": scheduler.Need(2, False, 100.0, 0.0, 5.0)}, False),
     ({"front": {"waitReason": None}}, False),           # it has not looked yet: it may start now
@@ -258,6 +270,7 @@ BIG_MIB, SMALL = 8000.0, scheduler.Need(1, False, 100.0, 0.0, 5.0)
     ({"front": {"need": SMALL.to_json()}}, False),      # it fits: its turn
     ({"front": None}, True),                            # an unreadable sidecar is a whole-machine job
     ({"used": 12700.0}, False),                         # the small one does not fit either
+    ({"front": {"source": "api"}}, False),              # the user waits for this one on the screen
 ])
 def test_a_small_job_starts_beside_only_when_nobody_ahead_can(changed, passes):
     profile = scheduler.MachineProfile(cpu_slots=2)
@@ -267,7 +280,7 @@ def test_a_small_job_starts_beside_only_when_nobody_ahead_can(changed, passes):
     front = changed.get("front", {})
     ahead = scheduler.Job(ticket(5, "short"), {**big, "waitReason": "x", **front} if front is not None else {"waitReason": "x"})
     running = scheduler.Job(ticket(1, "long"), {**info, "state": "running", "need": scheduler.Need(1, False, 2000.0, 0.0, 30.0).to_json()})
-    me = scheduler.Job(ticket(3, "long"), {**info, "estimateS": changed.get("estimate", 30.0)})
+    me = scheduler.Job(ticket(3, "long"), {**info, "estimateS": changed.get("estimate", 30.0), "guess": changed.get("guess", False)})
     usage = Usage(cpu_percent=30.0, ram_used_mib=changed.get("used", 9000.0), ram_total_mib=15000.0)
     assert scheduler.fits_beside(me, changed.get("need", SMALL), [ahead], [running, ahead, me], usage, profile) is passes
     if passes:      # behind the first, a job that fits but never passes anybody (the API, a long one) is no obstacle
@@ -276,6 +289,48 @@ def test_a_small_job_starts_beside_only_when_nobody_ahead_can(changed, passes):
             second = scheduler.Job(ticket(2, "long"), {**info, "waitReason": "x", "need": SMALL.to_json(), **more})
             assert scheduler.fits_beside(me, changed.get("need", SMALL), [ahead, second], [running, ahead, second, me],
                                          usage, profile) is expected
+
+
+def test_the_free_slot_goes_to_the_short_tests_while_a_whole_machine_job_waits_for_the_other():
+    """24/12/2026: a suite with 369 s to go, the end-to-end tests waiting for both slots and two tests of 30 s behind them. The
+    short ones pass, unless what they declare does not fit: 52% of CPU each, the whole suite's, against the 50% of the first."""
+    profile = scheduler.MachineProfile(cpu_slots=2)
+    job = lambda n, state, need, **more: scheduler.Job(jobqueue.parse_ticket(Path(f"{n:020d}-{n}-long-{n:020d}-0.ticket")), {
+        "schema": scheduler.TICKET_SCHEMA, "version": 1, "state": state, "need": need.to_json(), "waitReason": "x", "source": "python", **more})
+    suite = job(1, "running", scheduler.Need(1, False, 1596.0, 181.0, 50.0), remainingS=369.0)
+    whole = job(4, "waiting", scheduler.whole_machine(profile, True), remainingS=362.0)
+    usage = Usage(cpu_percent=18.0, ram_used_mib=9500.0, ram_total_mib=15462.0, vram_used_mib=2100.0, vram_total_mib=8100.0)
+
+    def passes(cpu):
+        need = scheduler.Need(1, False, 1043.0, 181.0, cpu)
+        first, second = job(2, "waiting", need, remainingS=30.0), job(3, "waiting", need, remainingS=29.0)
+        jobs = [suite, whole, first, second]
+        return (scheduler.fits_beside(first, need, [whole], jobs, usage, profile),
+                scheduler.fits_beside(second, need, [whole, first], jobs, usage, profile))
+    assert passes(20.0) == (True, False)                # one at a time: the second goes when the first has started
+    assert passes(52.0) == (False, False)
+
+
+def test_a_job_without_a_slot_waits_only_for_memory_and_never_joins_a_whole_machine_job(tmp_path):
+    """The light test runs: seconds long, one at a time, beside any suite (run_tests.py, «lanes»)."""
+    profile = scheduler.MachineProfile(cpu_slots=2)
+    light = scheduler.Need(0, False, 900.0, 0.0, 0.0)
+    suite = scheduler.Need(2, False, 3000.0, 0.0, 90.0)
+    usage = lambda used, cpu=99.0: Usage(cpu_percent=cpu, ram_used_mib=used, ram_total_mib=15000.0)
+    held, _ = scheduler.try_slots(tmp_path, suite, profile)
+    try:
+        slots, why = scheduler.try_slots(tmp_path, light, profile)
+        assert slots is not None and slots.names == [] and why == ""
+    finally:
+        held.release()
+    assert scheduler.admission(light, [suite], usage(11000.0), profile) == (True, [])
+    fits, why = scheduler.admission(light, [suite], usage(12000.0), profile)                # 85% of 15000 is 12750
+    assert not fits and len(why) == 1 and why[0].startswith("RAM")
+    assert not scheduler.admission(light, [], usage(13000.0), profile)[0]                   # full from outside
+    assert not scheduler.admission(light, [scheduler.whole_machine(profile)], usage(1000.0, 1.0), profile)[0]
+    # one that asks for the GPU is no light job, and the others still answer for CPU
+    assert not scheduler.admission(replace(light, gpu=True, cpu_percent=1.0), [suite], usage(1000.0), profile)[0]
+    assert not scheduler.admission(replace(light, cpu_slots=1, cpu_percent=1.0), [suite], usage(1000.0), profile)[0]
 
 
 # --------------------------------------------------------------------------- measurement and the heavy lock

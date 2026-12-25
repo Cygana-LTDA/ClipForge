@@ -530,6 +530,36 @@
           }
         }
       }
+    },
+    {
+      "id": "test.track-scene",
+      "version": 1,
+      "name": "Cena com valor animado",
+      "description": "Valor animado contado do início da cena.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "x": {
+          "type": "track",
+          "required": true,
+          "min": -2000,
+          "max": 2000
+        }
+      }
     }
   ],
   "elements": [
@@ -701,6 +731,441 @@
           "values": [
             "pixel-person"
           ]
+        }
+      }
+    },
+    {
+      "id": "test.track",
+      "version": 1,
+      "name": "Valor animado",
+      "description": "Um valor animado em cada lugar em que o contrato o aceita.",
+      "category": "test",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "opacity": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 1
+          },
+          "min": 0,
+          "max": 1
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "min": -2000,
+          "max": 2000
+        },
+        "copies": {
+          "type": "list",
+          "required": false,
+          "of": {
+            "type": "object",
+            "fields": {
+              "scale": {
+                "type": "track",
+                "required": true,
+                "min": 0.05,
+                "max": 4
+              }
+            }
+          },
+          "min": 1,
+          "max": 4
+        }
+      }
+    },
+    {
+      "id": "motion.move",
+      "version": 1,
+      "name": "Mover camada",
+      "description": "Só as props que as regras de camada hospedada e de valor animado leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "layerRef",
+          "required": true
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        }
+      }
+    },
+    {
+      "id": "motion.move",
+      "version": 2,
+      "name": "Mover camada",
+      "description": "Só as props que as regras de camada hospedada e de valor animado leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "layerRef",
+          "required": true
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "y": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "pivotY": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 1920
+        },
+        "squash": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 0.3
+        }
+      }
+    },
+    {
+      "id": "motion.move",
+      "version": 3,
+      "name": "Mover camadas juntas",
+      "description": "Só as props que as regras de camada hospedada e de valor animado leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 31,
+          "of": {
+            "type": "layerRef"
+          }
+        },
+        "x": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "y": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3840,
+          "max": 3840
+        },
+        "pivotY": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 1920
+        },
+        "squash": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 0.3
+        },
+        "rotation": {
+          "type": "track",
+          "required": false,
+          "default": {
+            "value": 0
+          },
+          "min": -3600,
+          "max": 3600
+        }
+      }
+    },
+    {
+      "id": "motion.path",
+      "version": 1,
+      "name": "Andar por um caminho",
+      "description": "Só as props que as regras de camada hospedada e de caminho leem.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "path": {
+          "type": "path",
+          "required": true
+        },
+        "progress": {
+          "type": "track",
+          "required": true,
+          "along": "path",
+          "min": -100,
+          "max": 100
+        },
+        "layers": {
+          "type": "list",
+          "required": true,
+          "min": 1,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "content": {
+                "type": "layerRef",
+                "required": true
+              },
+              "anchorX": {
+                "type": "integer",
+                "required": true,
+                "min": 0,
+                "max": 1920
+              },
+              "anchorY": {
+                "type": "integer",
+                "required": true,
+                "min": 0,
+                "max": 1920
+              },
+              "facing": {
+                "type": "number",
+                "required": false,
+                "default": 0,
+                "min": -180,
+                "max": 180
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "motion.pattern",
+      "version": 1,
+      "name": "Padrão de teste",
+      "description": "Outra camada da cena desenhada muitas vezes por uma regra.",
+      "category": "motion",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "content": {
+          "type": "layerRef",
+          "required": true
+        },
+        "rule": {
+          "type": "pattern",
+          "required": true
+        },
+        "anchorX": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 1920
+        },
+        "anchorY": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 1920
+        }
+      }
+    },
+    {
+      "id": "data.ghost-icon",
+      "version": 1,
+      "name": "Ícone de fundo",
+      "description": "Só para as regras de camada hospedada.",
+      "category": "data",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {}
+    },
+    {
+      "id": "map.route",
+      "version": 1,
+      "name": "Rota no mapa",
+      "description": "Só para a regra da borda do mapa.",
+      "category": "map",
+      "durationRule": {
+        "kind": "range",
+        "minFrames": 1,
+        "maxFrames": 5400
+      },
+      "constraints": {
+        "sizes": [
+          {
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        "alpha": true,
+        "requiresGpu": false
+      },
+      "props": {
+        "stops": {
+          "type": "list",
+          "required": true,
+          "min": 2,
+          "max": 8,
+          "of": {
+            "type": "object",
+            "fields": {
+              "lat": {
+                "type": "number",
+                "required": true,
+                "min": -90,
+                "max": 90
+              },
+              "lon": {
+                "type": "number",
+                "required": true,
+                "min": -180,
+                "max": 180
+              }
+            }
+          }
+        },
+        "projection": {
+          "type": "enum",
+          "required": false,
+          "default": "equal-earth",
+          "values": [
+            "equal-earth",
+            "azimuthal-equal-area"
+          ]
+        },
+        "focus": {
+          "type": "list",
+          "required": false,
+          "min": 0,
+          "max": 8,
+          "of": {
+            "type": "text",
+            "minChars": 2,
+            "maxChars": 2,
+            "maxLines": 1
+          }
+        },
+        "centerLongitude": {
+          "type": "number",
+          "required": false,
+          "min": -180,
+          "max": 180
         }
       }
     }

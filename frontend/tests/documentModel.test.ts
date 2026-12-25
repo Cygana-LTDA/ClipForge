@@ -18,3 +18,8 @@ test('a new scene starts with a surface the brand has', () => {
   const entry = { id: 'test.ground', version: 1, durationRule: { kind: 'fixed', frames: 30 }, props: { surface: { ...surface, required: true } } } as unknown as CatalogEntry
   assert.deepEqual(templateScene(entry, 'Cena', context).props, { surface: 'mesa' })
 })
+
+test('a new animated value is a fixed one inside its range', () => {
+  assert.deepEqual(blankValue({ type: 'track', min: -5, max: 5 }, context), { value: 0 })
+  assert.deepEqual(blankValue({ type: 'track', min: 0.05, max: 4 }, context), { value: 0.05 })
+})

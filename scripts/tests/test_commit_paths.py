@@ -1,4 +1,5 @@
 """scripts/commit_paths.py on throwaway repositories: one agent's part of a shared worktree."""
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -177,3 +178,64 @@ def test_a_take_that_matches_nothing_refuses_even_beside_one_that_does(repo, cap
     head = git(repo, "rev-parse", "HEAD")
     assert commit_paths.main(["-m", "x", "--take", "doc.html", "frase nova", "--take", "doc.html", "não existe"]) == 2
     assert "não existe" in capsys.readouterr().err and git(repo, "rev-parse", "HEAD") == head
+
+
+def codes(repo: Path, capsys, path: str = "doc.html") -> list[str]:
+    capsys.readouterr()
+    assert commit_paths.main(["--list", path]) == 0
+    return re.findall(r"^\d+\. .*?\[(\w+)\]", capsys.readouterr().out, re.M)
+
+
+def test_my_lines_that_the_pattern_misses_are_told(repo, capsys):
+    """An agent's own `<ul>` stayed out in silence and asked for a second commit (24/12/2026)."""
+    write(repo / "doc.html", *DOC[:4], "<ul>", "<li>minha</li>", "</ul>", *DOC[4:])
+    assert commit_paths.main(["-m", "x", "--take-lines", "doc.html", "minha"]) == 0
+    out = capsys.readouterr().out
+    assert "2 linha(s) que o padrão não cita ficam de fora" in out and "+ <ul>" in out and "+ </ul>" in out
+    assert committed(repo, "doc.html") == [*DOC[:4], "<li>minha</li>", *DOC[4:]]
+
+
+def test_what_another_agent_took_out_of_the_hunk_is_told(repo, capsys):
+    """Two items that another agent had deleted beside mine went in and nothing said so (24/12/2026)."""
+    write(repo / "doc.html", *DOC[:3], "o item novo, que é da minha entrega", *DOC[5:])
+    assert commit_paths.main(["-m", "x", "--dry-run", "--take", "doc.html", "item novo"]) == 0
+    out = capsys.readouterr().out
+    assert "ATENÇÃO: entram também 2 linha(s)" in out and "- linha 4" in out and "- linha 5" in out
+
+
+def test_lines_that_changed_in_number_are_split_when_nothing_is_guessed(repo, capsys):
+    write(repo / "doc.html", *DOC[:4], "linha 5, minha", "outra minha, que é nova", "<alheia>", *DOC[5:])
+    assert commit_paths.main(["-m", "x", "--take-lines", "doc.html", "minha"]) == 0, capsys.readouterr()
+    assert committed(repo, "doc.html") == [*DOC[:4], "linha 5, minha", "outra minha, que é nova", *DOC[5:]]
+    assert "+ <alheia>" in capsys.readouterr().out
+
+
+def test_the_codes_of_the_list_take_a_hunk_or_some_of_its_lines(repo, capsys):
+    write(repo / "doc.html", "nova no alto", *DOC[:3], "o item novo, que é da minha entrega", "<alheia>", *DOC[5:9], "alheia 10")
+    top, middle, _ = codes(repo, capsys)
+    assert commit_paths.main(["-m", "x", "--pick", "doc.html", f"{top},{middle}.3"]) == 0, capsys.readouterr()
+    assert committed(repo, "doc.html") == ["nova no alto", *DOC[:5], "o item novo, que é da minha entrega", *DOC[5:]]
+    out = capsys.readouterr().out
+    assert "3 linha(s) ficam de fora" in out and "- linha 4" in out and "+ <alheia>" in out
+
+
+def test_a_code_survives_what_others_do_and_dies_with_its_hunk(repo, capsys):
+    shared_edit(repo)
+    first, second, third = codes(repo, capsys)
+    lines = (repo / "doc.html").read_text(encoding="utf-8").splitlines()
+    write(repo / "doc.html", "alheia no alto", *lines)
+    assert codes(repo, capsys)[1:] == [first, second, third]
+    write(repo / "doc.html", *[line.replace("minha 9", "outra 9") for line in lines])
+    assert commit_paths.main(["-m", "x", "--pick", "doc.html", third]) == 2
+    assert "mudou desde a lista" in capsys.readouterr().err
+    assert commit_paths.main(["-m", "x", "--pick", "doc.html", f"{first}.7"]) == 2
+    assert "tem 1 linha(s)" in capsys.readouterr().err
+    assert commit_paths.main(["-m", "x", "--pick", "doc.html", first, "--take", "doc.html", "outra"]) == 2
+    assert "de dois jeitos" in capsys.readouterr().err
+
+
+def test_equal_hunks_have_codes_of_their_own(repo, capsys):
+    write(repo / "doc.html", *DOC[:2], "igual", *DOC[2:6], "igual", *DOC[6:])
+    one, two = codes(repo, capsys)
+    assert one != two and commit_paths.main(["-m", "x", "--pick", "doc.html", two]) == 0
+    assert committed(repo, "doc.html") == [*DOC[:6], "igual", *DOC[6:]]

@@ -36,6 +36,9 @@ Se um agente com acesso ao repositório está conduzindo tudo, o caminho direto
    como gerados), `assets`, `tracks`, `narration.words[]` (índice e texto; os
    segundos só como contexto) e `currentRevision`. Sem transcrição o pacote é
    recusado (`animation.package_transcript_missing`).
+   O pacote segue o formato do projeto. Para uma peça horizontal, grave antes a
+   primeira revisão em 1920 × 1080 ou crie a animação como horizontal no Studio;
+   sem revisão, o pacote é o vertical.
 3. **Entregar ao autor**: o `pacote.json` e a narrativa aprovada. O autor
    devolve **um** arquivo `clipforge.animation-import` v1: o `basis` copiado
    sem alteração e o `document` (v2). As séries de dados com fonte ficam em

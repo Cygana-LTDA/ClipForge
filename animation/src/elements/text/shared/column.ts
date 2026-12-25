@@ -12,11 +12,14 @@ export type ColumnAlign = keyof typeof COLUMN;
 export const AREA_VALUES = ['post', 'ad'] as const;
 export type TextArea = (typeof AREA_VALUES)[number];
 const AD_COLUMN = { left: AD_FREE_AREA.left, width: AD_FREE_AREA.right - AD_FREE_AREA.left } as const;
-export const columnOf = (align: ColumnAlign, area: TextArea = 'post'): { left: number; width: number } => (area === 'ad' ? AD_COLUMN : COLUMN[align]);
+/** The column of the horizontal, inside its text area (docs/index.html#formato-video). An ad is only vertical, so `area` changes nothing there. */
+export const WIDE_COLUMN = { center: { left: 200, width: 1520 }, left: { left: 140, width: 1580 } } as const;
+export const columnOf = (align: ColumnAlign, area: TextArea = 'post', horizontal = false): { left: number; width: number } =>
+  horizontal ? WIDE_COLUMN[align] : area === 'ad' ? AD_COLUMN : COLUMN[align];
 export const ALIGN_VALUES: ColumnAlign[] = ['center', 'left'];
 
 /** Left edge of a line of `width` px in the column. */
-export function lineLeft(align: ColumnAlign, width: number, area?: TextArea): number {
-  const column = columnOf(align, area);
+export function lineLeft(align: ColumnAlign, width: number, area?: TextArea, horizontal?: boolean): number {
+  const column = columnOf(align, area, horizontal);
   return align === 'center' ? column.left + (column.width - width) / 2 : column.left;
 }

@@ -1,0 +1,1741 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "audio": {
+    "narration": {
+      "narrationRevisionId": "c2000000-0000-4000-8000-000000000062",
+      "transcriptRevisionId": "d2000000-0000-4000-8000-000000000062",
+      "transcriptContentHash": "a28f12b3118774013446c1d1be157482eb214c02e252637f248769aa0dcab62d"
+    }
+  },
+  "scenes": [
+    {
+      "id": "f1e00000-0000-4000-8000-000000000010",
+      "name": "O título entra e freia",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 72
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 1,
+          "props": {
+            "text": "1 de 4",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 2,
+          "props": {
+            "text": "O título entra e freia",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 4,
+          "props": {
+            "text": "Bom dia",
+            "x": 475,
+            "y": 810,
+            "size": 170,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000005",
+            "x": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": -900,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 7,
+          "props": {
+            "text": "Bom dia",
+            "x": 475,
+            "y": 1230,
+            "size": 170,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000008",
+            "x": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": -900,
+                  "curve": "speed(0.1,0.35)"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000020",
+      "name": "O título entra e freia (de novo)",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "1 de 4, de novo",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000013",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "O título entra e freia",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000014",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000015",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "text": "Bom dia",
+            "x": 475,
+            "y": 810,
+            "size": 170,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000016",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000015",
+            "x": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": -900,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 42,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000017",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000018",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "text": "Bom dia",
+            "x": 475,
+            "y": 1230,
+            "size": 170,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000019",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000018",
+            "x": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": -900,
+                  "curve": "speed(0.1,0.35)"
+                },
+                {
+                  "frame": 42,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000030",
+      "name": "O ícone cresce e gira",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 72
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000021",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000022",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 1,
+          "props": {
+            "text": "2 de 4",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000023",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 2,
+          "props": {
+            "text": "O ícone cresce e gira",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000024",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000025",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 4,
+          "props": {
+            "name": "gear",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000026",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000025",
+            "pivotX": 475,
+            "pivotY": 810,
+            "scale": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0.3,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 1
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": -180,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 27,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000027",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000028",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 7,
+          "props": {
+            "name": "gear",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000029",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000028",
+            "pivotX": 475,
+            "pivotY": 1230,
+            "scale": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0.3,
+                  "curve": "speed(0.2,0.5)"
+                },
+                {
+                  "frame": 52,
+                  "value": 1
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": -180,
+                  "curve": "speed(0.2,0.5)"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 27,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000040",
+      "name": "O ícone cresce e gira (de novo)",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000031",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000032",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "2 de 4, de novo",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000033",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "O ícone cresce e gira",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000034",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000035",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "name": "gear",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000036",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000035",
+            "pivotX": 475,
+            "pivotY": 810,
+            "scale": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0.3,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 42,
+                  "value": 1
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": -180,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 42,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 17,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000037",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000038",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "name": "gear",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000039",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000038",
+            "pivotX": 475,
+            "pivotY": 1230,
+            "scale": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0.3,
+                  "curve": "speed(0.2,0.5)"
+                },
+                {
+                  "frame": 42,
+                  "value": 1
+                }
+              ]
+            },
+            "rotation": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": -180,
+                  "curve": "speed(0.2,0.5)"
+                },
+                {
+                  "frame": 42,
+                  "value": 0
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 17,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000050",
+      "name": "A pasta sai acelerando",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 72
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000041",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000042",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 1,
+          "props": {
+            "text": "3 de 4",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000043",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 2,
+          "props": {
+            "text": "A pasta sai acelerando",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000044",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000045",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 4,
+          "props": {
+            "name": "folder",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000046",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000045",
+            "x": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 800
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 1,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 8,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000047",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000048",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 7,
+          "props": {
+            "name": "folder",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000049",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000048",
+            "x": {
+              "points": [
+                {
+                  "frame": 22,
+                  "value": 0,
+                  "curve": "speed(0.7,1)"
+                },
+                {
+                  "frame": 52,
+                  "value": 800
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 1,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 8,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000060",
+      "name": "A pasta sai acelerando (de novo)",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000051",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000052",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "3 de 4, de novo",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000053",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "A pasta sai acelerando",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000054",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000055",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "name": "folder",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000056",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000055",
+            "x": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 42,
+                  "value": 800
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 1,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 8,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000057",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000058",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "name": "folder",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000059",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000058",
+            "x": {
+              "points": [
+                {
+                  "frame": 12,
+                  "value": 0,
+                  "curve": "speed(0.7,1)"
+                },
+                {
+                  "frame": 42,
+                  "value": 800
+                }
+              ]
+            },
+            "opacity": {
+              "points": [
+                {
+                  "frame": 1,
+                  "value": 0,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 8,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000073",
+      "name": "Entra na palavra «agora»",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 72
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000061",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000062",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 1,
+          "props": {
+            "text": "4 de 4",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000063",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 2,
+          "props": {
+            "text": "Entra na palavra «agora»",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000064",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 3,
+          "props": {
+            "text": "Narração: «Quando eu digo agora, a peça entra.»",
+            "x": 475,
+            "y": 410,
+            "size": 35,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000065",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 4,
+          "props": {
+            "text": "agora",
+            "x": 475,
+            "y": 490,
+            "size": 76,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000066",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000065",
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0,
+                  "curve": "hold"
+                },
+                {
+                  "word": 3,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000067",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 6,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000068",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 7,
+          "props": {
+            "name": "key",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000069",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000068",
+            "x": {
+              "points": [
+                {
+                  "word": 3,
+                  "value": -700,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000070",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 9,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000071",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 10,
+          "props": {
+            "name": "key",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000072",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 72,
+          "z": 11,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000071",
+            "x": {
+              "points": [
+                {
+                  "word": 3,
+                  "value": -700,
+                  "curve": "speed(0.1,0.35)"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1e00000-0000-4000-8000-000000000086",
+      "name": "Entra na palavra «agora» (de novo)",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f1e00000-0000-4000-8000-000000000074",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 0,
+          "props": {
+            "color": "#14181F"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000075",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "text": "4 de 4, de novo",
+            "x": 475,
+            "y": 245,
+            "size": 44,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000076",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "text": "Entra na palavra «agora»",
+            "x": 475,
+            "y": 325,
+            "size": 68,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000077",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {
+            "text": "Narração: «Quando eu digo agora, a peça entra.»",
+            "x": 475,
+            "y": 410,
+            "size": 35,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000078",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "text": "agora",
+            "x": 475,
+            "y": 490,
+            "size": 76,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000079",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000078",
+            "opacity": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0,
+                  "curve": "hold"
+                },
+                {
+                  "word": 10,
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000080",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "text": "Sem ritmo",
+            "x": 475,
+            "y": 610,
+            "size": 56,
+            "color": "#B8C0CC"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000081",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "name": "key",
+            "x": 335,
+            "y": 670,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000082",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000081",
+            "x": {
+              "points": [
+                {
+                  "word": 10,
+                  "value": -700,
+                  "curve": "linear"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000083",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 9,
+          "props": {
+            "text": "Com ritmo",
+            "x": 475,
+            "y": 1030,
+            "size": 56,
+            "color": "#6FC3FF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000084",
+          "element": {
+            "id": "diagram.icon-draw",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 10,
+          "props": {
+            "name": "key",
+            "x": 335,
+            "y": 1090,
+            "size": 280,
+            "strokeWidth": 9,
+            "drawFrames": 1,
+            "color": "#FFFFFF"
+          }
+        },
+        {
+          "id": "f1e00000-0000-4000-8000-000000000085",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 11,
+          "props": {
+            "content": "f1e00000-0000-4000-8000-000000000084",
+            "x": {
+              "points": [
+                {
+                  "word": 10,
+                  "value": -700,
+                  "curve": "speed(0.1,0.35)"
+                },
+                {
+                  "frame": 52,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

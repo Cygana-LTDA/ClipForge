@@ -1,11 +1,13 @@
 import { useBrand, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrame } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
 import { useCardStyle } from '../../shared/card.tsx';
 import { useCues } from '../../shared/gesture.tsx';
 import { useTitleFace } from '../../text/shared/face.ts';
 import { cameraAt } from './logic.ts';
+import { TimelineLane } from './TimelineLane.tsx';
 import type { TimelineScrollProps } from './manifest.ts';
 
 const STEP = 320;
@@ -22,6 +24,7 @@ const BOTTOM = 1380;
 /** data.timeline-scroll v1. */
 export function TimelineScroll({ props }: { props: TimelineScrollProps }) {
   const frame = useFrame();
+  const { horizontal } = useScreen();
   const { motion } = useBrand();
   const surface = useSurface();
   const face = useTitleFace();
@@ -31,6 +34,7 @@ export function TimelineScroll({ props }: { props: TimelineScrollProps }) {
   const { outline: line, track: inactive } = surface;
   const cues = useCues(props.items.length, props.cueWords, props.hold + props.scroll);
   const { position, current } = cameraAt(frame, cues, props.scroll, motion.enterCurve);
+  if (horizontal) return <TimelineLane props={props} position={position} current={current} />;
   const centerOf = (index: number) => props.y + (index - position) * STEP;
   const clamp = (y: number) => Math.max(TOP, Math.min(BOTTOM, y));
   const lineTop = clamp(centerOf(0));

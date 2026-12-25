@@ -91,7 +91,7 @@
         },
         {
           "id": "3ec45627-8114-48e8-9584-2763e93dd176",
-          "element": {"id": "data.bar-reveal", "version": 1},
+          "element": {"id": "data.bar-reveal", "version": 2},
           "startFrame": 0,
           "endFrame": 75,
           "z": 1,

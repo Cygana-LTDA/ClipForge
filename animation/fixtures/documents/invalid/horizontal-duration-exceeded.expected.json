@@ -1,0 +1,13 @@
+{
+  "document": "horizontal-duration-exceeded.json",
+  "context": "../../context/formats.context.json",
+  "note": "36001 quadros passam dos 20 min da horizontal.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "document.duration_exceeded",
+      "path": "/scenes"
+    }
+  ]
+}

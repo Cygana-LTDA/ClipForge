@@ -1,0 +1,250 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 10,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "x": {
+              "link": "scene.progress",
+              "to": [
+                0,
+                880
+              ]
+            },
+            "opacity": {
+              "link": "video.progress",
+              "from": [
+                0,
+                0.2
+              ],
+              "curve": "ease-out"
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "x": {
+              "link": "other.value",
+              "of": "a1000000-0000-4000-8000-000000000001",
+              "prop": "x",
+              "from": [
+                0,
+                880
+              ],
+              "to": [
+                0,
+                1
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 3,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 4,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000003",
+              "a1000000-0000-4000-8000-000000000005"
+            ],
+            "rotation": {
+              "link": "layer.progress",
+              "to": [
+                0,
+                90
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 5,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000006"
+            ],
+            "rotation": {
+              "link": "other.value",
+              "of": "a1000000-0000-4000-8000-000000000004",
+              "prop": "rotation",
+              "from": [
+                0,
+                90
+              ],
+              "to": [
+                0,
+                -90
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 6,
+          "props": {
+            "x": {
+              "link": "other.x",
+              "of": "a1000000-0000-4000-8000-000000000003",
+              "at": [
+                540,
+                960
+              ],
+              "from": [
+                0,
+                1080
+              ],
+              "to": [
+                0,
+                1080
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 7,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000008"
+            ],
+            "x": {
+              "link": "other.x",
+              "of": "a1000000-0000-4000-8000-000000000003",
+              "at": [
+                540,
+                960
+              ],
+              "from": [
+                0,
+                1080
+              ],
+              "to": [
+                0,
+                1080
+              ],
+              "offsetFrames": 5
+            },
+            "y": {
+              "link": "other.y",
+              "of": "a1000000-0000-4000-8000-000000000003",
+              "at": [
+                540,
+                960
+              ],
+              "from": [
+                0,
+                1080
+              ],
+              "to": [
+                0,
+                1080
+              ],
+              "wobble": {
+                "amount": 3,
+                "hz": 1,
+                "smooth": 0.5,
+                "seed": 4
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 8,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 9,
+          "props": {
+            "copies": [
+              {
+                "scale": {
+                  "link": "layer.progress",
+                  "to": [
+                    1,
+                    2
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

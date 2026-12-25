@@ -1,5 +1,6 @@
 import { useFontFamily, useSurface, useColor } from '../../../runtime/environment.tsx';
 import { useFrameInfo, useSceneHeld } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
@@ -8,7 +9,7 @@ import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
 import { captionChunks, displayWord, type ChunkRules } from './chunks.ts';
 import { chunkEntrance } from './CaptionView.tsx';
-import { BRAND_CAPTION, WINDOW_CAPTION, windowCaptionLines } from './layout.ts';
+import { brandCaptionBox, WIDE_WINDOW_CAPTION, WINDOW_CAPTION, windowCaptionLines } from './layout.ts';
 import type { CaptionPropsV2 } from './manifest.ts';
 
 /**
@@ -21,6 +22,8 @@ export function WindowCaption({ props, rules }: { props: CaptionPropsV2; rules: 
   // As in ContainerCaption: nothing in the outgoing scene of a transition.
   const held = useSceneHeld();
   const words = useNarrationWords();
+  const { horizontal } = useScreen();
+  const box = horizontal ? WIDE_WINDOW_CAPTION : WINDOW_CAPTION;
   const face = useTitleFace();
   const fontFamily = useFontFamily('display');
   const { card } = useSurface();
@@ -33,8 +36,8 @@ export function WindowCaption({ props, rules }: { props: CaptionPropsV2; rules: 
   // In a pause the last words stay: an empty window would look like something that failed to load.
   const chunk = chunks.filter((candidate) => candidate.showFrom <= absoluteFrame).pop()!;
   const { opacity, dy } = chunkEntrance('pill', absoluteFrame - first.showFrom);
-  const { width, height, bar, padding, lineHeight } = WINDOW_CAPTION;
-  const { size, lines } = windowCaptionLines(face, chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase)), props.size ?? WINDOW_CAPTION.size);
+  const { width, height, bar, padding, lineHeight } = box;
+  const { size, lines } = windowCaptionLines(face, chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase)), props.size ?? box.size, box);
   const keywords = new Set(props.keywords ?? []);
   return (
     <>
@@ -42,8 +45,8 @@ export function WindowCaption({ props, rules }: { props: CaptionPropsV2; rules: 
         style={{
           ...cardStyle,
           position: 'absolute',
-          left: (props.x ?? BRAND_CAPTION.x) - width / 2,
-          top: (props.y ?? WINDOW_CAPTION.y) - height / 2,
+          left: (props.x ?? brandCaptionBox(horizontal).x) - width / 2,
+          top: (props.y ?? box.y) - height / 2,
           width,
           height,
           boxSizing: 'border-box',

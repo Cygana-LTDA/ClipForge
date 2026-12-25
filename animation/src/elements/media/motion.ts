@@ -54,19 +54,44 @@ export function clampFocus(focus: number, scale: number): number {
   return Math.min(Math.max(focus, half), 1 - half);
 }
 
+/** Eased 0–1 from the first to the last frame. */
+function kenBurnsProgress(frame: number, durationFrames: number, easing: KenBurnsEasing): number {
+  return EASINGS[easing](Math.min(Math.max(frame / Math.max(durationFrames - 1, 1), 0), 1));
+}
+
 /**
  * Zoom and pan at `frame` of a layer or scene `durationFrames` long: progress
  * runs 0 → 1 from the first to the last frame (a 1-frame duration stays at 0).
  * The focus is put at the center of the `width` × `height` box.
  */
 export function kenBurnsState(frame: number, durationFrames: number, params: KenBurnsParams, width: number, height: number): KenBurnsState {
-  const span = Math.max(durationFrames - 1, 1);
-  const progress = Math.min(Math.max(frame / span, 0), 1);
-  const eased = EASINGS[params.easing](progress);
+  const eased = kenBurnsProgress(frame, durationFrames, params.easing);
   const scale = lerp(params.zoomFrom, params.zoomTo, eased);
   const focusX = clampFocus(lerp(params.fromX, params.toX, eased) / 100, scale);
   const focusY = clampFocus(lerp(params.fromY, params.toY, eased) / 100, scale);
   return { scale, tx: -scale * (focusX - 0.5) * width, ty: -scale * (focusY - 0.5) * height };
+}
+
+/**
+ * The zoom of a picture shown whole (`fit: whole`): the same move, scaled so that the closest moment is the picture
+ * exactly fitted to its box. The camera still comes in or goes out, and no moment cuts the subject.
+ */
+export function wholeZoom(frame: number, durationFrames: number, params: KenBurnsParams): number {
+  return kenBurnsState(frame, durationFrames, params, 0, 0).scale / Math.max(params.zoomFrom, params.zoomTo);
+}
+
+/** Where the camera is over a picture taller than its box (`fit: travel`), 0–1 of the way on each axis, and its zoom. */
+export function travelState(frame: number, durationFrames: number, params: KenBurnsParams): { x: number; y: number; scale: number } {
+  const eased = kenBurnsProgress(frame, durationFrames, params.easing);
+  return { x: lerp(params.fromX, params.toX, eased) / 100, y: lerp(params.fromY, params.toY, eased) / 100, scale: lerp(params.zoomFrom, params.zoomTo, eased) };
+}
+
+/**
+ * CSS `transform` of the picture under a travelling camera. The percent is of the picture itself, whose height only the
+ * browser knows: at 0 its top is on the top of the box, at 1 its bottom is on the bottom.
+ */
+export function travelTransform(y: number, boxHeight: number): string {
+  return `translateY(calc(${(y * boxHeight).toFixed(3)}px - ${(y * 100).toFixed(4)}%))`;
 }
 
 /** CSS `transform` of a Ken Burns state (fixed precision: the string is part of the frame hash). */

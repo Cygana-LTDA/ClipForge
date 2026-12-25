@@ -1,3 +1,4 @@
+using ClipForge.Api;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
@@ -23,7 +24,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = ClipForgeServices.ContentRoot(args) });
 
 builder.WebHost.UseUrls(builder.Configuration["Urls"] ?? "http://127.0.0.1:5187");
 var maxUploadBytes = builder.Configuration.GetValue<long?>("Storage:MaxUploadBytes") ?? 10L * 1024 * 1024 * 1024;
@@ -32,84 +33,7 @@ builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLi
 var dataRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Storage:DataRoot"] ?? "../../../data"));
 Directory.CreateDirectory(dataRoot);
 
-builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
-builder.Services.AddSingleton(new AppPaths(dataRoot));
-builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite($"Data Source={Path.Combine(dataRoot, "database", "clipforge.db")}"));
-builder.Services.AddSingleton<ProcessRunner>();
-builder.Services.AddSingleton<IExternalProcessRunner>(sp => sp.GetRequiredService<ProcessRunner>());
-builder.Services.AddSingleton<MediaService>();
-builder.Services.AddSingleton<TranscriptionAudioCache>();
-builder.Services.AddSingleton<RenderValidationService>();
-builder.Services.AddSingleton<TranscriptService>();
-builder.Services.AddSingleton<TranscriptRevisionService>();
-builder.Services.AddSingleton<YoutubeDownloadService>();
-builder.Services.AddSingleton<DownloadedVideoStorage>();
-builder.Services.AddSingleton<DownloadProgressStore>();
-builder.Services.AddSingleton<DownloadCoordinator>();
-builder.Services.AddSingleton<DownloadImportCoordinator>();
-builder.Services.AddSingleton<DownloadBatchService>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<DownloadBatchService>());
-builder.Services.AddHttpClient("youtube-feed", client => client.Timeout = TimeSpan.FromSeconds(30));
-builder.Services.AddSingleton<ITranscriptSnapshotReader, TranscriptSnapshotReader>();
-builder.Services.AddSingleton<ICandidateParserValidator, CandidateParserValidator>();
-builder.Services.AddSingleton<IBoundaryRefiner, BoundaryRefiner>();
-builder.Services.AddSingleton<ICandidateDeduplicator, CandidateDeduplicator>();
-builder.Services.AddSingleton<AnalysisExchangeService>();
-builder.Services.AddSingleton<CandidateReviewService>();
-builder.Services.AddSingleton<EditorialQualityService>();
-builder.Services.AddSingleton<EditRevisionService>();
-builder.Services.AddSingleton<SequenceSourceReader>();
-builder.Services.AddSingleton<SourcePiecesWriter>();
-builder.Services.AddSingleton<SourcePiecesService>();
-builder.Services.AddSingleton<LocalSourceImporter>();
-builder.Services.AddSingleton<SequenceService>();
-builder.Services.AddSingleton<EditorActivityService>();
-builder.Services.AddSingleton<SequenceBrollAssets>();
-builder.Services.AddSingleton<SequenceGraphicsAssets>();
-builder.Services.AddSingleton<SequenceReviewRenderer>();
-builder.Services.AddSingleton<SequenceReviewService>();
-builder.Services.AddSingleton<SequenceAccountVariantMedia>();
-builder.Services.AddSingleton<SequenceAccountVariantService>();
-builder.Services.AddSingleton<ClipProductionService>();
-builder.Services.AddSingleton<WaveformService>();
-builder.Services.AddSingleton<PerformanceImportService>();
-builder.Services.AddSingleton<SandboxPerformanceProviderService>();
-builder.Services.AddSingleton<EditorialPreparationService>();
-builder.Services.AddSingleton<ProjectDeletionService>();
-builder.Services.AddSingleton<ProductionArtifactStore>();
-builder.Services.AddSingleton<ProductionProjectService>();
-builder.Services.AddOpportunities(builder.Configuration);
-builder.Services.AddSingleton<VideoPlanService>();
-builder.Services.AddSingleton<ResearchDossierService>();
-builder.Services.AddSingleton<RadarStore>();
-builder.Services.AddSingleton<RadarReferenceService>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<RadarReferenceService>());
-builder.Services.AddSingleton<EnglishScriptService>();
-builder.Services.AddSingleton<INarrationWorker, NarrationWorker>();
-builder.Services.AddSingleton<INarrationTranscriber, WhisperNarrationTranscriber>();
-builder.Services.AddSingleton<NarrationService>();
-builder.Services.AddVisualAssets(builder.Configuration);
-builder.Services.AddSingleton<INarrativeRenderer, NarrativeRenderer>();
-builder.Services.AddSingleton<TimelineService>();
-builder.Services.AddSingleton<IApprovedTimelineOutput>(services => services.GetRequiredService<TimelineService>());
-builder.Services.AddProductionPublication();
-builder.Services.AddVerticalAds(builder.Configuration);
-builder.Services.AddMotion();
-builder.Services.AddAnimation();
-builder.Services.AddLibrary();
-builder.Services.AddSingleton(TimeProvider.System);
-// Machine scheduler (docs/index.html#agendador-regras): the API's heavy jobs take the CPU and GPU slots of this computer
-// through the same files as the ClipForge scripts. An invalid machine.json or job-resources.json throws here, when the
-// JobQueue is created at startup, so the API never runs with a guessed machine profile.
-builder.Services.AddSingleton(sp =>
-{
-    var logger = sp.GetRequiredService<ILogger<MachineScheduler>>();
-    var scheduler = MachineScheduler.FromEnvironment(logger);
-    logger.LogInformation("Agendador da máquina em {Directory}: {Profile}", scheduler.Directory, scheduler.Profile.Describe());
-    return scheduler;
-});
-builder.Services.AddSingleton<JobQueue>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
+builder.Services.AddClipForgeServices(builder.Configuration, dataRoot);
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p

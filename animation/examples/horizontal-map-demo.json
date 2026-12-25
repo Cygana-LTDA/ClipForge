@@ -1,0 +1,631 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "brand": "pixel",
+  "data": [
+    {
+      "id": "area-br",
+      "label": "Brasil — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          8515770
+        ],
+        [
+          2020,
+          8515770
+        ],
+        [
+          2021,
+          8515770
+        ],
+        [
+          2022,
+          8510420
+        ],
+        [
+          2023,
+          8510420
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-pt",
+      "label": "Portugal — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          92230
+        ],
+        [
+          2020,
+          92230
+        ],
+        [
+          2021,
+          92230
+        ],
+        [
+          2022,
+          92230
+        ],
+        [
+          2023,
+          92230
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    },
+    {
+      "id": "area-de",
+      "label": "Alemanha — área total (World Bank AG.SRF.TOTL.K2)",
+      "unit": "km²",
+      "curve": "step",
+      "points": [
+        [
+          2019,
+          357580
+        ],
+        [
+          2020,
+          357590
+        ],
+        [
+          2021,
+          357590
+        ],
+        [
+          2022,
+          357600
+        ],
+        [
+          2023,
+          357680
+        ]
+      ],
+      "source": {
+        "publisher": "World Bank",
+        "title": "Surface area (sq. km)",
+        "url": "https://data.worldbank.org/indicator/AG.SRF.TOTL.K2",
+        "accessedAt": "2026-12-14"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "f2f00000-0000-4000-8000-100000000001",
+      "name": "A = B × N",
+      "kind": "template",
+      "template": {
+        "id": "maps.compare",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 180
+      },
+      "props": {
+        "comparisons": [
+          {
+            "a": "BR",
+            "b": "PT",
+            "aData": "area-br",
+            "bData": "area-pt",
+            "subtitle": "Brasil vs. Portugal",
+            "seed": "br-pt"
+          },
+          {
+            "a": "BR",
+            "b": "DE",
+            "aData": "area-br",
+            "bData": "area-de",
+            "icon": "shape",
+            "subtitle": "Brasil vs. Alemanha",
+            "seed": "br-de"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000002",
+      "name": "Adesões à UE",
+      "kind": "template",
+      "template": {
+        "id": "maps.timeline",
+        "version": 1
+      },
+      "timing": {
+        "durationFrames": 90
+      },
+      "props": {
+        "keyframes": [
+          {
+            "year": 1958,
+            "codes": [
+              "BE",
+              "DE",
+              "FR",
+              "IT",
+              "LU",
+              "NL"
+            ],
+            "label": "Tratado de Roma"
+          },
+          {
+            "year": 2004,
+            "codes": [
+              "AT",
+              "BE",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "SE",
+              "SI",
+              "SK"
+            ],
+            "label": "Maior ampliação da história"
+          }
+        ],
+        "source": "Fonte: União Europeia — History of the European Union (países atuais do mapa)"
+      }
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000003",
+      "name": "Mesma escala, do menor ao maior",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 100
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000004",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000005",
+          "element": {
+            "id": "data.scale-compare",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 100,
+          "z": 2,
+          "props": {
+            "items": [
+              {
+                "code": "PT",
+                "label": "Portugal"
+              },
+              {
+                "code": "DE",
+                "label": "Alemanha",
+                "color": "accentHi"
+              },
+              {
+                "code": "BR",
+                "label": "Brasil",
+                "color": "#3DDC84"
+              },
+              {
+                "code": "RU",
+                "label": "Rússia",
+                "color": "#5AA9FF"
+              }
+            ],
+            "holdFrames": 10,
+            "pullFrames": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000006",
+      "name": "O mundo inteiro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000007",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000008",
+          "element": {
+            "id": "map.reveal",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "highlights": [
+              {
+                "code": "BR"
+              },
+              {
+                "code": "PT"
+              },
+              {
+                "code": "RU",
+                "color": "#5AA9FF"
+              }
+            ],
+            "mode": "draw",
+            "startFrame": 0,
+            "revealFrames": 14,
+            "stagger": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000009",
+      "name": "Mapa de um lado, texto do outro",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 40
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000010",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000011",
+          "element": {
+            "id": "map.reveal",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 2,
+          "props": {
+            "highlights": [
+              {
+                "code": "IT"
+              }
+            ],
+            "focus": [
+              "IT"
+            ],
+            "projection": "azimuthal-equal-area",
+            "left": 860,
+            "startFrame": 0
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000012",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 40,
+          "z": 3,
+          "props": {
+            "text": "A Itália cabe\ninteira ao lado\ndo texto",
+            "x": 470,
+            "y": 370,
+            "size": 96,
+            "align": "left"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000013",
+      "name": "Comprido e largo na mesma tela",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000014",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000015",
+          "element": {
+            "id": "map.flag-fill",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "code": "CL",
+            "right": 640
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000016",
+          "element": {
+            "id": "map.flag-fill",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 3,
+          "props": {
+            "code": "RU",
+            "left": 700
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000017",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 4,
+          "props": {
+            "text": "Chile",
+            "x": 368,
+            "y": 970,
+            "size": 64
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000018",
+          "element": {
+            "id": "basic.text",
+            "version": 2
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 5,
+          "props": {
+            "text": "Rússia",
+            "x": 1262,
+            "y": 970,
+            "size": 64
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000019",
+          "element": {
+            "id": "motion.move",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 9,
+          "props": {
+            "content": "f2f00000-0000-4000-8000-200000000016",
+            "x": {
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 500,
+                  "curve": "ease-out"
+                },
+                {
+                  "frame": 20,
+                  "value": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000020",
+      "name": "Território cheio de pontos",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 50
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000021",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000022",
+          "element": {
+            "id": "data.sprite-swarm",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 50,
+          "z": 2,
+          "props": {
+            "count": 400,
+            "icon": "dot",
+            "region": "RU",
+            "fillFrames": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2f00000-0000-4000-8000-100000000023",
+      "name": "Território que muda",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 60
+      },
+      "layers": [
+        {
+          "id": "f2f00000-0000-4000-8000-200000000024",
+          "element": {
+            "id": "basic.solid",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {
+            "color": "bg"
+          }
+        },
+        {
+          "id": "f2f00000-0000-4000-8000-200000000025",
+          "element": {
+            "id": "map.territory-morph",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {
+            "keyframes": [
+              {
+                "codes": [
+                  "BE",
+                  "DE",
+                  "FR",
+                  "IT",
+                  "LU",
+                  "NL"
+                ]
+              },
+              {
+                "codes": [
+                  "AT",
+                  "BE",
+                  "BG",
+                  "CY",
+                  "CZ",
+                  "DE",
+                  "DK",
+                  "EE",
+                  "ES",
+                  "FI",
+                  "FR",
+                  "GR",
+                  "HR",
+                  "HU",
+                  "IE",
+                  "IT",
+                  "LT",
+                  "LU",
+                  "LV",
+                  "NL",
+                  "PL",
+                  "PT",
+                  "RO",
+                  "SE",
+                  "SI",
+                  "SK"
+                ]
+              }
+            ],
+            "focus": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK"
+            ],
+            "projection": "azimuthal-equal-area"
+          }
+        }
+      ]
+    }
+  ]
+}

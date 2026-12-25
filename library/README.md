@@ -21,7 +21,8 @@ A regra de cada campo da ficha está em [`docs/index.html#biblioteca`](../docs/i
 & .venv/Scripts/python.exe -m library check
 ```
 
-A busca não acha um item de título em inglês? Acrescente a palavra ao `glossary.json`.
+A busca não acha um item de título em inglês? Acrescente a palavra ao `glossary.json`. Os ícones do motor entram pelo nome que o
+documento usa (`ship`), como etiqueta da peça que os desenha: um ícone novo precisa do nome em português ali, e um teste cobra.
 
 Item novo num módulo aparece sozinho. Módulo novo: um arquivo em `exporters/`, com `MODULE`, `inputs` e `export`, e o nome na
 lista `ALL`.

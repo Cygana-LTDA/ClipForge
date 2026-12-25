@@ -74,7 +74,7 @@ function BackdropImage({ asset }: { asset: string }) {
  * FullFrameGuard makes frames that only change HTML re-raster the whole frame
  * (references/new-template.md, "Armadilhas").
  */
-export function Handoff({ props, captionVersion = 1 }: { props: HandoffProps; captionVersion?: number }) {
+export function Handoff({ props, captionVersion = 1, iconVersion = 1 }: { props: HandoffProps; captionVersion?: number; iconVersion?: number }) {
   const { frame, durationInFrames, absoluteFrame } = useFrameInfo();
   const { colors } = useEnvironment();
   const words = useNarrationWords();
@@ -86,7 +86,7 @@ export function Handoff({ props, captionVersion = 1 }: { props: HandoffProps; ca
     return value.toUpperCase();
   };
   const sceneStart = absoluteFrame - frame;
-  const list = handoffModel({ props, frame, duration: durationInFrames, absoluteFrame, wordAt: wordClock(words, sceneStart, durationInFrames), color });
+  const list = handoffModel({ props, frame, duration: durationInFrames, absoluteFrame, wordAt: wordClock(words, sceneStart, durationInFrames), color, iconVersion });
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <Backdrop asset={props.backdrop} color={color(props.background)} />
@@ -114,4 +114,9 @@ export function Handoff({ props, captionVersion = 1 }: { props: HandoffProps; ca
 /** flow.handoff v2: the caption follows text.caption v5. */
 export function HandoffV2({ props }: { props: HandoffProps }) {
   return <Handoff props={props} captionVersion={5} />;
+}
+
+/** flow.handoff v3: v2 with the base of the laptop closed. */
+export function HandoffV3({ props }: { props: HandoffProps }) {
+  return <Handoff props={props} captionVersion={5} iconVersion={2} />;
 }

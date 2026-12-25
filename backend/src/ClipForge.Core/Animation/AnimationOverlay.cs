@@ -9,6 +9,8 @@ namespace ClipForge.Core.Animation;
 /// <para>Timing authority: the overlay holds the animation's own frames <c>[startFrame, endFrame)</c> one for one; the
 /// sequence only chooses where they start. There is no time stretch, so the composition must run at the sequence grid
 /// (30 fps).</para>
+/// <para>Size: an overlay has the format of its document, vertical or horizontal. Which sequence it may enter is the sequence's
+/// rule, not this one (<c>SequenceGraphics.SizeMismatch</c>).</para>
 /// <para>Audio: an overlay is silent (docs/index.html#animacao-overlay) and the sequence keeps its own mix. A revision with narration,
 /// music or Sonify is refused instead of silently dropping its audio, because its captions and timing were built for
 /// that audio. This is the conservative choice; allowing audio would need a sequence mix change.</para>

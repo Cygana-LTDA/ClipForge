@@ -140,6 +140,32 @@ def test_comandos(tmp_path,capsys):
     assert sons.main(['pista',str(l),str(t),str(tmp_path/'p.wav')])==2 and 'já existe' in capsys.readouterr().err and (tmp_path/'p.wav').read_bytes()==antes
     assert sons.main(['compor','valsa',str(t),str(tmp_path/'v.wav')])==2 and 'cygana_assalto' in capsys.readouterr().err
     assert sons.main(['gerar',str(tmp_path/'s'),'patinho:azul'])==2 and 'variante' in capsys.readouterr().err
+def test_musica_longa_pede_a_vez_e_cancelada_nao_deixa_nada(tmp_path,monkeypatch):
+    """Nada é composto aqui: a música é silêncio. A vez vale do começo da conta até a medida, e é devolvida também no cancelamento."""
+    import contextlib,types; from comandos import voz; monkeypatch.syspath_prepend(os.path.join(P,'..','scheduler')); import scheduler as S; vezes=[]; dentro=[]; para=False
+    @contextlib.contextmanager
+    def vez(kind,nome,**k):
+        vezes.append((kind,k)); dentro.append(1)
+        try: yield
+        finally: dentro.pop()
+    @contextlib.contextmanager
+    def composta(part,T,proc):
+        assert len(dentro)==(T.dur>180)
+        def le(i,j):
+            if para: raise KeyboardInterrupt
+            return np.zeros((2,j-i))
+        yield le,B.SR,{'baixo':le},dict(trechos=[],avisos=[])
+    monkeypatch.setattr(S,'machine_turn',vez); monkeypatch.setattr(S,'load_profile',lambda:S.MachineProfile()); monkeypatch.setattr(C,'composta',composta); monkeypatch.setattr(C,'plano_da_musica',lambda *a:{}); T=lambda d:types.SimpleNamespace(dur=d); part=dict(mesa=dict.fromkeys(range(12)))
+    sons.compor(part,T(voz.CURTO/B.SR),str(tmp_path/'curta.wav')); assert not vezes
+    sons.compor(part,T(600.),str(tmp_path/'longa.wav')); (k,d),=vezes; assert k=='pixelstudio-final' and 445<=d['estimate_s']<=2*587 and 762<=d['need'].ram_mib<1000 and d['need'].cpu_slots==1 and not d['need'].gpu and not dentro
+    ha=sorted(os.listdir(tmp_path)); para=True
+    with pytest.raises(KeyboardInterrupt): sons.compor(part,T(600.),str(tmp_path/'outra.wav'),str(tmp_path/'faixas'))
+    assert not dentro and sorted(os.listdir(tmp_path))==ha==['curta-quebras.json','curta.wav','longa-quebras.json','longa.wav']
+@pytest.mark.skipif(os.name!='nt',reason='a trava do arquivo aberto é do Windows')
+def test_pasta_de_quem_morreu_e_apagada_e_a_de_quem_vive_nao(tmp_path):
+    for n in ('viva','morta','nascendo'): (tmp_path/(C.PASTA+n)).mkdir()
+    (tmp_path/'outra').mkdir(); (tmp_path/'outra'/'dono').touch(); (tmp_path/(C.PASTA+'morta')/'dono').touch()
+    with open(tmp_path/(C.PASTA+'viva')/'dono','x'): C._limpa_mortas(str(tmp_path)); assert sorted(os.listdir(tmp_path))==['outra',C.PASTA+'nascendo',C.PASTA+'viva']
 if __name__=='__main__' and sys.argv[1:]==['grava']:
     a=json.load(open(IMPRESSOES,encoding='utf-8')) if os.path.exists(IMPRESSOES) else {}; b=tudo(True); mudou=[k for k,v in a.items() if k not in b or (b[k]!=v if k.startswith('notas/') else not igual(b[k],v))]
     if mudou: raise SystemExit(f'mudou ou sumiu, e não gravo por cima: {mudou}')

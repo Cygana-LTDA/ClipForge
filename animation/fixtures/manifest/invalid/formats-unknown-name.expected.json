@@ -1,0 +1,17 @@
+{
+  "manifest": "formats-unknown-name.json",
+  "note": "A vertical é a base da entrada e nunca aparece em formats.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/templates/0/formats/vertical"
+    },
+    {
+      "severity": "error",
+      "code": "schema.unknown_property",
+      "path": "/templates/0/formats/square"
+    }
+  ]
+}

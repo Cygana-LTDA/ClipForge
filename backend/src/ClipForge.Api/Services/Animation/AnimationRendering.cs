@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,11 @@ namespace ClipForge.Api.Services.Animation;
 /// <summary><see cref="Overlay"/> is the frame range of an <c>overlay</c> job; absent (not written) for the other profiles.</summary>
 internal sealed record AnimationRenderRequest(Guid ProjectId, Guid RevisionId, string Profile, DateTimeOffset CreatedAt,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AnimationRenderOverlay? Overlay = null);
+    AnimationRenderOverlay? Overlay = null,
+    // A delivery created before its lint existed: the job runs the lint first (AnimationRendering.Lint.cs). Absent in the older
+    // requests, whose lint had passed before the job was created.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool LintFirst = false);
 internal sealed record AnimationRenderPointer(Guid JobId);
 
 /// <summary>
@@ -22,7 +27,12 @@ internal sealed record AnimationRenderPointer(Guid JobId);
 public sealed record AnimationRenderOutcome(
     string Profile, int DurationFrames, string Sha256, long Bytes, AnimationProbeResult Probe, string? Encoder, string? CaptureMethod,
     long? ElapsedMs, JsonNode? Environment, IReadOnlyList<AnimationRenderWarning> Warnings, DateTimeOffset CompletedAt,
-    AnimationMixReport? Audio = null);
+    AnimationMixReport? Audio = null)
+{
+    /// <summary>Frames reused from an interrupted render of the same revision; absent when there were none.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? ResumedFrames { get; init; }
+}
 
 /// <summary>Why a render or a frame request failed, as an agent needs it: stable code, exit code and bounded diagnostics.</summary>
 public sealed record AnimationRenderFailure(
@@ -36,7 +46,13 @@ public sealed class AnimationRenderFailedException(AnimationRenderFailure failur
 }
 
 public sealed record AnimationRenderStatus(Job Job, Guid ProjectId, Guid RevisionId, string Profile, AnimationRenderOutcome? Output,
-    AnimationRenderFailure? Failure, AnimationRenderOverlay? Overlay = null);
+    AnimationRenderFailure? Failure, AnimationRenderOverlay? Overlay = null)
+{
+    /// <summary>The lint this job ran: the result of a lint job, or the first step of a delivery. Null when it ran none (yet).</summary>
+    public AnimationLintReport? Lint { get; init; }
+    /// <summary>A delivery whose lint did not run yet.</summary>
+    public bool LintPending { get; init; }
+}
 
 /// <summary>The overlay range was refused by <see cref="AnimationOverlay.Check"/> (422 <c>animation.overlay_invalid</c>).</summary>
 public sealed class AnimationOverlayRefusedException(string message, IReadOnlyList<AnimationIssue> issues) : Exception(message)
@@ -53,8 +69,9 @@ public sealed record AnimationFrameFile(int Frame, string Path, string Sha256);
 public sealed record AnimationSheetTile(int Frame, int SceneIndex, string SceneName, bool SceneMiddle);
 
 /// <summary>
-/// Animation renders (<see cref="JobKinds.AnimationRender"/>, profiles <c>draft</c> and <c>delivery</c>) and one-off
-/// frame PNGs (profile <c>frame</c>) through the Node renderer (<c>animation/render/cli.mjs</c>).
+/// Animation renders (<see cref="JobKinds.AnimationRender"/>, profiles <c>draft</c> and <c>delivery</c>), layout lints
+/// (AnimationRendering.Lint.cs) and one-off frame PNGs (profile <c>frame</c>) through the Node renderer
+/// (<c>animation/render/cli.mjs</c>).
 /// </summary>
 /// <remarks>
 /// <para>Job folder <c>data/animation/renders/{job}</c>: <c>request.json</c> and <c>render-input.json</c> are written,
@@ -65,6 +82,11 @@ public sealed record AnimationSheetTile(int Frame, int SceneIndex, string SceneN
 /// <para>Cancellation closes the renderer's stdin (<c>--watch-stdin</c>) so it stops its headless-shell workers and
 /// FFmpeg, with a process-tree kill as the fallback (<see cref="AnimationRendererProcess"/>); the API then deletes
 /// <c>work/</c> in every case, so nothing depends on the renderer cleaning up after a hard kill.</para>
+/// <para>Resuming (docs/index.html#animacao-retomada): a video of more than one chunk keeps the finished ones in
+/// <see cref="AnimationStore.RenderChunksPath"/>. They stay after a crash, a failure or a cancellation, and the next
+/// render of the same revision and profile starts from them; the renderer decides which ones still belong to it. The API
+/// deletes them once the MP4 is promoted, or when its probe refuses it. <see cref="PruneLeftoversAsync"/> takes the ones
+/// nobody came back for.</para>
 /// <para>Overlay (profile <c>overlay</c>, F5): the same job kind and gate, keyed by (revision, frame range); the renderer
 /// packs RGBA PNG captures in <c>work/partial.mov</c>, the API probes codec png, pix_fmt rgba, 30 fps and the frame count,
 /// and promotes it to <c>overlay.mov</c>. No audio mix is built: an overlay is silent (<see cref="AnimationOverlay"/>).</para>
@@ -79,14 +101,27 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public const int MaxFramesPerRequest = 32;
     public const int MaxContactSheetTiles = 48;
     public const int MaxContactSheetSamples = 24;
-    private const int TileWidth = 270;
-    private const int TileHeight = 480;
+    /// <summary>A tile of the contact sheet is a quarter of the frame, on each side.</summary>
+    private const int TileScale = 4;
     private const int LabelHeight = 44;
-    private const int SheetColumns = 6;
     internal static readonly TimeSpan VideoTimeout = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan FrameTimeout = TimeSpan.FromMinutes(3);
+    /// <summary>Interrupted renders whose chunks stay for a while: the most recent ones, for a week.</summary>
+    internal const int KeptInterruptedRenders = 3;
+    internal static readonly TimeSpan KeptChunksAge = TimeSpan.FromDays(7);
+    /// <summary>No work of the API takes this long, so an older temporary folder is of a process that died.</summary>
+    private static readonly TimeSpan LeftoverAge = TimeSpan.FromDays(1);
+    /// <summary>Free bytes in the disk of a folder; replaced only by tests.</summary>
+    internal Func<string, long> FreeBytes { get; set; } = AnimationDiskBudget.FreeBytes;
     private readonly SemaphoreSlim _requests = new(1, 1);
     private readonly SemaphoreSlim _frames = new(1, 1);
+
+    /// <summary>
+    /// The limit of a step for a document of <paramref name="frames"/> frames: the vertical's own up to its longest
+    /// document, and the same time per frame above it. Twin of <c>longLimitMs</c> in <c>render/lib/plan.mjs</c>.
+    /// </summary>
+    internal static TimeSpan LongLimit(TimeSpan vertical, int frames) =>
+        vertical * Math.Max(1, frames / (double)FrameFormat.Vertical.MaxFrames);
 
     public static bool IsVideoProfile(string? profile) => profile is AnimationRenderProfiles.Draft or AnimationRenderProfiles.Delivery;
 
@@ -163,13 +198,18 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public async Task<Job> CreateAsync(Guid projectId, Guid revisionId, string profile, CancellationToken ct)
     {
         if (!IsVideoProfile(profile))
-            throw new ArgumentException("Use o perfil draft (720 × 1280) ou delivery (1080 × 1920). Quadros avulsos usam o endpoint de frames.");
+            throw new ArgumentException("Use o perfil draft (rascunho, 2/3 do tamanho) ou delivery (tamanho cheio). Quadros avulsos usam o endpoint de frames.");
         var revision = await store.LoadValidatedAsync(projectId, revisionId, ct);
         // Assets and the video frame bound are checked before any file or job exists (422 / 500, nothing written).
         RenderAssets(revision, revision.Composition, profile, null, null);
-        // Lint gate (AnimationRendering.Lint.cs): a new delivery job needs a lint without errors (422 otherwise); a job
-        // that already exists is returned below as is. Runs before _requests: a first lint takes tens of seconds.
-        await RequireLintAsync(projectId, revisionId, profile, ct);
+        // ProcessAsync checks again: the queue may take hours. A job that already exists is returned below as is.
+        if (!await HasReusableJobAsync(projectId, revisionId, profile, ct))
+        {
+            RequireDiskSpace(revision, profile);
+            // Lint gate: known errors refuse the delivery at once (422). A lint nobody ran yet is the first step of the job.
+            if (profile == AnimationRenderProfiles.Delivery && await CachedLintAsync(projectId, revisionId, ct) is { Blocking: true } known)
+                throw new AnimationLintBlockedException(known);
+        }
         await _requests.WaitAsync(ct);
         try
         {
@@ -185,7 +225,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var next = Job.Create(JobKinds.AnimationRender);
             // Request, render input and pointer exist before the job row: a worker never finds a job without its files.
             // A dangling pointer after a failed DB write names no job and is replaced on the next request.
-            await AnimationStore.WriteAsync(Request(next.Id), new AnimationRenderRequest(projectId, revisionId, profile, DateTimeOffset.UtcNow), ct);
+            var lintFirst = profile == AnimationRenderProfiles.Delivery && await CachedLintAsync(projectId, revisionId, ct) is not { Blocking: false };
+            await AnimationStore.WriteAsync(Request(next.Id),
+                new AnimationRenderRequest(projectId, revisionId, profile, DateTimeOffset.UtcNow, LintFirst: lintFirst), ct);
             // Provisional input: the GPU LUID, the bundle and the audio mix (audio stays null here) are resolved again when
             // the job runs, and ProcessAsync rewrites the file before the renderer reads it.
             await WriteInputAsync(next.Id, revision, profile, environment, null, ct);
@@ -198,7 +240,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     }
 
     /// <summary>Runs a claimed job. Called by the queue, also after a restart (the job was re-queued as interrupted).</summary>
-    internal async Task ProcessAsync(Guid jobId, CancellationToken ct)
+    internal Task ProcessAsync(Guid jobId, CancellationToken ct) => WithFailureFileAsync(jobId, () => RenderAsync(jobId, ct));
+
+    private async Task RenderAsync(Guid jobId, CancellationToken ct)
     {
         var request = await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct)
             ?? throw new InvalidOperationException("Pedido de render de animação não encontrado.");
@@ -211,6 +255,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         var audio = AudioDirectory(jobId);
         try
         {
+            // The queue ran it in a turn of its own (LintTurnAsync). Here it only stops a delivery that was refused, or lints
+            // one that got here without that step: nothing with lint errors is ever rendered as a delivery.
+            if (request.LintFirst) await RunJobLintAsync(jobId, request, ct);
             progress.Set(jobId, new("preparing", 2, null, null, null, null));
             var revision = await store.LoadValidatedAsync(request.ProjectId, request.RevisionId, ct);
             // The input is written again: the GPU LUID changes at every boot and the bundle may have been rebuilt
@@ -218,6 +265,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var environment = await tools.ResolveAsync(ct);
             await ResetDirectoryAsync(work);
             await ResetDirectoryAsync(audio);
+            await PruneLeftoversAsync(request.RevisionId, request.Profile);
+            if (overlay is null) RequireDiskSpace(revision, request.Profile);
             if (overlay is not null &&
                 AnimationOverlay.Check(revision.Composition, revision.Context.Manifest.Manifest, overlay.StartFrame, overlay.EndFrame) is
                     { Count: > 0 } refused)
@@ -241,16 +290,24 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
                     "mux" => 94,
                     _ => Math.Clamp(5 + 85d * frames / totalFrames, 5, 90),
                 }, null, null, null, null)));
-            await RunRendererAsync(InputFile(jobId), protocol, VideoTimeout, ct);
+            // One chunk alone has nothing to resume from. The renderer never creates the folder.
+            var chunks = overlay is null && input.Plan.Chunks.Count > 1 ? store.RenderChunksPath(request.RevisionId, request.Profile) : null;
+            if (chunks is not null)
+            {
+                Directory.CreateDirectory(chunks);
+                Directory.SetLastWriteTimeUtc(chunks, DateTime.UtcNow);
+            }
+            await RunRendererAsync(InputFile(jobId), protocol, LongLimit(VideoTimeout, totalFrames), ct, chunks);
 
             progress.Set(jobId, new("probing", 96, null, null, null, null));
             var partial = input.Output.PartialPath!;
             if (!File.Exists(partial)) throw Failed("render.output_missing", "O renderer terminou sem gravar o arquivo parcial.", protocol);
-            var probe = await ProbeAsync(environment.Ffprobe, partial, ct);
+            var probe = await ProbeAsync(environment.Ffprobe, partial, totalFrames, ct);
             var problems = overlay is not null
-                ? AnimationProbe.OverlayProblems(probe, overlay.Frames)
+                ? AnimationProbe.OverlayProblems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, overlay.Frames)
                 : AnimationProbe.Problems(probe, input.Capture.OutputWidth, input.Capture.OutputHeight, composition.DurationFrames,
                     input.Audio is not null);
+            if (problems.Count > 0 && chunks is not null) await DeleteDirectoryAsync(chunks); // joined again, they would fail again
             if (problems.Count > 0)
                 throw Failed("render.probe_mismatch", (overlay is null ? "O MP4" : "O overlay") + " não passou na conferência da API: " +
                     string.Join("; ", problems) + ".", protocol);
@@ -263,13 +320,30 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             var outcome = new AnimationRenderOutcome(request.Profile, totalFrames, Sha256(partial), new FileInfo(partial).Length,
                 probe, AnimationRendererProtocol.Text(result, "encoder"), AnimationRendererProtocol.Text(result, "captureMethod"),
                 result["elapsedMs"] is JsonValue elapsed && elapsed.TryGetValue<long>(out var ms) ? ms : null,
-                result["environment"]?.DeepClone(), protocol.Warnings, DateTimeOffset.UtcNow, mix?.Report);
+                result["environment"]?.DeepClone(), protocol.Warnings, DateTimeOffset.UtcNow, mix?.Report)
+            {
+                ResumedFrames = result["resumed"]?["frames"] is JsonValue resumed && resumed.TryGetValue<int>(out var reused) &&
+                    reused > 0 && reused <= totalFrames ? reused : null,
+            };
             await AnimationStore.WriteAsync(Outcome(jobId), outcome, ct);
             ct.ThrowIfCancellationRequested();
             // Promotion is the last step and never overwrites: the MP4 (or the overlay MOV) appears complete or not at all.
             File.Move(partial, final, false);
             File.Delete(Failure(jobId));
+            if (chunks is not null) await DeleteDirectoryAsync(chunks);
         }
+        finally
+        {
+            await DeleteDirectoryAsync(work);
+            await DeleteDirectoryAsync(audio);
+            progress.Remove(jobId);
+        }
+    }
+
+    /// <summary>Runs a step of a job and leaves why it failed in <c>failure.json</c>, for whoever follows the job.</summary>
+    private async Task WithFailureFileAsync(Guid jobId, Func<Task> step)
+    {
+        try { await step(); }
         catch (AnimationRenderFailedException error)
         {
             await AnimationStore.WriteAsync(Failure(jobId), error.Failure, CancellationToken.None);
@@ -295,16 +369,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             await AnimationStore.WriteAsync(Failure(jobId), failure, CancellationToken.None);
             throw new AnimationRenderFailedException(failure);
         }
-        finally
-        {
-            await DeleteDirectoryAsync(work);
-            await DeleteDirectoryAsync(audio);
-            progress.Remove(jobId);
-        }
     }
 
     /// <summary>
-    /// PNGs of frames of a saved revision (profile <c>frame</c>, 1080 × 1920), cached per revision and environment:
+    /// PNGs of frames of a saved revision (profile <c>frame</c>, full size), cached per revision and environment:
     /// renders are deterministic, so a cached PNG stays valid until the runtime or the manifest changes. One Chromium at
     /// a time; frame requests do not go through the job queue.
     /// </summary>
@@ -354,9 +422,9 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             foreach (var frame in frames)
             {
                 var file = Path.Combine(input.Output.FramesDir!, $"frame-{frame}.png");
-                // Renderer output is untrusted: only a 1080 × 1920 PNG is cached.
-                if (!IsPng(file, AnimationComposition.RequiredWidth, AnimationComposition.RequiredHeight))
-                    throw Failed("render.output_missing", $"O renderer não gravou um PNG 1080 × 1920 do quadro {frame}.", protocol);
+                // Renderer output is untrusted: only a PNG of the size of the document is cached.
+                if (!IsPng(file, input.Capture.OutputWidth, input.Capture.OutputHeight))
+                    throw Failed("render.output_missing", $"O renderer não gravou um PNG {input.Capture.OutputWidth} × {input.Capture.OutputHeight} do quadro {frame}.", protocol);
                 Directory.CreateDirectory(cache);
                 File.Move(file, FramePath(cache, frame), true);
             }
@@ -366,8 +434,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
 
     /// <summary>
     /// A labelled grid of the middle frame of every scene plus <paramref name="samples"/> evenly spaced frames, for an
-    /// agent to check a revision at a glance. Tiles are 270 × 480 (a quarter of the frame) with the frame number and the
-    /// scene name below, six per row.
+    /// agent to check a revision at a glance. Tiles are a quarter of the frame (270 × 480, or 480 × 270) with the frame number
+    /// and the scene name below, six per row, or four of the lying ones.
     /// </summary>
     public async Task<(string Path, IReadOnlyList<AnimationSheetTile> Tiles)> ContactSheetAsync(Guid projectId, Guid revisionId, int samples,
         CancellationToken ct)
@@ -387,6 +455,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         {
             Directory.CreateDirectory(scratch);
             File.Copy(tools.RepositoryFile(font.File), Path.Combine(scratch, "font.ttf"));
+            var (tileWidth, tileHeight) = (revision.Composition.Width / TileScale, revision.Composition.Height / TileScale);
+            var columns = tileWidth > tileHeight ? 4 : 6;
             var arguments = new List<string> { "-v", "error", "-y" };
             var graph = new StringBuilder();
             for (var index = 0; index < tiles.Count; index++)
@@ -400,15 +470,15 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
                     $"{tile.Frame} · {name}" + (tile.SceneMiddle ? " (meio)" : ""), new UTF8Encoding(false), ct);
                 arguments.AddRange(["-i", $"f{index}.png"]);
                 graph.Append(CultureInfo.InvariantCulture,
-                    $"[{index}:v]scale={TileWidth}:{TileHeight}:flags=area,pad={TileWidth}:{TileHeight + LabelHeight}:0:0:color=0x161616," +
-                    $"drawtext=fontfile=font.ttf:textfile=l{index}.txt:expansion=none:fontsize=17:fontcolor=white:x=8:y={TileHeight + 13}[t{index}];");
+                    $"[{index}:v]scale={tileWidth}:{tileHeight}:flags=area,pad={tileWidth}:{tileHeight + LabelHeight}:0:0:color=0x161616," +
+                    $"drawtext=fontfile=font.ttf:textfile=l{index}.txt:expansion=none:fontsize=17:fontcolor=white:x=8:y={tileHeight + 13}[t{index}];");
             }
             if (tiles.Count == 1) graph.Append("[t0]null[out]");
             else
             {
                 for (var index = 0; index < tiles.Count; index++) graph.Append(CultureInfo.InvariantCulture, $"[t{index}]");
                 var layout = string.Join('|', Enumerable.Range(0, tiles.Count).Select(index =>
-                    $"{index % SheetColumns * TileWidth}_{index / SheetColumns * (TileHeight + LabelHeight)}"));
+                    $"{index % columns * tileWidth}_{index / columns * (tileHeight + LabelHeight)}"));
                 graph.Append(CultureInfo.InvariantCulture, $"xstack=inputs={tiles.Count}:layout={layout}:fill=0x0c0c0c[out]");
             }
             arguments.AddRange(["-filter_complex", graph.ToString(), "-map", "[out]", "-frames:v", "1", "sheet.png"]);
@@ -450,19 +520,24 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     public async Task<AnimationRenderStatus?> GetStatusAsync(Guid jobId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == jobId && item.Kind == JobKinds.AnimationRender, ct);
+        var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(item => item.Id == jobId &&
+            (item.Kind == JobKinds.AnimationRender || item.Kind == JobKinds.AnimationLint), ct);
         if (job is null || await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is not { } request) return null;
         var output = job.Status == JobStatus.Completed && File.Exists(OutputFor(jobId, request.Profile))
             ? await AnimationStore.ReadAsync<AnimationRenderOutcome>(Outcome(jobId), ct) : null;
         var failure = job.Status == JobStatus.Failed ? await AnimationStore.ReadAsync<AnimationRenderFailure>(Failure(jobId), ct) : null;
-        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure, request.Overlay);
+        var lint = request.LintFirst || request.Profile == AnimationRenderProfiles.Lint ? await JobLintAsync(jobId, ct) : null;
+        return new(job, request.ProjectId, request.RevisionId, request.Profile, output, failure, request.Overlay)
+        {
+            Lint = lint, LintPending = request.LintFirst && lint is null,
+        };
     }
 
     /// <summary>Jobs of a revision by profile, from the idempotency pointers.</summary>
     public async Task<IReadOnlyDictionary<string, Guid>> RevisionJobsAsync(Guid projectId, Guid revisionId, CancellationToken ct)
     {
         var jobs = new Dictionary<string, Guid>();
-        foreach (var profile in new[] { AnimationRenderProfiles.Draft, AnimationRenderProfiles.Delivery })
+        foreach (var profile in new[] { AnimationRenderProfiles.Draft, AnimationRenderProfiles.Delivery, AnimationRenderProfiles.Lint })
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(store.RenderPointer(projectId, revisionId, profile), ct) is { } pointer)
                 jobs[profile] = pointer.JobId;
         return jobs;
@@ -500,7 +575,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     /// <c>assets</c> lists only the project assets the composition references (<see cref="AnimationAssetReferences"/>),
     /// each checked against the size and SHA-256 recorded at import. A composition without assets keeps
     /// <c>assets: []</c> and the same <c>allowedRoots</c>, so its input bytes are what they were before the asset store.
-    /// The video frame bound (<see cref="AnimationVideoFrames.MaxExtractedFrames"/>) is checked here too, for the frames
+    /// The video frame bound (<see cref="AnimationVideoFrames.MaxExtractedFramesOf"/>) is checked here too, for the frames
     /// the profile shows, so an impossible render is refused (422) before a job or a renderer exists.
     /// </remarks>
     internal AnimationRenderInput BuildInput(Guid? jobId, AnimationValidatedRevision revision, string profile,
@@ -547,7 +622,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
             assets,
             roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             work,
-            AnimationRenderCapture.ForProfile(profile),
+            AnimationRenderCapture.ForProfile(profile, composition.GetFormat()),
             isFrame ? AnimationRenderPlan.ForFrames()
                 : overlay is not null ? AnimationRenderPlan.ForRange(overlay.StartFrame, overlay.EndFrame,
                     AnimationRenderPlan.PerspectiveCuts(composition, revision.Context.Manifest.Manifest, overlay.StartFrame, overlay.EndFrame))
@@ -572,8 +647,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         var files = revision.Context.ProjectAssets;
         if (files.Count == 0) return [];
         var byId = files.ToDictionary(file => file.Asset.AssetId.ToString(), StringComparer.Ordinal);
-        AnimationVideoFrames.CheckLimit(AnimationVideoFrames.Usages(composition,
-            byId.ToDictionary(pair => pair.Key, pair => pair.Value.Asset.Kind), AnimationVideoFrames.ProfileWindows(profile, frames, overlay)));
+        PlannedVideoFrames(revision, composition, profile, frames, overlay);
         return AnimationAssetReferences.Find(composition, byId.Keys).Select(id =>
         {
             var file = byId[id];
@@ -582,12 +656,91 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         }).ToArray();
     }
 
+    /// <summary>Video frames the renderer extracts for <paramref name="profile"/>, refused above the bound of the format.</summary>
+    private static int PlannedVideoFrames(AnimationValidatedRevision revision, AnimationComposition composition, string profile,
+        IReadOnlyList<int>? frames, AnimationRenderOverlay? overlay) =>
+        AnimationVideoFrames.CheckLimit(AnimationVideoFrames.Usages(composition,
+            revision.Context.ProjectAssets.ToDictionary(file => file.Asset.AssetId.ToString(), file => file.Asset.Kind, StringComparer.Ordinal),
+            AnimationVideoFrames.ProfileWindows(profile, frames, overlay)), AnimationVideoFrames.MaxExtractedFramesOf(composition.GetFormat()));
+
+    /// <summary>
+    /// Seconds a queued render should take, only to order the machine queue; null when the request cannot be read. The history
+    /// of the row is mostly of short examples: a resumed render of three minutes entered as one of 21 seconds. The chunks an
+    /// interrupted render left are not drawn again (docs/index.html#animacao-retomada).
+    /// </summary>
+    internal async Task<double?> RenderEstimateAsync(Guid jobId, CancellationToken ct)
+    {
+        try
+        {
+            if (await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is not { } request) return null;
+            if (request.Overlay is { } overlay) return RenderEstimate(overlay.Frames, 0);
+            var revision = await store.LoadValidatedAsync(request.ProjectId, request.RevisionId, ct);
+            // The renderer signs each finished chunk with a .json; one it later refuses only makes the estimate a little short.
+            var chunks = new DirectoryInfo(store.RenderChunksPath(revision.Revision.Id, request.Profile));
+            return RenderEstimate(revision.Composition.DurationFrames, chunks.Exists ? chunks.EnumerateFiles("chunk-*.json").Count() : 0);
+        }
+        // The job says what is wrong with the revision or the machine when it runs, not the queue.
+        catch (Exception error) when (error is not OperationCanceledException) { return null; }
+    }
+
+    internal static double RenderEstimate(int frames, int readyChunks) =>
+        RenderStartS + Math.Max(0, frames - readyChunks * AnimationRenderPlan.DefaultChunkFrames) * RenderFrameS;
+
+    // Two stretches of one 1920x1080 video on the desktop, 24/12/2026: 9,000 frames in 165 s and 9,710 in 180 s.
+    private const double RenderStartS = 5;
+    private const double RenderFrameS = 0.018;
+
+    private void RequireDiskSpace(AnimationValidatedRevision revision, string profile)
+    {
+        var composition = revision.Composition;
+        var chunks = new DirectoryInfo(store.RenderChunksPath(revision.Revision.Id, profile));
+        AnimationDiskBudget.Require(composition.GetFormat(),
+            AnimationDiskBudget.Render(composition.DurationFrames, AnimationAudioMixer.HasAudio(composition),
+                PlannedVideoFrames(revision, composition, profile, null, null), chunks.Exists ? chunks.EnumerateFiles("chunk-*.mp4").Sum(file => file.Length) : 0),
+            store.RendersRoot, FreeBytes);
+    }
+
+    /// <summary>
+    /// What interrupted work left behind: chunks nobody came back for (<see cref="KeptChunksAge"/>,
+    /// <see cref="KeptInterruptedRenders"/>) and temporary folders of an API that died. Runs when a render starts: the queue
+    /// runs one animation render at a time, so no other one is using its chunks, and the age protects frame and lint requests.
+    /// </summary>
+    private async Task PruneLeftoversAsync(Guid revision, string profile)
+    {
+        var own = store.RenderChunksPath(revision, profile);
+        var chunks = Folders(store.RenderChunksRoot).Where(folder => ChunksFolder().IsMatch(folder.Name) && folder.FullName != own)
+            .OrderByDescending(folder => folder.LastWriteTimeUtc).ToArray();
+        for (var index = 0; index < chunks.Length; index++)
+            if (index >= KeptInterruptedRenders - 1 || IsOlder(chunks[index], KeptChunksAge)) await DeleteDirectoryAsync(chunks[index].FullName);
+        await DeleteOldAsync(store.ScratchRoot);
+        foreach (var render in Folders(store.RendersRoot))
+            foreach (var name in new[] { "work", "audio" })
+                if (new DirectoryInfo(Path.Combine(render.FullName, name)) is { Exists: true } left && IsOlder(left, LeftoverAge))
+                    await DeleteDirectoryAsync(left.FullName);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-f]{32}-(draft|delivery)$")]
+    private static partial System.Text.RegularExpressions.Regex ChunksFolder();
+
+    private static DirectoryInfo[] Folders(string root) => Directory.Exists(root) ? new DirectoryInfo(root).GetDirectories() : [];
+
+    private static bool IsOlder(DirectoryInfo folder, TimeSpan age) => DateTime.UtcNow - folder.LastWriteTimeUtc > age;
+
+    /// <summary>Deletes the temporary folders in <paramref name="root"/> that a dead process left.</summary>
+    internal static async Task DeleteOldAsync(string root)
+    {
+        foreach (var folder in Folders(root))
+            if (IsOlder(folder, LeftoverAge)) await DeleteDirectoryAsync(folder.FullName);
+    }
+
     /// <summary>
     /// Runs <c>node animation/render/cli.mjs --input &lt;file&gt; --watch-stdin</c>. Success needs exit 0 and a final
     /// <c>result</c> event; otherwise the last <c>error</c> event (or the exit code) becomes the failure. The renderer
     /// never promotes (<c>--promote</c> is for manual use only). Stderr is free-form diagnostics: only a bounded tail is kept.
+    /// <paramref name="chunks"/> is the folder of <c>--resume-dir</c>, for a video that can be resumed.
     /// </summary>
-    private async Task RunRendererAsync(string inputFile, AnimationRendererProtocol protocol, TimeSpan timeout, CancellationToken ct)
+    private async Task RunRendererAsync(string inputFile, AnimationRendererProtocol protocol, TimeSpan timeout, CancellationToken ct,
+        string? chunks = null)
     {
         tools.RequireRenderer();
         var stderr = new Queue<string>();
@@ -603,12 +756,13 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         int exit;
         try
         {
-            exit = await renderer.RunAsync(tools.Options.Node, [tools.RendererCli, "--input", inputFile, "--watch-stdin"], tools.Root,
+            exit = await renderer.RunAsync(tools.Options.Node, [tools.RendererCli, "--input", inputFile, "--watch-stdin", .. chunks is null ? Array.Empty<string>() : ["--resume-dir", chunks]], tools.Root,
                 protocol.Feed, Stderr, timeout, ct);
         }
         catch (TimeoutException)
         {
-            throw new AnimationRenderFailedException(new("render.timeout", $"O renderer passou de {timeout.TotalMinutes:0} minutos e foi encerrado.",
+            throw new AnimationRenderFailedException(new("render.timeout", $"O renderer passou de {timeout.TotalMinutes:0} minutos e foi encerrado." +
+                    (chunks is null ? "" : " Os trechos prontos ficaram guardados: peça o render de novo para continuar deles."),
                 null, null, Tail(), protocol.GarbageLines, protocol.GarbageSamples, protocol.Warnings, DateTimeOffset.UtcNow));
         }
         if (exit != 0)
@@ -623,11 +777,11 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
                 protocol.GarbageLines, protocol.GarbageSamples, protocol.Warnings, DateTimeOffset.UtcNow));
     }
 
-    private async Task<AnimationProbeResult> ProbeAsync(string ffprobe, string file, CancellationToken ct)
+    private async Task<AnimationProbeResult> ProbeAsync(string ffprobe, string file, int frames, CancellationToken ct)
     {
         try
         {
-            var result = await processes.RunAsync(ffprobe, AnimationProbe.Arguments(file), ct, timeout: TimeSpan.FromMinutes(2));
+            var result = await processes.RunAsync(ffprobe, AnimationProbe.Arguments(file), ct, timeout: LongLimit(TimeSpan.FromMinutes(2), frames));
             return AnimationProbe.Parse(result.StandardOutput);
         }
         catch (Exception error) when (error is ProcessFailedException or System.Text.Json.JsonException)
@@ -706,5 +860,6 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
     private string OutputFor(Guid id, string profile) => profile == AnimationRenderProfiles.Overlay ? OverlayOutput(id) : Output(id);
     private string Outcome(Guid id) => Path.Combine(store.RenderPath(id), "result.json");
     private string Failure(Guid id) => Path.Combine(store.RenderPath(id), "failure.json");
+    private string JobLint(Guid id) => Path.Combine(store.RenderPath(id), "lint.json");
     private string FrameHashes(Guid id) => Path.Combine(store.RenderPath(id), "frame-hashes.json");
 }

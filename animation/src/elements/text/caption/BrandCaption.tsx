@@ -1,5 +1,6 @@
 import { useBrand, useColor, useFontFamily, useSurface } from '../../../runtime/environment.tsx';
 import { useFrameInfo, useSceneHeld } from '../../../runtime/frame-context.tsx';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { useNarrationWords } from '../../../runtime/words.tsx';
 import { FullFrameGuard } from '../../diagram/StrokeLayer.tsx';
@@ -7,7 +8,7 @@ import { useTitleFace } from '../shared/face.ts';
 import { KERNING_OFF } from '../shared/glyphs.ts';
 import { activeChunk, captionChunks, displayWord, type ChunkRules } from './chunks.ts';
 import { chunkEntrance } from './CaptionView.tsx';
-import { BRAND_CAPTION, brandCaptionLines } from './layout.ts';
+import { brandCaptionBox, brandCaptionLines } from './layout.ts';
 import type { CaptionPropsV2, CaptionTone } from './manifest.ts';
 
 /**
@@ -21,6 +22,7 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
   const held = useSceneHeld();
   const words = useNarrationWords();
   const { look } = useBrand();
+  const { horizontal } = useScreen();
   const face = useTitleFace();
   const surface = useSurface();
   const textColor = useColor(props.color);
@@ -29,14 +31,15 @@ export function BrandCaption({ props, rules, tone }: { props: CaptionPropsV2; ru
   const chunk = activeChunk(captionChunks(words, start, start + durationInFrames, rules), absoluteFrame);
   if (held || !chunk) return <FullFrameGuard />;
   const pair = tone && surface.caption[tone];
+  const box = brandCaptionBox(horizontal);
   const texts = chunk.words.map((word) => displayWord(word.text, 'pill', props.textCase));
-  const { size, lines } = brandCaptionLines(face, texts, props.size ?? BRAND_CAPTION.size, pair !== undefined);
+  const { size, lines } = brandCaptionLines(face, texts, props.size ?? box.size, pair !== undefined, box);
   const { opacity, dy } = chunkEntrance('pill', absoluteFrame - chunk.showFrom);
-  const { padding, lineHeight, width } = BRAND_CAPTION;
+  const { padding, lineHeight, width } = box;
   return (
     <>
       {/* A new node on every frame: reused, the curve of the pill and of its ring kept the antialiasing of the frame drawn before (docs/index.html#animacao-pacote). */}
-      <div key={absoluteFrame} style={{ position: 'absolute', left: (props.x ?? BRAND_CAPTION.x) - width / 2, width, top: props.y ?? BRAND_CAPTION.y, display: 'flex', justifyContent: props.align === 'left' ? 'flex-start' : 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
+      <div key={absoluteFrame} style={{ position: 'absolute', left: (props.x ?? box.x) - width / 2, width, top: props.y ?? box.y, display: 'flex', justifyContent: props.align === 'left' ? 'flex-start' : 'center', opacity, transform: `translateY(-50%) translateY(${dy.toFixed(3)}px)` }}>
         <div
           style={{
             ...KERNING_OFF,

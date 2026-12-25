@@ -1,0 +1,13 @@
+{
+  "document": "track-word-without-narration.json",
+  "context": "../../context/templates.context.json",
+  "note": "Um ponto por palavra precisa de narração.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "track.word",
+      "path": "/scenes/0/layers/0/props/x/points/0/word"
+    }
+  ]
+}

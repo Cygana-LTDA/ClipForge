@@ -11,7 +11,6 @@ using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VisualAssets;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
@@ -233,8 +232,7 @@ public sealed class TimelineServiceTests
                 () => Timeline.GetTemplateAsync(brief.Id, Ct))).Code);
             await narration.ReviewAsync(brief.Id, voice.Id, null, new("approved", true), "approve-voice", Ct);
 
-            var visual = new VisualAssetService(factory, new VisualAssetStorage(paths, probe),
-                new VisualAssetProviderService(factory, new OfflineClient(), Options.Create(new VisualAssetProviderOptions()), clock), clock);
+            var visual = new VisualAssetService(factory, new VisualAssetStorage(paths, probe), clock);
             var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1sAAAAASUVORK5CYII=");
             await using var image = new MemoryStream(png);
             var result = await visual.ImportLocalAsync(brief.Id, new("Local", "Fixture", null, "Own", null,
@@ -328,11 +326,6 @@ public sealed class TimelineServiceTests
             for (var i = 0; i < frames; i++)
                 writer.Write((short)100);
         }
-    }
-
-    private sealed class OfflineClient : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => throw new NotSupportedException();
     }
 
     private sealed class Probe : IExternalProcessRunner

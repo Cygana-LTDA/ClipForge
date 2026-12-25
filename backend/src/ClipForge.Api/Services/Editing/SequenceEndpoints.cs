@@ -24,6 +24,18 @@ public static class SequenceEndpoints
                 var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
                 return Results.File(stream, contentType, enableRangeProcessing: true);
             }));
+        var music = group.MapGroup("/music-assets");
+        music.MapGet("", (Guid projectId, SequenceMusicAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ListAsync(projectId, ct)));
+        music.MapPost("", (Guid projectId, HttpRequest request, SequenceMusicAssets service, CancellationToken ct) =>
+            RunAsync(() => service.ImportAsync(projectId, request, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(VisualAssets.VisualAssetStorage.MaximumBytes + 64 * 1024));
+        music.MapGet("/{assetId}/content", (Guid projectId, string assetId, SequenceMusicAssets service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, contentType) = await service.OpenContentAsync(projectId, assetId, ct);
+                return Results.File(stream, contentType, enableRangeProcessing: true);
+            }));
         group.MapGet("", (Guid projectId, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.GetStateAsync(projectId, ct)));
         group.MapGet("/revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
@@ -33,8 +45,9 @@ public static class SequenceEndpoints
         group.MapPut("/current", (Guid projectId, SelectSequenceRequest input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.SelectAsync(projectId, input, ct)));
 
-        group.MapGet("/capabilities", (IConfiguration configuration) =>
-            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration))));
+        group.MapGet("/capabilities", (IConfiguration configuration, VoiceCleaner cleaner) =>
+            Results.Ok(SequenceAssemblyContract.Capabilities(SequenceAudioDeliveryProfile.Local(configuration), cleaner.Installed,
+                SequenceAudioDeliveryProfile.Local(configuration, ClipForge.Core.FrameFormat.Horizontal.Name))));
         group.MapGet("/revisions/{revisionId:guid}/transcripts",
             (Guid projectId, Guid revisionId, SequenceService service, CancellationToken ct) =>
                 RunAsync(() => service.GetAssemblyTranscriptsAsync(projectId, revisionId, ct)));
@@ -165,6 +178,14 @@ public static class SequenceEndpoints
                 return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
                     enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
             }));
+        reviews.MapGet("/{jobId:guid}/voice-comparison/{side}", (Guid projectId, Guid revisionId, Guid jobId, string side,
+            bool? download, SequenceReviewService service, CancellationToken ct) =>
+            RunResultAsync(async () =>
+            {
+                var (stream, artifact) = await service.OpenVoiceComparisonAsync(projectId, revisionId, jobId, side, ct);
+                return Results.File(stream, artifact.ContentType, download == true ? artifact.Name : null,
+                    enableRangeProcessing: true, entityTag: new EntityTagHeaderValue($"\"{artifact.Sha256}\""));
+            }));
         reviews.MapGet("/{jobId:guid}/reframing/frames/{frame:long}/{side}", (Guid projectId, Guid revisionId, Guid jobId,
             long frame, string side, SequenceReviewService service, CancellationToken ct) =>
             RunResultAsync(async () =>
@@ -214,9 +235,12 @@ public static class SequenceEndpoints
         try { return await operation(); }
         // The first problem stays in «error», where every client already looks; the list is for fixing them in one go.
         catch (MontageException error) { return Results.BadRequest(new
-            { code = "invalid_montage", error = $"{error.Problems[0].Field}: {error.Problems[0].Message}", problems = error.Problems }); }
+            { code = "invalid_montage", error = error.Problems[0].Sentence, problems = error.Problems }); }
+        catch (AssemblyOperationException error) when (error.InnerException is SequenceChoiceException choice) { return Results.BadRequest(new
+            { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index, choice.Field, choice.Reason, choice.Accepts }); }
         catch (AssemblyOperationException error) { return Results.BadRequest(new
             { code = "invalid_operation", error = $"Operação {error.Index + 1}: {error.Message}", operationIndex = error.Index }); }
+        catch (SequenceChoiceException error) { return Results.BadRequest(new { code = "invalid_choice", error = error.Message, error.Field, error.Reason, error.Accepts }); }
         catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (KeyNotFoundException error) { return Results.NotFound(new { error = error.Message }); }
         catch (SequenceConflictException error) { return Results.Conflict(new { error = error.Message }); }

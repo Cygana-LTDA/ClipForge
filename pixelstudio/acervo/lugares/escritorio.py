@@ -3,6 +3,7 @@ Móveis soltos: papel_impresso (folha com arte em qualquer resolução), copiado
 No vídeo, use estado=noite(...): é o escritório apagado mais o que você mudar. Controles: porta 0..1, sai 0..1 (a folha escorrega para fora da copiadora).
 Grupos: teto_luz, imp_luz, fresta, corredor_luz, visor (dict(luz=0|1)), soltas, cartaz_parede (dict(titulo=, nome=)), fita, relogio, bebedouro."""
 import numpy as np
+import formato
 from salas import *
 from motor import cidade,janela_esq
 from acervo.objetos.cartaz import cartaz,documento,FW,FH
@@ -14,7 +15,7 @@ FICHAS=[
 IMP=(.62,5.62)               # onde fica a copiadora
 @ambiente('escritorio_noite')
 def _():
-    S=Sala(cx=90,horiz=150); moveis.rampas(); cores(); S.amb,S.forca=.205,.10; S.alcance=1.6
+    S=Sala(cx=90,horiz=150); S.deitada=dict(cx=240,hz=87,f=335); moveis.rampas(); cores(); S.amb,S.forca=.205,.10; S.alcance=1.6
     V=[(.95,.92,2.35,2.35),(2.75,.92,4.15,2.35),(4.55,.92,5.75,2.35)]; VF=(-2.25,.92,-.62,2.35)
     def par(q,a,f):
         q.pinta(f&(q.y<.10),'preto',soma=.05); q.pinta(f&q._fio(q.y,q.fv,.11,.01),nivel=1); q.pinta(f&(np.abs(q.y-2.60)<np.maximum(q.fv*.6,.012)),nivel=-1)
@@ -41,7 +42,7 @@ def _():
     # luzes do teto (apagadas quase o vídeo todo)
     for i,(a,b) in enumerate(((0,1.6),(0,4.2))):
         with S.nome('teto_luz'): S.caixa(a,2.79,b,1.24,.06,.40,'forroe',.1,sombra=False,tex=lambda q:fx(q,(q.face=='base')&q.ret(.05,.05,q.w-.05,q.h-.05),*(('luz',5) if q.est.get('luz',0)>.5 else ('caix',2)))); S.lampada(a,2.5,b,.36,4.6)
-    for n,(a,b,g,s) in dict(mesa1=(1.98,1.25,90,3),mesa2=(1.98,3.45,90,8),mesa3=(-1.98,1.75,-90,5),mesa4=(-1.98,4.1,-90,12)).items(): mesa_dupla(S,a,b,g,s,n)
+    for n,(a,b,g,s) in dict(mesa1=(1.98,1.25,90,3),mesa2=(1.98,3.45,90,8),mesa3=(-1.98,formato.escolhe(1.75,.95),-90,5),mesa4=(-1.98,4.1,-90,12)).items(): mesa_dupla(S,a,b,g,s,n)
     with S.nome('impressora'): copiadora(S,*IMP)
     with S.nome('relogio'): relogio(S,-.34,1.98,6.2,r=.20,hora=17.667,mat='caix')
     with S.nome('cartaz_parede'): papel_impresso(S,1.88,.95,6.185,lambda k,e:cartaz(k,e.get('titulo','PROCURA-SE'),e.get('nome','GATINHO')),frente=True,w=.98,h=.98*FH*4/FW/3)

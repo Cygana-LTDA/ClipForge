@@ -1,0 +1,152 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "f1f60000-0000-4000-8000-000100000000",
+      "name": "Doze cartões por uma regra, do meio para fora",
+      "kind": "layers",
+      "timing": {"durationFrames": 90},
+      "layers": [
+        {
+          "id": "f1f60000-0000-4000-8000-000100000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000100000002",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 1,
+          "props": {"text": "Do meio para fora", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000100000003",
+          "element": {"id": "basic.block", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 2,
+          "props": {"x": 445, "y": 885, "width": 190, "height": 190, "color": "#24506B", "radius": 32}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000100000004",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {"name": "folder", "x": 480, "y": 920, "size": 120, "strokeWidth": 10, "drawFrames": 0, "color": "#FFC94D"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000100000005",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "content": ["f1f60000-0000-4000-8000-000100000003", "f1f60000-0000-4000-8000-000100000004"],
+            "pivotX": 540,
+            "pivotY": 980,
+            "scale": {"points": [{"frame": 0, "value": 0.05, "curve": "elastic(2,0.15)"}, {"frame": 26, "value": 1}]}
+          }
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000100000006",
+          "element": {"id": "motion.pattern", "version": 1},
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 5,
+          "props": {
+            "content": "f1f60000-0000-4000-8000-000100000005",
+            "anchorX": 540,
+            "anchorY": 980,
+            "rule": {
+              "count": 12,
+              "seed": 7,
+              "place": {"kind": "grid", "columns": 3, "gapX": 250, "gapY": 250, "center": {"x": 540, "y": 980}},
+              "time": {"kind": "delay", "frames": 30, "order": "center"}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1f60000-0000-4000-8000-000200000000",
+      "name": "Engrenagens espalhadas, cada uma no seu ponto do balanço",
+      "kind": "layers",
+      "timing": {"durationFrames": 80},
+      "layers": [
+        {
+          "id": "f1f60000-0000-4000-8000-000200000001",
+          "element": {"id": "basic.solid", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 0,
+          "props": {"color": "#14181F"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000200000002",
+          "element": {"id": "basic.text", "version": 2},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 1,
+          "props": {"text": "Espalhadas", "x": 475, "y": 300, "size": 84, "color": "#FFFFFF"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000200000003",
+          "element": {"id": "diagram.icon-draw", "version": 2},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 2,
+          "props": {"name": "gear", "x": 465, "y": 885, "size": 150, "strokeWidth": 10, "drawFrames": 0, "color": "#6FC3FF"}
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000200000004",
+          "element": {"id": "motion.move", "version": 3},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 3,
+          "props": {
+            "content": ["f1f60000-0000-4000-8000-000200000003"],
+            "pivotX": 540,
+            "pivotY": 960,
+            "rotation": {
+              "points": [{"frame": 0, "value": -25, "curve": "ease-in-out"}, {"frame": 20, "value": 25}],
+              "repeat": {"mode": "ping-pong", "finish": "cut"}
+            },
+            "scale": {
+              "points": [{"frame": 0, "value": 0.85, "curve": "ease-in-out"}, {"frame": 20, "value": 1.1}],
+              "repeat": {"mode": "ping-pong", "finish": "cut"}
+            }
+          }
+        },
+        {
+          "id": "f1f60000-0000-4000-8000-000200000005",
+          "element": {"id": "motion.pattern", "version": 1},
+          "startFrame": 0,
+          "endFrame": 80,
+          "z": 4,
+          "props": {
+            "content": "f1f60000-0000-4000-8000-000200000004",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 16,
+              "seed": 7,
+              "place": {"kind": "scatter", "area": {"x": 130, "y": 520, "width": 820, "height": 1080}, "jitter": 0.05},
+              "time": {"kind": "phase", "cycle": 40, "frames": 40, "order": "random"},
+              "vary": {"scale": 0.35, "rotation": 30}
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

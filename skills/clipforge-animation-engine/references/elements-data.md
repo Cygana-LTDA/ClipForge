@@ -16,9 +16,10 @@ Conteúdo:
 - [Paleta de dados da marca `pixel`](#paleta-de-dados-da-marca-pixel)
 
 Referência dos elementos P1 que entraram na F2 para o DataSound. Todos estão
-no manifesto (`npm run build:manifest`) com versão 1 e aceitam só 1080 × 1920.
+no manifesto (`npm run build:manifest`) e aceitam também a tela deitada, menos o
+`data.line-chart` v1; os padrões dela estão em `formats.horizontal`.
 As props abaixo já mostram o default; prop sem default e não obrigatória fica
-ausente. Coordenadas em px do quadro 1080 × 1920. Contrato de props e de
+ausente. Coordenadas e padrões abaixo em px do quadro 1080 × 1920. Contrato de props e de
 validação: `docs/index.html#animacao-manifesto`; regras de determinismo:
 `docs/index.html#animacao-pacote`; catálogo: `docs/index.html#animacao-catalogo`.
 
@@ -64,7 +65,8 @@ Eixo Y (`yScale`):
   linha nunca passa do topo. A base segue a mesma regra do `fixed`. No último
   quadro, o domínio é idêntico ao do `fixed`.
 
-A v2 põe eixo, escala e cabeça na tinta da superfície (`elements-brand.md`); em fundo claro a v1 some.
+A v2 põe eixo, escala e cabeça na tinta da superfície (`elements-brand.md`); em fundo claro a v1 some. Na tela deitada, que
+só a v2 aceita, o padrão ocupa a largura inteira e termina acima da legenda.
 
 A escala (valor do topo) aparece no canto superior esquerdo do gráfico. Marcas do eixo
 X a cada 1, 2, 2,5 ou 5 × 10^k (1800–2025 → de 50 em 50); as já passadas pela
@@ -154,7 +156,8 @@ Nota de fonte em letra miúda: "Source: Publisher — Title" (`en`) ou "Fonte:
 `source` da série; sem nenhum dos dois, não desenha. A caixa fica a 130 px de
 cada lado (dentro das margens mínimas mesmo centralizada) e corta em 2 linhas
 com reticências. Props: `dataRef`, `text` (até 200), `lang`, `color`
-(`muted`), `top` (1746), `size` (24–40, padrão 24).
+(`muted`), `top` (1746), `size` (24–40, padrão 24). Na tela deitada fica embaixo à esquerda, com 40 px,
+abaixo da faixa da legenda; `label.handle-watermark` fica na mesma altura, à direita.
 
 ## `texture.grain`
 

@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `basic.block` v1: a solid rectangle that enters with the gesture of the document's brand. It is the
@@ -16,7 +16,7 @@ export const blockEntry = defineEntry({
   category: 'background',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: true, min: 0, max: 1080, label: 'Esquerda (px)' },
     y: { type: 'integer', required: true, min: 0, max: 1920, label: 'Topo (px)' },
@@ -27,6 +27,12 @@ export const blockEntry = defineEntry({
     index: { type: 'integer', required: false, default: 0, min: 0, max: 11, label: 'Posição no grupo' },
     count: { type: 'integer', required: false, default: 1, min: 1, max: 12, label: 'Blocos no grupo' },
     exit: { type: 'boolean', required: false, default: false, label: 'Sai com o gesto no fim da camada' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: { x: { max: 1920 }, y: { max: 1080 }, width: { max: 1920 }, height: { max: 1080 } },
+    },
   },
 });
 

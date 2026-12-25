@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **1.19.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
+- **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
+- **Quando marcar a região da pessoa (2026-12-25).** Também com alguém de lado, com a mão no rosto ou muita pele à mostra, e com que campos; e o que fazer com `internal-cut`. Veio de um teste com gravação real.
+- **Curva arrastada na tela (2026-12-25).** A chave, o ponto do enquadramento e a rampa do zoom abrem o desenho da curva; na API nada muda.
+- **Nomes mais curtos na lista de operações (2026-12-25).** Na tela, «Tratar a voz e o áudio do trecho» e «Título com tempo próprio», para caberem no celular. Na API nada muda.
+- **Texto na tela deitada (2026-12-24).** Legenda, destaque, caixa e título funcionam na sequência deitada: por que informar `x` e `y`, o que acontece com a legenda de um corte e os dois avisos novos.
+- **Imagem de outra forma, a escolha na tela (2026-12-25).** Onde a tela pergunta como entra a gravação ou o B-roll que não é 16:9.
+- **A pessoa na tela deitada (2026-12-24).** As escolhas de `personFraming`, o que fazer com várias pessoas, emendas e original em pé, e como ler as recusas. O pedido funciona pela API e pela tela.
+- **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
+- **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
+- **Imagem na tela deitada (2026-12-25).** Enquadramento, zoom, B-roll e layouts lado a lado já funcionam; gravação que não é 16:9 pede uma escolha da pessoa, com as três opções explicadas.
+- **Tela deitada, a escolha na tela (2026-12-24).** Onde se escolhe o formato, e que o que ainda recusa aparece desligado com o motivo.
+- **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.
+- **Música sob a fala (2026-12-24).** Nova reference: só arquivo autorizado, onde fica na tela, redução pelas palavras, recusas e o que ouvir antes de entregar. Sai a regra de que música não entra. Opção, nunca padrão.
+- **Ritmo do movimento (2026-12-24).** As curvas `speed` e `bezier` na imagem, no zoom, no enquadramento e nos títulos; título que entra de fora da tela e para dentro da área segura. Opção, nunca padrão.
+- **Limpador de voz (2026-12-24).** Segundo jeito de baixar o barulho de fundo: quando usar, força, risco de comer palavras e o que fazer sem o programa na máquina.
+- **Tratamento de voz (2026-12-24).** Nova reference: onde fica, as seis partes, trecho vence faixa, desligar num trecho, escuta A/B e o clipe num pedido só. Nomes atuais das operações de som.
+
 - **1.18.0 (2026-12-23, fundo desfocado não é padrão de estilo).** Diz o que sai quando ninguém escolhe o enquadramento, como arrastar a janela e marcar a pessoa na tela, e manda o clipe novo inteiro para o documento único da `clipforge-clip-producer`. Explica o aviso de contraste da legenda.
 
 - **1.17.1 (2026-12-23, espaço da palavra acesa).** O destaque com escala reserva o espaço: diz o que muda no afastamento e na quebra da linha.

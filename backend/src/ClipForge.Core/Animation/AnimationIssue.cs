@@ -111,10 +111,15 @@ public static class AnimationIssueCodes
     public const string PropsDataRefNotFound = "props.data_ref.not_found";
     public const string PropsLayerRefNotFound = "props.layer_ref.not_found";
     public const string PropsLayerRefCycle = "props.layer_ref.cycle";
+    public const string PropsLayerRefGround = "props.layer_ref.ground";
+    public const string PropsLayerRefInterval = "props.layer_ref.interval";
+    public const string PropsLayerRefOwner = "props.layer_ref.owner";
+    public const string PropsSquashUnsupported = "props.squash.unsupported";
     public const string PropsListLength = "props.list.length";
 
     /// <summary>A formula outside the closed TeX grammar (<see cref="AnimationTex"/>).</summary>
     public const string PropsTexInvalid = "props.tex.invalid";
+    public const string PropsRouteCrossesBorder = "props.route.crosses_border";
 
     // Issues of a Lottie file (AnimationLottie), with the pointer inside that file: import refusal, never a document issue.
     public const string LottieStructureInvalid = "lottie.structure_invalid";
@@ -163,6 +168,7 @@ public static class AnimationIssueCodes
     public const string ManifestDefaultInvalid = "manifest.default_invalid";
     public const string ManifestDurationRuleInvalid = "manifest.duration_rule_invalid";
     public const string ManifestBrandInvalid = "manifest.brand_invalid";
+    public const string ManifestFormatInvalid = "manifest.format_invalid";
 }
 
 /// <summary>Collects issues in discovery order. Only the set of issues is contractual, not the order.</summary>

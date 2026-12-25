@@ -27,6 +27,10 @@ public interface IAnimationRendererProcess
 /// </remarks>
 public sealed class AnimationRendererProcess(ILogger<AnimationRendererProcess> logger) : IAnimationRendererProcess
 {
+    /// <summary>NOTES_LOG_PREFIX of animation/render/lib/gpu-notes.mjs: the stderr line that says what was cleared before
+    /// the render. It goes to the log because the stderr of a render that worked is kept nowhere.</summary>
+    private const string GpuNotesPrefix = "[lista da placa] ";
+
     internal static readonly TimeSpan GracePeriod = TimeSpan.FromSeconds(10);
 
     public async Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, string workingDirectory, Action<string> stdout,
@@ -49,7 +53,11 @@ public sealed class AnimationRendererProcess(ILogger<AnimationRendererProcess> l
         logger.LogInformation("Executando o renderer de animação ({ArgumentCount} argumentos)", arguments.Count);
         if (!process.Start()) throw new InvalidOperationException($"Não foi possível iniciar {executable}.");
         Scheduling.JobProcessPriority.Apply(process);
-        var output = Task.WhenAll(PumpAsync(process.StandardOutput, stdout), PumpAsync(process.StandardError, stderr));
+        var output = Task.WhenAll(PumpAsync(process.StandardOutput, stdout), PumpAsync(process.StandardError, line =>
+        {
+            if (line.StartsWith(GpuNotesPrefix, StringComparison.Ordinal)) logger.LogInformation("{Line}", AnimationRendererProtocol.Bounded(line, 300));
+            stderr(line);
+        }));
         using var deadline = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         try

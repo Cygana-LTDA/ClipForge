@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { MEDIA_LOOK_FIELDS, MEDIA_RECT_FIELDS, type MediaLookProps, type MediaRectProps } from '../shared.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
+import { MEDIA_LOOK_FIELDS, MEDIA_LOOK_HORIZONTAL, MEDIA_RECT_FIELDS, MEDIA_RECT_HORIZONTAL, type MediaLookProps, type MediaRectProps } from '../shared.ts';
 
 /**
  * `media.image` v1 (ImageLayer): a project image in a box (the whole frame by
@@ -14,12 +14,18 @@ export const imageEntry = defineEntry({
   category: 'media',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: false, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: false, requiresGpu: false },
   props: {
     asset: { type: 'asset', required: true, kinds: ['image'], label: 'Imagem' },
     ...MEDIA_RECT_FIELDS,
     ...MEDIA_LOOK_FIELDS,
     fadeFrames: { type: 'integer', required: false, default: 0, min: 0, max: 60, label: 'Quadros do fade de entrada' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: { ...MEDIA_RECT_HORIZONTAL, ...MEDIA_LOOK_HORIZONTAL },
+    },
   },
 });
 

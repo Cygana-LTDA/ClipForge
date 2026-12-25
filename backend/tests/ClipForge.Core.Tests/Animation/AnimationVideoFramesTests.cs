@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClipForge.Core;
 using ClipForge.Core.Animation;
 
 namespace ClipForge.Core.Tests.Animation;
@@ -40,7 +41,7 @@ public sealed class AnimationVideoFramesTests
 
         var usages = AnimationVideoFrames.Usages(Composition(fixture["composition"]!.AsObject()), kinds, windows);
         Assert.Equal(Sorted(expected["usages"]!.AsArray().Select(item => new AnimationVideoUsage(item!["assetId"]!.GetValue<string>(),
-            item["start"]!.GetValue<int>(), item["length"]!.GetValue<int>(), item["loop"]!.GetValue<bool>()))), Sorted(usages));
+            item["start"]!.GetValue<int>(), item["length"]!.GetValue<int>(), item["loop"]!.GetValue<bool>()) { First = (item["first"] ?? item["start"])!.GetValue<int>() })), Sorted(usages));
         var ranges = AnimationVideoFrames.PrimaryRanges(usages);
         Assert.Equal(expected["primaryRanges"]!.AsObject().Select(pair => (pair.Key,
                 pair.Value!.AsArray().Select(range => (range![0]!.GetValue<int>(), range[1]!.GetValue<int>())).ToArray()))
@@ -86,6 +87,9 @@ public sealed class AnimationVideoFramesTests
     {
         Assert.Equal(10_800, AnimationVideoFrames.MaxExtractedFrames);
         Assert.Equal(AnimationVideoFrames.MaxExtractedFrames, Fixtures["limit"]!.GetValue<int>());
+        Assert.Equal(AnimationVideoFrames.MaxExtractedFrames, AnimationVideoFrames.MaxExtractedFramesOf(FrameFormat.Vertical));
+        Assert.Equal(72_000, AnimationVideoFrames.MaxExtractedFramesOf(FrameFormat.Horizontal));
+        Assert.Equal(72_000, Fixtures["limitHorizontal"]!.GetValue<int>());
     }
 
     [Theory]

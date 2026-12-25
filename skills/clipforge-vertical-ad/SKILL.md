@@ -2,7 +2,7 @@
 name: clipforge-vertical-ad
 description: Edita anúncios e vídeos verticais 9:16 com pessoa gravada, do bruto ao MP4: escolha dos trechos, plano aprovado, legenda, interface animada, trilha, cor, revisão e capa, no estilo aprovado do canal. Use para montar, refazer ou ajustar um vídeo desses; não para cortes de candidatos do ClipForge nem para publicar.
 metadata:
-  version: "1.23.0"
+  version: "1.26.0"
   contract: "clipforge.vertical-ad-edit/v2 (also reads v1)"
 ---
 
@@ -46,7 +46,7 @@ na área Edição, use a
   (passo 4). Esquete de diálogo: a montagem no papel também espera o ok.
 - **Trilha, se houver, só licenciada ou gerada e aprovada.** Música só com licença confirmada pelo usuário
   ou gerada por `musicgen.py` e aprovada por ele **depois de ouvir**. Pergunte antes de baixar
-  qualquer faixa. Os efeitos sonoros são sintetizados por `sfx.py`.
+  qualquer faixa. Efeito sonoro é sintetizado por `sfx.py` ou é arquivo com dono e licença.
 - **Whisper primeiro, máquina depois.** Todo comando que carrega o Whisper passa pela fila do
   Whisper (`whisper_lock.py`) e só depois pede vaga ao agendador da máquina; render sempre pela
   fila ([fila-da-maquina.md](references/fila-da-maquina.md)). Ao cancelar à força, pare a árvore
@@ -89,7 +89,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```
 2. **Quem fala.** Mapa de vozes; quem dita fora de quadro não entra no vídeo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
+   & $py scheduler/whisper_lock.py --media-seconds <duração> -- .venv\Scripts\python.exe $va/material/speakers.py "<bruto>" --work artifacts/vertical-ad/<slug> --hotwords "<marca>" --gaze
    ```
 3. **Trechos.** Para cada frase do roteiro, uma fala completa que termine em fim de frase; o olhar
    para a câmera é escolha do estilo. Confira com `takes.py` (pela fila do Whisper) e ajuste as bordas com
@@ -106,14 +106,14 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    ```powershell
    & $py $va/trilha/musicgen.py --mood <clima> --edit <edit.json> --work artifacts/vertical-ad/<slug>/build --drop-on "R1:<marca>" --seed 1 --register
    ```
-6. **`edit.json` e `timeline.js`.** Parta do formato de um exemplo e escreva o que o plano pede:
+6. **`edit.json` e `timeline.js`.** Todo caminho relativo, o `output` também, parte da pasta do `edit.json`. Parta do formato de um exemplo e escreva o que o plano pede:
    brutos (v2 para mais de um), trechos, coreografia ancorada em palavras (`word('R1','recado')`),
    variante e destinos. Num vídeo novo, declare `"defaults": "neutral"`: sem ele, o que faltar sai com a cor e o corte da Lotus
-   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Escreva também `"color": "bt709"` em `overlay`:
-   o MP4 sai com a cor pedida. É opcional, e não entra em peça já aprovada sem pedido. O `zoom` centra no rosto; para mostrar mãos, use o
+   ([limites](references/limites-do-programa.md#o-que-ele-põe-sozinho)). Escreva também `"color": "bt709"` em `overlay`
+   (o MP4 sai com a cor pedida) e `"voiceSync": true` em `mix` (a voz sai no tempo da boca). São opcionais, e não entram em peça já aprovada sem pedido. O `zoom` centra no rosto; para mostrar mãos, use o
    `frame` do trecho. Zoom, virada, efeitos,
    glitch, palavra em pílula (`*`) e ganchos alternativos são opções. Use a biblioteca `Scenes.*` antes de escrever DOM à mão
-   ([references/scenes.md](references/scenes.md)). Confira a cor antes do render:
+   ([references/scenes.md](references/scenes.md)); as cores e as formas delas se escolhem por cena ou por vídeo. Confira a cor antes do render:
    ```powershell
    & $py $va/revisao/color_preview.py <edit.json> --work <work> [--ref R1:x,y,w,h]
    ```
@@ -121,7 +121,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
    interface com `--stages overlay` e `preview.py` (~12 quadros) e decida aberturas com
    `--range`; só então rode o build completo.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
+   & $py scheduler/whisper_lock.py --audios <tomadas> -- .venv\Scripts\python.exe $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages words
    & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --output <NNN>.mp4 --blocks --plan
    & $py $va/revisao/preview.py <edit.json> --work artifacts/vertical-ad/<slug> --sample 12
    & $py $va/montagem/build.py <edit.json> --work artifacts/vertical-ad/<slug> --stages overlay,base,audio,frames,compose
@@ -129,7 +129,7 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 8. **Revisão como espectador.** Comece pelo resumo de QC e itere até passar; ouça os itens da
    fila de escuta.
    ```powershell
-   & $py scheduler/whisper_lock.py -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
+   & $py scheduler/whisper_lock.py --audios <tomadas> -- .venv\Scripts\python.exe $va/revisao/review.py <edit.json> --work artifacts/vertical-ad/<slug> --summary
    ```
 9. **Capa**, se o destino pedir. Escolha o quadro com `cover_frames.py` e componha com
    `verticalad/covers/cover.js` e um `capa.json`, no estilo aprovado e só com cores do kit. Confira o corte 3:4 da grade
@@ -157,5 +157,5 @@ Nos comandos, `$py = '.venv\Scripts\python.exe'` e `$va = 'verticalad/scripts'`.
 | Build incremental, ganchos, `--blocks`, `--plan`, `preview.py`, `--range` | [build-e-previas.md](references/build-e-previas.md) |
 | Resumo de QC, comparação com a referência, fila de escuta, legenda × rosto | [revisao.md](references/revisao.md) |
 | Capa, foto HEIC, pessoa recortada sobre fundo | [capa.md](references/capa.md) |
-| Cenas de interface `Scenes.*` | [scenes.md](references/scenes.md) |
+| Cenas de interface `Scenes.*`, as cores e as formas delas | [scenes.md](references/scenes.md) |
 | Sala do Cenário 3D (autoria) | Skill [`clipforge-scene3d`](../clipforge-scene3d/SKILL.md) |

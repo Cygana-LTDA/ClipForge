@@ -18,6 +18,8 @@ export interface DotsGeometry {
 }
 
 export const DEFAULT_DOTS: DotsGeometry = { dot: 14, gap: 16, activeWidth: 44, growFrames: 8 };
+/** The horizontal is seen smaller: a dot of 14 px goes away. */
+export const WIDE_DOTS: DotsGeometry = { dot: 20, gap: 22, activeWidth: 62, growFrames: 8 };
 
 export interface DotBox {
   left: number;

@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { useFrameInfo } from '../../runtime/frame-context.tsx';
 import { objectMark } from '../../runtime/object-marks.ts';
+import { useScreen } from '../../runtime/screen.tsx';
 import { MIN_STROKE } from './draw.ts';
 
 export interface SvgPath {
@@ -30,16 +32,24 @@ export interface SvgPath {
  */
 function FrameGuardRect() {
   const { absoluteFrame } = useFrameInfo();
-  return <rect key={absoluteFrame} x={0} y={0} width={1080} height={1920} fill="#000" fillOpacity={0} />;
+  const { width, height } = useScreen();
+  return <rect key={absoluteFrame} x={0} y={0} width={width} height={height} fill="#000" fillOpacity={0} />;
+}
+
+/** One SVG unit is one pixel of the screen of the document. */
+function FullFrameSvg({ children }: { children: ReactNode }) {
+  const { width, height } = useScreen();
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+      {children}
+      <FrameGuardRect />
+    </svg>
+  );
 }
 
 /** An empty full-frame SVG with only the guard: a template adds it so HTML-only frames are also fully re-rastered. */
 export function FullFrameGuard() {
-  return (
-    <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      <FrameGuardRect />
-    </svg>
-  );
+  return <FullFrameSvg>{null}</FullFrameSvg>;
 }
 
 /**
@@ -53,7 +63,7 @@ export function StrokeLayer({ paths }: { paths: readonly SvgPath[] }) {
   const visible = paths.filter((p) => p.d !== '');
   if (visible.length === 0) return null;
   return (
-    <svg width={1080} height={1920} viewBox="0 0 1080 1920" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+    <FullFrameSvg>
       {visible.map((p, i) =>
         p.fill ? (
           <path key={i} {...(p.object === undefined ? {} : objectMark({ name: p.object }))} d={p.d} fill={p.color} stroke="none" opacity={p.opacity ?? 1} />
@@ -70,7 +80,6 @@ export function StrokeLayer({ paths }: { paths: readonly SvgPath[] }) {
           />
         ),
       )}
-      <FrameGuardRect />
-    </svg>
+    </FullFrameSvg>
   );
 }

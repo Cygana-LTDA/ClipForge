@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `text.selection-box` v1: Figma-style selection (3 px outline and four
@@ -15,7 +15,7 @@ export const selectionBoxEntry = defineEntry({
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own shapes over a transparent page, never a full-frame background, so it may go
   // over video in the overlay mode (F5, AnimationOverlay.Check).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     x: { type: 'integer', required: true, min: 0, max: 1080, label: 'Esquerda da área' },
     y: { type: 'integer', required: true, min: 0, max: 1920, label: 'Topo da área' },
@@ -26,6 +26,17 @@ export const selectionBoxEntry = defineEntry({
     handles: { type: 'boolean', required: false, default: true, label: 'Alças nos cantos' },
     tag: { type: 'text', required: false, maxChars: 24, maxLines: 1, label: 'Etiqueta', description: 'Texto curto acima da caixa, como no Figma.' },
     enterFrames: { type: 'integer', required: false, default: 6, min: 0, max: 30, label: 'Quadros da entrada' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        x: { max: 1920 },
+        y: { max: 1080 },
+        width: { max: 1920 },
+        height: { max: 1080 },
+      },
+    },
   },
 });
 

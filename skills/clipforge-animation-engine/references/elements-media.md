@@ -1,5 +1,12 @@
 # Elementos de mídia, texto e composição (F5)
 
+Conteúdo:
+
+- [Assets: imagem e vídeo do projeto](#assets-imagem-e-vídeo-do-projeto)
+- [Mídia](#mídia)
+- [Texto e composição](#texto-e-composição)
+- [Imagens e vídeo de exemplo](#imagens-e-vídeo-de-exemplo)
+
 Elementos de camada (`kind: "layers"`) da F5, em `animation/src/elements/`. Os
 quadros de cada elemento são relativos ao início da **camada**. Os templates
 `keyword-pill.scene`, `curiosity.scene` e `story.*` usam as mesmas peças.
@@ -35,10 +42,12 @@ Regra dos intervalos (a mesma no Core em C# e no renderer; fixtures em
   lados.
 - Se o vídeo acaba antes do intervalo, `count` vira o total exato de quadros e o
   renderer extrai também os quadros da volta (`loop`) ou o último (sem `loop`).
-- No máximo **10 800 quadros de vídeo** por render (2 × 5 400): acima disso,
+- No máximo **10 800 quadros de vídeo** por render (72 000 na horizontal): acima disso,
   `render.video_frames_limit` (API: 422 `animation.video_frames_limit`, já ao
   pedir o render). Encurte as camadas de vídeo ou use menos vídeos ao mesmo
   tempo.
+- Um quadro ou trecho visto sozinho depois do fim do vídeo procura o fim para trás, até o começo da camada, e mostra
+  o mesmo que a peça inteira.
 - `startSeconds` depois do fim do vídeo (sem nenhum outro intervalo que revele
   o fim) é `render.video_start_after_end` (API: 422
   `animation.video_start_after_end`). Confira a duração em `video` do asset.
@@ -57,6 +66,14 @@ com `runtime.render_failed`, nunca desenha vazio.
 | `media.ken-burns` | as de `media.image` (sem `fadeFrames`) + `zoomFrom` (1), `zoomTo` (1,18), `fromX`/`fromY`/`toX`/`toY` (foco %, 50), `easing` (`linear`, `ease-in-out`, `ease-out`) | Zoom e pan do primeiro ao último quadro da camada, função pura do quadro. O foco é limitado para a caixa nunca mostrar o fundo. |
 | `media.video` | `asset` (vídeo), `startSeconds`, `loop` (`true`), caixa, `fit`, `focusX`/`focusY`, `dim`, `background` | Quadros extraídos pelo FFmpeg, em velocidade real, sem áudio. |
 | `media.lottie` | `asset` (Lottie), caixa, `fit` (`contain`), `speed`, `startSeconds`, `loop` (`false`) | Animação Lottie sem fundo: [`elements-lottie.md`](elements-lottie.md). |
+
+**Na tela deitada**, `fit` ganha dois valores, que a vertical recusa. O padrão continua `cover`, que numa foto em pé mostra só
+uma faixa. O lint avisa quando menos da metade da altura aparece (`lint.picture.cropped`); escolher outro `focusY` o cala.
+
+- `whole` (`media.image`, `media.ken-burns`, `media.video`): a imagem inteira sobre ela mesma ampliada e desfocada, sem
+  barras. `focusX` a encosta num lado e libera o outro para o texto.
+- `travel` (só `media.ken-burns`): percorre a foto em pé na largura da caixa, de `fromY` a `toY` (0 é o topo, 100 a base). Para
+  vê-la toda, use de 0 a 100, `zoomTo: 1` e uma cena longa. Foto pequena fica mole: ela é ampliada até a largura da caixa.
 
 ## Texto e composição
 
@@ -86,5 +103,7 @@ teste e o texto PLACEHOLDER, geradas com o FFmpeg por `make-placeholders.mjs`),
 dois Lotties escritos à mão e
 `assets.json` com os IDs `f5a00000-…-0001` a `…-0006` usados pelos exemplos. Não
 é imagem licenciada. O vídeo placeholder não é versionado (`*.mp4` é ignorado):
-`node examples/assets/make-placeholders.mjs --video <pasta>` o gera.
+`node examples/assets/make-placeholders.mjs --video <pasta>` o gera. Para criar ou
+refazer uma imagem, dê o nome do arquivo: sem nome, o programa regrava todas, e outra
+versão do FFmpeg muda os bytes e os quadros dourados.
 O B-roll real vem do acervo do projeto (assets importados com licença).

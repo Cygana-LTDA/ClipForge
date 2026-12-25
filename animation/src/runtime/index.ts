@@ -10,6 +10,8 @@ export type { RenderEnvironment } from './environment.tsx';
 export { DataSeriesProvider, useDataSeries, useOptionalDataSeries } from './data.tsx';
 export { HostedLayer } from './hosted-layers.tsx';
 export type { HostsLayers } from './hosted-layers.tsx';
+export { ScreenProvider, useScreen } from './screen.tsx';
+export type { Screen } from './screen.tsx';
 export { NarrationWordsProvider, useNarrationWords } from './words.tsx';
 export { Composition, assertSupported, findActiveScene, visibleLayers } from './composition.tsx';
 export type { CatalogComponent, ComponentRegistry, CompositionProps } from './composition.tsx';

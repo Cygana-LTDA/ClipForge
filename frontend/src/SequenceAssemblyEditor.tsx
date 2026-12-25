@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { readLocation } from './navigation'
 import { isRefusal, request } from './projectMedia'
@@ -13,11 +13,19 @@ import SequenceWordPicker from './SequenceWordPicker'
 import SequenceFinishFields from './SequenceFinishFields'
 import SequenceTitleFields from './SequenceTitleFields'
 import { isFinishing, readFinishing, readTitle } from './sequenceFinishForm'
+import { voiceNote } from './sequenceVoice'
+import SequenceFadeFields from './SequenceFadeFields'
+import { fadeNote, readFade } from './sequenceFade'
 import SequenceZoomFields from './SequenceZoomFields'
 import SequenceZoomPreview from './SequenceZoomPreview'
 import SequenceCaptionPreview from './SequenceCaptionPreview'
 import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor'
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
+import SequenceMusicEditor from './SequenceMusicEditor'
+import { musicNote } from './sequenceMusic'
+import { finishingOn } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
+import type { CapabilitiesState } from './useSequenceScreen'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
 import type { StageCaptionLayout } from './SequenceCaptionReport'
 import type { StageReframe } from './SequenceReframeReport'
@@ -28,15 +36,16 @@ const labels: Record<Operation['op'], string> = {
   delete: 'Apagar trecho', 'add-track': 'Adicionar faixa', route: 'Associar ou silenciar faixa', fade: 'Ajustar fades',
   captions: 'Ativar ou ocultar legendas', 'put-caption': 'Adicionar ou editar legenda', 'delete-caption': 'Apagar legenda',
   'layout-caption': 'Ajustar quebra ou posição da legenda', undo: 'Desfazer última montagem',
-  'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Automatizar áudio do trecho',
-  'finish-text': 'Estilizar título e legendas', 'mix-track': 'Mixar faixa de áudio',
-  zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
+  'finish-video': 'Compor e tratar imagem', 'finish-audio': 'Tratar a voz e o áudio do trecho',
+  'finish-text': 'Estilizar título e legendas', 'mix-track': 'Tratar a voz e mixar faixa de áudio',
+  'fast-fade': 'Transparência exata ou rápida', zoom: 'Aplicar preset de zoom', 'word-captions': 'Legendar por palavra',
   'put-broll': 'Inserir ou editar B-roll', 'delete-broll': 'Remover inserção de B-roll',
   'put-graphics': 'Inserir ou editar gráfico', 'delete-graphics': 'Remover gráfico',
-  'put-title': 'Inserir ou editar título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
+  'put-title': 'Título com tempo próprio', 'delete-title': 'Remover título com tempo próprio',
+  'put-music': 'Pôr música sob a fala', 'delete-music': 'Tirar a música',
 }
 const withSegment = (op: Operation['op']) => op !== 'insert' && op !== 'add-track' && op !== 'undo' && op !== 'mix-track' &&
-  op !== 'put-title' && op !== 'delete-title'
+  op !== 'put-title' && op !== 'delete-title' && op !== 'fast-fade'
 const needsFinishing = (op: Operation['op']) => isFinishing(op) || op === 'put-title' || op === 'word-captions'
 const value = (data: FormData, name: string) => String(data.get(name) ?? '')
 const number = (data: FormData, name: string) => Number(value(data, name))
@@ -57,6 +66,7 @@ function readZoom(segmentId: string, data: FormData, usesWords: boolean): ZoomOp
     factor: number(data, 'zoomFactor'), rampFrames: number(data, 'rampFrames'),
     region: { x: number(data, 'zoomX'), y: number(data, 'zoomY'), width: number(data, 'zoomWidth'), height: number(data, 'zoomHeight') },
     ...(value(data, 'returnFrame') && { returnFrame: number(data, 'returnFrame') }),
+    ...(value(data, 'zoomCurve') && { curve: value(data, 'zoomCurve') }),
   }
   if (!usesWords) return { ...command, atFrame: number(data, 'atFrame') }
   const { transcriptRevisionId, contentHash, startWordIndex } = readWords(data)
@@ -93,13 +103,14 @@ function readOperation(op: Operation['op'], segmentId: string, data: FormData, u
     case 'zoom': return readZoom(segmentId, data, usesWords)
     case 'put-title': return readTitle(data)
     case 'delete-title': return { op, id: value(data, 'titleId') }
+    case 'fast-fade': return readFade(data)
     case 'undo': return { op }
-    default: throw new Error('Use o painel de B-roll para esta operação.')
+    default: throw new Error('Use o painel próprio para esta operação.')
   }
 }
 
-export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, onSaved, onReload, onActivity, renderPlan, renderReview }: {
-  path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean
+export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, capabilities: { value: capabilities, error: capabilitiesError, reload }, onSaved, onReload, onActivity, renderPlan, renderReview }: {
+  path: string; basis: SequenceRevision; clips: Clip[]; canUndo: boolean; capabilities: CapabilitiesState
   onSaved: (revisionId: string, from: string) => Promise<void>; onReload: () => Promise<void>
   onActivity: RecordActivity
   renderPlan: (document: SequenceDocument) => ReactNode
@@ -110,9 +121,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const [operationName, setOperationName] = useState(basis.revision.name)
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
-  const [capabilities, setCapabilities] = useState<{ finishing: FinishCapabilities; zoom: ZoomCapabilities } | null>(null)
-  const [capabilitiesError, setCapabilitiesError] = useState('')
   const [previewFrames, setPreviewFrames] = useState(() => new Map<CaptionLayout, number>())
+  const screen = useSequenceScreen()
+  const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
   const latest = useRef<{ content: string; requestId: string } | null>(null)
   const draft = preview?.result.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
@@ -120,14 +131,6 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   const proposedBroll = preview?.result.document.broll?.items.filter(item => inserted.has(item.id)) ?? []
   const placed = new Set(operations.flatMap(operation => operation.op === 'put-graphics' ? [operation.id] : []))
   const proposedGraphics = preview?.result.document.graphics?.items.filter(item => placed.has(item.id)) ?? []
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void request<{ finishing: FinishCapabilities; zoom: ZoomCapabilities }>(`${path}/capabilities`, { signal: controller.signal })
-      .then(result => setCapabilities(result))
-      .catch((reason: Error) => { if (!controller.signal.aborted) setCapabilitiesError(reason.message) })
-    return () => controller.abort()
-  }, [path])
 
   async function send(action: 'preview' | 'apply') {
     const from = readLocation()
@@ -194,17 +197,23 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
         onChange={event => { setOperationName(event.target.value); setPreview(null) }} /></label>
       {!undoStaged && operations.length < 50 && <OperationForm key={draft === basis.document ? 'basis' : 'preview'}
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
-        finishing={capabilities?.finishing} zoom={capabilities?.zoom}
+        finishing={finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
       <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
+      <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}
+        canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
       <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
-      {capabilitiesError && <p role="alert">O acabamento está indisponível. {capabilitiesError}</p>}
+      {capabilitiesError && <div className="assembly-actions"><p role="alert">O acabamento está indisponível. {capabilitiesError}</p>
+        <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>}
       {!!operations.length && <>
         <ol className="sequence-draft" aria-label="Operações do lote">
           {operations.map((operation, index) => <li key={index}>
             {operation.op === 'zoom' ? zoomNames[operation.preset] : labels[operation.op]}
+            {voiceNote(operation)}
+            {musicNote(operation)}
+            {fadeNote(operation)}
             {'atFrame' in operation && ` · quadro ${operation.atFrame}`}
             {operation.op === 'put-broll' && ` · quadros ${operation.startFrame}–${operation.endFrame}`}
             {operation.op === 'put-title' && ` · «${operation.text}» · quadros ${operation.startFrame}–${operation.endFrame}`}
@@ -214,7 +223,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
             {'word' in operation && ` · palavra ${operation.word.index}`}
             {'words' in operation && operation.words && ` · palavras ${operation.words.startWordIndex}–${operation.words.endWordIndex}`}
             {'gap' in operation && (operation.gap === 'keep' ? ' · manter lacuna' : ' · fechar lacuna')}
-            {'segmentId' in operation && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
+            {'segmentId' in operation && operation.segmentId && ` · ${(draft.segments.find(s => s.id === operation.segmentId)?.label
               ?? basis.document.segments.find(s => s.id === operation.segmentId)?.label) || operation.segmentId.slice(0, 8)}`}
             <button type="button" className="mini-button" disabled={Boolean(busy)} aria-label={`Remover operação ${index + 1}`}
               onClick={() => update(operations.filter((_, position) => position !== index))}>Remover</button>
@@ -255,9 +264,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, on
   </>
 }
 
-function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, onAdd }: {
+function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, batch, onAdd }: {
   document: SequenceDocument; clips: Clip[]; path: string; canUndo: boolean; disabled: boolean
-  finishing?: FinishCapabilities; zoom?: ZoomCapabilities
+  finishing?: FinishCapabilities; zoom?: ZoomCapabilities; batch: Operation[]
   onAdd: (operation: Operation) => void
 }) {
   const [op, setOp] = useState<Operation['op']>(document.segments.length ? 'split' : 'insert')
@@ -277,6 +286,9 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
   }))
   const hasAudio = document.source.streams.some(stream => stream.kind === 'audio')
   const titles = document.assembly?.titles ?? []
+  // The panels of B-roll, graphics and music have their own fields.
+  const offered = (Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
+    type !== 'put-graphics' && type !== 'delete-graphics' && type !== 'put-music' && type !== 'delete-music' && (type !== 'undo' || canUndo))
   const canQueue = (!withSegment(op) || Boolean(selected)) && (op !== 'split' || length > 1) &&
     ((op !== 'delete-caption' && op !== 'layout-caption') || cues.length > 0) && (op !== 'undo' || canUndo) && (!needsFinishing(op) || Boolean(finishing)) &&
     (op !== 'delete-title' || titles.length > 0) &&
@@ -296,11 +308,9 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
       <label>Operação de montagem<select value={op} onChange={event => {
         setOp(event.target.value as Operation['op']); setUsesWords(false); setError('')
       }}>
-        {(Object.keys(labels) as Operation['op'][]).filter(type => type !== 'put-broll' && type !== 'delete-broll' &&
-          type !== 'put-graphics' && type !== 'delete-graphics').map(type =>
-          (type !== 'undo' || canUndo) && <option value={type} key={type}
-            disabled={(withSegment(type) && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
-            {labels[type]}</option>)}
+        {offered.map(type => <option value={type} key={type}
+          disabled={((withSegment(type) || type === 'fast-fade') && !document.segments.length) || (needsFinishing(type) && !finishing) || (type === 'delete-title' && !titles.length) || (type === 'zoom' && !zoom)}>
+          {labels[type]}</option>)}
       </select></label>
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
         {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
@@ -353,13 +363,14 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
         </select></label>}
         {isFinishing(op) && finishing && <SequenceFinishFields operation={op} capabilities={finishing}
           entry={entry} document={document} segment={selected} length={length}
-          path={path.replace(/\/transcripts$/, '')} />}
+          path={path.replace(/\/transcripts$/, '')} batch={batch} />}
+        {op === 'fast-fade' && <SequenceFadeFields document={document} />}
         {op === 'put-title' && finishing && <SequenceTitleFields document={document} capabilities={finishing} />}
         {op === 'delete-title' && <label>Título para remover<select name="titleId" required>
           {titles.map(title => <option key={title.id} value={title.id}>{title.text} · quadros {title.startFrame}–{title.endFrame}</option>)}
         </select></label>}
         {op === 'zoom' && selected && zoom && (entry && !entry.video ? <p>Associe o trecho a uma faixa de vídeo para aplicar o zoom.</p> :
-          <SequenceZoomFields segment={selected} capabilities={zoom} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
+          <SequenceZoomFields segment={selected} capabilities={zoom} curves={finishing?.curves ?? []} shapes={finishing?.motion.curves ?? []} path={path} usesWords={usesWords} onAnchor={setUsesWords} />)}
       </div>
       <button type="submit" className="secondary" disabled={!canQueue}>Adicionar ao lote</button>
     </fieldset>
@@ -406,6 +417,7 @@ function TrackFields({ operation, document, hasAudio, length, entry }: {
 function WordCaptionFields({ limit, path, pin, range, onRange }: {
   limit: number; path: string; pin?: TranscriptPin | null; range: boolean; onRange: (range: boolean) => void
 }) {
+  const { format } = useSequenceScreen()
   const [placed, setPlaced] = useState(false)
   return <>
     <p>As legendas deste intervalo são refeitas com o tempo de cada palavra da transcrição. O texto que você já corrigiu continua.</p>
@@ -417,8 +429,8 @@ function WordCaptionFields({ limit, path, pin, range, onRange }: {
     <label className="assembly-check"><input type="checkbox" name="wordPlacement" checked={placed}
       onChange={event => setPlaced(event.target.checked)} /> Escolher a posição destas legendas</label>
     {placed && <div className="assembly-pair">
-      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={1080} step="any" required /></label>
-      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={1920} step="any" required /></label>
+      <label>Posição horizontal (px)<input type="number" name="wordX" min={0} max={format.width} step="any" required /></label>
+      <label>Posição vertical (px)<input type="number" name="wordY" min={0} max={format.height} step="any" required /></label>
     </div>}
   </>
 }

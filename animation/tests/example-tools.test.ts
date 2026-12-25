@@ -12,6 +12,7 @@ import { areasOf, momentsOf } from '../scripts/lib/moments.ts';
 import { FIGURES, NARRATED, posesOf } from '../scripts/lib/poses.ts';
 import { compareFrameHashes, formatPsnr, parseFrameHashes, parsePsnr } from '../scripts/lib/frame-hashes.ts';
 import { checkFree, placeResult } from '../scripts/lib/place-result.ts';
+import { parseSeeds, patternMoments, withSeed } from '../scripts/lib/seeds.ts';
 import { checkFrames, parseFrames, spreadFrames } from '../scripts/lib/sheet-frames.ts';
 import { sheetHtml } from '../scripts/lib/sheet.ts';
 import { generateManifestText } from '../scripts/build-manifest.ts';
@@ -129,6 +130,28 @@ describe('frames of a sheet', () => {
 
   test('labels are text, not markup', () => {
     assert.match(sheetHtml([{ label: '<b>&', image: join(packageRoot, 'a b.png') }], 1, 'x'), /a%20b\.png.*&lt;b>&amp;/);
+  });
+});
+
+describe('variation sheet', () => {
+  test('every pattern of the document gets the seed, and nothing else changes', () => {
+    const before = example('pattern-demo.json');
+    const after = withSeed(before, 5);
+    const rules = after.scenes.flatMap((scene: any) => scene.layers).filter((layer: any) => layer.element.id === 'motion.pattern').map((layer: any) => layer.props.rule);
+    assert.deepEqual(rules.map((rule: any) => rule.seed), [5, 5]);
+    assert.deepEqual(before, example('pattern-demo.json'));
+    assert.notDeepEqual(after, before);
+    assert.throws(() => withSeed(example(NARRATED), 5), /não tem camada motion\.pattern/);
+  });
+
+  test('three moments of the first pattern, inside it', () => {
+    const scene = { startFrame: 10, layers: [{ element: { id: 'basic.solid' }, startFrame: 0, endFrame: 90 }, { element: { id: 'motion.pattern' }, startFrame: 20, endFrame: 61 }] };
+    assert.deepEqual(patternMoments({ scenes: [scene] } as never), [38, 50, 70]);
+  });
+
+  test('seeds keep the order asked; anything that is not a whole number is refused', () => {
+    assert.deepEqual(parseSeeds('3, 1,3,2'), [3, 1, 2]);
+    for (const text of ['', '1,', '-1', '1.5', 'a', '1,2,3,4,5,6,7,8,9,10,11,12,13']) assert.throws(() => parseSeeds(text), ExampleError, text);
   });
 });
 

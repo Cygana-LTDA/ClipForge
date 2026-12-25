@@ -9,11 +9,18 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
     /// <summary>What is left of the original after it was released. Null reads the original.</summary>
     internal IReadOnlyList<SourceRange>? Kept { get; init; }
 
-    internal const int Width = 1080;
-    internal const int Height = 1920;
+    /// <summary>The screen of the document. What is still drawn only on the vertical one says so with the two constants below.</summary>
+    internal SequenceGeometry Geometry => Document.Geometry;
+    internal int Width => Geometry.Width;
+    internal int Height => Geometry.Height;
+    internal const int VerticalWidth = 1080;
+    internal const int VerticalHeight = 1920;
     internal const int Fps = 30;
     internal const int SampleRate = 48_000;
     internal const int SamplesPerFrame = SampleRate / Fps;
+
+    /// <summary>The picture at the size it is shown, before the shape of its pixels is forgotten. Only the horizontal measures it.</summary>
+    private string SquarePixels => Document.Original is { PixelAspect: not null } original ? $"scale={original.Width}:{original.Height}," : "";
 
     private EditDocument? Edit(SequenceSegment segment) =>
         segment.EditRevisionId is Guid id ? Edits[id] : null;
@@ -30,7 +37,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
 
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false)
+        bool sourceVideo = false, bool nearWindow = false)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -50,7 +57,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         if (video && !sourceVideo)
             graph.Add($"color=c=black:s={Width}x{Height}:r={Fps},trim=end_frame={windowFrames},setsar=1[base]");
         if (audio)
-            graph.Add($"anullsrc=r={SampleRate}:cl=stereo,atrim=end_sample={windowSamples},aformat=sample_fmts=fltp[silence]");
+            graph.Add(SoundBed(windowSamples));
 
         foreach (var track in tracks)
         {
@@ -115,10 +122,13 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (previous is not null)
                         {
                             var last = previous.End - segments[previous.SegmentId].StartFrame - 1;
-                            var frozen = VideoLayer(previous, last, last + 1);
-                            var plate = $"hold{nodeIndex++}";
-                            var alpha = dip ? Alpha($"max(0,1-2*({Progress(transition, $"N+{localFrom}")}))") : "";
-                            graph.Add($"[{frozen}]tpad=stop={transitionLength - 1}:stop_mode=clone{alpha},setpts=PTS+{offset}[{plate}]");
+                            var frozen = VideoLayer(previous, last, last + 1, held: true);
+                            var holding = nodeIndex++;
+                            var plate = $"hold{holding}";
+                            // The frozen frame belongs to the previous segment, which may be see-through on its own.
+                            Fade(graph, holding, $"[{frozen}]tpad=stop={transitionLength - 1}:stop_mode=clone",
+                                dip ? $"max(0,1-2*({Progress(transition, $"N+{localFrom}")}))" : "1", transitionLength,
+                                FadesFast(entry), translucent: true, $",setpts=PTS+{offset}[{plate}]");
                             Overlay(plate);
                         }
                     }
@@ -132,21 +142,13 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 }
                 else
                 {
-                    var i = nodeIndex++;
-                    var input = InputFor(segment);
-                    // Decoder audio PTS can be expressed in samples even when container PTS are in milliseconds.
-                    var nativeRate = stream.SampleRate!.Value;
-                    var toNativeSample = new SequenceRate(nativeRate, 1);
-                    var ticks = new SequenceRate(stream.TimeBase.Denominator, stream.TimeBase.Numerator);
-                    var from = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(range.StartPts));
-                    var to = toNativeSample.CeilingUnitsAt(ticks.SecondsFor(range.EndPts));
-                    graph.Add($"[{input}:{stream.Index}]asettb=1/{nativeRate},atrim=start_pts={from}:end_pts={to}," +
-                        $"asetpts=PTS-({from}),aresample={SampleRate}:async=1:first_pts=0," +
-                        $"aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample={item.End - item.Start}," +
-                        $"adelay={lead}S:all=1,volume={Num(edit?.Audio.Volume ?? 1)}{AudioFades(fadeIn, fadeOut, length)}" +
-                        $"{Mix(entry?.AudioFinish, mix)}," +
-                        $"atrim=start_sample={localFrom}:end_sample={localTo},asetpts=N/SR/TB,adelay={offset}S:all=1[sound{i}]");
-                    sound.Add($"[sound{i}]");
+                    var label = $"sound{nodeIndex++}";
+                    var voice = VoiceOf(track, segment);
+                    CleanStretch? clean = voice is { } key && SequenceVoice.Resolve(key.Voice).CleanDb is { } limit
+                        ? CleanItem(item, segment, stream, limit) : null;
+                    graph.Add(SoundBranch(clean is { } stretch ? CleanInputFor(stretch) : InputFor(segment), stream, item, new(lead, localFrom, localTo, offset), edit?.Audio.Volume ?? 1,
+                        AudioFades(fadeIn, fadeOut, length), Mix(entry?.AudioFinish, mix), label, voice, clean));
+                    sound.Add($"[{label}]");
                 }
             }
         }
@@ -159,11 +161,16 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
-            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,format=yuv420p{captions}{black}[video]");
+            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format=yuv420p{captions}{black}[video]");
+        }
+        var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
+        if (music is not null)
+        {
+            graph.Add(music);
+            sound.Add("[music]");
         }
         if (audio)
-            graph.Add($"{string.Concat(sound)}amix=inputs={sound.Count}:duration=first:normalize=0:dropout_transition=0," +
-                $"atrim=end_sample={windowSamples},asetpts=N/SR/TB{(measure ? ",astats=metadata=0:reset=0" : "")}[audio]");
+            graph.Add(SoundSum(sound, windowSamples, measure));
         // With only scaffolds FFmpeg still needs a finite input for filter_complex.
         if (nextInput == 0) args.AddRange(["-f", "lavfi", "-i", "nullsrc=size=2x2:rate=1:duration=0.04"]);
         args.AddRange(["-/filter_complex", "sequence.ffgraph"]);
@@ -175,7 +182,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             if (image) args.AddRange(["-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1"]);
             else if (wave) args.AddRange(["-c:a", "pcm_s16le"]);
             else args.AddRange(["-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
-                "-fps_mode", "passthrough", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]);
+                "-fps_mode", "passthrough", .. SoundCodec(music is not null), "-movflags", "+faststart"]);
             args.Add(output);
         }
         return (args, string.Join(";\n", graph));
@@ -183,37 +190,51 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         int InputFor(SequenceSegment segment)
         {
             if (inputs.TryGetValue(segment.Id, out var input)) return input;
-            input = nextInput++;
+            // The graph counts by the time of the original, so each frame keeps its place wherever the file is opened.
+            input = OpenOriginal(segment, nearWindow ? Math.Max(0, spec.StartFrame - segment.StartFrame) : 0);
             inputs.Add(segment.Id, input);
+            return input;
+        }
+
+        int OpenOriginal(SequenceSegment segment, long frame)
+        {
             Sources.KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             // Independent decoders bound buffering when montage order differs from source order.
             // Preroll lets the CFR sampler retain a predecessor at a VFR cut.
             args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-noaccurate_seek",
-                "-ss", Num(Math.Max(0, segment.SourceStartSeconds - 2)), "-i", sourcePath]);
-            return input;
+                "-ss", Num(Math.Max(0, segment.SourceStartSeconds + frame / (decimal)Fps - 2)), "-i", sourcePath]);
+            return nextInput++;
         }
 
-        string DecodeVideo(SequenceItem item, long from, long to, int i)
+        int CleanInputFor(CleanStretch stretch)
+        {
+            args.AddRange(["-threads", "1", "-protocol_whitelist", "file", "-i", CleanFile(stretch)]);
+            return nextInput++;
+        }
+
+        string DecodeVideo(SequenceItem item, long from, long to, int i, bool held = false)
         {
             var segment = segments[item.SegmentId];
             var range = item.Source!;
             var stream = streams[range.StreamIndex];
-            var input = InputFor(segment);
+            // A held frame is asked for before the segment it belongs to is drawn. From the same input, FFmpeg would read that segment
+            // to its end and keep every decoded frame of it, at the size of the original, until each one was drawn.
+            var input = held ? OpenOriginal(segment, from) : InputFor(segment);
             var lead = item.Start - segment.StartFrame;
             graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
                 $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
                 $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
-                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,setsar=1[raw{i}]");
+                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,{SquarePixels}setsar=1[raw{i}]");
             return $"raw{i}";
         }
 
-        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null)
+        string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null, bool held = false)
         {
             var segment = segments[item.SegmentId];
             var edit = Edit(segment);
             var entry = assembly?.GetValueOrDefault(item.SegmentId);
             var i = nodeIndex++;
-            DecodeVideo(item, from, to, i);
+            DecodeVideo(item, from, to, i, held);
             var fade = entry?.Video?.Fade;
             var incoming = fade?.InFrames ?? HistoricalFade(edit?.Audio.FadeInSeconds, Fps);
             var outgoing = fade?.OutFrames ?? HistoricalFade(edit?.Audio.FadeOutSeconds, Fps);
@@ -224,23 +245,33 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 opacity = $"({opacity})*({(transition.Kind == "dissolve" ? progress : $"max(0,2*({progress})-1)")})";
             }
             var layout = edit?.Layout ?? new EditLayout();
+            var lying = SequenceHorizontal.Is(Document.Format);
             // A cut saved in full screen has the same composition as the fill/black finishing.
-            var finish = entry?.VideoFinish ?? (edit?.Appearance is { FillsScreen: true }
+            var finish = entry?.VideoFinish ?? (lying ? Unfinished(edit) : edit?.Appearance is { FillsScreen: true }
                 ? new TimedFinish<VideoFinish>(SequenceService.CutFraming(layout, edit.Appearance)) : null);
             if (finish is not null)
-                FinishVideo(graph, i, finish, from, to, opacity);
+                FinishVideo(graph, i, finish, from, to, opacity, FadesFast(entry));
+            else if (lying)
+                // The original has the shape of the screen, give or take a few lines of coding, or somebody chose to fill it
+                // (SequenceHorizontalPicture.Original): no blurred copy behind and no bars.
+                Fade(graph, i, $"[raw{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}," +
+                    "setsar=1,format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             else
             {
                 graph.Add($"[raw{i}]split=2[bg{i}][fg{i}]");
-                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},boxblur=20:10[b{i}]");
+                graph.Add($"[bg{i}]scale={Width}:{Height}:force_original_aspect_ratio=increase,crop={Width}:{Height},{HiddenBackground.Blur(Covers(layout))}[b{i}]");
                 graph.Add($"[fg{i}]crop=iw*{Num(layout.CropWidth)}:ih*{Num(layout.CropHeight)}:iw*{Num(layout.CropX)}:ih*{Num(layout.CropY)}," +
                     $"scale={Width}:{Height}:force_original_aspect_ratio=decrease," +
                     $"scale=trunc(iw*{Num(layout.Scale)}/2)*2:trunc(ih*{Num(layout.Scale)}/2)*2,setsar=1[f{i}]");
-                graph.Add($"[b{i}][f{i}]overlay=(W-w)/2+({Num(layout.PositionX * Width / 2)}):(H-h)/2+({Num(layout.PositionY * Height / 2)})," +
-                    $"format=yuva420p{Alpha(opacity)}[layer{i}]");
+                Fade(graph, i, $"[b{i}][f{i}]overlay=(W-w)/2+({Num(layout.PositionX * Width / 2)}):(H-h)/2+({Num(layout.PositionY * Height / 2)})," +
+                    "format=yuva420p", opacity, to - from, FadesFast(entry), translucent: false, $"[layer{i}]");
             }
             return $"layer{i}";
         }
+
+        // Null when the picture simply fills the screen, which needs no composition.
+        TimedFinish<VideoFinish>? Unfinished(EditDocument? edit) =>
+            SequenceService.SegmentFraming(edit, Document) is var framing && framing is { Fit: "fill", Crop: null, Keys: null } ? null : new(framing);
 
         void Overlay(string layer, string x = "0", string enable = "")
         {
@@ -258,7 +289,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 var to = Math.Min(item.End, spec.EndFrame);
                 var offset = from - spec.StartFrame;
                 var length = to - from;
-                var media = placements[item.SegmentId].Asset.Media;
+                var (media, picture) = (placements[item.SegmentId].Asset.Media, placements[item.SegmentId].Picture);
                 var path = VisualInputs!.PathFor(media);
                 var input = nextInput++;
                 var layer = $"broll{nodeIndex++}";
@@ -276,8 +307,18 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 // Normalize the layer clock before framesync. The half-frame margins make the
                 // [start,end) decision independent of rounding at rational timestamp boundaries.
                 var enable = $":enable='between(t,({offset}-0.5)/{Fps},({offset + length}-0.5)/{Fps})'";
-                graph.Add($"[{input}:V:0]{sample},scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2," +
-                    $"crop={Width}:{Height},setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]");
+                var filled = $"scale={Width}:{Height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={Width}:{Height}";
+                var whole = $"scale={Width}:{Height}:force_original_aspect_ratio=decrease:force_divisible_by=2";
+                var clock = $"setsar=1,format=yuv420p,settb=1/{Fps},setpts=N+{offset}[{layer}]";
+                if (picture is { Fit: "fit", Background: "blur" })
+                {
+                    graph.Add($"[{input}:V:0]{sample},split=2[{layer}back][{layer}front]");
+                    graph.Add($"[{layer}back]{filled},{HiddenBackground.Blur(hidden: false)}[{layer}blur]");
+                    graph.Add($"[{layer}front]{whole}[{layer}whole]");
+                    graph.Add($"[{layer}blur][{layer}whole]overlay=x=(W-w)/2:y=(H-h)/2,{clock}");
+                }
+                else if (picture is { Fit: "fit" }) graph.Add($"[{input}:V:0]{sample},{whole},pad={Width}:{Height}:(ow-iw)/2:(oh-ih)/2:color=black,{clock}");
+                else graph.Add($"[{input}:V:0]{sample},{filled},{clock}");
                 Overlay(layer, enable: enable);
             }
         }
@@ -316,6 +357,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             }
         }
 
+        bool FadesFast(AssemblySegment? entry) => entry is not null && Document.Assembly!.FadesFast(entry);
+
         long HistoricalFade(double? seconds, int rate) =>
             Document.BaseVersion == SequenceProjection.Version && seconds is > 0 ? (long)Math.Round(seconds.Value * rate) : 0;
     }
@@ -328,10 +371,6 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         var outgoing = fadeOut == 0 ? "1" : $"min(1,max(0,({length}-N-{localFrom})/{fadeOut}))";
         return $"{incoming}*{outgoing}";
     }
-
-    private static string AudioFades(long fadeIn, long fadeOut, long length) =>
-        (fadeIn > 0 ? $",afade=t=in:ss=0:ns={fadeIn}" : "") +
-        (fadeOut > 0 ? $",afade=t=out:ss={Math.Max(0, length - fadeOut)}:ns={fadeOut}" : "");
 
     private static string Num(double value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
     private static string Num(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);

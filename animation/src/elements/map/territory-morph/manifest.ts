@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { BORDER_COLOR, boxProps, colorProp, COUNTRY_CODE, FOCUS_PROP, LAND_COLOR, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { BORDER_COLOR, boxProps, colorProp, COUNTRY_CODE, FOCUS_PROP, horizontalBox, LAND_BOX_HORIZONTAL, LAND_COLOR, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
 import type { ItemSchema } from '../../../manifest/types.ts';
 
 /** One keyframe of a territory: the countries (ISO alpha-2) that form it. Shared with maps.timeline. */
@@ -31,7 +31,7 @@ export const territoryMorphEntry = defineEntry({
   category: 'map',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 30, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     keyframes: {
       type: 'list',
@@ -51,6 +51,11 @@ export const territoryMorphEntry = defineEntry({
     landColor: colorProp(LAND_COLOR, 'Cor da terra'),
     borderColor: colorProp(BORDER_COLOR, 'Cor das fronteiras'),
     borderWidth: { type: 'integer', required: false, default: 3, min: 3, max: 12, label: 'Espessura das fronteiras (px)' },
+  },
+  formats: {
+    horizontal: {
+      props: horizontalBox(LAND_BOX_HORIZONTAL),
+    },
   },
 });
 

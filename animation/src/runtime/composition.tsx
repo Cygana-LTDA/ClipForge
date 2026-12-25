@@ -14,17 +14,18 @@
  * - templates and elements come from the `components` registry, which is code
  *   compiled into the bundle; the composition only names them.
  *
- * The layout unit is always 1080 × 1920 CSS px; the draft profile scales the
- * whole page with deviceScaleFactor, never the composition.
+ * The layout unit is a CSS px of the document's format, 1080 × 1920 or 1920 × 1080 (screen.tsx); the draft profile
+ * scales the whole page with deviceScaleFactor, never the composition.
  */
 
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene, ResolvedScene, ResolvedTemplateScene } from '../composition/types.ts';
 import { DataSeriesProvider } from './data.tsx';
 import { EnvironmentProvider, SurfaceProvider, type RenderEnvironment } from './environment.tsx';
-import { FrameProvider, HeldProvider, SceneProvider } from './frame-context.tsx';
+import { FrameProvider, HeldProvider, LayerProvider, SceneProvider } from './frame-context.tsx';
 import type { SurfaceName } from '../brand/types.ts';
-import { HostingProvider, type HostsLayers } from './hosted-layers.tsx';
+import { HostingProvider, type HostsLayers, type LayerClock } from './hosted-layers.tsx';
+import { ScreenProvider } from './screen.tsx';
 import { isAnimated, supportsTransition, transitionSides } from './transitions.ts';
 import { NarrationWordsProvider } from './words.tsx';
 
@@ -148,17 +149,24 @@ function LayerView({ layer, ...shared }: LayerViewProps) {
   const layerFrame = sceneFrame - layer.startFrame;
   let body: ReactNode = <Component props={layer.props} />;
   if (Component.hosts) {
-    const draw = (id: string, on?: SurfaceName) => {
+    const draw = (id: string, on?: SurfaceName, clock?: LayerClock) => {
       const inner = scene.layers.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase());
       if (!inner) throw new Error(`runtime.render_failed: a camada ${layer.id} aponta para ${id}, que não está na cena`);
-      return inner.startFrame <= sceneFrame && sceneFrame < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} surface={on ?? surface} /> : null;
+      const own = clock ? clock(sceneFrame - inner.startFrame) : sceneFrame - inner.startFrame;
+      if (own === null) return null;
+      // Both frames move together: what is counted from the start of a layer (a word, a cue) stays where it is.
+      const at = inner.startFrame + own;
+      const time = { sceneFrame: at, absoluteFrame: absoluteFrame - sceneFrame + at };
+      return inner.startFrame <= at && at < inner.endFrame ? <LayerView key={inner.id} layer={inner} {...shared} {...time} surface={on ?? surface} /> : null;
     };
     body = <HostingProvider draw={draw}>{body}</HostingProvider>;
   }
   return (
     <div data-cf-layer={layer.id} data-cf-local-frame={layerFrame} style={LAYER_STYLE}>
       <FrameProvider frame={layerFrame} durationInFrames={layer.endFrame - layer.startFrame} absoluteFrame={absoluteFrame} fps={fps}>
-        <SurfaceProvider name={surfaceOf(layer, components) ?? surface}>{body}</SurfaceProvider>
+        <LayerProvider layer={layer}>
+          <SurfaceProvider name={surfaceOf(layer, components) ?? surface}>{body}</SurfaceProvider>
+        </LayerProvider>
       </FrameProvider>
     </div>
   );
@@ -168,12 +176,13 @@ interface SceneViewProps {
   scene: ResolvedScene;
   frame: number;
   fps: number;
+  videoFrames: number;
   components: ComponentRegistry;
 }
 
-function SceneView({ scene, frame, fps, components }: SceneViewProps) {
+function SceneView({ scene, frame, fps, videoFrames, components }: SceneViewProps) {
   return (
-    <SceneProvider scene={scene}>
+    <SceneProvider scene={scene} videoFrames={videoFrames}>
       {scene.kind === 'template' ? (
         <TemplateScene scene={scene} frame={frame} fps={fps} components={components} />
       ) : (
@@ -190,14 +199,14 @@ function SceneView({ scene, frame, fps, components }: SceneViewProps) {
  * so its DOM is the one it had before transitions existed.
  */
 function CrossingScenes({ composition, scene, frame, components }: { composition: ResolvedComposition; scene: ResolvedScene; frame: number; components: ComponentRegistry }) {
-  const { fps, width, height } = composition;
+  const { fps, width, height, durationFrames } = composition;
   const sides = transitionSides(scene.transition, frame - scene.startFrame, width, height);
   const previous = sides ? composition.scenes[composition.scenes.indexOf(scene) - 1] : undefined;
   if (sides && !previous) throw new Error('runtime.composition_unsupported: a primeira cena não tem de onde vir');
   const side = (which: ResolvedScene, at: number, held: boolean, style: CSSProperties | undefined) => (
     <div key={which.id} style={{ ...FILL, ...style }}>
       <HeldProvider held={held}>
-        <SceneView scene={which} frame={at} fps={fps} components={components} />
+        <SceneView scene={which} frame={at} fps={fps} videoFrames={durationFrames} components={components} />
       </HeldProvider>
     </div>
   );
@@ -216,7 +225,7 @@ export function Composition({ composition, frame, environment, components }: Com
     content = composition.scenes.some((item) => isAnimated(item.transition)) ? (
       <CrossingScenes composition={composition} scene={scene} frame={frame} components={components} />
     ) : (
-      <SceneView key={scene.id} scene={scene} frame={frame} fps={composition.fps} components={components} />
+      <SceneView key={scene.id} scene={scene} frame={frame} fps={composition.fps} videoFrames={composition.durationFrames} components={components} />
     );
   }
   return (
@@ -229,7 +238,11 @@ export function Composition({ composition, frame, environment, components }: Com
         {/* data[] for dataRef props and the transcript words for captions: the renderer and the
             Player get both from here, never from the host. */}
         <DataSeriesProvider series={composition.data}>
-          <NarrationWordsProvider words={composition.words}>{content}</NarrationWordsProvider>
+          <NarrationWordsProvider words={composition.words}>
+            <ScreenProvider width={composition.width} height={composition.height}>
+              {content}
+            </ScreenProvider>
+          </NarrationWordsProvider>
         </DataSeriesProvider>
       </div>
     </EnvironmentProvider>

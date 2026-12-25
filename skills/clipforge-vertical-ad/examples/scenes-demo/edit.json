@@ -69,6 +69,6 @@
     {"type": "pop", "at": "end+1.73", "freq": 500, "dur": 0.14, "gain": 0.3}
   ],
   "overlay": {"timeline": "timeline.js", "html": "scene.html", "css": "scene.css"},
-  "cover": {"at": 2.0, "output": "artifacts/vertical-ad/_regressao/scenes-demo/capa.png"},
-  "output": "artifacts/vertical-ad/_regressao/scenes-demo/scenes-demo.mp4"
+  "cover": {"at": 2.0, "output": "../../../../artifacts/vertical-ad/_regressao/scenes-demo/capa.png"},
+  "output": "../../../../artifacts/vertical-ad/_regressao/scenes-demo/scenes-demo.mp4"
 }

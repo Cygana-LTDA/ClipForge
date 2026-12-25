@@ -1,5 +1,5 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
-import { BORDER_COLOR, boxProps, colorProp, COUNTRY_CODE, FOCUS_PROP, LAND_COLOR, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
+import { BOTH_SIZES, defineEntry } from '../../../catalog/define.ts';
+import { BORDER_COLOR, boxProps, colorProp, COUNTRY_CODE, FOCUS_PROP, horizontalBox, LAND_BOX_HORIZONTAL, LAND_COLOR, projectionProp, STAGE_BOX, type MapBoxProps, type ProjectionKind } from '../shared-props.ts';
 
 export const REVEAL_MODES = ['fill', 'draw'] as const;
 export type RevealMode = (typeof REVEAL_MODES)[number];
@@ -19,7 +19,7 @@ export const mapRevealEntry = defineEntry({
   category: 'map',
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 15, maxFrames: 5400 },
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     projection: projectionProp('equal-earth'),
     focus: FOCUS_PROP,
@@ -46,6 +46,23 @@ export const mapRevealEntry = defineEntry({
     borderColor: colorProp(BORDER_COLOR, 'Cor das fronteiras'),
     borderWidth: { type: 'integer', required: false, default: 3, min: 3, max: 12, label: 'Espessura das fronteiras (px)' },
   },
+  formats: {
+    horizontal: {
+      // A map can be the ground of a whole piece.
+      durationRule: { kind: 'range', minFrames: 15, maxFrames: 36_000 },
+      props: horizontalBox(LAND_BOX_HORIZONTAL),
+    },
+  },
+});
+
+/** `map.reveal` v2: v1 with the longitude in the middle of the map, as in map.route. Without it, the same pixels as v1. */
+export const mapRevealEntryV2 = defineEntry({
+  ...mapRevealEntry,
+  version: 2,
+  props: {
+    ...mapRevealEntry.props,
+    centerLongitude: { type: 'number', required: false, min: -180, max: 180, label: 'Longitude do meio', description: 'Gira o mapa, para mostrar o Pacífico inteiro ou ficar por baixo de uma rota que passa por ele. Sem valor, o enquadramento de sempre.' },
+  },
 });
 
 export interface MapHighlight {
@@ -64,4 +81,6 @@ export interface MapRevealProps extends MapBoxProps {
   landColor: string;
   borderColor: string;
   borderWidth: number;
+  /** From v2 on. */
+  centerLongitude?: number;
 }

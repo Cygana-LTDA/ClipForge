@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  chooseVisualAsset, downloadVisualAsset, importVisualFile, readVisualAssets, readVisualCredits, searchVisualAssets, visualAssetContent,
+  chooseVisualAsset, importVisualFile, readVisualAssets, readVisualCredits, visualAssetContent,
 } from './productionAssetsApi'
 import type {
-  AssetDownload, AssetLocalImport, AssetReviewFlag, AssetScene, AssetSearchItem, AssetSearchResult, AssetSelection, LocalVisualAsset,
-  VisualAssetCredits, VisualAssetsState,
+  AssetLocalImport, AssetReviewFlag, AssetScene, AssetSelection, LocalVisualAsset, VisualAssetCredits, VisualAssetsState,
 } from './productionAssetsApi'
 import { isDefinitiveMediaError, productionMediaError } from './productionMediaApi'
 import './ProductionMediaPanels.css'
 
 const providerNames = { local: 'Acervo local', pexels: 'Pexels', pixabay: 'Pixabay' }
-const orientationNames = { landscape: 'Horizontal', portrait: 'Vertical', square: 'Quadrada' }
 const flagNames: Record<AssetReviewFlag, string> = { brand: 'Marca visível', identifiable_person: 'Pessoa identificável', sensitive: 'Conteúdo sensível' }
 const flags = Object.keys(flagNames) as AssetReviewFlag[]
-const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 type AssetCommand =
   | { kind: 'import'; file: File; value: AssetLocalImport }
-  | { kind: 'download'; value: AssetDownload }
   | { kind: 'select'; value: AssetSelection }
 type PendingAssetCommand = { key: string; command: AssetCommand }
 type SelectionTarget = { scene: AssetScene; asset?: LocalVisualAsset }
@@ -39,14 +35,14 @@ function SourceLink({ url, children }: { url: string | null; children: string })
   return <a href={url} target="_blank" rel="noreferrer">{children}</a>
 }
 
-/** Pexels and Pixabay ask for a visible credit to the author and the provider wherever their material is shown. */
+/** Assets saved from Pexels or Pixabay, whose search no longer exists, keep the visible credit those providers ask for. */
 function ProviderCredit({ asset }: { asset: Pick<LocalVisualAsset, 'provider' | 'creator' | 'sourceUrl'> & { kind?: 'image' | 'video' } }) {
   if (asset.provider === 'local') return <>{asset.creator}</>
   const label = `${asset.kind === 'video' ? 'Vídeo' : asset.kind === 'image' ? 'Foto' : 'Material'} de ${asset.creator} no ${providerNames[asset.provider]}`
   return asset.sourceUrl ? <SourceLink url={asset.sourceUrl}>{label}</SourceLink> : <>{label}</>
 }
 
-function AuthorizationFields({ remote = false }: { remote?: boolean }) {
+function AuthorizationFields() {
   return <>
     <label>Base da autorização<textarea name="authorization" required rows={2} maxLength={1000} /></label>
     <label>Restrições conhecidas (opcional)<textarea name="restrictions" rows={2} maxLength={1000} /></label>
@@ -55,7 +51,7 @@ function AuthorizationFields({ remote = false }: { remote?: boolean }) {
       {flags.map(flag => <label key={flag}><input type="checkbox" name="reviewFlags" value={flag} /> {flagNames[flag]}</label>)}
     </fieldset>
     <label className="production-media-checkbox"><input type="checkbox" name="authorized" required />
-      {remote ? 'Confirmo que posso baixar e guardar este material localmente.' : 'Confirmo autorização para importar este material.'}</label>
+      Confirmo autorização para importar este material.</label>
   </>
 }
 
@@ -99,30 +95,6 @@ function LocalAssetForm({ disabled, onImport }: { disabled: boolean; onImport: (
   </details>
 }
 
-function DownloadDialog({ candidate, onClose, onConfirm }: { candidate: AssetSearchItem; onClose: () => void; onConfirm: (value: AssetDownload) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current?.showModal() }, [])
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values = new FormData(event.currentTarget)
-    dialog.current?.close()
-    onConfirm({ ...authorization(values), provider: candidate.provider, resultId: candidate.id })
-  }
-
-  return <dialog ref={dialog} className="production-dialog" aria-labelledby="asset-download-title" onClose={onClose}>
-    <form className="production-form" onSubmit={submit}>
-      <h2 id="asset-download-title">Baixar material para o acervo</h2>
-      <p>{candidate.title} · <ProviderCredit asset={candidate} /> · {candidate.license}</p>
-      <fieldset><AuthorizationFields /></fieldset>
-      <div className="production-actions">
-        <button type="button" className="production-button" autoFocus onClick={() => dialog.current?.close()}>Voltar</button>
-        <button type="submit" className="production-button is-primary">Confirmar download</button>
-      </div>
-    </form>
-  </dialog>
-}
-
 function SelectionDialog({ target, onClose, onConfirm }: { target: SelectionTarget; onClose: () => void; onConfirm: (reason?: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const flagged = !!target.asset?.reviewFlags.length
@@ -156,79 +128,6 @@ function SelectionDialog({ target, onClose, onConfirm }: { target: SelectionTarg
   </dialog>
 }
 
-function AssetSearch({ projectId, providers, query, onQuery, disabled, onDownload }: {
-  projectId: string; providers: VisualAssetsState['providers']; query: string; onQuery: (value: string) => void;
-  disabled: boolean; onDownload: (asset: AssetSearchItem) => void;
-}) {
-  const [result, setResult] = useState<AssetSearchResult>()
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [kind, setKind] = useState('image')
-  const pending = useRef<AbortController | null>(null)
-  const enabled = providers.filter(provider => provider.configured)
-  useEffect(() => () => pending.current?.abort(), [])
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const values = new FormData(event.currentTarget)
-    const filters = new URLSearchParams()
-    for (const [key, value] of values) if (typeof value === 'string' && value.trim()) filters.set(key, value.trim())
-    const controller = new AbortController()
-    pending.current?.abort()
-    pending.current = controller
-    setLoading(true)
-    setError('')
-    setResult(undefined)
-    try {
-      const response = await searchVisualAssets(projectId, filters, controller.signal)
-      if (!controller.signal.aborted) setResult(response)
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(productionMediaError(failure))
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
-  }
-
-  return <section id="production-assets-search" className="production-media-group" aria-labelledby="assets-search-heading">
-    <h3 id="assets-search-heading">Buscar em bancos de mídia</h3>
-    <ul className="production-media-providers" aria-label="Provedores disponíveis">
-      {providers.map(provider => <li key={provider.id}>{providerNames[provider.id]} · {provider.configured ? 'Configurado' : 'Sem credenciais'}</li>)}
-    </ul>
-    {!enabled.length && <p>Use a importação local para adicionar imagens ou vídeos.</p>}
-    {enabled.length > 0 && <form className="production-form" onSubmit={event => void submit(event)}>
-      <fieldset className="production-media-fields" disabled={disabled || loading}>
-        <label>Provedor<select name="provider">{enabled.map(provider => <option key={provider.id} value={provider.id}>{providerNames[provider.id]}</option>)}</select></label>
-        <label>Palavras-chave da busca<input name="q" value={query} required minLength={2} maxLength={100} onChange={event => onQuery(event.target.value)} /></label>
-        <label>Tipo de material<select name="kind" value={kind} onChange={event => setKind(event.target.value)}><option value="image">Imagem</option><option value="video">Vídeo</option></select></label>
-        <label>Orientação<select name="orientation"><option value="">Qualquer</option>
-          {Object.entries(orientationNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
-        <label>Largura mínima (px)<input name="minWidth" min={1} type="number" /></label>
-        <label>Altura mínima (px)<input name="minHeight" min={1} type="number" /></label>
-        {kind === 'video' && <>
-          <label>Duração mínima (s)<input name="minDurationSeconds" min={0} step={0.1} type="number" /></label>
-          <label>Duração máxima (s)<input name="maxDurationSeconds" min={0} step={0.1} type="number" /></label>
-        </>}
-        <button className="production-button is-primary production-media-fit" type="submit">Buscar materiais</button>
-      </fieldset>
-    </form>}
-    {loading && <p role="status">Consultando o provedor pela API local…</p>}
-    {error && <p className="production-feedback is-error" role="alert">{error}</p>}
-    {result && <div className="production-media-spacing">
-      <p role="status">{result.items.length} resultado(s) para “{result.query}”. Cache até {dateTimeFormat.format(new Date(result.expiresAt))}.</p>
-      <p><SourceLink url={providers.find(provider => provider.id === result.provider)?.sourceUrl ?? null}>{`Resultados fornecidos por ${providerNames[result.provider]}`}</SourceLink></p>
-      <ul className="production-media-list">{result.items.map(asset => <li className="production-media-item" key={asset.id}>
-        <strong>{asset.title}</strong>
-        <p><ProviderCredit asset={asset} /> · {asset.license} · {asset.width}×{asset.height}{asset.durationSeconds != null && ` · ${asset.durationSeconds} s`}</p>
-        <div className="production-actions">
-          <SourceLink url={asset.sourceUrl}>Abrir página de origem</SourceLink>
-          <button className="production-button" type="button" disabled={disabled} onClick={() => onDownload(asset)}>Baixar para o acervo</button>
-        </div>
-      </li>)}</ul>
-    </div>}
-  </section>
-}
-
 function LibraryEntry({ asset, projectId }: { asset: LocalVisualAsset; projectId: string }) {
   const [open, setOpen] = useState(false)
   const media = visualAssetContent(projectId, asset.id)
@@ -251,8 +150,8 @@ function LibraryEntry({ asset, projectId }: { asset: LocalVisualAsset; projectId
   </li>
 }
 
-function SceneEntry({ scene, number, library, disabled, onSearch, onSelect }: {
-  scene: AssetScene; number: number; library: LocalVisualAsset[]; disabled: boolean; onSearch: (keywords: string[]) => void; onSelect: (target: SelectionTarget) => void;
+function SceneEntry({ scene, number, library, disabled, onSelect }: {
+  scene: AssetScene; number: number; library: LocalVisualAsset[]; disabled: boolean; onSelect: (target: SelectionTarget) => void;
 }) {
   const selected = library.find(asset => asset.id === scene.selection?.assetId)
   const [choice, setChoice] = useState(selected?.id ?? '')
@@ -260,10 +159,7 @@ function SceneEntry({ scene, number, library, disabled, onSearch, onSelect }: {
     <details>
       <summary>Cena {number} · {scene.sectionTitle}{selected ? ` · ${selected.title}` : ''}</summary>
       <p lang="en">{scene.text}</p>
-      {scene.keywords.length > 0 && <div className="production-media-scene-keywords">
-        <span>{scene.keywords.join(' · ')}</span>
-        <button type="button" className="production-button" onClick={() => onSearch(scene.keywords)}>Usar palavras-chave na busca</button>
-      </div>}
+      {scene.keywords.length > 0 && <p className="production-media-scene-keywords">{scene.keywords.join(' · ')}</p>}
       {selected && <AssetFlagList list={selected.reviewFlags} />}
       {!library.length && <p>Adicione material ao acervo para selecionar nesta cena.</p>}
       {!!library.length && <div className="production-form production-media-scene-select">
@@ -340,9 +236,7 @@ export default function ProductionVisualAssetsPanel({ projectId, refreshKey, dis
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean }>()
   const [pending, setPending] = useState<PendingAssetCommand>()
-  const [candidate, setCandidate] = useState<AssetSearchItem>()
   const [selection, setSelection] = useState<SelectionTarget>()
-  const [query, setQuery] = useState('')
   const inFlight = useRef(false)
   const transfer = useRef<AbortController | null>(null)
 
@@ -381,8 +275,7 @@ export default function ProductionVisualAssetsPanel({ projectId, refreshKey, dis
         if (current.audit.some(event => event.requestId === key)) result = current
       }
       result ??= command.kind === 'import' ? await importVisualFile(projectId, command.file, command.value, key, controller.signal)
-        : command.kind === 'download' ? await downloadVisualAsset(projectId, command.value, key, controller.signal)
-          : await chooseVisualAsset(projectId, command.value, key)
+        : await chooseVisualAsset(projectId, command.value, key)
       setState(result)
       if (command.kind === 'select') onTimelineSourceChange?.()
       setPending(undefined)
@@ -420,12 +313,8 @@ export default function ProductionVisualAssetsPanel({ projectId, refreshKey, dis
         <h3 id="production-visual-scenes-heading">Cenas do roteiro</h3>
         {state.scenes.length > 0 ? <ol className="production-media-list">{state.scenes.map((scene, index) => <SceneEntry
           key={`${scene.id}:${scene.selection?.id ?? ''}`} scene={scene} number={index + 1} library={state.library}
-          disabled={locked || !state.capabilities.canCurate} onSearch={keywords => {
-            setQuery(keywords.join(' ')); document.getElementById('production-assets-search')?.scrollIntoView()
-          }} onSelect={setSelection} />)}</ol> : <p>Nenhuma cena disponível para seleção.</p>}
+          disabled={locked || !state.capabilities.canCurate} onSelect={setSelection} />)}</ol> : <p>Nenhuma cena disponível para seleção.</p>}
       </section>
-      <AssetSearch projectId={projectId} providers={state.providers} query={query} onQuery={setQuery}
-        disabled={locked || !state.capabilities.canImport} onDownload={setCandidate} />
       <section className="production-media-group" aria-labelledby="production-visual-library-heading">
         <h3 id="production-visual-library-heading">Acervo local ({state.library.length})</h3>
         <LocalAssetForm key={state.library.length} disabled={locked || !state.capabilities.canImport} onImport={(file, value) => submit({ kind: 'import', file, value })} />
@@ -434,7 +323,6 @@ export default function ProductionVisualAssetsPanel({ projectId, refreshKey, dis
       </section>
       <Credits key={`${state.scriptRevisionId}:${state.scenes.map(scene => scene.selection?.id ?? '').join(',')}`} projectId={projectId} revisionId={state.scriptRevisionId} />
     </>}
-    {candidate && <DownloadDialog candidate={candidate} onClose={() => setCandidate(undefined)} onConfirm={value => submit({ kind: 'download', value })} />}
     {selection && state?.scriptRevisionId && <SelectionDialog target={selection} onClose={() => setSelection(undefined)} onConfirm={reason => submit({ kind: 'select', value: {
       sceneId: selection.scene.id, expectedScriptRevisionId: state.scriptRevisionId!, expectedSelectionId: selection.scene.selection?.id ?? null,
       assetId: selection.asset?.id ?? null, confirmed: true, reason,

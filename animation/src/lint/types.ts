@@ -11,7 +11,7 @@
 
 import type { TextRole } from '../runtime/text-marks.ts';
 
-/** Axis-aligned box in layout pixels of the 1080 × 1920 frame. */
+/** Axis-aligned box in layout pixels of the frame. */
 export interface Rect {
   left: number;
   top: number;
@@ -54,8 +54,16 @@ export interface TiltedStroke {
   mark?: { width: number; x: number; y: number };
 }
 
+/** Which copy of a motion.pattern something is drawn in: the index in scene.layers of the pattern, and the one of the copy. */
+export interface CopyPlace {
+  layer: number;
+  index: number;
+}
+
 /** One text as rendered in a frame. */
 export interface MeasuredText {
+  /** Absent outside a pattern. */
+  copy?: CopyPlace;
   /** Index in composition.scenes. */
   scene: number;
   /** Index in scene.layers, null in a template scene. */
@@ -66,6 +74,8 @@ export interface MeasuredText {
   place: string | null;
   role: TextRole;
   maxLines: number | null;
+  /** `data-cf-moves` pointer: the element carries this text across the edge of the screen. Absent when it does not. */
+  moves?: string;
   /** Position among the texts with the same scene, layer and prop in this frame (axis labels share one prop). */
   ordinal: number;
   /** Text content, whitespace collapsed, at most 80 code points. */
@@ -91,6 +101,7 @@ export interface MeasuredText {
 
 /** A visible stroke: SVG geometry with a stroke, or an element border. */
 export interface MeasuredStroke {
+  copy?: CopyPlace;
   scene: number;
   layer: number | null;
   kind: 'svg' | 'border';
@@ -106,6 +117,7 @@ export interface MeasuredStroke {
 
 /** A drawing with an object mark (runtime/object-marks.ts); the elements of one layer with one name are one object. */
 export interface MeasuredObject {
+  copy?: CopyPlace;
   scene: number;
   layer: number | null;
   name: string;
@@ -117,6 +129,15 @@ export interface MeasuredObject {
   behind?: Record<string, number>;
   bounds: Rect;
   opacity: number;
+}
+
+/** A copy of a motion.pattern with something painted in this frame. */
+export interface MeasuredCopy extends CopyPlace {
+  scene: number;
+  /** Some of it is inside the frame. */
+  inside: boolean;
+  /** Its text with the largest share under what other copies paint. */
+  covered?: { text: string; share: number };
 }
 
 export interface FrameMeasurement {
@@ -150,6 +171,10 @@ export const LintCodes = {
   textSmall: 'lint.text.small',
   strokeTooThin: 'lint.stroke.too_thin',
   flash: 'lint.flash',
+  // Within the flash limit and still bad for people sensitive to light (lint/light.ts) (warnings).
+  flashRed: 'lint.flash.red',
+  flashSustained: 'lint.flash.sustained',
+  flashStripes: 'lint.flash.stripes',
   contrastLow: 'lint.contrast.low',
   contrastNear: 'lint.contrast.near',
   textOverflow: 'lint.text.overflow',
@@ -164,9 +189,18 @@ export const LintCodes = {
   // sentence (lint/caption-tone.ts) (warnings).
   captionObjectOverlap: 'lint.caption.object_overlap',
   captionToneMidSentence: 'lint.caption.tone_mid_sentence',
+  // Letters of a keyword against its pill (lint/caption-tone.ts) (warning).
+  captionKeywordContrast: 'lint.caption.keyword_contrast',
+  // What goes wrong only on the horizontal screen (lint/wide-screen.ts) (warnings).
+  pictureCropped: 'lint.picture.cropped',
+  textTouching: 'lint.text.touching',
   // Static template check (src/templates/static-checks.ts), computed from the
   // props before any capture and written to the same lint.json (warning).
   devBoardPenOverText: 'template.dev_board.pen_over_text',
+  textWobble: 'lint.text.wobble',
+  // What goes wrong in one copy of a motion.pattern and not in the drawing alone (lint/pattern.ts) (warnings).
+  patternTextCovered: 'lint.pattern.text_covered',
+  patternCopyOffScreen: 'lint.pattern.copy_off_screen',
 } as const;
 
 export type LintCode = (typeof LintCodes)[keyof typeof LintCodes];

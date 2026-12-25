@@ -60,6 +60,7 @@ node animation/render/cli.mjs --input C:\caminho\render-input.json --dry-run
 | `--promote` | Depois da conferência com ffprobe, move `partialPath` para `finalPath` (sem sobrescrever). Só para uso direto: a API faz a própria promoção atômica. |
 | `--watch-stdin` | Cancela quando o stdin fecha. Use quando o processo pai segura um pipe; sem a opção, stdin fechado não cancela. |
 | `--force-fallback` | Captura com `capture.fallback` (`captureScreenshot`) em vez de `beginFrame`. Diagnóstico; o método aparece no resultado e nas flags. |
+| `--resume-dir <pasta>` | Guarda ali os trechos prontos e começa dos que um render interrompido deixou (`docs/index.html#animacao-render-input`). |
 
 A forma posicional `node animation/render/cli.mjs <render-input.json>` também
 é aceita.
@@ -72,7 +73,7 @@ ausência. Caminhos absolutos com letra de unidade.
 | Campo | O que pôr |
 |---|---|
 | `profile` | `draft` (720 × 1280, escala 2/3 do mesmo layout), `delivery` (1080 × 1920), `frame` (PNGs), `lint` (lint de layout, [`lint.md`](lint.md)) ou `overlay` (só na v3: trecho com alpha para a sequência, [`overlay.md`](overlay.md)). |
-| `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 e 30 fps. O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
+| `composition` | A composição resolvida da revisão, com `durationFrames`, 1080 × 1920 ou 1920 × 1080 e 30 fps; a captura, a janela e o arquivo seguem esse tamanho (as medidas verticais desta página se invertem). O renderer não altera nada nela e a entrega ao runtime em `window.__clipforgeBoot`. |
 | `runtime.entry` | `index.html` do bundle do pacote `animation/`, dentro de uma pasta de `allowedRoots`. |
 | `runtime.bundleSha256` | SHA-256 de `animation/dist/runtime/runtime.js` (o valor de `files["runtime.js"]` em `build-info.json`). O renderer confere o `runtime.js` da pasta de `entry` antes de abrir o navegador. |
 | `browser` | Caminho, versão `159.0.8154.59`, SHA-256 do executável e `gpu`: `{ mode: "gpu", adapterLuid: "0,85225", expectedAdapter: "AMD Radeon RX 9060 XT" }` ou `{ mode: "software", adapterLuid: null, expectedAdapter: null }`. |
@@ -166,7 +167,7 @@ aleatoriedade sem semente, animação CSS livre) ou o ambiente mudou (compare
 | `render.workdir_not_empty` | 2 | Use uma pasta nova e vazia por pedido. Não apague arquivos de outro render. |
 | `render.path_outside_roots` | 2 | O arquivo citado em `detail.path` está fora de `allowedRoots`. Use um arquivo de pasta autorizada ou acrescente a pasta certa (nunca a raiz de uma unidade). |
 | `render.font_missing`, `render.asset_missing` | 2 | Arquivo ausente ou com outro SHA-256 (`detail.reason`). Gere a entrada de novo a partir do store; não edite o hash à mão. Também quando o FFmpeg não extrai os quadros de um vídeo. |
-| `render.video_frames_limit` | 2 | Os vídeos da composição pedem mais de 10 800 quadros extraídos ([`elements-media.md`](elements-media.md)). Encurte as camadas de vídeo. |
+| `render.video_frames_limit` | 2 | Os vídeos da composição pedem mais de 10 800 quadros extraídos, ou 72 000 na horizontal ([`elements-media.md`](elements-media.md)). Encurte as camadas de vídeo. |
 | `render.video_start_after_end` | 2 | `startSeconds` depois do fim do vídeo (`detail.assetId`). |
 | `render.browser_missing`, `render.browser_mismatch` | 3 | Rode `scripts/setup-animation.ps1`. O renderer só aceita a versão fixada. |
 | `render.bundle_mismatch` | 3 | O `runtime.js` ao lado de `runtime.entry` falta ou tem SHA-256 diferente de `runtime.bundleSha256` (`detail.reason`): o bundle mudou depois que a entrada foi gerada. Rode `npm ci && npm run build` em `animation/` e peça o render de novo; nunca edite o hash à mão. Conferido antes de abrir qualquer navegador. |

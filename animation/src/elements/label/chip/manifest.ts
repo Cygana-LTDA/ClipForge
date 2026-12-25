@@ -1,4 +1,4 @@
-import { defineEntry, VERTICAL_1080 } from '../../../catalog/define.ts';
+import { BOTH_SIZES, defineEntry, WHOLE_HORIZONTAL } from '../../../catalog/define.ts';
 
 /**
  * `label.chip` v1: colored dot + short uppercase, widely spaced text inside a
@@ -15,7 +15,7 @@ export const chipEntry = defineEntry({
   owner: 'livre',
   durationRule: { kind: 'range', minFrames: 1, maxFrames: 5400 },
   // alpha: draws only its own box, never a full-frame background, so it may go over video in the overlay mode (F5).
-  constraints: { sizes: [VERTICAL_1080], alpha: true, requiresGpu: false },
+  constraints: { sizes: BOTH_SIZES, alpha: true, requiresGpu: false },
   props: {
     text: { type: 'text', required: true, maxChars: 24, maxLines: 1, label: 'Texto', description: 'Mostrado em caixa alta.' },
     x: { type: 'integer', required: false, default: 540, min: 0, max: 1080, label: 'Âncora horizontal' },
@@ -26,6 +26,16 @@ export const chipEntry = defineEntry({
     background: { type: 'color', required: false, default: '#1C1C1C', label: 'Fundo' },
     textColor: { type: 'color', required: false, default: 'fg', label: 'Cor do texto' },
     enterFrames: { type: 'integer', required: false, default: 6, min: 0, max: 30, label: 'Quadros da entrada' },
+  },
+  formats: {
+    horizontal: {
+      durationRule: WHOLE_HORIZONTAL,
+      props: {
+        x: { default: 960, max: 1920 },
+        y: { default: 400, max: 1080 },
+        size: { default: 44, min: 40, max: 72 },
+      },
+    },
   },
 });
 

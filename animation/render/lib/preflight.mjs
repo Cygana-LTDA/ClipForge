@@ -8,7 +8,7 @@ import { createReadStream } from 'node:fs';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RenderError } from './errors.mjs';
-import { isInsideAny } from './paths.mjs';
+import { isInside, isInsideAny, isStrictAbsolute } from './paths.mjs';
 
 // Pinned browser build (F0 decision, docs/index.html#animacao-renderer). A different
 // build invalidates the capture timings, the GPU findings and the frame hashes.
@@ -97,6 +97,18 @@ export async function checkInputFiles(input) {
     await requireInside(mix.path, roots, '$.audio.mix.path', 'mix de áudio');
     await requireHash(mix.path, mix.sha256, 'render.asset_missing', '$.audio.mix.path', 'mix de áudio');
   }
+}
+
+// --resume-dir (exit 2): the only folder outside workDir the renderer writes. The page must not be able to read it, and
+// workDir, deleted at the end, must not take it along.
+export async function checkResumeDir(input, dir) {
+  const refuse = message => {
+    throw new RenderError('render.input_invalid', '--resume-dir: ' + message, { detail: { issues: [{ path: '--resume-dir', message }] } });
+  };
+  if (input.profile !== 'draft' && input.profile !== 'delivery') refuse('só existe nos perfis draft e delivery');
+  if (!isStrictAbsolute(dir)) refuse('precisa ser um caminho absoluto');
+  if (!(await stat(dir).catch(() => null))?.isDirectory()) refuse('pasta inexistente: ' + dir);
+  if ([input.workDir, ...input.allowedRoots].some(other => isInside(dir, other) || isInside(other, dir))) refuse('não pode estar dentro de workDir nem de allowedRoots, nem conter uma delas: ' + dir);
 }
 
 // The bundle script the entry page loads. runtime.bundleSha256 is the SHA-256

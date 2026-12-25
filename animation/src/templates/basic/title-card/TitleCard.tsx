@@ -8,7 +8,7 @@
  *
  * Layout uses the conservative safe area of docs/index.html#animacao-lint
  * (top 290, bottom 680, left 70, right 200 px in 1080 × 1920), so the title
- * never sits under the platform UI.
+ * never sits under the platform UI. In the horizontal the title takes the width, above the caption area.
  */
 
 import type { CSSProperties } from 'react';
@@ -18,10 +18,12 @@ import { useFrameInfo } from '../../../runtime/frame-context.tsx';
 import { cubicBezier } from '../../../time/easing.ts';
 import { interpolate } from '../../../time/interpolate.ts';
 import { spring } from '../../../time/spring.ts';
+import { useScreen } from '../../../runtime/screen.tsx';
 import { textMark } from '../../../runtime/text-marks.ts';
 import { titleCardEntry, type TitleCardProps } from './manifest.ts';
 
 const SAFE = { top: 290, bottom: 680, left: 70, right: 200 } as const;
+const WIDE_SAFE = { top: 96, bottom: 392, left: 160, right: 160 } as const;
 
 // Motion constants are part of v1's visual behaviour: changing them changes
 // the frames of existing revisions, which needs a new template version.
@@ -37,8 +39,19 @@ export function titleFontSize(title: string): number {
   return 76;
 }
 
+/** The same for the 1600 px of the horizontal: one or two lines, three only near the limit of characters. */
+export function wideTitleFontSize(title: string): number {
+  const length = [...title].length;
+  if (length <= 18) return 180;
+  if (length <= 36) return 148;
+  if (length <= 56) return 120;
+  return 104;
+}
+
 export function TitleCard({ props }: { props: TitleCardProps }) {
   const { frame, fps } = useFrameInfo();
+  const { horizontal } = useScreen();
+  const safe = horizontal ? WIDE_SAFE : SAFE;
   const background = useColor(props.background);
   const textColor = useColor(props.textColor);
   const accent = useColor('accent');
@@ -51,10 +64,10 @@ export function TitleCard({ props }: { props: TitleCardProps }) {
   const justify = props.align === 'left' ? 'flex-start' : props.align === 'right' ? 'flex-end' : 'center';
   const box: CSSProperties = {
     position: 'absolute',
-    top: SAFE.top,
-    bottom: SAFE.bottom,
-    left: SAFE.left,
-    right: SAFE.right,
+    top: safe.top,
+    bottom: safe.bottom,
+    left: safe.left,
+    right: safe.right,
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
@@ -66,7 +79,7 @@ export function TitleCard({ props }: { props: TitleCardProps }) {
     color: textColor,
     fontFamily: display,
     fontWeight: 800,
-    fontSize: titleFontSize(props.title),
+    fontSize: horizontal ? wideTitleFontSize(props.title) : titleFontSize(props.title),
     lineHeight: 1.04,
     letterSpacing: '-0.01em',
     textAlign: props.align,
