@@ -238,6 +238,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     `pill` com destaque de cor clara fica sem contraste. Detalhes em `artifacts/horizontal-2026-12/relatorios/etapa2-prova.md`.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
+142. **Três ajustes pequenos do motor, achados em 24/12.** Ver sozinho um quadro em que o vídeo da camada já acabou falha com
+    `render.video_start_after_end`, embora o começo seja válido. O esqueleto vertical do `npm run new` nasce reprovado no
+    `lint:determinism` (`no-resting-transform`). E a lista `SQUASH_ELEMENTS` existe em TypeScript e em C# sem teste que as compare.
 
 ### Material de teste e ferramentas
 
