@@ -215,6 +215,9 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
     até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de
     celular, em HEVC de 10 bits, uns 12 GB). A fila já espera a memória certa, mas num notebook ou com outro programa aberto pode faltar.
+    Cada transição abre o original mais uma vez, e o comando do Windows aceita umas 170 entradas: pela conta, 85 cortes com transição em
+    todos já passam do limite numa rodada só. Com desfoque e janela que anda em 4K, o FFmpeg compromete até 18 GB e usa 6,5, e a fila não
+    conta o comprometido. A medição da voz também abre até 100 trechos de uma vez, fora da conta.
     Estudar abrir cada trecho só na sua hora, ou desenhar em partes, sem mudar a imagem. (`SequenceRenderPlan`)
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
@@ -249,7 +252,7 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 ### Edição
 
 135. **Edição na tela deitada: falta o resto.** O QC da sequência inteira ainda é uma rodada só do FFmpeg: gasta muita memória
-    em vídeo longo e não roda com cerca de 170 cortes ou mais. Até lá, confira em janelas (`startFrame` e `endFrame`).
+    em vídeo longo e não roda com cerca de 170 cortes ou mais (cada transição conta como um corte). Até lá, confira em janelas (`startFrame` e `endFrame`).
     As capacidades ainda não dizem se o original do projeto pede a escolha de `original` (a tela só pergunta depois da recusa).
     Os pontos de partida e os limites de `personFraming` não vêm nas capacidades: a tela repete os de `SequenceHorizontalPerson`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;

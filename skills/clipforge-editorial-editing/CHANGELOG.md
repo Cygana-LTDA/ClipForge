@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.19.0 (2026-12-25).** Reúne as entradas sem versão logo abaixo, até a versão anterior.
 - **Vídeo deitado longo (2026-12-25).** A exportação sai em pedaços e continua depois de uma queda. A capa da variante por conta também funciona na tela deitada.
 - **Quando marcar a região da pessoa (2026-12-25).** Também com alguém de lado, com a mão no rosto ou muita pele à mostra, e com que campos; e o que fazer com `internal-cut`. Veio de um teste com gravação real.
 - **Curva arrastada na tela (2026-12-25).** A chave, o ponto do enquadramento e a rampa do zoom abrem o desenho da curva; na API nada muda.
