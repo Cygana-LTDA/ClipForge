@@ -48,6 +48,12 @@ export const iconDrawEntry = defineEntry({
       } } },
 });
 
+/** `diagram.icon-draw` v2: the laptop with its base closed. Same props; the other icons draw the same pixels. */
+export const iconDrawEntryV2 = defineEntry({
+  ...iconDrawEntry,
+  version: 2,
+});
+
 export interface IconContentProps {
   name: IconName;
   size: number;

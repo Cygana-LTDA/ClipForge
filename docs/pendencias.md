@@ -214,8 +214,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-138. **Ícone de notebook com a base torta.** No `diagram.icon-draw`, o `laptop` desenha a linha de baixo na diagonal, porque falta um
-    canto no traço. Corrigir muda um desenho já publicado: precisa de versão nova.
 139. **Faltas que o vídeo de prova deitado mostrou.** `data.bar-reveal` enche a barra com o maior valor, então 70% parece 100%: falta
     uma opção de máximo. `basic.text` com `align: left` ainda usa `x` como o meio do bloco, e o texto corta. `text.caption` em
     `pill` com destaque de cor clara fica sem contraste. Detalhes em `artifacts/horizontal-2026-12/relatorios/etapa2-prova.md`.

@@ -103,8 +103,8 @@ import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
 import { Flowchart } from '../elements/diagram/flowchart/Flowchart.tsx';
 import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifest.ts';
 import { HandAnnotation } from '../elements/diagram/hand-annotation/HandAnnotation.tsx';
-import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
-import { IconDraw } from '../elements/diagram/icon-draw/IconDraw.tsx';
+import { iconDrawEntry, iconDrawEntryV2 } from '../elements/diagram/icon-draw/manifest.ts';
+import { IconDraw, IconDrawV2 } from '../elements/diagram/icon-draw/IconDraw.tsx';
 import { lineDrawEntry, lineDrawEntryV2 } from '../elements/diagram/line-draw/manifest.ts';
 import { LineDraw, LineDrawV2 } from '../elements/diagram/line-draw/LineDraw.tsx';
 import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
@@ -290,6 +290,7 @@ export const components: ComponentRegistry = {
     [lineDrawEntry, LineDraw],
     [lineDrawEntryV2, LineDrawV2],
     [iconDrawEntry, IconDraw],
+    [iconDrawEntryV2, IconDrawV2],
     [curvedArrowEntry, CurvedArrow],
     [treeEntry, Tree],
     [flowchartEntry, Flowchart],

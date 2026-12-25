@@ -58,7 +58,7 @@ import { bitBoxesEntry } from '../elements/diagram/bit-boxes/manifest.ts';
 import { curvedArrowEntry } from '../elements/diagram/curved-arrow/manifest.ts';
 import { flowchartEntry } from '../elements/diagram/flowchart/manifest.ts';
 import { handAnnotationEntry } from '../elements/diagram/hand-annotation/manifest.ts';
-import { iconDrawEntry } from '../elements/diagram/icon-draw/manifest.ts';
+import { iconDrawEntry, iconDrawEntryV2 } from '../elements/diagram/icon-draw/manifest.ts';
 import { lineDrawEntry, lineDrawEntryV2 } from '../elements/diagram/line-draw/manifest.ts';
 import { penCursorEntry } from '../elements/diagram/pen-cursor/manifest.ts';
 import { tableDrawEntry } from '../elements/diagram/table-draw/manifest.ts';
@@ -192,6 +192,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   lineDrawEntry,
   lineDrawEntryV2,
   iconDrawEntry,
+  iconDrawEntryV2,
   curvedArrowEntry,
   treeEntry,
   flowchartEntry,
