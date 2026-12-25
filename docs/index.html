@@ -2383,7 +2383,7 @@ window.__clipforge = {
 
     <section class="doc-section" id="configuracao" data-title="Configuração appsettings storage youtube discovery worker jobqueue">
       <h2>Configuração</h2>
-      <p>A API lê a configuração de <code>backend/src/ClipForge.Api/appsettings.json</code> e das variáveis de ambiente do processo. Os blocos abaixo definem os limites de recursos e as integrações do host local.</p>
+      <p>A API lê a configuração de <code>backend/src/ClipForge.Api/appsettings.json</code> e das variáveis de ambiente do processo. <code>--contentRoot</code> e <code>ASPNETCORE_CONTENTROOT</code> relativos valem a partir da pasta onde o comando roda, e não da pasta dos binários. Os blocos abaixo definem os limites de recursos e as integrações do host local.</p>
       <div class="table-wrap"><table><thead><tr><th>Bloco</th><th>Responsabilidade</th><th>Padrões relevantes</th></tr></thead><tbody>
         <tr><td><code>Storage</code></td><td>Raiz dos dados, upload e espaço livre.</td><td><code>data/</code>, upload até 10 GiB, reserva de 5 GiB.</td></tr>
         <tr><td><code>Youtube</code></td><td>yt-dlp, runtime JS, diretórios, fragmentos e watchdogs.</td><td>Deno, 4 fragmentos, 3 tentativas, destino <code>Clips/Originais</code>.</td></tr>
