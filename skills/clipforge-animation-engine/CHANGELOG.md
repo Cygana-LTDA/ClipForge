@@ -29,6 +29,8 @@
   - Marca `data-cf-moves`: o lint aceita o texto que o próprio elemento traz de fora da tela (`references/lint.md`).
   - Formato do projeto fixo depois da primeira revisão (`animation.format_fixed`), render que continua dos trechos prontos e `environment.disk_space` (`references/api.md`).
 
+- **Overlay na tela deitada (2026-12-24).** O overlay sai no formato do documento e entra numa sequência do mesmo formato. `overlay.size_unsupported` deixou de existir; a sequência recusa tamanho diferente com `sequence.graphics.size_mismatch` (`references/overlay.md`).
+
 - **Lint na fila da máquina (2026-12-24).** O lint deixa de rodar dentro do pedido.
   - `POST …/lint` responde 202 com um job quando não há resultado em cache; terminado, peça de novo (`references/api.md`).
   - A entrega sem lint conhecido o roda como primeira etapa do job e, com erro, falha com `animation.lint_blocking` e as mesmas issues. Com lint conhecido, o 422 continua.

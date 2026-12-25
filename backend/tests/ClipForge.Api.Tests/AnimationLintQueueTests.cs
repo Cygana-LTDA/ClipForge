@@ -12,8 +12,20 @@ namespace ClipForge.Api.Tests;
 /// The lint in the queue of the machine (docs/index.html#animacao-lint): asked on its own or as the first step of a delivery,
 /// never inside the HTTP request. The renderer is simulated.
 /// </summary>
-public sealed class AnimationLintQueueTests : IDisposable
+public sealed class AnimationLintQueueTests : IClassFixture<AnimationLintQueueTests.Started>, IDisposable
 {
+    /// <summary>The first database, saved revision and job of the process, made once for the file: opening them costs more than a
+    /// second and is not what the tests check. Each test still has its own sandbox.</summary>
+    public sealed class Started
+    {
+        public Started()
+        {
+            using var sandbox = new AnimationSandbox();
+            var (project, revision) = sandbox.SavedAsync(30).GetAwaiter().GetResult();
+            sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default).GetAwaiter().GetResult();
+        }
+    }
+
     private const string SafeAreaError = """
         [{"severity":"error","code":"lint.safe_area.minimum","path":"/scenes/0/props/title","message":"Texto fora da área mínima.","frame":10}]
         """;
@@ -136,40 +148,55 @@ public sealed class AnimationLintQueueTests : IDisposable
         Assert.Equal((1, "lint.safe_area.minimum"), (report!.Errors, report.Issues[0].Code));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)] // the cancel lands after the lint, when the job is back in the queue and nobody holds it
-    public async Task Cancelling_a_delivery_in_the_lint_or_right_after_it_never_starts_the_render(bool after)
+    [Fact]
+    public async Task Cancelling_a_delivery_in_the_lint_never_starts_the_render()
     {
         var (project, revision) = await sandbox.SavedAsync(30);
         var linting = new TaskCompletionSource();
         Renderer(before: async (_, ct) =>
         {
             linting.TrySetResult();
-            if (!after) await Task.Delay(Timeout.Infinite, ct);
+            await Task.Delay(Timeout.Infinite, ct);
         });
         var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
-        var queue = AnimationRenderingTests.Queue(sandbox);
-        var cancelled = new TaskCompletionSource();
-        queue.StageHook = async (stage, id) =>
+        await CancelledAsync(job.Id, async queue =>
         {
-            if (!after || stage != JobQueueStage.Finished || cancelled.Task.IsCompleted) return;
+            await linting.Task.WaitAsync(Wait);
+            await queue.CancelAsync(job.Id, default);
+        });
+    }
+
+    [Fact]
+    public async Task Cancelling_a_delivery_right_after_the_lint_never_starts_the_render()
+    {
+        // The job is back in the queue and nobody holds it.
+        var (project, revision) = await sandbox.SavedAsync(30);
+        Renderer();
+        var job = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "delivery", default);
+        var cancelled = new TaskCompletionSource();
+        await CancelledAsync(job.Id, _ => cancelled.Task.WaitAsync(Wait), queue => queue.StageHook = async (stage, id) =>
+        {
+            if (stage != JobQueueStage.Finished || cancelled.Task.IsCompleted) return;
             Assert.Equal(JobStatus.Queued, (await JobAsync(id)).Status);
             await queue.CancelAsync(id, default);
             cancelled.SetResult();
-        };
+        });
+    }
+
+    private async Task CancelledAsync(Guid id, Func<JobQueue, Task> cancel, Action<JobQueue>? prepare = null)
+    {
+        var queue = AnimationRenderingTests.Queue(sandbox);
+        prepare?.Invoke(queue);
         await queue.StartAsync(default);
         try
         {
-            await linting.Task.WaitAsync(Wait);
-            if (after) await cancelled.Task.WaitAsync(Wait);
-            else await queue.CancelAsync(job.Id, default);
-            Assert.Equal(JobStatus.Cancelled, await AnimationRenderingTests.WaitForStatusAsync(sandbox, job.Id));
+            await cancel(queue);
+            Assert.Equal(JobStatus.Cancelled, await AnimationRenderingTests.WaitForStatusAsync(sandbox, id));
         }
         finally { await queue.StopAsync(default); }
 
         Assert.Equal(["lint"], profiles);
-        Assert.Null(sandbox.Progress.Get(job.Id));
+        Assert.Null(sandbox.Progress.Get(id));
         Assert.Empty(Directory.Exists(sandbox.Store.ScratchRoot) ? Directory.GetDirectories(sandbox.Store.ScratchRoot) : []);
     }
 

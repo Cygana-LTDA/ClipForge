@@ -284,7 +284,7 @@ public static class SequenceAssembler
                         music.Change(index, commands[index], musicAssets?.GetValueOrDefault(index), duration);
                         break;
                     case PutGraphics or DeleteGraphics:
-                        SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index));
+                        SequenceGraphics.Change(graphics, commands[index], graphicsSources?.GetValueOrDefault(index), original.Format);
                         break;
                     default: throw Invalid("Operação não permitida no lote.");
                 }
