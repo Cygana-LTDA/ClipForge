@@ -45,6 +45,8 @@ export type LayerRefPropSchema = { type: 'layerRef' };
 export type TrackPropSchema = { type: 'track'; min: number; max: number; along?: string };
 /** A line drawn by nodes, in pixels of the document (time/path.ts). */
 export type PathPropSchema = { type: 'path' };
+/** A drawing repeated by a rule (time/pattern.ts). */
+export type PatternPropSchema = { type: 'pattern' };
 export type ListPropSchema = { type: 'list'; of: ItemSchema; min: number; max: number };
 export type ObjectPropSchema = { type: 'object'; fields: Record<string, PropSchema> };
 
@@ -62,6 +64,7 @@ export type ItemSchema = (
   | LayerRefPropSchema
   | TrackPropSchema
   | PathPropSchema
+  | PatternPropSchema
   | ListPropSchema
   | ObjectPropSchema
 ) & { label?: string; description?: string };
@@ -81,6 +84,7 @@ export const PROP_TYPES: readonly PropType[] = [
   'layerRef',
   'track',
   'path',
+  'pattern',
   'list',
   'object',
 ];

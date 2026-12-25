@@ -1,0 +1,63 @@
+{
+  "document": "pattern.json",
+  "context": "../../context/templates.context.json",
+  "note": "O que só a cena diz de um padrão: a última cópia atrasa a camada inteira; a camada já é de outro; a volta é maior que a camada; as cópias da cena passam de 120; a camada começa antes do padrão; um elemento que não se repete, dentro de um grupo. O último tem erros na própria regra, e por isso não conta cópias.",
+  "valid": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "pattern.count",
+      "path": "/scenes/0/layers/11/props/rule/count"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.value",
+      "path": "/scenes/0/layers/11/props/rule/seed"
+    },
+    {
+      "severity": "error",
+      "code": "props.number.out_of_range",
+      "path": "/scenes/0/layers/11/props/anchorY"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.owner",
+      "path": "/scenes/0/layers/3/props/content"
+    },
+    {
+      "severity": "error",
+      "code": "props.layer_ref.interval",
+      "path": "/scenes/0/layers/7/props/content"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.time",
+      "path": "/scenes/0/layers/2/props/rule"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.count",
+      "path": "/scenes/0/layers/5/props/rule/count"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.time",
+      "path": "/scenes/0/layers/5/props/rule/time/cycle"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.count",
+      "path": "/scenes/0/layers/7/props/rule/count"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.content",
+      "path": "/scenes/0/layers/10/props/content"
+    },
+    {
+      "severity": "error",
+      "code": "pattern.count",
+      "path": "/scenes/0/layers/10/props/rule/count"
+    }
+  ]
+}

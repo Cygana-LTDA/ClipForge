@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **0.55.0 (2026-12-25, padrões).** Opção nova; nenhum desenho publicado muda e nada disso é padrão.
+  - `motion.pattern` v1: uma camada repetida em linha, grade, círculo, espalhada ou por um caminho, com atraso ou fase por cópia, variação por semente e exceções. Guia em `references/elements-frames.md`; exemplos `animation/examples/pattern-demo.json` e `pattern-wide-demo.json`.
+  - Tipo de prop `pattern` e erros `pattern.*` (`docs/index.html#animacao-padrao`).
+  - `npm run sheet -- <doc>.json --seeds 1,2,3,4,5,6`: folha de variações, uma linha por semente.
+  - O lint mede cada cópia; avisos `lint.pattern.text_covered` e `lint.pattern.copy_off_screen`.
+
 - **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
   - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).
   - O modelo vertical que o `npm run new` cria já passa no `lint:determinism`.

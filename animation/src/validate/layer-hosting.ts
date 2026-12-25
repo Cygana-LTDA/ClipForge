@@ -1,3 +1,5 @@
+import { MAX_COPIES, resolvePattern } from '../time/pattern.ts';
+
 /** One `layerRef` prop of a layers scene: the layer that names, the prop and the lowercase id it names. */
 export interface LayerRefUse {
   path: string;
@@ -54,8 +56,60 @@ export function wrongSquashes(layers: readonly HostingLayer[]): { path: string; 
   });
 }
 
+/**
+ * What motion.pattern may repeat, at any depth. A copy plays in another time and has the ids of the others: what says the
+ * narration (captions), what plays a file and a drawing that points to a part of itself by id are out.
+ */
+export const REPEATABLE_ELEMENTS: readonly string[] = [
+  'basic.block', 'basic.text', 'data.ghost-icon', 'data.pagination-dots', 'data.progress-ring', 'data.stat-card', 'diagram.arrow',
+  'diagram.bit-boxes', 'diagram.curved-arrow', 'diagram.icon-draw', 'diagram.line-draw', 'label.chip', 'label.speed-badge',
+  'media.image', 'motion.move', 'text.number-badge', 'text.pill',
+];
+
+export interface WrongPattern {
+  code: 'pattern.content' | 'pattern.time' | 'pattern.count';
+  path: string;
+  message: string;
+}
+
+/** What only the scene tells about a pattern. Twin of AnimationLayerHosting.WrongPatterns. */
+export function wrongPatterns(layers: readonly HostingLayer[]): WrongPattern[] {
+  let copies = 0;
+  return layers.flatMap(({ element, path, refs, props }): WrongPattern[] => {
+    if (element !== 'motion.pattern') return [];
+    const wrong: WrongPattern[] = [];
+    const inside = new Set<HostingLayer>();
+    const pending = layers.filter(({ id }) => id === refs[0]?.target);
+    while (pending.length > 0) {
+      const layer = pending.pop()!;
+      if (inside.has(layer)) continue;
+      inside.add(layer);
+      pending.push(...layers.filter(({ id }) => layer.refs.some(({ target }) => target === id)));
+    }
+    // In the order of the scene, whatever the way to each one.
+    const refused = layers.find((layer) => inside.has(layer) && !REPEATABLE_ELEMENTS.includes(layer.element));
+    if (refused) wrong.push({ code: 'pattern.content', path: refs[0].path, message: `${refused.element} não pode ser repetido. O que pode: ${REPEATABLE_ELEMENTS.join(', ')}.` });
+
+    const { pattern } = resolvePattern(props?.rule);
+    if (!pattern) return wrong;
+    copies += pattern.copies.length;
+    if (copies > MAX_COPIES) wrong.push({ code: 'pattern.count', path: `${path}/props/rule/count`, message: `A cena passa de ${MAX_COPIES} cópias, somando os padrões dela (${copies}).` });
+    const content = layers.find(({ id }) => id === refs[0]?.target);
+    if (!content) return wrong;
+    const frames = content.endFrame - content.startFrame;
+    const latest = Math.max(...pattern.copies.map(({ delay, hidden }) => (hidden ? 0 : delay)));
+    const end = pattern.cycle && pattern.cycle.from + pattern.cycle.frames;
+    if (end !== undefined && end > frames) {
+      wrong.push({ code: 'pattern.time', path: `${path}/props/rule/time/cycle`, message: `A volta usa a camada que se repete até o quadro ${end}, e ela dura só ${frames}.` });
+    } else if (end === undefined && latest >= frames) {
+      wrong.push({ code: 'pattern.time', path: `${path}/props/rule`, message: `A última cópia atrasa ${latest} quadros, e a camada que se repete dura ${frames}: diminua o atraso ou aumente a duração dela.` });
+    }
+    return wrong;
+  });
+}
+
 /** Hosts that draw several layers as one. By version: the ones that hold a single layer keep accepting what they did. */
-const isGroup = ({ element, version }: HostingLayer) => element === 'motion.move' && version >= 3;
+const isGroup = ({ element, version }: HostingLayer) => element === 'motion.pattern' || (element === 'motion.move' && version >= 3);
 
 export interface WrongMember {
   ref: LayerRefUse;

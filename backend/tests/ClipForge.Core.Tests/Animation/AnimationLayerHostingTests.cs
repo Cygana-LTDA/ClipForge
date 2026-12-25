@@ -22,6 +22,12 @@ public sealed class AnimationLayerHostingTests
         Assert.Equal(Shared("squash"), AnimationLayerHosting.SquashElements);
     }
 
+    [Fact]
+    public void Repeated_elements_match_the_shared_fixture()
+    {
+        Assert.Equal(Shared("repeatable"), AnimationLayerHosting.RepeatableElements);
+    }
+
     private static string[] Shared(string list)
     {
         using var cases = JsonDocument.Parse(File.ReadAllBytes(AnimationFixtures.FullPath("layer-hosting", "cases.json")));

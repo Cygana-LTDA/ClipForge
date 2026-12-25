@@ -80,6 +80,8 @@ export function blankValue(schema: ItemSchema, context: BlankContext): unknown {
     case 'layerRef': return ''
     // A line inside the screen in both formats: its shape is the author's choice.
     case 'path': return { nodes: [{ x: 240, y: 540 }, { x: 840, y: 540 }] }
+    // One copy where the screen has its middle in both formats: how many, where and when is the author's choice.
+    case 'pattern': return { count: 1, seed: 0, place: { kind: 'line', from: { x: 540, y: 540 }, to: { x: 540, y: 540 } }, time: { kind: 'together' } }
     case 'track': return { value: clamp(0, schema.min, schema.max) }
     case 'list': return Array.from({ length: schema.min }, () => blankValue(schema.of, context))
     case 'object': return requiredBlanks(schema.fields, context)

@@ -11,6 +11,7 @@ import { retiredValue } from '../catalog/retired.ts';
 import type { ItemSchema, PropSchema } from '../manifest/types.ts';
 import { BASE_COLOR_TOKENS } from '../manifest/types.ts';
 import { nodeShare, resolvePath } from '../time/path.ts';
+import { resolvePattern } from '../time/pattern.ts';
 import { resolveTrack, trackRangeIssues, type Track, type TrackTiming } from '../time/track.ts';
 import { childPointer, toPlain, type JsonNode } from './json.ts';
 import type { LayerRefUse } from './layer-hosting.ts';
@@ -312,6 +313,11 @@ export function validateValue(node: JsonNode, schema: ItemSchema, path: string, 
     case 'path': {
       if (node.kind !== 'object') return typeError('object');
       for (const issue of resolvePath(toPlain(node)).issues) issues.error(issue.code, path + issue.path, issue.message);
+      return;
+    }
+    case 'pattern': {
+      if (node.kind !== 'object') return typeError('object');
+      for (const issue of resolvePattern(toPlain(node)).issues) issues.error(issue.code, path + issue.path, issue.message);
       return;
     }
     case 'list': {

@@ -1,0 +1,292 @@
+{
+  "contract": "clipforge.animation-document",
+  "version": 2,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "brand": "pixel",
+  "scenes": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "name": "Cena 1",
+      "kind": "layers",
+      "timing": {
+        "durationFrames": 90
+      },
+      "layers": [
+        {
+          "id": "a1000000-0000-4000-8000-000000000001",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 1,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000002",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 2,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000003",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 3,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 60,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "delay",
+                "frames": 60,
+                "order": "forward"
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000004",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 4,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000001",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 1,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "together"
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000005",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 30,
+          "z": 5,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000006",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 6,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000005",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 60,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "phase",
+                "cycle": 31,
+                "frames": 10,
+                "order": "forward"
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000007",
+          "element": {
+            "id": "data.ghost-icon",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 90,
+          "z": 7,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000008",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 10,
+          "endFrame": 90,
+          "z": 8,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000007",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 1,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "together"
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000009",
+          "element": {
+            "id": "test.track",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 9,
+          "props": {}
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000010",
+          "element": {
+            "id": "motion.move",
+            "version": 3
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 10,
+          "props": {
+            "content": [
+              "a1000000-0000-4000-8000-000000000009"
+            ]
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000011",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 11,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000010",
+            "anchorX": 540,
+            "anchorY": 960,
+            "rule": {
+              "count": 1,
+              "seed": 7,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "together"
+              }
+            }
+          }
+        },
+        {
+          "id": "a1000000-0000-4000-8000-000000000012",
+          "element": {
+            "id": "motion.pattern",
+            "version": 1
+          },
+          "startFrame": 0,
+          "endFrame": 60,
+          "z": 12,
+          "props": {
+            "content": "a1000000-0000-4000-8000-000000000002",
+            "anchorX": 540,
+            "anchorY": 2000,
+            "rule": {
+              "count": 0,
+              "place": {
+                "kind": "line",
+                "from": {
+                  "x": 140,
+                  "y": 960
+                },
+                "to": {
+                  "x": 940,
+                  "y": 960
+                }
+              },
+              "time": {
+                "kind": "together"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

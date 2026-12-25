@@ -381,6 +381,8 @@ internal sealed partial class AnimationDocumentValidation
                 hint: "Aumente o tempo de quem leva, ou diminua o da camada.");
         }
 
+        foreach (var (code, at, message) in AnimationLayerHosting.WrongPatterns(hosting)) sink.Error(code, at, message);
+
         foreach (var (at, lacks) in AnimationLayerHosting.Squashes(hosting))
         {
             sink.Error(AnimationIssueCodes.PropsSquashUnsupported, at, $"Para amassar no quique é preciso que {string.Join("; que ", lacks)}.",

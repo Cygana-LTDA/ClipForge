@@ -158,11 +158,13 @@ public sealed record AnimationPropSchema(
     public const string Track = "track";
     /// <summary>A line drawn by nodes (<c>MotionPath</c>). A track beside it names it in <see cref="Along"/>, and its points may then say <c>node</c>.</summary>
     public const string Path = "path";
+    /// <summary>A drawing repeated by a rule (<c>MotionPattern</c>).</summary>
+    public const string Pattern = "pattern";
     public const string List = "list";
     public const string Object = "object";
 
     public static readonly IReadOnlyList<string> Types =
-        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, LayerRef, Track, Path, List, Object];
+        [Text, RichText, Number, Integer, Boolean, Enum, Color, Asset, DataRef, LayerRef, Track, Path, Pattern, List, Object];
 
     public static readonly IReadOnlyList<string> AssetKinds = ["image", "video", "audio", "lottie"];
 

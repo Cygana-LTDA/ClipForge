@@ -1134,7 +1134,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Boolean Operations:** união, interseção e subtração entre formas.  
   **Caso de uso:** Combinar formas simples para construir símbolos mais complexos.
 - **Path Repeater:** repetição automática de formas.  
-  **Cobertura parcial no ClipForge.** A animação repete um ícone muitas vezes para encher uma área. Não repete uma forma qualquer.  
+  **Cobertura parcial no ClipForge.** Na animação, um desenho se repete em linha, grade, círculo, espalhado ou por um caminho, cada cópia no seu tempo. A Edição não tem isso.  
   **Caso de uso:** Gerar padrões ou sequências de elementos sem duplicação manual.
 - **Stickers:** inserção de adesivos gráficos.  
   **Cobertura parcial no ClipForge.** A animação tem um mascote que reage no canto. Não há coleção de adesivos.  

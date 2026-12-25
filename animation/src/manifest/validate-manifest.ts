@@ -52,6 +52,7 @@ const TYPE_KEYS: Record<string, string[]> = {
   layerRef: [],
   track: ['min', 'max', 'along'],
   path: [],
+  pattern: [],
   list: ['of', 'min', 'max'],
   object: ['fields'],
 };

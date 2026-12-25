@@ -4,7 +4,7 @@ Revelar, mover, dividir, emoldurar ou pulsar: o elemento não tem conteúdo pró
 cena pelo id**, e a camada passa a ser desenhada dentro dele. As camadas
 continuam numa lista só. Como o runtime faz isso: `docs/index.html#animacao-runtime`.
 
-Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor; várias camadas juntas); `motion.path` (velocidade, fila, direção, linha); `ui.window-frame`; `layout.split-screen`.
+Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move` (ritmo; elástico, quique, repetição e tremor; várias camadas juntas); `motion.path` (velocidade, fila, direção, linha); `motion.pattern` (muitas cópias de um desenho); `ui.window-frame`; `layout.split-screen`.
 
 | Elemento | Para quê | Exemplo |
 |---|---|---|
@@ -13,6 +13,7 @@ Conteúdo: regras comuns; `motion.clip-wipe`; `motion.zoom-pulse`; `motion.move`
 | `motion.move` v2 | uma camada anda, cresce, gira ou muda de opacidade, com pontos e curvas | `animation/examples/move-demo.json`, `rhythm-demo.json`, `live-demo.json` |
 | `motion.move` v3 | várias camadas andam, crescem e giram como um desenho só | `animation/examples/group-demo.json`, `group-wide-demo.json` |
 | `motion.path` v1 | uma ou mais camadas andam por uma linha curva, à vista ou não | `animation/examples/path-demo.json`, `path-wide-demo.json` |
+| `motion.pattern` v1 | um desenho repetido em linha, grade, círculo, espalhado ou por um caminho | `animation/examples/pattern-demo.json`, `pattern-wide-demo.json` |
 | `ui.window-frame` v1 | janela ou navegador em volta de uma camada | `animation/examples/frames-demo.json` |
 | `layout.split-screen` v1 | duas camadas separadas por uma linha que pode andar | `animation/examples/frames-demo.json` |
 
@@ -186,6 +187,42 @@ Tudo abaixo é **opção**. Escolha pelo pedido, pelo roteiro ou pelo canal; sem
 - **Não cruze o título nem a legenda.** Antes do vídeo, `npm run path -- <doc>.json --layer <id|cena/camada> --out <trajeto>.png`
   mostra a linha sobre a peça, com o tempo em cada nó, e avisa da legenda e do fim fora da tela.
 - Texto que anda segue as regras do lint do `motion.move`: só cruza a margem de passagem e para dentro da área.
+
+## `motion.pattern` v1
+
+Desenha uma camada muitas vezes por uma regra. Forma completa: `docs/index.html#animacao-padrao`. Para poucas peças diferentes
+entre si, use camadas separadas.
+
+```json
+{ "content": "<id da camada>", "anchorX": 540, "anchorY": 960,
+  "rule": { "count": 12, "seed": 3,
+    "place": { "kind": "grid", "columns": 3, "gapX": 230, "gapY": 230, "center": { "x": 475, "y": 900 } },
+    "time": { "kind": "delay", "frames": 24, "order": "center" } } }
+```
+
+| `place.kind` | Campos |
+|---|---|
+| `line` | `from`, `to` |
+| `grid` | `columns`, `gapX`, `gapY`, `center`. Enche por linha |
+| `circle` | `center`, `radius`, `start` em graus (-90 no alto); opcionais `arc` (sem ele, 360) e `turn` |
+| `scatter` | `area` (`x`, `y`, `width`, `height`: onde cai o **ponto** da cópia, então deixe meia peça de folga) e `jitter` de 0 a 0.25 |
+| `path` | `path` (nós, como no `motion.path`); opcional `turn` |
+
+| `time.kind` | O que acontece | Campos |
+|---|---|---|
+| `together` | todas iguais, ao mesmo tempo | nenhum |
+| `delay` | cada uma **entra** na sua vez | `frames` da primeira à última, `order` |
+| `phase` | todas à vista, cada uma noutro ponto do mesmo movimento | `cycle` (quadros de uma volta), `frames`, `order`; opcional `from`, para pular a entrada do desenho |
+
+- O movimento é da camada: ponha o ícone num `motion.move` e repita **o** `motion.move`. A regra só diz onde e quando.
+- **Onda sem emenda:** `phase` com `frames` igual a `cycle`, e a camada com o mesmo valor no começo e no fim da volta.
+- **Em `delay`, a camada precisa durar mais do que o atraso da última cópia.** Dê a ela e ao padrão o mesmo começo e fim.
+- `order`: `forward`, `reverse`, `center`, `edges`, `random`. No círculo inteiro, `center` e `edges` são recusados.
+- `vary` (`x`, `y`, `scale`, `rotation`, `delay`) e `except` (`[{ "index": 4, "hidden": true }]`) são opção. Sem pedido, não
+  acrescente.
+- Até 120 cópias por cena. O que pode ser repetido está na mensagem de `pattern.content`.
+- **O usuário escolhe a semente olhando:** `npm run sheet -- <doc>.json --seeds 1,2,3,4,5,6 --out <folha>.png`. Cada linha é uma
+  semente, em três instantes; o número escolhido vai em `seed`. Só mostre quando houver sorteio (`scatter`, `random` ou `vary`).
 
 ## `ui.window-frame` v1
 

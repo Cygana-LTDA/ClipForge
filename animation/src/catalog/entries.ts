@@ -82,6 +82,7 @@ import { clipWipeEntry } from '../elements/motion/clip-wipe/manifest.ts';
 import { moveEntry, moveEntryV2, moveEntryV3 } from '../elements/motion/move/manifest.ts';
 import { followArrowEntry } from '../elements/diagram/follow-arrow/manifest.ts';
 import { progressBarEntry } from '../elements/ui/progress-bar/manifest.ts';
+import { patternEntry } from '../elements/motion/pattern/manifest.ts';
 import { pathEntry } from '../elements/motion/path/manifest.ts';
 import { zoomPulseEntry } from '../elements/motion/zoom-pulse/manifest.ts';
 import { windowFrameEntry } from '../elements/ui/window-frame/manifest.ts';
@@ -258,5 +259,6 @@ export const elementEntries: readonly CatalogEntry[] = [
   pathEntry,
   followArrowEntry,
   progressBarEntry,
+  patternEntry,
   // scaffold:elements
 ];
