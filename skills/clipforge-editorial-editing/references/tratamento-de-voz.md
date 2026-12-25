@@ -7,7 +7,7 @@ Limpa a voz que já está na gravação. É opcional: sem `voice`, o som sai com
 Em **Edição → Sequência → Montagem**, dentro de duas operações do lote:
 
 - **Tratar a voz e mixar faixa de áudio**: painel **Tratamento de voz da faixa**, para todos os trechos sem ajuste próprio.
-- **Tratar a voz e automatizar áudio do trecho**: painel **Tratamento de voz**, só para aquele trecho.
+- **Tratar a voz e o áudio do trecho**: painel **Tratamento de voz**, só para aquele trecho.
 
 Cada operação troca o grupo inteiro, com volume, balanço e voz juntos. A tela reenvia o que já havia; pela API, leia o que está salvo e mande de novo o que deve ficar. A opção **Remover todos os ajustes** tira também o volume e o balanço. Depois, **Simular lote** e **Aplicar lote**.
 
