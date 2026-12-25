@@ -265,8 +265,10 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
     um nível de cor de diferença em alguns quadros.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
     Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); legenda e
-    título (3C); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
-    pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+    título (3C); seguir a pessoa (3D); capa das variantes e exportação longa em pedaços, com retomada (3F). A divisão está em
+    `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`. As capacidades ainda não dizem à tela: os limites e as posições de
+    partida da deitada (`finishing` e `textLegibility` só trazem os da vertical), a frase de cada recusa, qual original serve e
+    que a capa da variante é recusada.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.
