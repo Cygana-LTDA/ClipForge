@@ -207,7 +207,6 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     ensaios do agente no meio, então não serve de conclusão. Registros: `~/.cache/clipforge/run-tests/rodadas.jsonl` (espera
     total de cada rodada) e `%LOCALAPPDATA%\ClipForge\scheduler\history.jsonl` (só a da máquina). Se não melhorou, começar pela
     memória: em 254 dos 408 minutos de espera daquele dia ela estava entre os motivos.
-121. **Erro de compilação em C# só aparece depois da fila.** O `run_tests.py` compila dentro da vez. Compilar antes de pedir a vez.
 119. **Estalo de 1 ms em vídeo da Edição sem música: corrigir muda o som de hoje.** O codificador AAC do FFmpeg pode criar um pico
     curto acima do teto. Com música já está corrigido (`-aac_pns 0`). Sem música, usar a mesma opção muda o arquivo de som de todo
     vídeo novo; na fala da prova o estalo não apareceu. Medir em vídeos reais e perguntar ao usuário antes de mudar.

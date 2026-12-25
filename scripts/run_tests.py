@@ -81,7 +81,7 @@ import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -1274,12 +1274,14 @@ DOTNET_BUILD_S = 15             # after a change of some files; it is what best 
 
 
 def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
-    """Whether a .NET suite has C# newer than what this lane compiled last."""
+    """Whether a .NET suite has C# newer than what this lane compiled last. The tests of the other suite do not count, and
+    neither does what only the other one compiled: each has a copy of every DLL it uses beside its own."""
     if suite not in DOTNET_BUILD_MIB:
         return False
-    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin").glob("ClipForge.*/debug/ClipForge.*.dll")), default=0.0)
+    own, *others = sorted((Path(SUITES[s][0].target).stem for s in DOTNET_BUILD_MIB), key=lambda name: name != Path(SUITES[suite][0].target).stem)
+    built = max((p.stat().st_mtime for p in (root / DOTNET_OUTPUT / lane / "bin" / own / "debug").glob("ClipForge.*.dll")), default=0.0)
     for base, folders, files in os.walk(root / "backend"):
-        folders[:] = [f for f in folders if f not in ("bin", "obj")]
+        folders[:] = [f for f in folders if f not in ("bin", "obj", *others)]
         for name in files:
             try:
                 if name.endswith((".cs", ".csproj", ".props")) and os.stat(os.path.join(base, name)).st_mtime > built:
@@ -1738,12 +1740,16 @@ def lane_for_who_waits(ticket: str, lane: str, description: str, poll: float = 1
 
 
 @contextmanager
-def output_folder(suite: str, lane: str, poll: float = 0.5):
+def output_folder(suite: str, lane: str, poll: float = 0.5, wait: bool = True):
     """The name of the folder this suite writes in: the lane's, or a second one while a run that left the lane still
-    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one."""
+    uses it. A build never writes over DLLs that a test process has open. The .NET suites share one, and take first the
+    folder, of any lane, where there is nothing to compile. None when all are taken and it is not to `wait`."""
     group = "dotnet" if any(step.kind == "dotnet" for step in SUITES[suite]) else suite
     # a program of kind `script` writes where it wants: never two of them in one checkout
     names = (lane,) if any(step.kind == "script" for step in SUITES[suite]) else (lane, f"{lane}-2")
+    if suite in DOTNET_BUILD_MIB:
+        ready = {name: not compiles(suite, name) for other in (lane, *LANES) for name in (other, f"{other}-2")}
+        names = sorted((name for name in ready if ready[name] or name in names), key=lambda name: not ready[name])
     folder = lock_dir() / "outputs"
     folder.mkdir(parents=True, exist_ok=True)
     checkout = hashlib.sha256(str(ROOT).lower().encode("utf-8")).hexdigest()[:16]
@@ -1756,7 +1762,70 @@ def output_folder(suite: str, lane: str, poll: float = 0.5):
                     finally:
                         jq._unlock(handle)
                     return
+        if not wait:
+            yield None
+            return
         time.sleep(poll)
+
+
+# --- what does not compile is said before the queue ---
+
+BUILD_WAIT_S = 120              # for the compiler of another run; after this, it compiles in its turn, as before
+# suite: (folder, what tsc is asked). The type check that starts its build (about 1 s), so only for the whole suite
+TYPES_FIRST = {"animation": ("animation", ["-p", "tsconfig.json"]), "animation-e2e": ("animation", ["-p", "tsconfig.json"]),
+               "frontend": ("frontend", ["-b", "--noEmit"])}
+
+
+def may_compile_now(ram_mib: float) -> bool:
+    """Never beside a measurement, nor when the memory of the compiler would not fit in the machine."""
+    if scheduler.measure_lock_holder() is not None:
+        return False
+    profile = scheduler.load_profile()
+    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue") if job.state == "running"]
+    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
+    return scheduler.admission(scheduler.Need(0, False, ram_mib, 0.0, 0.0), running or [nobody], scheduler.usage_reader(profile)(), profile)[0]
+
+
+@contextmanager
+def only_compiler():
+    """One run at a time compiles ahead of the queue, in the whole machine. Gives False when it waited too long."""
+    lock_dir().mkdir(parents=True, exist_ok=True)
+    limit, told = time.monotonic() + BUILD_WAIT_S, False
+    with open(lock_dir() / "compila.lock", "a+b") as handle:
+        while not (got := jq._try_lock(handle)) and time.monotonic() < limit:
+            if not told:
+                say("espero a compilação de outra rodada, antes de entrar na fila")
+                told = True
+            time.sleep(0.5)
+        try:
+            yield got
+        finally:
+            if got:
+                jq._unlock(handle)
+
+
+def compile_first(plan: dict[str, list[str]], lane: str, env: dict[str, str], ram_mib: int, root: Path = ROOT) -> dict[str, int]:
+    """{suite: code} of the suite that does not compile, found out before the run asks for its turn: an error of C# used to
+    come after the whole queue (24/12/2026). At the low priority of every step, with two processes. What it compiles stays
+    in the folder where the tests will look for it, so nothing is compiled twice."""
+    for name, args in plan.items():
+        if name in TYPES_FIRST and not args:
+            folder, options = TYPES_FIRST[name]
+            tsc = root / folder / "node_modules" / "typescript" / "bin" / "tsc"
+            if tsc.is_file() and (code := run_process([shutil.which("node") or "node", str(tsc), *options], root / folder, env, ram_mib, Peaks())):
+                return {name: code}
+    for name, args in plan.items():
+        if name not in DOTNET_BUILD_MIB or "--artifacts-path" in args or "--no-build" in args:
+            continue
+        with only_compiler() as alone, output_folder(name, lane, wait=False) if alone else nullcontext() as folder:
+            if folder is None or not compiles(name, folder) or not may_compile_now(DOTNET_BUILD_MIB[name]):
+                continue
+            say(f"{name}: compilo antes de entrar na fila")
+            code = run_process(["dotnet", "build", SUITES[name][0].target, "-m:2", "-v:q", "--nologo", "--artifacts-path", str(root / DOTNET_OUTPUT / folder)],
+                               root, env, ram_mib, Peaks())
+            if code:
+                return {name: code}
+    return {}
 
 
 FIRST_ENV = "CLIPFORGE_RUN_TESTS_FIRST"     # 1: for who is repairing the tests, by the user's order and while it lasts
@@ -2775,6 +2844,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         take_what_passed()
+        # inside the turn of another run, or measured, it compiles where it always did
+        if report_dir is None and not os.environ.get(HELD_ENV, "").strip() and scheduler.measuring_tree() is None:
+            waiting = {name: focused for name, focused in plan.items() if name not in results}
+            if waiting and (broken := compile_first(waiting, lane_of(waiting, expected_seconds(waiting, options.changed))[0], env, ceilings[0])):
+                results |= broken
+                say(f"{', '.join(broken)}: não compila. Parei antes da fila e nenhum teste rodou")
+                return next(iter(broken.values()))
         if about and options.changed and len(results) < len(plan):
             delivery = deliveries.Delivery(lock_dir() / "entregas", ROOT, {**json.loads(Path(about).read_text(encoding="utf-8")),
                                            "level": f"rapida {ceilings[0]}"}, {n: a for n, a in plan.items() if n not in results})

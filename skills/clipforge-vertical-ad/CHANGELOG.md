@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Compilação antes da fila (24/12/2026).** `references/fila-da-maquina.md`: o `run_tests.py` compila o C# antes de pedir a vez e termina na hora se não compila.
+
 - **Tempo previsto dos testes (24/12/2026).** `references/fila-da-maquina.md`: um pedido focado novo vale a soma dos testes que escolhe, e o que ninguém mediu é dito palpite.
 
 - **1.24.0 — cores das cenas à escolha, e a saída parte da pasta do `edit.json` (24/12/2026).**
