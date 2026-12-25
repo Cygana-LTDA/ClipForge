@@ -79,7 +79,7 @@ def version_message(installed: str | None, pinned: str | None, latest: str | Non
         return (f"Esta máquina tem o yt-dlp {installed} e o ClipForge pede o {pinned}. "
                 "Siga «Atualizar uma instalação» no README.")
     if latest and pinned and order(latest) > order(pinned):
-        return f"Já existe o yt-dlp {latest}; o ClipForge pede o {pinned}. Só é problema se os downloads pararem."
+        return f"Já existe o yt-dlp {latest}; o ClipForge pede o {pinned}."
     return None
 
 
