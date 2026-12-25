@@ -172,6 +172,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         await using var music = await OpenMusicAsync(db, projectId, document, spec, ct);
         var fonts = new SequenceFonts();
         var plan = new SequenceRenderPlan(document, parsed, fonts, visualInputs, graphicsInputs) { Kept = kept?.Ranges, Music = music };
+        if (!pictureless) plan = await renderer.ReadRangeAsync(plan, project.SourcePath, ct);
         var referencePlan = reference is null ? null : plan with { Document = reference.Document };
         var hasText = document.Tracks.Concat(reference?.Document.Tracks ?? [])
             .Any(t => t.Kind is "captions" or "titles" && t.Items.Count > 0);
@@ -200,6 +201,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (voiced) recipe += SequenceReviewRenderer.VoiceRecipe;
         if (cleaned) recipe += SequenceReviewRenderer.VoiceCleanerRecipe;
         if (music is not null) recipe += SequenceReviewRenderer.MusicRecipe;
+        if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
         var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
             await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);

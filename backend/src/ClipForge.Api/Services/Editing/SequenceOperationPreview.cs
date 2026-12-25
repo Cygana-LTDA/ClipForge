@@ -82,7 +82,7 @@ public sealed partial class SequenceReviewService
         var fonts = new SequenceFonts();
         await using var graphics = await SequenceGraphicsAssets.VerifyAsync(graphicsAssets,
             (document.Graphics?.Items ?? []).Concat(reference?.Graphics?.Items ?? []), ct);
-        var plan = new SequenceRenderPlan(document, parsed, fonts, visual, graphics) { Kept = kept?.Ranges };
+        var plan = await renderer.ReadRangeAsync(new(document, parsed, fonts, visual, graphics) { Kept = kept?.Ranges }, sourcePath, ct);
         var referencePlan = reference is null ? null : plan with { Document = reference };
         // The compiled proposal lives only in this request. The board uses the same
         // renderer as saved reviews, and only this request's temporary files are removed.
