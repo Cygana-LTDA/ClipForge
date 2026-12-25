@@ -30,7 +30,7 @@ def test_clima_proprio_completa_com_a_base_e_nao_muda_os_de_fabrica():
     ({"name": "a", "base": "rock"}, "base"), ({"name": "a", "base": "punchy", "tom": "C"}, "tom"),
     ({"name": "a", "base": "punchy", "bpm": 900}, "bpm"), ({"name": "a", "base": "punchy", "bpm": "128"}, "bpm"),
     ({"name": "a", "base": "punchy", "kick": {"volume": 1}}, "kick"), ({"name": "a", "base": "punchy", "snare": "tarol"}, "snare"),
-    ({"name": "a", "base": "punchy", "prog": [0, 9, 1, 2]}, "prog"), ({"name": "a", "base": "punchy", "stabs": None}, "stabs")])
+    ({"name": "a", "base": "punchy", "prog": [0, 1.5, 1, 2]}, "prog"), ({"name": "a", "base": "punchy", "stabs": None}, "stabs")])
 def test_clima_invalido_diz_o_campo(dados, campo):
     with pytest.raises(ValueError, match=campo):
         tc.musicgen.read_mood(dados)
