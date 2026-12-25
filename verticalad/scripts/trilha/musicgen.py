@@ -30,6 +30,9 @@ usage:
   reajuste: the same track (mood, BPM, key, seed of an earlier musicgen track) at a new length:
   ... musicgen.py --from-track <id|file.wav> (--duration S [--drop-at S] | --edit EDIT.json --work DIR)
        (--out OUT.wav | --register [--dir Clips/_trilhas])
+  escala e acordes à escolha (semitons a partir da tônica; acordes são graus da escala, a partir de 0, ou
+  notas somadas, em qualquer quantidade):
+  ... musicgen.py --mood calm-tech --bpm 72 --key E --scale 0,2,3,7,8 --chords 0,3,0+5+8,1,4,2 --duration 30 --register
   clima próprio (um JSON; o clima inteiro vai na linha «Gerador:» da nota, para refazer a faixa):
   ... musicgen.py --mood-file praia.json --duration 30 --register
        { "name": "praia", "base": "calm-tech", "family": "calm-tech", "bpm": 104, "key": "C", "impact": 0 }
@@ -130,15 +133,50 @@ CUT_TOL = 0.001                 # s: um corte está na batida quando fica a até
 
 # ---------------------------------------------------------------- climas próprios (--mood-file)
 
-BPM_MIN, BPM_MAX = 50, 200
+BPM_MAX = 400                       # o gerador vai além, mas o app não lê uma faixa do catálogo acima disto
+BPM_HEARD = (50, 200)               # fora daqui a faixa sai, com um aviso: ninguém ouviu os arranjos nesse andamento
 WAVES = ("saw", "square", "tri", "sine", "bell")
-CHOICES = {"snare": ("clap", "snap", "clapsnare"), "scale": tuple(SCALES), "bass.pattern": ("offbeat8", "octave8", "half"),
+CHOICES = {"snare": ("clap", "snap", "clapsnare"), "bass.pattern": ("offbeat8", "octave8", "half"),
            "bass.kind": WAVES, "pad.kind": WAVES, "pluck.kind": WAVES, "stabs.kind": WAVES}
 OWN_MOOD = "; clima próprio "       # na linha «Gerador:» da nota: o JSON do clima, para refazer a faixa
 
 
 def _number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and bool(np.isfinite(v))
+
+
+def scale_steps(scale) -> tuple[str, list]:
+    """(nome que vai para a nota, semitons) de uma escala: um nome de SCALES ou a própria lista, com quantas notas for."""
+    if isinstance(scale, str) and scale in SCALES:
+        return scale, SCALES[scale]
+    try:
+        steps = [float(x) for x in scale.split(",")] if isinstance(scale, str) else list(scale)
+    except (TypeError, ValueError):
+        steps = []
+    if not steps or not all(map(_number, steps)) or steps[0] != 0 or steps[-1] >= 12 or any(b <= a for a, b in zip(steps, steps[1:])):
+        raise ValueError(f"scale: use {', '.join(SCALES)}, ou os semitons a partir da tônica, de 0 a menos de 12 e em ordem, "
+                         f"como 0,2,3,7,8; veio {scale!r}")
+    steps = [int(s) if s == int(s) else s for s in steps]
+    return ",".join(f"{s:g}" for s in steps), steps
+
+
+def chord_list(chords, field: str = "prog") -> list:
+    """Os acordes, um por compasso: cada um é um grau da escala (0 é a tônica; passa da escala e desce abaixo dela) ou a
+    lista das suas notas, em semitons a partir da tônica. No terminal, «0,5,0+4+7»."""
+    if isinstance(chords, str):
+        try:
+            chords = [[float(n) for n in c.split("+") if n.strip()] if "+" in c else int(c) for c in chords.split(",")]
+        except ValueError:
+            chords = None
+    if not isinstance(chords, list) or not chords or not all(
+            isinstance(c, int) and not isinstance(c, bool) or isinstance(c, list) and c and all(map(_number, c)) for c in chords):
+        raise ValueError(f"{field}: uma lista de acordes; cada um é um grau inteiro da escala, a partir de 0, ou a lista das suas "
+                         "notas em semitons a partir da tônica")
+    return chords
+
+
+def chord_text(chords: list) -> str:
+    return ",".join("+".join(f"{n:g}" for n in c) + ("+" if len(c) == 1 else "") if isinstance(c, list) else str(c) for c in chords)
 
 
 def _merge(field: str, base, new):
@@ -177,8 +215,17 @@ def read_mood(data) -> tuple[str, dict, tuple[float, float], str | None]:
     for field, value in data.items():
         if field in ("name", "base", "family", "cutRange"):
             continue
+        if field == "scale":
+            mood[field] = scale_steps(value)[0]
+            continue
+        if field in ("prog", "cadence"):
+            mood[field] = chord_list(value, field)
+            continue
+        if field == "final":
+            mood[field] = chord_list([value], field)[0]
+            continue
         if field not in mood:
-            raise ValueError(f"campo desconhecido {field!r} (use {', '.join(sorted(mood))}, cutRange, family)")
+            raise ValueError(f"campo desconhecido {field!r} (use {', '.join(sorted(mood))}, cadence, final, cutRange, family)")
         # um instrumento que a base desliga (None, False) segue o formato do clima de fábrica que o tem
         model = next((m[field] for m in (mood, *MOODS.values()) if isinstance(m[field], dict)), mood[field])
         off = field in ("pluck", "stabs") and value in (None, False)
@@ -187,10 +234,8 @@ def read_mood(data) -> tuple[str, dict, tuple[float, float], str | None]:
         raise ValueError("key: use uma nota, como A, C# ou Eb")
     if mood["pluck"] is None and not mood["bell"] and not mood["stabs"]:
         raise ValueError("pluck, stabs e bell desligados: o acorde final precisa de um deles")
-    if not BPM_MIN <= mood["bpm"] <= BPM_MAX:
-        raise ValueError(f"bpm: de {BPM_MIN} a {BPM_MAX}")
-    if len(mood["prog"]) != 4 or not all(isinstance(g, int) and 0 <= g <= 6 for g in mood["prog"]):
-        raise ValueError("prog: quatro graus da escala, de 0 a 6")
+    if not 0 < mood["bpm"] <= BPM_MAX:
+        raise ValueError(f"bpm: acima de 0, até {BPM_MAX}")
     cut = data.get("cutRange", [mood["bpm"] * 0.8, mood["bpm"] * 1.25])
     if not isinstance(cut, list) or len(cut) != 2 or not all(map(_number, cut)) or not 0 < cut[0] < cut[1]:
         raise ValueError("cutRange: [menor BPM, maior BPM]")
@@ -331,16 +376,17 @@ class Harmony:
         k = key.strip().upper().replace("♯", "#").replace("♭", "B")
         if k not in PITCH:
             raise ValueError(f"unknown key {key!r} (use C, C#, Db, ... B)")
-        if scale not in SCALES:
-            raise ValueError(f"unknown scale {scale!r} ({', '.join(SCALES)})")
-        self.pc, self.scale, self.sevenths, self.name = PITCH[k], SCALES[scale], sevenths, f"{key} {scale}"
+        label, steps = scale_steps(scale)
+        self.pc, self.scale, self.sevenths, self.name = PITCH[k], steps, sevenths, f"{key} {label}"
         self.bass_tonic = 33 + (self.pc - 9) % 12          # A1 (55 Hz) .. G#2 (104 Hz)
 
-    def chord(self, deg: int, leading: bool = False) -> list[int]:
-        """Semitone offsets from the tonic; leading=True raises the 3rd of a minor-key V
+    def chord(self, deg, leading: bool = False) -> list[int]:
+        """Semitone offsets from the tonic of a scale degree, or of a chord written note by note. leading=True raises the 3rd of a minor-key V
         (harmonic minor), so the cadence pulls to the tonic."""
-        n = 4 if self.sevenths else 3
-        out = [self.scale[(deg + 2 * i) % 7] + 12 * ((deg + 2 * i) // 7) for i in range(n)]
+        if isinstance(deg, list):
+            return deg
+        n, size = 4 if self.sevenths else 3, len(self.scale)
+        out = [self.scale[(deg + 2 * i) % size] + 12 * ((deg + 2 * i) // size) for i in range(n)]
         if leading and (out[1] - out[0]) % 12 == 3:
             out[1] += 1
         return out
@@ -359,8 +405,12 @@ class Harmony:
         return m - 12 if m > self.bass_tonic + 7 else m
 
     def cadence(self) -> list[list[int]]:
-        minor = self.scale[2] == 3
-        return [self.chord(5 if minor else 3), self.chord(4, leading=True)]
+        minor = 3 in self.scale and 4 not in self.scale
+        if len(self.scale) == 7:
+            return [self.chord(5 if minor else 3), self.chord(4, leading=True)]
+        # with another number of notes the degrees move: the ones that sound nearest to VI (or IV) and to V
+        near = lambda semitone: min(range(len(self.scale)), key=lambda i: abs(self.scale[i] - semitone))
+        return [self.chord(near(8 if minor else 5)), self.chord(near(7), leading=True)]
 
 
 def hz(m: float) -> float:
@@ -593,7 +643,7 @@ class Track:
             self.bus[bus][:, i:j] += gain * x[:, :j - i]
 
 
-def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale: str | None = None,
+def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale=None, chords=None,
            seed: int = 1, duration: float | None = None, bars: int | None = None, drop_at: float = 5.0,
            hits: list[float] | None = None) -> tuple[np.ndarray, dict]:
     """-> (float32 array (n, 2) in [-1, 1], info dict with bpm, dropAt, outroAt, finalAt, duration...).
@@ -604,7 +654,13 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
     M = MOODS[mood]
     if duration is None and bars is None:
         duration = 30.0
+    if bpm is not None and not (_number(bpm) and bpm > 0):
+        raise ValueError(f"bpm: acima de 0, até {BPM_MAX}; veio {bpm!r}")
+    asked = chords is not None                      # `chords` is the bar's own list further down
+    prog = chord_list(chords, "chords") if asked else M["prog"]
     plan = fit_plan(float(bpm or M["bpm"]), duration=duration, bars=bars, drop_at=float(drop_at))
+    if plan["bpm"] > BPM_MAX:
+        raise ValueError(f"bpm: a faixa ficaria com {plan['bpm']:g} BPM; o app lê até {BPM_MAX}")
     hits = sorted(float(h) for h in (hits or ()))
     bad = [h for h in hits if not 0 <= h < plan["total"]]
     if bad:
@@ -633,12 +689,15 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
 
     def chord_for(b):
         if b["sec"] == "final":
-            return [(H.chord(0), 0, 4)]
+            return [(H.chord(M.get("final", 0)), 0, 4)]
         if b["sec"] == "cadence":
-            c1, c2 = H.cadence()
-            h = b["beats"] / 2
-            return [(c1, 0, h), (c2, h, h)]
-        return [(H.chord(M["prog"][b["rel"] % 4]), 0, 4)]
+            cs = [H.chord(c) for c in M["cadence"]] if "cadence" in M else H.cadence()
+            h = b["beats"] / len(cs)
+            return [(c, i * h, h) for i, c in enumerate(cs)]
+        return [(H.chord(prog[b["rel"] % len(prog)]), 0, 4)]
+
+    def chord_at(chords, pos):
+        return [c for c, sb, _ in chords if sb <= pos + 1e-9][-1]
 
     pad, pl, bs, st = M["pad"], M["pluck"], M["bass"], M["stabs"]
     for b in secs:
@@ -680,7 +739,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 pos = s * step
                 if last_build and pos >= 4 - gap - 1e-9:
                     break
-                ch = next(c for c, sb, nbt in chords if sb <= pos < sb + nbt)
+                ch = chord_at(chords, pos)
                 tones = H.voiced(ch, 60) + [H.voiced(ch, 60)[0] + 12]
                 m = tones[pl["pattern"][s % len(pl["pattern"])] % len(tones)]
                 if in_drop and b["rel"] % 8 >= 4 and family == "tech-pulse" and s % 4 == 3:
@@ -704,7 +763,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 pos = k8 * 0.5
                 if k8 % 2 == 0 or (last_build and pos >= 4 - gap - 1e-9):
                     continue
-                ch = next(c for c, sb, nbt in chords if sb <= pos < sb + nbt)
+                ch = chord_at(chords, pos)
                 n = int(0.5 * SR)
                 if sec == "build":
                     bright = np.full(n, (b["pos"] + pos / 4) / b["n"])
@@ -728,7 +787,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             for k, (pos, ln) in enumerate(notes):
                 if last_build and pos >= 4 - gap - 1e-9:
                     continue
-                ch = next(c for c, sb, nbt in chords if sb <= pos < sb + nbt)
+                ch = chord_at(chords, pos)
                 m = H.bass(ch)
                 if bs["pattern"] == "octave8" and k % 2 == 1:
                     m += 12
@@ -811,7 +870,8 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                     T.add("fx", boom, t0, 0, M["impact"])
             if M["bell"] and b["rel"] % 2 == 0:
                 ch = chords[0][0]
-                for k, m in enumerate((H.voiced(ch, 72)[0], H.voiced(ch, 72)[2])[:1 if nbt < 4 else 2]):
+                notes = H.voiced(ch, 72)
+                for k, m in enumerate((notes[0], notes[min(2, len(notes) - 1)])[:1 if nbt < 4 else 2]):
                     n = int(1.6 * SR)
                     x = lookup(wavetable("bell", round(hz(m), 3), 4000, -4.0), hz(m), n) * env_exp(n, 0.45, 0.003)
                     T.add("music", x, t0 + k * 1.5 * beat, 0.4 * (-1) ** k, 0.2)
@@ -849,7 +909,7 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
                 lo, hi, g = M["riser"]
                 T.add("fx", riser(rng, n, lo, hi), start, gain=g)
         if last_build:
-            n = int(beat * SR)
+            n = min(int(beat * SR), D.crash.shape[1])            # below 24 BPM the beat is longer than the crash
             rev = D.crash_hit(0.6)[:, :n][:, ::-1] * np.linspace(0, 1, n) ** 2
             T.add("fx", rev, t0 + 4 * beat - n / SR, gain=0.22 if family != "calm-tech" else 0.12)
 
@@ -892,7 +952,12 @@ def render(mood: str, *, bpm: float | None = None, key: str | None = None, scale
             "duration": round(total_n / SR, 6), "dropAt": round(plan["drop"], 6),
             "outroAt": round((by_sec.get("cadence") or by_sec["final"])["t0"], 6),
             "finalAt": round(by_sec["final"]["t0"], 6), "shortCadenceBar": plan["half"],
-            "sections": [b["sec"] for b in secs], "progression": M["prog"]}
+            "sections": [b["sec"] for b in secs], "progression": prog}
+    if asked:
+        info["chords"] = chord_text(prog)
+    unheard = len(prog) - len({b["rel"] % len(prog) for b in secs if b["sec"] not in ("cadence", "final")})
+    if unheard > 0:
+        info["chordsNotPlayed"] = unheard
     if hits:
         info["hits"] = [round(h, 6) for h in hits]
     return mix.T.astype(np.float32), info
@@ -925,7 +990,9 @@ def read_wav(path: Path) -> tuple[np.ndarray, int]:
 
 
 def default_id(info: dict) -> str:
-    key = info["key"].replace("#", "s").replace(" ", "-").lower()
+    key = re.sub(r"[ ,]", "-", info["key"].replace("#", "s").replace(".", "_")).lower()
+    if info.get("chords"):
+        key += "-acordes-" + re.sub(r"[^0-9-]", "-", info["chords"])[:40].strip("-")
     return f"musicgen-{info['mood']}-{round(info['bpm'])}bpm-{key}-s{info['seed']}-{round(info['duration'])}s"
 
 
@@ -959,6 +1026,7 @@ def licence_note(info: dict, track_id: str, command: str, derived: dict | None =
         f"Gerador: {GENERATOR}{OWN_MOOD + info['moodFile'] if info.get('moodFile') else ''}",
         *lineage,
         f"Parâmetros: mood={info['mood']}; bpm={info['bpm']}; tom={info['key']}; seed={info['seed']}; "
+        f"{'acordes=' + info['chords'] + '; ' if info.get('chords') else ''}"
         f"compassos={info['bars']}; duração={info['duration']:.3f} s",
         f"BPM: {info['bpm']}",
         f"Virada: {info['dropAt']:.3f} s",
@@ -1045,13 +1113,18 @@ def note_params(text: str) -> dict:
     try:
         key, scale = kv["tom"].rsplit(" ", 1)
         out = {"mood": kv["mood"], "bpm": float(kv["bpm"]), "key": key, "scale": scale, "seed": int(kv["seed"]),
-               "duration": float(kv["duração"].split()[0])}
+               "duration": float(kv["duração"].split()[0]), **({"chords": kv["acordes"]} if "acordes" in kv else {})}
     except (KeyError, ValueError) as e:
         raise ValueError(f"unreadable 'Parâmetros:' line: {m.group(1)!r}") from e
     if out["mood"] not in MOODS and OWN_MOOD in text:
         raise ValueError(f"the track uses its own mood {out['mood']!r}: pass the same --mood-file (its JSON is in the "
                          "note's 'Gerador:' line)")
-    if out["mood"] not in MOODS or out["scale"] not in SCALES:
+    try:
+        scale_steps(out["scale"])
+        known = out["mood"] in MOODS
+    except ValueError:
+        known = False
+    if not known:
         raise ValueError(f"unknown mood/scale in 'Parâmetros:': {m.group(1)!r}")
     return out
 
@@ -1119,7 +1192,9 @@ def main() -> int:
                                          "key, scale and seed come from its note, only duration and drop are new")
     ap.add_argument("--bpm", type=float, help="target tempo (default per mood; nudged with --duration)")
     ap.add_argument("--key", help="tonic, e.g. A, C#, Eb (default per mood)")
-    ap.add_argument("--scale", choices=sorted(SCALES), help="default per mood")
+    ap.add_argument("--scale", help=f"{', '.join(sorted(SCALES))}, or your own: semitones from the tonic, like 0,2,3,7,8 (default per mood)")
+    ap.add_argument("--chords", help="one chord per bar, as many as you like: scale degrees from 0 (the tonic), or notes in "
+                                     "semitones from the tonic joined by +, like 0,3,0+5+8,1 (default per mood)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--duration", type=float, help="seconds (default 30); the end falls on a bar line")
     g.add_argument("--bars", type=int, help="length in bars at the exact --bpm")
@@ -1160,7 +1235,7 @@ def main() -> int:
         if not args.from_track:
             args.mood = name
     if args.from_track:
-        given = [f"--{n}" for n in ("mood", "bpm", "key", "scale", "seed") if getattr(args, n) is not None]
+        given = [f"--{n}" for n in ("mood", "bpm", "key", "scale", "chords", "seed") if getattr(args, n) is not None]
         if given:
             ap.error(f"--from-track takes the parameters from the original's note: drop {', '.join(given)}")
         if args.bars or (duration is None and not args.edit):
@@ -1177,6 +1252,7 @@ def main() -> int:
                   if derived["moodFile"] else f"error: {derived['id']} uses a factory mood: drop --mood-file", file=sys.stderr)
             return 2
         args.mood, args.bpm, args.key, args.scale, args.seed = (derived[k] for k in ("mood", "bpm", "key", "scale", "seed"))
+        args.chords = derived.get("chords")
         if drop_at is None and not args.edit:
             drop_at = derived["dropAt"]
         print(f"reajuste de {derived['id']}: {derived['mood']}, {derived['bpm']} BPM, {derived['key']} {derived['scale']}, "
@@ -1226,7 +1302,7 @@ def main() -> int:
               f"{'; também servem ' + ', '.join(others) if others else ''})", file=sys.stderr)
         args.bpm = chosen
     try:
-        x, info = render(args.mood, bpm=args.bpm, key=args.key, scale=args.scale, seed=args.seed,
+        x, info = render(args.mood, bpm=args.bpm, key=args.key, scale=args.scale, chords=args.chords, seed=args.seed,
                          duration=duration, bars=args.bars, drop_at=5.0 if drop_at is None else drop_at,
                          hits=args.hit_at)
     except ValueError as e:
@@ -1236,6 +1312,12 @@ def main() -> int:
         info["moodFile"] = own_mood
     if cuts:
         info["cuts"] = [round(c, 6) for c in cuts]
+    if not BPM_HEARD[0] <= info["bpm"] <= BPM_HEARD[1]:
+        print(f"aviso: {info['bpm']:g} BPM fica fora de {BPM_HEARD[0]} a {BPM_HEARD[1]}, a faixa em que os arranjos foram ouvidos; "
+              "ouça com atenção", file=sys.stderr)
+    if info.get("chordsNotPlayed"):
+        print(f"aviso: a faixa é curta para a sequência: {info['chordsNotPlayed']} dos {len(info['progression'])} acordes não tocam",
+              file=sys.stderr)
     for t, dist in off_beat(info.get("hits", []), info):
         print(f"aviso: o acento em {t:g} s fica a {1000 * dist:.0f} ms da batida mais próxima "
               f"(BPM {info['bpm']}, virada {info['dropAt']:g} s); use --cuts para alinhar", file=sys.stderr)
