@@ -1280,8 +1280,11 @@ def stage_overlay(ed: adlib.Edit, work: Path, fit_captions: bool = True):
     font = brand_dir / b["font"]["file"]
     shutil.copy2(font, ov / font.name)
     colors = apply_color_overrides(b["colors"], d.get("colors"))
-    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else ""),
-                                  encoding="utf-8")
+    (ov / "brand.css").write_text(brand_css(colors, font.name) + (LOGO_VARIANT_CSS if logo != LOGO_DEFAULT else "")
+                                  + adlib.scene_shape_css(d.get("scenes")), encoding="utf-8")
+    text = ((d.get("scenes") or {}).get("shape") or {}).get("text", 1)
+    if not adlib.SCENE_TEXT_EASY[0] <= text <= adlib.SCENE_TEXT_EASY[1]:
+        adlib.log(f"! scenes.shape.text {text:g}: confira os textos na prévia; a esteira, o fluxograma e o que tem altura fixa não crescem com a letra")
     for f in ("timing.js", "captions.js"):
         shutil.copy2(work / f, ov / f)
     refresh_picture_timing(ed, ov / "timing.js")

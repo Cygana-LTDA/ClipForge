@@ -583,14 +583,40 @@ public static class VerticalAdEditContract
         var fitSafe = false;
         foreach (var property in scenes.EnumerateObject())
         {
-            if (property.Name != "fitSafe")
-                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe.");
+            if (property.Name == "shape")
+                ReadScenesShape(reader, property.Value);
+            else if (property.Name != "fitSafe")
+                reader.Error("unknown_field", "$.scenes." + property.Name, "scenes aceita apenas fitSafe e shape.");
             else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 fitSafe = property.Value.GetBoolean();
             else
                 reader.Error("invalid_type", "$.scenes.fitSafe", "scenes.fitSafe deve ser true ou false.");
         }
         return fitSafe;
+    }
+
+    /// <summary>
+    /// <c>scenes.shape</c> (<c>adlib.SCENE_SHAPE</c>): multipliers of the letters, corners, lines and shadows of every scene,
+    /// where 1 is the look without the field, and the form of the round pieces.
+    /// </summary>
+    private static void ReadScenesShape(ContractReader reader, JsonElement shape)
+    {
+        const string path = "$.scenes.shape";
+        if (shape.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("invalid_type", path, "scenes.shape deve ser um objeto {text, corners, lines, shadow, discs}.");
+            return;
+        }
+        foreach (var property in shape.EnumerateObject())
+        {
+            var field = $"{path}.{property.Name}";
+            if (property.Name is "text" or "corners" or "lines" or "shadow")
+                reader.ReadNumber(property.Value, field, property.Name == "text" ? 0.1 : 0, 10, false, allowNull: false);
+            else if (property.Name != "discs")
+                reader.Error("unknown_field", field, "scenes.shape aceita text, corners, lines, shadow e discs.");
+            else if (reader.ReadString(property.Value, field, 20, allowNull: false) is not (null or "round" or "square"))
+                reader.Error("invalid_value", field, "discs deve ser \"round\" ou \"square\".");
+        }
     }
 
     private static IReadOnlyList<string> ReadDestinations(ContractReader reader, JsonElement root)

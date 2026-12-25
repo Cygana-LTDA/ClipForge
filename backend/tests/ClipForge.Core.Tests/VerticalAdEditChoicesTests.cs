@@ -13,6 +13,7 @@ public sealed class VerticalAdEditChoicesTests
     [Theory]
     [InlineData("sfx-file")]
     [InlineData("grade")]
+    [InlineData("scenes")]
     public void Core_and_skill_accept_and_refuse_the_same_values(string fixture)
     {
         var root = VerticalAdEditContractTests.FindRepositoryRoot();

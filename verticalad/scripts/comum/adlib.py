@@ -774,18 +774,43 @@ def validate_review(v) -> dict:
     return v
 
 
+# scenes.shape: field -> (CSS variable, lowest value); template/scenes/core.js has the same names for `opts.shape`.
+SCENE_SHAPE = {"text": ("scnText", 0.1), "corners": ("scnCorner", 0.0), "lines": ("scnLine", 0.0), "shadow": ("scnShadow", 0.0)}
+SCENE_SHAPE_MAX = 10.0
+SCENE_DISCS = {"round": "50%", "square": "calc(10px*var(--scnCorner,1))"}
+SCENE_TEXT_EASY = (0.8, 1.25)       # outside it the texts of the cards of fixed size may be cut or hard to read: a warning
+
+
 def validate_scenes(v) -> dict:
-    """edit.json `scenes` (2026-12-10, v1 and v2): {"fitSafe": true|false}. With fitSafe the overlay
-    stage loads renderer/fitsafe.js, which keeps the cards of the Scenes library inside the safe area
-    of the destinations. Mirrored by VerticalAdEditContract (scenes.fitSafe)."""
+    """edit.json `scenes` (v1 and v2). `fitSafe` (2026-12-10): the overlay stage loads renderer/fitsafe.js, which keeps
+    the cards of the Scenes library inside the safe area of the destinations. `shape` (2026-12-25): one small set of
+    multipliers for the letters, corners, lines and shadows of every scene. Mirrored by VerticalAdEditContract."""
     if not isinstance(v, dict):
         raise ValueError("edit.json scenes must be an object {\"fitSafe\": true}")
-    unknown = sorted(set(v) - {"fitSafe"})
+    unknown = sorted(set(v) - {"fitSafe", "shape"})
     if unknown:
-        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe")
+        raise ValueError(f"edit.json scenes: unknown field(s) {', '.join(unknown)}; allowed: fitSafe, shape")
     if "fitSafe" in v and not isinstance(v["fitSafe"], bool):
         raise ValueError(f"edit.json scenes.fitSafe must be true or false, got {v['fitSafe']!r}")
+    if "shape" in v:
+        s = v["shape"]
+        if not isinstance(s, dict) or set(s) - {*SCENE_SHAPE, "discs"}:
+            raise ValueError(f"edit.json scenes.shape must be an object {{{', '.join((*SCENE_SHAPE, 'discs'))}}}, got {s!r}")
+        for key, (_, lo) in SCENE_SHAPE.items():
+            if key in s and not (_is_number(s[key]) and lo <= s[key] <= SCENE_SHAPE_MAX):
+                raise ValueError(f"edit.json scenes.shape.{key} must be {lo:g} to {SCENE_SHAPE_MAX:g} (1 is today's look), got {s[key]!r}")
+        if "discs" in s and s["discs"] not in SCENE_DISCS:
+            raise ValueError(f"edit.json scenes.shape.discs must be one of {', '.join(SCENE_DISCS)}, got {s['discs']!r}")
     return v
+
+
+def scene_shape_css(scenes) -> str:
+    """The rule of brand.css for `scenes.shape`; empty without it, so the page stays byte for byte the same."""
+    s = (scenes or {}).get("shape") or {}
+    css = [f"--{var}:{s[key]:g}" for key, (var, _) in SCENE_SHAPE.items() if key in s]
+    if "discs" in s:
+        css.append(f"--scnDisc:{SCENE_DISCS[s['discs']]}")
+    return f":root{{{';'.join(css)}}}\n" if css else ""
 
 
 OVERLAY_DATA_MAX = 64

@@ -35,7 +35,7 @@
     // inner <g> while the outer <g> keeps the position
     const pins = targets.map(([x, y]) => `<g transform="translate(${x},${y})"><g class="scn-fp-pin"><path d="M0 0 C-12 -16 -12 -30 0 -30 C12 -30 12 -16 0 0Z" fill="var(--accent)" stroke="var(--scnAccentInk,#fff)" stroke-width="2"/><circle cy="-20" r="4.5" fill="var(--scnAccentInk,#fff)"/></g></g>`).join('');
     const newCables = targets.map(([x, y], i) => `<path class="scn-fp-nc" d="M${rack.x} ${rack.y} L${rack.x + 8 * (i % 4)} ${y} L${x} ${y}" stroke="var(--accent)" stroke-width="3.5" fill="none" stroke-dasharray="1000" stroke-dashoffset="1000"/>`).join('');
-    const equipSvg = equip.map(e => `<g class="scn-fp-eq" transform="translate(${e.at[0]},${e.at[1] + 24})">${EQUIP_ICON[e.icon] || e.icon || ''}<text y="34" text-anchor="middle" font-size="19" font-weight="800" fill="rgba(var(--scnInkRgb,255,255,255),.85)">${txt(e.label)}</text></g>`).join('');
+    const equipSvg = equip.map(e => `<g class="scn-fp-eq" transform="translate(${e.at[0]},${e.at[1] + 24})">${EQUIP_ICON[e.icon] || e.icon || ''}<text y="34" text-anchor="middle" style="font-size:calc(19px*var(--scnText,1))" font-weight="800" fill="rgba(var(--scnInkRgb,255,255,255),.85)">${txt(e.label)}</text></g>`).join('');
     const roomSvg = room ? `<rect class="scn-fp-room" x="${room.x}" y="${room.y}" width="${room.w}" height="${room.h}" rx="6" fill="rgba(var(--scnInkRgb,255,255,255),.04)" stroke="rgba(var(--scnInkRgb,255,255,255),.45)" stroke-width="3"/>
       <rect x="${room.x + room.w / 2 - 40}" y="${room.y + room.h / 2 - 25}" width="80" height="50" rx="20" fill="var(--scnSurface,#2A2A2E)" stroke="rgba(var(--scnInkRgb,255,255,255),.3)"/>` : '';
     const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block">
@@ -44,7 +44,7 @@
       <rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="url(#scnFpGrid)"/>
       ${roomSvg}
       <g transform="translate(${rack.x - 16},${rack.y - 30})"><rect width="32" height="44" rx="4" fill="var(--scnSurface,#1A1A1E)" stroke="var(--scnInk,#DDD)" stroke-width="2"/><path d="M6 10h20M6 18h20M6 26h20M6 34h20" stroke="var(--accentHi)" stroke-width="2"/></g>
-      <text x="${rack.x + 26}" y="${rack.y + 6}" font-size="16" font-weight="800" fill="var(--scnInk,#DDD)">${txt(rack.label)}</text>
+      <text x="${rack.x + 26}" y="${rack.y + 6}" style="font-size:calc(16px*var(--scnText,1))" font-weight="800" fill="var(--scnInk,#DDD)">${txt(rack.label)}</text>
       ${oldCables}${oldPts}${newCables}${equipSvg}${deskSvg}${lost}${pins}</svg>`;
     const html = `<div class="scn-card">
       <div class="scn-head">${NS.logo(d.logo, 34)}<div class="scn-title">${txt(d.title)}</div><div class="scn-pill scn-fp-note"></div></div>

@@ -43,6 +43,7 @@ Sem o campo, sai a escolha dos primeiros vídeos aprovados. `"defaults": "neutra
 | `captions.maxWords` | grupos de até 3 palavras quando o trecho não tem `text` | o número, ou `\|` no `text` |
 | `mix` | −14 LUFS, −1,5 dBTP, trilha em −11 dB, efeitos em −3 dB | os campos de `mix` |
 | `colors` nas cenas `Scenes.*` | card escuro, texto branco e os tons dos vídeos aprovados | [`opts.colors` ou `Scenes.colors`](scenes.md#cores-das-cenas) |
+| `scenes.shape` | letra, cantos, linhas e sombra dos vídeos aprovados | [cinco campos para todas as cenas](scenes.md#formas-das-cenas); outra forma, em `overlay.css` |
 | palavra com `*` | pílula na cor `problem` do kit até `captions.problemUntil`, depois na `accentDeep` | `captions.style.keyword`: outra cor, canto reto ou só a cor do texto; sem `*`, nenhum destaque |
 
 O template traz celular, card, glitch, chamada e tela final prontos, no desenho de um anúncio; o `timeline.js` decide o que se vê e esconde o resto com `S($(id), 0)` em todo quadro (`examples/scenes-demo/` mostra como). Outro desenho vai em `overlay.html` e `overlay.css`.
