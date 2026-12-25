@@ -1,3 +1,5 @@
+import type { FrameFormatName } from './frameFormats'
+
 export const reviewModes = {
   frame: 'Quadro',
   segment: 'Trecho em vídeo',
@@ -16,6 +18,10 @@ export const reviewModes = {
 } as const
 
 export type ReviewMode = keyof typeof reviewModes
+
+/** The name of a mode, with the shape of the screen where the name says it. */
+export const reviewModeName = (mode: ReviewMode, format: FrameFormatName) =>
+  mode === 'reframing' && format === 'horizontal' ? 'Reenquadramento assistido 16:9' : reviewModes[mode]
 export type ReviewStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type ReviewJob = {
   id: string; status: ReviewStatus; progress: number

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import { navigate, projectPath, readLocation, subscribeLocation } from './navigation'
 import { isRefusal, request } from './projectMedia'
@@ -16,6 +16,12 @@ import SourcePiecesPanel from './SourcePiecesPanel'
 import { AssetCredits } from './SequenceAssetImport'
 import { describeMusic, musicSeconds, musicTrackId, secondsOf } from './sequenceMusic'
 import type { MusicAsset } from './sequenceMusic'
+import { formatLabel } from './animation/documentFormat'
+import { DEFAULT_FRAME_FORMAT, frameFormat } from './frameFormats'
+import type { FrameFormatName } from './frameFormats'
+import { formatUses, offeredFormats, sequenceScreen } from './sequenceFormat'
+import { SequenceScreenContext, useSequenceCapabilities } from './useSequenceScreen'
+import type { CapabilitiesState } from './useSequenceScreen'
 import './EditingSequence.css'
 
 type SequenceState = { id: string | null; currentRevisionId: string | null; history: RevisionInfo[] }
@@ -42,6 +48,7 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   const [notice, setNotice] = useState('')
   const panel = useRef<HTMLElement>(null)
   const record = useEditorActivity('sequence', projectId)
+  const capabilities = useSequenceCapabilities(path)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -129,11 +136,11 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
       {pending && <p role="status">Selecionando versão…</p>}
       {viewed && !knownRevision && <p role="alert">Esta versão não está no histórico do projeto. <a href={revisionLink(projectId)}>Abrir sequência do projeto</a></p>}
       {viewed && knownRevision && <RevisionView key={viewed} path={path} id={viewed}
-        projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} canUndo={Boolean(effective?.parentRevisionId)}
+        projectId={projectId} current={state.currentRevisionId} clips={clips} history={state.history} capabilities={capabilities} canUndo={Boolean(effective?.parentRevisionId)}
         onReload={load} onSaved={save} onActivity={record} onInspectSource={onInspectSource} />}
       {!viewed && <>
         <p>Ainda não há versões da sequência.</p>
-        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} onActivity={record} onSaved={save} />
+        <VersionForm path={path} projectId={projectId} current={state.currentRevisionId} clips={clips} capabilities={capabilities} onActivity={record} onSaved={save} />
       </>}
       <SourcePiecesPanel projectId={projectId} />
       <EditorActivityStatus surface="sequence" projectId={projectId} />
@@ -141,15 +148,17 @@ export default function EditingSequence({ projectId, clips, onInspectSource }: {
   </section>
 }
 
-function RevisionView({ path, id, projectId, current, clips, history, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
+function RevisionView({ path, id, projectId, current, clips, history, capabilities, canUndo, onSaved, onReload, onActivity, onInspectSource }: {
   path: string; id: string; projectId: string; current: string | null; clips: Clip[]; onSaved: () => Promise<void>
-  canUndo: boolean; history: RevisionInfo[]
+  canUndo: boolean; history: RevisionInfo[]; capabilities: CapabilitiesState
   onReload: () => Promise<void>
   onActivity: RecordActivity
   onInspectSource: (start: number, end: number) => void
 }) {
   const [data, setData] = useState<SequenceRevision | null>(null)
   const [failure, setFailure] = useState('')
+  const formats = capabilities.value?.formats
+  const screen = useMemo(() => sequenceScreen(data?.document.format, formats), [data, formats])
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await request<SequenceRevision>(`${path}/revisions/${id}`, { signal })
@@ -167,23 +176,23 @@ function RevisionView({ path, id, projectId, current, clips, history, canUndo, o
   if (failure) return <div className="sequence-feedback"><p role="alert">{failure}</p>
     <button type="button" className="secondary" onClick={() => void load()}>Recarregar versão</button></div>
   if (!data) return <p role="status">Carregando versão…</p>
-  return <>
+  return <SequenceScreenContext value={screen}>
     <SequenceTimeline path={path} document={data.document} title={`v${data.revision.number} · ${data.revision.name}`} onInspectSource={onInspectSource} />
     <SequenceReviewContext path={`${path}/revisions/${id}`} revision={data} history={history} />
     {id !== current && <SequenceReview path={`${path}/revisions/${id}/reviews`} revision={data} history={history} />}
     {id === current ? <>
       <SequenceAssemblyEditor renderReview={(stageCaption, stageReframe, stagePause) => <SequenceReview path={path + '/revisions/' + id + '/reviews'}
         revision={data} history={history} stageCaptionLayout={stageCaption} stageReframe={stageReframe}
-        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
+        stagePause={stagePause} />} path={path} basis={data} clips={clips} canUndo={canUndo} capabilities={capabilities} onReload={onReload} onActivity={onActivity} onSaved={async (revisionId, from) => {
         await onSaved()
         navigate(revisionLink(projectId, revisionId), from)
       }} renderPlan={document => <SequenceTimeline path={path} document={document} title="Resultado da simulação" onInspectSource={onInspectSource} />} />
       <details className="sequence-new">
         <summary>Montar nova versão a partir das fontes</summary>
-        <VersionForm path={path} projectId={projectId} current={current} clips={clips} document={data.document} onActivity={onActivity} onSaved={onSaved} />
+        <VersionForm path={path} projectId={projectId} current={current} clips={clips} capabilities={capabilities} document={data.document} onActivity={onActivity} onSaved={onSaved} />
       </details>
     </> : <p>Defina a versão como atual no histórico para editar esta montagem.</p>}
-  </>
+  </SequenceScreenContext>
 }
 
 function SequenceTimeline({ path, document, title, onInspectSource }: {
@@ -215,7 +224,7 @@ function SequenceTimeline({ path, document, title, onInspectSource }: {
   return <section className="sequence-timeline" aria-labelledby={titleId}>
     <header className="sequence-heading">
       <h3 id={titleId}>{title}</h3>
-      <p>{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
+      <p>{document.format && formatLabel(frameFormat(document.format)) + ' · '}{document.durationFrames} quadros · {fps} fps · saída de áudio {document.audioSampleRate / 1000} kHz</p>
     </header>
     {!document.segments.length && <p>Nenhum trecho nesta versão.</p>}
     <div className="sequence-chart" aria-hidden="true">
@@ -285,12 +294,13 @@ function useMusicAsset(path: string, id?: string) {
   return asset?.id === id ? asset : null
 }
 
-function VersionForm({ path, projectId, current, clips, document, onActivity, onSaved }: {
-  path: string; projectId: string; current: string | null; clips: Clip[]; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
+function VersionForm({ path, projectId, current, clips, capabilities, document, onActivity, onSaved }: {
+  path: string; projectId: string; current: string | null; clips: Clip[]; capabilities: CapabilitiesState; document?: SequenceDocument; onActivity: RecordActivity; onSaved: () => Promise<void>
 }) {
   const [mode, setMode] = useState(document?.segments[0]?.editRevisionId ? 'clips' : 'original')
   const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
   const [clipId, setClipId] = useState('')
+  const [format, setFormat] = useState<FrameFormatName>(DEFAULT_FRAME_FORMAT)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const originalId = useRef(document?.segments.find(segment => !segment.editRevisionId)?.id)
@@ -303,7 +313,8 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
     originalId.current ??= crypto.randomUUID()
     const segments: SegmentInput[] = mode === 'clips'
       ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
-    const body = { expectedCurrentRevisionId: current, name, segments }
+    // Only the first version chooses, and the vertical is what the API makes when nothing is said.
+    const body = { expectedCurrentRevisionId: current, name, segments, ...(!document && format !== DEFAULT_FRAME_FORMAT && { format }) }
     const content = JSON.stringify(body)
     if (lastRequest.current?.content !== content) lastRequest.current = { content, id: crypto.randomUUID() }
     setFailure('')
@@ -324,6 +335,8 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
   return <form className="sequence-form" onSubmit={submit}>
     <fieldset disabled={busy}>
       <label>Nome da versão<input name="versionName" required maxLength={120} /></label>
+      {document ? <p>Formato: {formatLabel(frameFormat(document.format))}, escolhido na primeira versão. Para o outro formato, use outro projeto.</p> :
+        <FormatChoice capabilities={capabilities} value={format} onChange={setFormat} />}
       <label>Conteúdo da versão<select value={mode} onChange={event => setMode(event.target.value)}>
         <option value="original">Original inteiro</option><option value="clips" disabled={!clips.length}>Revisões salvas de cortes</option>
       </select></label>
@@ -349,4 +362,22 @@ function VersionForm({ path, projectId, current, clips, document, onActivity, on
     {busy && <p role="status">Verificando o original e salvando a versão…</p>}
     {failure && <p role="alert">{failure}</p>}
   </form>
+}
+
+/** The screen of a new sequence. It starts on the vertical, as every sequence was before there was a choice. */
+function FormatChoice({ capabilities: { value, error, reload }, value: chosen, onChange }: {
+  capabilities: CapabilitiesState; value: FrameFormatName; onChange: (format: FrameFormatName) => void
+}) {
+  return <fieldset className="sequence-formats">
+    <legend>Formato</legend>
+    {offeredFormats(value?.formats).map(item => <label key={item.name} className="sequence-format">
+      <input type="radio" name="sequence-format" value={item.name} checked={chosen === item.name} onChange={() => onChange(item.name)} />
+      <span className="sequence-format-shape" data-format={item.name} aria-hidden="true" />
+      <span><strong>{formatLabel(item)}</strong><small>{formatUses[item.name]}</small></span>
+    </label>)}
+    {!value && !error && <p role="status">Carregando os outros formatos…</p>}
+    {error && <div className="assembly-actions"><p role="alert">Não foi possível ler os outros formatos. {error}</p>
+      <button type="button" className="secondary" onClick={reload}>Tentar de novo</button></div>}
+    <p>O formato fica fixo depois da primeira versão.</p>
+  </fieldset>
 }

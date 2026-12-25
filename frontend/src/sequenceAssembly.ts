@@ -1,3 +1,4 @@
+import type { FrameFormatName } from './frameFormats'
 import type { WordHighlight } from './sequenceWordBox'
 import type { FramingCapabilities } from './SequenceFramingFields'
 import type { SourceFraming } from './sequenceFraming'
@@ -94,6 +95,8 @@ export type GraphicsOperation = {
   fromFrame: number; toFrame: number; startFrame: number; opacity?: number
 } | { op: 'delete-graphics'; id: string }
 export type SequenceDocument = {
+  /** Absent, the vertical (docs/index.html#formato-sequencia). */
+  format?: FrameFormatName
   durationFrames: number; frameRate: TimeBase; audioSampleRate: number; segments: Segment[]; tracks: Track[]
   source: { projectId: string; fileName: string; sha256: string; streams: SourceStream[] }
   assembly?: { tracks: { id: string; kind: AvKind; name: string; mix?: TrackMix }[]; segments: AssemblyEntry[]; titles?: TimedTitle[]; music?: MusicBed }
