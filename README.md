@@ -45,7 +45,8 @@ Isso basta para importar, transcrever e cortar. O resto se prepara quando for us
 Para prévias compostas, o FFmpeg precisa aceitar grafos com
 `-/filter_complex` e oferecer libass, libx264 e AAC. Se o yt-dlp falhar com
 o runtime JavaScript, confira Deno e o setup do worker. O extrator de TikTok
-usa o extra `pin-curl-cffi` do yt-dlp.
+usa o extra `pin-curl-cffi` do yt-dlp. Para saber se o YouTube ainda funciona nesta
+máquina, sem baixar nada: `& .venv/Scripts/python.exe worker/youtube/health.py`.
 
 A narração local tem setup próprio. Com os arquivos licenciados do Kokoro
 ONNX v1.0 FP32 e seu catálogo de vozes, execute
@@ -266,7 +267,8 @@ A configuração principal fica em
 `backend/src/ClipForge.Api/appsettings.json`.
 
 - `Storage`: raiz dos dados e limites de armazenamento;
-- `Youtube`: yt-dlp, runtime JavaScript e fila de importação de mídia;
+- `Youtube`: yt-dlp, runtime JavaScript, fila de importação de mídia e a verificação
+  diária do YouTube (`HealthCheck`, com `Enabled: false` para desligar);
 - `Worker`: Python, modelo Whisper, idioma, threads, lote e hotwords.
 - `JobQueue`: um download, uma transcrição e até dois renders. O orçamento
   pesado (`HeavyWorkSlots`, 2) fica limitado às vagas de CPU do

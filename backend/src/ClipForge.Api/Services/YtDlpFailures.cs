@@ -72,8 +72,11 @@ public static partial class YtDlpFailures
         if (youtube && Refusal().IsMatch(cause)) return YtDlpFailureKind.Refused;
         if (NoAnswer().IsMatch(cause)) return YtDlpFailureKind.Offline;
         // The solver tells its failure in a warning; the error that follows only says that no format is left.
-        return youtube && BrokenSolver().IsMatch(output) ? YtDlpFailureKind.Outdated : YtDlpFailureKind.Other;
+        return youtube && HasBrokenSolver(output) ? YtDlpFailureKind.Outdated : YtDlpFailureKind.Other;
     }
+
+    /// <summary>Also true for a YouTube download that worked with the formats that were left.</summary>
+    public static bool HasBrokenSolver(string output) => BrokenSolver().IsMatch(output);
 
     public static YtDlpException From(Exception error, string provider)
     {

@@ -144,6 +144,8 @@ def api(options: argparse.Namespace, command: list[str], servers: Servers) -> in
                    # the variables win, to try a yt-dlp before it reaches the shared .venv (youtube_trial.py)
                    "Youtube__Executable": os.environ.get("Youtube__Executable") or python,
                    "Youtube__DownloadTempRoot": os.environ.get("Youtube__DownloadTempRoot") or str(outer / "downloads"),
+                   # an empty database has no last check: each task would ask YouTube again
+                   "Youtube__HealthCheck__Enabled": "false",
                    "CLIPFORGE_API_URL": f"http://127.0.0.1:{port}/api",
                    "VITE_CLIPFORGE_API_URL": f"http://127.0.0.1:{port}/api"}
             folder = copy / "backend" / "src" / "ClipForge.Api"

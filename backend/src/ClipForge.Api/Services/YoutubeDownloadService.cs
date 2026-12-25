@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipForge.Api.Services;
 
 public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration,
-    ILogger<YoutubeDownloadService>? logger = null)
+    ILogger<YoutubeDownloadService>? logger = null, YtDlpHealthStore? health = null)
 {
     private readonly ILogger logger = logger ?? NullLogger<YoutubeDownloadService>.Instance;
     private static readonly Regex FfmpegDurationPattern = new(
@@ -116,12 +116,30 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var node = await TryVersionAsync(new("node", []), ["--version"], ct);
         return
         [
-            new("yt-dlp", true, ytDlp.Found, ytDlp.Version, null),
+            DownloaderStatus(ytDlp.Found, ytDlp.Version),
             new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, null),
             new("ffprobe", true, ffprobe.Found, ffprobe.Version, null),
             new("Deno", false, deno.Found, deno.Version, "Runtime JavaScript recomendado"),
             new("Node.js", !deno.Found, node.Found, node.Version, deno.Found ? "Fallback compatível" : "Fallback JavaScript em uso")
         ];
+    }
+
+    private DependencyStatus DownloaderStatus(bool found, string? version)
+    {
+        if (!found) return new("yt-dlp", true, false, null, null);
+        if (health?.Read() is not { } known) return new("yt-dlp", true, true, version, health is null ? null : "O YouTube ainda não foi verificado.");
+        // The answer of another version says nothing about this one.
+        if (known.InstalledVersion is { } old && old != version)
+            known = known with
+            {
+                Status = YtDlpHealthStatus.Unknown,
+                Message = $"O yt-dlp mudou de {old} para {version} depois da última verificação.",
+                StatusAt = null,
+                InstalledVersion = version,
+                VersionMessage = null
+            };
+        var seen = known.StatusAt is { } at ? $"Visto em {at.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)}." : null;
+        return new("yt-dlp", true, found, version, string.Join(' ', new[] { known.Message, known.VersionMessage, seen }.OfType<string>()), known);
     }
 
     public async Task<YoutubeVideoMetadata> GetMetadataAsync(string url, CancellationToken ct)
@@ -136,7 +154,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         ]);
         ProcessResult result;
         try { result = await runner.RunAsync(invocation.Executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromMinutes(3)); }
-        catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw Failure(error, provider); }
+        catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw await FailureAsync(error, provider, ct); }
         try
         {
             using var document = JsonDocument.Parse(result.StandardOutput);
@@ -270,11 +288,18 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
 
                 try
                 {
-                    await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
+                    var result = await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
                         inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
+                    if (provider == MediaProviders.Youtube)
+                    {
+                        if (YtDlpFailures.HasBrokenSolver(result.StandardError))
+                            await RecordHealthAsync(YtDlpHealthStatus.Outdated, "O último download do YouTube perdeu parte das qualidades: o yt-dlp está desatualizado.", ct);
+                        else if (health?.Read() is { Status: not YtDlpHealthStatus.Working })
+                            await RecordHealthAsync(YtDlpHealthStatus.Working, "O último download do YouTube funcionou.", ct);
+                    }
                     break;
                 }
-                catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw Failure(error, provider); }
+                catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw await FailureAsync(error, provider, ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (OperationCanceledException) when (inactivity.IsCancellationRequested && attempt < maximumAttempts)
                 {
@@ -306,12 +331,38 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     }
 
     /// <summary>The exception for the user. The raw error goes to the local log here, because not every caller logs it.</summary>
-    private YtDlpException Failure(Exception error, string provider)
+    private async Task<YtDlpException> FailureAsync(Exception error, string provider, CancellationToken ct)
     {
         var failure = YtDlpFailures.From(error, provider);
-        logger.LogWarning(error, "O yt-dlp falhou ({Kind}, {Provider}): {Output}", failure.Kind, provider,
-            (error as ProcessFailedException)?.Result.StandardError);
+        logger.LogWarning("O yt-dlp falhou ({Kind}, {Provider}): {Output}", failure.Kind, provider,
+            error is ProcessFailedException ended ? ended.Result.StandardError : error.Message);
+        // Only this kind tells something about the program; a refusal is not a defect.
+        if (failure.Kind == YtDlpFailureKind.Outdated)
+            await RecordHealthAsync(YtDlpHealthStatus.Outdated, "Um download do YouTube falhou porque o yt-dlp está desatualizado.", ct);
         return failure;
+    }
+
+    /// <summary>What a real download showed counts at once, without waiting for the daily check.</summary>
+    private async Task RecordHealthAsync(string status, string message, CancellationToken ct)
+    {
+        if (health is null) return;
+        var installed = (await TryVersionAsync(GetInvocation(), ["--version"], ct)).Version;
+        try
+        {
+            health.Update(known => (known ?? new(status, message)) with
+            {
+                Status = status,
+                Message = message,
+                StatusAt = DateTimeOffset.UtcNow,
+                InstalledVersion = installed,
+                VersionMessage = known?.InstalledVersion == installed ? known?.VersionMessage : null
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The status is a warning light: it never changes the result of the download.
+            logger.LogWarning(error, "Não foi possível gravar o estado do YouTube.");
+        }
     }
 
     public static string BuildFormatSelector(string quality, bool preferResilientYoutubeHls = false)
@@ -414,7 +465,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         return staging;
     }
 
-    private async Task<IReadOnlyList<string>> GetJavascriptRuntimeArgsAsync(CancellationToken ct)
+    internal async Task<IReadOnlyList<string>> GetJavascriptRuntimeArgsAsync(CancellationToken ct)
     {
         var preferred = configuration["Youtube:JavascriptRuntime"]?.Trim().ToLowerInvariant();
         if (preferred is "deno" or "node")
@@ -427,7 +478,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         throw new InvalidOperationException("Nenhum runtime JavaScript compatível foi encontrado. Instale Deno 2+ (recomendado) ou Node.js.");
     }
 
-    private ToolInvocation GetInvocation()
+    internal ToolInvocation GetInvocation()
     {
         var executable = configuration["Youtube:Executable"] ?? ".venv/Scripts/python.exe";
         if (!Path.IsPathRooted(executable) && (executable.Contains('/') || executable.Contains('\\')))
@@ -473,7 +524,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
     private static int? Int(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result) ? result : null;
     private static double? Double(JsonElement root, string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) ? result : null;
 
-    private sealed record ToolInvocation(string Executable, IReadOnlyList<string> Prefix);
+    internal sealed record ToolInvocation(string Executable, IReadOnlyList<string> Prefix);
 }
 
 /// <summary>The part of a recording to download, in seconds of the recording.</summary>
@@ -507,7 +558,7 @@ public sealed record YoutubeVideoMetadata(string Provider, string Id, string Tit
     string? UploaderId, string? Description, string WebpageUrl, string? UploadDate, long? ViewCount, string? LiveStatus,
     IReadOnlyList<int> AvailableHeights, IReadOnlyList<string> AvailableQualities);
 
-public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note);
+public sealed record DependencyStatus(string Name, bool Required, bool Installed, string? Version, string? Note, YtDlpHealth? Health = null);
 public sealed record DownloadProgress(string Stage, double Percent, long? DownloadedBytes, long? TotalBytes, double? SpeedBytesPerSecond, int? EtaSeconds,
     DateTimeOffset? ActivityAt = null);
 

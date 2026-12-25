@@ -43,6 +43,8 @@ builder.Services.AddSingleton<RenderValidationService>();
 builder.Services.AddSingleton<TranscriptService>();
 builder.Services.AddSingleton<TranscriptRevisionService>();
 builder.Services.AddSingleton<YoutubeDownloadService>();
+builder.Services.AddSingleton<YtDlpHealthStore>();
+builder.Services.AddHostedService<YtDlpHealthMonitor>();
 builder.Services.AddSingleton<DownloadedVideoStorage>();
 builder.Services.AddSingleton<DownloadProgressStore>();
 builder.Services.AddSingleton<DownloadCoordinator>();
