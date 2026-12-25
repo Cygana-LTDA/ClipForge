@@ -141,7 +141,8 @@ Qualquer valor animado, deste e dos outros elementos, aceita `{ "link": … }` n
 
 - `from` e `to` são obrigatórios com outra camada: cubra o caminho todo dela, senão o valor para na ponta do trecho.
 - `at` é um ponto da camada **onde ela se desenha sozinha**, antes de qualquer movimento.
-- O lint conta o tremor escrito no próprio valor, não o que chega por vínculo. Texto que segue algo que treme: olhe.
+- O aviso de texto que treme conta também o tremor que chega por vínculo, pela proporção entre `to` e `from` (a
+  inclinação de uma curva não entra).
 
 ## `motion.path` v1
 

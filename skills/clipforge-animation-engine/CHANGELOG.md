@@ -8,6 +8,10 @@
   - `npm run sheet -- <doc>.json --seeds 1,2,3,4,5,6`: folha de variações, uma linha por semente.
   - O lint mede cada cópia; avisos `lint.pattern.text_covered` e `lint.pattern.copy_off_screen`.
 
+- **Pendências 138, 139, 141 e 154 (2026-12-25).** Opções em versões novas; documento salvo sai igual.
+  - `diagram.icon-draw` v2 (base do `laptop`), `data.bar-reveal` v2 (`max`), `basic.text` v2 (`anchor`), `text.caption` v6 (`keywordTextColor`) e `map.reveal` v2 (`centerLongitude`).
+  - Erro `props.route.crosses_border` na validação e avisos `lint.caption.keyword_contrast` e, por vínculo, `lint.text.wobble`.
+
 - **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
   - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).
   - O modelo vertical que o `npm run new` cria já passa no `lint:determinism`.

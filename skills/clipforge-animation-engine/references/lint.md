@@ -85,7 +85,7 @@ Resposta:
 | `lint.flash.red` | aviso | Vermelho vivo que aparece e some em área grande | > 1 vez em 1 s | Troque por um vermelho mais escuro, deixe a troca suave ou diminua a área. |
 | `lint.flash.sustained` | aviso | Claro e escuro se alternando sem parar, mesmo dentro do limite por segundo | > 5 s | Pare de piscar antes, ou diminua a área ou a diferença. |
 | `lint.flash.stripes` | aviso | 5 pares ou mais de listras regulares que piscam ou vão e voltam; correndo num sentido só, passam | 25% da tela; 2 vezes em 5 s | Deixe as listras paradas ou correndo, ou diminua o contraste. |
-| `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
+| `lint.text.wobble` | aviso | Texto que um `motion.move` faz tremer, por si ou por vínculo, na ponta que mais anda | > 6 px para cada lado | Diminua `amount` ou ponha o ponto de giro no meio do texto. |
 | `lint.pattern.text_covered` | aviso | Num `motion.pattern`, texto de uma cópia debaixo de outra cópia | 25% do texto | Aumente a distância entre as cópias, ou diminua `vary` ou o desenho. |
 | `lint.pattern.copy_off_screen` | aviso | Cópia que ninguém vê, fora da tela em todos os quadros medidos | — | Diminua `count` ou a área. Se for de propósito, ignore. |
 | `lint.static_segment` | aviso | Nenhum bloco de 40 × 40 px variou ≥ 0,02 de luminância | > 3 s | Encurte a cena ou acrescente movimento (contador, linha, zoom lento). |
