@@ -546,11 +546,10 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
             throw new InvalidOperationException("As legendas foram solicitadas, mas não há palavras oficiais no intervalo do corte.");
         Sources.KeptSource.Of(clip.Project)?.Require((decimal)start, (decimal)end);
         var renderTimer = PipelineTimings.Start();
-        var picture = await media.ReadPictureAsync(clip.Project.SourcePath, start, end, appearance, ct);
         if (edit is null)
-            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance, picture);
+            await media.RenderVerticalAsync(clip.Project.SourcePath, temporaryOutput, clip.StartSeconds, clip.EndSeconds, ass, ct, appearance);
         else
-            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct, picture);
+            await media.RenderEditAsync(clip.Project.SourcePath, temporaryOutput, edit, ass, clip.Project.HasAudio, ct);
         PipelineTimings.Record(job, "render", renderTimer.Elapsed);
         var validationTimer = PipelineTimings.Start();
         await renderValidation.ValidateAsync(temporaryOutput, end - start, clip.Project.HasAudio,
