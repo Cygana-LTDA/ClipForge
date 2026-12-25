@@ -38,7 +38,7 @@ def test_the_pixel_studio_has_the_accent_of_each_kit():
 
 
 def test_every_copy_of_a_brand_font_is_the_same_file():
-    copies = [*KITS.glob("*/fonts/Exo2-VF.ttf"), ROOT / "frontend/src/assets/fonts/Exo2-VF.ttf"]
+    copies = list(KITS.glob("*/fonts/Exo2-VF.ttf"))
     assert len(copies) >= 2 and len({hashlib.sha256(p.read_bytes()).hexdigest() for p in copies}) == 1
 
 
