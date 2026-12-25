@@ -31,8 +31,6 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-120. **Ray tracing do EEVEE.** Um comentário de `scene3d/builder/procedural.py` (`_lens`) diz que ele está desligado, e
-    `engines.py` liga (`use_raytracing = True`). Ver qual vale, porque a lente foi feita sem refração por causa disso.
 
 ### Decisões do usuário
 
