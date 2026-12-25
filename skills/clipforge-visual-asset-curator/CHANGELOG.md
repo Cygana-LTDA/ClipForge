@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **O erro diz o campo (2026-12-25).** `invalid_asset_metadata` aponta o campo e o motivo, ou o lugar do erro de JSON.
+
 - **Peça deitada numa cena (2026-12-24).** Como preparar animação e pixel art de 1920 × 1080 para a produção narrativa, e o formato de `accessedAt`.
 
 - **Sem bancos de imagem (24/12/2026).** Por decisão do usuário, saem a busca e o download no Pexels e no Pixabay, com o erro de cota e as fixtures. O material é feito por nós ou é arquivo que o usuário autorizou. Assets antigos desses bancos continuam no acervo, com o crédito.

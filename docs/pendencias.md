@@ -31,8 +31,6 @@ O que falta: `docs/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3d`.
    trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
-120. **Ray tracing do EEVEE.** Um comentário de `scene3d/builder/procedural.py` (`_lens`) diz que ele está desligado, e
-    `engines.py` liga (`use_raytracing = True`). Ver qual vale, porque a lente foi feita sem refração por causa disso.
 
 ### Decisões do usuário
 
@@ -93,8 +91,8 @@ O que falta: `docs/melhorias-producao.md`.
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som. (PRO S9)
-146. **Erro ao importar uma peça não diz o campo.** `invalid_asset_metadata` só pede um JSON válido; com a data errada, nada aponta `accessedAt`.
-147. **Limite do roteiro em vídeo longo.** São até 40 blocos e 200 parágrafos; o teste de 10 min usou 187, e um vídeo maior pode estourar.
+147. **Importar roteiro de texto para no limite antigo.** A API aceita 80 blocos e 400 parágrafos, mas
+    `frontend/src/ScriptTextImport.tsx` ainda recusa acima de 40 e 200.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
 
@@ -229,9 +227,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 30. Comparar vozes clonadas candidatas pelo app ainda exige trocar o arquivo de referência e reiniciar. (VOZ S2)
 133. **Fim de linha misturado.** Na cópia de trabalho há arquivos em CRLF e em LF, até vizinhos, e o `sed -i` troca um pelo outro.
     Falta uma regra única em `.gitattributes`.
-134. **Erros da API que não dizem a causa.** Serviço novo numa rota derruba os testes que montam a API à mão, com «The input does
-    not contain any JSON tokens» (a lista de serviços está em `SequenceReviewContextTests.cs`). E a API aberta com
-    `--contentRoot .` procura o manifesto da animação dentro de `bin/`; com o caminho completo funciona.
 
 ### Edição
 

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services.Production;
+using ClipForge.Api.Services.Scriptwriting;
 using static ClipForge.Api.Services.Timeline.NarrativeSceneComposition;
 
 namespace ClipForge.Api.Services.Timeline;
@@ -212,7 +213,8 @@ public sealed class NarrativeRenderer(AppPaths paths, IExternalProcessRunner pro
     private static void ValidateRequest(NarrativeRenderRequest request)
     {
         if (request.RevisionId == Guid.Empty || !IsSha256(request.DocumentSha256) || request.Mode is not ("preview" or "final")
-            || request.Scenes.Count is < 1 or > 200 || request.Music?.Volume is < 0.01m or > 0.35m)
+            || request.Scenes.Count < 1 || request.Scenes.Count > EnglishScriptLimits.Production.Paragraphs
+            || request.Music?.Volume is < 0.01m or > 0.35m)
             throw new InvalidDataException("O plano de composição da timeline é inválido.");
 
         foreach (var scene in request.Scenes)

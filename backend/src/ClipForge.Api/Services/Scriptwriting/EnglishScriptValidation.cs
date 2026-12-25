@@ -92,16 +92,18 @@ internal static partial class EnglishScriptValidation
         var usedIds = new HashSet<Guid>();
         var wordCount = 0;
         var pauses = 0;
-        var paragraphCount = 0;
+        var limits = EnglishScriptLimits.Production;
+        var total = sections.Sum(section => section.Paragraphs?.Count ?? 0);
+        if (total > limits.Paragraphs)
+            throw Invalid("invalid_script_paragraphs",
+                $"O roteiro tem {total} parágrafos e o limite é {limits.Paragraphs} (20 por minuto, para o vídeo mais longo, "
+                + $"de {limits.Minutes} minutos). Junte frases no mesmo parágrafo ou divida o assunto em dois vídeos.");
         foreach (var section in sections)
         {
             RequireUniqueId(usedIds, section.Id);
             RequireText(section.Title, 160, "título do bloco");
-            if (section.Paragraphs is not { Count: >= 1 and <= 200 } paragraphs)
+            if (section.Paragraphs is not { Count: >= 1 } paragraphs)
                 throw Invalid("invalid_script_paragraphs", "Cada bloco precisa conter parágrafos.");
-            paragraphCount += paragraphs.Count;
-            if (paragraphCount > 200)
-                throw Invalid("invalid_script_paragraphs", "O roteiro pode conter até 200 parágrafos.");
             foreach (var paragraph in paragraphs)
             {
                 if (paragraph is null)
@@ -125,20 +127,23 @@ internal static partial class EnglishScriptValidation
 
     private static IReadOnlyList<EnglishScriptSection> ValidateStructure(EnglishScriptDocument document)
     {
+        var limits = EnglishScriptLimits.Production;
+        var tooMany = document.Sections is { } all && all.Count > limits.Blocks
+            ? $" Este tem {all.Count}: o limite é 4 por minuto do vídeo mais longo, de {limits.Minutes} minutos." : "";
         if (document.Structure == EnglishScriptDocument.FreeStructure)
         {
-            if (document.Sections is not { Count: >= 1 and <= 40 } free || free.Any(section => section is null))
-                throw Invalid("invalid_script_sections", "Um roteiro de estrutura livre tem de 1 a 40 blocos.");
+            if (document.Sections is not { Count: >= 1 } free || free.Count > limits.Blocks || free.Any(section => section is null))
+                throw Invalid("invalid_script_sections", $"Um roteiro de estrutura livre tem de 1 a {limits.Blocks} blocos." + tooMany);
             if (free.Any(section => section.Kind is not ("section" or "hook" or "development" or "payoff" or "conclusion")))
                 throw Invalid("invalid_script_sections", "Cada bloco usa kind section, hook, development, payoff ou conclusion. Na estrutura livre, section serve para qualquer bloco.");
             return free;
         }
         if (document.Structure is not null)
             throw Invalid("invalid_script_structure", "Informe structure=free ou deixe o campo de fora.");
-        if (document.Sections is not { Count: >= 4 and <= 40 } sections || sections.Any(section => section is null)
+        if (document.Sections is not { Count: >= 4 } sections || sections.Count > limits.Blocks || sections.Any(section => section is null)
             || sections[0].Kind != "hook" || sections[^2].Kind != "payoff" || sections[^1].Kind != "conclusion"
             || sections.Skip(1).SkipLast(2).Any(section => section.Kind != "development"))
-            throw Invalid("invalid_script_sections", "Sem o campo structure, o roteiro usa de 4 a 40 blocos na ordem hook, development, payoff e conclusion. Para outra ordem ou quantidade, informe structure=free.");
+            throw Invalid("invalid_script_sections", $"Sem o campo structure, o roteiro usa de 4 a {limits.Blocks} blocos na ordem hook, development, payoff e conclusion. Para outra ordem ou quantidade, informe structure=free." + tooMany);
         return sections;
     }
 
