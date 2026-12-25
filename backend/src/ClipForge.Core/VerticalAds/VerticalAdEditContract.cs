@@ -498,8 +498,8 @@ public static class VerticalAdEditContract
     }
 
     /// <summary>
-    /// Ads keep the CTA end card (<c>endCard.seconds</c> required). Organic videos default to a short card (2.0 s), take any
-    /// length up to 60 s, or <c>"endCard": "none"</c>, a loop-friendly ending (<c>adlib.end_card_seconds</c>).
+    /// An ad says what it wants: <c>endCard.seconds</c> or <c>"endCard": "none"</c>, where the last take is the last frame.
+    /// Organic videos default to a short card (2.0 s) and take any length up to 60 s, or <c>"none"</c> (<c>adlib.end_card_seconds</c>).
     /// </summary>
     private static (double Seconds, string Mode) ReadEndCard(ContractReader reader, JsonElement root, string variant)
     {
@@ -510,15 +510,10 @@ public static class VerticalAdEditContract
             reader.Error("missing_property", "$.endCard", "Campo obrigatório ausente.");
             return (0, "card");
         }
-        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none")
-        {
-            if (!organic)
-                reader.Error("end_card_none_requires_organic", "$.endCard", "endCard \"none\" só existe com \"variant\": \"organic\"; anúncios mantêm a tela final.");
-            return (0, "none");
-        }
+        if (value.ValueKind == JsonValueKind.String && value.GetString() == "none") return (0, "none");
         if (value.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("invalid_type", "$.endCard", organic ? "endCard deve ser {\"seconds\": ...} ou \"none\"." : "endCard deve ser {\"seconds\": ...}.");
+            reader.Error("invalid_type", "$.endCard", "endCard deve ser {\"seconds\": ...} ou \"none\".");
             return (0, "card");
         }
         var seconds = reader.RequiredNumber(value, "seconds", "$.endCard.seconds", 0, 60) ?? 0;

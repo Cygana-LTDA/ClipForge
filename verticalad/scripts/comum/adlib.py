@@ -513,7 +513,7 @@ class Edit:
     version: int = 1
     sources: dict = field(default_factory=dict)  # id -> Source (v1: {"main": ...})
     variant: str = "ad"                          # "ad" | "organic"
-    end_card_mode: str = "card"                  # "card" | "none" (organic loop ending, no end card)
+    end_card_mode: str = "card"                  # "card" | "none" (ends on the last take)
     destinations: tuple = ()                     # zones.DEFAULT_DESTINATIONS when absent
     hook: dict | None = None                     # {"id", "title"} when loaded with load_edit(path, hook=id)
     hook_ids: tuple = ()                         # ids of hooks[] declared in the edit
@@ -729,21 +729,20 @@ def validate_destinations(v) -> tuple:
 
 
 def end_card_seconds(d: dict, variant: str) -> tuple[float, str]:
-    """(seconds, mode) of the end card. Ads keep the CTA end card (`endCard.seconds`, required).
-    Organic videos default to a short card (2.0 s) and take any length, or `"endCard": "none"`, a
-    loop-friendly ending where the last take runs to the last frame. Until 23/12/2026 an organic card
+    """(seconds, mode) of the end card. An ad says what it wants: `endCard.seconds`, the CTA card, or
+    `"endCard": "none"`, where the last take runs to the last frame; saying nothing is an error, so an
+    ad never loses the card by a slip. Organic videos default to a short card (2.0 s) and take any
+    length or `"none"`. Until 23/12/2026 an organic card
     had to last 1.5-2.5 s: that is a choice of style, and the style is the channel's."""
     ec = d.get("endCard")
     if ec == "none":
-        if variant != "organic":
-            raise ValueError("edit.json endCard \"none\" is only allowed with \"variant\": \"organic\" (ads keep the CTA end card)")
         return 0.0, "none"
     if ec is None and "endCard" not in d:
         if variant == "organic":
             return ORGANIC_END_CARD, "card"
-        raise ValueError("edit.json needs endCard {\"seconds\": ...}")
+        raise ValueError("edit.json needs endCard {\"seconds\": ...}, or \"none\" for no end card")
     if not isinstance(ec, dict) or not _is_number(ec.get("seconds")) or ec["seconds"] < 0:
-        raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>}" + (" or \"none\"" if variant == "organic" else ""))
+        raise ValueError("edit.json endCard must be {\"seconds\": <number >= 0>} or \"none\"")
     s = float(ec["seconds"])
     if variant == "organic" and not 0 < s <= END_CARD_MAX:
         raise ValueError(f"edit.json endCard.seconds must be more than 0 and up to {END_CARD_MAX:.0f} s in variant organic, "

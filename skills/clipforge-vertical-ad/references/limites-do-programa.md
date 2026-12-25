@@ -25,7 +25,7 @@ Regra em qualquer estilo. O `edit.json` declara `destinations` (sem o campo, val
 
 | Exigência | Como lidar |
 |---|---|
-| `variant: "ad"` precisa de `endCard.seconds`; `"none"` só vale em `organic` | Vídeo sem tela final, anúncio ou não: `organic` com `"endCard": "none"`. |
+| `variant: "ad"` precisa do campo `endCard` | Com tela final, `{"seconds": x}`; sem ela, `"none"`. |
 | `intro.seconds` é obrigatório | `0` começa direto no primeiro trecho. |
 | Um kit em `brands/<marca>/` | Canal sem kit precisa de um antes ([brands/README.md](../brands/README.md)). |
 | Os climas prontos do `musicgen.py` são três | Outro clima: `--mood-file` com [um clima próprio](trilha.md), ou faixa licenciada. |
@@ -54,7 +54,7 @@ As saídas que existem hoje, para misturar conforme o estilo escolhido:
 | Parte | Saídas |
 |---|---|
 | Abertura | `"intro": {"seconds": 0}` e nenhum `CONTENT.hook`: começa na gravação, sem título. Com título: outro tamanho, peso ou lugar para `#hook` em `overlay.css` (com `!important`, que o template também usa), sem `*` para não ter pílula. |
-| Final | `"variant": "organic"` com `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
+| Final | `"endCard": "none"`: acaba no último trecho. Ou `{"seconds": x}` só com logo e frase: esconda `eBtn`, `eRipple`, `eChev` e `cursor`. |
 | Desenho próprio | `overlay.html` e `overlay.css`, com o `timeline.js` mostrando os seus elementos no lugar dos do template. |
 
 Vazio não esconde: sem `CONTENT.endButton`, o botão aparece sem texto. Confira num quadro do `preview.py`.

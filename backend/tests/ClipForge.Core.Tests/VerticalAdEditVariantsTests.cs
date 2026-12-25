@@ -54,13 +54,12 @@ public sealed class VerticalAdEditVariantsTests
 
     [Theory]
     [InlineData("organic", 0.0, "organic_end_card_range", "$.endCard.seconds")]
-    [InlineData("ad", null, "end_card_none_requires_organic", "$.endCard")]
     [InlineData("story", 3.5, "invalid_value", "$.variant")]
-    public void End_card_rules_follow_the_variant(string variant, double? seconds, string code, string path)
+    public void End_card_rules_follow_the_variant(string variant, double seconds, string code, string path)
     {
         var doc = Irisac();
         doc["variant"] = variant;
-        doc["endCard"] = seconds is null ? JsonValue.Create("none") : new JsonObject { ["seconds"] = seconds };
+        doc["endCard"] = new JsonObject { ["seconds"] = seconds };
         AssertError(doc, code, path);
     }
 
@@ -70,6 +69,11 @@ public sealed class VerticalAdEditVariantsTests
         var doc = Irisac();
         doc.Remove("endCard");
         AssertError(doc, "missing_property", "$.endCard");
+
+        // unless the edit says that it has none
+        doc["endCard"] = "none";
+        var edit = Parse(doc).Require();
+        Assert.Equal(("ad", "none", 0.0), (edit.Variant, edit.EndCardMode, edit.EndCardSeconds));
     }
 
     [Fact]
