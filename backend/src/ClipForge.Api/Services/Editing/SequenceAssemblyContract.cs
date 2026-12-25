@@ -46,7 +46,7 @@ public static class SequenceAssemblyContract
         {
             operations = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Operations.Keys), reviews = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Reviews.Keys),
             montage = SequenceHorizontal.Gaps.SelectMany(gaps => gaps.Montage)
-        } },
+        }, horizontalText = new { SequenceGeometry.Horizontal.TextPresets, SequenceGeometry.Horizontal.Title, SequenceGeometry.Horizontal.TimedTitle } },
         operations = new Dictionary<string, string[]>
         {
             ["split"] = ["segmentId", "newSegmentId", "atFrame"],
@@ -94,7 +94,7 @@ public static class SequenceAssemblyContract
             adjustments = new[] { "measure", "gain", "normalize" }, minGainDb = -24, maxGainDb = 24 },
         pauseCut = new { SequencePauseRequest.DefaultMarginFrames, SequencePauseRequest.MinMarginFrames,
             SequencePauseRequest.MaxMarginFrames },
-        textLegibility = new { profile = SequenceReelsProfile.Default, SequenceTextLegibility.MaxCaptions },
+        textLegibility = new { profile = SequenceReelsProfile.Default, horizontalProfile = SequenceReelsProfile.For(SequenceGeometry.Horizontal), SequenceTextLegibility.MaxCaptions },
         zoom = new { SequenceZoom.Presets, word = new[] { "transcriptRevisionId", "contentHash", "index" },
             region = new[] { "x", "y", "width", "height" }, previewFrames = 3 },
         finishing = new { SequenceFinishing.Video, SequenceFinishing.Audio, SequenceFinishing.Title, timedTitle = SequenceTitles.Motion,

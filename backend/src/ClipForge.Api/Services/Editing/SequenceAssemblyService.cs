@@ -244,16 +244,13 @@ public sealed partial class SequenceService
         });
     }
 
-    /// <summary>A saved cut was framed and captioned on the vertical screen. In the horizontal it only enters while it has neither.</summary>
+    /// <summary>A saved cut was framed on the vertical screen. In the horizontal it only enters while nobody framed it.</summary>
     private static void RequireCutFits(EditDocument edit, string? format)
     {
         if (!SequenceHorizontal.Is(format)) return;
         if (edit.Layout != new EditLayout())
             throw new ArgumentException(SequenceHorizontal.Refusal("O recorte, a escala ou a posição de um corte salvo ainda não funciona") +
                 " Volte o enquadramento do corte ao padrão, salve e use a nova versão dele.");
-        if (edit.Captions is { Enabled: true, Cues.Count: > 0 })
-            throw new ArgumentException(SequenceHorizontal.Refusal("A legenda de um corte salvo ainda não funciona") +
-                " Desligue a legenda do corte, salve e use a nova versão dele.");
     }
 
     private sealed record ZoomTrace(int Index, AssemblySegment Segment, ZoomFrames Frames)

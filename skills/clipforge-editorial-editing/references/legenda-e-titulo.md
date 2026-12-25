@@ -58,8 +58,7 @@ Os mesmos campos valem numa sequência `horizontal`, com o lugar e a largura des
 - Escreva `x` e `y` em todo estilo. O meio é `x` 960. Sem `y` o pedido é recusado, e sem `x` o texto fica em 540, fora do centro.
 - Sem estilo escolhido, a legenda sai com 56 px e a base em `y` 928, acima da barra do player.
 - A linha da legenda quebra em 1248 px e a do título em 1728: cabem mais palavras por bloco do que na vertical. Pergunte `maxWords` de novo.
-- Corte salvo com a legenda ligada ainda é recusado: desligue a legenda dele e ponha a legenda na sequência.
-- **Legibilidade de legendas** ainda recusa a tela deitada. Confira um quadro de cada estilo e o QC.
+- **Legibilidade de legendas** mede com o perfil desta tela: a legenda desce até `y` 944, onde começa a barra do player.
 
 [Medidas](../../../docs/index.html#texto-deitado)
 

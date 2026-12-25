@@ -249,9 +249,9 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
 135. **Edição na tela deitada: falta o resto.** Prontos: escolher o formato, cortar, som, legenda, título, gráficos, prévia e exportação até 20 min.
-    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll e original que não é 16:9 (3B); a
-    revisão de legibilidade e a legenda de corte salvo (3C pronta, falta ligar); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
-    pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
+    Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll e original que não é 16:9 (3B);
+    seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em pedaços, com
+    retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.
 137. **Repetição e tremor na Edição valem só na imagem do trecho.** Falta em título, cor, transparência e enquadramento na fonte;
     os números são escritos pelo agente, sem campo na tela. Os avisos de luz da animação (vermelho, piscar longo e listras)
     também não olham os vídeos da Edição.

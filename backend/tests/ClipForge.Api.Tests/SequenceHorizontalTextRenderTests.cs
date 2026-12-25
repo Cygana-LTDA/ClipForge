@@ -56,6 +56,11 @@ public sealed partial class SequenceReviewTests
         Assert.Contains(report.Findings, finding => finding.Code == "caption_contrast" && finding.Evidence.StartsWith("O texto da legenda (#282828)", StringComparison.Ordinal));
         Assert.DoesNotContain(report.Findings, finding => finding.Code == "contrast_not_measured");
 
+        var reading = JsonSerializer.Deserialize<SequenceTextLegibilityReport>(await File.ReadAllTextAsync(await Artifact(Request("text-legibility"), "deitado-leitura.json")), SequenceReviewJson.Options);
+        Assert.Equal((1920, 1080, SequenceReelsProfile.For(SequenceGeometry.Horizontal)), (reading!.Width, reading.Height, reading.Profile));
+        Assert.DoesNotContain(Assert.Single(reading.Captions).Findings, finding => finding.Code is "edge" or "controls" or "width" or "height");
+        Assert.InRange(Assert.Single(reading.Titles).Bounds!.X, 1200, 1500);
+
         (int Left, int Top, int Right, int Bottom) Ink(Func<int, int, int, bool> match)
         {
             var found = Enumerable.Range(0, still.Length / 3).Where(index => match(still[index * 3], still[index * 3 + 1], still[index * 3 + 2])).ToArray();

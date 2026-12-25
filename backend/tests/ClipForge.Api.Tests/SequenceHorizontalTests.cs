@@ -67,7 +67,7 @@ public sealed partial class SequenceReviewTests
     }
 
     [Fact]
-    public async Task ACutFramedOrCaptionedForTheVerticalDoesNotEnterTheHorizontal()
+    public async Task ACutFramedForTheVerticalDoesNotEnterTheHorizontalAndACaptionedOneDoes()
     {
         var (project, _, factory, _, sequences) = await SetupAsync(false, LyingPicture);
         var plain = await CutAsync(new(), new(false, [new("c", 0, .2, "Oi")]));
@@ -75,10 +75,10 @@ public sealed partial class SequenceReviewTests
         var captioned = await CutAsync(new(), new(true, [new("c", 0, .2, "Oi")]));
         var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Cortes", [new(Guid.NewGuid(), plain)], "horizontal"), default);
         Assert.Contains("a posição de um corte salvo", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(framed))).Message);
-        Assert.Contains("A legenda de um corte salvo", (await Assert.ThrowsAsync<ArgumentException>(() => SaveCutAsync(captioned))).Message);
         var refused = await Assert.ThrowsAsync<AssemblyOperationException>(() => sequences.AssembleAsync(project,
             Batch(saved.Revision.Id, "Insere", new InsertSegment(Guid.NewGuid(), framed, 18, "gap")), true, default));
         Assert.Contains("a posição de um corte salvo", refused.Message);
+        Assert.Equal("Oi", Assert.Single((await SaveCutAsync(captioned)).Document.Tracks.Single(track => track.Kind == "captions").Items).Text);
 
         Task<SequenceRevision> SaveCutAsync(Guid edit) =>
             sequences.SaveAsync(project, new(Guid.NewGuid(), saved.Revision.Id, "Cortes", [new(Guid.NewGuid(), edit)]), default);
