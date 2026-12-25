@@ -251,10 +251,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
     simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
-116. **Transparência rápida na Edição, como opção.** Decidido pelo usuário em 24/12/2026: ela é escolhida conforme a necessidade
-    do roteiro, por projeto e por trecho; sem escolha, fica como hoje. Falta implementar, depois da base da Edição horizontal.
-    Hoje a transparência com curva simples leva 109 s para exportar 10 s de vídeo; a máscara das curvas de ritmo, 22 s, com até
-    um nível de cor de diferença em alguns quadros.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
     Ainda recusa com mensagem, e quem libera é: enquadramento, zoom, B-roll, gráficos e original que não é 16:9 (3B); legenda e
     título (3C); seguir a pessoa (3D); a escolha do formato na tela do programa (3E); capa das variantes e exportação longa em
@@ -265,8 +261,8 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 141. **Rota no mapa: o que falta.** Rota que cruza a borda ou parada fora do mapa só é recusada no lint e no render, porque a
     validação da API não conhece projeções. E o `map.reveal` não gira o mapa (`centerLongitude`), então uma rota pelo
     Pacífico não ganha países com entrada animada.
-136. **Volume padrão da Edição é −16 LUFS, não −14.** O −14 só vale quando o projeto escolhe o perfil «clips» ou a montagem traz
-    `loudness`. Decidir se a tela deitada já nasce em −14.
+136. **A tela deitada da Edição nasce em −14 LUFS.** Decidido: o pedido de áudio do usuário diz que o volume final é −14. Quem
+    aplica é a 3B; hoje ela ainda sai em −16. A vertical continua em −16 e só vai a −14 com o perfil «clips» ou com `loudness`.
 106. Na Edição, corte fora de décimo exato de segundo pula uma amostra do original (0,02 ms). Corrigir muda o som de hoje:
     decidir na etapa de J-cut e L-cut.
 107. **Tratamento de voz com gravações reais.** Os pontos de partida Rua, Vento e Multidão foram acertados só com voz e ruído

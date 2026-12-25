@@ -13,7 +13,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
     AssemblyRoute? Audio, bool CaptionsEnabled, WordRange? WordSelection = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<VideoFinish>? VideoFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<AudioFinish>? AudioFinish = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
 {
     [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
     [JsonIgnore] public long EndFrame => StartFrame + Length;
@@ -23,13 +24,19 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 /// <remarks><see cref="Broll"/> and <see cref="Graphics"/> travel with the assembly while operations run but are stored in
 /// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>. So does <see cref="Format"/>, which says
 /// on which screen the operations are checked.</remarks>
+/// <param name="FastFade">How the segments without a choice of their own fade: see <see cref="SetFastFade"/>.</param>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TimedTitle>? Titles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SequenceLoudness? Loudness = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null,
-    [property: JsonIgnore] string? Format = null);
+    [property: JsonIgnore] string? Format = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
+{
+    /// <summary>The segment wins over the project; without either, the way that never changed a pixel.</summary>
+    public bool FadesFast(AssemblySegment segment) => segment.FastFade ?? FastFade ?? false;
+}
 public sealed record WordRange([property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int StartWordIndex,
     [property: JsonRequired] int EndWordIndex);
@@ -63,6 +70,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(DeleteTitle), "delete-title")]
 [JsonDerivedType(typeof(PutMusic), "put-music")]
 [JsonDerivedType(typeof(DeleteMusic), "delete-music")]
+[JsonDerivedType(typeof(SetFastFade), "fast-fade")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -88,6 +96,11 @@ public sealed record SetAudioFinish(Guid SegmentId, [property: JsonRequired] Aud
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PreserveClock = false) : AssemblyOperation;
 public sealed record SetTextFinish(Guid SegmentId, [property: JsonRequired] TextFinish? Settings) : AssemblyOperation;
 public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackMix? Settings) : AssemblyOperation;
+/// <summary>How the transparency of the picture is drawn (docs/index.html#transparencia-rapida): one value for the whole frame, which
+/// exports faster, or pixel by pixel. An option of each project and segment, never decided here.</summary>
+/// <param name="SegmentId">Null chooses for the whole project.</param>
+/// <param name="Fast">Null takes the choice back.</param>
+public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [property: JsonRequired] bool? Fast) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
 
 public sealed class AssemblyOperationException(int index, string message) : Exception(message)
@@ -128,6 +141,7 @@ public static class SequenceAssembler
         var music = new SequenceMusicEdit(original.Music, original.DurationFrames);
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
+        var fastFade = original.FastFade;
         for (var index = 0; index < commands.Count; index++)
         {
             ct.ThrowIfCancellationRequested();
@@ -248,6 +262,12 @@ public static class SequenceAssembler
                         if (finish.Settings is { } typography) SequenceFinishing.Validate(typography, text.Length, geometry);
                         Replace(segments, text with { TextFinish = finish.Settings is null ? null : new(finish.Settings) });
                         break;
+                    case SetFastFade { SegmentId: null } fade:
+                        fastFade = fade.Fast;
+                        break;
+                    case SetFastFade { SegmentId: { } fading } fade:
+                        Replace(segments, Find(segments, fading) with { FastFade = fade.Fast });
+                        break;
                     case SetTrackMix mix:
                         var trackIndex = tracks.FindIndex(t => t.Id == mix.TrackId && t.Kind == "audio");
                         if (trackIndex < 0) throw Invalid("Escolha uma faixa de áudio existente.");
@@ -279,7 +299,7 @@ public static class SequenceAssembler
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
-            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format);
+            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format, fastFade);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -325,8 +345,9 @@ public static class SequenceAssembler
         if (titles.Count != 0) tracks.Add(new(TitleTrackId, "titles", "frame", titles));
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
         if (assembly.Music is { } music) tracks.Add(SequenceMusic.Track(music));
-        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Music is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
-            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null ||
+        var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Music is not null ||
+            assembly.FastFade is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
+            assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null || s.FastFade is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.
         var under = SequenceGraphics.Strip(basis);

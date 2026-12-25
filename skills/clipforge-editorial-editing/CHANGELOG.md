@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Transparência exata ou rápida (2026-12-24).** Escolha por projeto e por trecho, com o ganho de tempo, a diferença de cor e quando cada uma ajuda. Opção, nunca padrão.
 - **Movimento vivo (2026-12-24).** `elastic` e `bounce` nas curvas; repetição e tremor da imagem em `settings.live`, com folga na escala em tela cheia. Só a pedido.
 - **Tela deitada, a base (2026-12-24).** Quem escolhe o formato, que ele não muda depois, e onde está a lista do que ainda recusa.
 - **Música sob a fala (2026-12-24).** Nova reference: só arquivo autorizado, onde fica na tela, redução pelas palavras, recusas e o que ouvir antes de entregar. Sai a regra de que música não entra. Opção, nunca padrão.

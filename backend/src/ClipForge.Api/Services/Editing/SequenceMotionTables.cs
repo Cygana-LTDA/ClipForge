@@ -60,24 +60,33 @@ internal sealed partial record SequenceRenderPlan
         return string.Join(',', chain);
     }
 
-    /// <summary>One value of transparency for each frame, computed on a picture of 2x2 and enlarged. The expression of the simple
-    /// curves (<see cref="Alpha"/>) runs on every pixel of the canvas instead, which a table of values would make much slower. The
+    /// <summary>One value of transparency for each frame, computed on a picture of 2x2 and enlarged. A shaped curve
+    /// always comes here: its table on every pixel of the canvas (<see cref="Alpha"/>) would be much slower. A simple one, when asked. The
     /// value has 256 levels, like the transparency of the video itself, so the two ways differ by one level at most.</summary>
-    private void FadeByMask(List<string> graph, int i, string value, long count, bool translucent)
+    /// <param name="composed">The filters that draw the picture, without the label of their end.</param>
+    /// <param name="translucent">Whether that picture may already be see-through somewhere.</param>
+    /// <param name="end">What comes after the fade, its label included.</param>
+    private void FadeByMask(List<string> graph, int i, string composed, string value, long count, bool translucent, string end)
     {
         graph.Add($"color=c=black:s=2x2:r={Fps},format=gray,trim=end_frame={count},geq=lum='255*({value})',scale={Width}:{Height}:flags=neighbor[m{i}]");
-        var composed = $"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p";
         if (!translucent)
         {
             graph.Add($"{composed}[c{i}]");
-            graph.Add($"[c{i}][m{i}]alphamerge[layer{i}]");
+            graph.Add($"[c{i}][m{i}]alphamerge{end}");
             return;
         }
         // What was already see-through around the picture stays so.
         graph.Add($"{composed},split=2[c{i}][s{i}]");
         graph.Add($"[s{i}]alphaextract,format=gray[a{i}]");
         graph.Add($"[a{i}][m{i}]blend=all_mode=multiply[t{i}]");
-        graph.Add($"[c{i}][t{i}]alphamerge[layer{i}]");
+        graph.Add($"[c{i}][t{i}]alphamerge{end}");
+    }
+
+    /// <summary>The transparency of a simple curve, a fade or a transition, drawn the way the segment asked for.</summary>
+    private void Fade(List<string> graph, int i, string composed, string value, long count, bool fast, bool translucent, string end)
+    {
+        if (fast && value != "1") FadeByMask(graph, i, composed, value, count, translucent, end);
+        else graph.Add($"{composed}{Alpha(value)}{end}");
     }
 
     /// <summary>Where the four corners of the padded picture go: the same arithmetic as the expressions in

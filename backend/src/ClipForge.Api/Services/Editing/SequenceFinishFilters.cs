@@ -5,7 +5,7 @@ namespace ClipForge.Api.Services.Editing;
 internal sealed partial record SequenceRenderPlan
 {
     private void FinishVideo(List<string> graph, int i, TimedFinish<VideoFinish> finish,
-        long from, long to, string opacity)
+        long from, long to, string opacity, bool fast)
     {
         var settings = finish.Settings;
         var time = $"n+{finish.Offset + from}";
@@ -49,12 +49,14 @@ internal sealed partial record SequenceRenderPlan
         graph.Add($"[fg{i}]{placed},format=yuva420p{transform},setsar=1[f{i}]");
         if (SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault("opacity")))
         {
-            FadeByMask(graph, i, $"({opacity})*({Table(Values(settings.Keys!["opacity"], 1, finish.Offset + from, to - from), "N", 0)})",
-                to - from, settings.Background == "transparent");
+            FadeByMask(graph, i, Composed(), $"({opacity})*({Table(Values(settings.Keys!["opacity"], 1, finish.Offset + from, to - from), "N", 0)})",
+                to - from, settings.Background == "transparent", $"[layer{i}]");
             return;
         }
         var alpha = Set("opacity") ? $"({opacity})*({Value("opacity", $"N+{finish.Offset + from}")})" : opacity;
-        graph.Add($"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p{Alpha(alpha)}[layer{i}]");
+        Fade(graph, i, Composed(), alpha, to - from, fast, settings.Background == "transparent", $"[layer{i}]");
+
+        string Composed() => $"[b{i}][f{i}]overlay=x=(W-w)/2:y=(H-h)/2:format=yuv420,format=yuva420p";
 
         string Corners()
         {
