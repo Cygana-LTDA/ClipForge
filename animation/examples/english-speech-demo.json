@@ -45,7 +45,7 @@
         },
         {
           "id": "0f79e51a-7000-4000-8000-000000000005",
-          "element": {"id": "text.caption", "version": 5},
+          "element": {"id": "text.caption", "version": 6},
           "startFrame": 0,
           "endFrame": 184,
           "z": 3,

@@ -44,8 +44,8 @@ novas acrescentam, para você escolher:
 
 | Entrada | O que dá para escolher |
 |---|---|
-| `text.caption` v5 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
-| `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2, `flow.handoff` v2, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
+| `text.caption` v5 e v6 | `blocks` diz onde a legenda quebra e `keywordColor`, a cor do destaque; sem ela, vale a cor da marca. Valem também na legenda dos templates abaixo. |
+| `story.*` v2, `keyword-pill.scene` v2, `curiosity.scene` v2, `dev-board.scene` v2 e v3, `flow.handoff` v2 e v3, `tech-stage.scene` v3 | O destaque segue a cor da marca. O amarelo com preto da versão anterior continua possível, por prop. |
 | `text.title-band` v2 | A faixa segue a marca, então `textColor` é obrigatória. |
 | `scene.support-desk` v4 | `area: "ad"` afasta a câmera e deixa o HD e o notebook na área que nenhum anúncio cobre. |
 | `scene.light-studio` v3 | O bloco de recados inteiro dentro da margem conservadora. |

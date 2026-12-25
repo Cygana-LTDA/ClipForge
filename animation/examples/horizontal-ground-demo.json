@@ -58,7 +58,7 @@
           "id": "f2e00000-0000-4000-8000-000001000003",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -112,7 +112,7 @@
           "id": "f2e00000-0000-4000-8000-000002000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -152,7 +152,7 @@
           "id": "f2e00000-0000-4000-8000-000003000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -192,7 +192,7 @@
           "id": "f2e00000-0000-4000-8000-000004000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -232,7 +232,7 @@
           "id": "f2e00000-0000-4000-8000-000005000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -325,7 +325,7 @@
           "id": "f2e00000-0000-4000-8000-000008000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,
@@ -410,7 +410,7 @@
           "id": "f2e00000-0000-4000-8000-000010000003",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,
@@ -490,7 +490,7 @@
           "id": "f2e00000-0000-4000-8000-000012000003",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,
@@ -771,7 +771,7 @@
           "id": "f2e00000-0000-4000-8000-000017000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 30,

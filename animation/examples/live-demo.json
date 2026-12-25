@@ -31,7 +31,7 @@
           "id": "f1f20000-0000-4000-8000-000000000002",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 90,
@@ -73,7 +73,7 @@
           "id": "f1f20000-0000-4000-8000-000000000004",
           "element": {
             "id": "diagram.icon-draw",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 90,
@@ -221,7 +221,7 @@
           "id": "f1f20000-0000-4000-8000-000000000010",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 90,

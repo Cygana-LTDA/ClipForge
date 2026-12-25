@@ -22,7 +22,7 @@
         },
         {
           "id": "f1f50003-0000-4000-8000-000100000002",
-          "element": {"id": "basic.text", "version": 1},
+          "element": {"id": "basic.text", "version": 2},
           "startFrame": 0,
           "endFrame": 100,
           "z": 1,
@@ -30,7 +30,7 @@
         },
         {
           "id": "f1f50003-0000-4000-8000-000100000003",
-          "element": {"id": "diagram.icon-draw", "version": 1},
+          "element": {"id": "diagram.icon-draw", "version": 2},
           "startFrame": 0,
           "endFrame": 100,
           "z": 2,
@@ -38,7 +38,7 @@
         },
         {
           "id": "f1f50003-0000-4000-8000-000100000004",
-          "element": {"id": "diagram.icon-draw", "version": 1},
+          "element": {"id": "diagram.icon-draw", "version": 2},
           "startFrame": 0,
           "endFrame": 100,
           "z": 3,
@@ -78,7 +78,7 @@
         },
         {
           "id": "f1f50003-0000-4000-8000-000100000007",
-          "element": {"id": "diagram.icon-draw", "version": 1},
+          "element": {"id": "diagram.icon-draw", "version": 2},
           "startFrame": 0,
           "endFrame": 100,
           "z": 6,
@@ -167,7 +167,7 @@
         },
         {
           "id": "f1f50003-0000-4000-8000-000200000002",
-          "element": {"id": "basic.text", "version": 1},
+          "element": {"id": "basic.text", "version": 2},
           "startFrame": 0,
           "endFrame": 50,
           "z": 1,

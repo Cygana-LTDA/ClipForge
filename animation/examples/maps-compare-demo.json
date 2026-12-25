@@ -221,7 +221,7 @@
           "id": "3a95b000-0000-4000-8000-000000000004",
           "element": {
             "id": "map.reveal",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 45,

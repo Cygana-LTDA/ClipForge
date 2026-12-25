@@ -59,7 +59,7 @@
         },
         {
           "id": "7d20c4a1-5e36-4b7a-9c30-000000000006",
-          "element": {"id": "text.caption", "version": 5},
+          "element": {"id": "text.caption", "version": 6},
           "startFrame": 0,
           "endFrame": 255,
           "z": 4,

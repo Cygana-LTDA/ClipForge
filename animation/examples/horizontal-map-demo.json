@@ -284,7 +284,7 @@
           "id": "f2f00000-0000-4000-8000-200000000008",
           "element": {
             "id": "map.reveal",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,
@@ -335,7 +335,7 @@
           "id": "f2f00000-0000-4000-8000-200000000011",
           "element": {
             "id": "map.reveal",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,
@@ -358,7 +358,7 @@
           "id": "f2f00000-0000-4000-8000-200000000012",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,
@@ -426,7 +426,7 @@
           "id": "f2f00000-0000-4000-8000-200000000017",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 50,
@@ -442,7 +442,7 @@
           "id": "f2f00000-0000-4000-8000-200000000018",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 50,

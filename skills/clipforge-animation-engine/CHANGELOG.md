@@ -12,6 +12,7 @@
   - `diagram.icon-draw` v2 (base do `laptop`), `data.bar-reveal` v2 (`max`), `basic.text` v2 (`anchor`), `text.caption` v6 (`keywordTextColor`) e `map.reveal` v2 (`centerLongitude`).
   - Erro `props.route.crosses_border` na validação e avisos `lint.caption.keyword_contrast` e, por vínculo, `lint.text.wobble`.
   - `dev-board.scene` v3 e `flow.handoff` v3: o mesmo `laptop` de base fechada.
+  - Guias de marca indicam essas v3; os exemplos passam à versão nova onde ela desenha igual.
 
 - **Três ajustes pequenos (2026-12-24).** Nenhum desenho muda.
   - Quadro ou trecho visto sozinho depois do fim do vídeo da camada sai como na peça inteira, sem `render.video_start_after_end` (`references/elements-media.md`).

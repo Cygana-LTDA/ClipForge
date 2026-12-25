@@ -259,7 +259,7 @@
           "id": "f2da0000-0000-4000-8000-000100000003",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 50,
@@ -299,7 +299,7 @@
           "id": "f2da0000-0000-4000-8000-000100000006",
           "element": {
             "id": "data.bar-reveal",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 60,
@@ -321,7 +321,7 @@
           "id": "f2da0000-0000-4000-8000-000100000007",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 60,
@@ -361,7 +361,7 @@
           "id": "f2da0000-0000-4000-8000-000100000010",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 50,
@@ -409,7 +409,7 @@
           "id": "f2da0000-0000-4000-8000-000100000012",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 50,
@@ -471,7 +471,7 @@
           "id": "f2da0000-0000-4000-8000-000100000016",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 110,
@@ -546,7 +546,7 @@
           "id": "f2da0000-0000-4000-8000-000100000020",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 200,
@@ -586,7 +586,7 @@
           "id": "f2da0000-0000-4000-8000-000100000023",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 60,
@@ -627,7 +627,7 @@
           "id": "f2da0000-0000-4000-8000-000100000025",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 60,
@@ -697,7 +697,7 @@
           "id": "f2da0000-0000-4000-8000-000100000030",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 70,
@@ -768,7 +768,7 @@
           "id": "f2da0000-0000-4000-8000-000100000035",
           "element": {
             "id": "basic.text",
-            "version": 1
+            "version": 2
           },
           "startFrame": 0,
           "endFrame": 40,

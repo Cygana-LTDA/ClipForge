@@ -24,7 +24,7 @@ export const atomxGuide: BrandGuideSource = {
   ],
   templates: [
     { id: 'tech-stage.scene', versions: [3], use: 'Explicação técnica narrada de rede, com mockup e tabela de specs.' },
-    { id: 'dev-board.scene', versions: [2], use: 'Diagrama de rede que se constrói passo a passo.' },
+    { id: 'dev-board.scene', versions: [3], use: 'Diagrama de rede que se constrói passo a passo.' },
   ],
   sources: familySources('atomx'),
 };
