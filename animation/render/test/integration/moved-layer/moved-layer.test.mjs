@@ -50,6 +50,10 @@ const land = (n, content, pivotX, pivotY) => layer(n, 'motion.move', {
   // Beside `test.bare`: every prop is written.
   content: id(content), pivotX, pivotY, x: { value: 0 }, opacity: { value: 1 }, y: arrive(-700, 0, 'bounce(2,0.25)'), scale: arrive(0.6, 1, 'elastic(2,0.1)'), rotation: arrive(-8, 0, 'elastic(1,0.3)', { repeat: { mode: 'restart', passes: 2, pauseFrames: 9 } }),
 });
+// A layer that turns along a curve, with the line it leaves behind.
+const walk = (n, content, nodes, anchorX, anchorY) => layer(n, 'motion.path', {
+  path: { nodes }, progress: { points: [{ frame: 0, value: 0 }, { frame: 48, value: 1 }] }, layers: [{ content: id(content), anchorX, anchorY }], direction: 'rotate', line: 'stay', lineStyle: 'dashed',
+});
 const text = (n, value, y, size) => layer(n, 'basic.text', { text: value, x: 540, y, size });
 const scene = (n, layers) => ({ id: id(n), name: 'Cena ' + n, kind: 'layers', timing: { durationFrames: SCENE }, layers });
 
@@ -63,7 +67,8 @@ const VERTICAL_SCREEN = {
       layer(104, 'diagram.icon-draw', { name: 'gear', x: 400, y: 1240, size: 280, strokeWidth: 7, drawFrames: 6 }),
       move(110, 102, 540, 420), move(111, 103, 540, 900), move(112, 104, 540, 1380),
     ]),
-    scene(2, [text(202, 'Movimento é ritmo', 420, 92), move(210, 202, 540, 420)]),
+    scene(2, [text(202, 'Movimento é ritmo', 420, 92), move(210, 202, 540, 420),
+      text(204, 'Pela curva', 1500, 70), walk(212, 204, [{ x: 200, y: 1650 }, { x: 540, y: 1330 }, { x: 860, y: 1610 }], 540, 1500)]),
     scene(3, [text(302, 'Movimento é ritmo', 420, 92), swing(310, 302, 540, 420)]),
   ],
   // `test.bare` is not in the catalogue, so it and its host enter the second scene after the document is validated. A
@@ -80,7 +85,8 @@ const HORIZONTAL_SCREEN = {
   format: HORIZONTAL,
   scenes: [
     scene(1, [wideText(102, 'Movimento é ritmo', 300), move(110, 102, 560, 300)]),
-    scene(2, [wideText(202, 'Movimento é ritmo', 300), move(210, 202, 560, 300)]),
+    scene(2, [wideText(202, 'Movimento é ritmo', 300), move(210, 202, 560, 300),
+      wideText(204, 'Pela curva', 760), walk(212, 204, [{ x: 330, y: 860 }, { x: 960, y: 640 }, { x: 1500, y: 880 }], 560, 760)]),
     scene(3, [wideText(302, 'Movimento é ritmo', 300), swing(310, 302, 560, 300)]),
   ],
   added: [

@@ -71,7 +71,8 @@
             "stopSize": 26,
             "stopsShow": "reached",
             "highlights": [{"code": "BR", "color": "#24506B"}, {"code": "PT", "color": "#24506B"}, {"code": "KE", "color": "#24506B"}],
-            "focus": ["BR", "PT", "KE"]
+            "focus": ["BR", "PT", "KE"],
+            "right": 860
           }
         }
       ]

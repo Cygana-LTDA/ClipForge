@@ -97,6 +97,8 @@ Linha entre 2 a 8 paradas, que pode se desenhar e levar camadas da cena (um avi�
 - Fila, direção e linha são as do [`motion.path`](elements-frames.md), e valem as mesmas regras de escolha. `layers` vazio
   deixa só a linha.
 - `stopSize` marca as paradas; 0 não marca. `stopsShow: "reached"` mostra a marca e o nome só quando a rota chega.
+- O nome fica ao lado da parada, e perto da borda pode sair da área segura (o lint aponta `labelSide`): mude o lado ou
+  diminua a caixa.
 - `highlights` pinta países, sem entrada. Para a entrada, ponha um `map.reveal` por baixo com o mesmo `focus`,
   `projection` e caixa, e `land: false` na rota.
 - **A rota cruza a borda do mapa** (Nova York a Tóquio): a mensagem traz a `centerLongitude` que gira o mapa. Um
