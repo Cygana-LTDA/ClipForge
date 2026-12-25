@@ -18,7 +18,7 @@ import { territoryMorphEntry } from '../elements/map/territory-morph/manifest.ts
 import { mapsCompareEntry } from '../templates/maps/compare/manifest.ts';
 import { mapsTimelineEntry } from '../templates/maps/timeline/manifest.ts';
 import { solidEntry } from '../elements/basic/solid/manifest.ts';
-import { textEntry } from '../elements/basic/text/manifest.ts';
+import { textEntry, textEntryV2 } from '../elements/basic/text/manifest.ts';
 import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
 import { lineChartEntry, lineChartEntryV2 } from '../elements/data/line-chart/manifest.ts';
 import { numberTickerEntry } from '../elements/data/number-ticker/manifest.ts';
@@ -30,7 +30,7 @@ import { grainEntry } from '../elements/texture/grain/manifest.ts';
 import { titleCardEntry } from '../templates/basic/title-card/manifest.ts';
 import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5, captionEntryV6 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -90,7 +90,7 @@ import { splitScreenEntry } from '../elements/layout/split-screen/manifest.ts';
 import { counterMetricEntry } from '../elements/data/counter-metric/manifest.ts';
 import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
 import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
-import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
+import { barRevealEntry, barRevealEntryV2 } from '../elements/data/bar-reveal/manifest.ts';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 import { acronymRevealEntry } from '../elements/text/acronym-reveal/manifest.ts';
 import { titlePopEntry } from '../elements/text/title-pop/manifest.ts';
@@ -140,6 +140,7 @@ export const templateEntries: readonly CatalogEntry[] = [
 export const elementEntries: readonly CatalogEntry[] = [
   solidEntry,
   textEntry,
+  textEntryV2,
   lineChartEntry,
   lineChartEntryV2,
   numberTickerEntry,
@@ -155,6 +156,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   captionEntryV3,
   captionEntryV4,
   captionEntryV5,
+  captionEntryV6,
   selectionBoxEntry,
   selectionBoxEntryV2,
   chipEntry,
@@ -225,6 +227,7 @@ export const elementEntries: readonly CatalogEntry[] = [
   statCardEntry,
   progressRingEntry,
   barRevealEntry,
+  barRevealEntryV2,
   timelineScrollEntry,
   acronymRevealEntry,
   titlePopEntry,

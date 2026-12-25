@@ -7,7 +7,7 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
 |---|---|
 | `data.counter-metric` v1 | um número que conta e para junto com a linha embaixo dele |
 | `data.stat-card` v1 | de um a três cards iguais, cada um com número e rótulo |
-| `data.bar-reveal` v1 | barras horizontais que crescem do zero |
+| `data.bar-reveal` v2 | barras horizontais que crescem do zero; `max` diz o valor da barra cheia |
 | `data.progress-ring` v1 | anel que avança um passo por item conferido |
 | `data.timeline-scroll` v1 | etapas numa linha vertical; a câmera para em cada uma |
 | `ui.progress-bar` v1 | barra que enche com o tempo ou com pontos escritos; não mostra dado |
@@ -21,6 +21,8 @@ Exemplo de todos: `animation/examples/metrics-demo.json`. Gráfico de linha e n�
 - O número termina exatamente no valor do dado, e as casas não mudam durante a contagem.
 - Tempo: `cueWord` ou `cueWords` (índice da palavra na transcrição) no lugar de `startAt` e do intervalo da marca.
 - `emphasis` põe um item só na cor da marca. Sem ele, nenhum se destaca.
+- No `data.bar-reveal`, sem `max` o maior valor enche a trilha. Em porcentagem use a v2 com `max: 100`, e 70 enche 70%.
+  Um valor acima de `max` falha o quadro.
 
 ## Quando usar cada um
 

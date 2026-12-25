@@ -8,7 +8,7 @@ import type { CatalogComponent, ComponentRegistry } from '../runtime/composition
 import { Solid } from '../elements/basic/solid/Solid.tsx';
 import { solidEntry } from '../elements/basic/solid/manifest.ts';
 import { Text } from '../elements/basic/text/Text.tsx';
-import { textEntry } from '../elements/basic/text/manifest.ts';
+import { textEntry, textEntryV2 } from '../elements/basic/text/manifest.ts';
 import { GhostIcon } from '../elements/data/ghost-icon/GhostIcon.tsx';
 import { ghostIconEntry } from '../elements/data/ghost-icon/manifest.ts';
 import { DataLineChart, DataLineChartV2 } from '../elements/data/line-chart/DataLineChart.tsx';
@@ -31,7 +31,7 @@ import { DataSoundMetric, DataSoundMetricV2, DataSoundMetricV3 } from '../templa
 import { dataSoundMetricEntry, dataSoundMetricEntryV2, dataSoundMetricEntryV3 } from '../templates/data-sound/metric/manifest.ts';
 import { DataSoundSequence, DataSoundSequenceV2, DataSoundSequenceV3 } from '../templates/data-sound/sequence/DataSoundSequence.tsx';
 import { dataSoundSequenceEntry, dataSoundSequenceEntryV2, dataSoundSequenceEntryV3 } from '../templates/data-sound/sequence/manifest.ts';
-import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5 } from '../elements/text/caption/manifest.ts';
+import { captionEntry, captionEntryV2, captionEntryV3, captionEntryV4, captionEntryV5, captionEntryV6 } from '../elements/text/caption/manifest.ts';
 import { selectionBoxEntry, selectionBoxEntryV2 } from '../elements/text/selection-box/manifest.ts';
 import { chipEntry, chipEntryV2, chipEntryV3 } from '../elements/label/chip/manifest.ts';
 import { leaderLineEntry } from '../elements/label/leader-line/manifest.ts';
@@ -167,7 +167,7 @@ import { statCardEntry } from '../elements/data/stat-card/manifest.ts';
 import { StatCard } from '../elements/data/stat-card/StatCard.tsx';
 import { progressRingEntry } from '../elements/data/progress-ring/manifest.ts';
 import { ProgressRing } from '../elements/data/progress-ring/ProgressRing.tsx';
-import { barRevealEntry } from '../elements/data/bar-reveal/manifest.ts';
+import { barRevealEntry, barRevealEntryV2 } from '../elements/data/bar-reveal/manifest.ts';
 import { BarReveal } from '../elements/data/bar-reveal/BarReveal.tsx';
 import { timelineScrollEntry } from '../elements/data/timeline-scroll/manifest.ts';
 import { TimelineScroll } from '../elements/data/timeline-scroll/TimelineScroll.tsx';
@@ -238,6 +238,7 @@ export const components: ComponentRegistry = {
   elements: register([
     [solidEntry, Solid],
     [textEntry, Text],
+    [textEntryV2, Text],
     [lineChartEntry, DataLineChart],
     [lineChartEntryV2, DataLineChartV2],
     [numberTickerEntry, NumberTicker],
@@ -253,6 +254,7 @@ export const components: ComponentRegistry = {
     [captionEntryV3, CaptionV3],
     [captionEntryV4, CaptionV3],
     [captionEntryV5, CaptionV5],
+    [captionEntryV6, CaptionV5],
     [selectionBoxEntry, SelectionBox],
     [selectionBoxEntryV2, SelectionBoxV2],
     [chipEntry, Chip],
@@ -323,6 +325,7 @@ export const components: ComponentRegistry = {
     [statCardEntry, StatCard],
     [progressRingEntry, ProgressRing],
     [barRevealEntry, BarReveal],
+    [barRevealEntryV2, BarReveal],
     [timelineScrollEntry, TimelineScroll],
     [acronymRevealEntry, AcronymReveal],
     [titlePopEntry, TitlePop],

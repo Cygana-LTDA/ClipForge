@@ -21,7 +21,7 @@ const LABEL_GAP = 40;
 /** Horizontal: the unit is a text of support, and 60% of these numbers would be 34 to 38 px. */
 const LEAST_UNIT = 40;
 
-/** data.bar-reveal v1. */
+/** data.bar-reveal v1 and v2 (`max`). */
 export function BarReveal({ props }: { props: BarRevealProps }) {
   const frame = useFrame();
   const { motion, gesture } = useBrand();
@@ -30,7 +30,7 @@ export function BarReveal({ props }: { props: BarRevealProps }) {
   const display = useFontFamily('display');
   const body = useFontFamily('body');
   const series = useDataSeries(props.dataRef);
-  const { values, shares } = barShares(series, props.labels);
+  const { values, shares } = barShares(series, props.labels, props.max);
   const cues = useCues(values.length, props.cueWords, gesture.staggerFrames, props.startAt);
   const unit = props.unit ?? series.unit;
   // One format for the group: the value with more decimals decides, so the numbers line up.

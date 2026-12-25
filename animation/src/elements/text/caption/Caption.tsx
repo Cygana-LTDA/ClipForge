@@ -27,6 +27,7 @@ export function ContainerCaption({ mode, props, mark, version = 1 }: { mode: Cap
   const keyword = useColor(props.keywordColor ?? (version >= 5 ? KEYWORD_BRAND_COLOR : KEYWORD_DEFAULT_COLOR)[mode]);
   const upcoming = useColor(props.upcomingColor);
   const background = useColor('bg');
+  const keywordText = useColor(props.keywordTextColor ?? props.color);
   const family = useFontFamily('display');
   const windowStart = absoluteFrame - frame;
   const chunks = captionChunks(words, windowStart, windowStart + durationInFrames, captionRules({ mode, maxWords: props.maxWords, blocks: props.blocks }, captionSense(version)));
@@ -40,7 +41,7 @@ export function ContainerCaption({ mode, props, mark, version = 1 }: { mode: Cap
       textCase={props.textCase}
       y={props.y}
       size={props.size}
-      colors={{ text, keyword, upcoming, background }}
+      colors={{ text, keyword, upcoming, background, keywordText }}
       fontFamily={family}
       mark={mark}
     />
@@ -65,7 +66,7 @@ export function CaptionV3({ props }: { props: CaptionPropsV2 }) {
   return <BrandOrPlain props={props} version={3} />;
 }
 
-/** text.caption v5: the blocks of the author, English words in the cut and the brand color in the highlight. */
+/** text.caption v5: the blocks of the author, English words in the cut and the brand color in the highlight. v6 is v5 with `keywordTextColor`. */
 export function CaptionV5({ props }: { props: CaptionPropsV2 }) {
   return <BrandOrPlain props={props} version={5} />;
 }

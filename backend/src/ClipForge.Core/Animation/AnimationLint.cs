@@ -38,7 +38,7 @@ public static partial class AnimationLint
         "lint.transition.event_covered", "lint.transition.reading_time",
         // Caption over a face, a text or something that moves, and its change of tone inside a sentence
         // (animation/src/lint/caption-objects.ts and caption-tone.ts).
-        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence",
+        "lint.caption.object_overlap", "lint.caption.tone_mid_sentence", "lint.caption.keyword_contrast",
         // What goes wrong only on the horizontal screen (animation/src/lint/wide-screen.ts).
         "lint.picture.cropped", "lint.text.touching",
         // Text that a motion.move makes wobble more than a phone lets one read (animation/src/lint/text-wobble.ts).
@@ -168,7 +168,7 @@ public static partial class AnimationLint
             or "template.dev_board.pen_over_text" or "lint.text.small" or "lint.lottie.text_unmeasured"
             or "lint.transition.event_covered" or "lint.transition.reading_time"
             or "lint.picture.cropped" or "lint.text.touching"
-            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence"
+            or "lint.caption.object_overlap" or "lint.caption.tone_mid_sentence" or "lint.caption.keyword_contrast"
             or "lint.text.wobble" or "lint.pattern.text_covered" or "lint.pattern.copy_off_screen" or "lint.flash.red" or "lint.flash.sustained" or "lint.flash.stripes" => AnimationIssue.WarningSeverity,
         _ => AnimationIssue.ErrorSeverity,
     };

@@ -181,6 +181,17 @@ export const captionEntryV5 = defineEntry({
   },
 });
 
+/** `text.caption` v6: v5 with the color of the letters inside the pill of a keyword (`keywordTextColor`). */
+export const captionEntryV6 = defineEntry({
+  ...captionEntryV5,
+  version: 6,
+  description: 'Legenda sincronizada às palavras da transcrição da narração: a v5, com a cor das letras dentro do destaque da pílula à escolha.',
+  props: {
+    ...captionEntryV5.props,
+    keywordTextColor: { type: 'color', required: false, label: 'Cor do texto no destaque', description: 'Só na pílula sem fase: as letras da palavra-chave dentro do destaque. Sem valor, a cor do texto. Com destaque claro, use uma cor escura.' },
+  },
+});
+
 export interface CaptionPropsV2 extends CaptionFieldProps {
   mode: (typeof CAPTION_MODES_V2)[number];
   tone?: CaptionTone;
@@ -200,6 +211,8 @@ export interface CaptionFieldProps {
   size?: number;
   /** From v5 on. */
   blocks?: CaptionBlock[];
+  /** From v6 on. */
+  keywordTextColor?: string;
 }
 
 export interface CaptionProps extends CaptionFieldProps {

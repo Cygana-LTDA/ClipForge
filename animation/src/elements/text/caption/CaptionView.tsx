@@ -26,6 +26,8 @@ export interface CaptionColors {
   upcoming: string;
   /** Background, for the hollow SelectionBox handles. */
   background: string;
+  /** Letters inside the pill of a keyword. */
+  keywordText: string;
 }
 
 export interface CaptionViewProps {
@@ -94,7 +96,7 @@ function wordStyle(mode: CaptionMode, word: ResolvedWord, frame: number, keyword
       const t = frame - word.startFrame;
       if (!keyword || t < 0) return { color: colors.text, textShadow: SOFT_SHADOW };
       return {
-        color: colors.text,
+        color: colors.keywordText,
         background: colors.keyword,
         borderRadius: '0.6em',
         padding: '0.04em 0.3em 0.1em',

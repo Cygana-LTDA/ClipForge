@@ -26,7 +26,20 @@ export const textEntry = defineEntry({
   },
 });
 
+/** `basic.text` v2: v1 with what x points at (`anchor`). With `center`, the same pixels as v1. */
+export const textEntryV2 = defineEntry({
+  ...textEntry,
+  version: 2,
+  description: 'Bloco de texto posicionado pelo centro ou pela borda esquerda ou direita.',
+  props: {
+    ...textEntry.props,
+    anchor: { type: 'enum', required: false, default: 'center', values: ['center', 'left', 'right'], label: 'O x marca', description: 'center: o meio do bloco. left ou right: a borda desse lado. align só alinha as linhas dentro do bloco.' },
+  },
+});
+
 export interface TextProps {
+  /** From v2 on. */
+  anchor?: 'center' | 'left' | 'right';
   text: string;
   x: number;
   y: number;

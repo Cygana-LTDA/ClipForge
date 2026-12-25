@@ -214,9 +214,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Motor de animação
 
-139. **Faltas que o vídeo de prova deitado mostrou.** `data.bar-reveal` enche a barra com o maior valor, então 70% parece 100%: falta
-    uma opção de máximo. `basic.text` com `align: left` ainda usa `x` como o meio do bloco, e o texto corta. `text.caption` em
-    `pill` com destaque de cor clara fica sem contraste. Detalhes em `artifacts/horizontal-2026-12/relatorios/etapa2-prova.md`.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
 148. **Lint lento em vídeo longo.** Levou 39 min num vídeo de 10 min 24 s, quase sete vezes o tempo do render.

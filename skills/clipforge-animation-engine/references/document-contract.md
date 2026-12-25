@@ -106,8 +106,9 @@ Só quando o pedido diz horizontal: `version` 2, `width` 1920, `height` 1080.
 - Só servem templates e elementos com 1920 × 1080 em `constraints.sizes`; o
   padrão e a faixa de cada prop são os de `formats.horizontal`, quando a entrada
   o tem (em `basic.text`, `x` 0–1920 e `y` 0–1080, com o meio da tela como
-  padrão; `x` é sempre o meio do bloco, e `align` só alinha as linhas dentro dele: na margem
-  esquerda, some metade da largura do texto a `x`, senão ele corta). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
+  padrão; `align` só alinha as linhas dentro do bloco. `x` é o meio do bloco, e no
+  `basic.text` v2, com `anchor: "left"` ou `"right"`, passa a ser essa borda; o bloco então quebra antes da margem
+  oposta). Os outros dão `constraint.size_unsupported`: ainda não têm arranjo para essa
   tela, e nenhum é esticado, cortado ou posto no meio com barras.
   Para listar os que servem: `$manifest.elements | Where-Object { $_.constraints.sizes.width -contains 1920 } | Select-Object id, version`
   (o mesmo com `templates`). O arranjo deitado de cada família está na reference dela.
