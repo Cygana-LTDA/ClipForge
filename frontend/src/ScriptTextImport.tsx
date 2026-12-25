@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { previewScript, readResearchRevision } from './productionEditorialApi'
 import type { ResearchClaim, ScriptDetail, ScriptDocument, ScriptParagraph, ScriptPreview, ScriptSection } from './productionEditorialApi'
+import { scriptTextProblem } from './scriptLimits'
 
 const sections = [
   { kind: 'hook', title: 'Gancho' },
@@ -86,10 +87,8 @@ export default function ScriptTextImport({ state, disabled, onApply }: {
           id: crypto.randomUUID(), text, kind: '' as const, claimIds: [], pauseAfterMilliseconds: 0,
         })),
       }))
-      const count = nextDraft.reduce((sum, section) => sum + section.paragraphs.length, 0)
-      if (!title.trim() || count > 200 || nextDraft.length < 1 || nextDraft.length > 40 || nextDraft.some(section => !section.paragraphs.length))
-        throw new Error(structure === 'free' ? 'Preencha o título e o texto: de 1 a 40 blocos, nenhum vazio, com até 200 parágrafos no total.'
-          : 'Preencha o título e os quatro blocos, com até 200 parágrafos no total.')
+      const problem = scriptTextProblem(title, nextDraft.map(section => section.paragraphs.length), structure)
+      if (problem) throw new Error(problem)
       const research = await readResearchRevision(state.productionProjectId, state.researchRevisionId, controller.signal)
       if (controller.signal.aborted) return
       setClaims(research.document.claims); setDraft(nextDraft)

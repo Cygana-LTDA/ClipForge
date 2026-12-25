@@ -5,6 +5,8 @@ import SourceStage from './SourceStage'
 import { regionBetween } from './sequenceFraming'
 import type { RegionPercent } from './sequenceFraming'
 import { whyRefused } from './sequenceFormat'
+import { describeCamera, describeEnlargement } from './sequencePerson'
+import type { PersonFraming } from './sequencePerson'
 import { useSequenceScreen } from './useSequenceScreen'
 
 type ReframeOperation = Extract<Operation, { op: 'finish-video' }>
@@ -18,10 +20,14 @@ type Finding = {
   samples: Sample[]; evidenceFrames: number[]; operation?: ReframeOperation
   /** Stretches of a followed path where the person was not seen or moved too fast. The end is exclusive. */
   review?: { startFrame: number; endFrame: number; reason: string }[]
+  /** Only in the horizontal: why there is no window, in words that say what to do, and how much the window is enlarged. */
+  message?: string; enlargement?: number
 }
 type Report = {
   method: string; minConfidence: number; omittedItems: number; omittedGaps: number; externalTextGeometryPreserved: boolean
   findings: Finding[]; evidence: Evidence[]
+  /** Only in the horizontal: the choices, as they were used. */
+  personFraming?: PersonFraming
 }
 
 const reasons: Record<string, string> = {
@@ -33,6 +39,8 @@ const reasons: Record<string, string> = {
   'detector-unavailable': 'O detector local está indisponível. Confira a configuração do Python e NumPy ou marque uma região para um detalhe parado.',
   'unsupported-aspect': 'A proporção da origem ficou fora da faixa de análise.',
   'manual-geometry': 'O enquadramento contém rotação, âncora personalizada, transparência ou movimento manual. Revise o trecho na Montagem.',
+  'more-than-one': 'Há mais de uma pessoa possível. Marque uma região em volta de quem seguir.',
+  'person-too-large': 'A pessoa não cabe na janela deste tamanho.',
   'subject-movement': 'A região variou demais para um enquadramento estático confiável.',
   'no-static-fit': 'As regiões observadas ficaram fora do mesmo enquadramento estático seguro.',
   'historical-projection': 'A conversão desta revisão histórica afetaria a projeção da faixa ou do texto. Confira a montagem manualmente.',
@@ -52,6 +60,7 @@ const reviewReasons: Record<string, string> = {
   'more-than-one': 'há mais de uma pessoa possível',
   'fast-move': 'movimento rápido demais para a câmera',
   'person-outside': 'a pessoa sai do recorte',
+  'seam-jump': 'a emenda pula',
 }
 const labels = { safe: 'Região visível nas amostras', gap: 'Revisão manual', proposal: 'Proposta estática' }
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
@@ -101,6 +110,7 @@ export function SequenceReframeReport({ path, link, stage, prepareLegibility }: 
   return <section className="sequence-reframe-report" aria-label="Resultado de reenquadramento">
     <p>{report.method === 'explicit-source-region-v1' ? 'Região fixa informada para o item.' :
       `Observações locais de uma pessoa por tomada. Limiar ${percent.format(report.minConfidence)}.`}</p>
+    {report.personFraming && <p>Escolhas usadas: janela {number.format(report.personFraming.size)} · {describeCamera(report.personFraming)}.</p>}
     {report.omittedItems > 0 && <p role="status">{report.omittedItems} item(ns) fora do limite. Execute janelas menores.</p>}
     {report.omittedGaps > 0 && <p role="status">{report.omittedGaps} lacuna(s) fora do limite. Execute janelas menores.</p>}
     {report.findings.map((finding, index) =>
@@ -122,7 +132,7 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
 }) {
   const initial = finding.evidenceFrames.find(frame => finding.samples.some(sample => sample.frame === frame &&
     (finding.status === 'gap' ? sample.gap || (sample.confidence ?? 1) < minConfidence : sample.region))) ?? finding.evidenceFrames[0]
-  const { refused } = useSequenceScreen()
+  const { refused, format } = useSequenceScreen()
   const closed = finding.operation && refused.operations.has(finding.operation.op)
   const [frame, setFrame] = useState(initial)
   const [message, setMessage] = useState('')
@@ -132,11 +142,14 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
   const region = observation?.region
   const framing = finding.operation?.settings?.framing
   const settings = framing ? undefined : finding.operation?.settings?.keys
+  // The horizontal always proposes a window, and one point is a camera that stays still.
+  const still = format.name === 'horizontal' && framing?.points.length === 1
   return <details className="sequence-reframe-finding">
-    <summary>{framing ? 'Proposta que segue a pessoa' : labels[finding.status]} · {finding.startFrame}–{finding.endFrame}{finding.label && ` · ${finding.label}`}</summary>
-    {finding.reason && <p>{reasons[finding.reason]}</p>}
+    <summary>{still ? 'Proposta com a câmera parada' : framing ? 'Proposta que segue a pessoa' : labels[finding.status]} · {finding.startFrame}–{finding.endFrame}{finding.label && ` · ${finding.label}`}</summary>
+    {finding.reason && <p>{finding.message ?? reasons[finding.reason]}</p>}
     {finding.cuts.length > 0 && <p>Possíveis cortes nos quadros {finding.cuts.join(', ')}.</p>}
     {framing && <p>Tela cheia, {framing.points.length} ponto(s) de enquadramento.</p>}
+    {finding.enlargement !== undefined && <p>{describeEnlargement(finding.enlargement)}</p>}
     {!!finding.review?.length && <>
       <p>Confira estes trechos antes de aceitar. Neles o recorte continua, mas pode não mostrar a pessoa:</p>
       <ul>{finding.review.map(mark => <li key={mark.startFrame}>Quadros {mark.startFrame}–{mark.endFrame}: {reviewReasons[mark.reason] ?? mark.reason}</li>)}</ul>

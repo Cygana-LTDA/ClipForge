@@ -572,6 +572,7 @@
         <li><strong>Original inteiro.</strong> Num original 16:9, <code>size</code> 1 já mostra tudo: o estado é <code>safe</code>, sem operação.</li>
       </ul>
       <p>O cálculo fica em <code>SequenceHorizontalPerson</code> (Core), sem mídia. O pedido <code>reframing</code> de uma sequência deitada exige <code>personFraming</code>; na vertical, e nas outras revisões, o campo é recusado. Sem ele, o texto do pedido e a assinatura do resultado são os de antes. O resultado é um <code>finish-video</code>, aplicado como veio. Num original de outra proporção ou de pixel não quadrado, a medida usa o tamanho mostrado na tela.</p>
+      <p>Na tela, o modo de reenquadramento da deitada pede o tamanho, sem nenhum marcado, e mostra os outros valores antes de enviar (<code>frontend/src/sequencePerson.ts</code>). A tela manda todos, para o que se lê ser o que vale.</p>
       <h4 id="musica-sequencia">Música na sequência</h4>
       <p>A sequência aceita uma música sob a fala, só de um arquivo local que o usuário autorizou. O ClipForge não busca nem baixa música.</p>
       <ul>

@@ -86,6 +86,15 @@ test('the horizontal finishing has the limits and the presets the API gives for 
   assert.deepEqual(own.framing, { canvasAspect: 16 / 9, maxPoints: 64 })
 })
 
+test('a block the API does not give for the horizontal yet stays the general one', () => {
+  const screen = sequenceScreen('horizontal', formats)
+  const { video, videoPresets, canvasAspect } = limits
+  const own = finishingOn({ ...screen, limits: { video, videoPresets, canvasAspect } as unknown as typeof limits }, finishing)
+  assert.equal(own.video, video)
+  assert.equal(own.textPresets, finishing.textPresets)
+  assert.equal(own.title, finishing.title)
+})
+
 test('captions, cutouts and boards follow the screen', () => {
   const [standing, lying] = [frameFormat(), frameFormat('horizontal')]
   assert.deepEqual(restingCaption(standing), { x: 540, y: 1500 })

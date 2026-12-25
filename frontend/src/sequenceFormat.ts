@@ -88,8 +88,9 @@ export const restingCaption = ({ width, captionArea }: FrameFormat) =>
 /** The finishing limits and starting positions of this screen. The general block of the capabilities is the one of the vertical. */
 export function finishingOn({ limits }: SequenceScreen, finishing: FinishCapabilities): FinishCapabilities {
   if (!limits) return finishing
-  const { video, videoPresets, title, timedTitle, textPresets, canvasAspect } = limits
-  return { ...finishing, video, videoPresets, title, timedTitle, textPresets, framing: { ...finishing.framing, canvasAspect } }
+  // A block this screen does not have yet stays the general one: what needs it is still refused.
+  const { canvasAspect, ...own } = limits
+  return { ...finishing, ...own, framing: { ...finishing.framing, canvasAspect } }
 }
 
 /** Shapes of the cutout offered by name. The first one fills the screen and the second takes half of it. */
