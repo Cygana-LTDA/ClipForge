@@ -76,7 +76,8 @@ Vale para qualquer agente, em qualquer Skill.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: abaixo do normal e com teto de
   RAM (`--list`, `--status`). Há duas faixas na máquina, com um pedido por vez em cada: a rápida, para
   o que não renderiza e deve acabar em até 2 min, e a geral. Uma rodada focada não espera um
-  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Ao terminar uma mudança,
+  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Antes da fila ele diz o tempo previsto, somado
+  dos testes pedidos; «palpite» quer dizer que algum deles nunca rodou aqui, e o pedido não passa à frente. Ao terminar uma mudança,
   `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
   importa), sem os testes de render (a marca
   `render` vai no arquivo que usa FFmpeg, navegador ou Blender e leva mais de 10 s sozinho);

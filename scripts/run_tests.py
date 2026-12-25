@@ -1270,6 +1270,7 @@ def known_seconds(suite: str, args: list[str], quick: bool) -> float | None:
 # this machine has its own numbers. Compiling is most of what such a run uses, so it is told apart.
 DOTNET_BUILD_MIB = {"api": 860, "core": 330}
 DOTNET_TEST_MIB = 450
+DOTNET_BUILD_S = 15             # after a change of some files; it is what best fits the focused runs of 24/12/2026
 
 
 def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
@@ -1417,21 +1418,202 @@ def golden_seconds(args: list[str]) -> float | None:
     return max(sum(alone) / golden_jobs(args), max(alone)) if alone else None
 
 
+# --- what a focused run nobody made before should take: the tests it chooses, each by what it took the last time ---
+#
+# One of 404 s went in as one of 30 (24/12/2026): every request that was new counted the same.
+
+START_S = {"dotnet": 8, "pytest": 2, "node": 1}         # the program itself, before the first test and after the last
+AT_ONCE = {"dotnet": 2, "node": max(1, (os.cpu_count() or 2) - 1)}      # classes (xunit.runner.json) and files run together
+
+
+def tests_path(suite: str) -> Path:
+    return lock_dir() / "times" / f"testes-{suite}.json"
+
+
+def known_tests(suite: str, quick: bool = False) -> dict[str, tuple[float, bool, str]]:
+    """{test: (seconds, whether it has the `render` mark, its file or class)}. Of a file or class with no test timed by
+    itself yet, what it took as a whole in the last run in parts."""
+    try:
+        found = {str(test): (float(took[0]), bool(took[1]), time_limit.split_name(test)[0]) for test, took in json.loads(tests_path(suite).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, AttributeError, TypeError, IndexError):
+        found = {}
+    timed, by_method = {group for *_, group in found.values()}, SPLITS[suite].by_method if suite in SPLITS else ()
+    for level in (quick, not quick):
+        for unit, seconds in part_seconds(suite, level).items():
+            owner = unit.rpartition(".")[0]
+            group = owner if not time_limit.is_file(unit) and owner.rpartition(".")[2] in by_method else unit
+            if group not in timed:
+                found.setdefault(unit, (seconds, False, group))
+    return found
+
+
+def keep_test_seconds(suite: str, timed: list[time_limit.Timed], whole: bool) -> None:
+    """What each test that passed took, for the next request that chooses it. The whole suite forgets the tests that are
+    gone. Only the queue uses it, so a write that fails is no error."""
+    now = {test.test: [round(sum(test.cases.values()), 3), test.kind == time_limit.RENDER]
+           for test in timed if not test.failed and not test.skipped}
+    if not now:
+        return
+    path = tests_path(suite)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock_dir() / "testes.lock", "a+b") as handle:             # two lanes may end together
+            for _ in range(100):
+                if jq._try_lock(handle):
+                    break
+                time.sleep(0.02)
+            else:
+                return
+            try:
+                try:
+                    before = {} if whole else json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    before = {}
+                temporary = path.with_suffix(f".{os.getpid()}.tmp")
+                temporary.write_text(json.dumps({**before, **now}, ensure_ascii=False), encoding="utf-8")
+                os.replace(temporary, path)
+            finally:
+                jq._unlock(handle)
+    except OSError:
+        pass
+
+
+def choice(expression: str, words: str, leaf):
+    """(test -> whether the expression chooses it, its positive conditions) of a filter of `dotnet test` or a `-k` of
+    pytest. `words` splits it; `leaf(text)` gives (test -> bool, whether it is positive). None when it does not parse."""
+    leaves, python, negated = [], [], False
+    for token in re.findall(words, expression):
+        token = token.strip()
+        if token in ("(", ")", "and", "or", "not", "|", "&"):
+            python.append({"|": "or", "&": "and"}.get(token, token))
+            negated = token == "not"
+        elif token:
+            holds, positive = leaf(token)
+            python.append(f"v[{len(leaves)}]")
+            leaves.append((holds, positive and not negated))
+            negated = False
+    try:
+        rule = compile(" ".join(python), "filtro", "eval")      # only our own words: v[n], and, or, not, parentheses
+    except (SyntaxError, ValueError):
+        return None
+    return (lambda test: bool(eval(rule, {"__builtins__": {}}, {"v": [holds(test) for holds, _ in leaves]})),
+            [holds for holds, positive in leaves if positive])
+
+
+def dotnet_choice(expression: str, known: dict, root: Path):
+    def leaf(text: str):
+        said = re.match(r"(\w+)\s*(!=|!~|=|~)(.*)", text)
+        name, how, value = said.groups() if said else ("FullyQualifiedName", "~", text)
+        value, positive = value.strip().lower(), not how.startswith("!")
+        if name == "Category":
+            render = lambda test: known[test][1] or time_limit.dotnet_kind(time_limit.Timed(*time_limit.split_name(test)), root) == time_limit.RENDER
+            return (lambda test: (value == "render" and render(test)) == positive), False
+        part = {"Name": lambda test: test.rpartition(".")[2], "ClassName": lambda test: test.rpartition(".")[0]}.get(name, lambda test: test)
+        same = (lambda text_: text_ == value) if how.endswith("=") else (lambda text_: value in text_)
+        return (lambda test: same(part(test).lower()) == positive), positive
+    return choice(expression, r"[()|&]|[^()|&]+", leaf)
+
+
+def chosen_tests(step: Step, args: list[str], known: dict[str, tuple[float, bool, str]], root: Path) -> tuple[set[str], bool]:
+    """(the known tests that a focused run of this step chooses, whether every condition of it is known)."""
+    tests, sure = set(known), True
+
+    def only(found) -> None:
+        nonlocal tests, sure
+        if found is None:
+            tests, sure = set(), False
+            return
+        holds, positive = found
+        sure = sure and all(any(one(test) for test in known) for one in positive)
+        tests = {test for test in tests if holds(test)}
+
+    if step.kind == "dotnet":
+        at = args.index("--filter") + 1 if "--filter" in args[:-1] else 0
+        if at:
+            only(dotnet_choice(args[at], known, root))
+        if step.filter:
+            only(dotnet_choice(step.filter, known, root))
+        return tests, sure and bool(tests)
+    args, _ = focus(step, args, root)
+    places, value_of = [], ""
+    for arg in args:
+        option, _, value = arg.partition("=")
+        if value_of == "-k":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word.lower() in test.lower()), True)))
+        elif value_of == "-m":
+            only(choice(arg, r"[()]|[^\s()]+", lambda word: ((lambda test: word == "render" and known[test][1]), False)))
+        elif option == "--test-name-pattern" and value:
+            try:
+                pattern = re.compile(value)
+                only((lambda test: bool(pattern.search(time_limit.split_name(test)[1].replace(" > ", " "))), []))
+            except re.error:
+                sure = False
+        elif not value_of and not arg.startswith("-"):
+            places.append(re.sub(r"\[.*", "", ("" if step.cwd == "." else step.cwd + "/") + arg).rstrip("/"))
+        value_of = arg if arg in _VALUE_OPTIONS and arg != "-s" else ""
+    if places:
+        inside = lambda place, test: test == place or test.startswith((place + "::", place + "/"))
+        sure = sure and all(any(inside(place, test) for test in known) for place in places)
+        tests = {test for test in tests if any(inside(place, test) for place in places)}
+    return tests, sure and bool(tests)
+
+
+def seconds_by_test(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(what the tests that a focused run chooses take, whether all of them are known)."""
+    known, total, sure = known_tests(suite, quick), 0.0, False
+    for step in SUITES.get(suite, ()):
+        if not step.tests or step.kind not in START_S or not meant_for(step, args, root):
+            continue
+        tests, all_known = chosen_tests(step, args, known, root)
+        groups: dict[str, float] = {}
+        for test in tests:
+            seconds, _, group = known[test]
+            groups[group] = groups.get(group, 0.0) + seconds
+        # classes of xUnit and files of node run side by side, never faster than the longest one
+        together = max(sum(groups.values()) / AT_ONCE.get(step.kind, 1), max(groups.values(), default=0.0))
+        total, sure = total + START_S[step.kind] + together, sure or all_known
+    return total, sure
+
+
+def guess_seconds(suite: str) -> float:
+    """A focused run of tests nobody timed: as long as the longer quarter of the focused runs of its suite,
+    when there are some to tell, and never less than a file."""
+    took = []
+    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            took += [float(record["seconds"])] if record["args"] else []
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return max(UNKNOWN_FOCUS_S, sorted(took)[len(took) * 3 // 4] if len(took) > 3 else 0.0)
+
+
+def foresee(suite: str, args: list[str], quick: bool, root: Path = ROOT) -> tuple[float, bool]:
+    """(how long the run should take, whether that is only a guess): the last time of the same request, else the sum of the
+    tests it chooses, else what is known of the suite."""
+    known = known_seconds(suite, args, quick)
+    building = DOTNET_BUILD_S if suite in DOTNET_BUILD_MIB and all(compiles(suite, folder) for folder in LANES) else 0
+    whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
+    if known is not None:
+        return known, False
+    if suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
+        return golden, False
+    if not args:
+        return whole, False
+    seconds, sure = seconds_by_test(suite, args, quick, root)
+    if sure:
+        return seconds + building, False
+    if renders_for_real({suite: args}, root) and not names_one_test(args):
+        return whole, True
+    return max(min(guess_seconds(suite), whole), seconds + building), True
+
+
 def expected_seconds(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> float:
-    """How long the run should take: the last time of the same request, else what is known of the suite."""
-    total = 0.0
-    for suite, args in plan.items():
-        known = known_seconds(suite, args, quick)
-        whole = SUITE_SECONDS.get(suite, (UNKNOWN_SUITE_S,) * 2)[0 if quick else 1]
-        if known is not None:
-            total += known
-        elif suite == "animation-golden" and (golden := golden_seconds(args)) is not None:
-            total += golden
-        elif not args or (renders_for_real({suite: args}, root) and not names_one_test(args)):
-            total += whole
-        else:
-            total += min(UNKNOWN_FOCUS_S, whole)
-    return total
+    return sum(foresee(suite, args, quick, root)[0] for suite, args in plan.items())
+
+
+def only_a_guess(plan: dict[str, list[str]], quick: bool, root: Path = ROOT) -> bool:
+    return any(foresee(suite, args, quick, root)[1] for suite, args in plan.items())
 
 
 def names_one_test(args: list[str]) -> bool:
@@ -1926,7 +2108,9 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             if not step_code:
                 folder = root / PARTS_FOLDER / f"{name}-{lane}"
                 files = folder.glob("parte-*.jsonl") if step.kind == "pytest" else (report_dir or folder).glob(f"{name}-{index}-p*.trx")
-                step_code = limit_new_tests(name, step, [], read_times(step, files, root), python, ram_mib, env, root, lane, peaks, touched)
+                took = read_times(step, files, root)
+                keep_test_seconds(name, took, not quick)
+                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -1977,8 +2161,10 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if report is not None and report.exists():
             reports.append(report)
         if timed:
+            took = read_times(step, [trx or times], root)
+            keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
             if not step_code:
-                step_code = limit_new_tests(name, step, step_args, read_times(step, [trx or times], root), python, ram_mib, env, root,
+                step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
                                             lane, peaks, touched)
             shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
@@ -2560,6 +2746,8 @@ def main(argv: list[str] | None = None) -> int:
                     write=may_reuse and not e2e) for (_, e2e), ram in zip(phases, ceilings)]
 
     delivery: deliveries.Delivery | None = None
+    said_expected = False
+    foreseen = {"expected": round(expected_seconds(plan, options.changed), 1), "guess": only_a_guess(plan, options.changed)}
 
     def take_answers() -> None:
         nonlocal deselected
@@ -2601,6 +2789,11 @@ def main(argv: list[str] | None = None) -> int:
                     continue
             expected = expected_seconds(waiting, options.changed)
             lane, short = lane_of(waiting, expected)
+            guess = only_a_guess(waiting, options.changed)
+            if not said_expected and any(waiting.values()):
+                say(f"tempo previsto: {expected:.0f} s" + (", só um palpite, porque há teste pedido que nunca rodou aqui: não passa à frente de quem espera" if guess else ""))
+                said_expected = True
+            short = short and not guess             # what nobody timed does not pass ahead as a short run
             light = light_ram_mib(waiting, expected) if lane == LIGHT else None
             with suppress(jq.Left), test_turn(description, short, lane, first=first, asked_ns=asked_ns,
                                               leave=called if delivery is not None else None) as ticket, \
@@ -2715,7 +2908,7 @@ def main(argv: list[str] | None = None) -> int:
         if delivery is not None:
             delivery.close()
         note_run({"asked": round(asked_ns / 1e9, 1), "ran": round(ran_at[0], 1) if ran_at else None, "ended": round(time.time(), 1),
-                  "lane": lane_of(plan, expected_seconds(plan, options.changed))[0], "first": first, "what": description[:200],
+                  "lane": lane_of(plan, foreseen["expected"])[0], "first": first, **foreseen, "what": description[:200],
                   "suites": results, "together": sorted(together), "reused": sorted(reused),
                   **({"nothingRan": nothing_ran} if nothing_ran else {})})
     results = {name: results[name] for name in plan}

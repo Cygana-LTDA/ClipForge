@@ -1459,3 +1459,68 @@ def test_a_catalogue_the_library_reads_also_runs_the_library():
         plan, _ = run_tests.plan_changed([path])
         assert plan["library"] == [] and suite in plan, path
     assert "library" not in run_tests.plan_changed(["scene3d/render/run.py", "pixelstudio/gente/gente.py", "library/README.md"])[0]
+
+
+# --- what a focused run nobody made before should take ------------------------------------------
+
+def timed(group: str, **tests: float) -> list:
+    return [run_tests.time_limit.Timed(group, name.removesuffix("_render"), {"": seconds}, "render" if name.endswith("_render") else "logic")
+            for name, seconds in tests.items()]
+
+
+def foresee(suite: str, *args: str) -> tuple[float, bool]:
+    seconds, guess = run_tests.foresee(suite, list(args), False)
+    return seconds - (run_tests.START_S[run_tests.SUITES[suite][-1 if suite != "animation" else 1].kind]), guess
+
+
+def test_a_dotnet_filter_is_expected_to_take_the_tests_it_chooses(monkeypatch):
+    """404 s of `Sequence|Editing|Montage` went in as 30 (24/12/2026)."""
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    run_tests.keep_test_seconds("api", [*timed("N.SequenceMontageTests", Um=300, Dois_render=60), *timed("N.EditingTests", Tres=40), *timed("N.Outra", Quatro=9)], True)
+    ask = lambda expression: foresee("api", "--filter", expression)
+    assert ask("FullyQualifiedName~Sequence|FullyQualifiedName~Editing") == (360, False)    # two classes at a time, never less than one
+    assert ask("FullyQualifiedName~Sequence&Category!=Render") == (300, False)
+    assert ask("(FullyQualifiedName~Editing|ClassName=N.Outra)&FullyQualifiedName!~Quatro") == (40, False)
+    assert ask("Name=Tres") == ask("editingtests") == (40, False)
+    assert ask("FullyQualifiedName~Editing|FullyQualifiedName~Nova")[1]             # one of the two was never timed
+    assert ask("FullyQualifiedName~(")[1] and ask("Name=")[1]                       # nor is what does not parse
+
+
+def test_a_class_counts_by_the_last_run_in_parts_until_its_tests_are_timed(monkeypatch):
+    monkeypatch.setattr(run_tests, "compiles", lambda *a: False)
+    monkeypatch.setattr(run_tests, "part_seconds", lambda suite, quick: {"N.EditingTests": 70.0, "N.Outra": 50.0})
+    run_tests.keep_test_seconds("api", timed("N.Outra", Quatro=9), False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Editing") == (70, False)
+    assert foresee("api", "--filter", "FullyQualifiedName~Outra") == (9, False)
+
+
+def test_a_file_of_pytest_or_of_node_is_expected_to_take_its_tests():
+    file = "scripts/tests/test_run_tests.py"
+    run_tests.keep_test_seconds("scripts", [*timed(file, test_a=20, test_b=5, test_c_render=70), *timed("scripts/tests/test_deliveries.py", test_a=3)], True)
+    assert foresee("scripts", "test_run_tests.py") == (95, False)
+    assert foresee("scripts", f"{file}::test_a") == (20, False)
+    assert foresee("scripts", "test_run_tests.py", "-k", "test_a or test_c", "-m", "not render") == (20, False)
+    assert foresee("scripts", "-k", "not test_c") == (28, False)
+    assert foresee("scripts", "test_run_tests.py", "test_commit_paths.py")[1]
+    node = sorted((run_tests.ROOT / "animation" / "tests").glob("*.test.ts"))[0].relative_to(run_tests.ROOT).as_posix()
+    run_tests.keep_test_seconds("animation", [*timed(node, um=2), *timed(node, **{"grupo > dois": 4})], True)
+    assert foresee("animation", node) == (6, False) and foresee("animation", node, "--test-name-pattern=^grupo dois$") == (4, False)
+
+
+def test_what_nobody_timed_is_a_guess_as_long_as_the_long_runs_of_its_suite():
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (run_tests.UNKNOWN_FOCUS_S, True)
+    for index, seconds in enumerate((5, 10, 50, 70)):
+        run_tests.keep_seconds("scripts", [f"test_{index}.py"], False, seconds, 0)
+    assert run_tests.foresee("scripts", ["test_run_tests.py"], False) == (70, True)
+    assert run_tests.foresee("scripts", ["test_1.py"], False) == (10, False)        # this same request, the last time
+    assert not run_tests.only_a_guess({"scripts": []}, False) and run_tests.only_a_guess({"scripts": [], "core": ["x"]}, False)
+
+
+def test_the_time_of_each_test_is_kept_from_the_ones_that_passed():
+    run_tests.keep_test_seconds("scripts", timed("a.py", test_a=1, test_b=2), True)
+    failed, skipped = timed("a.py", test_a=9, test_b=9)
+    failed.failed, skipped.skipped = True, True
+    run_tests.keep_test_seconds("scripts", [failed, skipped, *timed("b.py", test_c=3)], False)
+    assert {test: took[0] for test, took in run_tests.known_tests("scripts").items()} == {"a.py::test_a": 1, "a.py::test_b": 2, "b.py::test_c": 3}
+    run_tests.keep_test_seconds("scripts", timed("b.py", test_c=4), True)           # the whole suite: the others are gone
+    assert list(run_tests.known_tests("scripts")) == ["b.py::test_c"]
