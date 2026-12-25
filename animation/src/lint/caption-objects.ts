@@ -4,7 +4,7 @@
  * Pure and streaming, like analyze.ts.
  */
 import { intersect, isEmptyRect, union, FRAME_RECT } from './math.ts';
-import { placePath, textPath, VISIBLE_ALPHA } from './analyze.ts';
+import { copyKey, placePath, textPath, VISIBLE_ALPHA } from './analyze.ts';
 import { LintCodes, type FrameMeasurement, type LintIssue, type Rect } from './types.ts';
 
 /** Overlap with what matters or with a text, as a share of the smaller of the two boxes: one line across a face is little of the face. */
@@ -77,7 +77,7 @@ export class CaptionObjectsLint {
     for (const object of objects) {
       const box = intersect(object.bounds, this.frame);
       if (object.opacity < VISIBLE_ALPHA || isEmptyRect(box)) continue;
-      const id = `${object.scene}|${object.layer}|${object.name}`;
+      const id = `${object.scene}|${object.layer}|${object.name}${copyKey(object)}`;
       const known = things.get(id);
       const behind = { ...known?.behind };
       // A caption that is still invisible covers nothing.

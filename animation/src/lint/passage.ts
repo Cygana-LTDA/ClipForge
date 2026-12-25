@@ -9,15 +9,17 @@
  * A text that its own element carries has no such values in the document. The element marks it (`moves` of
  * runtime/text-marks.ts) and MovedTexts reads where it is at every frame of its scene; the limits are the same.
  */
-import type { ResolvedComposition, ResolvedLayer } from '../composition/types.ts';
+import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
 import { scenePlace, timingIn, type ScenePlace } from '../elements/shared/scene-tracks.ts';
 import { walkerLength, walkOf } from '../elements/shared/walk.ts';
 import { pathAt } from '../time/path.ts';
+import { copyFrame, resolvePattern } from '../time/pattern.ts';
 import { resolveTrack, trackAt, type Track } from '../time/track.ts';
+import { copyKey } from './analyze.ts';
 import { allHoldersOf, holdersOf } from './holders.ts';
 import { layerWalk } from './layer-walk.ts';
 import { FRAME_RECT, intersect, isEmptyRect, marginOverrun, union, worstOverrun, type Margins } from './math.ts';
-import type { MeasuredText, Rect } from './types.ts';
+import type { CopyPlace, MeasuredText, Rect } from './types.ts';
 
 /**
  * Longest time a text may be seen outside the area while it passes: 0.8 s. A wide title that comes from outside in one
@@ -41,26 +43,27 @@ export interface LayerMotion {
   steady?(frame: number): { x: number; y: number };
 }
 
-export type MotionOf = (text: Pick<MeasuredText, 'scene' | 'layer'>) => LayerMotion | null;
+export type MotionOf = (text: Pick<MeasuredText, 'scene' | 'layer' | 'copy'>) => LayerMotion | null;
 
 /** The movement of the layer of a text; null when nothing that carries it changes its position. */
 export function layerMotion(composition: ResolvedComposition, seenFrom: number): MotionOf {
   const known = new Map<string, LayerMotion | null>();
-  return ({ scene: i, layer: j }) => {
-    const key = `${i}/${j}`;
-    if (!known.has(key)) known.set(key, read(composition, i, j, seenFrom));
+  return ({ scene: i, layer: j, copy }) => {
+    const key = `${i}/${j}${copyKey({ copy })}`;
+    if (!known.has(key)) known.set(key, read(composition, i, j, copy, seenFrom));
     return known.get(key)!;
   };
 }
 
-function read(composition: ResolvedComposition, i: number, j: number | null, seenFrom: number): LayerMotion | null {
+function read(composition: ResolvedComposition, i: number, j: number | null, copy: CopyPlace | undefined, seenFrom: number): LayerMotion | null {
   const scene = composition.scenes[i];
   if (scene?.kind !== 'layers' || j === null || !scene.layers[j]) return null;
   const layer = scene.layers[j];
   const context = scenePlace(composition, scene);
+  const repeated = copy ? repeatedCopy(scene, copy) : null;
   const held = new Map([layer, ...allHoldersOf(scene, layer)].map((item) => [item, holdersOf(scene, item).map((host) => {
     const start = scene.startFrame + host.startFrame;
-    const carried = host.element.id === 'motion.move' ? moved(host, context) : walked(host, item.id, context);
+    const carried = host === repeated?.pattern ? repeated.carried : host.element.id === 'motion.move' ? moved(host, context) : walked(host, item.id, context);
     return { ...(carried ?? STILL), layer: host, start, end: scene.startFrame + host.endFrame };
   })]));
   const hosts = [...held.values()].flat();
@@ -68,15 +71,31 @@ function read(composition: ResolvedComposition, i: number, j: number | null, see
   // From the inside out. Outside the time of its host a layer is in its own place.
   const chainAt = (frame: number) => {
     const chain = [];
-    const next = (item: ResolvedLayer) => held.get(item)!.find(({ start, end }) => frame >= start && frame < end);
+    // Inside a copy everything plays in the time of the copy; from the pattern out, in the one of the document.
+    let at = repeated ? repeated.clock(frame - scene.startFrame) + scene.startFrame : frame;
+    const next = (item: ResolvedLayer) => {
+      const host = held.get(item)!.find(({ start, end, layer: holder }) => {
+        const now = holder === repeated?.pattern ? frame : at;
+        return now >= start && now < end;
+      });
+      if (host && host.layer === repeated?.pattern) at = frame;
+      return host && { ...host, frame: at - host.start };
+    };
     for (let host = next(layer); host; host = next(host.layer)) chain.push(host);
     return chain;
   };
-  const place = (frame: number, steady: boolean) => chainAt(frame).reduce((at, host) => host.place(frame - host.start, steady, at), { x: 0, y: 0 });
+  const place = (frame: number, steady: boolean) => chainAt(frame).reduce((at, host) => host.place(host.frame, steady, at), { x: 0, y: 0 });
+  const [start, end] = [scene.startFrame + layer.startFrame, Math.min(scene.startFrame + layer.endFrame, scene.endFrame)];
+  /** A copy that has not come yet, or in another part of its drawing. */
+  const missing = (frame: number) => {
+    if (!repeated) return false;
+    const own = repeated.clock(frame - scene.startFrame) + scene.startFrame;
+    return !(own >= start && own < end);
+  };
   return {
-    start: scene.startFrame + layer.startFrame,
-    end: Math.min(scene.startFrame + layer.endFrame, scene.endFrame),
-    at: (frame) => ({ ...place(frame, false), seen: chainAt(frame).reduce((opacity, host) => opacity * host.opacity(frame - host.start), 1) >= seenFrom }),
+    start: repeated ? scene.startFrame + repeated.pattern.startFrame : start,
+    end: repeated ? Math.min(scene.startFrame + repeated.pattern.endFrame, scene.endFrame) : end,
+    at: (frame) => ({ ...place(frame, false), seen: !missing(frame) && chainAt(frame).reduce((opacity, host) => opacity * host.opacity(host.frame), 1) >= seenFrom }),
     ...(hosts.some(({ wobbles }) => wobbles) && { steady: (frame: number) => place(frame, true) }),
   };
 }
@@ -93,6 +112,22 @@ interface Carried {
 
 /** A window, a frame: it holds the layer in its place, and may be carried itself. */
 const STILL: Carried = { moves: false, wobbles: false, place: (_frame, _steady, inner) => inner, opacity: () => 1 };
+
+/** A copy of a motion.pattern: what it does to the drawing, and the frame of the scene it shows at each one (NaN before it comes). */
+function repeatedCopy(scene: ResolvedLayersScene, { layer, index }: CopyPlace): { pattern: ResolvedLayer; carried: Carried; clock(frame: number): number } | null {
+  const pattern = scene.layers[layer];
+  const rule = resolvePattern(pattern?.props.rule).pattern;
+  const content = scene.layers.find(({ id }) => same(pattern?.props.content, id));
+  if (!rule || !content) return null;
+  const copy = rule.copies[index];
+  const turn = (copy.rotation * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(turn) * copy.scale, Math.sin(turn) * copy.scale];
+  return {
+    pattern,
+    carried: { ...STILL, place: (_frame, _steady, { x, y }) => ({ x: copy.x + cos * x - sin * y, y: copy.y + sin * x + cos * y }) },
+    clock: (frame) => content.startFrame + (copyFrame(rule, copy, frame - content.startFrame) ?? NaN),
+  };
+}
 
 const same = (id: unknown, layer: string) => typeof id === 'string' && id.toLowerCase() === layer.toLowerCase();
 const calm = (track: Track): Track => ({ ...track, wobble: undefined });
@@ -198,7 +233,7 @@ export class MovedTexts {
   }
 }
 
-const keyOf = ({ scene, layer, prop, ordinal }: MeasuredText) => `${scene}/${layer}/${prop}#${ordinal}`;
+const keyOf = ({ scene, layer, prop, ordinal, copy }: MeasuredText) => `${scene}/${layer}/${prop}#${ordinal}${copyKey({ copy })}`;
 
 export interface MeasuredBounds {
   frame: number;

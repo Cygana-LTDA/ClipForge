@@ -147,9 +147,14 @@ export function textPath(text: Pick<MeasuredText, 'scene' | 'layer' | 'prop'>): 
   return propsPath(text.scene, text.layer) + (text.prop ?? '');
 }
 
-export function placePath(text: Pick<MeasuredText, 'scene' | 'layer' | 'prop' | 'place'>): string {
+/** Of a copy, the rule says where it is. */
+export function placePath(text: Pick<MeasuredText, 'scene' | 'layer' | 'prop' | 'place' | 'copy'>): string {
+  if (text.copy) return propsPath(text.scene, text.copy.layer) + '/rule/place';
   return propsPath(text.scene, text.layer) + (text.place ?? text.prop ?? '');
 }
+
+/** What tells apart the same text in two copies of a pattern; empty outside one. */
+export const copyKey = ({ copy }: Pick<MeasuredText, 'copy'>) => (copy ? `@${copy.layer}:${copy.index}` : '');
 
 function quote(text: string): string {
   return '"' + (text.length > 40 ? text.slice(0, 39) + '…' : text) + '"';
@@ -256,7 +261,7 @@ export class LayoutLint {
     if (frame === 0) this.firstFrameText = true;
 
     const path = textPath(text);
-    const key = `${path}#${text.ordinal}`;
+    const key = `${path}#${text.ordinal}${copyKey(text)}`;
     let record = this.texts.get(key);
     if (!record) {
       record = {
@@ -264,7 +269,7 @@ export class LayoutLint {
         placePath: placePath(text),
         sidePath: placePath({ ...text, place: this.sidePlace(text) ?? text.place }),
         movesPath: text.moves === undefined ? null : propsPath(text.scene, text.layer) + text.moves,
-        label: quote(text.text),
+        label: quote(text.text) + (text.copy ? ` da cópia ${text.copy.index}` : ''),
         role: text.role,
         motion: this.motionOf(text),
         samples: [],
@@ -316,7 +321,7 @@ export class LayoutLint {
   private addStroke(frame: number, stroke: MeasuredStroke): void {
     if (stroke.opacity < VISIBLE_ALPHA || stroke.width <= 0 || isEmptyRect(intersect(stroke.bounds, this.ruler.frame))) return;
     const path = propsPath(stroke.scene, stroke.layer);
-    const key = `${path}#${stroke.kind}:${stroke.tag}:${stroke.ordinal}`;
+    const key = `${path}#${stroke.kind}:${stroke.tag}:${stroke.ordinal}${copyKey(stroke)}`;
     let record = this.strokes.get(key);
     if (!record) {
       record = { path, label: stroke.kind === 'svg' ? `traço SVG <${stroke.tag}>` : `borda de <${stroke.tag}>`, width: null };

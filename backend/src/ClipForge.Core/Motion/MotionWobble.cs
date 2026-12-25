@@ -147,6 +147,9 @@ public sealed class MotionWobble
         return (double)x / Prime * 2 - 1;
     }
 
+    /// <summary>From 0 to 1, always the same for the same text: <c>random</c> of the animation package.</summary>
+    internal static double Random(string key) => Hash("s:" + key) / 4294967296.0;
+
     /// <summary>The hash of <c>random</c> (animation/src/time/random.ts): FNV-1a over UTF-16 units, then a finalizer.</summary>
     private static uint Hash(string text)
     {

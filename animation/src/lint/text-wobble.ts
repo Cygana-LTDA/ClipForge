@@ -6,9 +6,11 @@
 import type { ResolvedComposition, ResolvedLayer, ResolvedLayersScene } from '../composition/types.ts';
 import { scenePlace, timingIn } from '../elements/shared/scene-tracks.ts';
 import { resolveTrack } from '../time/track.ts';
+import { resolvePattern } from '../time/pattern.ts';
+import { copyKey } from './analyze.ts';
 import { allHoldersOf } from './holders.ts';
 import { union } from './math.ts';
-import { LintCodes, type LintIssue, type MeasuredText } from './types.ts';
+import { LintCodes, type CopyPlace, type LintIssue, type MeasuredText } from './types.ts';
 
 /** The letters of a caption stay readable up to here at 1080 px, measured on a phone-size screen. */
 export const TEXT_WOBBLE_PX = 6;
@@ -32,9 +34,9 @@ export class TextWobbleLint {
   }
 
   add(frame: number, texts: readonly MeasuredText[]): void {
-    for (const { scene, layer, lines, text } of texts) {
-      const key = `${scene}/${layer}`;
-      if (!this.hosts.has(key)) this.hosts.set(key, layer === null ? [] : this.hostsOf(scene, layer));
+    for (const { scene, layer, copy, lines, text } of texts) {
+      const key = `${scene}/${layer}${copyKey({ copy })}`;
+      if (!this.hosts.has(key)) this.hosts.set(key, layer === null ? [] : this.hostsOf(scene, layer, copy));
       const box = union(lines);
       if (!box) continue;
       const hosts = this.hosts.get(key)!.filter(({ start, end }) => frame >= start && frame < end);
@@ -62,11 +64,15 @@ export class TextWobbleLint {
     }));
   }
 
-  private hostsOf(i: number, j: number): Host[] {
+  private hostsOf(i: number, j: number, copy?: CopyPlace): Host[] {
     const scene = this.composition.scenes[i];
     const layer = scene?.kind === 'layers' ? scene.layers[j] : undefined;
     if (scene?.kind !== 'layers' || !layer) return [];
-    return allHoldersOf(scene, layer).filter(({ element }) => element.id === 'motion.move').map((host) => this.read(scene, `/scenes/${i}/layers/${scene.layers.indexOf(host)}/props`, host));
+    const pattern = copy && scene.layers[copy.layer];
+    return allHoldersOf(scene, layer).filter(({ element }) => element.id === 'motion.move').map((host) => {
+      const read = this.read(scene, `/scenes/${i}/layers/${scene.layers.indexOf(host)}/props`, host);
+      return pattern && allHoldersOf(scene, host).includes(pattern) ? inCopy(read, scene, pattern, copy.index) : read;
+    });
   }
 
   private read(scene: ResolvedLayersScene, path: string, host: ResolvedLayer): Host {
@@ -82,4 +88,18 @@ export class TextWobbleLint {
       pivot: { x: pivot('pivotX', this.composition.width / 2), y: pivot('pivotY', this.composition.height / 2) },
     };
   }
+}
+
+/** What moves the text inside a copy of a motion.pattern: it turns around the same point of the drawing, where that copy has it. */
+function inCopy({ path, amount, pivot }: Host, scene: ResolvedLayersScene, { props, startFrame, endFrame }: ResolvedLayer, index: number): Host {
+  const { x, y, scale, rotation } = resolvePattern(props.rule).pattern!.copies[index];
+  const turn = (rotation * Math.PI) / 180;
+  const [dx, dy] = [(pivot.x - Number(props.anchorX)) * scale, (pivot.y - Number(props.anchorY)) * scale];
+  return {
+    path,
+    start: scene.startFrame + startFrame,
+    end: scene.startFrame + endFrame,
+    amount: { ...amount, x: amount.x * scale, y: amount.y * scale },
+    pivot: { x: x + dx * Math.cos(turn) - dy * Math.sin(turn), y: y + dx * Math.sin(turn) + dy * Math.cos(turn) },
+  };
 }

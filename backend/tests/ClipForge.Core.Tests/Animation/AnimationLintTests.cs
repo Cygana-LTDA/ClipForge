@@ -205,6 +205,8 @@ public sealed class AnimationLintTests
     [InlineData("lint.caption.tone_mid_sentence")]
     [InlineData("lint.picture.cropped")]
     [InlineData("lint.text.touching")]
+    [InlineData("lint.pattern.text_covered")]
+    [InlineData("lint.pattern.copy_off_screen")]
     public void The_checks_that_only_advise_are_accepted_as_warnings_and_refused_as_errors(string code)
     {
         // TS: LintCodes.captionObjectOverlap, captionToneMidSentence, pictureCropped and textTouching.
