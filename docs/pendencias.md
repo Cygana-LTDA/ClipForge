@@ -219,7 +219,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 102. **Voz de robô no estúdio.** Aprovada pelo usuário em 24/12. Falta levar o efeito e o corte das falas (`vozes/robo.py` e
     `vozes/cortar.py`, da história da Cygana) para o estúdio, com a dose como opção.
 103. **Olho da Cygana: acabamento com luz.** Escolhido pelo usuário em 24/12. Falta trocar no código o aviso de escolha provisória.
-111. A biblioteca desenha a imagem de cada efeito só na vertical (`comandos/acervo.py` e `imagens.py`).
 
 ### Motor de animação
 

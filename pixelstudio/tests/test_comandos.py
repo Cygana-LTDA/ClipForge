@@ -1,5 +1,5 @@
 """acervo.py, novo.py e voz.py. O que desenha muito ou codifica vídeo inteiro leva a marca `render`."""
-import os,sys,re,json,inspect,subprocess,wave
+import os,sys,re,json,inspect,struct,subprocess,wave
 import numpy as np, pytest
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if P not in sys.path: sys.path.insert(0,P)
@@ -107,6 +107,12 @@ def test_cela_do_que_vai_na_mao_so_tem_o_objeto():
     import gente; f=gente.go.na_mao; d={x['id']:x for x in acervo.itens()}; I=acervo.desenho(d['mao_chave_fenda'],96,90); m=(I!=acervo.CELA).any(-1); l,c=np.where(m)
     assert l.max()-l.min()>60 and c.max()-c.min()<30      # a chave inteira, em pé: com a pessoa junto, a cela enchia
     pele=gente.desenha('zelador','frente','em_pe',0.); assert gente.go.na_mao is f and pele['m'].any()
+@pytest.mark.parametrize('formato,tela',[('vertical',(360,560)),('horizontal',(960,540))])
+def test_imagem_de_efeito_no_formato_da_pasta(tmp_path,formato,tela):
+    """O comando não recebe um video.py: o projeto.json de onde ele roda, ou de uma pasta acima, diz a tela."""
+    if formato=='horizontal': (tmp_path/'projeto.json').write_text('{"formato":"horizontal"}')
+    d=tmp_path/'provas'; d.mkdir(); r=subprocess.run([sys.executable,'-X','utf8',os.path.join(P,'comandos','imagens.py'),'--pasta',str(tmp_path/'i'),'--item','efeito/moldura_cinema'],cwd=d,env={k:x for k,x in os.environ.items() if k!='PIXELSTUDIO_FORMATO'},capture_output=True,text=True,encoding='utf-8',timeout=60)
+    a=json.loads(r.stdout).get('file'); assert a,r.stdout+r.stderr[-1500:]; assert struct.unpack('>II',open(a,'rb').read(24)[16:])==tela
 def test_acervo_efeitos():
     import efeitos,cartelas; pacote.todas(); E={acervo.codigo(d) for d in acervo.itens() if d['tipo']=='efeito' and 'codigo' not in d}
     assert E==set(efeitos.EFEITOS); assert _ids('efeito',pref='transicao_')==set(efeitos.TRANSICOES); assert _ids('efeito',pref='moldura_')==set(efeitos.MOLDURAS)

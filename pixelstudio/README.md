@@ -10,7 +10,7 @@ deitado, 480×270 entregue em 1920×1080 (veja [Formato da tela](#formato-da-tel
 | `gente/` | esqueleto, roupa, cabeça, rosto e as peças com que se monta uma pessoa |
 | `acervo/` | o que já existe para reusar: `personagens`, `lugares`, `objetos`, `acoes`, `efeitos`, `sons` e `musicas`, um arquivo por assunto |
 | `som/` | o motor de som: peças, instrumentos, partitura presa aos tempos do vídeo e montagem da lista de efeitos |
-| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py` e `imagens.py` (uma imagem por item, para a biblioteca) |
+| `comandos/` | `novo.py`, `esqueleto.py`, `acervo.py`, `folha.py`, `voz.py`, `sons.py`, `imagens.py` (uma imagem por item, para a biblioteca) e `daqui.py` (o formato da pasta em que `acervo.py` e `imagens.py` rodam) |
 | `modelos/` | os arquivos com que uma história nova começa |
 | `historias/` | as fontes de cada história aprovada, uma pasta por vídeo, com `LEIA.md`: o que é preciso para gerar o vídeo de novo |
 
@@ -125,7 +125,8 @@ formato.escolhe(52, 40)                 # o valor da vertical, o da horizontal
   `FALTA_DESENHO`. Quem faz o arranjo apaga a linha. Peça nova que só serve em pé entra na lista ou chama `formato.so_vertical('nome', 'o que fazer')`.
 - **Efeitos, transições, molduras e desenhos de tela** (`acervo/efeitos` e `acervo/objetos/na_tela.py`) valem nos dois formatos. Na horizontal, chuva, respingo, partículas, confete, vento, gotas no vidro e linhas de velocidade
   têm mais elementos quando ninguém diz `n=`, para ficarem tão juntos quanto na vertical (um `n=` dito vale como está); o que tinha lugar fixo (`escuro`, `sombra_de_cima`, íris, `facho`, linhas, faixa dos olhos) ganha o da tela deitada;
-  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py` e `imagens.py` desenham a imagem de efeito só na vertical.
+  o celular da chamada de vídeo fica deitado; e os aviões param no meio da tela, `aviao` com o avião ainda à vista, puxando. `comandos/acervo.py folha` e `imagens.py`, que não recebem um `video.py`, desenham no
+  formato da pasta em que rodam: dentro de uma história horizontal, lugares e efeitos saem deitados. A biblioteca guarda uma imagem por item, a vertical.
 - **Letra, close, balão, tela dividida e cartelas têm arranjo próprio na horizontal.** O vídeo diz as mesmas coisas; o que ele não disser (`x`, `y`, `larg`, `escala`, `pos`, `centro`) é calculado para a tela deitada:
   - **Letra:** `tam='p'` e `'g'` saem com a maiúscula de 14 e 21 pixels, e não 7 e 14: num celular deitado, com 7 cm de altura, é o tamanho que a vertical tem no celular em pé. `efeitos.LETRA`, `MEDIDA` e `LEG` guardam as medidas.
   - **Legenda:** no meio, a partir da linha 189, dentro da área de legenda do formato, até duas linhas de 296 pixels. As opções são as mesmas. Sem `y`, se ali estiver o rosto de alguém durante a fala, ela vai para a linha livre.
