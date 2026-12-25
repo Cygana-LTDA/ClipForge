@@ -5,11 +5,12 @@ import { curveNames } from './sequenceCurves'
 import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
 import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
-import { currentMix, currentSound, soundTrackOf, voiceChoice } from './sequenceVoice'
-import type { FinishOperation } from './sequenceFinishForm'
+import { currentMix, soundTrackOf, voiceChoice } from './sequenceVoice'
+import { currentFinish } from './sequenceFinishForm'
+import type { CurrentFinish, FinishOperation } from './sequenceFinishForm'
 import { useSequenceScreen } from './useSequenceScreen'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
-  Operation, Segment, SequenceDocument, TrackMix, VideoFinish } from './sequenceAssembly'
+  Operation, Segment, SequenceDocument, TextFinish, TrackMix, VideoFinish } from './sequenceAssembly'
 
 const names: Record<string, string> = {
   x: 'Posição X', y: 'Posição Y', scaleX: 'Escala X', scaleY: 'Escala Y', anchorX: 'Âncora X', anchorY: 'Âncora Y',
@@ -35,15 +36,17 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
   const [clear, setClear] = useState(false)
   const audioTracks = document.tracks.filter(track => track.kind === 'audio')
   const [trackId, setTrackId] = useState(audioTracks[0]?.id ?? '')
-  const timed = operation === 'finish-video' ? entry?.videoFinish : entry?.textFinish
+  const image = currentFinish('finish-video', document, segment?.id, batch)
+  const text = currentFinish('finish-text', document, segment?.id, batch)
+  const timed: CurrentFinish<VideoFinish | TextFinish> | undefined = operation === 'finish-video' ? image : text
   const inheritedKeys = timed?.settings.keys
   const keys = timed?.offset ? {} : Object.fromEntries(Object.entries(inheritedKeys ?? {})
     .map(([name, points]) => [name, points.filter(point => point.frame < length)]).filter(([, points]) => points.length > 0))
   const changedClock = Boolean(inheritedKeys && (timed?.offset ||
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
-  const videoKeyExtent = Math.max(length + (entry?.videoFinish?.offset ?? 0),
-    ...Object.values(entry?.videoFinish?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
-    ...(entry?.videoFinish?.settings.framing?.points ?? []).map(point => point.frame + 1))
+  const videoKeyExtent = Math.max(length + (image?.offset ?? 0),
+    ...Object.values(image?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
+    ...(image?.settings.framing?.points ?? []).map(point => point.frame + 1))
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -56,11 +59,11 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     {!clear && <div className="assembly-fields">
       {changedClock && operation === 'finish-text' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
         Os novos quadros-chave começam no trecho atual.</p>}
-      {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={entry?.videoFinish?.settings}
-        length={length} offset={entry?.videoFinish?.offset ?? 0} keyExtent={videoKeyExtent} />}
+      {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={image?.settings}
+        length={length} offset={image?.offset ?? 0} keyExtent={videoKeyExtent} />}
       {operation === 'finish-audio' && <SoundFields document={document} segment={segment} length={length} batch={batch} capabilities={capabilities} />}
       {operation === 'mix-track' && <MixFields key={trackId} document={document} trackId={trackId} batch={batch} capabilities={capabilities} />}
-      {operation === 'finish-text' && <TextFields entry={entry} capabilities={capabilities} initialKeys={keys} length={length}
+      {operation === 'finish-text' && <TextFields entry={entry} text={text?.settings} capabilities={capabilities} initialKeys={keys} length={length}
         background={segment && `${path}/segments/${segment.id}/caption-background`} />}
     </div>}
   </>
@@ -140,7 +143,7 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
 function SoundFields({ document, segment, length, batch, capabilities }: {
   document: SequenceDocument; segment?: Segment; length: number; batch: Operation[]; capabilities: FinishCapabilities
 }) {
-  const sound = currentSound(document, segment?.id, batch)
+  const sound = currentFinish('finish-audio', document, segment?.id, batch)
   const trackId = soundTrackOf(document, segment?.id)
   const keys = sound?.settings.keys ?? {}
   const extent = Math.max(length + (sound?.offset ?? 0), ...Object.values(keys).flatMap(points => points.map(point => point.frame + 1)))
@@ -163,7 +166,7 @@ function MixFields({ document, trackId, batch, capabilities }: {
 }) {
   const initial: TrackMix | undefined = currentMix(document, trackId, batch)
   const choices = document.segments.filter(segment => soundTrackOf(document, segment.id) === trackId)
-    .map(segment => voiceChoice(currentSound(document, segment.id, batch)?.settings.voice))
+    .map(segment => voiceChoice(currentFinish('finish-audio', document, segment.id, batch)?.settings.voice))
   const [preset, setPreset] = useState('')
   const mix = capabilities.mixPresets[preset] ?? initial
   return <>
@@ -181,10 +184,9 @@ function MixFields({ document, trackId, batch, capabilities }: {
   </>
 }
 
-function TextFields({ entry, capabilities, initialKeys, length, background }: {
-  entry?: AssemblyEntry; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
+function TextFields({ entry, text, capabilities, initialKeys, length, background }: {
+  entry?: AssemblyEntry; text?: TextFinish; capabilities: FinishCapabilities; initialKeys: FinishKeys; length: number; background?: string
 }) {
-  const text = entry?.textFinish?.settings
   const [title, setTitle] = useState(text?.title ?? '')
   const [captions, setCaptions] = useState(Boolean(text?.captionStyle))
   const [highlight, setHighlight] = useState(Boolean(text?.highlight))

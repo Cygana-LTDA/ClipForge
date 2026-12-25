@@ -244,8 +244,6 @@ Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/
 
 ### Edição
 
-105. `finish-video` e `finish-text` perdem o primeiro ajuste quando o mesmo trecho é ajustado duas vezes no lote sem
-    simular. A solução usada no som é `currentSound`, em `frontend/src/sequenceVoice.ts`.
 135. **Edição na tela deitada: falta o resto.** A base está pronta: escolher o formato, cortar, som, prévia e exportação até 20 min.
     Ainda recusa com mensagem, e quem libera é: legenda e título (3C); seguir a pessoa (3D); capa das variantes e exportação longa
     em pedaços, com retomada (3F). A divisão está em `artifacts/horizontal-2026-12/relatorios/etapa4-base.md`.

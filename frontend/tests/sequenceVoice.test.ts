@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Operation, SequenceDocument } from '../src/sequenceAssembly.ts'
-import { readFinishing } from '../src/sequenceFinishForm.ts'
-import { currentMix, currentSound, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/sequenceVoice.ts'
+import { currentFinish, readFinishing } from '../src/sequenceFinishForm.ts'
+import { currentMix, describeVoice, soundTrackOf, voiceChoice, voiceNote, withPart } from '../src/sequenceVoice.ts'
 
 const keys = { gain: [{ frame: 0, value: -3, curve: 'linear' }] }
 const wind = { lowCut: 90, noise: 45 }
@@ -52,9 +52,23 @@ test('a second operation starts from the one already in the batch, not from the 
   assert.equal(currentMix(document, 'audio', [{ ...louder, trackId: 'outra' }])?.gain, -2)
 
   const off: Operation = { op: 'finish-audio', segmentId: 'a', settings: { keys, voice: {} }, preserveClock: true }
-  assert.deepEqual(currentSound(document, 'a', [off]), { settings: { keys, voice: {} }, offset: 12 })
-  assert.equal(currentSound(document, 'a', [{ ...off, preserveClock: undefined }])?.offset, 0)
-  assert.equal(currentSound(document, 'b', [off]), undefined)
+  assert.deepEqual(currentFinish('finish-audio', document, 'a', [off]), { settings: { keys, voice: {} }, offset: 12 })
+  assert.equal(currentFinish('finish-audio', document, 'a', [{ ...off, preserveClock: undefined }])?.offset, 0)
+  assert.equal(currentFinish('finish-audio', document, 'b', [off]), undefined)
+})
+
+test('a second look or text of the same segment starts from the first one in the batch', () => {
+  const saved = { assembly: { segments: [
+    { input: { id: 'a' }, videoFinish: { settings: { fit: 'fit' }, offset: 12 }, textFinish: { settings: { title: 'Antes' }, offset: 0 } },
+    { input: { id: 'b' } },
+  ] } } as unknown as SequenceDocument
+  const look: Operation = { op: 'finish-video', segmentId: 'a', settings: { fit: 'fill', blur: 4 }, preserveClock: true }
+  const text: Operation = { op: 'finish-text', segmentId: 'a', settings: { title: 'Depois' } }
+  assert.deepEqual(currentFinish('finish-video', saved, 'a', []), { settings: { fit: 'fit' }, offset: 12 })
+  assert.deepEqual(currentFinish('finish-video', saved, 'a', [look, text]), { settings: { fit: 'fill', blur: 4 }, offset: 12 })
+  assert.deepEqual(currentFinish('finish-text', saved, 'a', [text, look]), { settings: { title: 'Depois' }, offset: 0 })
+  assert.equal(currentFinish('finish-video', saved, 'a', [look, { op: 'finish-video', segmentId: 'a', settings: null }]), undefined)
+  assert.equal(currentFinish('finish-text', saved, 'b', [text]), undefined)
 })
 
 test('the cleaner and the simple reduction take the place of each other', () => {
