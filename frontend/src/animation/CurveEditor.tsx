@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SIMPLE_CURVES, fitCurve, parseCurve } from '@clipforge/animation'
-import type { MotionCurve } from '@clipforge/animation'
+import { SIMPLE_CURVES, fitCurve, parseCurve } from '../../../animation/src/time/curve.ts'
+import type { CurveParse, MotionCurve } from '../../../animation/src/time/curve.ts'
 import DragHandle from '../DragHandle'
-import { CurveNumberFields } from '../SequenceCurveField'
+import CurveNumberFields from '../CurveNumberFields'
 import { curveKind, curveNames, curveNumbers, curveOfKind } from '../sequenceCurves'
 import { HANDLE_STEP, curveHandles, curveOutline, curveView, moveHandle } from './curveHandles'
 import type { CurvePlace } from './curveHandles'
+import './curve.css'
 
 /**
  * Curve of one stretch: the shapes in pictures, the drawing with handles to drag and the numbers beside it. All of them
- * write the same text in the document, the one an agent writes, and every line drawn here is read from the engine's curve
- * (docs/index.html#animacao-studio).
+ * write the same text in the document, the one an agent writes, and every line drawn here is read from the curve that the
+ * preview uses: the engine's in the Studio (docs/index.html#animacao-studio), `editingCurve` in Edição (#ritmo-edicao).
  */
 
 const KINDS = [...SIMPLE_CURVES, ...Object.keys(curveNumbers)]
@@ -19,11 +20,11 @@ const number = (value: number) => String(Math.round(value * 10_000) / 10_000).re
 const line = (curve: MotionCurve, { low, high }: { low: number; high: number }, steps?: number) =>
   curveOutline(curve, steps).map(({ u, value }, index) => `${index ? 'L' : 'M'}${(u * 100).toFixed(2)} ${((high - value) / (high - low) * 100).toFixed(2)}`).join('')
 
-/** Each shape with the numbers it starts from. */
-const pictures = KINDS.map(kind => {
-  const parsed = parseCurve(curveOfKind(kind))
-  return { kind, path: parsed.ok ? line(parsed.curve, { low: -.1, high: 1.2 }, 48) : '' }
-})
+/** A shape with the numbers it starts from. */
+function picture(kind: string, read: (curve: string) => CurveParse) {
+  const parsed = read(curveOfKind(kind))
+  return parsed.ok ? line(parsed.curve, { low: -.1, high: 1.2 }, 48) : ''
+}
 
 export type CurveStretch = {
   /** Values at the two ends, as they are read by a person. */
@@ -35,18 +36,23 @@ export type CurveStretch = {
   now: number | null
 }
 
-export default function CurveEditor({ name, value, pointer, stretch, onChange }: {
+export default function CurveEditor({ name, value, pointer, kinds = KINDS, read = parseCurve, stretch, onChange }: {
   /** Tells apart the choices of two editors on the same page. */
   name: string
-  value: string; pointer: string; stretch: CurveStretch; onChange: (curve: string) => void
+  value: string
+  /** Of the value in a document of animation, for whoever takes the person to an error. */
+  pointer?: string
+  /** The shapes on offer, and how their text is read. */
+  kinds?: readonly string[]; read?: (curve: string) => CurveParse
+  stretch: CurveStretch; onChange: (curve: string) => void
 }) {
   const kind = curveKind(value)
-  const parsed = useMemo(() => parseCurve(value), [value])
+  const parsed = useMemo(() => read(value), [value, read])
   return <div className="animation-curve">
     <div className="animation-curve-kinds" role="radiogroup" aria-label="Forma da curva" data-pointer={pointer} tabIndex={-1}>
-      {pictures.map(({ kind: item, path }) => <label key={item}>
+      {kinds.map(item => <label key={item}>
         <input type="radio" name={name} checked={kind === item} onChange={() => onChange(curveOfKind(item))} />
-        <svg viewBox="-4 -4 108 108" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+        <svg viewBox="-4 -4 108 108" preserveAspectRatio="none" aria-hidden="true"><path d={picture(item, read)} /></svg>
         <span>{curveNames[item] ?? item}</span>
       </label>)}
     </div>
@@ -104,7 +110,7 @@ function CurveGraph({ curve, stretch, onChange }: { curve: MotionCurve; stretch:
         })}
       </div>
     </div>
-    <p className="animation-muted">
+    <p className="animation-curve-hint">
       {curve.ramps && 'Nas faixas claras ele acelera e freia; no meio, anda na velocidade máxima. '}
       {handles.length > 0 ? 'Arraste as bolinhas, use as setas do teclado (Shift anda dez vezes mais) ou digite os números.' : 'Esta curva não tem números para ajustar.'}
     </p>

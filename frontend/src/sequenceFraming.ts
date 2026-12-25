@@ -3,6 +3,7 @@
  * render graph (docs/index.html#enquadramento-fonte). The fixture source-framing.json keeps them together.
  */
 import { fitCurve, parseCurve } from '../../animation/src/time/curve.ts'
+import type { CurveParse } from '../../animation/src/time/curve.ts'
 import { frameFormat } from './frameFormats.ts'
 
 export type FramingPoint = { frame: number; x: number; y: number; curve: string }
@@ -23,6 +24,13 @@ export function progress(curve: string, ratio: number, frames: number): number {
   if (eases[curve]) return eases[curve](ratio)
   const shaped = parseCurve(curve)
   return shaped.ok ? fitCurve(shaped.curve, frames).at(ratio) : ratio
+}
+
+/** A curve as Edição moves it, for its drawing: the text and the limits of the engine, with the simple ones of here. */
+export function editingCurve(curve: string): CurveParse {
+  const parsed = parseCurve(curve)
+  const ease = eases[curve]
+  return parsed.ok && ease ? { ok: true, curve: { ...parsed.curve, at: ratio => (ratio >= 1 ? 1 : ratio <= 0 ? 0 : ease(ratio)) } } : parsed
 }
 
 export function framingWindow({ points, size, aspect }: SourceFraming, frame: number,

@@ -102,6 +102,15 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
   const edit = (index: number, change: Partial<FramingPoint>) =>
     setPoints(points.map((point, position) => position === index ? { ...point, ...change } : point))
 
+  /** From this point to the next one in time. */
+  function stretchOf(point: FramingPoint) {
+    const next = framing.points.findIndex(other => other.frame > point.frame)
+    if (next < 0) return null
+    const frames = framing.points[next].frame - point.frame
+    const now = (frame - point.frame) / frames
+    return { from: `ponto ${next}`, to: `ponto ${next + 1}`, frames, now: now >= 0 && now <= 1 ? now : null }
+  }
+
   return <div className="framing-fields">
     <input type="hidden" name="framing" value={JSON.stringify(framing)} />
     <div className="framing-stage" data-format={format.name}>
@@ -146,7 +155,7 @@ export default function SequenceFramingFields({ initial, capabilities, segment, 
           onChange={event => edit(index, { x: Number(event.target.value) })} /></label>
         <label>Centro vertical (0 a 1)<input type="number" min={0} max={1} step="any" required value={point.y}
           onChange={event => edit(index, { y: Number(event.target.value) })} /></label>
-        <SequenceCurveField label="Curva até o próximo ponto" value={point.curve} simple={curves} shapes={shapes} onChange={curve => edit(index, { curve })} />
+        <SequenceCurveField label="Curva até o próximo ponto" value={point.curve} simple={curves} shapes={shapes} stretch={stretchOf(point)} onChange={curve => edit(index, { curve })} />
         <button type="button" className="mini-button" disabled={point.frame < offset || point.frame >= offset + length}
           aria-label={`Ir ao ponto ${index + 1}`} onClick={() => seek(point.frame - offset)}>Ir</button>
         <button type="button" className="mini-button" disabled={points.length === 1} aria-label={`Remover ponto ${index + 1}`}

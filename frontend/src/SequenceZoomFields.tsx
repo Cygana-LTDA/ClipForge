@@ -9,9 +9,13 @@ export default function SequenceZoomFields({ segment, capabilities, curves, shap
 }) {
   const [preset, setPreset] = useState<ZoomPreset>('in')
   const [curve, setCurve] = useState('')
+  const [typed, setTyped] = useState<{ preset: ZoomPreset; frames: number } | null>(null)
   const defaults = capabilities.presets[preset]
   const first = segment.startFrame
   const last = segment.endFrame - 1
+  const start = Math.max(1, Math.min(defaults.rampFrames, last - first))
+  // The field starts again with each preset; what was typed is only for the drawing of the curve.
+  const ramp = typed?.preset === preset ? typed.frames : start
 
   return <>
     <label>Preset de zoom<select name="zoomPreset" value={preset} onChange={event => setPreset(event.target.value as ZoomPreset)}>
@@ -28,13 +32,14 @@ export default function SequenceZoomFields({ segment, capabilities, curves, shap
         max={preset === 'out' ? 1 : 20} step="any" defaultValue={defaults.factor} required /></label>
       {defaults.requiresReturn ? <input type="hidden" name="rampFrames" value={0} /> :
         <label>Duração da rampa (quadros)<input type="number" name="rampFrames" min={1} max={Math.max(1, last - first)}
-          defaultValue={Math.max(1, Math.min(defaults.rampFrames, last - first))} required /></label>}
+          defaultValue={start} onChange={event => setTyped({ preset, frames: event.target.valueAsNumber })} required /></label>}
       <label>Quadro de retorno {defaults.requiresReturn ? '(obrigatório)' : '(opcional)'}
         <input type="number" name="returnFrame" min={first} max={last} required={defaults.requiresReturn}
           defaultValue={defaults.requiresReturn ? first + Math.floor((last - first) * 2 / 3) : undefined} /></label>
     </div>
     {!defaults.requiresReturn && <div className="finish-key zoom-ramp">
-      <SequenceCurveField label="Curva da rampa" value={curve} none="A do preset" simple={curves.filter(name => name !== 'hold')} shapes={shapes} onChange={setCurve} />
+      <SequenceCurveField label="Curva da rampa" value={curve} none="A do preset" simple={curves.filter(name => name !== 'hold')} shapes={shapes}
+        stretch={{ from: 'início', to: 'zoom', frames: ramp > 0 ? Math.round(ramp) : null, now: null }} onChange={setCurve} />
       <input type="hidden" name="zoomCurve" value={curve} />
     </div>}
     <fieldset className="finish-keys">

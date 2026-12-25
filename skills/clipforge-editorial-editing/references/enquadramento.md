@@ -51,7 +51,7 @@ Sem pedido, o movimento usa as curvas simples. Quando a pessoa quiser escolher c
 - **Curva livre**, `bezier(x1,y1,x2,y2)`: os quatro números das curvas do navegador.
 - **Passar do ponto e voltar**, `elastic(n,força)`, e **cair e quicar**, `bounce(n,altura)`: de 1 a 4 vezes, com o segundo número de 0 a 0,5. Dão humor à imagem: use só quando a pessoa pedir.
 
-Escreva a curva no campo `curve` da chave de **onde o movimento parte**. Vale na imagem, no enquadramento, na rampa do zoom e nos títulos; no som e na transição, só as simples. Um trecho aceita até 2 minutos de movimento com ritmo. [Regras e limites](../../../docs/index.html#ritmo-edicao)
+Escreva a curva no campo `curve` da chave de **onde o movimento parte**. Vale na imagem, no enquadramento, na rampa do zoom e nos títulos; no som e na transição, só as simples. Na tela, «Ver e arrastar a curva» mostra o desenho para arrastar e escreve o mesmo texto. Um trecho aceita até 2 minutos de movimento com ritmo. [Regras e limites](../../../docs/index.html#ritmo-edicao)
 
 ### Repetir e tremer
 

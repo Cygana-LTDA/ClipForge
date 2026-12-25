@@ -125,6 +125,10 @@
 .finish-key + .finish-key { margin-block-start: .5rem; }
 /* The numbers of a curve take a row of their own, below the button of the key. */
 .curve-numbers { order: 1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); align-items: end; gap: .5rem; }
+.curve-drawing { order: 1; grid-column: 1 / -1; display: grid; gap: .75rem; justify-items: start; min-width: 0; }
+.curve-drawing > .animation-curve { width: 100%; }
+/* On a phone the button of a key goes to the second column; this one has a single column. */
+.finish-key .curve-drawing > button { grid-column: 1; justify-self: start; }
 .framing-fields { display: grid; min-width: 0; gap: .625rem; margin-block-start: .5rem; }
 .framing-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 18%); align-items: center; gap: .5rem; }
 /* A lying result needs about the same width as the original beside it to be judged. */
