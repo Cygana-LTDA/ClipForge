@@ -216,6 +216,8 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"(verticalad/caption-looks\.json|skills/clipforge-vertical-ad/(brands/[^/]+/brand\.json|references/scenes\.md))$", {"library": None}),
     (r"backend/src/ClipForge\.Api/(appsettings\.json|Services/Narration/NarrationEngines\.cs)$", {"library": None}),
     (r"worker/", {"worker": None}),
+    # the real errors of yt-dlp, which Python and C# must read the same way
+    (r"worker/(tests/fixtures/ytdlp-errors\.json|youtube/)", {"api": ["--filter", "FullyQualifiedName~YtDlp"]}),
     (r"scheduler/(?!.*\.md$)", {"scheduler": None}),
     # what imports the queue and the locks: a break there shows where they are used, not only in their own tests
     (r"scheduler/[^/]*\.(py|json)$", {"scripts": None, "animation-benchmarks": None, "vertical-ad": SCHEDULER_USERS_AD, "scene3d": ["test_render.py"]}),

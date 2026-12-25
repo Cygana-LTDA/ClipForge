@@ -4,11 +4,14 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Models;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Services;
 
-public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration)
+public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration,
+    ILogger<YoutubeDownloadService>? logger = null)
 {
+    private readonly ILogger logger = logger ?? NullLogger<YoutubeDownloadService>.Instance;
     private static readonly Regex FfmpegDurationPattern = new(
         @"Duration:\s*(?<hours>\d+):(?<minutes>\d{2}):(?<seconds>\d{2}(?:\.\d+)?)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -127,10 +130,13 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         var runtimeArgs = await GetJavascriptRuntimeArgsAsync(ct);
         var invocation = GetInvocation();
         var arguments = invocation.Prefix.Concat([
-            "--no-config", "--no-playlist", "--skip-download", "--dump-single-json", "--no-warnings",
+            // The warnings stay: the reason of a broken challenge solver is told only there (YtDlpFailures).
+            "--no-config", "--no-playlist", "--skip-download", "--dump-single-json",
             .. runtimeArgs, .. ExtractorArgs(provider), ExtractorUrl(url, provider)
         ]);
-        var result = await runner.RunAsync(invocation.Executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromMinutes(3));
+        ProcessResult result;
+        try { result = await runner.RunAsync(invocation.Executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromMinutes(3)); }
+        catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw Failure(error, provider); }
         try
         {
             using var document = JsonDocument.Parse(result.StandardOutput);
@@ -216,7 +222,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 ? ["--format", "bestaudio/best", "--extract-audio", "--audio-format", "mp3"]
                 : ["--format", BuildFormatSelector(quality, preferResilientYoutubeHls), "--merge-output-format", "mp4", "--remux-video", "mp4", "--write-info-json"];
             return invocation.Prefix.Concat([
-            "--no-config", "--no-playlist", "--no-warnings", "--newline", "--progress", "--progress-delta", "0.5",
+            "--no-config", "--no-playlist", "--newline", "--progress", "--progress-delta", "0.5",
             "--progress-template", "download:{\"phase\":\"download\",\"progress\":%(progress)j}",
             "--progress-template", "postprocess:{\"phase\":\"postprocess\",\"progress\":%(progress)j}",
             "--socket-timeout", socketTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
@@ -268,6 +274,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                         inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
                     break;
                 }
+                catch (Exception error) when (YtDlpFailures.IsProgramFailure(error)) { throw Failure(error, provider); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (OperationCanceledException) when (inactivity.IsCancellationRequested && attempt < maximumAttempts)
                 {
@@ -296,6 +303,15 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 catch { }
             }
         }
+    }
+
+    /// <summary>The exception for the user. The raw error goes to the local log here, because not every caller logs it.</summary>
+    private YtDlpException Failure(Exception error, string provider)
+    {
+        var failure = YtDlpFailures.From(error, provider);
+        logger.LogWarning(error, "O yt-dlp falhou ({Kind}, {Provider}): {Output}", failure.Kind, provider,
+            (error as ProcessFailedException)?.Result.StandardError);
+        return failure;
     }
 
     public static string BuildFormatSelector(string quality, bool preferResilientYoutubeHls = false)

@@ -32,7 +32,8 @@ public sealed class YoutubeChannelDiscoveryService(
     IConfiguration configuration,
     IHttpClientFactory httpClientFactory,
     YoutubeDownloadService youtube,
-    IOptions<DiscoveryOptions> options) : IChannelDiscoverySource
+    IOptions<DiscoveryOptions> options,
+    ILogger<YoutubeChannelDiscoveryService>? logger = null) : IChannelDiscoverySource
 {
     private static readonly HashSet<string> YoutubeHosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -165,7 +166,15 @@ public sealed class YoutubeChannelDiscoveryService(
         var prefix = configuration.GetValue("Youtube:UsePythonModule", true) ? new[] { "-m", "yt_dlp" } : [];
         var dump = singleJson ? "--dump-single-json" : "--dump-json";
         var arguments = prefix.Concat(["--no-config", "--flat-playlist", "--skip-download", dump, "--no-warnings", "--playlist-end", limit.ToString(CultureInfo.InvariantCulture), url]);
-        return await runner.RunAsync(executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromSeconds(options.Value.TimeoutSeconds));
+        try { return await runner.RunAsync(executable, arguments, ct, paths.RepositoryRoot, TimeSpan.FromSeconds(options.Value.TimeoutSeconds)); }
+        catch (Exception error) when (YtDlpFailures.IsProgramFailure(error))
+        {
+            // The preview turns the message of a tab into a warning for the user: the raw error stays in the log.
+            var failure = YtDlpFailures.From(error, MediaProviders.Youtube);
+            logger?.LogWarning(error, "O yt-dlp falhou ao ler o canal ({Kind}): {Output}", failure.Kind,
+                (error as ProcessFailedException)?.Result.StandardError);
+            throw failure;
+        }
     }
 
     private static string NormalizeChannelUrl(string value)

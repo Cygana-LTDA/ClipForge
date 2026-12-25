@@ -475,6 +475,15 @@
       <p>Downloads de vídeo gravam temporários antes de promover o MP4 e seus metadados para <code>Clips/Originais/</code>. Projetos históricos podem apontar para <code>videos/</code>. O MP3 avulso permanece no armazenamento do job. O mesmo cache de identidade permite reaproveitar pedidos de áudio equivalentes quando o arquivo validado está presente.</p>
       <h3 id="fonte-local">Vídeo deste computador, sem cópia</h3>
       <p><code>POST /api/projects/local</code> cria o projeto a partir do caminho completo de um MP4, MOV ou MKV e lê o arquivo onde ele está. O caminho precisa ser de uma unidade deste computador: rede, dispositivo e a própria pasta de dados são recusados. O <code>requestId</code> vira o ID do projeto, então repetir o pedido não cria outro. O ClipForge nunca altera, move nem apaga esse arquivo, nem quando o projeto é excluído. Se a pessoa mover ou apagar o arquivo, os cortes e as exportações param com erro.</p>
+      <h3 id="fonte-recusa">Quando o link não baixa</h3>
+      <p>A API nunca devolve o erro cru do yt-dlp, que traz caminhos do computador e sugere cookies: ele fica só no log local. Quem pede recebe uma destas respostas, igual em metadados, download e leitura de canal, e nenhum parcial fica no disco:</p>
+      <ul>
+        <li><strong>O YouTube recusou:</strong> verificação de robô ou limite de pedidos. Não é defeito. A saída é tentar mais tarde ou importar um arquivo local. O ClipForge não usa cookies, conta nem outra forma de contornar.</li>
+        <li><strong>yt-dlp desatualizado:</strong> o desafio do player não foi resolvido ou só sobraram imagens. A saída é atualizar o yt-dlp.</li>
+        <li><strong>Sem internet:</strong> a conexão não respondeu.</li>
+        <li><strong>Outra:</strong> com o motivo dado pelo site, quando ele não traz nada interno.</li>
+      </ul>
+      <p>Os erros reais que definem cada tipo ficam em <code>worker/tests/fixtures/ytdlp-errors.json</code>.</p>
       <h3 id="fonte-intervalo">Só um trecho de um link</h3>
       <p>Os pedidos de download aceitam <code>startSeconds</code> e <code>endSeconds</code>, em segundos do vídeo, os dois ou nenhum. Sem eles, baixa o vídeo inteiro. O yt-dlp recebe <code>--download-sections</code> sem recodificar, então o arquivo pode começar alguns segundos antes do pedido, no quadro-chave anterior. Cada intervalo é uma fonte própria: ID <code>{id}@{início}-{fim}s</code> e origem <code>{url}#t={início},{fim}</code>. No projeto, o tempo zero é o começo do arquivo baixado. O intervalo vale só para vídeo e só depois que a live terminou.</p>
       <h3 id="fonte-trechos">Guardar os trechos e liberar a fonte</h3>
