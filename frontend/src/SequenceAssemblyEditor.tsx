@@ -23,7 +23,7 @@ import SequenceBrollEditor, { SequenceBrollPreview } from './SequenceBrollEditor
 import SequenceGraphicsEditor, { SequenceGraphicsPreview } from './SequenceGraphicsEditor'
 import SequenceMusicEditor from './SequenceMusicEditor'
 import { musicNote } from './sequenceMusic'
-import { finishingOn } from './sequenceFormat'
+import { finishingOn, whyRefused } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 import type { CapabilitiesState } from './useSequenceScreen'
 import { CaptionLayoutFields } from './SequenceCaptionReport'
@@ -122,8 +122,9 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
   const [busy, setBusy] = useState<'preview' | 'apply' | ''>('')
   const [error, setError] = useState('')
   const [previewFrames, setPreviewFrames] = useState(() => new Map<CaptionLayout, number>())
-  const { format, refused } = useSequenceScreen()
-  const finishing = useMemo(() => capabilities ? finishingOn(format, capabilities.finishing) : undefined, [capabilities, format])
+  const screen = useSequenceScreen()
+  const { refused } = screen
+  const finishing = useMemo(() => capabilities ? finishingOn(screen, capabilities.finishing) : undefined, [capabilities, screen])
   const latest = useRef<{ content: string; requestId: string } | null>(null)
   const draft = preview?.result.document ?? basis.document
   const undoStaged = operations.some(operation => operation.op === 'undo')
@@ -199,12 +200,12 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
         document={draft} clips={clips} path={`${path}/revisions/${basis.revision.id}/transcripts`}
         finishing={finishing} zoom={capabilities?.zoom} batch={preview ? [] : operations}
         canUndo={canUndo && !operations.length} disabled={Boolean(busy)} onAdd={step => update([...operations, step])} />}
-      {refused.operations.has('put-broll') ? <Refused name="B-roll com fala contínua" reason={refused.reason} /> :
+      {refused.operations.has('put-broll') ? <Refused name="B-roll com fala contínua" reason={whyRefused(refused, ['put-broll'])} /> :
         <SequenceBrollEditor path={path} items={draft.broll?.items ?? []} duration={draft.durationFrames}
           canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />}
       <SequenceMusicEditor path={path} document={draft} capabilities={capabilities?.music} batch={preview ? [] : operations}
         canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />
-      {refused.operations.has('put-graphics') ? <Refused name="Gráficos do motor de animação (overlay)" reason={refused.reason} /> :
+      {refused.operations.has('put-graphics') ? <Refused name="Gráficos do motor de animação (overlay)" reason={whyRefused(refused, ['put-graphics'])} /> :
         <SequenceGraphicsEditor items={draft.graphics?.items ?? []} duration={draft.durationFrames}
           canStage={!busy && !undoStaged && operations.length < 50} onStage={step => update([...operations, step])} />}
       {capabilitiesError && <div className="assembly-actions"><p role="alert">O acabamento está indisponível. {capabilitiesError}</p>
@@ -268,7 +269,7 @@ export default function SequenceAssemblyEditor({ path, basis, clips, canUndo, ca
 
 /** A whole panel that this screen does not have yet. */
 function Refused({ name, reason }: { name: string; reason: string }) {
-  return <p className="sequence-refused"><strong>{name}</strong> · {reason}.</p>
+  return <p className="sequence-refused"><strong>{name}</strong> · {reason}</p>
 }
 
 function OperationForm({ document, clips, path, canUndo, disabled, finishing, zoom, batch, onAdd }: {
@@ -325,7 +326,7 @@ function OperationForm({ document, clips, path, canUndo, disabled, finishing, zo
           {closed.map(type => <option value={type} key={type}>{labels[type]}</option>)}
         </optgroup>}
       </select></label>
-      {closed.length > 0 && <p id={note} className="sequence-refused">{refused.reason}: {closed.map(type => labels[type]).join(', ')}.</p>}
+      {closed.length > 0 && <p id={note} className="sequence-refused">{whyRefused(refused, closed)}</p>}
       {withSegment(op) && selected && <label>Trecho para editar<select value={selected.id} onChange={event => setId(event.target.value)}>
         {document.segments.map((segment, index) => <option key={segment.id} value={segment.id}>
           {index + 1} · {segment.label} · quadros {segment.startFrame}–{segment.endFrame}

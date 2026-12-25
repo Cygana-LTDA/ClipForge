@@ -2,10 +2,11 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { API, request } from './projectMedia'
 import type { Operation } from './sequenceAssembly'
 import type { ReviewJob } from './sequenceReviewApi'
+import type { AudioProfile as Profile } from './sequenceFormat'
+import { useSequenceScreen } from './useSequenceScreen'
 
 export type LevelAdjustment = 'measure' | 'gain' | 'normalize'
 export type StagePause = (operations: Operation[]) => boolean
-type Profile = { targetLufs: number; toleranceLufs: number; maxTruePeakDbtp: number }
 type Limit = { reason: 'true-peak' | 'gain-range'; desiredGainDb: number; shortfallLu: number }
 type Reading = { integratedLufs: number | null; truePeakDbtp: number | null }
 type Check = { withinLoudness: boolean | null; withinPeak: boolean | null }
@@ -29,8 +30,11 @@ export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adju
   adjustment: LevelAdjustment; setAdjustment: (adjustment: LevelAdjustment) => void
 }) {
   const { report: profile, failure } = useReport<{ audioLevel: { profile: Profile; profiles: { id: string; profile: Profile }[] } }>(path)
+  const { limits } = useSequenceScreen()
+  // Each screen has its own local profile; the general one is that of the vertical.
+  const local = limits?.audioLevel ?? profile?.audioLevel.profile
   const [choice, setChoice] = useState('local')
-  const start = profile?.audioLevel.profiles.find(entry => entry.id === choice)?.profile ?? profile?.audioLevel.profile
+  const start = profile?.audioLevel.profiles.find(entry => entry.id === choice)?.profile ?? local
   return <>
     <label>MP4 confirmado
       <select name="exportJobId" required value={exportJobId} onChange={event => setExportJobId(event.target.value)}>
@@ -51,10 +55,10 @@ export function AudioLevelFields({ path, jobs, exportJobId, setExportJobId, adju
       Segurar os picos com limitador se o teto impedir de chegar ao alvo
     </label>}
     {failure && <p role="alert">{failure}</p>}
-    {profile && start && <fieldset className="sequence-audio-profile">
+    {profile && local && start && <fieldset className="sequence-audio-profile">
       <legend>Perfil de entrega</legend>
       <label>Perfil<select value={choice} onChange={event => setChoice(event.target.value)}>
-        <option value="local">Padrão local · {describe(profile.audioLevel.profile)}</option>
+        <option value="local">Padrão local · {describe(local)}</option>
         {profile.audioLevel.profiles.map(entry => <option key={entry.id} value={entry.id}>
           {entry.id === 'clips' ? 'Clipes' : entry.id} · {describe(entry.profile)}</option>)}
         <option value="custom">Outros valores</option>

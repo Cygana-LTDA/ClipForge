@@ -10,6 +10,7 @@ import type { RecordActivity } from './editorActivity'
 import EditorActivityStatus from './EditorActivityStatus'
 import SequenceAssemblyEditor from './SequenceAssemblyEditor'
 import SequenceCutVersions from './SequenceCutVersions'
+import SequencePictureFit from './SequencePictureFit'
 import SequenceReview from './SequenceReview'
 import SequenceReviewContext from './SequenceReviewContext'
 import SourcePiecesPanel from './SourcePiecesPanel'
@@ -19,7 +20,7 @@ import type { MusicAsset } from './sequenceMusic'
 import { formatLabel } from './animation/documentFormat'
 import { DEFAULT_FRAME_FORMAT, frameFormat } from './frameFormats'
 import type { FrameFormatName } from './frameFormats'
-import { formatUses, offeredFormats, sequenceScreen } from './sequenceFormat'
+import { formatUses, offeredFormats, pictureChoices, pictureKey, sequenceScreen } from './sequenceFormat'
 import { SequenceScreenContext, useSequenceCapabilities } from './useSequenceScreen'
 import type { CapabilitiesState } from './useSequenceScreen'
 import './EditingSequence.css'
@@ -301,6 +302,12 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
   const [draft, setDraft] = useState<DraftSegment[]>(() => document?.segments.filter(segment => segment.editRevisionId) ?? [])
   const [clipId, setClipId] = useState('')
   const [format, setFormat] = useState<FrameFormatName>(DEFAULT_FRAME_FORMAT)
+  const savedPicture = pictureKey(document?.original)
+  const [picture, setPicture] = useState(savedPicture)
+  // Only the API knows how the recording is seen, so a first version asks after its refusal, which has the numbers.
+  const [asked, setAsked] = useState(false)
+  const pictures = (document?.format ?? format) === 'horizontal' ? pictureChoices(capabilities.value?.formats) : []
+  const original = picture !== savedPicture && pictures.find(item => item.key === picture)?.value
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const originalId = useRef(document?.segments.find(segment => !segment.editRevisionId)?.id)
@@ -314,7 +321,8 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
     const segments: SegmentInput[] = mode === 'clips'
       ? draft.map(({ id, editRevisionId }) => ({ id, editRevisionId })) : [{ id: originalId.current, editRevisionId: null }]
     // Only the first version chooses, and the vertical is what the API makes when nothing is said.
-    const body = { expectedCurrentRevisionId: current, name, segments, ...(!document && format !== DEFAULT_FRAME_FORMAT && { format }) }
+    const body = { expectedCurrentRevisionId: current, name, segments, ...(!document && format !== DEFAULT_FRAME_FORMAT && { format }),
+      ...(original && { original }) }
     const content = JSON.stringify(body)
     if (lastRequest.current?.content !== content) lastRequest.current = { content, id: crypto.randomUUID() }
     setFailure('')
@@ -326,7 +334,7 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
       await onSaved()
       navigate(revisionLink(projectId, saved.revision.id), from)
     } catch (reason) {
-      if (isRefusal(reason)) onActivity('refusal', 'save-version', current)
+      if (isRefusal(reason)) { onActivity('refusal', 'save-version', current); setAsked(true) }
       setFailure((reason as Error).message)
     }
     finally { setBusy(false) }
@@ -357,6 +365,8 @@ function VersionForm({ path, projectId, current, clips, capabilities, document, 
           </li>)}
         </ol>}
       </>}
+      {pictures.length > 0 && (document || asked) && <SequencePictureFit label="Gravação que não tem a forma da tela"
+        none={savedPicture ? 'Manter a escolha da sequência' : 'Sem escolha'} choices={pictures} value={picture} onChange={setPicture} />}
       <button type="submit" className="primary" disabled={mode === 'clips' && !draft.length}>Salvar versão</button>
     </fieldset>
     {busy && <p role="status">Verificando o original e salvando a versão…</p>}

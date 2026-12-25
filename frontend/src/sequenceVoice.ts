@@ -33,20 +33,7 @@ export function withPart(voice: VoiceFinish, part: string, strength: number | un
   return strength === undefined ? next : { ...next, [part]: strength }
 }
 
-/** The sound settings the next operation starts from: `offset` is where the segment begins on the clock of the keys. */
-export type TimedSound = { settings: AudioFinish; offset: number }
-
-/**
- * finish-audio and mix-track replace the whole group. Until the batch is simulated the document does not show what is already in
- * it, so a second operation filled from the document alone would erase the first: the last one of the batch is the starting point.
- */
-export function currentSound(document: SequenceDocument, segmentId: string | undefined, batch: Operation[]): TimedSound | undefined {
-  const saved = document.assembly?.segments.find(entry => entry.input.id === segmentId)?.audioFinish
-  return batch.reduce<TimedSound | undefined>((sound, operation) =>
-    operation.op !== 'finish-audio' || operation.segmentId !== segmentId ? sound
-      : operation.settings ? { settings: operation.settings, offset: operation.preserveClock ? sound?.offset ?? 0 : 0 } : undefined, saved)
-}
-
+/** The mix the next operation of this track starts from, counting the batch, as `currentFinish` does for a segment. */
 export function currentMix(document: SequenceDocument, trackId: string | undefined, batch: Operation[]): TrackMix | undefined {
   const saved = document.assembly?.tracks.find(track => track.id === trackId)?.mix
   return batch.reduce<TrackMix | undefined>((mix, operation) =>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { API, request, requestResponse } from './projectMedia'
-import { boardWidth } from './sequenceFormat'
+import { boardWidth, pictureKey } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
+import SequencePictureFit from './SequencePictureFit'
 import SequenceAssetImport, { AssetCredits } from './SequenceAssetImport'
 import type { BrollAsset, BrollOperation, BrollPlacement } from './sequenceAssembly'
 
@@ -10,10 +11,13 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
   path: string; items: BrollPlacement[]; duration: number; canStage: boolean; onStage: (operation: BrollOperation) => void
 }) {
   const catalog = `${path}/broll-assets`
+  const { format, pictures } = useSequenceScreen()
   const [open, setOpen] = useState(false)
   const [assets, setAssets] = useState<BrollAsset[] | null>(null)
   const [id, setId] = useState('')
   const [assetId, setAssetId] = useState('')
+  const [picture, setPicture] = useState('')
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -21,6 +25,13 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
   const asset = assets?.find(item => item.id === assetId) ?? (assetId === placement?.asset.id ? placement?.asset : undefined)
   const source = asset ? `${API}${catalog}/${asset.id}/content` : ''
   const maxDuration = asset?.media.durationSeconds == null ? duration : Math.floor((asset.media.durationSeconds + .000001) * 30)
+
+  function choose(next: string, chosen = '') {
+    setAssetId(next)
+    setPicture(chosen)
+    setSize(null)
+    setError('')
+  }
 
   useEffect(() => {
     if (!open) return
@@ -54,7 +65,10 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     if (confirmation instanceof HTMLInputElement) confirmation.checked = false
     setError('')
     setNotice('Inserção adicionada ao lote. Simule para conferir as bordas.')
-    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true })
+    // Kept as it was saved when nobody changed it: the API takes a fill with a background, which has no option of its own here.
+    const chosen = picture && picture === pictureKey(placement?.picture) ? placement?.picture : pictures.find(item => item.key === picture)?.value
+    onStage({ op: 'put-broll', id: placement?.id ?? crypto.randomUUID(), assetId: asset.id, startFrame, endFrame, creditsConfirmed: true,
+      ...(chosen && { picture: chosen }) })
   }
 
   return <details className="finish-details sequence-broll" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -63,8 +77,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
       <select value={placement?.id ?? ''} onChange={event => {
         const item = items.find(item => item.id === event.target.value)
         setId(item?.id ?? '')
-        setAssetId(item?.asset.id ?? '')
-        setError('')
+        choose(item?.asset.id ?? '', pictureKey(item?.picture))
       }}>
         <option value="">Nova inserção</option>
         {items.map(item => <option key={item.id} value={item.id}>{item.asset.credit.title} · quadros {item.startFrame}–{item.endFrame}</option>)}
@@ -74,7 +87,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
     <form className="sequence-form" onSubmit={stage}>
       <fieldset disabled={!canStage || duration === 0}>
         <label>Asset visual
-          <select value={asset?.id ?? ''} onChange={event => { setAssetId(event.target.value); setError('') }} required>
+          <select value={asset?.id ?? ''} onChange={event => choose(event.target.value)} required>
             <option value="">Selecione um asset</option>
             {asset && !assets?.some(item => item.id === asset.id) && <option value={asset.id}>{asset.credit.title}</option>}
             {assets?.map(item => <option key={item.id} value={item.id}>{item.credit.title} · {item.credit.creator}</option>)}
@@ -90,9 +103,15 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
         </div>
         {asset && <>
           {asset.media.extension === 'mp4' ?
-            <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata" /> :
-            <img className="sequence-broll-media" src={source} alt={asset.credit.title} loading="lazy" />}
+            <video className="sequence-broll-media" aria-label={asset.credit.title} src={source} controls muted preload="metadata"
+              onLoadedMetadata={({ currentTarget }) => setSize({ width: currentTarget.videoWidth, height: currentTarget.videoHeight })} /> :
+            <img className="sequence-broll-media" src={source} alt={asset.credit.title} loading="lazy"
+              onLoad={({ currentTarget }) => setSize({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })} />}
           <AssetCredits credit={asset.credit} />
+          {pictures.length > 0 && <>
+            <SequencePictureFit label="Imagem que não tem a forma da tela" none="Sem escolha" choices={pictures} value={picture} onChange={setPicture} />
+            {size && <p>Este arquivo tem {size.width} × {size.height}, e a tela tem {format.width} × {format.height}.</p>}
+          </>}
           {asset.media.extension === 'mp4' && <p>Até {maxDuration} quadros na sequência. O áudio do asset fica fora da mixagem.</p>}
           <label className="assembly-check" key={asset.id}><input type="checkbox" name="creditsConfirmed" required />
             Confirmei a autorização e os créditos desta inserção
@@ -108,7 +127,7 @@ export default function SequenceBrollEditor({ path, items, duration, canStage, o
       </fieldset>
     </form>
     <SequenceAssetImport<BrollAsset> catalog={catalog} fileLabel="Arquivo visual" titleLabel="Título do asset" accept=".jpg,.jpeg,.png,.webp,.mp4"
-      onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); setAssetId(result.id) }} />
+      onImported={result => { setAssets(previous => [...(previous ?? []).filter(item => item.id !== result.id), result]); choose(result.id) }} />
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </details>

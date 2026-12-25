@@ -1,21 +1,38 @@
 /**
  * The screen of a sequence in Edição (docs/index.html#formato-sequencia). The first version chooses it and the others keep it;
- * a document that says nothing is vertical. Sizes come from the shared table, and what the horizontal still refuses comes from
- * the API, so an option turns on here as soon as the API takes it.
+ * a document that says nothing is vertical. Sizes come from the shared table; the limits of each screen and what the horizontal
+ * still refuses come from the API, so an option turns on here as soon as the API takes it.
  */
 import { frameFormat, FRAME_FORMATS } from './frameFormats.ts'
 import type { FrameFormat, FrameFormatName } from './frameFormats.ts'
-import type { FinishCapabilities, FinishParameter } from './sequenceAssembly'
+import type { FinishCapabilities } from './sequenceAssembly'
 
+/** How a picture that does not have the shape of the screen enters it (docs/index.html#original-deitado). */
+export type PictureFit = { fit: string; background?: string }
+export type AudioProfile = { targetLufs: number; toleranceLufs: number; maxTruePeakDbtp: number }
+export type TextProfile = {
+  left: number; top: number; right: number; bottom: number
+  maxWidth: number; maxHeight: number; maxCharactersPerSecond: number; minFrames: number
+}
+/** What changes from one screen to the other. */
+export type ScreenLimits = Pick<FinishCapabilities, 'video' | 'videoPresets' | 'title' | 'timedTitle' | 'textPresets'> &
+  { canvasAspect: number; textLegibility: TextProfile; audioLevel: AudioProfile }
 /** The `formats` block of `GET …/sequence/capabilities`. */
 export type SequenceFormats = {
   names: string[]; horizontalMaxFrames: number
-  refusedInHorizontal: { operations: string[]; reviews: string[]; montage: string[] }
+  /** `reasons` has the sentence of each refusal, by the name of the operation or of the review. */
+  refusedInHorizontal: { operations: string[]; reviews: string[]; montage: string[]; reasons: Record<string, string> }
+  screens: Record<FrameFormatName, ScreenLimits>
+  original: { fits: string[]; backgrounds: string[] }
 }
 export type SequenceScreen = {
   format: FrameFormat
   /** By the name of the operation and by the mode of the review. */
-  refused: { operations: ReadonlySet<string>; reviews: ReadonlySet<string>; reason: string }
+  refused: { operations: ReadonlySet<string>; reviews: ReadonlySet<string>; reason: string; reasons: Record<string, string> }
+  /** Null on the vertical, which keeps the general blocks of the capabilities, and while they are loading. */
+  limits: ScreenLimits | null
+  /** The answers for a picture of another shape. The vertical does not ask. */
+  pictures: PictureChoice[]
   /** The longest finished video, or null where there is no limit. */
   maxExportFrames: number | null
 }
@@ -33,13 +50,29 @@ export function sequenceScreen(name?: string | null, formats?: SequenceFormats):
   const format = frameFormat(name)
   const lying = format.name === 'horizontal' ? formats : undefined
   return {
-    format, maxExportFrames: lying?.horizontalMaxFrames ?? null,
+    format, maxExportFrames: lying?.horizontalMaxFrames ?? null, limits: lying?.screens.horizontal ?? null, pictures: pictureChoices(lying),
     refused: {
       operations: new Set(lying?.refusedInHorizontal.operations), reviews: new Set(lying?.refusedInHorizontal.reviews),
-      reason: `Ainda não funciona no vídeo deitado (${format.width} × ${format.height})`,
+      reason: `Ainda não funciona no vídeo deitado (${format.width} × ${format.height})`, reasons: lying?.refusedInHorizontal.reasons ?? {},
     },
   }
 }
+
+/** The sentences of the API for these names, each one once: several operations share the same. */
+export const whyRefused = ({ reason, reasons }: SequenceScreen['refused'], names: string[]) =>
+  [...new Set(names.map(name => reasons[name] ?? reason + '.'))].join(' ')
+
+export type PictureChoice = { key: string; label: string; value: PictureFit }
+const pictureNames: Record<string, string> = {
+  fill: 'Preencher a tela, cortando a sobra', 'fit-blur': 'Inteira, com fundo desfocado', 'fit-black': 'Inteira, com fundo preto',
+}
+/** Filling leaves nothing around the picture, so only the whole picture comes with a background. */
+export const pictureKey = (picture?: { fit?: string; background?: string }) =>
+  !picture?.fit ? '' : picture.fit === 'fill' ? 'fill' : `${picture.fit}-${picture.background}`
+
+export const pictureChoices = (formats?: SequenceFormats): PictureChoice[] => (formats?.original.fits ?? [])
+  .flatMap((fit): PictureFit[] => fit === 'fill' ? [{ fit }] : formats!.original.backgrounds.map(background => ({ fit, background })))
+  .map(value => ({ key: pictureKey(value), label: pictureNames[pictureKey(value)] ?? pictureKey(value), value }))
 
 /** Why this sequence cannot become a finished video yet, or null. */
 export function tooLongToExport({ maxExportFrames }: SequenceScreen, frames: number) {
@@ -48,33 +81,15 @@ export function tooLongToExport({ maxExportFrames }: SequenceScreen, frames: num
   return `O vídeo deitado tem no máximo ${maxExportFrames / 30 / 60} minutos, e este tem ${Math.floor(seconds / 60)} min ${seconds % 60} s. Corte a sequência antes.`
 }
 
-/** Where a caption rests, and its size, when nobody chose: what the render uses. */
+/** Where a caption rests when nobody chose: what the render uses. */
 export const restingCaption = ({ width, captionArea }: FrameFormat) =>
-  captionArea ? { x: width / 2, y: captionArea.bottom, size: 56 } : { x: 540, y: 1500, size: 64 }
+  captionArea ? { x: width / 2, y: captionArea.bottom } : { x: 540, y: 1500 }
 
-/**
- * The finishing limits and starting positions on this screen. The capabilities only bring those of the vertical; the others
- * repeat `SequenceGeometry.Landscape` in Core, which is what the API validates with.
- */
-export function finishingOn(format: FrameFormat, finishing: FinishCapabilities): FinishCapabilities {
-  if (format.name === 'vertical') return finishing
-  const { width, height } = format
-  const place = (table: Record<string, FinishParameter>, x: [number, number, number], y: [number, number, number]) => ({
-    ...table, x: { ...table.x, default: x[0], min: x[1], max: x[2] }, y: { ...table.y, default: y[0], min: y[1], max: y[2] },
-  })
-  const [middle, titleY] = [width / 2, 200]
-  return {
-    ...finishing,
-    video: place(finishing.video, [0, -width, width], [0, -height, height]),
-    title: place(finishing.title, [middle, 0, width], [titleY, 0, height]),
-    timedTitle: place(finishing.timedTitle, [middle, -width, 2 * width], [titleY, -height, 2 * height]),
-    textPresets: {
-      ...finishing.textPresets,
-      'clean-caption': { ...finishing.textPresets['clean-caption'], ...restingCaption(format) },
-      'safe-title': { ...finishing.textPresets['safe-title'], size: 76, x: middle, y: titleY },
-    },
-    framing: { ...finishing.framing, canvasAspect: width / height },
-  }
+/** The finishing limits and starting positions of this screen. The general block of the capabilities is the one of the vertical. */
+export function finishingOn({ limits }: SequenceScreen, finishing: FinishCapabilities): FinishCapabilities {
+  if (!limits) return finishing
+  const { video, videoPresets, title, timedTitle, textPresets, canvasAspect } = limits
+  return { ...finishing, video, videoPresets, title, timedTitle, textPresets, framing: { ...finishing.framing, canvasAspect } }
 }
 
 /** Shapes of the cutout offered by name. The first one fills the screen and the second takes half of it. */

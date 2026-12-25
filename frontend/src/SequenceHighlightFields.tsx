@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FinishCapabilities } from './sequenceAssembly'
+import type { FinishCapabilities, FinishType } from './sequenceAssembly'
 import { formColors, medianColor, weakPairs, weakText } from './captionContrast'
 import { requestResponse } from './projectMedia'
 import { readHighlight } from './sequenceFinishForm'
 import { entranceScale, placeWords } from './sequenceWordBox'
 import type { WordHighlight } from './sequenceWordBox'
-import { restingCaption } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 
 const sample = 'cada palavra falada acende na sua hora'
 const framesPerWord = 14
 
 /** Colour, size and box of the word being spoken, with the movement playing beside the fields. */
-export default function SequenceHighlightFields({ initial, capabilities, styled, cues, background }: {
+export default function SequenceHighlightFields({ initial, capabilities, resting, styled, cues, background }: {
   initial?: WordHighlight; capabilities: FinishCapabilities['wordCaptions']; styled: boolean
+  /** The caption of this screen when nobody styled it. */
+  resting: FinishType
   /** Texts of the captions this segment already has, for the preview. */
   cues: string[]
   /** Address of the frames of this stretch without captions, side by side. */
@@ -50,7 +51,7 @@ export default function SequenceHighlightFields({ initial, capabilities, styled,
         onChange={event => setEnter(event.target.checked)} /> Palavra sozinha na tela entra menor</label>
       {enter && field('Tamanho ao entrar (%)', 'boxEnterScale', Math.round((from?.enterScale ?? .7) * 100), box.minEnterScale * 100, 100)}
     </>}
-    <HighlightPreview cues={cues} background={background} />
+    <HighlightPreview cues={cues} background={background} resting={resting} />
   </>
 }
 
@@ -81,7 +82,7 @@ function useBackground(address?: string) {
  * The movement over the frames of the stretch, read from the form on every frame, so nothing has to be saved to try a value. The
  * words and the timing are only an illustration; the exact frames come from the review, which is the render itself.
  */
-function HighlightPreview({ cues, background }: { cues: string[]; background?: string }) {
+function HighlightPreview({ cues, background, resting }: { cues: string[]; background?: string; resting: FinishType }) {
   const { format } = useSequenceScreen()
   // The width shown: the whole screen in the vertical, the middle of it, where captions go, in the horizontal.
   const shown = format.captionArea ? format.captionArea.right - format.captionArea.left : format.width
@@ -100,7 +101,6 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
     const began = performance.now()
     let request = 0
     const { width, height } = context.canvas
-    const resting = restingCaption(format)
     // Each frame has the shape of the screen; the strip shown is the height where the captions of the form are.
     const shotWidth = picture ? picture.naturalHeight * format.width / format.height : 0
     const shot = picture ? { width: shotWidth, count: Math.max(1, Math.round(picture.naturalWidth / shotWidth)) } : null
@@ -190,7 +190,7 @@ function HighlightPreview({ cues, background }: { cues: string[]; background?: s
     }
     request = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(request)
-  }, [alone, cues.length, format, picture, texts])
+  }, [alone, cues.length, format, picture, resting, texts])
   return <figure className="word-box-preview">
     <canvas ref={canvas} width={shown} height={300} role="img" aria-label="Exemplo do movimento da palavra falada com estes valores" />
     <figcaption>{picture ? 'Exemplo sobre quadros deste trecho, na altura da legenda.' : picture === undefined ? 'Buscando quadros deste trecho…' :

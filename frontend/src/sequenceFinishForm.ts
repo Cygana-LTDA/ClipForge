@@ -1,11 +1,31 @@
-import type { FinishKeys, FinishType, Operation, TimedTitle, VideoFinish } from './sequenceAssembly'
+import type { FinishKeys, FinishType, Operation, SequenceDocument, TextFinish, TimedTitle, VideoFinish } from './sequenceAssembly'
 import type { SourceFraming } from './sequenceFraming'
 import type { WordHighlight } from './sequenceWordBox'
-import type { VoiceFinish } from './sequenceVoice'
+import type { AudioFinish, VoiceFinish } from './sequenceVoice'
 
 export type FinishOperation = Extract<Operation, { op: 'finish-video' | 'finish-audio' | 'finish-text' | 'mix-track' }>
 export const isFinishing = (op: Operation['op']): op is FinishOperation['op'] =>
   op === 'finish-video' || op === 'finish-audio' || op === 'finish-text' || op === 'mix-track'
+
+type SegmentFinishes = { 'finish-video': VideoFinish; 'finish-audio': AudioFinish; 'finish-text': TextFinish }
+/** What the next operation starts from: `offset` is where the segment begins on the clock of the keys. */
+export type CurrentFinish<T> = { settings: T; offset: number }
+
+/**
+ * Each finish replaces the whole group. Until the batch is simulated the document does not show what is already in it, so a second
+ * operation filled from the document alone would erase the first: the last one of the batch is the starting point.
+ */
+export function currentFinish<K extends keyof SegmentFinishes>(op: K, document: SequenceDocument, segmentId: string | undefined,
+  batch: Operation[]): CurrentFinish<SegmentFinishes[K]> | undefined {
+  type Current = CurrentFinish<SegmentFinishes[K]> | undefined
+  const entry = document.assembly?.segments.find(candidate => candidate.input.id === segmentId)
+  const saved = { 'finish-video': entry?.videoFinish, 'finish-audio': entry?.audioFinish, 'finish-text': entry?.textFinish }[op] as Current
+  return batch.reduce<Current>((current, operation) => {
+    if (operation.op !== op || !('segmentId' in operation) || operation.segmentId !== segmentId) return current
+    const { settings, preserveClock } = operation as { settings: SegmentFinishes[K] | null; preserveClock?: boolean }
+    return settings ? { settings, offset: preserveClock ? current?.offset ?? 0 : 0 } : undefined
+  }, saved)
+}
 
 const string = (data: FormData, key: string) => String(data.get(key) ?? '')
 const number = (data: FormData, key: string) => Number(string(data, key))
@@ -19,7 +39,9 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
     case 'finish-video': {
       const kind = string(data, 'transition')
       return { op, segmentId, ...(checked(data, 'preserveClock') && { preserveClock: true }), settings: clear ? null : {
-        fit: string(data, 'fit'), background: string(data, 'background'), blur: number(data, 'blur'), keys,
+        // Empty is the choice of the sequence, which the API fills in when the field is left out.
+        ...(string(data, 'fit') && { fit: string(data, 'fit') }), ...(string(data, 'background') && { background: string(data, 'background') }),
+        blur: number(data, 'blur'), keys,
         ...(checked(data, 'framing') ? { framing: JSON.parse(string(data, 'framing')) as SourceFraming } :
           { crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') } }),
         ...(checked(data, 'live') && { live: JSON.parse(string(data, 'live')) as VideoFinish['live'] }),
