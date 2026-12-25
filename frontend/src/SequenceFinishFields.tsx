@@ -95,13 +95,16 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
 }) {
   const [transition, setTransition] = useState(settings?.transition?.kind ?? '')
   const [moving, setMoving] = useState(Boolean(settings?.framing))
+  // The horizontal has no fit or background of its own to start from: left out, the API takes the choice of the sequence, or asks.
+  const { limits } = useSequenceScreen()
+  const inherited = limits && <option value="">O da sequência</option>
   return <>
     <div className="assembly-pair">
-      <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? 'fit'}>
-        <option value="fit">Encaixar</option><option value="fill">Preencher</option>
+      <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? (limits ? '' : 'fit')}>
+        {inherited}<option value="fit">Encaixar</option><option value="fill">Preencher</option>
       </select></label>
-      <label>Fundo<select name="background" defaultValue={settings?.background ?? 'blur'}>
-        <option value="blur">Desfocado</option><option value="black">Preto</option><option value="transparent">Transparente</option>
+      <label>Fundo<select name="background" defaultValue={settings?.background ?? (limits ? '' : 'blur')}>
+        {inherited}<option value="blur">Desfocado</option><option value="black">Preto</option><option value="transparent">Transparente</option>
       </select></label>
     </div>
     <NumberField label="Desfoque da imagem (px)" name="blur" initial={settings?.blur ?? 0} min={0} max={16} />
@@ -201,7 +204,7 @@ function TextFields({ entry, capabilities, initialKeys, length, background }: {
       onChange={event => setHighlight(event.target.checked)} /> Destacar a palavra que está sendo falada</label>
     {highlight && <>
       {!entry?.input.captions.some(cue => cue.words) && <p>O destaque só aparece em legendas com o tempo de cada palavra. Use «Legendar por palavra» neste trecho.</p>}
-      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} styled={captions} background={background}
+      <SequenceHighlightFields initial={text?.highlight} capabilities={capabilities.wordCaptions} resting={capabilities.textPresets['clean-caption']} styled={captions} background={background}
         cues={entry?.input.captions.filter(cue => cue.words).map(cue => cue.text) ?? []} />
     </>}
   </>

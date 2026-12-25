@@ -16,7 +16,7 @@ import { jsonPost, reviewIsActive as active, reviewModeName, reviewModes, review
 import type { ReviewJob, ReviewMode as Mode } from './sequenceReviewApi'
 import SequenceVoiceComparison from './SequenceVoiceComparison'
 import SequenceAccountVariants from './SequenceAccountVariants'
-import { tooLongToExport } from './sequenceFormat'
+import { tooLongToExport, whyRefused } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 type Finding = { code: string; severity: string; unit: string; start: number; end: number; evidence: string; trackId?: string; itemId?: string }
 type QualityReport = {
@@ -259,7 +259,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
       {audioLevelReview && <AudioLevelFields path={path.split('/revisions/')[0] + '/capabilities'}
         jobs={jobs?.filter(entry => entry.spec.mode === 'export' && entry.result) ?? []}
         exportJobId={exportJobId} setExportJobId={setExportJobId} adjustment={adjustment} setAdjustment={setAdjustment} />}
-      {closed.length > 0 && <p id={id + '-closed'} className="sequence-refused">{refused.reason}: {closed.map(key => reviewModeName(key, format.name)).join(', ')}.</p>}
+      {closed.length > 0 && <p id={id + '-closed'} className="sequence-refused">{whyRefused(refused, closed)}</p>}
       {tooLong && <p role="status" className="sequence-refused">{tooLong}</p>}
       <button type="submit" disabled={pending || tooLong !== null}>{pending ? 'Enviando…' : mode === 'export' ? 'Gerar MP4' : 'Executar revisão'}</button>
     </form> : <p>Monte ao menos um intervalo para gerar uma prévia.</p>}

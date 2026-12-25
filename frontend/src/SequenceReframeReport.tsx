@@ -4,6 +4,7 @@ import type { Operation } from './sequenceAssembly'
 import SourceStage from './SourceStage'
 import { regionBetween } from './sequenceFraming'
 import type { RegionPercent } from './sequenceFraming'
+import { whyRefused } from './sequenceFormat'
 import { useSequenceScreen } from './useSequenceScreen'
 
 type ReframeOperation = Extract<Operation, { op: 'finish-video' }>
@@ -109,7 +110,7 @@ export function SequenceReframeReport({ path, link, stage, prepareLegibility }: 
       'A proposta conserva a geometria e os tempos das legendas e títulos da sequência. '}
       Confira contraste, sobreposição com o rosto e letreiros gravados no vídeo.</p>
     <div className="sequence-heading">
-      {refused.reviews.has('text-legibility') ? <p>{refused.reason}: revisão de legibilidade.</p> :
+      {refused.reviews.has('text-legibility') ? <p>{whyRefused(refused, ['text-legibility'])}</p> :
         <button type="button" className="secondary" onClick={prepareLegibility}>Preparar revisão de legibilidade</button>}
       <a href={link}>Link do reenquadramento</a>
     </div>
@@ -163,7 +164,7 @@ function ReframeFinding({ finding, evidence, path, stage, minConfidence }: {
         </figure>)}
     </div>}
     {imageError && <p role="alert">Um quadro ficou indisponível. Execute a revisão novamente.</p>}
-    {closed && <p>{refused.reason}: aplicar a proposta.</p>}
+    {closed && <p>{whyRefused(refused, [finding.operation!.op])}</p>}
     {finding.operation && stage && !closed && <button type="button" className="secondary" disabled={imageError}
       onClick={() => setMessage(stage(finding.operation!) ? 'Proposta adicionada. Simule o lote para revisar a mudança.' :
         'O lote está ocupado ou já contém uma operação para este trecho.')}>Adicionar enquadramento ao lote</button>}

@@ -19,7 +19,9 @@ export function readFinishing(op: FinishOperation['op'], segmentId: string, data
     case 'finish-video': {
       const kind = string(data, 'transition')
       return { op, segmentId, ...(checked(data, 'preserveClock') && { preserveClock: true }), settings: clear ? null : {
-        fit: string(data, 'fit'), background: string(data, 'background'), blur: number(data, 'blur'), keys,
+        // Empty is the choice of the sequence, which the API fills in when the field is left out.
+        ...(string(data, 'fit') && { fit: string(data, 'fit') }), ...(string(data, 'background') && { background: string(data, 'background') }),
+        blur: number(data, 'blur'), keys,
         ...(checked(data, 'framing') ? { framing: JSON.parse(string(data, 'framing')) as SourceFraming } :
           { crop: { left: number(data, 'left'), top: number(data, 'top'), right: number(data, 'right'), bottom: number(data, 'bottom') } }),
         ...(checked(data, 'live') && { live: JSON.parse(string(data, 'live')) as VideoFinish['live'] }),
