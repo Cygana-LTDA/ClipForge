@@ -1,0 +1,107 @@
+[
+ {
+  "id": "cygana-sexta-f01",
+  "quem": "cygana",
+  "texto": "Sexta ninguém mexe em nada.",
+  "dur_estimada_s": 2.0,
+  "intencao": "Guarda de portão, firme e seca. Sem gritar e sem suspiro."
+ },
+ {
+  "id": "cygana-sexta-f02",
+  "quem": "apressado",
+  "texto": "Você não pisca, não?",
+  "dur_estimada_s": 1.6,
+  "intencao": "Curioso, puxando papo, com o dedo parado no ar."
+ },
+ {
+  "id": "cygana-sexta-f03",
+  "quem": "cygana",
+  "texto": "Só depois das seis.",
+  "dur_estimada_s": 1.5,
+  "intencao": "Entre os dentes que não tem: o olho está ardendo."
+ },
+ {
+  "id": "cygana-sexta-f04",
+  "quem": "cygana",
+  "texto": "Seis horas. Acabou.",
+  "dur_estimada_s": 2.1,
+  "intencao": "Alívio de quem ganhou. Pausa no ponto; a segunda palavra já relaxa."
+ },
+ {
+  "id": "cygana-sexta-f05",
+  "quem": "apressado",
+  "texto": "Foi só um deploy rapidinho!",
+  "dur_estimada_s": 1.9,
+  "intencao": "Orgulhoso, sorriso na voz. Ele acha que ajudou."
+ },
+ {
+  "id": "cygana-sexta-f06",
+  "quem": "apressado",
+  "texto": "Vai usar essa boia?",
+  "dur_estimada_s": 1.5,
+  "intencao": "Educado de verdade, já com a mão nela."
+ },
+ {
+  "id": "cygana-sexta-f07",
+  "quem": "vendedor_coco",
+  "texto": "Alô? Eu vendi um coco. Um!",
+  "dur_estimada_s": 2.6,
+  "intencao": "Ao telefone, tentando ficar calmo. O último «um» sai mais alto."
+ },
+ {
+  "id": "cygana-sexta-f08",
+  "quem": "cygana",
+  "texto": "Ajuste rápido? Que ajuste?",
+  "dur_estimada_s": 2.1,
+  "intencao": "Lê o bilhete em voz alta; a segunda parte é incredulidade pura."
+ },
+ {
+  "id": "cygana-sexta-f09",
+  "quem": "apressado",
+  "texto": "Sistema ruim, hein?",
+  "dur_estimada_s": 1.5,
+  "intencao": "Solidário, de cliente para cliente. Nenhuma ideia de que foi ele."
+ },
+ {
+  "id": "cygana-sexta-f10",
+  "quem": "cygana",
+  "texto": "Essa boia é minha.",
+  "dur_estimada_s": 1.5,
+  "intencao": "Baixo e devagar. Mais assustador que um grito."
+ },
+ {
+  "id": "cygana-sexta-f11",
+  "quem": "apressado",
+  "texto": "Eu só tirei uma vírgula!",
+  "dur_estimada_s": 1.8,
+  "intencao": "Pego no flagra, voz subindo no fim."
+ },
+ {
+  "id": "cygana-sexta-f12",
+  "quem": "cygana",
+  "texto": "Dois dias. Uma vírgula.",
+  "dur_estimada_s": 2.3,
+  "intencao": "Sem força nem para brigar. Pausa longa no ponto."
+ },
+ {
+  "id": "cygana-sexta-f13",
+  "quem": "vendedor_coco",
+  "texto": "Ué. Cadê as mãos?",
+  "dur_estimada_s": 1.7,
+  "intencao": "Curioso e gentil, olhando para os lados e para debaixo da boia."
+ },
+ {
+  "id": "cygana-sexta-f14",
+  "quem": "cygana",
+  "texto": "Deixei no escritório.",
+  "dur_estimada_s": 1.5,
+  "intencao": "Como quem esqueceu o guarda-chuva. Totalmente em paz."
+ },
+ {
+  "id": "cygana-sexta-f15",
+  "quem": "apressado",
+  "texto": "Mas é só uma vírgula!",
+  "dur_estimada_s": 1.7,
+  "intencao": "Sussurro indignado, preso pelo dedo."
+ }
+]

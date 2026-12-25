@@ -1,0 +1,330 @@
+{
+ "video": "shiva-historia-v1",
+ "dur": 49.917,
+ "falas": [
+  {
+   "id": "shiva-f01",
+   "quem": "mae",
+   "texto": "Ele parou de respirar!",
+   "ini": 0.06,
+   "dur": 1.79
+  },
+  {
+   "id": "shiva-f02",
+   "quem": "shiva",
+   "texto": "Calma. Deita ele aqui.",
+   "ini": 4.163,
+   "dur": 1.79
+  },
+  {
+   "id": "shiva-f03",
+   "quem": "shiva",
+   "texto": "A ventoinha travou.",
+   "ini": 8.92,
+   "dur": 1.4
+  },
+  {
+   "id": "shiva-f04",
+   "quem": "mae",
+   "texto": "Ele esquenta, apaga e não volta.",
+   "ini": 10.497,
+   "dur": 2.56
+  },
+  {
+   "id": "shiva-f05",
+   "quem": "shiva",
+   "texto": "Vou abrir, descobrir e te falar. Você decide.",
+   "ini": 14.4,
+   "dur": 3.33
+  },
+  {
+   "id": "shiva-f06",
+   "quem": "crianca",
+   "texto": "Mãe, ele vai viver?",
+   "ini": 19.433,
+   "dur": 1.79
+  },
+  {
+   "id": "shiva-f07",
+   "quem": "shiva",
+   "texto": "Achei o motivo. Três bolachas e um dinossauro.",
+   "ini": 24.25,
+   "dur": 3.33
+  },
+  {
+   "id": "shiva-f08",
+   "quem": "crianca",
+   "texto": "Ele tava com fome.",
+   "ini": 29.4,
+   "dur": 1.79
+  },
+  {
+   "id": "shiva-f09",
+   "quem": "mae",
+   "texto": "E o dinossauro?",
+   "ini": 31.753,
+   "dur": 1.4
+  },
+  {
+   "id": "shiva-f10",
+   "quem": "crianca",
+   "texto": "Era pra fazer companhia.",
+   "ini": 33.35,
+   "dur": 1.79
+  },
+  {
+   "id": "shiva-f11",
+   "quem": "shiva",
+   "texto": "Esse é o orçamento. Limpo e testo. Posso?",
+   "ini": 35.37,
+   "dur": 3.33
+  },
+  {
+   "id": "shiva-f12",
+   "quem": "mae",
+   "texto": "Pode.",
+   "ini": 39.22,
+   "dur": 0.63
+  },
+  {
+   "id": "shiva-f13",
+   "quem": "crianca",
+   "texto": "Respirou!",
+   "ini": 41.217,
+   "dur": 0.63
+  },
+  {
+   "id": "shiva-f14",
+   "quem": "crianca",
+   "texto": "Você também tá com fome?",
+   "ini": 44.61,
+   "dur": 2.17
+  }
+ ],
+ "planos": [
+  {
+   "plano": 1,
+   "ini": 0.0,
+   "dur": 2.0,
+   "sala": "rua",
+   "entra": null
+  },
+  {
+   "plano": 2,
+   "ini": 2.0,
+   "dur": 0.75,
+   "sala": "rua",
+   "entra": null
+  },
+  {
+   "plano": 3,
+   "ini": 2.75,
+   "dur": 1.083,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 4,
+   "ini": 3.833,
+   "dur": 2.167,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 5,
+   "ini": 6.0,
+   "dur": 1.167,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 6,
+   "ini": 7.167,
+   "dur": 1.333,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 7,
+   "ini": 8.5,
+   "dur": 1.917,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 8,
+   "ini": 10.417,
+   "dur": 2.833,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 9,
+   "ini": 13.25,
+   "dur": 1.0,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 10,
+   "ini": 14.25,
+   "dur": 2.417,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 11,
+   "ini": 16.667,
+   "dur": 1.417,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 12,
+   "ini": 18.083,
+   "dur": 1.25,
+   "sala": "recepcao",
+   "entra": "iris"
+  },
+  {
+   "plano": 13,
+   "ini": 19.333,
+   "dur": 2.0,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 14,
+   "ini": 21.333,
+   "dur": 1.75,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 15,
+   "ini": 23.083,
+   "dur": 0.917,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 16,
+   "ini": 24.0,
+   "dur": 1.5,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 17,
+   "ini": 25.5,
+   "dur": 2.167,
+   "sala": "bandeja",
+   "entra": null
+  },
+  {
+   "plano": 18,
+   "ini": 27.667,
+   "dur": 1.583,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 19,
+   "ini": 29.25,
+   "dur": 2.083,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 20,
+   "ini": 31.333,
+   "dur": 1.917,
+   "sala": "quarto",
+   "entra": "clarao"
+  },
+  {
+   "plano": 21,
+   "ini": 33.25,
+   "dur": 2.0,
+   "sala": "dentro",
+   "entra": null
+  },
+  {
+   "plano": 22,
+   "ini": 35.25,
+   "dur": 1.75,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 23,
+   "ini": 37.0,
+   "dur": 1.167,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 24,
+   "ini": 38.167,
+   "dur": 0.833,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 25,
+   "ini": 39.0,
+   "dur": 1.0,
+   "sala": "recepcao",
+   "entra": null
+  },
+  {
+   "plano": 26,
+   "ini": 40.0,
+   "dur": 0.917,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 27,
+   "ini": 40.917,
+   "dur": 1.0,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 28,
+   "ini": 41.917,
+   "dur": 0.833,
+   "sala": "lab",
+   "entra": null
+  },
+  {
+   "plano": 29,
+   "ini": 42.75,
+   "dur": 1.5,
+   "sala": "rua_sol",
+   "entra": null
+  },
+  {
+   "plano": 30,
+   "ini": 44.25,
+   "dur": 2.75,
+   "sala": "recepcao_sol",
+   "entra": null
+  },
+  {
+   "plano": 31,
+   "ini": 47.0,
+   "dur": 1.75,
+   "sala": "recepcao_sol",
+   "entra": null
+  },
+  {
+   "plano": 32,
+   "ini": 48.75,
+   "dur": 1.167,
+   "sala": null,
+   "entra": null
+  }
+ ]
+}

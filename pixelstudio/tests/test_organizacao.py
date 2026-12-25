@@ -82,7 +82,7 @@ NAO_MUDA = ("comandos/acervo.py", "comandos/folha.py", "comandos/novo.py", "coma
 
 def test_cache_por_pasta(tmp_path):
     copia = tmp_path / "pixelstudio"
-    shutil.copytree(BASE, copia, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.md"))
+    shutil.copytree(BASE, copia, ignore=shutil.ignore_patterns("tests", "historias", "__pycache__", "*.md"))
     (tmp_path / "v").mkdir()
     (tmp_path / "v" / "video.py").write_text("from estudio import *\nfrom pecas import padaria\nv=Video('cafe')\nv.plano('padaria_pao',dur=.5)\nv.plano(dur=.5)\n", encoding="utf8")
     saida = filho(

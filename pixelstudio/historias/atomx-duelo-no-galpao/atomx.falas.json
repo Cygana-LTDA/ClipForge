@@ -1,0 +1,79 @@
+[
+  {
+    "id": "atomx-f01",
+    "quem": "estoquista_a",
+    "texto": "Esse X é pequeno demais pra nós dois.",
+    "dur_estimada_s": 3.33,
+    "intencao": "Voz de duelo, lenta, olhos apertados."
+  },
+  {
+    "id": "atomx-f02",
+    "quem": "estoquista_b",
+    "texto": "Cheguei primeiro. E meu pedido não carrega.",
+    "dur_estimada_s": 2.94,
+    "intencao": "Grave e arrastado; a segunda frase sai sem pose, reclamando."
+  },
+  {
+    "id": "atomx-f03",
+    "quem": "estoquista_b",
+    "texto": "Caiu. De novo.",
+    "dur_estimada_s": 1.4,
+    "intencao": "Derrotado, dois tempos."
+  },
+  {
+    "id": "atomx-f04",
+    "quem": "atomx",
+    "texto": "Quem chamou a visita técnica?",
+    "dur_estimada_s": 2.17,
+    "intencao": "Entrada de herói, seco."
+  },
+  {
+    "id": "atomx-f05",
+    "quem": "atomx",
+    "texto": "Podem baixar os braços.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Sem sorrir. A graça está na seriedade."
+  },
+  {
+    "id": "atomx-f06",
+    "quem": "atomx",
+    "texto": "A internet chega. Só não anda até vocês.",
+    "dur_estimada_s": 3.33,
+    "intencao": "Explicando enquanto anda, simples."
+  },
+  {
+    "id": "atomx-f07",
+    "quem": "estoquista_a",
+    "texto": "Pegou aqui no fundo!",
+    "dur_estimada_s": 1.79,
+    "intencao": "Grito feliz, de longe."
+  },
+  {
+    "id": "atomx-f08",
+    "quem": "atomx",
+    "texto": "O X da questão era esse.",
+    "dur_estimada_s": 2.56,
+    "intencao": "Curto, enquanto puxa a fita."
+  },
+  {
+    "id": "atomx-f09",
+    "quem": "estoquista_b",
+    "texto": "E agora a gente briga por quê?",
+    "dur_estimada_s": 2.94,
+    "intencao": "Sincero, quase triste."
+  },
+  {
+    "id": "atomx-f10",
+    "quem": "estoquista_a",
+    "texto": "Esse pão de queijo é pequeno demais pra nós dois.",
+    "dur_estimada_s": 4.1,
+    "intencao": "Igualzinho à primeira fala, mesma pose."
+  },
+  {
+    "id": "atomx-f11",
+    "quem": "atomx",
+    "texto": "Já resolvi.",
+    "dur_estimada_s": 1.02,
+    "intencao": "De boca cheia, sério."
+  }
+]

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "pixel-f01",
+    "quem": "zelador",
+    "texto": "Quem tá aí?",
+    "dur_estimada_s": 1.4,
+    "intencao": "Voz falhando, tentando parecer corajoso."
+  },
+  {
+    "id": "pixel-f02",
+    "quem": "zelador",
+    "texto": "Moço, a impressora tá imprimindo sozinha.",
+    "dur_estimada_s": 2.56,
+    "intencao": "Sussurro ao telefone, escondido."
+  },
+  {
+    "id": "pixel-f03",
+    "quem": "zelador",
+    "texto": "E tá me olhando.",
+    "dur_estimada_s": 1.79,
+    "intencao": "Mais baixo ainda, depois de uma pausa. É a piada: não apressar."
+  },
+  {
+    "id": "pixel-f04",
+    "quem": "pixel",
+    "texto": "Respira. Junta as folhas no chão pra mim.",
+    "dur_estimada_s": 3.33,
+    "intencao": "Calmo, gentil, sem rir dele."
+  },
+  {
+    "id": "pixel-f05",
+    "quem": "zelador",
+    "texto": "É um gato!",
+    "dur_estimada_s": 1.4,
+    "intencao": "Alívio e espanto juntos."
+  },
+  {
+    "id": "pixel-f06",
+    "quem": "pixel",
+    "texto": "Não é fantasma. É a impressora errada.",
+    "dur_estimada_s": 2.94,
+    "intencao": "Sorriso na voz, achou a pista."
+  },
+  {
+    "id": "pixel-f07",
+    "quem": "dona_gato",
+    "texto": "Imprime, vai! O Paçoca sumiu e tá chovendo!",
+    "dur_estimada_s": 3.33,
+    "intencao": "Aflita, conversando com a impressora."
+  },
+  {
+    "id": "pixel-f08",
+    "quem": "pixel",
+    "texto": "Oi, é da Pixel. Tá saindo tudo no escritório.",
+    "dur_estimada_s": 3.71,
+    "intencao": "Simpático, ao telefone, direto ao ponto."
+  },
+  {
+    "id": "pixel-f09",
+    "quem": "dona_gato",
+    "texto": "No escritório? Cliquei quarenta vezes!",
+    "dur_estimada_s": 2.17,
+    "intencao": "Vergonha subindo no meio da frase."
+  },
+  {
+    "id": "pixel-f10",
+    "quem": "pixel",
+    "texto": "Troquei pra impressora daí. Tenta de novo.",
+    "dur_estimada_s": 2.94,
+    "intencao": "Tranquilo, um passo por vez."
+  },
+  {
+    "id": "pixel-f11",
+    "quem": "dona_gato",
+    "texto": "Paçoca! Você tava na caixa?",
+    "dur_estimada_s": 2.17,
+    "intencao": "Grito de alegria que vira bronca carinhosa."
+  },
+  {
+    "id": "pixel-f12",
+    "quem": "pixel",
+    "texto": "Pequenos detalhes.",
+    "dur_estimada_s": 1.02,
+    "intencao": "Leve, quase para si mesmo, com meio sorriso."
+  },
+  {
+    "id": "pixel-f13",
+    "quem": "zelador",
+    "texto": "Ah, não. De novo não.",
+    "dur_estimada_s": 2.17,
+    "intencao": "Cansado, já de costas, sem querer olhar."
+  }
+]

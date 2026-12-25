@@ -650,6 +650,8 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
     (["canais/lotus.md"], {"scripts": []}),
     (["skills/clipforge-story-animation/SKILL.md"], {"scripts": [], "pixelstudio": ["test_organizacao.py"]}),
     (["pixelstudio/README.md"], {"pixelstudio": ["test_organizacao.py"]}),
+    (["pixelstudio/historias/shiva-plantao/video.py"], {"pixelstudio": ["test_historias.py"]}),
+    (["pixelstudio/historias/shiva-plantao/LEIA.md"], {"pixelstudio": ["test_historias.py", "test_organizacao.py"]}),
     (["skills/clipforge-publication-packager/fixtures/a.json"],
      {"scripts": [], "api": ["--filter", "FullyQualifiedName~PublicationArchiveTests"]}),
     (["backend/src/ClipForge.Core/Animation/AnimationLint.cs"], {"core": [], "api": [], "animation": ["tests/f5-close.test.ts"]}),

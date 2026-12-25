@@ -226,7 +226,9 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"animation/(?!render/)", {"animation": None}),
     (r"animation/fixtures/", {"core": ["--filter", "FullyQualifiedName~Animation"]}),
     (r"scene3d/", {"scene3d": None}),
-    (r"pixelstudio/(?!.*\.md$)", {"pixelstudio": None}),
+    (r"pixelstudio/(?!historias/|.*\.md$)", {"pixelstudio": None}),
+    # the approved stories use the studio and nothing uses them
+    (r"pixelstudio/historias/", {"pixelstudio": ["test_historias.py"]}),
     (r"library/(?!.*\.md$)", {"library": None}),
     # the catalogues the library reads: a change in their shape breaks its exporter
     (r"scene3d/(library/(library\.json|catalog\.py)|validate/registry\.py|rooms/.*\.json)$", {"library": None}),

@@ -161,7 +161,7 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     «mason» foi entendido). E a do personagem novo da Shiva Labs: macacão amarelo, como está, ou jaleco branco? (MOT S67)
 23. **Vídeos das histórias.** Os cinco, um por marca e ainda sem voz, foram aprovados em 22/12: «e sim aprovo os videos».
     Ficam como estão: a abertura da Shiva Labs, a placa da Lotus dentro da padaria e o logotipo da AtomX. Estão em
-    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`. Falta a voz (item 24).
+    `artifacts/melhorias-2026-12/historias/<marca>/<marca>-historia-v*.mp4`; o que os gera, em `pixelstudio/historias/`. Falta a voz (item 24).
 24. **Vozes das histórias.** São três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. Quem grava? Os
     vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte. (MOT S69)
 25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original? (MOT S6)
@@ -191,8 +191,6 @@ O que falta: `docs/melhorias-organizacao.md`.
     depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules` para
     `verticalad/renderer/node_modules`, compilar a API com `dotnet build -m:2` e abrir de novo. Quando as três estiverem
     atualizadas, saem os atalhos de `skills/clipforge-vertical-ad/{scripts,covers,renderer}` e o teste deles.
-68. **Arquivos que geram os vídeos aprovados.** Decidido pelo usuário em 24/12: ficam neste repositório, mesmo público. Falta
-    trazer de `artifacts/`; foto, nome de pessoa, gravação de voz e dado de cliente continuam fora. (ORG)
 
 ## Melhorias pedidas pelos agentes
 
