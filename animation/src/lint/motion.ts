@@ -49,6 +49,8 @@ export interface BlockGrid {
 }
 
 const LINEAR = Float64Array.from({ length: 256 }, (_, value) => channelToLinear(value));
+/** What each channel value adds to the relative luminance: read for every pixel of every frame of the video. */
+export const LUMINANCE = { r: LINEAR.map((value) => 0.2126 * value), g: LINEAR.map((value) => 0.7152 * value), b: LINEAR.map((value) => 0.0722 * value) } as const;
 
 /** Mean WCAG relative luminance of each `block × block` square; partial edge blocks average what they have. */
 export function blockLuminance(image: PixelImage, block = MOTION_BLOCK): BlockGrid {
@@ -57,14 +59,13 @@ export function blockLuminance(image: PixelImage, block = MOTION_BLOCK): BlockGr
   const sums = new Float64Array(cols * rows);
   const counts = new Uint32Array(cols * rows);
   const { data, channels, width } = image;
-  for (let y = 0; y < image.height; y++) {
+  const { r, g, b } = LUMINANCE;
+  for (let y = 0, offset = 0; y < image.height; y++) {
     const rowBase = Math.floor(y / block) * cols;
-    for (let x = 0; x < width; x++) {
-      const offset = (y * width + x) * channels;
-      const l = 0.2126 * LINEAR[data[offset]] + 0.7152 * LINEAR[data[offset + 1]] + 0.0722 * LINEAR[data[offset + 2]];
-      const index = rowBase + Math.floor(x / block);
-      sums[index] += l;
-      counts[index]++;
+    for (let index = rowBase, x = 0; x < width; index++) {
+      const end = Math.min(x + block, width);
+      counts[index] += end - x;
+      for (; x < end; x++, offset += channels) sums[index] += r[data[offset]] + g[data[offset + 1]] + b[data[offset + 2]];
     }
   }
   const values = new Float32Array(cols * rows);

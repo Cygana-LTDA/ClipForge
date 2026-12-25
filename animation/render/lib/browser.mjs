@@ -226,9 +226,10 @@ export async function seekFrame(session, frame, { beginFrame, where }) {
 
 // One capture. beginFrame draws exactly one frame and screenshots it in the
 // same call; screenshotData can be missing while the renderer initializes, so
-// a few draws are attempted before failing.
-export async function captureFrame(session, { method, format, quality, width, height, where }) {
-  const screenshot = { format };
+// a few draws are attempted before failing. `fast` compresses a PNG less, with
+// the same pixels: for the lint, which decodes the capture and throws it away.
+export async function captureFrame(session, { method, format, quality, width, height, where, fast = false }) {
+  const screenshot = { format, ...(fast ? { optimizeForSpeed: true } : {}) };
   if (format === 'jpeg') screenshot.quality = quality;
   const attempt = async () => {
     if (method === 'beginFrame') {

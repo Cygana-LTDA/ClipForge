@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lint em até quatro navegadores (2026-12-25).** Cerca de quatro vezes mais rápido, com as mesmas regras e os mesmos achados (`docs/index.html#animacao-lint-fila`).
+
 - **Curva na tela (2026-12-25).** O motor e o documento não mudam.
   - O Studio edita a curva de cada trecho arrastando, pelo teclado ou digitando, e ganha desfazer e refazer (`references/studio.md`).
   - Os pontos de um valor também se arrastam, criam e apagam na tela, e um valor fixo começa a se mover por ali. No celular, a imagem fica presa no alto enquanto se mexe.

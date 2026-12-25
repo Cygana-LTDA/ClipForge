@@ -284,6 +284,18 @@ describe('layout analyzer', () => {
     assert.ok(lum(label) < lum(CHART_INK.tickPassed) / 2);
   });
 
+  test('contrasts read ahead of time say the same as the capture', () => {
+    const background = solid(1080, 1920, '#dddddd');
+    const texts = [text({ lines: [box(100, 500, 600, 600)] }), text({ prop: '/hidden', opacity: 0, lines: [box(100, 700, 600, 800)] }), text({ prop: '/ornament', role: 'decorative', lines: [box(100, 900, 600, 1000)] })];
+    const [direct, ahead] = [new LayoutLint(), new LayoutLint()];
+    const contrasts = ahead.contrasts(texts, background);
+    assert.deepEqual(contrasts.map((contrast) => contrast !== null), [true, false, false]);
+    direct.add(frame(0, texts), background);
+    ahead.add(frame(0, texts), contrasts);
+    assert.ok(direct.issues().some(({ code }) => code === 'lint.contrast.low'));
+    assert.deepEqual(ahead.issues(), direct.issues());
+  });
+
   test('contrast skips fade-in samples and reads the background behind the line boxes only', () => {
     const black = solid(1080, 1920, '#000000');
     const fading = lint([

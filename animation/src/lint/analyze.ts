@@ -204,6 +204,8 @@ function passageHint(path: string): string {
   return `O elemento traz este texto de fora da tela, ou o leva para fora: ele pode cruzar a margem por até ${PASSAGE_MAX_FRAMES} quadros e tem de parar dentro da área por ${REST_MIN_FRAMES} ou mais. Diminua ${path}, ou deixe o texto mais tempo parado.`;
 }
 
+const alphaOf = (text: MeasuredText) => text.color[3] * text.opacity;
+
 type SidePlace = (text: Pick<MeasuredText, 'scene' | 'layer' | 'prop' | 'place'>) => string | null;
 
 export class LayoutLint {
@@ -234,11 +236,20 @@ export class LayoutLint {
   }
 
   /**
-   * Adds one sampled frame. `background` is the capture of the same frame with
-   * every text made transparent (null skips contrast for this frame).
+   * What the contrast rule reads in the capture of one frame, one number per text. It depends on that frame alone, so the
+   * renderer takes it from several frames at once and lets the picture go before `add`, which wants them in order.
    */
-  add(measurement: FrameMeasurement, background: PixelImage | null): void {
-    for (const text of measurement.texts) this.addText(measurement.frame, text, background);
+  contrasts(texts: readonly MeasuredText[], background: PixelImage): (number | null)[] {
+    return texts.map((text) => (text.role === 'decorative' || !this.shown(text) ? null : textContrast(text, alphaOf(text), background, this.ruler.frame)));
+  }
+
+  /**
+   * Adds one sampled frame. `background` is the capture of the same frame with
+   * every text made transparent, or its `contrasts` (null skips contrast for this frame).
+   */
+  add(measurement: FrameMeasurement, background: PixelImage | readonly (number | null)[] | null): void {
+    const contrasts = background && 'data' in background ? this.contrasts(measurement.texts, background) : background;
+    measurement.texts.forEach((text, i) => this.addText(measurement.frame, text, contrasts?.[i] ?? null));
     for (const stroke of measurement.strokes) this.addStroke(measurement.frame, stroke);
   }
 
@@ -251,13 +262,19 @@ export class LayoutLint {
     return this.firstFrameMeasured;
   }
 
-  private addText(frame: number, text: MeasuredText, background: PixelImage | null): void {
-    if (frame === 0) this.firstFrameMeasured = true;
-    const alpha = text.color[3] * text.opacity;
+  /** The box of a text and the part of it that is seen, or null when nothing of it is. */
+  private shown(text: MeasuredText): { bounds: Rect; visible: Rect } | null {
     const bounds = union(text.lines);
-    if (!bounds || alpha < VISIBLE_ALPHA) return;
+    if (!bounds || alphaOf(text) < VISIBLE_ALPHA) return null;
     const visible = text.clip ? intersect(bounds, text.clip) : bounds;
-    if (isEmptyRect(intersect(visible, this.ruler.frame))) return;
+    return isEmptyRect(intersect(visible, this.ruler.frame)) ? null : { bounds, visible };
+  }
+
+  private addText(frame: number, text: MeasuredText, contrast: number | null): void {
+    if (frame === 0) this.firstFrameMeasured = true;
+    const shown = this.shown(text);
+    if (!shown) return;
+    const { bounds, visible } = shown;
     if (frame === 0) this.firstFrameText = true;
 
     const path = textPath(text);
@@ -314,8 +331,7 @@ export class LayoutLint {
     }
     if (text.strokeWidth > 0) record.stroke = keep(record.stroke, text.strokeWidth, frame, `${round2(text.strokeWidth)} px`);
 
-    const contrast = text.role === 'decorative' || !background ? null : textContrast(text, alpha, background, this.ruler.frame);
-    record.samples.push({ frame, alpha, fontSize: text.fontSize, fontWeight: text.fontWeight, contrast });
+    record.samples.push({ frame, alpha: alphaOf(text), fontSize: text.fontSize, fontWeight: text.fontWeight, contrast });
   }
 
   private addStroke(frame: number, stroke: MeasuredStroke): void {

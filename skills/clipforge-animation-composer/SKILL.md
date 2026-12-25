@@ -253,8 +253,8 @@ perfil: ele continua dos trechos prontos por até 7 dias. Se foi a API que caiu,
 abri-la: ela põe o mesmo job na fila de novo. Documento mudado é outra
 revisão e começa do zero. Com `environment.disk_space`, libere o espaço que a
 mensagem diz e peça de novo. Estimativa da entrega horizontal: cerca de 6 min para
-10 min de vídeo e 12 min para 20; cenas pesadas demoram mais. O lint demora bem mais
-que isso: 39 min num vídeo de 10 min 24 s. Acerte antes um trecho curto do vídeo, com os
+10 min de vídeo e 12 min para 20; cenas pesadas demoram mais. O lint vem antes e
+leva mais ou menos o mesmo: 5 min 14 s num vídeo de 10 min 24 s. Acerte antes um trecho curto do vídeo, com os
 mesmos layouts, e passe o longo inteiro só no fim (`--timeout` maior que esse tempo).
 
 Se a peça vai entrar numa produção narrativa, ela sai sem legenda e com o pé livre:

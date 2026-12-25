@@ -8,12 +8,40 @@ import { crc32, deflateSync, inflateSync } from 'node:zlib';
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const CHANNELS = { 2: 3, 6: 4 };
 
-function paeth(a, b, c) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+// Undoes the filter of one row in place. `up` is the row above, all zeros for the first one. One loop per filter: the lint
+// decodes every frame of the video, and choosing the filter per byte took as long as the capture.
+function unfilter(filter, row, up, channels, y) {
+  const { length } = row;
+  switch (filter) {
+    case 0: return;
+    case 1:
+      for (let x = channels; x < length; x++) row[x] += row[x - channels];
+      return;
+    case 2:
+      for (let x = 0; x < length; x++) row[x] += up[x];
+      return;
+    case 3:
+      for (let x = 0; x < channels; x++) row[x] += up[x] >> 1;
+      for (let x = channels; x < length; x++) row[x] += (row[x - channels] + up[x]) >> 1;
+      return;
+    case 4:
+      // Paeth with nothing to the left picks the byte above.
+      for (let x = 0; x < channels; x++) row[x] += up[x];
+      for (let x = channels; x < length; x++) {
+        const a = row[x - channels];
+        const b = up[x];
+        const c = up[x - channels];
+        let pa = b - c;
+        let pb = a - c;
+        let pc = pa + pb;
+        if (pa < 0) pa = -pa;
+        if (pb < 0) pb = -pb;
+        if (pc < 0) pc = -pc;
+        row[x] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      return;
+    default: throw new Error('PNG com filtro desconhecido ' + filter + ' na linha ' + y);
+  }
 }
 
 // Returns { width, height, channels, data: Uint8Array } (rows top to bottom).
@@ -49,25 +77,13 @@ export function decodePng(buffer) {
   const stride = width * channels;
   if (raw.length < height * (stride + 1)) throw new Error('PNG com dados de imagem incompletos');
   const data = new Uint8Array(height * stride);
+  let up = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
-    const source = y * (stride + 1) + 1;
-    const row = y * stride;
-    const previous = row - stride;
-    for (let x = 0; x < stride; x++) {
-      const value = raw[source + x];
-      const left = x >= channels ? data[row + x - channels] : 0;
-      const up = y > 0 ? data[previous + x] : 0;
-      const upLeft = y > 0 && x >= channels ? data[previous + x - channels] : 0;
-      switch (filter) {
-        case 0: data[row + x] = value; break;
-        case 1: data[row + x] = (value + left) & 0xff; break;
-        case 2: data[row + x] = (value + up) & 0xff; break;
-        case 3: data[row + x] = (value + ((left + up) >> 1)) & 0xff; break;
-        case 4: data[row + x] = (value + paeth(left, up, upLeft)) & 0xff; break;
-        default: throw new Error('PNG com filtro desconhecido ' + filter + ' na linha ' + y);
-      }
-    }
+    const source = y * (stride + 1);
+    const row = data.subarray(y * stride, (y + 1) * stride);
+    row.set(raw.subarray(source + 1, source + 1 + stride));
+    unfilter(raw[source], row, up, channels, y);
+    up = row;
   }
   return { width, height, channels, data };
 }

@@ -6,7 +6,7 @@
  * Sources: WCAG 2.3.1 (red flash) and ITU-R BT.1702-3 (duration and patterns).
  */
 import { channelToLinear } from './math.ts';
-import { FlashDetector, MOTION_BLOCK, sceneAt, type BlockGrid } from './motion.ts';
+import { FlashDetector, LUMINANCE, MOTION_BLOCK, sceneAt, type BlockGrid } from './motion.ts';
 import { LintCodes, type LintIssue, type LintScene, type PixelImage } from './types.ts';
 
 /** WCAG red flash: one of the two colors has R / (R + G + B) of this much, and (R - G - B) × 320 moves more than 20. */
@@ -38,20 +38,21 @@ const LINEAR = Float64Array.from({ length: 256 }, (_, value) => channelToLinear(
 export function blockRed(image: PixelImage, block = MOTION_BLOCK): BlockGrid {
   const cols = Math.ceil(image.width / block);
   const rows = Math.ceil(image.height / block);
-  const sums = new Float64Array(cols * rows * 4);
-  const { data, channels, width } = image;
-  for (let y = 0; y < image.height; y++) {
-    for (let x = 0; x < width; x++) {
-      const at = (y * width + x) * channels;
-      const to = (Math.floor(y / block) * cols + Math.floor(x / block)) * 4;
-      for (let c = 0; c < 3; c++) sums[to + c] += LINEAR[data[at + c]];
-      sums[to + 3]++;
+  const values = new Float32Array(cols * rows);
+  const { data, channels, width, height } = image;
+  for (let i = 0; i < values.length; i++) {
+    const [left, top] = [(i % cols) * block, Math.floor(i / cols) * block];
+    const [right, bottom] = [Math.min(left + block, width), Math.min(top + block, height)];
+    let [r, g, b] = [0, 0, 0];
+    for (let y = top; y < bottom; y++) {
+      for (let at = (y * width + left) * channels, end = (y * width + right) * channels; at < end; at += channels) {
+        r += LINEAR[data[at]];
+        g += LINEAR[data[at + 1]];
+        b += LINEAR[data[at + 2]];
+      }
     }
+    if (r + g + b > 0 && r / (r + g + b) >= RED_SHARE) values[i] = Math.max(0, (r - g - b) / ((right - left) * (bottom - top)));
   }
-  const values = Float32Array.from({ length: cols * rows }, (_, i) => {
-    const [r, g, b, count] = sums.subarray(i * 4, i * 4 + 4);
-    return r + g + b > 0 && r / (r + g + b) >= RED_SHARE ? Math.max(0, (r - g - b) / count) : 0;
-  });
   return { cols, rows, values };
 }
 
@@ -93,6 +94,39 @@ export function stripesAlong(line: Float32Array): Crossing | null {
   return { covered, pair: covered / (best.length - 1), edges: best };
 }
 
+/** The stripes of the lines read in one direction, and the length of all of them together. */
+interface Crossings {
+  lines: (Crossing | null)[];
+  length: number;
+}
+
+/**
+ * What the rules of this file read in one frame. It depends on nothing else, so the renderer takes it from several frames
+ * at once and keeps this instead of the picture until their turn comes (render/lib/lint.mjs).
+ */
+export interface LightSample {
+  red: BlockGrid;
+  across: Crossings;
+  down: Crossings;
+}
+
+export function lightSample(image: PixelImage): LightSample {
+  const { data, channels, width, height } = image;
+  const { r, g, b } = LUMINANCE;
+  // `line` and `step`: pixels from one line to the next, and from one point of it to the next.
+  const crossings = (count: number, length: number, line: number, step: number): Crossings => {
+    const lines: (Crossing | null)[] = [];
+    const values = new Float32Array(length);
+    for (let n = 0; n < Math.floor(count / STRIPE_STEP); n++) {
+      let at = (n * STRIPE_STEP + STRIPE_STEP / 2) * line * channels;
+      for (let i = 0; i < length; i++, at += step * channels) values[i] = r[data[at]] + g[data[at + 1]] + b[data[at + 2]];
+      lines.push(stripesAlong(values));
+    }
+    return { lines, length: lines.length * length };
+  };
+  return { red: blockRed(image), across: crossings(height, width, width, 1), down: crossings(width, height, 1, width) };
+}
+
 /** Follows the stripes across one direction of the picture. */
 class StripeFollower {
   /** Frames where the pattern flashed, swapped light and dark, or turned back. */
@@ -103,9 +137,8 @@ class StripeFollower {
   private shown = false;
   private seen = false;
 
-  add(frame: number, lines: readonly Float32Array[]): void {
-    const found = lines.map(stripesAlong);
-    const share = found.reduce((sum, crossing) => sum + (crossing?.covered ?? 0), 0) / lines.reduce((sum, line) => sum + line.length, 0);
+  add(frame: number, { lines: found, length }: Crossings): void {
+    const share = found.reduce((sum, crossing) => sum + (crossing?.covered ?? 0), 0) / length;
     // Gone only at half the area: a pattern right at the limit would come and go by itself.
     const shows = share >= (this.shown ? STRIPE_AREA / 2 : STRIPE_AREA);
     if (shows !== this.shown) {
@@ -165,17 +198,11 @@ export class LightLint {
   }
 
   /** Every frame, in order, at the scale of the motion pass. */
-  add(frame: number, image: PixelImage): void {
-    this.red.add(frame, blockRed(image));
-    const { data, channels, width, height } = image;
-    const light = (x: number, y: number) => {
-      const at = (y * width + x) * channels;
-      return 0.2126 * LINEAR[data[at]] + 0.7152 * LINEAR[data[at + 1]] + 0.0722 * LINEAR[data[at + 2]];
-    };
-    const lines = (count: number, length: number, read: (line: number, i: number) => number) =>
-      Array.from({ length: Math.floor(count / STRIPE_STEP) }, (_, n) => Float32Array.from({ length }, (_, i) => read(n * STRIPE_STEP + STRIPE_STEP / 2, i)));
-    this.across.add(frame, lines(height, width, (y, x) => light(x, y)));
-    this.down.add(frame, lines(width, height, (x, y) => light(x, y)));
+  add(frame: number, seen: PixelImage | LightSample): void {
+    const { red, across, down } = 'red' in seen ? seen : lightSample(seen);
+    this.red.add(frame, red);
+    this.across.add(frame, across);
+    this.down.add(frame, down);
   }
 
   /** `flashes`: the transitions the flash rule counted (MotionLint.flashFrames). */

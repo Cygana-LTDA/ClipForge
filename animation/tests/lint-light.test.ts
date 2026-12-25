@@ -1,7 +1,7 @@
 /** Lights and patterns that bother without passing the flash limit (docs/index.html#animacao-lint): red, duration and stripes. */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LightLint, stripesAlong } from '../src/lint/light.ts';
+import { LightLint, lightSample, stripesAlong } from '../src/lint/light.ts';
 import { blockLuminance, MotionLint } from '../src/lint/motion.ts';
 import type { PixelImage } from '../src/lint/types.ts';
 
@@ -43,6 +43,20 @@ describe('vivid red that comes and goes', () => {
     const dot = picture((x, y) => (x < 40 && y < 40 ? RED : WHITE));
     assert.deepEqual(warnings(alternate(plain(WHITE), dot, 8, 48)), []);
   });
+});
+
+test('what is read ahead of time says the same as the picture', () => {
+  const stripes = (shift: number) => picture((x) => (Math.floor((x + shift) / 8) % 2 === 0 ? RED : WHITE));
+  const frames = show(40, (frame) => stripes(frame % 3 === 0 ? 8 : 0));
+  const scenes = [{ startFrame: 0, endFrame: frames.length }];
+  const [direct, ahead] = [new LightLint(30, scenes), new LightLint(30, scenes)];
+  const samples = frames.map(lightSample);
+  frames.forEach((image, frame) => {
+    direct.add(frame, image);
+    ahead.add(frame, samples[frame]);
+  });
+  assert.ok(direct.issues([]).length > 0);
+  assert.deepEqual(ahead.issues([]), direct.issues([]));
 });
 
 describe('flicker that goes on', () => {

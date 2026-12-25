@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { motionInput, MOTION_DEVICE_SCALE } from '../../lib/lint.mjs';
+import { inOrder, lintPlan, LINT_WORKERS, motionInput, MOTION_DEVICE_SCALE } from '../../lib/lint.mjs';
 import { decodePng, opaqueToRgba } from '../../lib/png.mjs';
 import { validateRenderInput } from '../../lib/validate.mjs';
 
@@ -76,6 +76,29 @@ test('passada de movimento: mesma entrada em escala 0,25 (270x480)', () => {
   assert.deepEqual([capture.outputWidth, capture.outputHeight], [480, 270]);
 });
 
+test('plano do lint: cada quadro num trecho só, igual em qualquer máquina, com a memória limitada', () => {
+  const limits = { min: 100, max: 600 };
+  for (const count of [1, 99, 100, 101, 810, 2401, 18735]) {
+    const { workers, chunks } = lintPlan(count, limits);
+    assert.deepEqual(chunks.flatMap(({ startFrame, endFrame }) => Array.from({ length: endFrame - startFrame }, (_, k) => startFrame + k)), Array.from({ length: count }, (_, k) => k));
+    assert.ok(chunks.every(({ index, worker, startFrame, endFrame }) => worker === index % LINT_WORKERS && worker < workers && endFrame - startFrame <= limits.max));
+    assert.equal(new Set(chunks.map(({ worker }) => worker)).size, workers, 'nenhum navegador sem trabalho');
+  }
+  assert.equal(lintPlan(80, limits).workers, 1, 'um trecho pequeno não abre outro navegador');
+});
+
+test('o que chega fora de ordem é entregue em ordem, sem esperar o fim', () => {
+  const taken = [];
+  const arrive = inOrder(item => taken.push(item));
+  arrive(2, 'c');
+  arrive(1, 'b');
+  assert.deepEqual(taken, []);
+  arrive(0, 'a');
+  assert.deepEqual(taken, ['a', 'b', 'c']);
+  arrive(3, 'd');
+  assert.deepEqual(taken, ['a', 'b', 'c', 'd']);
+});
+
 test('os analisadores em TypeScript carregam no Node do renderer', async () => {
   const analyze = await import('../../../src/lint/analyze.ts');
   const motion = await import('../../../src/lint/motion.ts');
@@ -124,9 +147,12 @@ test('PNG: decodifica RGB e RGBA com os cinco filtros', () => {
     const width = 7;
     const height = 10;
     const pixels = Uint8Array.from({ length: width * height * channels }, (_, index) => (index * 37 + (index >> 3) * 11) & 0xff);
-    const decoded = decodePng(encodePng(width, height, channels, pixels, [0, 1, 2, 3, 4]));
-    assert.deepEqual([decoded.width, decoded.height, decoded.channels], [width, height, channels]);
-    assert.deepEqual(Array.from(decoded.data), Array.from(pixels));
+    // Each filter also in the first row, which has nothing above it.
+    for (const filters of [[0, 1, 2, 3, 4], [1, 4, 3, 2, 0], [2, 1], [3, 3, 4], [4]]) {
+      const decoded = decodePng(encodePng(width, height, channels, pixels, filters));
+      assert.deepEqual([decoded.width, decoded.height, decoded.channels], [width, height, channels]);
+      assert.deepEqual(Array.from(decoded.data), Array.from(pixels), 'filtros ' + filters);
+    }
   }
 });
 

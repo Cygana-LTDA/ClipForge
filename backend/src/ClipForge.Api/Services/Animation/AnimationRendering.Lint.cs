@@ -126,16 +126,17 @@ public sealed partial class AnimationRendering
     internal static double LintEstimate(AnimationComposition composition) =>
         LintStartS + AnimationLint.SampleFrames(composition).Count * LintLayoutFrameS + composition.DurationFrames * LintMotionFrameS;
 
-    // Fitted to three examples measured on the desktop on 24/12/2026: 93 + 810 frames in 62 s, 102 + 820 in 67 s and 400 frames of
-    // rooms in perspective in 36 s. Only the sum was measured: the split between the two kinds of frame is an estimate.
+    // Fitted to pieces measured on the desktop on 25/12/2026, with the four browsers of LINT_WORKERS
+    // (animation/render/lib/lint.mjs): 102 + 820 frames in 18 s, 671 + 4530 in 87 s and 2685 + 18735 in 314 s. Only
+    // the sum was measured: the split between the two kinds of frame is an estimate.
     private const double LintStartS = 3;
-    private const double LintLayoutFrameS = 0.25;
-    private const double LintMotionFrameS = 0.045;
+    private const double LintLayoutFrameS = 0.04;
+    private const double LintMotionFrameS = 0.013;
 
     /// <summary>
     /// Lints a saved revision through the renderer, or returns the cached result. Deterministic like the frame PNGs, so
     /// the result is cached per revision, runtime bundle, manifest and lint rules (the analyzers in
-    /// <c>animation/src/lint</c> run outside the bundle, so their sources are part of the key). It starts a browser for as long
+    /// <c>animation/src/lint</c> run outside the bundle, so their sources are part of the key). It starts browsers for as long
     /// as minutes: only a job calls it, in its turn (<see cref="RequestLintAsync"/>).
     /// </summary>
     internal async Task<(AnimationLintReport Report, bool Cached)> LintAsync(Guid projectId, Guid revisionId, CancellationToken ct,
