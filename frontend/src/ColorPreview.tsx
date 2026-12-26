@@ -4,13 +4,15 @@ import DragHandle from './DragHandle'
 import ColorScopes from './ColorScopes'
 import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal, request } from './projectMedia'
-import { both, fetchPicture, fetchTables, reasonOf } from './sequenceColorApi'
-import { draftFirst, latestOnly, tableKeeper } from './sequenceColorLive'
-import type { ColorTable } from './sequenceColorLive'
-import { ColorStage } from './sequenceColorStage'
+import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
+import { draftFirst, lastOnes, latestOnly, stepsOf, tableKeeper } from './sequenceColorLive'
+import { isOfOneFrame, maskAsk, needsServer, placedLayers, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
+import type { Size } from './sequenceColorMask'
+import { ColorStage, TooManyTextures } from './sequenceColorStage'
+import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
 import { jsonPost, reviewIsActive, reviewStatusText } from './sequenceReviewApi'
 import type { ReviewJob } from './sequenceReviewApi'
-import { clamp, gradeParts, missingEffects, partClock } from './sequenceColor'
+import { clamp, gradeParts, isOn, layerTitle, missingEffects, partClock } from './sequenceColor'
 import type { ColorCapabilities, EffectName, Grade } from './sequenceColor'
 
 /** Pixels on each side of the point the dropper reads: one alone would be the noise of the sensor. */
@@ -39,17 +41,28 @@ type Props = {
   timeline?: { length: number; at: number; onGo: (at: number) => void }
   /** More buttons for the picture. */
   tools?: ReactNode
-  dropping: boolean; onDrop: (pixels: number[][]) => void; onCancelDrop: () => void
+  dropping: false | 'white' | 'range'; onDrop: (pixels: number[][]) => void; onCancelDrop: () => void
+  /** The layer whose mask covers the picture, in black and white. */
+  masked?: string | null
+  /** What the hand holds over the picture, which is `size` in pixels. */
+  overlay?: (size: Size) => ReactNode
+  /** The person of this segment has to be cut out before the whole picture can be seen. `renewed` is another number after that was done. */
+  onUncut?: (uncut: boolean) => void; renewed?: number
   /** The server took the grade that is being chosen, or refused it and said why. */
   onAnswer: (grade: string | null, refusal: string) => void
 }
 
 type Compare = 'after' | 'split' | 'before'
-type Colors = { segment: string | null; sequence: string | null; against?: string | null; clock: number; frame: number }
-const sameColors = (a: Colors | null, b: Colors) => a !== null && a.segment === b.segment && a.against === b.against && a.sequence === b.sequence && a.clock === b.clock && a.frame === b.frame
+type Colors = { segment: string | null; sequence: string | null; against?: string | null; clock: number; frame: number
+  /** The video is playing: a mask that is of one frame only stays out. */
+  moving: boolean }
+const sameColors = (a: Colors | null, b: Colors) => a !== null && a.segment === b.segment && a.against === b.against && a.sequence === b.sequence && a.clock === b.clock && a.frame === b.frame && a.moving === b.moving
+const dropWords = { white: { ask: 'Clique em algo que devia ser cinza ou branco na cena.', point: 'Ponto que devia ser cinza ou branco' }, range: { ask: 'Clique na cor que você quer separar.', point: 'Ponto com a cor que você quer separar' } }
+/** A few frames of a few masks: each one is 4 MB at most. */
+const MOST_MASKS = 16
 
 /** The picture of the segment with the colour being chosen (docs/index.html#cor-tela). */
-export default function ColorPreview({ path, revisionId, segment, item, frame, onFrame, offset, known, grade, whole, editing, against, video: finished, timeline, tools, dropping, onDrop, onCancelDrop, onAnswer }: Props) {
+export default function ColorPreview({ path, revisionId, segment, item, frame, onFrame, offset, known, grade, whole, editing, against, video: finished, timeline, tools, dropping, onDrop, onCancelDrop, masked, overlay, onUncut, renewed = 0, onAnswer }: Props) {
   const length = segment.endFrame - segment.startFrame
   const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -68,6 +81,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const [answer, setAnswer] = useState<Colors | null>(null)
   /** What the server said that no table takes: the halation looks at the neighbours and the grain at the screen. */
   const [left, setLeft] = useState<EffectName[]>([])
+  /** The layers that are out of the picture while it moves, and whether one waits for the person to be cut out. */
+  const [hidden, setHidden] = useState<string[]>([])
+  const [uncut, setUncut] = useState(false)
+  const [crowded, setCrowded] = useState(false)
   const [wantsVideo, setWantsVideo] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [chosen, setChosen] = useState<Compare>('after')
@@ -86,17 +103,21 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   const playing = started && !dropping && clip?.segment === segment.id
   const [job, setJob] = useState('')
   const [jobFailure, setJobFailure] = useState('')
-  const fromServer = Boolean(plain) || lost
-  const picture = `${path}/revisions/${revisionId}/segments/${segment.id}/color/frame?frame=${segment.startFrame + frame}`
-  const colors = useMemo<Colors>(() => ({ segment: grade, sequence: whole, against, clock: offset + frame, frame: segment.startFrame + frame }), [grade, whole, against, offset, frame, segment.startFrame])
+  const indirect = useMemo(() => needsServer(grade === null ? null : JSON.parse(grade) as Grade), [grade])
+  const fromServer = Boolean(plain) || lost || (!playing && (crowded || indirect !== null))
+  const place = `${path}/revisions/${revisionId}/segments/${segment.id}/color`
+  const picture = `${place}/frame?frame=${segment.startFrame + frame}`
+  const colors = useMemo<Colors>(() => ({ segment: grade, sequence: whole, against, clock: offset + frame, frame: segment.startFrame + frame, moving: playing }), [grade, whole, against, offset, frame, segment.startFrame, playing])
 
   // Read by the callbacks, which live as long as the panel.
   const view = useRef({ split: 0, clipping: false })
   const scoping = useRef(0)
   const answered = useRef(onAnswer)
   const moveTo = useRef(onFrame)
-  const now = useRef({ known, editing, segment: segment.id })
-  useEffect(() => { answered.current = onAnswer; moveTo.current = onFrame; now.current = { known, editing, segment: segment.id } })
+  const told = useRef(onUncut)
+  const now = useRef({ known, editing, segment: segment.id, place })
+  useEffect(() => { answered.current = onAnswer; moveTo.current = onFrame; told.current = onUncut; now.current = { known, editing, segment: segment.id, place } })
+  useEffect(() => told.current?.(uncut), [uncut])
 
   const measure = useCallback(() => {
     cancelAnimationFrame(scoping.current)
@@ -149,22 +170,46 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // ---- The colour ----
   type Ask = Colors & { at: number }
-  type Tables = { after: ColorTable[]; before: ColorTable[]; left: EffectName[] }
+  type Tables = { after: (StageTable | StageStep)[]; before: (StageTable | StageStep)[]; left: EffectName[]; hidden: string[]; uncut: boolean }
+  const keptMasks = useRef(lastOnes<StageMask>(MOST_MASKS))
+  const maskOf = useCallback((colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal): Promise<StageMask> => {
+    const { place } = now.current
+    const { body, key } = maskAsk(colour, layer, frame, clock)!
+    return keptMasks.current(`${place} ${key}`, async () => {
+      const image = await createImageBitmap(await fetchPicture(`${place}/mask?frame=${frame}&layer=${encodeURIComponent(layer)}&clock=${clock}`, signal, body), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+      return { image, width: image.width, height: image.height }
+    })
+  }, [])
   const tables = useRef<ReturnType<typeof draftFirst<Ask, Tables>> | null>(null)
   useEffect(() => {
     const keep = tableKeeper((text, clock, signal) => fetchTables(path, text, clock, signal))
-    const make = async (which: Props['editing'], text: string | null, clock: number, signal: AbortSignal, whole: boolean) => {
-      if (text === null) return { tables: [], draft: false }
+    const make = async (which: Props['editing'], text: string | null, { clock, frame, moving }: { clock: number; frame: number; moving: boolean }, signal: AbortSignal, whole: boolean) => {
+      const none = { tables: [] as (StageTable | StageStep)[], effects: [] as string[], draft: false, hidden: [] as string[], uncut: false }
+      if (text === null) return none
       let draft = false
+      const colour = JSON.parse(text) as Grade
       try {
-        const tables = await Promise.all(gradeParts(JSON.parse(text) as Grade, now.current.known).map(part => {
+        const tables = await Promise.all(gradeParts(tableGrade(colour), now.current.known).map(part => {
           const [words, at] = [JSON.stringify(part), partClock(part, clock)]
           // A conversion takes tenths of a second: first a smaller one, which follows the hand, and the whole one as soon as the hand stops.
           if (whole || keep.has(words, at) || !part.layers.some(layer => now.current.known.types[layer.type]?.first)) return keep.get(words, at, signal)
           draft = true
           return fetchTables(path, words, at, signal, true)
         }))
-        return { tables: tables.flat(), draft }
+        // Only the masks that the server says it mixes: a layer that changes nothing yet has none to wait for.
+        const masks = new Map<string, StageMask | null>()
+        const [hidden, waiting]: string[][] = [[], []]
+        await Promise.all(tables.flatMap(part => part[0]?.steps?.steps ?? []).map(async ({ layer: id }) => {
+          const layer = id && colour.layers.find(item => item.id === id)
+          if (!layer || !layer.mask) return
+          if (moving && isOfOneFrame(layer.mask)) { masks.set(layer.id, null); hidden.push(layerTitle(layer)); return }
+          try { masks.set(layer.id, await maskOf(colour, layer.id, frame, clock, signal)) } catch (error) {
+            if (!isUncut(error)) throw error
+            masks.set(layer.id, null)
+            waiting.push(layer.id)
+          }
+        }))
+        return { tables: tables.flatMap(part => stepsOf(part, masks)), effects: tables.flat().flatMap(({ effects = [] }) => effects), draft, hidden, uncut: waiting.length > 0 }
       } catch (error) {
         // Not the colour that the hand is changing: there is no control here to blame.
         if (which !== now.current.editing && isRefusal(error)) throw new Error(`${which === 'segment' ? 'A cor deste trecho' : 'A cor da sequência inteira'} não pôde ser feita. ${(error as Error).message}`, { cause: error })
@@ -173,16 +218,17 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     }
     const chosen = (ask: Ask) => ask[now.current.editing]
     const live = draftFirst<Ask, Tables>(async (ask, whole, signal) => {
-      const [segment, sequence, standing] = await Promise.all([make('segment', ask.segment, ask.clock, signal, whole), make('sequence', ask.sequence, ask.frame, signal, whole),
-        ask.against === undefined ? null : make('segment', ask.against, ask.clock, signal, whole)])
-      const said = (tables: ColorTable[]) => tables.flatMap(({ effects = [] }) => effects)
-      return { result: { left: missingEffects(ask.segment === null ? null : JSON.parse(ask.segment) as Grade, said(segment.tables), said(sequence.tables)), after: [...segment.tables, ...sequence.tables], before: standing ? [...standing.tables, ...sequence.tables] : now.current.editing === 'sequence' ? segment.tables : [] },
+      const [segment, sequence, standing] = await Promise.all([make('segment', ask.segment, ask, signal, whole), make('sequence', ask.sequence, { ...ask, clock: ask.frame }, signal, whole),
+        ask.against === undefined ? null : make('segment', ask.against, ask, signal, whole)])
+      return { result: { left: missingEffects(ask.segment === null ? null : JSON.parse(ask.segment) as Grade, segment.effects, sequence.effects), hidden: segment.hidden, uncut: segment.uncut || Boolean(standing?.uncut), after: [...segment.tables, ...sequence.tables], before: standing ? [...standing.tables, ...sequence.tables] : now.current.editing === 'sequence' ? segment.tables : [] },
         draft: segment.draft || sequence.draft || Boolean(standing?.draft) }
     }, {
-      done: ({ after, before, left }, ask, { draft, whole }) => {
+      done: ({ after, before, left, hidden, uncut }, ask, { draft, whole }) => {
         setRough(draft)
+        setHidden(now => (now.join() === hidden.join() ? now : hidden))
+        setUncut(uncut)
         setLeft(now => (now.join() === left.join() ? now : left))
-        try { stage.current?.setTables(after, before) } catch (reason) { setPlain((reason as Error).message) }
+        try { stage.current?.setTables(after, before); setCrowded(false) } catch (reason) { if (reason instanceof TooManyTextures) setCrowded(true); else setPlain((reason as Error).message) }
         draw()
         // How long the hand waited, for who measures the panel in the browser.
         if (canvas.current && !whole) canvas.current.dataset.waited = (performance.now() - ask.at).toFixed(1)
@@ -197,10 +243,10 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     })
     tables.current = live
     return () => live.cancel()
-  }, [path, draw])
+  }, [path, draw, maskOf])
   useEffect(() => {
     tables.current?.ask({ ...colors, at: performance.now() })
-  }, [colors, attempt, path, draw])
+  }, [colors, attempt, path, draw, renewed])
 
   useEffect(() => {
     view.current = { split: compare === 'after' ? 0 : compare === 'before' ? 1 : split, clipping }
@@ -216,7 +262,15 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     let shown: string[] = []
     const live = latestOnly<Draw, [Blob, Blob]>(({ url, colors: { segment, sequence, against, clock }, editing: which }, signal) => {
       const under = which === 'sequence' ? segment : null
-      const drawn = (first: string | null, then: string | null) => (first === null && then === null ? fetchPicture(url, signal) : fetchPicture(`${url}&clock=${clock}`, signal, both(first, then)))
+      const drawn = async (first: string | null, then: string | null): Promise<Blob> => {
+        if (first === null && then === null) return fetchPicture(url, signal)
+        try { return await fetchPicture(`${url}&clock=${clock}`, signal, both(first, then)) } catch (error) {
+          if (first === null || !isUncut(error)) throw error
+          // The rest of the colour can be seen already, and the line above the picture says what is missing.
+          setUncut(true)
+          return fetchPicture(`${url}&clock=${clock}`, signal, both(JSON.stringify(withoutPerson(JSON.parse(first) as Grade)), then))
+        }
+      }
       const before = against === undefined ? drawn(under, null) : drawn(against, sequence)
       return Promise.all([before, against === undefined && segment === under && sequence === null ? before : drawn(segment, sequence)])
     }, {
@@ -232,7 +286,7 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
     servers.current = live
     return () => { live.cancel(); servers.current = null; shown.forEach(url => URL.revokeObjectURL(url)); setDrawn({ before: '', after: '' }) }
   }, [fromServer])
-  useEffect(() => { if (fromServer) servers.current?.ask({ url: picture, colors, editing }) }, [fromServer, picture, colors, editing, attempt])
+  useEffect(() => { if (fromServer) servers.current?.ask({ url: picture, colors, editing }) }, [fromServer, picture, colors, editing, attempt, renewed])
 
   // ---- In motion: a light video without colour, coloured here ----
   const polling = useRef<AbortController | null>(null)
@@ -325,20 +379,25 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // Without the card the pictures of the server already have the halation.
   const missing = fromServer ? left.filter(name => name === 'grain') : left
-  const finishing = wantsVideo && missing.length > 0 && !playing && !dropping
+  const joined = useMemo(() => grade !== null && placedLayers(JSON.parse(grade) as Grade).some(isOn), [grade])
+  // The border of a mask is only near the one of the video where the browser mixes the layers by itself.
+  const near = joined && !fromServer
+  const finishing = wantsVideo && (missing.length > 0 || near) && !playing && !dropping
 
   const slider = timeline ?? { length, at: frame, onGo: onFrame }
   const dividing = compare === 'split'
   const waitsPicture = !playing && shown !== picture && !failure
   const waitsColor = !colorFailure && !sameColors(answer, colors)
+  const layerWithPerson = uncut && grade !== null && (JSON.parse(grade) as Grade).layers.find(({ mask, enabled }) => enabled !== false && usesPerson(mask))
   const status = lost ? 'A placa de vídeo parou de responder. A imagem com cor vem do servidor até ela voltar.' :
     plain ? `Sem prévia ao vivo neste navegador: a imagem com cor vem do servidor, um pouco mais devagar. ${plain}` :
+      crowded && !playing ? 'São muitas camadas com máscara para a placa de vídeo: a imagem vem do servidor, um pouco mais devagar.' : indirect && !playing ? `${indirect} Chega um pouco mais devagar.` :
       job ? `Preparando o vídeo do trecho: ${job}` : playing ? 'Em movimento' : waitsPicture ? 'Carregando a imagem…' : waitsColor ? 'Aplicando a cor…' : rough ? 'Refinando a cor…' : 'Prévia ao vivo'
   const words = proposing ? { after: 'Com a proposta', before: 'Como está' } : editing === 'sequence' ? { after: 'Com a cor da sequência', before: grade === null ? 'Sem a cor da sequência' : 'Só com a cor do trecho' } : { after: 'Com a cor', before: 'Sem a cor' }
   return <section className="color-preview" aria-label="Prévia da cor" data-standing={(size && size.height > size.width) || undefined}>
     <div className="color-toolbar">
       {/* In the place of the other buttons: over the picture it would cover what has to be pointed at. */}
-      {dropping ? <div className="color-row"><p role="status">Clique em algo que devia ser cinza ou branco na cena.</p>
+      {dropping ? <div className="color-row"><p role="status">{dropWords[dropping].ask}</p>
         <button type="button" className="mini-button" onClick={() => void drop(aim)}>Usar o ponto marcado</button>
         <button type="button" className="mini-button" onClick={onCancelDrop}>Cancelar</button></div> : <>
       <div className="color-row" role="group" aria-label="Antes e depois">
@@ -349,10 +408,12 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
         title="Pinta de vermelho as luzes sem detalhe e de azul as sombras sem detalhe">Mostrar cortes de luz e sombra</button>
       {tools}
       </>}
-      <p className="color-status" role="status" data-long={Boolean(plain) || undefined}>{status}</p>
-      {missing.length > 0 && !dropping && <div className="color-missing">
-        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : `Esta prévia não mostra ${missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')}.`}</p>
+      <p className="color-status" role="status" data-long={Boolean(plain) || (!playing && (crowded || indirect !== null)) || undefined}>{status}</p>
+      {(missing.length > 0 || near) && !dropping && !playing && <div className="color-missing">
+        <p>{finishing ? 'Este é o quadro como sai no vídeo, com o recorte. Textos e gráficos são os da última versão gravada.' : missing.length === 0 ? 'A borda da máscara é aproximada nesta prévia.' : `Esta prévia não mostra ${missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')}.`}</p>
         <button type="button" className="mini-button" aria-pressed={wantsVideo} onClick={() => { setPlaying(false); setWantsVideo(!wantsVideo) }}>{finishing ? 'Voltar à prévia ao vivo' : 'Ver como sai no vídeo'}</button></div>}
+      {!dropping && hidden.length > 0 && playing && <p className="color-missing">Em movimento, {hidden.map(name => `«${name}»`).join(' e ')} não {hidden.length === 1 ? 'aparece: a máscara dela muda' : 'aparecem: a máscara delas muda'} a cada quadro. Pause para ver.</p>}
+      {!dropping && layerWithPerson && !finishing && <p className="color-missing">«{layerTitle(layerWithPerson)}» ainda não aparece: falta recortar a pessoa.</p>}
     </div>
     <div className="color-stage">
       <div className="color-picture" ref={box} data-dropping={dropping || undefined} style={size ? { aspectRatio: `${size.width} / ${size.height}`, '--picture-ratio': size.width / size.height } as React.CSSProperties : undefined}
@@ -378,9 +439,11 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
           <DragHandle box={box} shape="across" at={{ x: split, y: .5 }} label="Linha que divide antes e depois" now={Math.round(split * 100)} min={0} max={100} text={`${Math.round(split * 100)}% da largura: ${words.before}`}
             onDrag={at => setSplit(clamp(at.x, 0, 1))} onNudge={right => setSplit(clamp(split + right / 100, 0, 1))} />
         </>}
-        {dropping && <DragHandle box={box} at={aim} label="Ponto que devia ser cinza ou branco" now={Math.round(aim.x * 100)} min={0} max={100}
+        {dropping && <DragHandle box={box} at={aim} label={dropWords[dropping].point} now={Math.round(aim.x * 100)} min={0} max={100}
           text={`${Math.round(aim.x * 100)}% da largura, ${Math.round(aim.y * 100)}% da altura`} onDrag={at => setAim({ x: clamp(at.x, 0, 1), y: clamp(at.y, 0, 1) })}
           onNudge={(right, up) => setAim({ x: clamp(aim.x + right / 100, 0, 1), y: clamp(aim.y - up / 100, 0, 1) })} />}
+        {masked && !dropping && !playing && !finishing && grade !== null && size && <MaskPicture key={masked} colour={grade} layer={masked} frame={colors.frame} clock={colors.clock} renewed={renewed} read={maskOf} />}
+        {size && !dropping && !playing && !finishing && overlay?.(size)}
       </div>
       {finishing && <FinishedFrame url={`${picture}&final=true`} colors={finished} />}
       {!finishing && (failure || colorFailure) && <div className="color-failure" role="alert"><p>{failure || colorFailure}</p>
@@ -397,6 +460,33 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
   </section>
 }
 
+/** The mask of a layer over the picture: white where the layer acts whole and black where it does nothing. */
+function MaskPicture({ colour, layer, frame, clock, renewed, read }: { colour: string; layer: string; frame: number; clock: number; renewed: number
+  read: (colour: Grade, layer: string, frame: number, clock: number, signal: AbortSignal) => Promise<StageMask> }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [state, setState] = useState<{ of: string; failure: string }>({ of: '', failure: '' })
+  const wanted = `${frame} ${clock} ${colour}`
+  const asking = useRef<ReturnType<typeof latestOnly<{ colour: string; frame: number; clock: number; of: string }, StageMask>> | null>(null)
+  useEffect(() => {
+    const live = latestOnly<{ colour: string; frame: number; clock: number; of: string }, StageMask>(async (ask, signal) => read(JSON.parse(ask.colour) as Grade, layer, ask.frame, ask.clock, signal), {
+      done: ({ image, width, height }, { of }) => {
+        const target = canvas.current!
+        ;[target.width, target.height] = [width, height]
+        target.getContext('2d')!.drawImage(image as ImageBitmap, 0, 0)
+        setState({ of, failure: '' })
+      },
+      failed: (error, { of }) => setState({ of, failure: isUncut(error) ? 'Falta recortar a pessoa para ver esta máscara.' : reasonOf(error) }),
+    }, 8000)
+    asking.current = live
+    return () => live.cancel()
+  }, [layer, read])
+  useEffect(() => { asking.current?.ask({ colour, frame, clock, of: wanted }) }, [colour, frame, clock, wanted, renewed])
+  return <div className="color-mask-picture">
+    <canvas ref={canvas} role="img" aria-label="Máscara: branco onde a camada age e preto onde não age" hidden={Boolean(state.failure)} />
+    {state.failure ? <p className="color-side" role="alert">{state.failure}</p> : <p className="color-side" role="status">{state.of === wanted ? 'Máscara: branco age, preto não' : 'Fazendo a máscara…'}</p>}
+  </div>
+}
+
 /** The frame as the export draws it, asked for again when the hand stops. It covers the live picture, which goes on underneath. */
 function FinishedFrame({ url, colors }: { url: string; colors: string }) {
   const [shown, setShown] = useState({ picture: '', of: '' })
@@ -409,7 +499,7 @@ function FinishedFrame({ url, colors }: { url: string; colors: string }) {
     const controller = new AbortController()
     const wait = setTimeout(() => {
       fetchPicture(url, controller.signal, colors).then(blob => { setFailure(''); setShown({ picture: URL.createObjectURL(blob), of: wanted }) },
-        (reason: unknown) => { if (!controller.signal.aborted) setFailure(reasonOf(reason).replace(/^\w+: ./, start => start.slice(-1).toUpperCase())) })
+        (reason: unknown) => { if (!controller.signal.aborted) setFailure(isUncut(reason) ? 'Falta recortar a pessoa. Abra a máscara da camada e use «Recortar a pessoa».' : reasonOf(reason).replace(/^\w+: ./, start => start.slice(-1).toUpperCase())) })
     }, 350)
     return () => { clearTimeout(wait); controller.abort() }
   }, [url, colors, wanted, attempt])

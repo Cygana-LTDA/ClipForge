@@ -4,13 +4,15 @@ import ColorMesh from './ColorMesh'
 import { ColorControl } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import type { FinishParameter } from './sequenceAssembly'
-import { addLayer, blendNames, changeLayer, controlName, duplicateLayer, isConversion, isOn, layerTitle, layerTypeNames, moveLayer, nameLayer, newLayer, removeLayer, setChoice, setEnabled,
+import { addLayer, asConversion, blendNames, changeLayer, controlName, duplicateLayer, isConversion, isOn, layerTitle, layerTypeNames, moveLayer, nameLayer, newLayer, removeLayer, setChoice, setEnabled,
   setOption, STRENGTH, typeLabel, typeName } from './sequenceColor'
 import type { ColorCapabilities, ColorLayerType, Grade } from './sequenceColor'
 
 /** The list of the layers and what every layer has (docs/index.html#cor-tela). */
-export function Layers({ grade, known, chosen, onChoose, onChange, onLibrary }: {
-  grade: Grade; known: ColorCapabilities; chosen?: string; onChoose: (id: string) => void
+export function Layers({ grade, known, chosen, refused, onChoose, onChange, onLibrary }: {
+  grade: Grade; known: ColorCapabilities; chosen?: string
+  /** The layer that the server refused. */
+  refused?: string; onChoose: (id: string) => void
   /** `id`: the layer to go to. */
   onChange: (grade: Grade, id?: string) => void
   /** Where the imported tables are. */
@@ -37,7 +39,7 @@ export function Layers({ grade, known, chosen, onChoose, onChange, onLibrary }: 
     <ol>
       {grade.layers.map(layer => <li key={layer.id} data-chosen={layer.id === chosen || undefined} data-off={!isOn(layer) || undefined}>
         <input type="checkbox" checked={isOn(layer)} aria-label={`Ligar a camada ${layerTitle(layer)}`} onChange={event => onChange(changeLayer(grade, layer.id, item => setEnabled(item, event.target.checked)))} />
-        <button type="button" aria-pressed={layer.id === chosen} onClick={() => onChoose(layer.id)}>{layerTitle(layer)}{layerTitle(layer) !== typeName(layer.type) && <small>{typeName(layer.type)}</small>}</button>
+        <button type="button" aria-pressed={layer.id === chosen} onClick={() => onChoose(layer.id)}>{layerTitle(layer)}{layerTitle(layer) !== typeName(layer.type) && <small>{typeName(layer.type)}</small>}{layer.id === refused && <small className="color-bad">recusada</small>}</button>
       </li>)}
     </ol>
     <div className="color-row">
@@ -56,7 +58,7 @@ export function Layers({ grade, known, chosen, onChoose, onChange, onLibrary }: 
   </section>
 }
 
-/** A layer's name, strength and way of joining the others. Where in the picture it acts will be a block of its own, right after this one. */
+/** A layer's name, strength and way of joining the others. Where in the picture it acts is the block after this one (ColorMask.tsx). */
 export function LayerHeader({ type, known, editing }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing }) {
   const { layer, change } = editing
   const [typed, setTyped] = useState<string | null>(null)
@@ -65,19 +67,20 @@ export function LayerHeader({ type, known, editing }: { type: ColorLayerType; kn
     setTyped(null)
   }
   if (type.first) return <p className="color-note">{layerTypeNames[layer.type]?.about ?? ''} Fica antes das outras camadas, vale por inteiro e não se anima.</p>
+  const converts = isConversion(layer, known)
   return <details className="color-blend">
-    <summary>Nome, força e mistura</summary>
+    <summary>{converts ? 'Nome da LUT' : 'Nome, força e mistura'}</summary>
     <label>Nome da camada<input value={typed ?? layerTitle(layer)} maxLength={known.maxLayerName} onChange={event => setTyped(event.target.value)} onBlur={rename}
       onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); rename() } }} /></label>
-    {type.takesStrength && !isConversion(layer, known) && <ColorControl {...editing} name={STRENGTH} spec={known.strength} />}
-    <div className="color-pair">
+    {type.takesStrength && !converts && <ColorControl {...editing} name={STRENGTH} spec={known.strength} />}
+    {converts ? <p className="color-note">Uma LUT técnica converte a gravação: vale por inteiro, na imagem toda, sem mistura nem máscara.</p> : <div className="color-pair">
       <label>Modo de mistura<select value={layer.blend ?? known.blends[0]} onChange={event => change(setChoice(layer, 'blend', event.target.value, known.blends[0]))}>
         {known.blends.map(blend => <option key={blend} value={blend}>{blendNames[blend] ?? blend}</option>)}
       </select></label>
       <label className="assembly-check"><input type="checkbox" checked={(layer.input ?? known.inputs[0]) !== known.inputs[0]}
         onChange={event => change(setChoice(layer, 'input', event.target.checked ? known.inputs[1] : known.inputs[0], known.inputs[0]))} />
-        <span>Ler a imagem original<small> em vez do resultado das camadas acima</small></span></label>
-    </div>
+        <span>Ler a imagem original<small> como saiu da última conversão acima, sem as outras camadas</small></span></label>
+    </div>}
   </details>
 }
 
@@ -89,11 +92,19 @@ export function Controls({ names, specs, editing }: { names: readonly string[]; 
 export function StyleControls({ type, known, editing, refusal, onRestore }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing; refusal: string; onRestore?: () => void }) {
   const { layer, change } = editing
   const { hue, saturation } = type.grids
+  // What a change of role took away. It is said here because the controls that would show it are gone with it.
+  const [left, setLeft] = useState<string[]>([])
+  function choose(name: string, choice: string | null) {
+    const made = asConversion(setOption(layer, name, choice), known)
+    setLeft(made.left)
+    change(made.layer)
+  }
   return <>
     {Object.entries(type.options).map(([name, { choices }]) => choices && <label key={name}>{controlName(name)}
-      <select value={layer.options?.[name] ?? choices[0]} onChange={event => change(setOption(layer, name, event.target.value === choices[0] && layer.options?.[name] === undefined ? null : event.target.value))}>
+      <select value={layer.options?.[name] ?? choices[0]} onChange={event => choose(name, event.target.value === choices[0] && layer.options?.[name] === undefined ? null : event.target.value)}>
         {choices.map(choice => <option key={choice} value={choice}>{controlName(choice)}</option>)}
       </select></label>)}
+    {left.length > 0 && isConversion(layer, known) && <p className="color-note" role="status">Uma LUT técnica converte a imagem toda. Por isso {left.length === 1 ? 'saiu' : 'saíram'} desta camada: {left.join(', ')}. «Desfazer» traz de volta.</p>}
     <Controls names={Object.keys(type.values)} specs={type.values} editing={editing} />
     {Object.keys(type.curves).length > 0 && <ColorCurves layer={layer} specs={type.curves} most={known.maxCurvePoints} change={change} />}
     {hue && saturation && <ColorMesh layer={layer} specs={{ hue, saturation }} refusal={refusal} change={change} onRestore={onRestore} />}

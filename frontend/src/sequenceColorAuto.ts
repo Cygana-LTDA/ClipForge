@@ -1,6 +1,7 @@
 import type { Operation, SequenceDocument } from './sequenceAssembly'
 import { clamp, gradeText, isTouched } from './sequenceColor.ts'
 import type { ColorLayer, Grade } from './sequenceColor'
+import type { MaskPart } from './sequenceColorMask'
 
 /**
  * What the screen asks of the automatic colour and what it does with the answer (docs/index.html#cor-automatico). The server measures and proposes; nothing
@@ -21,7 +22,7 @@ type Difference = { before: number; after: number }
 export type Conversion = { hint: { type: 'hdr' | 'log'; reason: string } | null; layers: ColorLayer[] }
 export type ColorProposal = {
   segmentId: string; status: 'proposed' | 'nothing' | 'not-comparable' | 'needs-conversion' | 'failed'; problem: string | null
-  layers: { layer: ColorLayer; controls: ProposedControl[]; needs: string | null }[]
+  layers: { layer: ColorLayer; controls: ProposedControl[] }[]
   grade: Grade | null; confidence: number; notes: string[]
   regions: { name: string; subject: string; before: number[]; after: number[]; reference?: number[]; difference?: Difference }[]
   difference?: Difference; conversion?: Conversion
@@ -75,11 +76,13 @@ export type Shot = { segmentId: string; grade: Grade }
 export const autoBody = ({ segmentId, grade }: Shot, marks?: Marks) => ({ segments: [{ segmentId, grade: sent(grade), ...given(marks) }] })
 /** A shot of another project goes by its saved version, whose colour the server reads there. `notLog`: the person said that a recording which looks like Log is not. */
 type AwayShot = { segmentId: string; projectId: string; revisionId: string; notLog?: boolean }
+const from = (shot: Shot | AwayShot) => ('grade' in shot ? { segmentId: shot.segmentId, grade: sent(shot.grade) }
+  : { projectId: shot.projectId, revisionId: shot.revisionId, segmentId: shot.segmentId, ...(shot.notLog && { notLog: true }) })
 export const matchBody = (reference: Shot | AwayShot, { segmentId, grade }: Shot, regions: readonly Pair[]) =>
-  ({ reference: 'grade' in reference ? { segmentId: reference.segmentId, grade: sent(reference.grade) }
-    : { projectId: reference.projectId, revisionId: reference.revisionId, segmentId: reference.segmentId, ...(reference.notLog && { notLog: true }) }, segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
-export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: Shot & { skin: Region }) =>
-  ({ segmentId, grade: sent(grade), ...given(marks), ...(reference && { reference: { segmentId: reference.segmentId, grade: sent(reference.grade), skin: reference.skin } }) })
+  ({ reference: from(reference), segments: [{ segmentId, grade: sent(grade), ...(regions.length > 0 && { regions }) }] })
+/** `face`: the window that keeps the change on a face. Without one it goes to the person, cut out of the background. */
+export const skinBody = ({ segmentId, grade }: Shot, marks: Marks, reference?: (Shot | AwayShot) & { skin: Region }, face?: MaskPart) =>
+  ({ segmentId, grade: sent(grade), ...given(marks), ...(face ? { person: false, face } : { person: true }), ...(reference && { reference: { ...from(reference), skin: reference.skin } }) })
 
 /** Why a segment cannot be measured, or null. The three old controls and the layers do not go together. */
 export function measureRefusal(document: SequenceDocument, segmentId: string, old: boolean): string | null {
@@ -90,12 +93,12 @@ export function measureRefusal(document: SequenceDocument, segmentId: string, ol
 
 // ---- The answer ----------------------------------------------------------------------------------------------------------
 
-const layerNames: Record<string, string> = { auto: 'Correção automática', igualar: 'Igualada à referência', 'branco-da-pele': 'Branco pela pele' }
+const layerNames: Record<string, string> = { auto: 'Correção automática', igualar: 'Igualada à referência', 'branco-da-pele': 'Branco pela pele', pele: 'Só a pele' }
 
 /** The grade of the answer with my own layers as they were written here, and the new one with a name that a person reads. */
 export function adopt(mine: Grade, { grade, layers }: Pick<ColorProposal, 'grade' | 'layers'>): Grade | null {
   if (!grade) return null
-  const fresh = new Set(layers.filter(({ needs }) => !needs).map(({ layer }) => layer.id))
+  const fresh = new Set(layers.map(({ layer }) => layer.id))
   return { ...mine, layers: grade.layers.map(layer => {
     const own = mine.layers.find(({ id }) => id === layer.id)
     if (own && !fresh.has(layer.id)) return own
@@ -110,10 +113,10 @@ export const foundOn = (answer: ColorProposal, mine: Grade, reference?: Grade): 
 export const basisOf = (grade: Grade) => gradeText(sent(grade))!
 
 /** The layers that the person can accept, and that can still be changed before. */
-export const acceptable = ({ answer, grade }: Found): ColorLayer[] => answer.layers.filter(({ needs }) => !needs).flatMap(({ layer }) => grade?.layers.filter(({ id }) => id === layer.id) ?? [])
-/** True when a number is no longer the one that was proposed. */
+export const acceptable = ({ answer, grade }: Found): ColorLayer[] => answer.layers.flatMap(({ layer }) => grade?.layers.filter(({ id }) => id === layer.id) ?? [])
+/** True when a number is no longer the one that was proposed. A turn of the hue is a curve, and its number is not among the values. */
 export const wasChanged = (found: Found) => found.answer.layers.some(({ layer, controls }) => acceptable(found).some(now => now.id === layer.id &&
-  controls.some(({ name, value }) => (now.values?.[name] ?? Number.NaN) !== value)))
+  controls.some(({ name, value }) => layer.values?.[name] !== undefined && now.values?.[name] !== value)))
 
 export const statusNames: Record<ColorProposal['status'], string> = {
   proposed: 'Proposta pronta', nothing: 'Nada a mudar', 'not-comparable': 'Não dá para comparar', 'needs-conversion': 'Falta converter', failed: 'Não deu para medir',

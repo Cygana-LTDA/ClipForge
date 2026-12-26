@@ -3,6 +3,7 @@ import { makeCube, readNotices, reasonOf } from './sequenceColorApi'
 import type { ColorNotice } from './sequenceColorApi'
 import { isOn, layerTitle } from './sequenceColor'
 import type { Grade } from './sequenceColor'
+import { placedLayers } from './sequenceColorMask'
 
 /** The colour on the screen as a `.cube` for other programs, with what such a file cannot take (docs/index.html#cor-tela). */
 export default function ColorExport({ path, grade, clock, frame, sizes, name, disabled }: {
@@ -18,7 +19,9 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
   const on = grade?.layers.filter(isOn) ?? []
   const imported = on.some(layer => layer.type === 'lut')
   const moving = on.some(layer => layer.keys)
-  const text = on.length ? JSON.stringify(grade) : ''
+  // A table only knows colours: a place of the picture does not fit in it.
+  const placed = placedLayers(grade).filter(isOn)
+  const text = on.length && !placed.length ? JSON.stringify(grade) : ''
   const asked = `${size} ${text}`
   useEffect(() => {
     if (!text) return
@@ -48,7 +51,7 @@ export default function ColorExport({ path, grade, clock, frame, sizes, name, di
   return <section className="color-shelf" aria-label="Exportar a cor">
     <h3>Exportar em .cube</h3>
     <p className="color-note">Leva esta cor para outro programa de edição, do jeito que está na tela, gravada ou não.</p>
-    {!text ? <p>Não há cor para exportar: nenhuma camada está ligada.</p> : <>
+    {placed.length ? <p>Um arquivo .cube não guarda lugar na imagem. {placed.map(layer => `«${layerTitle(layer)}»`).join(' e ')} {placed.length === 1 ? 'tem' : 'têm'} máscara: tire a máscara ou desligue {placed.length === 1 ? 'a camada' : 'as camadas'} para exportar o resto.</p> : !text ? <p>Não há cor para exportar: nenhuma camada está ligada.</p> : <>
       <label>Tamanho da tabela<select value={size} onChange={event => setSize(Number(event.target.value))}>
         {sizes.map(points => <option key={points} value={points}>{points} pontos{{ 17: ' (leve, menos precisa)', 33: ' (a maioria dos programas lê)', 65: ' (mais precisa)', 129: ' (para conversões; poucos programas leem)' }[points]}</option>)}
       </select></label>

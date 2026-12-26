@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import SequenceCurveField from './SequenceCurveField'
 import type { FinishCapabilities, FinishKey, FinishParameter } from './sequenceAssembly'
-import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, toggleMoving, unitName, valueAt, written } from './sequenceColor'
+import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, tidy, toggleMoving, unitName, valueAt, written } from './sequenceColor'
 import type { ColorLayer } from './sequenceColor'
 
 /** What every control of a layer needs: the layer, where to put the changed one, and the frame on the clock of the keys. */
@@ -37,21 +37,23 @@ export function ResetButton({ name, disabled, onClick }: { name: string; disable
 }
 
 /** A control with its slider, its number, its animation and the way back to the default. Two clicks on the slider also go back. */
-export function ColorControl({ layer, clock, change, canMove, name, spec, label = controlName(name) }: LayerEditing & { name: string; spec: FinishParameter; label?: string }) {
+export function ColorControl({ layer, clock, change, canMove, name, spec, label = controlName(name), scale = 1 }: LayerEditing & { name: string; spec: FinishParameter; label?: string
+  /** 100 shows a part of a whole as a percentage. The document keeps its own number. */
+  scale?: number }) {
   const id = useId()
-  const value = valueAt(layer, name, spec, clock)
+  const [value, min, max] = [valueAt(layer, name, spec, clock), spec.min, spec.max].map(number => (scale === 1 ? number : tidy(number * scale)))
   const moving = isMoving(layer, name)
-  const step = stepOf(spec)
-  const unit = unitName(spec.unit)
+  const step = stepOf({ min, max })
+  const unit = scale === 100 ? '%' : unitName(spec.unit)
   const reset = () => change(resetValue(layer, name, spec))
-  const set = (next: number) => change(setValue(layer, name, next, spec, clock))
+  const set = (next: number) => change(setValue(layer, name, next / scale, spec, clock))
   return <div className="color-control" data-moving={moving || undefined}>
     <label htmlFor={id}>{label}{unit && <small> {unit}</small>}</label>
-    <input id={id} type="range" data-gesture="" data-hue={(spec.unit === 'deg' && spec.max - spec.min > 300) || undefined} min={spec.min} max={spec.max} step={step} value={value}
+    <input id={id} type="range" data-gesture="" data-hue={(spec.unit === 'deg' && spec.max - spec.min > 300) || undefined} min={min} max={max} step={step} value={value}
       aria-valuetext={`${written(value)} ${unit}`} onChange={event => set(event.target.valueAsNumber)} onDoubleClick={reset} />
-    <ColorNumber label={`${label}, valor`} value={value} min={spec.min} max={spec.max} step={step} onChange={set} />
+    <ColorNumber label={`${label}, valor`} value={value} min={min} max={max} step={step} onChange={set} />
     {canMove === null ? <span /> : <MoveButton name={label} moving={moving} disabled={!canMove} onClick={() => change(toggleMoving(layer, name, spec, clock))} />}
-    <ResetButton name={label} disabled={!moving && value === spec.default} onClick={reset} />
+    <ResetButton name={label} disabled={!moving && value === tidy(spec.default * scale)} onClick={reset} />
   </div>
 }
 

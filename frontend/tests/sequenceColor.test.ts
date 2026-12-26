@@ -354,3 +354,22 @@ test('the scopes count the picture', () => {
   const red = vectorPlace(255, 0, 0)
   assert.ok(red.y > .99 && red.x < 0)
 })
+
+test('only a conversion loses what belongs to a style', () => {
+  const layer = { id: 'l', type: 'lut', options: { role: 'creative' }, blend: 'multiply', input: 'base', strength: .5, keys: { strength: [{ frame: 0, value: 1, curve: 'linear' as const }] }, mask: { parts: [] } } as unknown as Grade['layers'][number]
+  assert.deepEqual(color.asConversion(layer, capabilities), { layer, left: [] })
+  const made = color.asConversion({ ...layer, options: { role: 'technical' } }, capabilities)
+  assert.deepEqual(made, { layer: { id: 'l', type: 'lut', options: { role: 'technical' } }, left: ['o modo de mistura', '«Ler a imagem original»', 'a máscara', 'a força'] })
+  assert.deepEqual(color.asConversion(technical, capabilities).left, [])
+})
+
+test('a refusal of the server is about a layer by its name, and says what to do in the words of the panel', () => {
+  const of = grade({ id: 'a', type: 'sepia', input: 'base' }, { ...technical, name: 'Da câmera' }, { id: 'b', type: 'adjust', name: 'Pele: fim', input: 'base' })
+  const two = color.refusalOf('Cor, camada b: com máscara, só cabe uma imagem de base, e a LUT técnica fabricante faz outra depois de uma camada que já leu a primeira. Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.', of)
+  assert.equal(two.layer?.id, 'b')
+  assert.match(two.text, /^«Pele: fim» e uma camada mais acima .* a LUT técnica «Da câmera» fica entre as duas/)
+  assert.match(color.refusalOf('Cor, camada b: depois de uma camada com máscara, input base só aceita blend normal.', of).text, /«Pele: fim» só pode ler a imagem original com o modo de mistura normal/)
+  assert.deepEqual(color.refusalOf('Cor, camada Pele: fim: exposure: fora da faixa.', of), { layer: of.layers[2], text: '«Pele: fim»: exposure: fora da faixa.' })
+  assert.equal(color.refusalOf('Cor, camada b: com o halo ligado, input base não funciona.', of).halation, true)
+  assert.deepEqual(color.refusalOf('A gravação sumiu.', of), { text: 'A gravação sumiu.' })
+})

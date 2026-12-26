@@ -70,7 +70,7 @@
 }
 
 /* The controls. */
-.color-side-panel { min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; display: grid; align-content: start; gap: .75rem; padding: .625rem .5rem 1.5rem .875rem; border-inline-start: 1px solid var(--workspace-line); background: var(--workspace-surface); }
+.color-side-panel { scroll-padding-top: 3.25rem; min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; display: grid; align-content: start; gap: .75rem; padding: .625rem .5rem 1.5rem .875rem; border-inline-start: 1px solid var(--workspace-line); background: var(--workspace-surface); }
 .color-side-panel h3 { margin: 0; font-size: .9375rem; }
 .color-layers, .color-layer, .color-old, .color-curves, .color-mesh { display: grid; gap: .625rem; min-width: 0; }
 .color-layers { gap: .5rem; }
@@ -184,6 +184,39 @@ details.color-card { display: block; }
 .color-marker legend { padding: 0 0 .25rem; font-weight: 600; }
 
 .color-controls { display: grid; gap: .5rem; }
+
+/* Where in the picture a layer acts. */
+.color-mask { min-width: 0; font-size: .8125rem; line-height: 1.4; }
+.color-mask > summary { padding-block: .25rem; cursor: pointer; font-weight: 600; }
+.color-mask > summary small { margin-inline-start: .25rem; }
+.color-mask > :not(summary) { margin-block-start: .5rem; }
+.color-choices { display: grid; gap: .1875rem; }
+.color-choices button { width: 100%; display: grid; gap: .125rem; background: var(--workspace-raised); text-align: start; }
+.color-choices button:hover:not(:disabled) { background: var(--workspace-hover); }
+.color-parts { display: grid; gap: .1875rem; margin: 0; padding: 0; list-style: none; }
+.color-parts li { display: flex; align-items: center; gap: .25rem; padding-inline-end: .25rem; border-radius: .4375rem; background: var(--workspace-raised); }
+.color-parts li[data-chosen] { box-shadow: inset 0 0 0 2px var(--workspace-accent); }
+.color-parts li > button:first-child { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; background: none; text-align: start; }
+.color-part { display: grid; gap: .625rem; min-width: 0; padding: .625rem; border-radius: .5rem; background: var(--workspace-input); }
+.color-part h4 { margin: 0; font-size: .8125rem; }
+.color-part select { width: 100%; min-width: 0; }
+.color-part .color-card ul { display: grid; gap: .25rem; }
+.color-window-path { display: flex; align-items: center; gap: .25rem; }
+
+/* The window over the picture. Its handles may go out of it, and the frame cuts them. */
+.color-window { position: absolute; inset: 0; z-index: 2; pointer-events: none; touch-action: none; user-select: none; }
+.color-window .drag-handle { pointer-events: auto; }
+.color-window[data-drawing] { pointer-events: auto; cursor: crosshair; }
+.color-window[data-drawing] .drag-handle { pointer-events: none; opacity: .4; }
+.color-window svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.color-window path { fill: none; stroke: var(--workspace-accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.color-window .is-area { stroke: transparent; stroke-width: 24px; pointer-events: all; cursor: grab; }
+.color-window[data-drawing] .is-area { pointer-events: none; }
+.color-window .is-under { stroke: #000; stroke-width: 4px; }
+.color-window .is-soft { stroke: #fff; stroke-width: 1px; stroke-dasharray: 4 4; }
+.color-window .drag-handle { width: 1.5rem; height: 1.5rem; }
+.color-window .drag-handle::before { width: .625rem; height: .625rem; border-width: .125rem; }
+.color-mask-picture { position: absolute; inset: 0; z-index: 1; background: var(--workspace-black); }
 
 /* Halation and grain. */
 .color-finish .color-warning { color: var(--workspace-warning); }

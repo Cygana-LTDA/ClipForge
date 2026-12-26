@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **1.26.0 (2026-12-26). Máscara de cor na tela.** Qual parte escolher para o rosto, a roupa, o fundo ou a pele, ver a máscara antes da cor, conferir o rosto seguido e o que vai ou não junto ao copiar e exportar. Um estilo pode ter só halo ou grão. **Acertar a pele** também aceita a mesma pessoa em outro projeto.
 - **1.25.0 (2026-12-26). Igualar duas câmeras em dois projetos.** A referência pode ser um trecho de outro projeto, na tela e na API: de onde saem as marcas, o que fazer quando falta converter e por que `notLog` é resposta do usuário.
 - **1.24.0 (2026-12-26). Cor automática, halo e grão na tela.** Onde ficam corrigir, igualar e acertar a pele, o que marcar, como ler a proposta e o que fazer com cada resposta. Onde ligar halo e grão, como ver o quadro final e o que fazer com a recusa. Quem escolhe é o usuário.
 - **1.23.0 (2026-12-26, máscara de cor).** Nova reference: janela, faixa de cor, pessoa e pele pela API, seguir o rosto, ver a máscara antes da cor e o que é recusado. O ajuste de pele da rota `color/skin` já vem dentro da máscara. Opção, nunca padrão.

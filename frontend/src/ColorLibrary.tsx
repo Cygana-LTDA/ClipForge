@@ -4,6 +4,7 @@ import type { ColorLut, ColorStyle } from './sequenceColorApi'
 import type { ColorLibraryState } from './useColorLibrary'
 import { applyStyle, controlName, effectNames, isConversion, isOnEffect, layerTitle, styleOf } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
+import { placedLayers } from './sequenceColorMask'
 
 type Props = {
   library: ColorLibraryState; grade: Grade; known: ColorCapabilities; offset: number
@@ -60,7 +61,7 @@ function Styles({ library, grade, known, offset, whole, maxStyleName, onApply }:
     const next = applyStyle(grade, style.grade, how, offset, known)
     if (typeof next === 'string') { tell(next, true); return }
     onApply(next)
-    tell(`«${style.name}» aplicado: as camadas dele foram copiadas para cá.`)
+    tell(`«${style.name}» aplicado: as camadas dele foram copiadas para cá.${placedLayers(style.grade).length ? ' Ele traz máscara: confira se ela caiu no lugar certo da imagem.' : ''}`)
   }
   const rename = () => act(async () => {
     await putStyle(renaming!.id, { name: renaming!.name.trim() })
@@ -73,7 +74,9 @@ function Styles({ library, grade, known, offset, whole, maxStyleName, onApply }:
       const names = style.grade.layers.filter(layer => style.missingTables.includes(layer.options?.table ?? '')).map(layer => `«${layerTitle(layer)}»`)
       return `Falta neste computador a LUT ${[...new Set(names)].join(', ')}. Importe o arquivo dela de novo, aqui embaixo, para usar este estilo.`
     }
-    return whole && style.grade.layers.some(layer => isConversion(layer, known)) ? 'Este estilo converte a gravação, e isso se faz em cada trecho.' : null
+    if (!whole) return null
+    return style.grade.layers.some(layer => isConversion(layer, known)) ? 'Este estilo converte a gravação, e isso se faz em cada trecho.' :
+      style.grade.layers.some(({ mask }) => mask) ? 'Este estilo tem máscara, que age numa parte da imagem. O lugar muda de um trecho para outro, então aplique dentro de cada trecho.' : null
   }
   return <section className="color-shelf" aria-label="Estilos salvos">
     <h3>Estilos salvos</h3>

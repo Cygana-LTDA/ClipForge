@@ -10,7 +10,7 @@ const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1,
 const mine: ColorLayer = { id: 'correcao', type: 'adjust', name: 'Minha', values: { exposure: 1 } }
 const auto: ColorLayer = { id: 'auto', type: 'adjust', enabled: true, strength: 1, values: { temperature: -20 } }
 const answer = (more: Partial<ColorProposal> = {}): ColorProposal => ({ segmentId: 'a', status: 'proposed', problem: null, confidence: .8, notes: [], regions: [],
-  layers: [{ layer: auto, needs: null, controls: [{ name: 'temperature', value: -20, reason: 'Está quente.', confidence: .8 }] }], grade: grade(auto, { ...mine, enabled: true, strength: 1 }), ...more })
+  layers: [{ layer: auto, controls: [{ name: 'temperature', value: -20, reason: 'Está quente.', confidence: .8 }] }], grade: grade(auto, { ...mine, enabled: true, strength: 1 }), ...more })
 
 test('a rectangle is drawn from any corner, stays inside the picture and never gets too small to measure', () => {
   assert.deepEqual(between({ x: .5, y: .6 }, { x: .2, y: .1 }), { x: .2, y: .1, width: .3, height: .5 })
@@ -32,7 +32,15 @@ test('the request carries the colour that is on the screen, without the layer th
   const pair = { name: 'Pele 1', subject: 'same-person' as const, reference: skin, shot: skin }
   assert.deepEqual(matchBody(shot, { segmentId: 'b', grade: grade(mine) }, [pair]), { reference: { segmentId: 'a', grade: grade() }, segments: [{ segmentId: 'b', grade: grade(mine), regions: [pair] }] })
   assert.equal('regions' in matchBody(shot, shot, []).segments[0], false)
-  assert.deepEqual(skinBody(shot, { skin }, { segmentId: 'b', grade: grade(mine), skin }), { segmentId: 'a', grade: grade(), skin, reference: { segmentId: 'b', grade: grade(mine), skin } })
+  assert.deepEqual(skinBody(shot, { skin }, { projectId: 'q', revisionId: 'r', segmentId: 'x', notLog: true, skin }), { segmentId: 'a', grade: grade(), skin, person: true, reference: { projectId: 'q', revisionId: 'r', segmentId: 'x', notLog: true, skin } })
+  assert.deepEqual(skinBody(shot, { skin }, { segmentId: 'b', grade: grade(mine), skin }), { segmentId: 'a', grade: grade(), skin, person: true, reference: { segmentId: 'b', grade: grade(mine), skin } })
+})
+
+test('the skin changes in the person cut out or in the window that was chosen, and never in both without being asked', () => {
+  const skin = { frame: 3, x: 0, y: 0, width: .1, height: .1 }
+  const face = { id: 'rosto', type: 'ellipse', values: { x: .4 } }
+  const { person, face: sent } = skinBody({ segmentId: 'a', grade: grade(mine) }, { skin }, undefined, face) as { person: boolean; face?: object }
+  assert.deepEqual([person, sent], [false, face])
 })
 
 test('a shot of another project goes by its version, with the colours of its own project in the picture', () => {
@@ -68,12 +76,16 @@ test('a proposal keeps my layers as they were written, and the new one has a nam
   assert.equal(foundOn(answer({ status: 'nothing', grade: grade(mine) }), grade(mine)).grade, null)
 })
 
-test('what the person changes in a proposal is seen, and what needs a mask is never accepted', () => {
-  const skin = { layer: { id: 'pele', type: 'adjust', values: { tint: 4 } }, needs: 'mask', controls: [{ name: 'tint', value: 4, reason: 'Verde.', confidence: .5 }] }
-  const found = foundOn(answer({ layers: [...answer().layers, skin] }), grade(mine))
-  assert.deepEqual(acceptable(found).map(({ id }) => id), ['auto'])
+test('what the person changes in a proposal is seen, and the layer of the skin comes with its mask', () => {
+  const mask = { parts: [{ id: 'pessoa', type: 'person' }] }
+  const pele: ColorLayer = { id: 'pele', type: 'adjust', values: { saturation: 4 }, curves: { hueHue: [{ x: 0, y: 3 }] }, mask }
+  const skin = { layer: pele, controls: [{ name: 'hueHue', value: 3, reason: 'Vermelha.', confidence: .5 }, { name: 'saturation', value: 4, reason: 'Pálida.', confidence: .5 }] }
+  const found = foundOn(answer({ layers: [...answer().layers, skin], grade: grade(auto, pele, mine) }), grade(mine))
+  assert.deepEqual(acceptable(found).map(({ id, name }) => [id, name]), [['auto', 'Correção automática'], ['pele', 'Só a pele']])
+  assert.deepEqual(acceptable(found)[1].mask, mask)
+  // The turn of the hue is a curve: it is not a value that is missing.
   assert.equal(wasChanged(found), false)
-  assert.equal(wasChanged({ ...found, grade: grade({ ...auto, values: { temperature: -10 } }, mine) }), true)
+  assert.equal(wasChanged({ ...found, grade: grade({ ...auto, values: { temperature: -10 } }, pele, mine) }), true)
   assert.notEqual(found.basis, basisOf(grade({ ...mine, values: { exposure: 2 } })))
 })
 

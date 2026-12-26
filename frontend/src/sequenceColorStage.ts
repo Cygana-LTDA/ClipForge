@@ -4,6 +4,18 @@
  * very file in a real browser against FFmpeg.
  */
 export type StageTable = { size: number; values: Float32Array }
+/** How much of a step enters at each point, in grey, as large as the recording or smaller. */
+export type StageMask = { image: TexImageSource; width: number; height: number }
+/**
+ * Tables that go together. With a mask or a strength they are mixed with the picture that was there; without one, they take its place. `keeps`: the picture
+ * that arrives at this step is the one that `fromBase` reads from here on. No tables at all change nothing.
+ */
+export type StageStep = { tables: StageTable[]; fromBase?: boolean; keeps?: boolean; mask?: StageMask; strength?: number }
+type Side = readonly (StageTable | StageStep)[]
+/** The same with the places of the textures, and of the strength among the numbers. */
+type Drawn = { tables: number[]; fromBase: boolean; keeps: boolean; mask: number; share: number }
+/** More textures than the card reads at once. The server draws such a picture. */
+export class TooManyTextures extends Error {}
 /** `split`: from 0 to 1, what is to the left of it shows as before. 0 is all with the new colour, 1 is all as before. */
 export type StageView = { split: number; clipping: boolean }
 
@@ -15,11 +27,20 @@ void main() {
   gl_Position = vec4(corner, 0.0, 1.0);
 }`
 
+const lines = (side: Drawn[]) => side.map(({ tables, fromBase, keeps, mask, share }) => {
+  const through = (name: string) => tables.map(index => `${name} = graded(table${index}, ${name});`).join(' ')
+  // Between steps that mix, everything is cut to 0 and 1, as the render does.
+  const keep = keeps ? 'base = clamp(value, 0.0, 1.0); ' : ''
+  if (share < 0 && !fromBase) return keep + through('value')
+  if (share < 0) return `${keep}value = base; ${through('value')}`
+  return `${keep}value = clamp(value, 0.0, 1.0); made = ${fromBase ? 'base' : 'value'}; ${through('made')} value = mix(value, clamp(made, 0.0, 1.0), share${share}${mask < 0 ? '' : ` * covered(mask${mask})`});`
+}).join('\n    ')
+
 /**
  * One sampler a table: GLSL ES has no index that changes inside a loop for them. Read point by point, so no filter of floats is needed. `after` and
- * `before`: which tables each side goes through, in order.
+ * `before`: what each side goes through, in order.
  */
-const fragment = (tables: number, after: number[], before: number[]) => `#version 300 es
+const fragment = (tables: number, masks: number, shares: number, after: Drawn[], before: Drawn[]) => `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -30,6 +51,13 @@ uniform sampler2D picture;
 uniform float split;
 uniform bool clipping;
 ${Array.from({ length: tables }, (_, index) => `uniform sampler3D table${index};`).join('\n')}
+${Array.from({ length: masks }, (_, index) => `uniform sampler2D mask${index};`).join('\n')}
+${Array.from({ length: shares }, (_, index) => `uniform float share${index};`).join('\n')}
+
+float covered(sampler2D mask) {
+  ivec2 size = textureSize(mask, 0);
+  return texelFetch(mask, min(ivec2(place * vec2(size)), size - 1), 0).r;
+}
 
 vec3 graded(sampler3D table, vec3 value) {
   int size = textureSize(table, 0).x;
@@ -57,8 +85,13 @@ vec3 graded(sampler3D table, vec3 value) {
 void main() {
   ivec2 size = textureSize(picture, 0);
   vec3 value = texelFetch(picture, min(ivec2(place * vec2(size)), size - 1), 0).rgb;
-  if (place.x >= split) { ${after.map(index => `value = graded(table${index}, value);`).join(' ')} }
-  else { ${before.map(index => `value = graded(table${index}, value);`).join(' ')} }
+  vec3 base = value;
+  vec3 made;
+  if (place.x >= split) {
+    ${lines(after)}
+  } else {
+    ${lines(before)}
+  }
   // Only after the last one: what a table left above 1 can still come back in the next.
   value = clamp(value, 0.0, 1.0);
   if (clipping) {
@@ -75,10 +108,10 @@ export class ColorStage {
   private picture: WebGLTexture | null = null
   private source: TexImageSource | null = null
   private size = { width: 0, height: 0 }
-  private tables: { after: StageTable[]; before: StageTable[] } = { after: [], before: [] }
-  /** The place in `textures` of each table, on each side. */
-  private order: { after: number[]; before: number[] } = { after: [], before: [] }
+  private sides: { after: Side; before: Side } = { after: [], before: [] }
+  private order: { after: Drawn[]; before: Drawn[]; shares: number[] } = { after: [], before: [], shares: [] }
   private textures: { size: number; texture: WebGLTexture; values: Float32Array }[] = []
+  private masks: { texture: WebGLTexture; image: TexImageSource }[] = []
   private small: { width: number; height: number; buffer: WebGLFramebuffer; texture: WebGLTexture } | null = null
   private readonly lost: (event: Event) => void
   private readonly restored: () => void
@@ -95,11 +128,12 @@ export class ColorStage {
       this.programs.clear()
       this.picture = this.small = null
       this.textures = []
+      this.masks = []
       onLost(true)
     }
     this.restored = () => {
       if (this.source) this.setPicture(this.source, this.size.width, this.size.height)
-      this.setTables(this.tables.after, this.tables.before)
+      this.setTables(this.sides.after, this.sides.before)
       onLost(false)
     }
     canvas.addEventListener('webglcontextlost', this.lost)
@@ -130,15 +164,31 @@ export class ColorStage {
   }
 
   /** In the order they are applied. None is the picture as it was recorded. `before`: the ones of the other side of the split, where the same table may be too. */
-  setTables(after: StageTable[], before: StageTable[] = []) {
+  setTables(after: Side, before: Side = []) {
     const { gl } = this
-    const tables = [...after, ...before.filter(table => !after.some(({ values }) => values === table.values))]
-    const place = (list: StageTable[]) => list.map(({ values }) => tables.findIndex(table => table.values === values))
+    const [tables, masks, shares]: [StageTable[], StageMask[], number[]] = [[], [], []]
+    const place = <T>(list: T[], item: T, same: (other: T) => boolean) => { const at = list.findIndex(same); return at < 0 ? list.push(item) - 1 : at }
+    const drawn = (side: Side): Drawn[] => side.map(item => ('values' in item ? { tables: [item] } : item)).map(({ tables: own, fromBase = false, keeps = false, mask, strength }: StageStep) => ({
+      tables: own.map(table => place(tables, table, ({ values }) => values === table.values)), fromBase, keeps, mask: mask ? place(masks, mask, ({ image }) => image === mask.image) : -1,
+      share: mask || strength !== undefined ? shares.push(strength ?? 1) - 1 : -1 }))
+    const order = { after: drawn(after), before: drawn(before), shares }
     const big = tables.find(({ size }) => size > this.longestTable)
     if (big && !gl.isContextLost()) throw new Error(`A tabela de cor tem ${big.size} pontos de lado, e a placa de vídeo aceita até ${this.longestTable}.`)
-    this.tables = { after, before }
-    this.order = { after: place(after), before: place(before) }
+    if (!gl.isContextLost() && 1 + tables.length + masks.length > (gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number)) throw new TooManyTextures('São camadas com máscara demais para a placa de vídeo juntar.')
+    this.sides = { after, before }
+    this.order = order
     if (gl.isContextLost()) return
+    for (const { texture } of this.masks.splice(masks.length)) gl.deleteTexture(texture)
+    masks.forEach(({ image }, index) => {
+      if (this.masks[index]?.image === image) return
+      gl.activeTexture(gl.TEXTURE0)
+      const texture = this.masks[index]?.texture ?? this.texture(gl.TEXTURE_2D)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      this.masks[index] = { texture, image }
+    })
     for (const { texture } of this.textures.splice(tables.length)) gl.deleteTexture(texture)
     tables.forEach(({ size, values }, index) => {
       gl.activeTexture(gl.TEXTURE1 + index)
@@ -191,7 +241,7 @@ export class ColorStage {
     const { gl, canvas } = this
     canvas.removeEventListener('webglcontextlost', this.lost)
     canvas.removeEventListener('webglcontextrestored', this.restored)
-    for (const { texture } of this.textures) gl.deleteTexture(texture)
+    for (const { texture } of [...this.textures, ...this.masks]) gl.deleteTexture(texture)
     if (this.picture) gl.deleteTexture(this.picture)
     if (this.small) { gl.deleteFramebuffer(this.small.buffer); gl.deleteTexture(this.small.texture) }
     for (const program of this.programs.values()) gl.deleteProgram(program)
@@ -209,6 +259,13 @@ export class ColorStage {
       gl.bindTexture(gl.TEXTURE_3D, texture)
       gl.uniform1i(gl.getUniformLocation(program, `table${index}`), 1 + index)
     })
+    this.masks.forEach(({ texture }, index) => {
+      const unit = 1 + this.textures.length + index
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.uniform1i(gl.getUniformLocation(program, `mask${index}`), unit)
+    })
+    this.order.shares.forEach((share, index) => gl.uniform1f(gl.getUniformLocation(program, `share${index}`), share))
     gl.uniform1f(gl.getUniformLocation(program, 'split'), split >= 1 ? 1.1 : split)
     gl.uniform1i(gl.getUniformLocation(program, 'clipping'), clipping ? 1 : 0)
     gl.disable(gl.DITHER)
@@ -226,12 +283,12 @@ export class ColorStage {
   }
 
   private program(): WebGLProgram {
-    const { gl, order: { after, before } } = this
-    const name = `${after}|${before}`
+    const { gl, order: { after, before, shares } } = this
+    const name = JSON.stringify([after, before])
     const known = this.programs.get(name)
     if (known) return known
     const program = gl.createProgram()
-    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(this.textures.length, after, before)]] as const) {
+    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(this.textures.length, this.masks.length, shares.length, after, before)]] as const) {
       const shader = gl.createShader(type)!
       gl.shaderSource(shader, text)
       gl.compileShader(shader)

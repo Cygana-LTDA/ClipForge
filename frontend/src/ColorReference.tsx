@@ -8,7 +8,8 @@ import { fetchPicture, reasonOf } from './sequenceColorApi'
 import type { RecordingColor } from './sequenceColorApi'
 import { awayConversion, awayOf, segmentsOf } from './sequenceColorAway'
 import type { ColorCapabilities } from './sequenceColor'
-import type { ColorAutoState } from './useColorAuto'
+import { hasOther } from './useColorAuto'
+import type { ColorAutoState, Place } from './useColorAuto'
 
 type Shown = { id: string; title: string; refusal: string | null }
 
@@ -28,33 +29,36 @@ function useAnswer<T>(route: string): { value?: T; error: string; retry: () => v
 }
 
 /** The shot that has the right colour: of this project, or of another one that is only read (docs/index.html#cor-outro-projeto). */
-export default function ColorReference({ auto, segments, segmentId, known, over, sourceOf }: {
-  auto: ColorAutoState; segments: Shown[]; segmentId: string; known: ColorCapabilities
+export default function ColorReference({ auto, place, onPlace, skin = false, segments, segmentId, known, over, sourceOf }: {
+  auto: ColorAutoState; place: Place; onPlace: (place: Place) => void
+  /** For the skin the shot is optional and shows the same person. For a match it is needed. */
+  skin?: boolean; segments: Shown[]; segmentId: string; known: ColorCapabilities
   /** The colour of the whole sequence that is open. */
   over: string | null; sourceOf: (id: string) => MarkSource
 }) {
   const { reference, away } = auto
-  const able = segments.filter(({ refusal }) => !refusal)
-  // The one that is open is not enough: it cannot be made equal to itself.
-  const alone = able.length < 2
-  const [other, setOther] = useState(Boolean(away) || alone)
-  const shown = away ? { source: away.source, says: `Cor certa: ${away.title}, de ${away.project}` }
-    : reference ? { source: sourceOf(reference), says: `Cor certa: ${segments.find(({ id }) => id === reference)?.title}` } : null
+  const able = segments.filter(({ id, refusal }) => !refusal && !(skin && id === segmentId))
+  const alone = !hasOther(segments, segmentId)
+  const right = skin ? 'Pele certa' : 'Cor certa', question = skin ? 'Qual trecho está com a pele certa?' : 'Qual trecho está com a cor certa?'
+  const shown = away ? { source: away.source, says: `${right}: ${away.title}, de ${away.project}` }
+    : reference ? { source: sourceOf(reference), says: `${right}: ${segments.find(({ id }) => id === reference)?.title}` } : null
+  const go = (next: Place) => { onPlace(next); auto.setReference('') }
   return <>
-    <fieldset className="color-targets"><legend>Onde está o trecho com a cor certa?</legend>
-      <label className="assembly-check"><input type="radio" name="color-reference" checked={!other} disabled={alone} onChange={() => { setOther(false); auto.setReference('') }} />
+    <fieldset className="color-targets"><legend>{skin ? <strong>3. A mesma pessoa em outro trecho, com a pele certa</strong> : 'Onde está o trecho com a cor certa?'}</legend>
+      {skin && <label className="assembly-check"><input type="radio" name="color-reference" checked={place === 'none'} onChange={() => go('none')} /><span>Não usar outro trecho</span></label>}
+      <label className="assembly-check"><input type="radio" name="color-reference" checked={place === 'here'} disabled={alone} onChange={() => go('here')} />
         <span>Neste projeto{alone && <small> (não há outro trecho aqui)</small>}</span></label>
-      <label className="assembly-check"><input type="radio" name="color-reference" checked={other} onChange={() => { setOther(true); auto.setReference('') }} />
+      <label className="assembly-check"><input type="radio" name="color-reference" checked={place === 'away'} onChange={() => go('away')} />
         <span>Em outro projeto<small> (quando duas câmeras filmaram a mesma cena)</small></span></label>
     </fieldset>
-    {other ? <Elsewhere auto={auto} known={known} over={over} />
-      : <label>Qual trecho está com a cor certa?<select value={reference} onChange={event => auto.setReference(event.target.value)}>
+    {place === 'away' ? <Elsewhere auto={auto} known={known} over={over} question={question} />
+      : place === 'here' && <label>{question}<select value={reference} onChange={event => auto.setReference(event.target.value)}>
         <option value="">Escolha…</option>{able.map(({ id, title }) => <option key={id} value={id}>{title}{id === segmentId ? ' (este)' : ''}</option>)}</select></label>}
     {shown && <Still {...shown} />}
   </>
 }
 
-function Elsewhere({ auto, known, over }: { auto: ColorAutoState; known: ColorCapabilities; over: string | null }) {
+function Elsewhere({ auto, known, over, question }: { auto: ColorAutoState; known: ColorCapabilities; over: string | null; question: string }) {
   const { away, path } = auto
   const [projectId, setProjectId] = useState(away?.projectId ?? '')
   const [version, setVersion] = useState(away?.revisionId ?? '')
@@ -94,7 +98,7 @@ function Elsewhere({ auto, known, over }: { auto: ColorAutoState; known: ColorCa
     {state.value && !state.value.currentRevisionId && <p className="color-note">Este projeto ainda não tem uma versão gravada. <OpenProject id={projectId} />, monte a sequência e grave.</p>}
     {state.value && state.value.history.length > 1 && <label>Versão<select value={revisionId} onChange={event => restart(projectId, event.target.value)}>
       {state.value.history.map(({ id, number, name }) => <option key={id} value={id}>v{number} · {name}{id === state.value!.currentRevisionId ? ' (atual)' : ''}</option>)}</select></label>}
-    {segments && recording.value && <label>Qual trecho está com a cor certa?<select value={chosen} onChange={event => choose(event.target.value)}>
+    {segments && recording.value && <label>{question}<select value={chosen} onChange={event => choose(event.target.value)}>
       <option value="">Escolha…</option>{segments.map(({ id, title, refusal }) => <option key={id} value={id} disabled={Boolean(refusal)}>{title}{refusal && ` (${refusal})`}</option>)}</select></label>}
     {loading && <p role="status" className="color-note">Carregando…</p>}
     {failed && <div className="color-row"><p className="color-bad" role="alert">{failed.error}</p><button type="button" className="mini-button" onClick={failed.retry}>Tentar de novo</button></div>}

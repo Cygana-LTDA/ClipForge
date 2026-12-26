@@ -1,8 +1,8 @@
-import { request, requestResponse } from './projectMedia'
+import { request, RequestError, requestResponse } from './projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
 import type { ColorProposal, Task } from './sequenceColorAuto'
 import { readTables } from './sequenceColorLive'
-import type { ColorTable } from './sequenceColorLive'
+import type { ColorSteps, ColorTable } from './sequenceColorLive'
 
 /** The colour routes of the sequence (docs/index.html#api-cor). `path` is `/projects/{id}/sequence`. */
 const json = { 'Content-Type': 'application/json' }
@@ -12,7 +12,8 @@ const post = (body: string) => ({ method: 'POST', headers: json, body })
 export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
   const response = await requestResponse(`${path}/color/table?frame=${clock}${draft ? '&draft=true' : ''}`, { ...post(grade), signal })
   const [first, ...rest] = readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
-  return [{ ...first, effects: (response.headers.get('X-Color-Effects') ?? '').split(',').map(name => name.trim()).filter(Boolean) }, ...rest]
+  const steps = response.headers.get('X-Color-Steps')
+  return [{ ...first, effects: (response.headers.get('X-Color-Effects') ?? '').split(',').map(name => name.trim()).filter(Boolean), ...(steps && { steps: JSON.parse(steps) as ColorSteps }) }, ...rest]
 }
 
 /** The two grades as the server draws them, in the order of the render. */
@@ -27,6 +28,13 @@ export async function fetchPicture(url: string, signal: AbortSignal, colors?: st
 /** The temperature and the tint that turn these pixels of the recording grey. The calculation is the inverse of the white of the server. */
 export const pickWhite = (path: string, body: { grade: Grade; layer: string; frame: number; pixels: number[][] }) =>
   request<{ temperature: number; tint: number }>(`${path}/color/white`, post(JSON.stringify(body)))
+
+/** The values of a range of colours that takes these pixels of the recording, as they arrive at the layer. */
+export const pickRange = (path: string, body: { grade: Grade; layer: string; frame: number; pixels: number[][] }) =>
+  request<{ values: Record<string, number> }>(`${path}/color/range`, post(JSON.stringify(body))).then(({ values }) => values)
+
+/** The picture cannot be made yet because the person was not cut out of this segment. It is a work to ask for, and not a colour that was refused. */
+export const isUncut = (error: unknown) => error instanceof RequestError && error.status === 422 && error.message.includes('person-mask')
 
 /** What the file of the recording says about itself, and the conversions ready to be accepted. Nobody applies them but the person. */
 export type RecordingColor = {

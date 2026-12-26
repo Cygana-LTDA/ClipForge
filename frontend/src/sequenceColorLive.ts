@@ -1,6 +1,10 @@
+import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
+
 /** One colour table of the server: `size` points on each side, three 32-bit floats a point, red changing fastest (docs/index.html#api-cor). */
 /** `effects`: what the server says that no table takes, as the halation. It is on the first one of an answer. */
-export type ColorTable = { size: number; values: Float32Array; effects?: string[] }
+export type ColorTable = { size: number; values: Float32Array; effects?: string[]; steps?: ColorSteps }
+/** How the tables of an answer join when some mask has a place in the picture. It is on the first one. */
+export type ColorSteps = { base: number; steps: { tables: number; fromBase: boolean; layer?: string | null; strength: number }[] }
 
 /** More than one table are applied in a row. Today the API sends one. */
 export function readTables(header: string | null, bytes: ArrayBuffer): ColorTable[] {
@@ -37,6 +41,32 @@ export function tableKeeper(make: (text: string, clock: number, signal: AbortSig
     return tables
   }
   return { get, has }
+}
+
+/** The tables of one answer as the stage draws them. A mask that is null leaves its layer out: it has no picture yet, or not of this frame. */
+export function stepsOf(tables: ColorTable[], masks: ReadonlyMap<string, StageMask | null>): (StageTable | StageStep)[] {
+  const plan = tables[0]?.steps
+  if (!plan) return tables
+  let at = 0
+  return plan.steps.map(({ tables: count, fromBase, layer, strength }, index) => {
+    const own = tables.slice(at, at += count)
+    const keeps = index === plan.base
+    if (!layer) return { tables: own, fromBase, keeps, ...(strength !== 1 && { strength }) }
+    const mask = masks.get(layer)
+    return mask ? { tables: own, fromBase, keeps, strength, mask } : { tables: [], keeps }
+  })
+}
+
+/** The last answers of something slow, by what makes them different. */
+export function lastOnes<R>(most: number) {
+  const kept = new Map<string, R>()
+  return async (key: string, make: () => Promise<R>): Promise<R> => {
+    const found = kept.get(key) ?? await make()
+    kept.delete(key)
+    kept.set(key, found)
+    for (const old of kept.keys()) if (kept.size > most) kept.delete(old); else break
+    return found
+  }
 }
 
 /**

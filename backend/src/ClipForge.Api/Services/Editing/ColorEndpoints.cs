@@ -25,6 +25,8 @@ public static partial class SequenceEndpoints
                 if (await service.ColorStepsAsync(read, ct) is { } steps) response.Headers[ColorSteps.Header] = JsonSerializer.Serialize(steps, SequenceReviewJson.Options);
                 return Results.Bytes(values, "application/octet-stream");
             })).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        color.MapPost("/range", (Guid projectId, JsonElement input, SequenceReviewService service, CancellationToken ct) => RunAsync(() => service.ColorRangeAsync(projectId, input, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/skin-mask", (SkinMaskRequest skin) => RunAsync(() => Task.FromResult(skin.Mask()))).WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
         color.MapPost("/cube", (JsonElement grade, long? frame, int? size, bool? licenseConfirmed, SequenceReviewService service, CancellationToken ct) =>
             RunResultAsync(async () => Results.File(await service.ColorCubeAsync(SequenceColorPreview.Read(grade), frame ?? 0, size, licenseConfirmed == true, ct),

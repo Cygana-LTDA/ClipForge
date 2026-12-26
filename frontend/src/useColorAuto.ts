@@ -4,8 +4,17 @@ import { propose, reasonOf } from './sequenceColorApi'
 import { autoBody, basisOf, foundOn, matchBody, skinBody } from './sequenceColorAuto'
 import type { ColorProposal, Found, Marks, Pair, Region, Shot, Subject, Task } from './sequenceColorAuto'
 import type { Grade } from './sequenceColor'
+import type { MaskPart } from './sequenceColorMask'
 import type { Away } from './sequenceColorAway'
 import type { MarkSource } from './ColorMarker'
+
+/** The two areas that need no window of the person: the whole person, cut out, and a face that the program finds and follows. */
+export const PERSON = 'person', FACE = 'face'
+
+/** Where the shot of reference is: none, in this sequence or in another project. */
+export type Place = 'none' | 'here' | 'away'
+/** Whether this sequence has a shot to compare with. The one that is open is not enough: it cannot be made equal to itself. */
+export const hasOther = (segments: readonly { id: string; refusal: string | null }[], segmentId: string) => segments.some(({ id, refusal }) => !refusal && id !== segmentId)
 
 /** A place to be marked on the picture of a segment. */
 export type MarkPane = { segmentId: string; title: string; region?: Region
@@ -23,17 +32,23 @@ export type Marking = {
  * The automatic colour of the panel (docs/index.html#cor-tela): what was asked, what was marked, the reading that is running and the proposals. Nothing
  * here changes the colour: who accepts is the person, and then the panel writes ordinary layers.
  */
-export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
+export function useColorAuto({ path, revisionId, segmentId, order, gradeOf, windowFor }: {
   path: string; revisionId: string; segmentId: string | null
   /** The segments that can be measured, as they come in the sequence. */
   order: string[]; gradeOf: (id: string) => Grade
+  /** The window that a choice of `area` stands for, or null when it could not be made. */
+  windowFor: (area: string) => Promise<MaskPart | null>
 }) {
   const [task, setTask] = useState<Task | null>(null)
   const [targets, setTargets] = useState<string[]>([])
   const [marks, setMarks] = useState<Record<string, Marks>>({})
   const [reference, setReferenceId] = useState('')
+  /** Where the change of the skin stays: PERSON, FACE or the name of a window that is already in a layer. */
+  const [area, setArea] = useState<string>(PERSON)
   // Set only when the reference is of another project; `reference` is then the id that it has there.
   const [away, setAwayShot] = useState<Away | null>(null)
+  // The marks of a segment go by its id, and one of another project may have the same id: there the project and the version come before it.
+  const referenceMarks = away ? `${away.projectId}/${away.revisionId}/${away.segmentId}` : reference
   const [pairs, setPairs] = useState<Record<string, Pair[]>>({})
   const [marking, setMarking] = useState<Marking | null>(null)
   const [run, setRun] = useState<{ done: number; total: number; id: string; since: number } | null>(null)
@@ -80,16 +95,20 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
     clear()
     const controller = new AbortController()
     running.current = controller
+    const face = task === 'skin' && area !== PERSON ? await windowFor(area) : undefined
+    if (controller.signal.aborted) return
+    if (face === null) { running.current = null; return }
     const since = Date.now()
     const made: Found[] = []
     // Of a shot of another project the screen has no colour to send, and none that can change under the proposal.
-    const from = away ? undefined : task === 'match' || (task === 'skin' && reference && marks[reference]?.skin) ? grades(reference) : undefined
+    const like = reference ? marks[referenceMarks]?.skin : undefined
+    const from = away ? undefined : task === 'match' || (task === 'skin' && like) ? grades(reference) : undefined
     try {
       for (const [done, id] of chosen.entries()) {
         setRun({ done, total: chosen.length, id, since })
         const shot = grades(id)
         const body = task === 'auto' ? autoBody(shot, marks[id]) : task === 'match' ? matchBody(away ?? from!, shot, pairs[id] ?? [])
-          : skinBody(shot, marks[id] ?? {}, from && { ...from, skin: marks[reference].skin! })
+          : skinBody(shot, marks[id] ?? {}, like && { ...(away ?? from!), skin: like }, face)
         let answer: ColorProposal
         try { answer = await propose(path, revisionId, task, body, controller.signal) } catch (reason) {
           // A request that the server refuses is about this segment. Without a server there is nothing more to ask.
@@ -108,7 +127,7 @@ export function useColorAuto({ path, revisionId, segmentId, order, gradeOf }: {
   const stale = ({ answer, basis, reference: from }: Found) => basisOf(gradeOf(answer.segmentId)) !== basis || (from !== '' && basisOf(gradeOf(reference)) !== from)
   const ready = found.filter(item => item.grade && !stale(item) && !refused.includes(item.answer.segmentId))
   return {
-    path, task, open, close, targets: chosen, setTargets, marks, setMarks, reference, setReference, away, setAway, pairs, setPairs, marking, setMarking,
+    path, task, open, close, targets: chosen, setTargets, marks, setMarks, area, setArea, reference, referenceMarks, setReference, away, setAway, pairs, setPairs, marking, setMarking,
     run, cancel, measure, found, back: clear, looking: found.find(({ answer }) => answer.segmentId === looking), look: setLooking, stale,
     /** What «Aceitar» will accept. */
     ready, refused, setRefused, error,
