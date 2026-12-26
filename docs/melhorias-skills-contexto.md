@@ -6,20 +6,6 @@ usuário, em `docs/pendencias.md`. Quando um item for feito, apague-o aqui no me
 arquivo. A numeração não é refeita, porque `docs/pendencias.md` cita os itens pelo número: um número que falta já foi
 feito ou descartado.
 
-## Fase J: testes que dá para enxugar (espera o usuário)
-
-Nenhum teste sai sem perder uma regra hoje. O que se ganharia e o que se perderia:
-
-| Candidato | Ganho | O que se perde ou o que precisa antes |
-|---|---|---|
-| 8 testes de `skills/clipforge-animation-benchmarks/tests/voice/test_normalizers.py`, iguais aos de `worker/tests/test_narration_text.py` | menos de 1 s | Cada arquivo testa a sua cópia do normalizador: só saem se a cópia do benchmark for aposentada e ele importar a do `worker`. |
-| `SequenceReviewTests.PerceptionLabelsScenes…(variable: False)` | 36 s | O caminho de taxa fixa, que é o comum; sobraria só o de taxa variável. |
-| `SequenceReviewTests.CompositeAndExport…(variable: False)` | 21 s | O mesmo. |
-| `SequenceReviewTests.FinishingShares…(False, "dip-white")` | 19 s | É o único que confere o pixel da transição para o branco. |
-| `test_site_tools::test_scroll_refuses_to_replace_a_changed_video_without_overwrite` | 7 s | Não sai: é o que grava uma página com o Chrome comum. |
-
-Sem remover: `ReframingSamplesTheFullThirtySecondWindow` (49 s) precisa dos 30 s; só o quadro poderia ser menor.
-
 ## Itens em aberto
 
 ### Escolhas que o programa ainda impõe
@@ -30,18 +16,6 @@ usuário (22/12/2026), literal: «As skills nesse repo só devem auxiliar o uso 
 exemplo, for para criar algo, essa criação também não deve fixar um estilo, ela deve coordenar primeiro como esse estilo deve ser
 construído primeiro». O programa também aceita a escolha, por campo opcional; sem ele, vale o de antes. Skill criativa nova ou
 alterada passa pela prova: dois pedidos bem diferentes, a agentes sem contexto, têm de dar resultados diferentes.
-
-### Contexto e conferência
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-| S27 | O `check_skills.py` só roda nos testes: um commit pode entrar com Skill fora do padrão. | Se o usuário quiser, um hook de pre-commit que só roda quando `skills/` ou `AGENTS.md` mudam. | `scripts/` | resposta do usuário |
-
-### Rodador e testes
-
-| # | Problema | Solução proposta | Arquivos | Dependência |
-|---|---|---|---|---|
-| S13 | `test_starvation_guard...` falhou uma vez com a máquina cheia e passou nas duas rodadas seguintes. | Trocar a espera por tempo por um evento, se voltar. | `scheduler/tests/test_render_queue.py` | reaparecer |
 
 ### A conferir com trabalho real
 

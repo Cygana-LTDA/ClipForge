@@ -35,9 +35,10 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
 - `bypass/<stem>.mark`: starvation guard (below). `history.jsonl` (+ `history.lock`): one line per
   start and end, for the estimates, `--check-history` and `--status`, plus a `hold` line when a job in
   pieces keeps its slots across a boundary (F3.5, below). A start line also keeps why the job waited
-  (`waitReason`, the last reason, null when it started at its first look; the C# client writes it too)
-  and, here, `waitReasons` (distinct, at most 8), `waitSecondsBy` (how long it waited for each kind of reason, `wait_key`; the
-  sum is the wait), the resolved `need`, the `label` and `beside` (3): the acceptance checks read them. An end line has
+  (`waitReason`, the last reason, null when it started at its first look; the C# client writes
+  all of this list but what is said to be only here), `waitSecondsBy` (how long it waited for each kind of reason,
+  `wait_key`; the sum is the wait) and the resolved `need`. Only here: `waitReasons` (distinct, at most 8), the `label` and
+  `beside` (3). The acceptance checks read them. An end line has
   `peakRamMiB`, what the job took, and `reservedRamMiB`, what it had declared when it ended; without them nobody measured
   it. Readers skip events and fields they do not know.
 
