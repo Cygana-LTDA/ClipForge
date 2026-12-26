@@ -209,7 +209,8 @@ internal sealed class AdjustLayer : GradeLayerType
                     darker = Math.Min(1, brighter);
                 }
             }
-            if (factor > 1) factor = GradeGamut.Push(factor, chroma, GradeGamut.Limit(lab.L, Math.Atan2(lab.B, lab.A)));
+            // The limit is the one of the hue and of the light where the colour arrives. Darker needs none of its own: it takes light and chroma away together.
+            if (factor > 1) factor = GradeGamut.Push(factor, chroma, GradeGamut.Limit(Math.Max(light, lab.L), Math.Atan2(lab.B, lab.A) + angle));
             factor *= darker;
             var (sin, cos) = angle == 0 ? (0d, factor) : (Math.Sin(angle) * factor, Math.Cos(angle) * factor);
             return GradeSpaces.Encode(GradeSpaces.FromOklab(new(light, lab.A * cos - lab.B * sin, lab.A * sin + lab.B * cos)));

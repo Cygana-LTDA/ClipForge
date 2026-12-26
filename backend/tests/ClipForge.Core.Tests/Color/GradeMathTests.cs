@@ -212,6 +212,31 @@ public sealed class GradeMathTests
         static double Chroma(Rgb colour) => GradeSpaces.ToOklab(GradeSpaces.Decode(colour)) is var lab ? Math.Sqrt(lab.A * lab.A + lab.B * lab.B) : 0;
     }
 
+    /// <summary>A colour that another hue or more light still leaves on the screen is not taken out of it by the saturation that comes with them.</summary>
+    [Theory]
+    [InlineData("hueHue", 60)]
+    [InlineData("hueHue", -30)]
+    [InlineData("hueHue", 10)]
+    [InlineData("hueLuma", 1.3)]
+    [InlineData("hueLuma", .7)]
+    public void SaturationStopsAtTheLimitOfWhereTheColourArrives(string curve, double y)
+    {
+        var points = FormattableString.Invariant($$"""{"{{curve}}":[{"x":30,"y":{{y}}}]}""");
+        var (alone, more, slightly) = (Grading.Compile(Adjust(curves: points)), Grading.Compile(Adjust("""{"saturation":2}""", points)), Grading.Compile(Adjust("""{"saturation":1.0001}""", points)));
+        var kept = 0;
+        Assert.All(Cube(17), colour =>
+        {
+            var turned = alone(colour);
+            // It starts from the colour without it, also where that one is already out.
+            Assert.True(Levels(turned, slightly(colour)) < .1, $"{colour}");
+            if (Levels(turned, turned.Clip()) > .01) return;
+            kept++;
+            var vivid = more(colour);
+            Assert.True(Levels(vivid, vivid.Clip()) < 3, $"{colour} {vivid}");
+        });
+        Assert.InRange(kept, 1000, 4913);
+    }
+
     [Fact]
     public void StrengthGoesFromThePictureToTheWholeEffect()
     {
