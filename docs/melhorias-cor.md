@@ -1,257 +1,78 @@
-# Cor: plano de implementação
+# Cor: o que falta
 
-Correção e estilização de cor na Edição e no anúncio vertical: as 45 funções das seções 10 e 11 de
-`docs/funcionalidades_edicao_casos_de_uso.md`. Quando uma etapa for feita, apague-a aqui no mesmo commit; quando não sobrar
-nenhuma, apague o arquivo.
+Só o que ainda não foi feito, e as regras que continuam valendo. O que está pronto está em `docs/index.html#cor` (e nas `#cor-*`); onde fica
+cada uma das 45 funções, em `docs/index.html#cor-funcoes`; como usar, na Skill `clipforge-editorial-editing`; as perguntas ao usuário, em
+`docs/pendencias.md`. Quando um item for feito, apague-o aqui e lá no mesmo commit. A numeração não é refeita, porque
+`docs/pendencias.md` cita os itens pelo número.
 
-Pedido do usuário (26/12/2026), literal: «Cada ponto acima é uma funcionalidade que eu quero que exista no sistema. Algumas coisas
-já tem parcial, quero finalizar.» e «monta o plano de implementação com suas recomendações».
+A lista das 45 funções é do usuário (26/12/2026) e fica fora do Git. Pesquisa, fórmulas e medidas estão em `artifacts/cor-2026-12/`, só nesta
+máquina.
 
-As opções comparadas, com o que cada uma ganha e perde, estão em `artifacts/cor-2026-12/fluxograma/index.html`. Fórmulas, fontes e
-medidas estão em `artifacts/cor-2026-12/research_notes/` e `medidas/`, fora do Git e só nesta máquina.
-
-## O que fica decidido
+## Decisões que continuam valendo
 
 | Assunto | Escolha |
 |---|---|
-| Motor | Conta própria em C# (`ClipForge.Core/Color`), gravada numa tabela de cor (LUT 3D) de 65 pontos que o FFmpeg aplica |
-| Prévia | WebGL2 com a mesma tabela. A página nunca refaz a conta |
-| Cor animada | Os controles são interpolados e cada quadro ganha a sua tabela |
-| Organização | Lista de camadas em ordem, com máscara, força e modo de mistura. Sem quadro de nós |
-| HDR | A gravação HDR vira vídeo comum. Entregar em HDR fica de fora |
-| Log | Fórmulas publicadas. O programa sugere e a pessoa confirma, nunca em silêncio |
-| Anúncio vertical | A cor nova é opcional. Anúncio sem ela sai com os mesmos filtros de hoje |
+| Motor | Uma conta só, em C# (`ClipForge.Core/Color`), que gera uma tabela de cor. Edição, prévia e anúncio só aplicam a tabela |
+| Organização | Lista de camadas em ordem, com máscara, força e mistura. Sem quadro de nós |
+| HDR | A gravação HDR vira vídeo comum. O programa não entrega HDR |
+| Log | O programa sugere e a pessoa confirma, nunca em silêncio |
+| Anúncio vertical | A cor nova é opcional. Anúncio sem ela sai com os mesmos filtros de antes |
 | Estilos | São opções com força de 0 a 100%. O programa não escolhe nenhum |
 
-## Regras para todas as etapas
+## Regras para quem mexer na cor
 
-- **Nada antigo muda.** Documento sem o campo novo conserva os bytes, o texto do filtro e a assinatura do resultado. Cada etapa tem
-  um teste que prova isso.
-- **Os números são a fonte.** O documento guarda controles com nome e a versão da conta (`mathVersion`). A tabela é cache e pode ser
-  apagada. Mudar uma fórmula cria outra versão, e a antiga continua disponível.
-- **Uma conta só.** O C# gera a tabela. Edição, prévia e anúncio só a aplicam.
-- **Precisão até o fim.** A conversão de volta para 8 bits acontece depois da cor, sempre pelo filtro `scale`. O `zscale` muda o
-  resultado conforme o número de threads.
+- **Nada antigo muda.** Documento sem o campo novo conserva os bytes, o texto do filtro e a assinatura do resultado, com um teste que prova.
+- **Os números são a fonte.** A tabela é cache e pode ser apagada. Mudar uma fórmula cria outro `mathVersion`, e o antigo continua disponível.
+- **Precisão até o fim.** A volta para 8 bits acontece depois da cor, sempre pelo filtro `scale`. O `zscale` muda o resultado conforme o número de
+  threads.
 - **Valor inválido é recusado**, com mensagem em português. Nunca é ajustado em silêncio.
 - **Legenda, título e gráfico não recebem cor.**
 - **O agente faz o que a tela faz.** Cada controle aparece em `capabilities`, e a API devolve quadros de antes e depois.
 
-## As etapas
+## Itens em aberto
 
-Cada entrega termina em algo que o usuário vê e aprova.
+### Sem depender do usuário
 
-| Entrega | Etapa | Funções prontas | Tamanho | Depende de |
-|---|---|---|---|---|
-| **A. Correção na Edição** | 1. Motor e contrato | nenhuma ainda | grande | nada |
-| | 2. Render e cor animada | 17, pela API | médio | 1 |
-| | 3. Tela e prévia ao vivo | +1 = 18 | grande | 2 |
-| **B. Entrada e estilos** | 4. HDR e Log | +4 = 22 | médio | 3 e gravações do usuário |
-| | 5. Camadas e LUTs | +5 = 27 | médio | 3 |
-| | 6. Estilos | +9 = 36 | médio | 5 |
-| **C. Anúncio vertical** | 7. O mesmo motor no anúncio | as mesmas 36 | médio | 4 e 6 |
-| **D. Onde e automático** | 8. Máscaras | +4 = 40 | grande | 5 |
-| | 9. Automático | +2 = 42 | médio | 8 |
-| **E. Película e fechamento** | 10. Halo e grão | +2 = 44 | médio | 6 |
-| | 11. Color Warper | +1 = 45 | médio | 3 |
+| # | Problema | Solução proposta | Arquivos |
+|---|---|---|---|
+| S1 | Igualar a cor só compara trechos da mesma gravação, porque o projeto tem um original só. Duas câmeras em dois arquivos ficam de fora. | Aceitar como referência a medida (`ShotMeasure`) de um trecho de outro projeto, já com a cor dele. | `SequenceColorMeasure.cs`, `SequenceColorProposal.cs`, `ColorAuto.tsx` |
+| S2 | No anúncio, o `grade` vale para o vídeo inteiro. O `review.py` calcula os números da tomada que destoa, e não há onde pô-los. | `grade` opcional por tomada no `edit.json`, aplicado antes do geral. | `adcolor.py`, `build.py`, `VerticalAdEditContract.cs` |
+| S3 | O anúncio recusa `halation`, `grain` e `mask`. | Quando um anúncio pedir. O halo e a máscara entram na placa; o grão, no quadro composto, antes das legendas. | `adcolor.py`, `build.py`, `backend/tools/ClipForge.Color` |
+| S4 | O anúncio não avisa que uma fonte parece ser Log. | Levar `GradeSources.Detect` ao programa de cor e mostrar o aviso no build e na prancha. | `backend/tools/ClipForge.Color`, `adcolor.py` |
+| S5 | `format=rgb24` em `matte.py` escurece a pessoa recortada em 1,16 nível. | Passar por 16 bits, como a placa. Muda a chave dos recortes guardados, que são refeitos. | `verticalad/scripts/recorte/matte.py` |
+| S6 | Conversão HDR deixa um corte curto 24% mais lento; com cor animada, 61%. Cor animada em 4K custa de 20% a 23%. A meta era 20%. | Ler a tabela de 129 pontos uma vez por vídeo, e não por trecho. | `SequenceRenderPlan.cs`, `SequenceGrade.cs` |
+| S7 | Doze trechos animados em 4K usam de 7,5 a 9 GB; com halo, 5,7 GB. | Abrir cada trecho só na sua hora, junto com o item 157 de `docs/pendencias.md`. | `SequenceRenderPlan.cs`, `SequenceReviewMemory.cs` |
+| S8 | O automático não corrige contraste em excesso. Igualar perde força com gente andando e, sem as peles marcadas, pode piorar o rosto (0,9 para 2,9, quando a outra tomada tem outra curva de contraste). | Medir o excesso de contraste. Avisar quando a marca muda muito entre os quadros. Sugerir as peles pelo detector de rosto que já existe. | `AutoColor.cs`, `ColorMatch.cs`, `SequenceColorMeasure.cs` |
+| S9 | Cores quase puras diferem da conta em até 20 a 23 níveis em `split-toning` e `teal-orange`; uma curva quase vertical, em até 9. | Só se aparecer em vídeo real: tabela de 129 pontos para esses casos. | `GradeStages.cs` |
+| S10 | A prévia de HDR parte de uma imagem de 8 bits e erra até 7 níveis em 0,4% dos valores. Códigos acima de 940 são cortados na prévia e no vídeo. | Imagem de 16 bits para a tela. O corte pede outra leitura do original: só com uma gravação que o mostre. | `SequenceColorPreview.cs`, `sequenceColorStage.ts` |
+| S11 | As curvas Luma vs. Saturation e Saturation vs. Saturation não têm um valor de referência feito fora do código, como as outras. | Um caso para cada uma, calculado à parte. | `Fixtures/color-grade.json`, `GradeMathTests.cs` |
+| S12 | A exportação da Edição mostra 20% até acabar. | Ler o andamento do FFmpeg. | `SequenceReviewService.cs` |
+| S13 | O tempo previsto do recorte da pessoa conta 30 quadros por segundo e sai pela metade numa gravação de 60. | Usar os quadros da gravação. | `SequenceReviewEstimate.cs` |
+| S15 | Algumas recusas ainda usam ponto decimal e o nome do campo em inglês, como «croma 0.12» e `hueHue`. | Número com vírgula e o nome que a tela usa. | `ColorWarperLayer.cs`, `AdjustLayer.cs`, `Grading.cs`, `ColorTables.cs` |
 
-As etapas 4 e 5 podem andar juntas depois que o contrato da etapa 1 estiver pronto. A 7 e a 8 também. As outras seguem a ordem.
-Se as gravações HDR e Log demorarem, a 5 e a 6 passam na frente, e a 7 entra sem a parte de HDR.
+### Dependem de uma resposta do usuário
 
-### 1. Motor e contrato
+| # | O que falta | O que fazer |
+|---|---|---|
+| S14 | A junção das tomadas com a abertura preta muda a cor nos anúncios de visual antigo: 1,6 nível em média e até 22. | Com o sim, usar `plate_join` também neles. Um anúncio aprovado, refeito, deixa de sair com os mesmos bytes. |
 
-**Funções preparadas (17):** Highlights, Shadows, Whites, Blacks, White Balance, Vibrance, Gamma, Lift, Gain, Offset, RGB Curves,
-Luma Curve, Hue vs. Hue, Hue vs. Saturation, Hue vs. Luma, Luma vs. Saturation e Saturation vs. Saturation.
+### A conferir
 
-- **Contrato `clipforge.grade` v1**, campo opcional `grade` do acabamento de imagem. Já nasce como lista de camadas, mesmo que a
-  tela mostre uma só até a etapa 5. Assim a mudança mais cara não acontece depois.
-  - No documento: `version`, `mathVersion` e `layers`.
-  - Em cada camada: `id` estável, `type`, `enabled`, `strength`, valores, curvas e quadros-chave.
-  - `mask`, `blend`, `input` e `stage` têm lugar previsto. São recusados até a etapa que os implementa.
-- **Conta:** exposição e branco em luz linear, com temperatura e matiz por adaptação cromática; Lift, Gamma e Gain pela fórmula de
-  vídeo do OpenColorIO; curvas que não passam do ponto marcado (PCHIP); vibrance e curvas de matiz em OKLab, com perda gradual
-  de força perto do cinza.
-- **Gerador da tabela** e gravador de `.cube`, sem arquivo nem FFmpeg dentro do Core.
-- **Confira antes de codificar:** reler na fonte primária cada fórmula das notas, porque parte veio de resumos.
+O que passou por inteiro sai daqui.
 
-**Arquivos:** `backend/src/ClipForge.Core/Color/` (novo), `Editing/SequenceFinishing.cs`, testes do Core, `docs/index.html#contratos`.
-
-**Pronto quando:**
-- controles neutros devolvem a imagem com erro menor que 0,1 nível em 255;
-- a tabela difere da conta exata em até 1 nível em 99% das cores de teste;
-- as contas batem com valores de referência gravados;
-- documentos antigos conservam os bytes.
-
-### 2. Render e cor animada
-
-As 17 funções passam a sair no MP4 da Edição, pela API.
-
-- **Lugar da cor:** o mesmo do `eq` de hoje, antes do fundo desfocado e do encaixe (`FinishVideo`). O trecho sem outro acabamento
-  também precisa aceitar a cor (`VideoLayer`).
-- **Convivência:** brilho, contraste e saturação antigos continuam como estão. Um trecho usa os antigos ou `grade`; os dois juntos
-  são recusados.
-- **Cache** da tabela pelo hash dos números e da versão da conta. O hash entra na assinatura do resultado e dos pedaços da
-  exportação longa.
-- **Cor animada: prove primeiro.** Falta escolher como entregar uma tabela por quadro ao FFmpeg com vários trechos: arquivo
-  temporário ou canal do Windows. O `haldclut` só acerta em ponto flutuante ou em RGB de 16 bits empacotado.
-- Quadros parados repetem a mesma tabela.
-
-**Arquivos:** `SequenceFinishFilters.cs`, `SequenceRenderPlan.cs`, `SequencePieces.cs`, `SequenceReviewMemory.cs`, um serviço novo
-para o cache, `SequenceEndpoints.cs`.
-
-**Pronto quando:**
-- a exportação perde no máximo 20% de velocidade sem máscara (medido em teste: 6% em 1080 e 16% em 4K);
-- um teste real com o FFmpeg pega o defeito do `haldclut`;
-- trecho cortado, aparado e dividido conserva a animação;
-- a memória declarada à fila cobre o caso animado;
-- dois renders da mesma revisão saem com os mesmos quadros.
-
-### 3. Tela e prévia ao vivo
-
-**Função nova:** Color Wheels.
-
-- **Painel Cor** na Edição: luz e tons, branco com conta-gotas, três rodas, curvas. Cada controle tem campo numérico, zerar e
-  teclado. A aparência é a escura já escolhida.
-- **Prévia:** o servidor entrega um quadro ou um vídeo leve do trecho sem cor, sempre com etiqueta BT.709. A página aplica a tabela
-  com a mesma interpolação do FFmpeg.
-- **Antes e depois**, forma de onda e vetorscópio.
-- **Sem WebGL2**, a tela avisa e usa o quadro feito pelo servidor.
-- O render curto continua como conferência final.
-
-**Arquivos:** `frontend/src/SequenceColor*.tsx` e `sequenceColor*.ts` (novos), `SequenceFinishFields.tsx`, rotas de prévia,
-Skill `clipforge-editorial-editing`.
-
-**Pronto quando:**
-- a prévia difere do FFmpeg em até 2 níveis em 255;
-- a imagem responde ao arrasto em até 100 ms nesta máquina;
-- uma gravação real do usuário foi corrigida do começo ao fim na tela, com imagem de antes e depois para ele aprovar.
-
-### 4. HDR e Log
-
-**Funções:** Color Space Transform, Tone Mapping, Gamut Mapping e HDR Grading.
-
-- **Leitura da cor do original** (`ffprobe`), guardada com a mídia. Hoje a Edição não trata HDR.
-- **HDR:** conversão própria pela curva BT.2446 A com compressão suave da cor, dentro da tabela, e ajuste de luzes antes da conversão. Se a
-  curva não ficar boa em gravação real, a saída é o filtro `scale` em modo perceptual.
-- **Log:** Apple Log 1 e 2, S-Log3, V-Log, C-Log 2 e 3, D-Log, F-Log2, LogC3 e LogC4 e Blackmagic. Cada perfil só aparece como conferido depois
-  de testado com um arquivo real. D-Log M não tem fórmula pública: pede a LUT do usuário.
-- **Projeto antigo com gravação HDR:** nada muda sozinho. A tela mostra que a gravação é HDR e oferece a conversão.
-
-**Pronto quando:** pele, céu e luz forte de uma gravação HDR real passam na comparação lado a lado com o usuário; o resultado não muda com
-o número de threads; Log nunca é aplicado sem confirmação.
-
-### 5. Camadas e LUTs
-
-**Funções:** Layer-based Grading, Node-based Grading, LUTs, Technical LUTs e Creative LUTs.
-
-- **Camadas:** ordenar, ligar, renomear, força, modo de mistura e leitura da imagem original (`input: base`), que cobre o uso comum
-  dos nós. Camadas sem máscara viram uma tabela só.
-- **Alcance:** cor do trecho e cor da sequência inteira.
-- **Importar `.cube`:** leitor próprio, que recusa arquivo ruim dizendo a linha. O arquivo do usuário nunca vai direto ao FFmpeg.
-  O registro segue o das músicas: hash, licença e autorização.
-- **Técnica ou criativa:** a pessoa responde na importação. Conversão feita duas vezes gera aviso. Só a criativa tem força.
-- **Exportar** o ajuste como `.cube`, com a lista do que não vai junto.
-
-**Pronto quando:** LUTs com domínio diferente de 0 a 1, `NaN`, linhas a mais e linhas a menos têm teste; uma LUT fundida que erra mais
-que o limite roda separada; camadas sem máscara custam o mesmo que uma.
-
-### 6. Estilos
-
-**Funções:** Cinematic Grading, Split Toning, Teal and Orange, Bleach Bypass, Sepia, Duotone, Color Isolation, Film Fade e Film
-Emulation.
-
-- Cada estilo é um tipo de camada, com poucos números editáveis e força.
-- **Film Emulation** usa um modelo próprio de negativo e cópia. Sem nome de marca de filme, e descrito como «inspirado em película».
-- **Estilos do usuário:** salvar um ajuste com nome e reaproveitar. Os aprovados entram na biblioteca.
-- A proteção de pele por cor é uma ajuda. A confiável vem com a máscara, na etapa 8.
-
-**Pronto quando:** cada estilo tem uma folha de antes e depois em gravações reais do usuário, com tons de pele diferentes, e ele aprovou;
-com força 0 a imagem é a original.
-
-### 7. O mesmo motor no anúncio vertical
-
-- **Ponte:** um programa pequeno de linha de comando em C# recebe o ajuste e grava a tabela. O `build.py` roda sem a API, então não
-  pode depender dela. Uma cópia da conta em Python criaria uma segunda verdade.
-- **Contrato:** `grade` do `edit.json` aceita também um `clipforge.grade`. Os pontos de partida atuais, `lotus-dark` incluído,
-  continuam iguais.
-- **HDR novo** só quando o anúncio pedir.
-- **Um lugar só decide:** prévia, folhas, recorte da pessoa, luz da sala 3D e QC usam hoje `grade_filter` e `TONEMAP_HDR`. Todos passam
-  pela mesma escolha.
-
-**Arquivos:** `backend/tools/ClipForge.Color` (novo), `verticalad/scripts/comum/adlib.py`, `montagem/build.py`, `material/sheet.py`,
-`recorte/matte.py`, `scene3d/person/colour.py`, a leitura do `edit.json` no Core e a Skill `clipforge-vertical-ad`.
-
-**Pronto quando:** um anúncio aprovado, refeito, sai com os mesmos comandos; o mesmo ajuste dá a mesma cor na Edição e no anúncio.
-
-### 8. Máscaras
-
-**Funções:** Power Windows, Color Qualifier, Selective Color Correction e Skin Tone Correction.
-
-- **Janelas:** elipse, retângulo, polígono e degradê, com borda suave. O C# desenha uma vez, e o render e a prévia usam a mesma
-  imagem. A janela fica presa à gravação, não à tela.
-- **Seguir o rosto:** usa o detector que a Edição já tem e grava quadros-chave comuns, com as falhas marcadas.
-- **Qualifier:** faixas de matiz, saturação e luz viram máscara, que é limpa e suavizada.
-- **Pessoa:** leva o recorte do anúncio (RVM) para a Edição, como trabalho da fila. Nenhum modelo novo.
-- **Pele:** primeiro o branco, depois um deslocamento pequeno e igual para a tomada. Nunca clareia nem escurece pele sozinho.
-
-**Pronto quando:** janela, faixa de cor e pessoa combinam entre si (somar, tirar, cruzar); a prévia mostra a máscara; o custo por
-máscara foi medido na exportação e aparece na estimativa.
-
-### 9. Automático
-
-**Funções:** Auto Color Correction e Color Match.
-
-- Mede a tomada uma vez e propõe números nos controles. A pessoa aceita, muda ou descarta. Nada recalcula por quadro.
-- **Match:** compara regiões iguais (pele com pele, parede com parede), marcadas à mão ou pelas máscaras. Avisa quando as tomadas
-  não têm nada em comum para comparar.
-- O aviso de cor destoante do anúncio passa a oferecer a correção.
-
-**Pronto quando:** em pares reais do usuário, a diferença entre as regiões cai pelo menos pela metade, e uma tomada que já combinava
-não piora.
-
-### 10. Halo e grão
-
-**Funções:** Halation e Film Grain.
-
-- **Halo:** antes do estilo, em luz linear e tamanho reduzido. Não usa o desfoque padrão do FFmpeg, que sai em losango.
-- **Grão:** placa própria com semente fixa, depois do estilo e antes das legendas. O ponto de partida é suave, por causa do tamanho
-  do arquivo.
-- A placa e o halo seguem o mesmo quadro na prévia e no render.
-
-**Pronto quando:** o mesmo pedido dá os mesmos quadros com outro número de threads; o aumento do arquivo aparece antes de exportar.
-
-### 11. Color Warper e fechamento
-
-- **Color Warper:** malha circular de matiz e saturação que não deixa uma cor dobrar sobre outra.
-- Revisão do conjunto por um agente que não escreveu o código e uma rodada `--full`.
-- As duas listas de `docs/funcionalidades_edicao_casos_de_uso.md` perdem a marca de parcial.
-
-**Pronto quando:** as 45 funções foram usadas na tela e pela API.
-
-## Riscos
-
-| Risco | Como tratar |
-|---|---|
-| Tabela por quadro com vários trechos no Windows | Primeira tarefa da etapa 2, antes do resto |
-| Máscara pesar na exportação | Medir na etapa 8; máscara desenhada em tamanho reduzido quando a borda permite |
-| Dois ajustes de cor no mesmo trecho (o antigo e `grade`) | Recusar os dois juntos; a tela nova só escreve `grade` |
-| Notebook sem placa de vídeo boa | Medir a prévia nele na etapa 3; o quadro do servidor é a saída |
-| FFmpeg mudar de versão | Os testes reais ficam na suíte e acusam a mudança |
-
-## O que espera o usuário
-
-| Quando | O quê |
-|---|---|
-| Antes da etapa 1 | O ok a este plano |
-| Etapa 1, opcional | Autorizar baixar o OpenColorIO (cerca de 4 MB, licença BSD-3) só para conferir as contas nos testes |
-| Etapa 4 | Uma gravação HDR do celular e, se usar, uma em Log. Os 61 vídeos desta máquina são todos comuns |
-| Etapa 9 | Um par de tomadas ou câmeras com cores que não combinam |
-| Fim de cada entrega | Ver o antes e depois e aprovar |
+- Um anúncio inteiro com Log ou com cor animada; a capa com gravação HLG ou Log; o Blender com a cor nova.
+- Pela tela: halo e grão numa gravação HDR ou Log, a exportação de PQ e Log contra a prévia, «Ver em movimento» com a cor da sequência e um
+  leitor de tela de verdade.
+- Cancelar a medida do automático com o FFmpeg rodando.
+- O grão em movimento: só foi visto em quadros parados.
+- A máscara de pele perto de cabelo e madeira, e seguir um rosto por mais de 900 quadros.
+- As gravações reais que faltam: `docs/pendencias.md`, itens 212 a 215.
 
 ## O que fica de fora
 
 - **Entregar em HDR.** Pede outra prévia, outro caminho para as legendas e uma tela HDR para aprovar.
 - **Quadro de nós.** O documento pode virar grafo depois sem perder nada.
 - **Cor em B-roll e em imagens inseridas.** O contrato delas é outro. Entra se o usuário pedir.
-- **Modelos novos** (MediaPipe, SAM 2.1) e redes neurais de Color Match.
-- **LUTs de fabricante ou de pacote** dentro do programa.
+- **Modelos novos** (MediaPipe, SAM 2.1) e redes neurais para igualar cores.
+- **LUTs de fabricante ou de pacote** dentro do programa. O D-Log M da DJI não tem fórmula pública e pede a LUT do usuário.
 - **Detalhe local em Highlights e Shadows** (máscara guiada). Entra se a curva global não bastar em gravação real.

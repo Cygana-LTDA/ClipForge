@@ -35,11 +35,10 @@ feito ou descartado.
 | S6 | Logotipos: vetor da Lotus, versão certa em cada fundo, horizontais vermelhas do site. O fecho da Lotus falha de propósito sem o arquivo. | Comparar os SVG do site com o manual (o SHA-256 do arquivo atual mudou em relação à cópia de 15/12) e gerar de novo `logos.data.ts`. | `animation/src/brand/logos.data.ts`, `animation/scripts/build-brand-logos.ts` |
 | S46 | As salas vetoriais estão prontas, documentadas e guardadas como peças. O personagem que andava nelas saiu em 23/12, por decisão do usuário. | Se uma história pedir gente nessas salas, levar o personagem de pixel art (S42). | `animation/src/elements/scene/perspective/` |
 | S62 | Os exemplos de Lottie e fórmula: prontos, à espera da resposta. | Refazer, em versão nova, o que ele recusar. | documentos de exemplo |
-| S64 | Trajetória da Lotus (2020, 2022, 2024, 2026) e séries reais para o DataSound e os gráficos. | Com as datas confirmadas e cada série com fonte, fazer uma peça de cada para aprovação. | documentos novos |
+| S64 | Séries reais para os gráficos fora do DataSound. | Com cada série com fonte, fazer uma peça para aprovação. | documentos novos |
 | S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/identidade-animacao-lotus.md` |
 | S67 | Roupas em pixel art à espera: polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs. | Com a resposta, refazer o que ele recusar; todas continuam na biblioteca para escolher por vídeo. | `pixelstudio/acervo/personagens/` |
 | S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
-| S70 | Peças do Palco preto tech com a voz pt-BR v3: a pasta `artifacts/animation-f4-v3` não foi encontrada. | Se ele ainda quiser, gerar de novo, já com a voz escolhida. | documentos do Palco preto tech |
 
 ### Sem depender do usuário
 
@@ -48,7 +47,6 @@ feito ou descartado.
 | S12 | Os templates pintam o próprio fundo e não seguem a superfície da marca. | Versão nova do template quando uma peça de marca o usar. | `animation/src/templates/` | uma peça |
 | S18 | Não há faixa de efeitos sonoros no documento (só narração, música e `sonify`). | Faixa opcional com assets aprovados. | documento, áudio do render, Core | uma peça |
 | S80 | A personagem em pixel art do motor desliza até o lugar sem girar as rodas da cadeira. A prop `graphite` de `character.client` não faz mais nada. | Quadros de roda girando e a prop fora, na próxima versão do elemento. | `animation/src/elements/character/client/cast/` | uma história com ela andando |
-| S71 | Lousa dev, Pill na palavra-chave, Curiosidade pt-BR e Mapas só têm exemplo com material de demonstração. | Uma peça de cada, com história real, para aprovação. | documentos novos | uma pauta |
 | S72 | O tom do Sonify foi inferido pelo nome do formato, sem ouvir as referências. | Ouvir as referências com o usuário e ajustar `minHz`, `maxHz`, `scale` e a forma de onda padrão; documento salvo não muda. | `animation/src/composition/types.ts`, `animation/src/audio/sonify.ts` | escuta do usuário |
 
 ### A conferir com trabalho real
