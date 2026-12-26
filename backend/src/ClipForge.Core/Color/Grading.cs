@@ -73,17 +73,19 @@ public static partial class Grading
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
     {
+        // The type of an imported table is one, and only its role says that it converts.
+        var (converts, called) = GradeStages.IsTechnical(layer) ? (true, "LUT técnica") : (type.First || !type.TakesStrength, type.Name);
         if (layer.Mask is { } mask)
         {
-            if (type.First || !type.TakesStrength) throw new ArgumentException($"{type.Name} é uma conversão e vale para a imagem inteira. Tire mask.");
+            if (converts) throw new ArgumentException($"{called} é uma conversão e vale para a imagem inteira. Tire mask.");
             GradeMasks.Validate(mask, extent);
         }
         if (layer.Name is not null && !Named(layer))
             throw new ArgumentException($"name: use de 1 a {MaxLayerName} letras numa linha só, sem espaço nas pontas, ou deixe o campo de fora.");
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
-        if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
-            throw new ArgumentException($"{type.Name} é uma conversão e não aceita blend nem input.");
+        if (converts && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
+            throw new ArgumentException($"{called} é uma conversão e não aceita blend nem input. Tire os dois, ou deixe blend normal e input previous.");
         SequenceFinishing.Range(layer.Strength, StrengthRange.Min, StrengthRange.Max, Strength);
         if (!type.TakesStrength && (layer.Strength != 1 || layer.Keys?.ContainsKey(Strength) == true))
             throw new ArgumentException($"{type.Name} é uma conversão e não tem força. Tire strength ou desligue a camada.");

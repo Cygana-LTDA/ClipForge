@@ -152,4 +152,6 @@ public static class GradeStages
 
     internal static bool IsConversion(GradeLayer layer) => layer.Type is "hdr" or "log";
     internal static bool IsLut(GradeLayer layer) => layer.Type == "lut";
+    /// <summary>An imported table that converts the recording. It may stand anywhere in the list, but like the formulas it takes the whole picture.</summary>
+    internal static bool IsTechnical(GradeLayer layer) => IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
 }

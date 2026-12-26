@@ -49,8 +49,7 @@ public static class GradeEffects
         return new(colours with { Layers = [.. colours.Layers.Take(at)] }, colours with { Layers = [.. colours.Layers.Skip(at)] });
     }
 
-    private static bool Corrects(GradeLayer layer) => layer.Type == "adjust" || GradeStages.IsConversion(layer) ||
-        GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical;
+    private static bool Corrects(GradeLayer layer) => layer.Type == "adjust" || GradeStages.IsConversion(layer) || GradeStages.IsTechnical(layer);
 
     /// <exception cref="ArgumentException">With the reason in Portuguese. Nothing is corrected.</exception>
     internal static void Validate(GradeDocument grade)

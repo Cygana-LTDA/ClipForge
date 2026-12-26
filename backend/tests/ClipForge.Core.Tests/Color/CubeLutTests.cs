@@ -317,6 +317,12 @@ public sealed class CubeLutTests
         void Refused(GradeLayer layer, string word) => Assert.Contains(word, Assert.Throws<ArgumentException>(() => Grading.Validate(new(1, 1, [layer]))).Message);
         Refused(Lut(lut, "technical") with { Strength = .5 }, "não tem força");
         Refused(Lut(lut, "technical") with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 1)] } }, "não tem força");
+        // A conversion takes the whole picture and stands in for it.
+        Refused(Lut(lut, "technical") with { Blend = "multiply" }, "LUT técnica é uma conversão e não aceita blend nem input");
+        Refused(Lut(lut, "technical") with { Input = "base" }, "não aceita blend nem input");
+        Refused(Lut(lut, "technical") with { Mask = new([new("j", "ellipse")]) }, "vale para a imagem inteira. Tire mask");
+        Grading.Validate(Grade(Lut(lut, "technical") with { Blend = "normal", Input = "previous" }));
+        Grading.Validate(Grade(Lut(lut) with { Blend = "multiply", Input = "base", Mask = new([new("j", "ellipse")]) }));
         Refused(Layer("lut", "table=abc role=creative"), "SHA-256");
         Refused(Layer("lut", "table=" + lut.Sha256), "role");
         Refused(Lut(lut, "style"), "technical, creative");

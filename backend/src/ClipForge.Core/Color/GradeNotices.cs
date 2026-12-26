@@ -72,7 +72,7 @@ public static class GradeNotices
             if (GradeSteps.IsPlaced(layer)) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
             if (layer.Keys?.Where(pair => pair.Value.Any(point => point.Value != pair.Value[0].Value)).Select(pair => pair.Key).ToArray() is { Length: > 0 } moving)
                 Say("animation", $"A animação não vai ({string.Join(", ", moving)}): uma LUT guarda um momento só.");
-            if (GradeStages.IsConversion(layer) || GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical)
+            if (GradeStages.IsConversion(layer) || GradeStages.IsTechnical(layer))
                 Say("needs-source", "A LUT leva a conversão junto. Ela só serve para gravações do mesmo tipo, sem conversão antes.");
             if (GradeStages.IsLut(layer)) Say("license", "O resultado contém uma LUT importada. Confira se a licença dela deixa repassar.");
         }
