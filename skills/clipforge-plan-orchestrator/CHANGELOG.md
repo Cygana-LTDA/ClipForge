@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 26/12/2026
+
+- **Um agente que escreve por vez.** Pedido do usuário: o trabalho em paralelo tem de acelerar, não atrasar. Em 26/12, com cinco ou mais pastas escrevendo, 9 a 34% das rodadas de cada hora
+  esperaram mais de um minuto; com uma ou duas, nenhuma. Sai a regra de começar com dois ou três, que a própria coordenação passou.
+- **`scripts/agent_folder.py`** no lugar dos passos à mão: dá o sinal, avisa os arquivos disputados e abre a pasta pronta. Três suítes tinham «falhado» só porque a pasta nasceu sem `node_modules`.
+- **Agente de validação.** Papel fixo pedido pelo usuário, com os seis assuntos que ele aprovou e o pedido pronto, ajustado por três usos reais. Achado que não depende dele é corrigido na hora.
+- **A validação completa roda sozinha**, agora por programa.
+
 ## 0.1.0 — 25/12/2026
 
 - **Skill nova.** Pedido do usuário: as regras de coordenação estavam só na memória do Claude, onde nenhum outro agente as via. Reúne as decisões dele de 10 a 25/12/2026, os pedidos que
