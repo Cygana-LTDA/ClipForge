@@ -1,0 +1,163 @@
+/* The colour panel: the picture on the left and the controls on the right, over the whole window. */
+.color-section > ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.color-section > ul > li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem .375rem .375rem .75rem; border-radius: .5rem; background: var(--workspace-raised); }
+.color-section > ul > li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.color-section > ul small { color: var(--workspace-muted); }
+.color-section > ul > li > button { flex: none; }
+
+/* The page behind has nothing to roll while the panel covers it. */
+:root:has(.color-panel[open]) { overflow: hidden; }
+.color-panel { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--workspace-ground); color: var(--workspace-ink); }
+.color-panel[open] { display: flex; flex-direction: column; }
+.color-panel p { margin: 0; }
+.color-panel small { color: var(--workspace-muted); font-weight: 400; }
+.color-panel .mini-button { white-space: nowrap; }
+.color-row { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.color-header { display: flex; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; border-bottom: 1px solid var(--workspace-line); }
+.color-header h2 { margin: 0; min-width: 0; font-size: 1.0625rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.color-header > .color-row { flex: none; }
+.color-header p { color: var(--workspace-muted); font-size: .8125rem; }
+.color-actions { margin-inline-start: auto; }
+.color-error { padding: .5rem 1rem; background: var(--workspace-danger-soft); color: var(--workspace-danger); }
+.color-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 26.5rem; }
+
+/* The picture. */
+.color-preview { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .5rem; padding: .625rem 1rem; }
+.color-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; font-size: .8125rem; }
+.color-status { flex: 1; min-width: 9rem; color: var(--workspace-muted); font-size: .8125rem; text-align: end; }
+.color-stage { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; border-radius: .5rem; background: var(--workspace-black); overflow: hidden; }
+/* As large as it fits, whatever its shape. */
+.color-picture { position: relative; width: min(100cqw, 100cqh * var(--picture-ratio, 1)); }
+.color-picture :is(canvas, img) { position: relative; display: block; width: 100%; height: 100%; }
+.color-picture video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.color-picture canvas[hidden] { display: none; }
+.color-picture img + img { position: absolute; inset: 0; }
+.color-picture[data-dropping] { cursor: crosshair; }
+.color-split { position: absolute; inset-block: 0; width: 2px; margin-inline-start: -1px; background: var(--workspace-ink); pointer-events: none; }
+.color-side { position: absolute; bottom: .5rem; left: .5rem; padding: .125rem .5rem; border-radius: .375rem; background: #000a; font-size: .75rem; pointer-events: none; }
+.color-side.is-after { left: auto; right: .5rem; }
+.color-failure { position: absolute; inset-inline: .75rem; bottom: .75rem; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; width: fit-content; margin-inline: auto; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-raised); color: var(--workspace-danger); font-size: .8125rem; }
+.color-time { display: flex; align-items: center; gap: .75rem; font-size: .8125rem; }
+.color-time label { flex: 1; min-width: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .625rem; }
+.color-time output { flex: none; min-width: 9.5rem; color: var(--workspace-muted); font-variant-numeric: tabular-nums; text-align: end; }
+
+.color-scopes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .375rem .75rem; }
+.color-scopes figure { display: grid; grid-template-rows: auto 1fr; gap: .25rem; min-width: 0; margin: 0; }
+.color-scopes figcaption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.5rem; color: var(--workspace-muted); font-size: .75rem; }
+.color-scopes .mini-button { min-height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
+.color-wave, .color-vector { position: relative; height: clamp(6.5rem, 21vh, 14rem); border-radius: .375rem; background: #000; overflow: hidden; }
+/* A quarter, a half and three quarters of the light. */
+.color-wave::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 calc(25% - 1px), #ffffff26 calc(25% - 1px) 25%); pointer-events: none; }
+.color-wave canvas { width: 100%; height: 100%; display: block; }
+.color-vector { aspect-ratio: 1; justify-self: end; }
+.color-vector :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.color-vector svg :is(circle, path) { fill: none; stroke: #ffffff40; stroke-width: .012; }
+.color-vector text { fill: var(--workspace-muted); font-size: .15px; text-anchor: middle; }
+.color-clipped { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; font-size: .75rem; }
+.color-clipped [data-warn] { color: var(--workspace-warning); }
+/* A standing picture leaves room at its side, so the scopes go there and it keeps the height of the window. */
+@media (min-width: 1000px) {
+  .color-preview[data-standing] { grid-template-columns: minmax(0, 1fr) minmax(13rem, 34%); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .color-preview[data-standing] > * { grid-column: 1 / -1; }
+  .color-preview[data-standing] > .color-stage { grid-column: 1; grid-row: 2; }
+  .color-preview[data-standing] > .color-scopes { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); align-content: start; overflow: auto; }
+  .color-preview[data-standing] .color-vector { height: auto; width: min(100%, 26vh); justify-self: center; }
+}
+
+/* The controls. */
+.color-side-panel { min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; display: grid; align-content: start; gap: .75rem; padding: .625rem .5rem 1.5rem .875rem; border-inline-start: 1px solid var(--workspace-line); background: var(--workspace-surface); }
+.color-side-panel h3 { margin: 0; font-size: .9375rem; }
+.color-layers, .color-layer, .color-old, .color-curves, .color-mesh { display: grid; gap: .625rem; min-width: 0; }
+.color-layers { gap: .5rem; }
+.color-layers > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .625rem; }
+.color-layers > header small { font-size: .75rem; }
+.color-layers ol { display: grid; gap: .1875rem; max-height: 9.5rem; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.color-layers li { display: flex; align-items: center; gap: .5rem; padding-inline: .625rem .25rem; border-radius: .4375rem; background: var(--workspace-raised); }
+.color-layers li[data-chosen] { box-shadow: inset 0 0 0 2px var(--workspace-accent); }
+.color-layers li[data-off] button { color: var(--workspace-muted); text-decoration: line-through; }
+.color-layers li button { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; background: none; text-align: start; overflow-wrap: anywhere; }
+.color-add { position: relative; }
+.color-panel .color-add > summary { margin: 0; display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+.color-add > summary::-webkit-details-marker { display: none; }
+.color-add :is(ul, p) { position: absolute; z-index: 5; top: calc(100% + .25rem); left: 0; width: 23rem; max-height: min(24rem, 55vh); overflow: auto; margin: 0; padding: .375rem; border-radius: .5rem; background: var(--workspace-raised); box-shadow: 0 0 0 1px var(--workspace-line-strong), 0 1rem 2.5rem #000c; list-style: none; }
+.color-add li button { width: 100%; display: grid; gap: .125rem; background: none; text-align: start; }
+.color-add li button:hover { background: var(--workspace-hover); }
+.color-blend { display: grid; }
+.color-blend > summary, .color-keys > summary, .color-copy > summary { padding-block: .25rem; cursor: pointer; font-size: .8125rem; font-weight: 600; }
+.color-blend > :not(summary), .color-keys > :not(summary), .color-copy > :not(summary) { margin-block-start: .5rem; }
+.color-blend .assembly-check span, .color-copy .assembly-check span { min-width: 0; overflow-wrap: anywhere; }
+.color-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .5rem; }
+.color-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: .1875rem; border-radius: .5625rem; background: var(--workspace-input); }
+.color-tabs button { min-height: 1.875rem; padding: .25rem .375rem; background: none; color: var(--workspace-muted); font-weight: 500; }
+.color-tabs button[aria-pressed="true"] { background: var(--workspace-hover); color: var(--workspace-ink); }
+.color-white { display: flex; align-items: center; gap: .625rem; font-size: .75rem; color: var(--workspace-muted); }
+.color-note { color: var(--workspace-muted); font-size: .8125rem; line-height: 1.4; }
+.color-refusal { display: grid; gap: .5rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--workspace-danger-soft); font-size: .8125rem; }
+.color-mesh > .mini-button { justify-self: start; }
+.color-refusal p { color: var(--workspace-danger); overflow-wrap: anywhere; }
+
+.color-controls { display: grid; gap: .5rem; }
+.color-control { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem 1.75rem 1.75rem; align-items: center; gap: 0 .25rem; }
+.color-control > label { grid-column: 1; display: block; font-size: .8125rem; }
+.color-control > input[type="range"] { grid-column: 1; grid-row: 2; }
+.color-control > :is(.color-number, .color-icon) { grid-row: 1 / span 2; }
+.color-control[data-moving] > label { color: var(--workspace-accent-text); }
+/* The hue of the document is the one of OKLCH, so the browser paints the scale itself. In thirds: from 0 to 360 it would not go around. */
+.color-control > input[data-hue] { border-radius: .25rem; background: linear-gradient(to right in oklch, oklch(.72 .13 0), oklch(.72 .13 120), oklch(.72 .13 240), oklch(.72 .13 0)) no-repeat center / calc(100% - 1rem) .375rem; }
+.color-panel .color-number { min-height: 1.875rem; padding: .125rem .375rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.app-shell .color-icon { display: grid; place-items: center; width: 1.75rem; min-height: 1.75rem; padding: 0; background: none; color: var(--workspace-muted); }
+.app-shell .color-icon:hover:not(:disabled) { background: var(--workspace-hover); color: var(--workspace-ink); }
+.app-shell .color-icon:disabled { opacity: .25; }
+.color-icon svg { width: .875rem; height: .875rem; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.color-icon[aria-pressed="true"] { color: var(--workspace-accent); }
+.color-icon[aria-pressed="true"] svg { fill: currentColor; }
+
+.color-wheels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+.color-wheel { position: relative; display: grid; justify-items: center; gap: .375rem; min-width: 0; margin: 0; padding: .375rem .5rem .5rem; border: 0; border-radius: .5rem; background: var(--workspace-raised); }
+.color-wheel legend { float: left; width: 100%; padding: 0 3.25rem 0 0; font-size: .75rem; font-weight: 600; line-height: 1.75rem; white-space: nowrap; }
+.color-wheel[data-moving] legend { color: var(--workspace-accent-text); }
+.color-wheel-tools { position: absolute; top: .375rem; right: .25rem; display: flex; }
+.color-wheel-tools .color-icon { width: 1.5rem; }
+.color-disc { position: relative; width: 7.25rem; aspect-ratio: 1; border-radius: 50%; touch-action: none;
+  /* As in the vectorscope: red a little to the left of the top, blue on the right and green down on the left. */
+  background: radial-gradient(circle, var(--workspace-raised) 0 6%, transparent 75%), conic-gradient(from 90deg, #4d6bff, #28b7c4 60deg, #36b24a 135deg, #b0b02e 200deg, #ea4b3c 255deg, #cc46cc 310deg, #4d6bff); }
+.color-wheel input[type="range"] { width: 100%; }
+.color-wheel-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .375rem; width: 100%; }
+.color-wheel-numbers label { grid-template-columns: 1.375rem minmax(0, 1fr); align-items: center; gap: .125rem; font-size: .75rem; }
+.color-wheel-numbers .color-number { padding-inline: .25rem 0; }
+
+.color-plot { padding: 1.125rem; border-radius: .5rem; background: var(--workspace-input); }
+.color-plot-box { position: relative; height: clamp(11rem, 32vh, 17rem); cursor: crosshair; touch-action: none; }
+.color-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.color-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.color-plot .is-grid { stroke: var(--workspace-line); }
+.color-plot .is-rest { stroke: var(--workspace-line-strong); stroke-dasharray: 4 4; }
+.color-plot .is-line { stroke: var(--workspace-accent); stroke-width: 2.5px; }
+.color-plot[data-around] .color-plot-box { background: linear-gradient(to right in oklch, oklch(.7 .14 0), oklch(.7 .14 120), oklch(.7 .14 240), oklch(.7 .14 0)) no-repeat bottom / 100% .5rem; }
+.color-points { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.color-points li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: .375rem; }
+.color-points li[data-chosen] label { color: var(--workspace-accent-text); }
+
+.color-disc.color-mesh-box { justify-self: center; width: min(100%, 17.5rem); cursor: grab;
+  background: radial-gradient(circle, oklch(.72 0 0) 0, transparent 70%), conic-gradient(from 90deg in oklch, oklch(.7 .15 0), oklch(.7 .15 240), oklch(.7 .15 120), oklch(.7 .15 0)); }
+.color-mesh-box svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.color-mesh-box path { fill: none; stroke: #0009; stroke-width: .5; }
+.color-mesh-box circle { fill: #fff; stroke: #000; stroke-width: .4; }
+.color-mesh-box circle[data-refused] { r: 3; fill: #f33; }
+.color-reach { grid-template-columns: auto minmax(0, 1fr) 3.5rem; align-items: center; }
+.color-reach output { text-align: end; }
+
+.color-panel .finish-keys { min-width: 0; margin: .5rem 0 0; padding: .5rem; border: 1px solid var(--workspace-line); border-radius: .5rem; }
+.color-panel .color-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.color-panel .color-key > :is(label:nth-of-type(3), .color-row, .curve-drawing) { grid-column: 1 / -1; }
+.color-key + .color-key { padding-block-start: .5rem; border-block-start: 1px solid var(--workspace-line); }
+.color-key[data-now] > label:first-child { color: var(--workspace-accent-text); }
+
+/* On a narrow window the picture stays in sight while the controls roll. */
+@media (max-width: 999px) {
+  .color-header { flex-wrap: wrap; }
+  .color-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); }
+  .color-preview { grid-template-rows: auto minmax(0, 1fr) auto; padding-block: .375rem; }
+  .color-scopes { display: none; }
+  .color-side-panel { border-inline-start: 0; border-block-start: 1px solid var(--workspace-line); }
+}

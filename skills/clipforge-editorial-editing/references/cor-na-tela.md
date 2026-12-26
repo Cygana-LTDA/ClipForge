@@ -1,0 +1,39 @@
+# Cor na tela
+
+Use quando o usuário quiser corrigir a cor de um trecho ou dar um estilo a ele. As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); o painel, em [Painel Cor na Edição](../../../docs/index.html#cor-tela).
+
+**O estilo é do usuário.** Mostre opções lado a lado e espere a escolha. Nunca aplique um estilo por conta própria nem diga que um deles é o certo.
+
+## Abra o painel
+
+Em **Montagem → Cor**, escolha o trecho. A imagem é a da gravação, antes do recorte e do encaixe. Nada muda no vídeo até **Gravar nova versão** ou **Adicionar ao lote**.
+
+## Uma ordem que ajuda
+
+1. **Branco.** Com o **Conta-gotas do branco**, aponte algo que devia ser cinza ou branco na cena. Pele, céu e luz estourada não servem: a tela recusa ou a cor vira.
+2. **Luz.** Exposição, contraste, altas-luzes e sombras. Olhe a forma de onda e o aviso de luzes e sombras cortadas. O que já veio estourado na gravação não volta.
+3. **Rodas e curvas.** Para o que os controles simples não resolvem. Toda roda e toda curva tem campos numéricos.
+4. **Estilo**, se o usuário pedir: **Adicionar camada**. A **força** diminui o efeito, e **Ler a imagem original** faz a camada ignorar as de cima.
+
+Compare com **Dividir** e com **Sem a cor**, e veja o trecho inteiro em **Ver em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
+
+## Cor que muda ao longo do trecho
+
+O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e mude o valor: a tela grava outra chave ali.
+
+## O que os avisos querem dizer
+
+| Aviso | O que fazer |
+|---|---|
+| O trecho usa brilho, contraste ou saturação antigos | Os dois jeitos não andam juntos. Passar para o novo começa do zero e a cor não fica igual: confirme com o usuário |
+| Cor recusada: a imagem mostra a última aceita | Leia o motivo no controle marcado. Na malha de cor, leve mais vizinhos junto ou volte à última aceita |
+| Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
+| É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
+
+## Copie para outros trechos
+
+Em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um.
+
+## Confira antes de entregar
+
+A prévia serve para escolher. Antes de entregar, gere um quadro ou a exportação em **Prévia e QC** e compare nos mesmos pontos.
