@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Editing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

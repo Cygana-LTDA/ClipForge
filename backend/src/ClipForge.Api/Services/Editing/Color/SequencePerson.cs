@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>
 /// The person cut out of the recording, for the masks (docs/index.html#cor-mascaras). It is made in blocks of the time of the recording, with one mask for each frame the file

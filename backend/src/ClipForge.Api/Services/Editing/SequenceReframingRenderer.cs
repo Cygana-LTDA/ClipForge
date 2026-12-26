@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Security.Cryptography;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 

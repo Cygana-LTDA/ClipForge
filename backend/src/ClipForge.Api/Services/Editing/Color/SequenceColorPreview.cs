@@ -3,7 +3,7 @@ using System.Text.Json;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>
 /// What the screen needs to show a grade while it is being chosen (docs/index.html#cor-previa): the picture of a segment without its

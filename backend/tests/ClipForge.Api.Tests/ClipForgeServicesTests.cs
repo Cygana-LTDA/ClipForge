@@ -1,5 +1,6 @@
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

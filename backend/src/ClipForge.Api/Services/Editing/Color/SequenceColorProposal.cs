@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>A place marked on the picture that <c>color/frame</c> gives: a frame of the sequence and a rectangle in parts of the picture, from 0 to 1. It is
 /// worth only on that frame, because people move.</summary>

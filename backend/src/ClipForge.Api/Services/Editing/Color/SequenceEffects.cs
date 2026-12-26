@@ -2,7 +2,7 @@ using System.Globalization;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>How the halation and the grain of a grade are written for FFmpeg (docs/index.html#cor-halo-grao). The numbers come from
 /// <see cref="GradeHalation"/> and <see cref="GradeGrain"/>. Every filter here gives the same pixels with any number of threads.</summary>

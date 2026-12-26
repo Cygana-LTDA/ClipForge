@@ -4,7 +4,7 @@ using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>Automatic colour (docs/index.html#cor-automatico): measures frames of the recording and proposes layers. Nothing is saved.</summary>
 public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory, ColorLuts luts, SequenceReviewRenderer renderer, ILogger<SequenceColorMeasure> logger, SequenceColorService colors)

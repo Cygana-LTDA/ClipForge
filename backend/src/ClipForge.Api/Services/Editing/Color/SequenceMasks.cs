@@ -1,7 +1,7 @@
 using System.Globalization;
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>The pictures of the masks of a grade (docs/index.html#cor-mascaras): the windows are drawn here and handed to FFmpeg in a file, and the ranges are read
 /// by FFmpeg from the picture that enters the layer, through a table like the ones of the colours.</summary>

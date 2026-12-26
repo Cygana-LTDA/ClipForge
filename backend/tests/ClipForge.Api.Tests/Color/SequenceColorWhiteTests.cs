@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 
 namespace ClipForge.Api.Tests;
 

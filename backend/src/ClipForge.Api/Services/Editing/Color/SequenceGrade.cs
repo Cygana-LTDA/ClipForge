@@ -4,7 +4,7 @@ using System.Text.Json;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>How the original writes its colours. A graded segment leaves the table with the same marks it had, so everything after it
 /// (fit, background, transitions, encoder) reads it as if it had not been graded.</summary>

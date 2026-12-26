@@ -1,4 +1,4 @@
-using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 

@@ -4,7 +4,7 @@ using ClipForge.Core.Color;
 using Microsoft.AspNetCore.Mvc;
 using static ClipForge.Api.Services.Editing.SequenceEndpoints;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>The colour of a sequence and what the computer keeps for every project: imported tables and saved styles (docs/index.html#api-cor).</summary>
 internal static class ColorEndpoints

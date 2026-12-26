@@ -4,7 +4,7 @@ using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>An imported table and what the person said about it (docs/index.html#cor-luts).</summary>
 /// <param name="Sha256">The identity: a layer names it in <c>table</c>.</param>

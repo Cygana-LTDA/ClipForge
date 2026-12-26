@@ -3,7 +3,7 @@ using System.Text;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>A small frame of the recording in RGB, sixteen bits a channel, before any colour of the edit: the layers are applied to it by the account of
 /// the Core, so nothing that is kept here depends on them.</summary>

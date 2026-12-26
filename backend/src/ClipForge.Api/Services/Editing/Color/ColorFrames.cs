@@ -3,7 +3,7 @@ using System.Text.Json;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>What is read from a recording by FFmpeg and ffprobe for its colour: the marks of the file, a frame of a segment with or without a grade, its light video and the frames of
 /// a measure (docs/index.html#cor-previa). The render of the sequence does not pass by here.</summary>

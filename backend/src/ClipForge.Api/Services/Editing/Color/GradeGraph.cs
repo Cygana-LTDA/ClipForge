@@ -3,7 +3,7 @@ using System.Globalization;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>What was measured of the grades of a plan. Measuring one with an imported table takes tenths of a second, and the one of the sequence is in every segment: a plan and
 /// all the copies made of it by «with» share one of these.</summary>

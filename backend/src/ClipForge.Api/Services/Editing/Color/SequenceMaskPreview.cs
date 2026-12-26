@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>What a graph needs to put something of its own on the picture of a segment, right after it is decoded.</summary>
 /// <param name="Graph">Where filters are added.</param>

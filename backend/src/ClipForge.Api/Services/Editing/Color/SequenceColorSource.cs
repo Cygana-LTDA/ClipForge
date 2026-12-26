@@ -1,6 +1,6 @@
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>How the recording says it was made, and what that suggests (docs/index.html#cor-entrada). It is read from the file when somebody asks, and not
 /// kept: it takes a tenth of a second, and so the recordings of old projects have it too.</summary>

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClipForge.Core.Editing;
 using ClipForge.Api.Models;
+using ClipForge.Api.Services.Editing.Color;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValidationException;

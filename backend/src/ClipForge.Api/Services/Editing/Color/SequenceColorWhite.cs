@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>What the dropper of the screen sends: the pixels of the picture without colour around the point (docs/index.html#cor-tela).</summary>
 /// <param name="Layer">The id of the correction that will receive the two numbers.</param>

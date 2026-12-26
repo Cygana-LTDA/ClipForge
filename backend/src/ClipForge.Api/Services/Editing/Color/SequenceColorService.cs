@@ -4,7 +4,7 @@ using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>What the screen asks about the colour of a project while it is being chosen (docs/index.html#cor-previa): what the recording says, the tables, the droppers and the frames of a
 /// segment. Nothing here is saved. The reviews lend it their pictures, one at a time for everybody, and do not know it.</summary>

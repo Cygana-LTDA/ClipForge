@@ -1,6 +1,6 @@
 using ClipForge.Core.Color;
 
-namespace ClipForge.Api.Services.Editing;
+namespace ClipForge.Api.Services.Editing.Color;
 
 /// <summary>The values of a <c>range</c> that takes the colour of a point, for the dropper of a mask (docs/index.html#cor-tela). Each one stays editable.</summary>
 internal sealed record ColorRange(IReadOnlyDictionary<string, double> Values);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClipForge.Api.Data;
+using ClipForge.Api.Services.Editing.Color;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 using Microsoft.EntityFrameworkCore;
