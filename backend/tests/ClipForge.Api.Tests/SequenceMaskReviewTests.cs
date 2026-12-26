@@ -201,12 +201,12 @@ public sealed partial class SequenceReviewTests
         var job = await RunAsync(reviews, factory, project, saved.Revision.Id, Request("mask-follow") with { TrackId = "video", ItemId = item.Id, ReframeRegion = new(60 / 640d, .25, 80 / 640d, 120 / 360d) });
         var report = SequenceReviewJson.Read<SequenceMaskFollowReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "rosto.json")));
         Assert.Equal((null, report.Observations), (report.Reason, report.Seen));
-        // The tracker looks at a small picture and slips by up to an eighth of the box.
+        // The tracker looks at a small picture and slips by some pixels of it: less than a tenth of the box.
         var part = report.Part!;
         foreach (var frame in new[] { 0, 5, 20, 40, 44 })
         {
             var now = GradeMasks.At(new([part]), frame).Parts[0];
-            Assert.InRange(GradeMasks.Number(now, "x") - (60 + 140 * frame / 30d + 40) / 640, -.0165, .0165);
+            Assert.InRange(GradeMasks.Number(now, "x") - (60 + 140 * frame / 30d + 40) / 640, -.01, .01);
             Assert.InRange(GradeMasks.Number(now, "y") - 150 / 360d, -.015, .015);
         }
         var applied = await sequences.AssembleAsync(project, Batch(saved.Revision.Id, "Rosto", new SetVideoFinish(segment, new(Grade: Masked(new([part]))))), false, default);
@@ -256,6 +256,54 @@ public sealed partial class SequenceReviewTests
         var gap = Assert.Single(report.Part!.Unseen!);
         Assert.InRange(gap.StartFrame, 886, 888);
         Assert.InRange(gap.EndFrame, 913, 915);
+    }
+
+    /// <summary>The scene changes on the very frame where the second stretch used to begin.</summary>
+    [PythonSchedulerFact]
+    [Trait("Category", "Render")]
+    public async Task ACutBetweenTwoStretchesIsSeen()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=c=black:s=64x36:r=30:d=31,geq=lum='if(lt(N,900),40,200)':cb=128:cr=128", "anullsrc=r=48000:cl=mono:d=31", 31);
+        var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Rosto", [new(Guid.NewGuid(), null)], "horizontal"), default);
+        var item = saved.Document.Tracks.Single(track => track.Kind == "video").Items[0];
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Worker:PythonExecutable"] = SchedulerRepository.Python }).Build();
+        var reviews = new SequenceReviewService(factory, paths, new(new ToldTracker(_runner, (_, _) => true), configuration), NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths), configuration, OpenBroll(factory, paths));
+        var job = await RunAsync(reviews, factory, project, saved.Revision.Id, Request("mask-follow") with { TrackId = "video", ItemId = item.Id, ReframeRegion = new(.1, .2, .25, .5) });
+        var report = SequenceReviewJson.Read<SequenceMaskFollowReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, saved.Revision.Id, job, "rosto.json")));
+        Assert.Equal(("internal-cut", 900L), (report.Reason, Assert.Single(report.Cuts)));
+    }
+
+    /// <summary>The program that was stopped may still hold its file for a moment. Whoever cancelled hears that, and not that a file is in use.</summary>
+    [Fact]
+    public async Task CancellingTheCutOutIsStillACancellationWhenItsFileIsInUse()
+    {
+        using var stop = new CancellationTokenSource();
+        await using var held = new FileStream(Path.Combine(_root, "pessoa.nut"), FileMode.Create, FileAccess.Write, FileShare.None);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PersonCutter(new Stopped()).RunAsync("fonte.mkv", new(0, "video", new(1, 30), 0, 300, null), 0, (0, 300), (32, 56), _root, stop.Token));
+    }
+
+    private sealed class Stopped : IExternalProcessRunner
+    {
+        public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? output, Action<string>? error, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => throw new NotSupportedException();
+        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? folder = null, TimeSpan? timeout = null) => Task.FromCanceled<ProcessResult>(ct);
+    }
+
+    [Fact]
+    public async Task ACutOutThatDoesNotFitInTheDiskIsRefusedBeforeTheNetworkRuns()
+    {
+        var (project, revision, document, factory, _, _, _) = await GradedAsync(Masked(Quarter));
+        var (person, paths, free) = (new HalfPerson(_runner), new AppPaths(Path.Combine(_root, "data")), 1_000_000_000L);
+        var reviews = new SequenceReviewService(factory, paths, new(_runner, cutter: new(person)) { FreeBytes = _ => free }, NullLogger<SequenceReviewService>.Instance,
+            OpenSequences(factory, paths), new ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
+        var ask = Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id };
+        var refused = await Assert.ThrowsAsync<SequenceDiskException>(() => RunAsync(reviews, factory, project, revision, ask));
+        Assert.Contains("1,0 GB livres", refused.Message);
+        Assert.Contains("Libere pelo menos 0,1 GB", refused.Message);
+        Assert.Equal(0, person.Runs);
+        free = 2_000_000_000;
+        await RunAsync(reviews, factory, project, revision, ask with { RequestId = Guid.NewGuid() });
+        Assert.Equal(1, person.Runs);
     }
 
     [Fact]

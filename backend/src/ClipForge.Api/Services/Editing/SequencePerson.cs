@@ -14,7 +14,7 @@ namespace ClipForge.Api.Services.Editing;
 internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) Recording, IReadOnlyDictionary<(int Stream, long Block), string?> Blocks)
 {
     /// <summary>Bump when the way the network is run changes. Its weights are pinned below.</summary>
-    internal const string Recipe = "/person-v1";
+    internal const string Recipe = "/person-v2";
     /// <summary>The file the vertical ad already uses (<c>verticalad/scripts/recorte/matte.py</c>), which the program checks before it runs.</summary>
     internal const string WeightsSha256 = "88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828";
     internal const int BlockSeconds = 10;
@@ -100,7 +100,12 @@ public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? 
         {
             throw new SequenceMediaException("O recorte de pessoa falhou neste trecho. Tente de novo, ou tire a parte person da máscara.");
         }
-        finally { File.Delete(output); }
+        finally
+        {
+            // The folder of the job goes away with what is in it. What ended the run is what has to be heard, and not a file that the stopped program still holds.
+            try { File.Delete(output); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
 
         static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
     }
@@ -165,6 +170,7 @@ public sealed partial class SequenceReviewRenderer
         for (var index = 0; index < missing.Count; index++)
         {
             var block = missing[index];
+            SequencePiecesDisk.RequirePerson(PersonCut.Size(people.Recording), missing.Count - index, FreeBytes(work));
             var stream = plan.Document.Source.Streams.Single(one => one.Index == block.Stream);
             var bytes = await cutter.RunAsync(source, stream, plan.Document.Source.OriginMicroseconds, PersonCut.Range(stream, block.Block), PersonCut.Size(people.Recording), work, ct);
             // An empty file says that the network has nothing to look at there, and is not asked again.

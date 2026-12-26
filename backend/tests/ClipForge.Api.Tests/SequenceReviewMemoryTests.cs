@@ -68,7 +68,7 @@ public sealed class SequenceReviewMemoryTests
         Assert.Equal(2714, SequenceReviewMemory.MiB(Sequence(1, false), Asked(SequenceMaskReview.PersonMode, 20), 1920, 1080, "h264"));
     }
 
-    /// <summary>The render reads a silent Log recording in BT.709 because of a table that comes after the masked layer, and the picture of its mask reads the same.</summary>
+    /// <summary>The render reads a silent Log recording in BT.709 because of a technical table that comes after the masked layer, and the picture of the mask reads the same.</summary>
     [Fact]
     public void The_mask_of_a_layer_before_a_technical_table_reads_the_recording_as_the_render_does()
     {

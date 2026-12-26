@@ -63,6 +63,24 @@ def test_the_mask_has_the_times_of_a_recording_with_uneven_frames(tmp_path):
     assert not list(tmp_path.glob("*.ffgraph"))
 
 
+def test_a_frame_that_stays_on_the_screen_has_its_mask_in_the_block_that_begins_under_it(tmp_path):
+    """A recording of a screen holds a frame for seconds, and a segment opens only the block where it begins."""
+    source = tmp_path / "parada.mkv"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x48:r=10:d=6,geq=lum='20+3*N':cb=128:cr=128", "-vf", "select='lt(t,1)+between(t,4,4.5)'",
+                    "-fps_mode", "passthrough", "-c:v", "ffv1", str(source)], check=True)
+
+    def times(start, end):
+        seen = person.frames(str(source), 0, "1/1000", start - 1000, end, (32, 24), 0)
+        return person.cut_out(Fake(), seen, start, tmp_path / "m.gray", late=1000)
+    assert times(2500, 5000) == [900, 4000, 4100, 4200, 4300, 4400, 4500]
+    # The frame may also be one that warmed the network up, and the block may have none of its own.
+    assert times(1500, 5000)[:2] == [900, 4000]
+    assert times(2000, 3500) == [900]
+    # Up to a second late, the block before is opened too and already has it.
+    assert times(3500, 4200) == [4000, 4100]
+    assert times(0, 300) == [0, 100, 200]
+
+
 def test_other_weights_are_refused_and_nothing_is_downloaded(tmp_path, monkeypatch):
     wrong = tmp_path / "rvm.onnx"
     wrong.write_bytes(b"other")

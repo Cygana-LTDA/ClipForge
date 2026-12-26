@@ -27,6 +27,7 @@ import matte  # noqa: E402
 
 NO_WEIGHTS = 3
 WARMUP = matte.DEFAULT_WARMUP     # seconds before the stretch, for the network to know the scene
+OPENED = 1.0     # seconds before a segment that it also opens (PersonCut.Before): a frame held for longer began in a block that nobody opens
 FULL_SIDE = matte.WIDTH * matte.DEFAULT_RATIO     # the shorter side the network looks at: .25 of 1080, as its authors advise
 _FRAME = re.compile(r"\bn: *\d+ +pts: *(-?\d+)\b")
 _CUT = re.compile(r"lavfi\.scd\.score")
@@ -48,9 +49,9 @@ def refuse():
 
 
 def frames(source: str, stream: int, base: str, start: int, end: int, size: tuple[int, int], seek: float):
-    """(pts, is it the first after a cut, RGB) of each frame of [start, end)."""
+    """(pts, is it the first after a cut, RGB) of each frame of [start, end). When none falls in the warm-up, the one that is on the screen at `start` comes first."""
     width, height = size
-    chain = (f"settb={base},trim=start_pts={start}:end_pts={end},scale={width}:{height}:flags=area,"
+    chain = (f"settb={base},trim=end_pts={end},scale={width}:{height}:flags=area,"
              f"scdet=threshold={matte.CUT_THRESHOLD:g},showinfo=checksum=0,format=rgb24")
     run = subprocess.Popen(["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-v", "info", "-copyts", "-noaccurate_seek", "-ss", f"{max(0, seek):.6f}",
                             "-protocol_whitelist", "file", "-i", source, "-map", f"0:{stream}", "-vf", chain, "-fps_mode", "passthrough", "-f", "rawvideo", "-"],
@@ -78,15 +79,26 @@ def frames(source: str, stream: int, base: str, start: int, end: int, size: tupl
             ready.notify()
 
     threading.Thread(target=listen, daemon=True).start()
-    index, bytes_ = 0, width * height * 3
+    index, bytes_, held = 0, width * height * 3, None
+    up, down = (int(part) for part in base.split("/"))
+    warm = start + round(WARMUP * down / up)
     try:
         while (data := run.stdout.read(bytes_)) and len(data) == bytes_:
             with ready:
                 ready.wait_for(lambda: len(times) > index)
-            yield (*times[index], np.frombuffer(data, np.uint8).reshape(height, width, 3))
+            frame = (*times[index], np.frombuffer(data, np.uint8).reshape(height, width, 3))
             index += 1
+            if frame[0] < start:
+                held = frame
+                continue
+            if held and frame[0] >= warm:
+                yield held
+            held = None
+            yield frame
         if run.wait() != 0:
             raise SystemExit("ffmpeg: " + "".join(said))
+        if held:
+            yield held
     finally:
         run.kill()
 
@@ -128,10 +140,11 @@ def write(raw: Path, out: Path, times: list[int], base: str, size: tuple[int, in
         graph.unlink(missing_ok=True)
 
 
-def cut_out(network: matte.Rvm, stream, start: int, raw: Path) -> list[int]:
-    """Runs the network over the frames and writes the masks of the ones from `start` on. Returns their times."""
+def cut_out(network: matte.Rvm, stream, start: int, raw: Path, late: int = 0) -> list[int]:
+    """Runs the network over the frames and writes the masks of the ones from `start` on. Returns their times. When the first is more than `late` after `start`, or there is
+    none, the one that is on the screen until then is written before it."""
     times: list[int] = []
-    before = mask = None
+    before = mask = shown = None
     with open(raw, "wb") as file:
         for time, cut, rgb in stream:
             # A frame with no history is looked at a few times, as the vertical ad does, and a repeated one does not move the network on.
@@ -141,9 +154,18 @@ def cut_out(network: matte.Rvm, stream, start: int, raw: Path) -> list[int]:
             elif not np.array_equal(before, rgb):
                 mask = network.step(rgb)[1]
             before = rgb
-            if time >= start:
-                times.append(time)
-                file.write(mask.tobytes())
+            if time < start:
+                shown = (time, mask.tobytes())
+                continue
+            if shown and time > start + late:
+                times.append(shown[0])
+                file.write(shown[1])
+            shown = None
+            times.append(time)
+            file.write(mask.tobytes())
+        if shown:
+            times.append(shown[0])
+            file.write(shown[1])
     return times
 
 
@@ -165,7 +187,8 @@ def main() -> None:
     raw = asked.out.with_suffix(".gray")
     try:
         network = matte.Rvm(matte._session(model), min(1.0, FULL_SIDE / min(size)))
-        times = cut_out(network, frames(asked.source, asked.stream, asked.time_base, first, asked.to_pts, size, asked.seek), asked.from_pts, raw)
+        times = cut_out(network, frames(asked.source, asked.stream, asked.time_base, first, asked.to_pts, size, asked.seek), asked.from_pts, raw,
+                        round(OPENED * down / up))
         if times:
             write(raw, asked.out, times, asked.time_base, size)
         print(json.dumps({"frames": len(times)}))
