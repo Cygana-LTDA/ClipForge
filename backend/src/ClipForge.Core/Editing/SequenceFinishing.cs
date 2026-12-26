@@ -123,6 +123,8 @@ public static partial class SequenceFinishing
             if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
                 throw new ArgumentException("Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
             Grading.Validate(grade, extent);
+            // Temporary: goes away when the render draws them. Until then, accepting one would export a video without it and say nothing.
+            if (GradeEffects.Halates(grade) || GradeEffects.Grains(grade)) throw new ArgumentException("Cor: halo (halation) e grão (grain) ainda não saem no vídeo. Desligue os dois por enquanto.");
             var moving = SequenceCurves.MovingFrames(offset, length, grade.Layers.Where(layer => layer.Enabled).SelectMany(layer => layer.Keys?.Values ?? []).ToArray());
             if (moving > MaxGradeFrames)
                 throw new ArgumentException(FormattableString.Invariant(

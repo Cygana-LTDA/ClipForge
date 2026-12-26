@@ -8,9 +8,13 @@ namespace ClipForge.Core.Color;
 /// is only a cache. Unknown fields are refused by every reader, so a document from a newer program is never drawn in part.</summary>
 /// <param name="MathVersion">Which formulas read the numbers. A changed formula is a new version; the old one stays.</param>
 /// <param name="Layers">Applied from the first to the last. An empty list changes nothing.</param>
+/// <param name="Halation">The glow around strong lights (<see cref="GradeHalation"/>): after the corrections and before the styles. Absent draws none.</param>
+/// <param name="Grain">Film grain (<see cref="GradeGrain"/>): after everything else in the picture and before captions, titles and graphics. Absent draws none.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GradeDocument([property: JsonRequired] int Version, [property: JsonRequired] int MathVersion,
-    [property: JsonRequired] IReadOnlyList<GradeLayer> Layers);
+    [property: JsonRequired] IReadOnlyList<GradeLayer> Layers,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeEffect? Halation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeEffect? Grain = null);
 
 /// <summary>One step. <see cref="Type"/> says which names the five groups take (<see cref="GradeLayerType"/>); an absent name has the default of
 /// its type: neutral in a correction, a starting point in a style.</summary>

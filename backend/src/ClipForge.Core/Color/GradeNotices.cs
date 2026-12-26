@@ -74,6 +74,8 @@ public static class GradeNotices
                 Say("needs-source", "A LUT leva a conversão junto. Ela só serve para gravações do mesmo tipo, sem conversão antes.");
             if (GradeStages.IsLut(layer)) Say("license", "O resultado contém uma LUT importada. Confira se a licença dela deixa repassar.");
         }
+        if (GradeEffects.Halates(grade)) notices.Add(new(null, "halation", "O halo não vai: ele depende dos pontos vizinhos, e uma LUT só conhece uma cor por vez."));
+        if (GradeEffects.Grains(grade)) notices.Add(new(null, "grain", "O grão não vai: ele muda a cada quadro, e uma LUT é parada."));
         if (!grade.Layers.All(GradeStages.Acts)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
         if (find is not null && grade.Layers.Any(layer => GradeStages.Acts(layer) && GradeStages.IsLut(layer)))
         {
