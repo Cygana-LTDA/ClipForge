@@ -68,6 +68,17 @@ public sealed class SequenceReviewMemoryTests
         Assert.Equal(2714, SequenceReviewMemory.MiB(Sequence(1, false), Asked(SequenceMaskReview.PersonMode, 20), 1920, 1080, "h264"));
     }
 
+    /// <summary>The sequence counts 30 frames a second, and the network looks at every one the recording has.</summary>
+    [Fact]
+    public void The_cut_out_of_a_faster_recording_takes_longer()
+    {
+        double Extra(string mode, SequenceDocument? document, double fps) => SequenceReviewEstimate.Seconds(Asked(mode, 80), document, fps: fps) - SequenceReviewEstimate.Seconds(Asked(mode, 80), document);
+        Assert.Equal(8, Extra(SequenceMaskReview.PersonMode, null, 60), 6);
+        Assert.Equal(8, Extra("export", Sequence(4, false, grade: Masked("person")), 60), 6);
+        Assert.Equal(0, Extra("export", Sequence(4, false, grade: Masked("window")), 60));
+        Assert.Equal(0, Extra(SequenceMaskReview.PersonMode, null, 0));
+    }
+
     private static GradeDocument Masked(string mask)
     {
         var moving = new GradeMaskPart("janela", "ellipse", Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(0, .3), new(19, .7)] });

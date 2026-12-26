@@ -36,11 +36,14 @@ internal static class SequenceReviewEstimate
 
     /// <param name="document">Null, as when it cannot be read, takes a sequence without a grade.</param>
     /// <param name="megapixels">Of the original.</param>
-    internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null, double megapixels = 2.07)
+    /// <param name="fps">Of the original. Zero is not known, and counts as 30.</param>
+    internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null, double megapixels = 2.07, double fps = 30)
     {
+        // The network looks at every frame of the recording, and the sequence counts 30 a second.
+        var person = PersonFrameS * (fps > 0 && double.IsFinite(fps) ? fps / 30 : 1);
         if (spec.Frames.Count > 0) return StartS + spec.Frames.Count * ImageS;
         var frames = Math.Max(0, spec.EndFrame - spec.StartFrame);
-        if (spec.Mode == SequenceMaskReview.PersonMode) return StartS + frames * PersonFrameS;
+        if (spec.Mode == SequenceMaskReview.PersonMode) return StartS + frames * person;
         if (SoundOnly(spec.Mode)) return StartS + frames * SoundFrameS;
         // The light video of the colour preview has no colour: the browser puts it.
         if (document is null || spec.Mode == SequenceColorPreview.SourceMode || !SequenceGrades.Acts(document)) return StartS + frames * PictureFrameS;
@@ -54,7 +57,7 @@ internal static class SequenceReviewEstimate
         return StartS + film + frames * PictureFrameS * (grades.Length > 0 ? GradedTimes : 1) + grades.Where(entry => Grading.IsAnimated(entry.Grade)).Sum(entry => entry.Frames) * GradeTableS +
             grades.Count(entry => entry.Frames > 0 && SequenceGrades.Converts(entry.Grade)) * ConversionS +
             // The cut-out is counted as if it still had to be made: whether it is ready is not in the document.
-            grades.Sum(entry => entry.Frames * (Masks(entry.Grade) + (GradeMasks.NeedsPerson(entry.Grade) ? PersonFrameS : 0)));
+            grades.Sum(entry => entry.Frames * (Masks(entry.Grade) + (GradeMasks.NeedsPerson(entry.Grade) ? person : 0)));
 
         static double Masks(GradeDocument grade) => GradeSteps.Placed(grade)
             .Sum(layer => MaskedFrameS + (layer.Mask!.Parts.Any(part => part.Type == GradeMasks.Range && part.Strength != 0) ? RangeFrameS : 0));
@@ -75,8 +78,8 @@ internal static class SequenceReviewEstimate
             if (work is null) return null;
             var asked = SequenceReviewJson.Read<SequenceReviewSpec>(work.SpecJson);
             var document = await DocumentAsync(db, work.RevisionId, ct);
-            var size = await db.Projects.AsNoTracking().Where(p => p.Id == work.ProjectId).Select(p => new { p.Width, p.Height, p.VideoCodec }).SingleOrDefaultAsync(ct);
-            return (size is { Width: > 0, Height: > 0 } ? Seconds(asked, document, size.Width * (double)size.Height / 1e6) : Seconds(asked, document), IsPreview(asked),
+            var size = await db.Projects.AsNoTracking().Where(p => p.Id == work.ProjectId).Select(p => new { p.Width, p.Height, p.VideoCodec, p.Fps }).SingleOrDefaultAsync(ct);
+            return (size is { Width: > 0, Height: > 0 } ? Seconds(asked, document, size.Width * (double)size.Height / 1e6, size.Fps) : Seconds(asked, document, fps: size?.Fps ?? 0), IsPreview(asked),
                 document is null || size is null ? null : SequenceReviewMemory.MiB(document, asked, size.Width, size.Height, size.VideoCodec), asked.Mode);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException) { return null; }
