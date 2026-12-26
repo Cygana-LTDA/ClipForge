@@ -56,45 +56,6 @@ internal static class SequenceMaskReview
     internal static bool Is(string mode) => mode is FollowMode or PersonMode;
 }
 
-public sealed partial class SequenceReviewRenderer
-{
-    /// <summary>One frame of the original with something drawn on it at its whole size, and then made to fit the screen.</summary>
-    private async Task<byte[]> DrawnFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string work, List<GradeFile> files, Func<DecodedPicture, string> draw, string finish, CancellationToken ct)
-    {
-        const string output = "cor.png";
-        var (arguments, graph) = plan.Compile(source, spec, output, video: true, audio: false, measure: false, image: true, wave: false,
-            ["-map", "[still]", "-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1", output], sourceVideo: true, nearWindow: true, pixels: "", draw: draw);
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{finish}[still]", ct);
-        await RunGradedAsync(plan, files, arguments, work, TimeSpan.FromMinutes(1), ct);
-        return await File.ReadAllBytesAsync(Path.Combine(work, output), ct);
-    }
-
-    /// <summary>The frame that <see cref="ColorFrameAsync"/> gives, for a grade with masks. The places are places of the recording, so the colour comes before the size of the screen, as in the render.</summary>
-    /// <param name="passes">Each grade with its clock: the one of the segment and, when there is one, the one of the sequence.</param>
-    internal Task<byte[]> MaskedFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, string source, string work, CancellationToken ct)
-    {
-        var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Grades.Graded(picture.Graph, 0, picture.Label, passes, 1, files, picture.Open, picture.Person), $"{GradeGraph.Rgb},{SequenceColorPreview.Unmarked}", ct);
-    }
-
-    /// <summary>The mask of a layer in one frame: black where it does nothing and white where it does everything.</summary>
-    internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument whole, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
-    {
-        var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Grades.MaskOnly(picture.Graph, picture.Label, whole, before, mask, clock, files, picture.Open, picture.Person),
-            "format=gray,setparams=color_primaries=unknown:color_trc=unknown", ct);
-    }
-
-    /// <summary>Cuts the person out of a segment, whatever its saved grade is: the one that is being chosen may be the first to ask.</summary>
-    internal async Task<SequencePersonReport> CutPersonAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string folder, string work, Func<double, Task> progress, CancellationToken ct)
-    {
-        var item = plan.Tracks(spec.TrackId, spec.ItemId).SelectMany(track => track.Items).Single();
-        var stream = plan.Document.Source.Streams.Single(one => one.Index == item.Source!.StreamIndex);
-        var cut = await CutPeopleAsync(plan, one => one.People!.Files(stream, item.Source!, spec.StartFrame - item.Start, spec.EndFrame - item.Start), source, folder, work, make: true, progress, ct);
-        return new(SequenceMaskReview.PersonSchema, 1, item.SegmentId, item.Id, spec.StartFrame, spec.EndFrame, PersonCut.BlockSeconds, [.. cut.People!.Blocks.Keys.Order().Select(cut.People.Key)]);
-    }
-}
-
 public sealed partial class SequenceReviewService
 {
     /// <summary>The mask of a layer that is being chosen, in one frame of its segment.</summary>
@@ -106,7 +67,7 @@ public sealed partial class SequenceReviewService
         var before = GradeSteps.Before(grade, layerId);
         var now = Place(document, segmentId, frame, clock).Clock;
         return await MaskedAsync(document, segmentId, frame, [grade], GradeMasks.UsesPerson(mask) || GradeMasks.NeedsPerson(before),
-            (plan, spec, source, work, token) => renderer.MaskFrameAsync(plan, spec, grade, before, mask, now, source, work, token), ct);
+            (plan, spec, source, work, token) => colorFrames.MaskFrameAsync(plan, spec, grade, before, mask, now, source, work, token), ct);
     }
 
     private async Task<byte[]> MaskedAsync(SequenceDocument document, Guid segmentId, long frame, IReadOnlyList<GradeDocument> grades, bool person,

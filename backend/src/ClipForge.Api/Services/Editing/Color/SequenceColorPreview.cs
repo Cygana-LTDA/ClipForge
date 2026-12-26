@@ -108,61 +108,6 @@ internal sealed record SequenceColorChoice(GradeDocument? Segment, GradeDocument
 /// <param name="After">What is applied over the halo.</param>
 internal sealed record SequenceColorLook(IReadOnlyList<GradeFile> Tables, GradeEffect? Halation, IReadOnlyList<GradeFile> After);
 
-public sealed partial class SequenceReviewRenderer
-{
-    /// <summary>One frame of the original as a segment shows it, before the crop and the fit, with a grade or without any.</summary>
-    /// <param name="looks">Drawn one over the other: the one of the segment and the one of the sequence. With nothing in them, the colours of the original stay.</param>
-    internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<SequenceColorLook> looks, string source, string work, CancellationToken ct)
-    {
-        const string output = "cor.png";
-        List<GradeFile> tables = [.. looks.SelectMany(look => look.Tables.Concat(look.After))];
-        var log = tables.Any(table => SequenceGrades.FromLog(table.Grade)) && await IsSilentAsync(source, ct);
-        // Sixteen bits until the end: a conversion stretches the ten of the recording, and through eight the steps would show in a sky. The picture without
-        // the grade goes the same way, so that it and its table give the one with the grade.
-        var (arguments, graph) = plan.Compile(source, spec, output, video: true, audio: false, measure: false, image: true, wave: false,
-            ["-map", "[still]", "-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1", output], sourceVideo: true, nearWindow: true, pixels: "yuv420p16le");
-        // Made smaller before the table, as the browser does with the picture it receives. With a halo it is made smaller at the end: a small lamp loses its light
-        // when it shrinks, and the glow here has to be the one of the video. It also goes through the eight bits and the halved chroma of the video, which show on the
-        // hard edge of a lamp.
-        var drawn = new List<string> { graph };
-        if (looks.All(look => look.Halation is null)) drawn.Add($"[video]{SequenceColorPreview.Fit},{GradeGraph.ThroughTables(tables, log)},{SequenceColorPreview.Unmarked}[still]");
-        else
-        {
-            var line = $"[video]{GradeGraph.ThroughTables([], log)}";
-            foreach (var look in looks)
-            {
-                line += GradeGraph.Lookups(look.Tables);
-                if (look.Halation is not { } halation) continue;
-                var name = $"h{drawn.Count}";
-                drawn.Add($"{line}[corrected{name}]");
-                drawn.AddRange(SequenceEffects.Halo(halation, $"corrected{name}", $"halo{name}", name, tables));
-                line = $"[halo{name}]null{GradeGraph.Lookups(look.After)}";
-            }
-            drawn.Add($"{line},{SequenceColorPreview.Marked},{SequenceColorPreview.Fit},{GradeGraph.Rgb},{SequenceColorPreview.Unmarked}[still]");
-        }
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), string.Join(";\n", drawn), ct);
-        await RunGradedAsync(plan, tables, arguments, work, TimeSpan.FromMinutes(1), ct);
-        return await File.ReadAllBytesAsync(Path.Combine(work, output), ct);
-    }
-
-    /// <summary>A light video of the original as a segment shows it, without colour, text or sound, for the browser to colour.</summary>
-    internal async Task<(string Name, string Type)> ColorSourceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string work, CancellationToken ct)
-    {
-        const string name = SequenceColorPreview.SourceFile;
-        // From one matrix to another FFmpeg passes by RGB on its own, in eight bits and with the colour of the nearest sample: a third of the picture was off by
-        // more than two levels. In BT.709 already, there is nothing to convert, and going to RGB and back would only lose.
-        var ordinary = (await ReadColorAsync(source, ct)).Matrix == "bt709";
-        var (arguments, graph) = plan.Compile(source, spec, name, video: true, audio: false, measure: false, image: false, wave: false,
-            ["-map", "[light]", "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "20", "-g", $"{SequenceColorPreview.KeyframeInterval}",
-                "-fps_mode", "passthrough", "-movflags", "+faststart", name], sourceVideo: true, nearWindow: true, pixels: ordinary ? "yuv420p" : "yuv420p16le");
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{(ordinary ? "" : GradeGraph.Rgb + ",")}{SequenceColorPreview.Marked}[light]", ct);
-        await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
-        if (await ProbeAsync(work, name, ct) is not [{ Kind: "video", Codec: "h264" } video] || video.Frames != spec.EndFrame - spec.StartFrame)
-            throw new InvalidDataException("O vídeo leve do trecho não cobre os quadros solicitados.");
-        return (name, "video/mp4");
-    }
-}
-
 public sealed partial class SequenceReviewService
 {
     /// <summary>A frame of a segment without its grade, or with the one that is being chosen.</summary>
@@ -174,11 +119,11 @@ public sealed partial class SequenceReviewService
         var (track, item, now) = Place(document, segmentId, frame, clock);
         if (grade is not null && GradeSteps.HasPlaces(grade))
             return await MaskedAsync(document, segmentId, frame, whole is null ? [grade] : [grade, whole], GradeMasks.NeedsPerson(grade), (plan, spec, source, work, token) =>
-                renderer.MaskedFrameAsync(plan, spec, whole is null ? [(grade, now)] : [(grade, now), (whole, frame)], source, work, token), ct);
+                colorFrames.MaskedFrameAsync(plan, spec, whole is null ? [(grade, now)] : [(grade, now), (whole, frame)], source, work, token), ct);
         SequenceColorLook[] looks = [await LookAsync(grade, now, ct), await LookAsync(whole, frame, ct)];
         // Only the original is read, so nothing else of the composition is opened or checked: a saved colour whose imported table is not here has to be seen to be changed.
         return await ImageAsync(document with { Broll = null, Graphics = null, Assembly = Uncoloured(document.Assembly) }, (plan, source, work, token) =>
-            renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), looks, source, work, token),
+            colorFrames.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), looks, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
 

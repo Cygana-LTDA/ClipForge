@@ -75,7 +75,7 @@ public sealed partial class SequenceGradeRenderTests
     public async Task AnHdrRecordingLeavesInOrdinaryColourAsTheCoreCalculatesIt(string name, string transfer, string range)
     {
         var codes = await RecordDeepAsync(transfer, range);
-        var read = await new SequenceReviewRenderer(runner).ReadColorAsync(Path.Combine(root, "fonte.mp4"), default);
+        var read = await new ColorFrames(new(runner)).ReadColorAsync(Path.Combine(root, "fonte.mp4"), default);
         Assert.Equal((transfer, "bt2020", "bt2020nc", range, 10), (read.Transfer, read.Primaries, read.Matrix, read.Range, read.BitDepth));
         var grade = List(GradeSources.HdrLayer("hdr", read), Light(.2));
         Assert.Equal(name, grade.Layers[0].Options!["transfer"]);

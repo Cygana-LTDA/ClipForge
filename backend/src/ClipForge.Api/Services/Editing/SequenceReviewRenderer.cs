@@ -8,6 +8,7 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
     IWebHostEnvironment? environment = null, VoiceCleaner? cleaner = null, PersonCutter? cutter = null)
 {
     private readonly PersonCutter cutter = cutter ?? new(runner, configuration, environment);
+    internal IExternalProcessRunner Runner => runner;
 
     // Bump when filter, measurement or encoding semantics change. The value belongs in the cache signature.
     internal const string Recipe = "sequence-1080x1920-30fps-48khz-v2";
@@ -104,7 +105,7 @@ public sealed partial class SequenceReviewRenderer(IExternalProcessRunner runner
             throw new InvalidDataException("O PNG gerado não contém uma imagem válida.");
     }
 
-    private async Task<SequenceQcStream[]> ProbeAsync(string work, string name, CancellationToken ct)
+    internal async Task<SequenceQcStream[]> ProbeAsync(string work, string name, CancellationToken ct)
     {
         var probe = await runner.RunAsync("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-of", "json",
             "-show_entries", "stream=codec_type,codec_name,width,height,nb_frames,sample_rate,start_time,duration", name],

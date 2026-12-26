@@ -175,7 +175,7 @@ public sealed partial class SequenceGradeRenderTests
         var document = Document(Cut(First, 0, 1, 0, null));
         var item = document.Tracks.Single(track => track.Id == "video").Items.Single();
         var work = Directory.CreateDirectory(Path.Combine(root, "previa")).FullName;
-        var picture = await renderer.ColorFrameAsync(new(document, new Dictionary<Guid, EditDocument>()), new("frame", 0, 1, [0], "video", item.Id, null),
+        var picture = await new ColorFrames(renderer).ColorFrameAsync(new(document, new Dictionary<Guid, EditDocument>()), new("frame", 0, 1, [0], "video", item.Id, null),
             [Look(grade), Look(whole)], Path.Combine(root, "fonte.mp4"), work, default);
         await File.WriteAllBytesAsync(Path.Combine(work, "previa.png"), picture);
         // The frame of the video, at the size of the image and seen as a player shows it.

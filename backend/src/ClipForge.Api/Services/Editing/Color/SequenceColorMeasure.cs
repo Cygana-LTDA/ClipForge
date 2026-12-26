@@ -24,20 +24,6 @@ public static partial class SequenceEndpoints
     }
 }
 
-public sealed partial class SequenceReviewRenderer
-{
-    /// <summary>The frames of <see cref="SequenceRenderPlan.Sampling"/>, in one run. Whoever calls empties the folder.</summary>
-    internal async Task<IReadOnlyDictionary<(long Frame, int Side), ColorPicture>> SampleAsync(SequenceRenderPlan plan, SequenceItem item, SequenceSegment segment,
-        IReadOnlyCollection<(long Frame, int Side)> picks, bool log, bool old, string source, string work, CancellationToken ct)
-    {
-        await runner.RunAsync("ffmpeg", plan.Sampling(source, item, segment, picks, log, old), ct, work, TimeSpan.FromMinutes(3));
-        var found = new Dictionary<(long, int), ColorPicture>();
-        foreach (var (frame, side) in picks)
-            found[(frame, side)] = ColorPicture.Read(await File.ReadAllBytesAsync(Path.Combine(work, SequenceRenderPlan.PictureName(side, $"{frame}")), ct));
-        return found;
-    }
-}
-
 public sealed partial class SequenceReviewService
 {
     /// <summary>Some 25 segments of the usual measure.</summary>
@@ -436,7 +422,7 @@ public sealed partial class SequenceReviewService
         var work = Directory.CreateTempSubdirectory("clipforge-color-").FullName;
         try
         {
-            var read = await renderer.SampleAsync(recording.Plan, item, shot.Segment, picks, log, shot.Old, recording.Path, work, ct);
+            var read = await colorFrames.SampleAsync(recording.Plan, item, shot.Segment, picks, log, shot.Old, recording.Path, work, ct);
             var now = new FileInfo(recording.Path);
             if (now.LastWriteTimeUtc != recording.Written || now.Length != recording.Bytes) throw new SequenceMediaException("A gravação mudou durante a medida. Peça de novo.");
             return read;

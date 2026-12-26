@@ -12,6 +12,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     SequenceReviewRenderer renderer, ILogger<SequenceReviewService> logger, SequenceService sequences, IConfiguration configuration,
     SequenceBrollAssets brollAssets, SequenceGraphicsAssets? graphicsAssets = null, SequenceMusicAssets? musicAssets = null, ColorLuts? luts = null)
 {
+    private readonly ColorFrames colorFrames = new(renderer);
+
     internal async Task<SequenceReviewJob> ScheduleAsync(Guid projectId, Guid revisionId, SequenceReviewRequest input,
         CancellationToken ct)
     {
@@ -296,7 +298,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                 (name, type) = await WriteReportAsync(publish, SequenceMaskReview.FollowFile, await renderer.FollowFaceAsync(plan, spec, detector!, project.SourcePath, scratch,
                     share => Progress(20 + (int)(75 * share)), ct), ct);
             else if (spec.Mode == SequenceMaskReview.PersonMode)
-                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.PersonFile, await renderer.CutPersonAsync(plan with { Recording = await renderer.RecordingAsync(plan, project.SourcePath, ct) },
+                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.PersonFile, await colorFrames.CutPersonAsync(plan with { Recording = await renderer.RecordingAsync(plan, project.SourcePath, ct) },
                     spec, project.SourcePath, PersonCut.Folder(paths, projectId), scratch, share => Progress(20 + (int)(75 * share)), ct), ct);
             else if (detector is not null)
             {
@@ -335,7 +337,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             }
             else
             {
-                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await renderer.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
+                (name, type) = spec.Mode == SequenceColorPreview.SourceMode ? await colorFrames.ColorSourceAsync(plan, spec, project.SourcePath, scratch, ct)
                     : divided ? await ExportPiecesAsync(signature)
                     : await renderer.RenderAsync(plan, referencePlan, spec, project.SourcePath, scratch, Progress, ct);
                 File.Move(Path.Combine(scratch, name), Path.Combine(publish, name));
