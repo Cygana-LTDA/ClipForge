@@ -24,7 +24,7 @@ public static class GradeStages
     public static GradeFit Fold(CubeLut lut, double strength = 1, int size = GradeTable.DefaultSize, CancellationToken ct = default) =>
         Fold(colour => colour.Mix(lut.Sample(colour), strength), size, ct);
 
-    /// <summary>The same for a whole grade without keys. The colours tried are always the same, so preview and render reach the same answer.</summary>
+    /// <summary>The same for a whole grade at one frame. The colours tried are always the same, so preview and render reach the same answer.</summary>
     public static GradeFit Fold(GradePixel exact, int size = GradeTable.DefaultSize, CancellationToken ct = default)
     {
         var table = GradeTable.Bake(exact, size, ct: ct);
@@ -66,7 +66,8 @@ public static class GradeStages
         var animated = Grading.IsAnimated(grade);
         bool Still(GradeLayer layer) => IsConversion(layer) && !Grading.IsAnimated(grade with { Layers = [layer] });
         var whole = animated ? !acting.Any(IsLut) && !acting.Any(Still)
-            : !acting.Any(IsLut) || Fold(Grading.Compile(grade, CubeLut.Context(find)), Size(grade), ct).Fits;
+            // Keys that move nothing, as the first one of an animation always is, are the number they hold.
+            : !acting.Any(IsLut) || Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), Size(grade), ct).Fits;
         if (whole) return [new(grade, Size(grade))];
 
         var first = acting.TakeWhile(IsConversion).Count();

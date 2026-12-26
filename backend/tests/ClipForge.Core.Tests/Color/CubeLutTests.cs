@@ -179,6 +179,26 @@ public sealed class CubeLutTests
         Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => Grading.Compile(grade)).Message);
     }
 
+    /// <summary>A key alone, or keys that all say the same, do not move the colour: the tables are the ones of the number they hold.</summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void KeysThatMoveNothingGiveTheTablesOfTheNumberTheyHold(bool sharp, int count)
+    {
+        var lut = Made(25, sharp ? Hard : Soft);
+        var number = new GradeLayer("after", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .3, ["contrast"] = 1.1 });
+        var (still, context) = (Grade(Lut(lut), number), CubeLut.Context(_ => lut));
+        foreach (var keys in new FinishKey[][] { [new(12, .3)], [new(0, .3), new(40, .3)] })
+        {
+            var keyed = Grade(Lut(lut), number with { Values = new Dictionary<string, double> { ["contrast"] = 1.1 }, Keys = new Dictionary<string, FinishKey[]> { ["exposure"] = keys } });
+            var (wanted, made) = (GradeStages.Of(still, _ => lut), GradeStages.Of(keyed, _ => lut));
+            Assert.Equal(count, made.Count);
+            Assert.Equal(wanted.Select(stage => stage.Size), made.Select(stage => stage.Size));
+            foreach (var (one, two) in wanted.Zip(made))
+                Assert.Equal(GradeTable.Bake(one.Part, 9, context).Values.ToArray(), GradeTable.Bake(Grading.At(two.Part, 0), 9, context).Values.ToArray());
+        }
+    }
+
     /// <summary>How far the tables of a grade, one after the other as the render applies them, are from its colours.</summary>
     private static double Apart(GradeDocument grade, Func<string, CubeLut?> find, int count, double clock = 0)
     {

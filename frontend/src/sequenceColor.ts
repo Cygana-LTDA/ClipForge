@@ -193,10 +193,11 @@ export function gradeParts(grade: Grade, known: ColorCapabilities): Grade[] {
   const rest = grade.layers.filter(layer => !known.types[layer.type]?.first)
   // A technical table after a formula of Log would be taken for the first of the picture, and the first one also puts the matrix right.
   if (!first.length || !rest.length || rest.some(layer => isConversion(layer, known))) return [grade]
-  return [{ ...grade, layers: first }, steady({ ...grade, layers: rest })]
+  return [{ ...grade, layers: first }, { ...grade, layers: rest }]
 }
-/** The frame only matters to a grade that moves: without keys, the same table serves the whole video. */
-export const partClock = (grade: Grade, clock: number) => (grade.layers.some(layer => layer.keys) ? clock : 0)
+/** The frame only matters to a grade that moves: without keys, or with keys that all say the same, one table serves the whole video. */
+export const partClock = (grade: Grade, clock: number) =>
+  (grade.layers.some(layer => Object.values(layer.keys ?? {}).some(points => points.some(point => point.value !== points[0].value))) ? clock : 0)
 
 /** Null where the layer cannot go: past an end, or between a conversion and what comes after it. */
 export function moveLayer(grade: Grade, id: string, by: -1 | 1, { types }: ColorCapabilities): Grade | null {
@@ -247,22 +248,8 @@ export function gradeText(grade: Grade | null): string | null {
       (_, value: unknown) => value ?? undefined)) as ColorLayer
   return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain) })
 }
-/**
- * With an imported table, keys that do not move anything are written as the number they hold: the colour is the same, and `GradeStages.Of` refuses to
- * measure such a grade, in the preview and in the render. The first key of an animation is always like this. Goes away when the server takes them.
- */
-export function steady(grade: Grade): Grade {
-  const on = grade.layers.filter(isOn)
-  const moves = on.some(layer => Object.values(layer.keys ?? {}).some(points => points.some(point => point.value !== points[0].value)))
-  if (moves || !on.some(layer => layer.type === 'lut') || !on.some(layer => layer.keys)) return grade
-  return { ...grade, layers: grade.layers.map(({ keys, ...layer }) => {
-    const { [STRENGTH]: strength, ...values } = Object.fromEntries(Object.entries(keys ?? {}).map(([name, points]) => [name, points[0].value]))
-    return { ...layer, ...(strength !== undefined && { strength }), ...(Object.keys(values).length > 0 && { values: { ...layer.values, ...values } }) }
-  }) }
-}
-
 /** What is written in the segment. Null takes the colour away. */
-export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : steady(grade))
+export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : grade)
 
 // ---- Values and keys ---------------------------------------------------------------------------------------------------
 
