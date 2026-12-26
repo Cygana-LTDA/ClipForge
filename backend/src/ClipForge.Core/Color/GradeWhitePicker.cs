@@ -38,8 +38,8 @@ public static class GradeWhitePicker
         var index = grade.Layers.ToList().FindIndex(layer => layer.Id == layerId);
         if (index < 0) throw new ArgumentException($"Cor: a camada {layerId} não está neste ajuste.");
         if (grade.Layers[index].Type != "adjust") throw new ArgumentException("O conta-gotas escreve temperatura e matiz, que só existem numa camada adjust.");
-        var before = grade.Layers.Take(index);
-        if (grade.Layers[index].Input == GradeBlend.Base) before = before.Where(layer => GradeLayerTypes.Default.TryGet(layer.Type, out var type) && type.First);
+        var before = grade.Layers.Take(index).ToArray();
+        if (grade.Layers[index].Input == GradeBlend.Base) before = before[..GradeStages.Base(before)];
         // Nobody here knows on which side of a mask the patch is. The white comes before the corrections of a part of the picture, so what is left out is almost always nothing.
         return Grading.Compile(Grading.At(grade with { Layers = [.. before.Where(layer => !GradeSteps.IsPlaced(layer))] }, clock), context);
     }

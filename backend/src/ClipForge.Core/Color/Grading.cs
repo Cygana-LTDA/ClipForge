@@ -73,17 +73,19 @@ public static partial class Grading
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
     {
+        // The type of an imported table is one, and only its role says that it converts.
+        var (converts, called) = GradeStages.IsTechnical(layer) ? (true, "LUT técnica") : (type.First || !type.TakesStrength, type.Name);
         if (layer.Mask is { } mask)
         {
-            if (type.First || !type.TakesStrength) throw new ArgumentException($"{type.Name} é uma conversão e vale para a imagem inteira. Tire mask.");
+            if (converts) throw new ArgumentException($"{called} é uma conversão e vale para a imagem inteira. Tire mask.");
             GradeMasks.Validate(mask, extent);
         }
         if (layer.Name is not null && !Named(layer))
             throw new ArgumentException($"name: use de 1 a {MaxLayerName} letras numa linha só, sem espaço nas pontas, ou deixe o campo de fora.");
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
-        if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
-            throw new ArgumentException($"{type.Name} é uma conversão e não aceita blend nem input.");
+        if (converts && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
+            throw new ArgumentException($"{called} é uma conversão e não aceita blend nem input. Tire os dois, ou deixe blend normal e input previous.");
         SequenceFinishing.Range(layer.Strength, StrengthRange.Min, StrengthRange.Max, Strength);
         if (!type.TakesStrength && (layer.Strength != 1 || layer.Keys?.ContainsKey(Strength) == true))
             throw new ArgumentException($"{type.Name} é uma conversão e não tem força. Tire strength ou desligue a camada.");
@@ -176,7 +178,7 @@ public static partial class Grading
         types ??= GradeLayerTypes.Default;
         context = (context ?? new()) with { MathVersion = grade.MathVersion };
         var conversions = new List<GradePixel>();
-        var steps = new List<Func<Rgb, Rgb, Rgb>>();
+        var steps = new List<(Func<Rgb, Rgb, Rgb> Draw, bool Converts)>();
         foreach (var layer in grade.Layers.Where(On))
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
@@ -190,9 +192,9 @@ public static partial class Grading
                 if (whole is not null) conversions.Add(strength == 1 ? whole : colour => colour.Mix(whole(colour), strength));
                 continue;
             }
-            var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
+            var keys = layer.Mask?.Parts.Where(part => part.Strength != 0).ToDictionary(part => part.Id, MaskRange.Key);
             // With nothing to change, the layer is here because it is multiplied by the picture or brings the original back.
-            steps.Add((original, below) =>
+            steps.Add(((original, below) =>
             {
                 var drawn = fromBase ? original : below;
                 // The range is read from the same picture that the layer draws.
@@ -200,16 +202,29 @@ public static partial class Grading
                 if (whole is not null) drawn = whole(drawn);
                 if (blend is not null) drawn = blend(below, drawn);
                 return part == 1 ? drawn : below.Mix(drawn, part);
-            });
+            }, GradeStages.Converts(layer, types)));
         }
         var (first, then) = (conversions.ToArray(), steps.ToArray());
         return colour =>
         {
-            foreach (var convert in first) colour = convert(colour);
+            foreach (var convert in first) colour = Bounded(convert(colour));
             var original = colour;
-            foreach (var step in then) colour = step(original, colour);
+            foreach (var (draw, converts) in then)
+            {
+                colour = Bounded(draw(original, colour));
+                // From here on, the base is the converted picture (GradeStages.Base).
+                if (converts) original = colour;
+            }
             return colour;
         };
+
+        // Past 0 and 1 a value goes on, for a later layer to bring back, but strong layers one after the other multiply it without end: at the fifth the table
+        // had an infinite number, which no interpolation survives. A thousand million is far past anything a layer can bring back.
+        static Rgb Bounded(Rgb colour)
+        {
+            const double far = 1e9;
+            return new(Math.Clamp(colour.R, -far, far), Math.Clamp(colour.G, -far, far), Math.Clamp(colour.B, -far, far));
+        }
     }
 
     /// <summary>Switched on, with some strength at some frame.</summary>
@@ -227,7 +242,7 @@ public static partial class Grading
 
     /// <summary>
     /// The identity of what the grade draws, for a cache: SHA-256 in lower case. It changes with any number, curve, key or
-    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control written at its default or a layer that is off.
+    /// <c>mathVersion</c> that acts, and not with the order of the names, the ids, a control, curve, mesh or option written as its absence means, a part of a mask with no strength, or a layer that is off.
     /// The size of the table is not in it. For an animated grade, ask it of each <see cref="At"/>.
     /// </summary>
     public static string Signature(GradeDocument grade, GradeLayerTypes? types = null)
@@ -264,15 +279,15 @@ public static partial class Grading
             // Only when they change the picture, so that the signatures from before they existed stay.
             if (Chosen(layer.Blend, GradeBlend.Normal) is { } blend) { text.Append('b'); Word(blend); }
             if (Chosen(layer.Input, GradeBlend.Previous) is { } input) { text.Append('i'); Word(input); }
-            var defaults = types.TryGet(layer.Type, out var type) ? type.Parameters : null;
-            Group('v', layer.Values?.Where(pair => defaults?.GetValueOrDefault(pair.Key)?.Default != pair.Value), Number);
-            Group('c', layer.Curves, points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
-            Group('o', layer.Options, Word);
-            Group('g', layer.Grids, rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
+            types.TryGet(layer.Type, out var type);
+            Group('v', layer.Values?.Where(pair => type?.Parameters.GetValueOrDefault(pair.Key)?.Default != pair.Value), Number);
+            Group('c', layer.Curves?.Where(pair => type?.Curves.GetValueOrDefault(pair.Key) is not { } spec || GradeLayerType.Bends(pair.Value, spec)), points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
+            Group('o', layer.Options?.Where(pair => type?.Options.GetValueOrDefault(pair.Key)?.Default != pair.Value), Word);
+            Group('g', layer.Grids?.Where(pair => type?.Grids.GetValueOrDefault(pair.Key) is not { } spec || pair.Value.Any(row => row.Any(value => value != spec.Default))), rows => { foreach (var row in rows) foreach (var value in row) Number(value); });
             Group('k', layer.Keys, Keys);
             if (layer.Mask is not { } mask) continue;
             text.Append(mask.Invert ? 'N' : 'M');
-            foreach (var part in mask.Parts)
+            foreach (var part in mask.Parts.Where(part => part.Strength != 0))
             {
                 text.Append(part.Invert ? 'n' : 'p');
                 Word(part.Type);

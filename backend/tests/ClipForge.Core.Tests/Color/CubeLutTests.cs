@@ -115,6 +115,26 @@ public sealed class CubeLutTests
         Assert.Contains(why, message);
     }
 
+    [Theory]
+    [InlineData("LUT_1D_SIZE 2\n0 0 0\n", "depois do começo")]
+    [InlineData("LUT_1D_SIZE 2\n", "desconhecida")]
+    [InlineData("LUT_1D_SIZE 2\n0 0 9", "não é um número")]
+    public void AMessageNeverCarriesALineOfTheFile(string start, string why)
+    {
+        var message = Assert.Throws<ArgumentException>(() => Read(start + new string('x', 100_000) + "\n")).Message;
+        Assert.Contains(why, message);
+        Assert.InRange(message.Length, 1, 200);
+    }
+
+    [Fact]
+    public void ATitleHasALimit()
+    {
+        CubeLut Titled(int letters) => Read($"TITLE \"{new string('é', letters)}\"\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n");
+        Assert.Equal(CubeLut.MaxTitle, Titled(CubeLut.MaxTitle).Title!.Length);
+        foreach (var letters in new[] { CubeLut.MaxTitle + 1, 100_000 })
+            Assert.Contains("LUT, linha 1: TITLE tem mais de 1000 letras", Assert.Throws<ArgumentException>(() => Titled(letters)).Message);
+    }
+
     [Fact]
     public void AFileTooLargeIsNotRead() =>
         Assert.Contains("MB", Assert.Throws<ArgumentException>(() => CubeLut.Read(new byte[CubeLut.MaxBytes + 1])).Message);
@@ -232,13 +252,16 @@ public sealed class CubeLutTests
     [InlineData(false, 1, "a:previous l:previous b:base")]
     [InlineData(false, 2, "l:previous b:base l:previous")]
     [InlineData(true, 2, "a:previous l:base")]
+    // A technical file makes another base: read after a file of style, and with a base before it that is still read.
+    [InlineData(false, 3, "a:previous t:previous l:previous b:base")]
+    [InlineData(false, 3, "l:previous b:base t:previous a:previous b:base")]
     public void WhatReadsTheBaseGetsTheSamePictureWithAndWithoutTheDivision(bool converted, int count, string layers)
     {
         var hard = Made(25, Hard);
         var list = layers.Split(' ').Select((word, index) =>
         {
             var (kind, input) = (word[0], word[2..]);
-            var layer = kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
+            var layer = kind == 't' ? Lut(hard, "technical", id: $"n{index}") : kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
                 : new GradeLayer($"n{index}", "adjust", Strength: kind == 'b' ? .4 : 1, Values: new Dictionary<string, double> { ["exposure"] = kind == 'b' ? .2 : -.3 });
             return layer with { Input = input };
         });
@@ -317,6 +340,12 @@ public sealed class CubeLutTests
         void Refused(GradeLayer layer, string word) => Assert.Contains(word, Assert.Throws<ArgumentException>(() => Grading.Validate(new(1, 1, [layer]))).Message);
         Refused(Lut(lut, "technical") with { Strength = .5 }, "não tem força");
         Refused(Lut(lut, "technical") with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 1)] } }, "não tem força");
+        // A conversion takes the whole picture and stands in for it.
+        Refused(Lut(lut, "technical") with { Blend = "multiply" }, "LUT técnica é uma conversão e não aceita blend nem input");
+        Refused(Lut(lut, "technical") with { Input = "base" }, "não aceita blend nem input");
+        Refused(Lut(lut, "technical") with { Mask = new([new("j", "ellipse")]) }, "vale para a imagem inteira. Tire mask");
+        Grading.Validate(Grade(Lut(lut, "technical") with { Blend = "normal", Input = "previous" }));
+        Grading.Validate(Grade(Lut(lut) with { Blend = "multiply", Input = "base", Mask = new([new("j", "ellipse")]) }));
         Refused(Layer("lut", "table=abc role=creative"), "SHA-256");
         Refused(Layer("lut", "table=" + lut.Sha256), "role");
         Refused(Lut(lut, "style"), "technical, creative");
@@ -425,6 +454,12 @@ public sealed class CubeLutTests
         }
         finally { CultureInfo.CurrentCulture = before; }
         Assert.Equal("needs-source", Assert.Single(GradeNotices.Export(Grade(Layer("hdr", "transfer=hlg")))).Code);
+        // A small file loses the bends of a conversion too, and the message says how many points do not.
+        var small = GradeNotices.Export(Grade(Layer("log", "profile=v-log")), _ => null, 17)[^1];
+        Assert.Equal("precision", small.Code);
+        Assert.Matches(@"^Com 17 pontos, .*até \d+,\d níveis .* Com 129, ", small.Message);
+        Assert.DoesNotContain(GradeNotices.Export(Grade(Layer("log", "profile=v-log")), _ => null, 129), notice => notice.Code == "precision");
+        Assert.Empty(GradeNotices.Export(Grade(new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })), size: 17));
         Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: new([new("j", "ellipse")]))]))).Code);
     }
 }

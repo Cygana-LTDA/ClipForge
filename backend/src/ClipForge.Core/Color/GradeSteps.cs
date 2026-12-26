@@ -2,7 +2,7 @@ namespace ClipForge.Core.Color;
 
 /// <summary>One thing done to the picture. Without a mask, <paramref name="Part"/> takes its place. With one, the two are mixed: 0 keeps the picture and 1 is the part.</summary>
 /// <param name="Part">Layers with no mask that is not a colour, so <see cref="GradeStages.Of"/> says which tables draw them.</param>
-/// <param name="FromBase">The part reads the picture after the conversions (<see cref="GradePlan.Base"/>), and not the one of the step before.</param>
+/// <param name="FromBase">The part reads the picture after the last conversion before it (<see cref="GradePlan.Base"/>), and not the one of the step before.</param>
 /// <param name="Mask">Its ranges are read from the same picture as the part.</param>
 /// <param name="Strength">Multiplies the mask, or the whole picture without one. It is 1 whenever the part already carries the strength of its layer.</param>
 /// <param name="LayerId">The layer the mask belongs to.</param>
@@ -12,7 +12,8 @@ public sealed record GradeStep(GradeDocument Part, bool FromBase = false, GradeM
     public bool Mixes => Mask is not null || Strength != 1;
 }
 
-/// <param name="Base">How many of the first steps make the picture that <c>input: base</c> reads: 1 when the conversions are a step of their own, or 0.</param>
+/// <param name="Base">How many of the first steps make the picture that <c>input: base</c> reads: 1 when the conversions are a step of their own, 0 when no step reads it or the
+/// base is what arrives, and more when a technical table comes after a mask.</param>
 public sealed record GradePlan(IReadOnlyList<GradeStep> Steps, int Base);
 
 /// <summary>
@@ -51,7 +52,10 @@ public static class GradeSteps
                     throw new ArgumentException($"Cor, camada {layer.Id}: depois de uma camada com máscara, input base não aceita força animada. Ponha esta camada antes da que tem máscara, ou use input previous.");
             }
             placed |= IsPlaced(layer);
+            // The picture that a technical table makes is a new base, and no mask divided what comes after it.
+            if (GradeStages.Converts(layer, types)) placed = false;
         }
+        if (HasPlaces(grade, types)) Of(grade, types);
     }
 
     /// <param name="grade">Valid. Its keys stay in the parts and in the masks.</param>
@@ -59,10 +63,29 @@ public static class GradeSteps
     {
         types ??= GradeLayerTypes.Default;
         var acting = grade.Layers.Where(layer => Grading.Acts(layer, grade.MathVersion, types)).ToArray();
-        var first = Array.FindIndex(acting, IsPlaced);
-        if (first < 0) return new([new(grade)], 0);
+        return acting.Any(IsPlaced) ? Divide(grade, acting, types) : new([new(grade)], 0);
+    }
 
-        var conversions = acting.TakeWhile(layer => types.TryGet(layer.Type, out var type) && type.First).Count();
+    /// <exception cref="ArgumentException">Two layers would read two different bases, and whoever draws the steps keeps one.</exception>
+    private static GradePlan Divide(GradeDocument grade, GradeLayer[] acting, GradeLayerTypes types)
+    {
+        var first = Array.FindIndex(acting, IsPlaced);
+        if (first < 0) return new([new(grade with { Layers = acting })], 0);
+
+        // A technical table after a mask makes another base. What comes after it is divided as a list of its own, over the picture that the table made.
+        var reader = Array.FindLastIndex(acting, layer => layer.Input == GradeBlend.Base);
+        var made = reader < 0 ? 0 : GradeStages.Base(acting[..reader], types);
+        if (made > first)
+        {
+            var (older, newer) = (Divide(grade, acting[..made], types), Divide(grade, acting[made..], types));
+            var reads = newer.Steps.FirstOrDefault(step => step.FromBase);
+            if (reads is not null && older.Steps.Any(step => step.FromBase))
+                throw new ArgumentException($"Cor, camada {reads.LayerId}: com máscara, só cabe uma imagem de base, e a LUT técnica {acting[made - 1].Id} faz outra depois de uma camada que já leu a primeira. " +
+                    "Ponha a LUT técnica antes dessas camadas, ou use input previous em uma delas.");
+            return new([.. older.Steps, .. newer.Steps], reads is null ? older.Base : older.Steps.Count + newer.Base);
+        }
+
+        var conversions = GradeStages.Base(acting[..first], types);
         var before = acting[conversions..first];
         // The first masked layer that reads the base still has a function of it below, so one table draws both, with its blend and its strength.
         // With nothing between them, the base is the picture that arrives.
@@ -99,7 +122,7 @@ public static class GradeSteps
         return new(steps, apart ? kept : 0);
     }
 
-    /// <summary>What makes the picture that enters a layer: the ones before it, or only the conversions when it reads the base. It is where the ranges of its mask are read.
+    /// <summary>What makes the picture that enters a layer: the ones before it, or only up to the last conversion when it reads the base. It is where the ranges of its mask are read.
     /// It keeps the halation when the light spreads before the layer, and never the grain, which comes after every colour.</summary>
     public static GradeDocument Before(GradeDocument grade, string layerId, GradeLayerTypes? types = null)
     {
@@ -109,7 +132,8 @@ public static class GradeSteps
         // The layer may be off, and its mask is asked for all the same: the halo is where it would be with the layer on.
         var spread = GradeEffects.Halates(grade) && place < grade.Layers.Count && GradeEffects.Split(grade with
             { Layers = [.. grade.Layers.Take(place), grade.Layers[place] with { Enabled = true, Strength = 1, Keys = null }] }).After.Layers.Count > 0;
-        return GradeEffects.Colours(grade) with { Halation = spread ? grade.Halation : null, Layers = [.. grade.Layers.Take(place).Where(layer => !fromBase || types.TryGet(layer.Type, out var type) && type.First)] };
+        var before = grade.Layers.Take(place).ToArray();
+        return GradeEffects.Colours(grade) with { Halation = spread ? grade.Halation : null, Layers = fromBase ? before[..GradeStages.Base(before, types)] : before };
     }
 
     /// <summary>The exact colour of one point of a grade without keys, given what each part of a mask that is not a range is worth there. What the render has to match.</summary>

@@ -52,7 +52,14 @@ internal sealed class FilmEmulationLayer : GradeLayerType
 
     /// <param name="part">How much of the density comes from the film, the rest being the one of the recording: at 0 the tones stay, at 1 the whole curve acts.
     /// The recording already has the contrast of a camera, and the whole curve on top of it is harsh.</param>
-    private static double Print(double light, double part) => light <= 0 || part == 0 ? light : light * Math.Pow((Raw(light) - black) * scale / light, part);
+    private static double Print(double light, double part)
+    {
+        if (light <= 0 || part == 0) return light;
+        // A tint of the layer before leaves channels with a light of 1e-19. There the curve and its black are the same number, and a negative part of zero is
+        // infinite. The curve is straight long before that, so the relation between the two is read where it still can be.
+        var read = Math.Max(light, 1e-9);
+        return light * Math.Pow((Raw(read) - black) * scale / read, part);
+    }
 
     private static double Raw(double light) => Raw(light, filter);
     private static double Raw(double light, double filter)

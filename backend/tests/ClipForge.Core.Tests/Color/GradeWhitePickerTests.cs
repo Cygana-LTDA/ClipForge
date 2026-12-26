@@ -37,6 +37,19 @@ public sealed class GradeWhitePickerTests
         }
     }
 
+    /// <summary>With <c>input: base</c>, the patch is seen after the last conversion, a technical table included.</summary>
+    [Fact]
+    public void AWhiteThatReadsTheBaseSeesThePatchAfterATechnicalTable()
+    {
+        var warm = CubeLut.Read("LUT_1D_SIZE 2\n0 0 0\n1 .95 .85\n"u8.ToArray());
+        var table = new GradeLayer("tabela", "lut", Options: new Dictionary<string, string> { ["table"] = warm.Sha256, ["role"] = "technical" });
+        GradeLayer dim = new("estilo", "adjust", Values: new Dictionary<string, double> { ["saturation"] = 0 });
+        var context = CubeLut.Context(_ => warm);
+        Rgb[] patch = [new(.6, .6, .6)];
+        Assert.Equal(GradeWhitePicker.Pick(patch, Grade(table, White()), "base", 0, context), GradeWhitePicker.Pick(patch, Grade(table, dim, White(input: "base")), "base", 0, context));
+        Assert.NotEqual((0d, 0d), GradeWhitePicker.Pick(patch, Grade(table, dim, White(input: "base")), "base", 0, context));
+    }
+
     [Fact]
     public void ItRefusesWhatCannotBeAWhite()
     {
