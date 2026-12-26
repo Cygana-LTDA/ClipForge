@@ -9,8 +9,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipForge.Api.Services;
 
 public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPaths paths, IConfiguration configuration,
-    ILogger<YoutubeDownloadService>? logger = null, YtDlpHealthStore? health = null)
+    ILogger<YoutubeDownloadService>? logger = null, YtDlpHealthStore? health = null, TimeProvider? clock = null)
 {
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly ILogger logger = logger ?? NullLogger<YoutubeDownloadService>.Instance;
     private static readonly Regex FfmpegDurationPattern = new(
         @"Duration:\s*(?<hours>\d+):(?<minutes>\d{2}):(?<seconds>\d{2}(?:\.\d+)?)",
@@ -269,10 +270,10 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 // remains healthy. Preserve the requested quality and codec, but use
                 // the fragment-retryable HLS representation after the first stall.
                 var arguments = BuildArguments(preferResilientYoutubeHls: provider == MediaProviders.Youtube && attempt > 1);
-                using var inactivity = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var currentStage = "downloading";
                 var currentInactivityTimeout = startupInactivityTimeout;
-                inactivity.CancelAfter(currentInactivityTimeout);
+                using var inactivity = new CancellationTokenSource(currentInactivityTimeout, clock);
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, inactivity.Token);
                 void HandleLine(string line)
                 {
                     if (section is null && TryParseFfmpegDuration(line, out var duration)) ffmpegDurationSeconds = duration;
@@ -289,7 +290,7 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
                 try
                 {
                     var result = await runner.RunStreamingAsync(invocation.Executable, arguments, HandleLine, HandleLine,
-                        inactivity.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
+                        stop.Token, paths.RepositoryRoot, TimeSpan.FromHours(12));
                     if (provider == MediaProviders.Youtube)
                     {
                         if (YtDlpFailures.HasBrokenSolver(result.StandardError))

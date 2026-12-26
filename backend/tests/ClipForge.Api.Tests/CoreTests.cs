@@ -373,6 +373,7 @@ public sealed class YoutubeDownloadTests : IDisposable
         var folder = Path.Combine(Path.GetTempPath(), "clipforge-resume-" + Guid.NewGuid());
         Directory.CreateDirectory(folder);
         var streamCalls = 0;
+        var clock = new ManualClock();
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
             streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
@@ -381,6 +382,10 @@ public sealed class YoutubeDownloadTests : IDisposable
                 if (streamCalls == 1)
                 {
                     onOutput?.Invoke("""{"phase":"download","progress":{"status":"downloading","downloaded_bytes":72,"total_bytes":100,"_percent":72.0}}""");
+                    clock.Advance(TimeSpan.FromSeconds(44));
+                    Assert.False(ct.IsCancellationRequested);
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    Assert.True(ct.IsCancellationRequested);
                     await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 }
                 var output = DownloadOutputPath(arguments);
@@ -394,9 +399,9 @@ public sealed class YoutubeDownloadTests : IDisposable
         {
             var service = CreateService(runner, new()
             {
-                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "45",
                 ["Youtube:DownloadAttempts"] = "2"
-            });
+            }, clock);
 
             var result = await service.DownloadAsync("https://youtu.be/abc123", "1080p", folder, reported.Add, default);
 
@@ -437,6 +442,7 @@ public sealed class YoutubeDownloadTests : IDisposable
         var destination = Path.Combine(folder, "videos", "abc123.mp4");
         Directory.CreateDirectory(folder);
         var streamCalls = 0;
+        var clock = new ManualClock();
         var runner = new StubProcessRunner(
             (_, _, _) => Task.FromResult(new ProcessResult(0, "deno 2.5.0\n", "")),
             streamWithCallbacks: async (_, arguments, onOutput, onError, ct) =>
@@ -444,7 +450,9 @@ public sealed class YoutubeDownloadTests : IDisposable
                 streamCalls++;
                 onOutput?.Invoke("""{"phase":"download","progress":{"status":"finished","downloaded_bytes":100,"total_bytes":100,"_percent":100.0}}""");
                 onError?.Invoke("""{"phase":"postprocess","progress":{"status":"started","postprocessor":"Merger"}}""");
-                await Task.Delay(150, ct);
+                clock.Advance(TimeSpan.FromSeconds(899));                       // twenty times what a transfer may stay silent
+                ct.ThrowIfCancellationRequested();
+                await Task.Yield();
                 var output = DownloadOutputPath(arguments);
                 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                 File.WriteAllBytes(output, [0, 1, 2, 3]);
@@ -455,10 +463,10 @@ public sealed class YoutubeDownloadTests : IDisposable
         {
             var service = CreateService(runner, new()
             {
-                ["Youtube:DownloadInactivityTimeoutSeconds"] = "0.05",
-                ["Youtube:PostprocessInactivityTimeoutSeconds"] = "1",
+                ["Youtube:DownloadInactivityTimeoutSeconds"] = "45",
+                ["Youtube:PostprocessInactivityTimeoutSeconds"] = "900",
                 ["Youtube:DownloadAttempts"] = "1"
-            });
+            }, clock);
 
             var result = await service.DownloadToFileAsync("https://youtu.be/abc123", "1080p", destination, _ => { }, default);
 
@@ -494,7 +502,7 @@ public sealed class YoutubeDownloadTests : IDisposable
         finally { Directory.Delete(folder, true); }
     }
 
-    private YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null)
+    private YoutubeDownloadService CreateService(IExternalProcessRunner runner, Dictionary<string, string?>? overrides = null, TimeProvider? clock = null)
     {
         var root = Path.Combine(folder.Path, Guid.NewGuid().ToString(), "data");
         var settings = new Dictionary<string, string?>
@@ -506,7 +514,7 @@ public sealed class YoutubeDownloadTests : IDisposable
         if (overrides is not null)
             foreach (var pair in overrides) settings[pair.Key] = pair.Value;
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return new(runner, new AppPaths(root), configuration);
+        return new(runner, new AppPaths(root), configuration, clock: clock);
     }
 }
 

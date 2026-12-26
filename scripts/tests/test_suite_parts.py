@@ -199,9 +199,10 @@ def test_the_quick_level_of_a_suite_in_parts(suite, tmp_path, monkeypatch, capfd
 def test_never_more_parts_together_than_what_fits_even_after_the_listing_ends(tmp_path):
     """The listing is one more process, not one more place: a second part once started when it ended (24/12/2026)."""
     log = tmp_path / "quando.txt"
-    code = f"import time; f=open({str(log)!r}, 'a'); f.write('+'); f.flush(); time.sleep(0.6); f.write('-')"
+    # only the first one is still there when the listing ends
+    code = lambda n: f"import time; f=open({str(log)!r}, 'a'); f.write('+'); f.flush(); time.sleep({0 if n else 0.6}); f.write('-')"
     parts = [run_tests.Part("lista", [sys.executable, "-c", "pass"], tmp_path / "lista.log", dict(os.environ), quiet=True)]
-    parts += [run_tests.Part(f"p{n}", [sys.executable, "-c", code], tmp_path / f"p{n}.log", dict(os.environ)) for n in range(3)]
+    parts += [run_tests.Part(f"p{n}", [sys.executable, "-c", code(n)], tmp_path / f"p{n}.log", dict(os.environ)) for n in range(3)]
     assert set(run_tests.run_parts("amostra", parts, 1, tmp_path, 0, run_tests.Peaks()).values()) == {0}
     assert log.read_text() == "+-" * 3
 

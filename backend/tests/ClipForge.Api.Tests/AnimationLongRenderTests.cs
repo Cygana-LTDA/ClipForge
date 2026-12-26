@@ -10,18 +10,12 @@ namespace ClipForge.Api.Tests;
 /// </summary>
 public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved saved) : IClassFixture<AnimationLongRenderTests.Saved>
 {
-    /// <summary>A database, a saved revision of two chunks and its first job, made once for the file: creating them is not what the tests check.</summary>
+    /// <summary>A database with a first project, made once for the file: creating it is not what the tests check. Each test saves its own revision:
+    /// the runner times a slow test twice over the same fixture, and a revision the first pass rendered has nothing left to resume.</summary>
     public sealed class Saved : IDisposable
     {
         internal AnimationSandbox Sandbox { get; } = new();
-        internal AnimationProject Project { get; }
-        internal AnimationRevision Revision { get; }
-        internal Models.Job First { get; }
-        public Saved()
-        {
-            (Project, Revision) = Sandbox.SavedAsync(400).GetAwaiter().GetResult();
-            First = Sandbox.Renderer.CreateAsync(Project.Id, Revision.Id, "draft", default).GetAwaiter().GetResult();
-        }
+        public Saved() => Sandbox.SavedAsync(400).GetAwaiter().GetResult();
         public void Dispose() => Sandbox.Dispose();
     }
 
@@ -30,7 +24,9 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
     [Fact]
     public async Task Finished_chunks_survive_a_cancellation_and_the_next_job_gets_them_until_it_completes()
     {
-        var (sandbox, project, revision, first) = (saved.Sandbox, saved.Project, saved.Revision, saved.First);
+        var sandbox = saved.Sandbox;
+        var (project, revision) = await sandbox.SavedAsync(400);
+        var first = await sandbox.Renderer.CreateAsync(project.Id, revision.Id, "draft", default);
         var chunks = sandbox.Store.RenderChunksPath(revision.Id, "draft");
         var started = new TaskCompletionSource();
         sandbox.Processes.Renderer = async (_, _, _, ct) =>
@@ -62,7 +58,7 @@ public sealed class AnimationLongRenderTests(AnimationLongRenderTests.Saved save
         Assert.True(meter.Reused);                                  // the reservation of a whole render is not lowered by its end
         await sandbox.SetStatusAsync(second.Id, Models.JobStatus.Completed);
 
-        Assert.Equal([chunks, chunks], sandbox.Processes.Limits.Select(call => call.ResumeDir));
+        Assert.Equal([chunks, chunks], sandbox.Processes.Limits.TakeLast(2).Select(call => call.ResumeDir));
         Assert.False(Directory.Exists(chunks));
         Assert.Equal(300, (await sandbox.Renderer.GetStatusAsync(second.Id, default))!.Output!.ResumedFrames);
     }
