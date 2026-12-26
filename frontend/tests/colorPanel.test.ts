@@ -234,6 +234,25 @@ test('cancelling a reading, by the button or by Esc, ends the request and leaves
   assert.deepEqual(await page.evaluate(`[${panel}.open, window.questions, document.querySelector('.color-answer')]`), [true, 0, null])
 })
 
+test('a proposal that was not accepted, or a face being followed, is not left behind without a question', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(named('Exposição'))
+  await page.key('ArrowUp')
+  await page.click(button('Corrigir (Auto Color)'))
+  await page.click(button('Medir e propor'))
+  await answered()
+  for (const [index, words] of ['Gravar nova versão', 'Adicionar ao lote', 'Fechar'].entries()) {
+    await page.click(`document.querySelector('.color-actions').children[${2 - index}]`)
+    assert.deepEqual(await page.evaluate(`[window.questions, window.saved.length, ${panel}?.open]`), [index + 1, 0, true], words)
+  }
+  await openPanel(masked({ id: 'j', type: 'ellipse' }), '&stuck')
+  await page.until('document.querySelector(".color-window")')
+  await page.click(button('Seguir o rosto desta janela'))
+  await page.until('window.asked.some(item => item.url.endsWith("/reviews"))')
+  await page.click(button('Fechar'))
+  assert.deepEqual(await page.evaluate(`[window.questions, ${panel}?.open]`), [1, true])
+})
+
 test('the marks of a match are made with the keyboard, on the two segments, and go in the request', { skip }, async () => {
   await openPanel(adjust)
   await page.click(button('Igualar (Color Match)'))

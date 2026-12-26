@@ -239,8 +239,10 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     })
     setPartId(entered)
   }
+  /** What closing the panel would throw away besides the colour: it closes after a version is saved too. The cut-out of a person goes on without it. */
+  const unfinished = auto.run ? 'a medida que está correndo' : auto.ready.length ? 'a proposta que você ainda não aceitou' : work.work?.mode === 'mask-follow' ? 'a janela que está seguindo o rosto' : ''
   function close() {
-    if (busy || (dirty && !window.confirm('Descartar as alterações não salvas?'))) return
+    if (busy || ((dirty || unfinished) && !window.confirm(!unfinished ? 'Descartar as alterações não salvas?' : dirty ? `Descartar as alterações não salvas e ${unfinished}?` : `Descartar ${unfinished}?`))) return
     closing.current = true
     onClose()
   }
@@ -274,6 +276,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   }, [])
 
   async function finish(action: 'save' | 'stage') {
+    if (unfinished && !window.confirm(`O painel fecha, e ${unfinished} fica de fora. Continuar assim mesmo?`)) return
     setBusy(true)
     setError('')
     try {
