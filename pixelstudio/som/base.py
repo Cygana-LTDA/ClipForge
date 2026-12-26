@@ -67,8 +67,42 @@ def sala(pos, rt60=.65, tamanho=(8.4, 6.6, 3.5), semente=5, difuso=.32):
     return out
 
 
+def _so_pequenos(n):
+    """Se n só tem fatores até 11: a FFT de um tamanho com um primo grande leva várias vezes mais tempo."""
+    for q in (2, 3, 5, 7, 11):
+        while n % q == 0:
+            n //= q
+    return n == 1
+
+
+@lru_cache(maxsize=32)
+def _tamanho(n):
+    """O primeiro tamanho de FFT rápido a partir de n."""
+    q = -(-n // 64)
+    while not _so_pequenos(q):
+        q += 1
+    return 64 * q
+
+
+BORDA = SR // 2      # depois de meio segundo, o que sobra da resposta de qualquer filtro daqui e de compor.py soma menos de -100 dB
+
+
+def filtra(x, ganho):
+    """x vezes ganho(m), a resposta do filtro na grade da rfft de m amostras. A conta é circular nas n amostras de x, como sempre foi
+    nas músicas aprovadas: para usar um tamanho rápido, o som cresce com o próprio começo depois do fim e o próprio fim antes do
+    começo, e não com zeros, que mudariam as pontas. Uma linha por vez, para não guardar o espectro das duas."""
+    n = x.shape[-1]
+    if n <= 4 * BORDA or _so_pequenos(n):
+        return np.fft.irfft(np.fft.rfft(x, axis=-1) * ganho(n), n, axis=-1)
+    m = _tamanho(n + 2 * BORDA)
+    g, y = ganho(m), np.empty(x.shape)
+    for c in np.ndindex(x.shape[:-1]):
+        y[c] = np.fft.irfft(np.fft.rfft(np.concatenate([x[c], x[c][:m - n - BORDA], x[c][-BORDA:]])) * g, m)[:n]
+    return y
+
+
 def convolve(x, ir):
-    m = 1 << int(np.ceil(np.log2(len(x) + ir.shape[1])))
+    m = _tamanho(len(x) + ir.shape[1])
     X = np.fft.rfft(x, m)
     return np.stack([np.fft.irfft(X * np.fft.rfft(h, m), m)[:len(x)] for h in ir])
 
@@ -140,13 +174,18 @@ def u(x):
     return x / (np.abs(x).max() + 1e-12)
 
 
-def _k(x):
-    """Ponderação K (BS.1770) aplicada na frequência."""
-    n = x.shape[-1]
+@lru_cache(maxsize=1)      # o limitador mede o volume da mesma música várias vezes
+def _curva_k(n):
     z = np.exp(-2j * np.pi * np.fft.rfftfreq(n, 1 / SR) / SR)
     h = (1.53512485958697 - 2.69169618940638 * z + 1.19839281085285 * z ** 2) / (1 - 1.69065929318241 * z + .73248077421585 * z ** 2)
     h *= (1 - 2 * z + z ** 2) / (1 - 1.99004745483398 * z + .99007225036621 * z ** 2)
-    return np.fft.irfft(np.fft.rfft(x, axis=-1) * h, n, axis=-1)
+    h.flags.writeable = False
+    return h
+
+
+def _k(x):
+    """Ponderação K (BS.1770) aplicada na frequência."""
+    return filtra(x, _curva_k)
 
 
 def lufs(x):
