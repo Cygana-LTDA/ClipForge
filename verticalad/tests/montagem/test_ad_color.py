@@ -334,6 +334,20 @@ def test_a_source_that_changes_what_is_converted_makes_the_base_again(tmp_path, 
     assert before == after                              # the receipts of the ads made before stay
 
 
+@pytest.mark.parametrize("layers,shape,made", [
+    ((LIGHT,), "plain", LOOK), ((HLG, LIGHT), "plain", WHOLE), ((HLG, LIGHT), "layers", CONVERSION), ((HLG, LIGHT), "layers", LOOK), ((RISING,), "plain", MOVING), ((RISING,), "slow", MOVING)])
+def test_the_base_is_kept_by_the_tables_and_not_by_the_version_of_the_program(tmp_path, monkeypatch, fake_program, layers, shape, made):
+    """Another program that makes the same tables keeps the base, and one that makes another table of the same grade does not."""
+    ed = ad(tmp_path, monkeypatch, grade(*layers), shape, "auto", **({"matrix": "bt2020nc", "transfer": "hlg"} if HLG in layers else {}))
+    before = build.base_receipt(ed, tmp_path).key
+    monkeypatch.setattr(adcolor, "program", lambda: (None, "outro programa"))
+    assert build.base_receipt(ed, tmp_path).key == before
+    answer = adcolor.ask
+    monkeypatch.setattr(adcolor, "ask", lambda args, doc: json.loads(json.dumps(answer(args, doc)).replace(made, made.replace("0", "1") if "0" in made else made.replace("e", "f"))))
+    monkeypatch.setattr(adcolor, "program", lambda: (None, "mais um programa"))
+    assert build.base_receipt(ed, tmp_path).key != before
+
+
 def test_a_technical_table_that_is_missing_stops_the_build_at_the_check(tmp_path, monkeypatch, color_program):
     lut = {"id": "tecnica", "type": "lut", "options": {"table": "b" * 64, "role": "technical", "expects": "s-log3-cine", "produces": "bt709"}}
     ed = ad(tmp_path, monkeypatch, grade(lut, LIGHT), tonemap="auto", matrix="", silent=True)

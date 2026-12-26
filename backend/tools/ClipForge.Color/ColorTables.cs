@@ -84,11 +84,12 @@ public static class ColorTables
     private static ColorFile Still(GradeDocument grade, int size, Func<string, CubeLut?> find, string folder)
     {
         var table = GradeTable.Bake(grade, size, CubeLut.Context(find));
-        var name = $"cor-{Name(table.Values.Span)}-{size}.cube";
-        Write(Path.Combine(folder, name), stream =>
+        var name = $"cor-{Name(SHA256.HashData(MemoryMarshal.AsBytes(table.Values.Span)))}-{size}.cube";
+        if (!File.Exists(Path.Combine(folder, name))) Write(folder, stream =>
         {
             using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16, leaveOpen: true);
             table.WriteCube(writer);
+            return name;
         });
         return new(name, size, 0, null, null, null, true);
     }
@@ -101,44 +102,47 @@ public static class ColorTables
             throw new ArgumentException($"A cor animada pede mais de {MaxMoving} tabelas neste trecho. Encurte a animação ou divida o trecho.");
         var context = CubeLut.Context(find);
         var size = GradeMotion.Size(grade, find);
-        // Some of the tables stand for all of them: a formula that changed gives other names, and nobody makes hundreds of tables to learn a name.
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{Grading.Signature(grade)} {size} {clock} {count}")));
-        foreach (var sample in Spread(clocks)) hash.AppendData(MemoryMarshal.AsBytes(GradeTable.Bake(Grading.At(grade, sample), size, context).Values.Span));
-        var name = $"cor-{Convert.ToHexStringLower(hash.GetHashAndReset())[..32]}-{size}.f32";
-        var path = Path.Combine(folder, name);
         var bytes = GradeMotion.Bytes(size) * clocks.Length;
-        if (!later && !File.Exists(path))
+        string name;
+        if (later) name = Made(Stream.Null);
+        else
         {
             var free = new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace;
             if (free < bytes + Spare)
                 throw new IOException(FormattableString.Invariant($"As tabelas da cor animada precisam de {(bytes + Spare) / 1e9:F1} GB livres no disco, e há {free / 1e9:F1} GB. Libere {(bytes + Spare - free) / 1e9:F1} GB."));
-            Write(path, stream =>
-            {
-                foreach (var picture in GradeMotion.Pictures(grade, clocks, size, context)) stream.Write(picture.Span);
-            });
+            name = Write(folder, Made);
         }
-        return new(name, size, clocks.Length, GradeMotion.Side(size), GradeMotion.Times(clocks), bytes, File.Exists(path));
+        return new(name, size, clocks.Length, GradeMotion.Side(size), GradeMotion.Times(clocks), bytes, File.Exists(Path.Combine(folder, name)));
+
+        // The name comes from every table, also when none is written: the ad keeps its pictures by this name, and a formula that changed only between
+        // some samples would leave an old picture passing for a new one. Making the tables takes less than drawing the picture again.
+        string Made(Stream stream)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            foreach (var picture in GradeMotion.Pictures(grade, clocks, size, context))
+            {
+                hash.AppendData(picture.Span);
+                stream.Write(picture.Span);
+            }
+            return $"cor-{Name(hash.GetHashAndReset())}-{size}.f32";
+        }
     }
 
-    private static IEnumerable<long> Spread(long[] clocks)
-    {
-        var some = Math.Min(5, clocks.Length);
-        return Enumerable.Range(0, some).Select(index => clocks[index * (clocks.Length - 1) / Math.Max(1, some - 1)]).Distinct();
-    }
-
-    private static string Name(ReadOnlySpan<float> values) => Convert.ToHexStringLower(SHA256.HashData(MemoryMarshal.AsBytes(values)))[..32];
+    private static string Name(byte[] hash) => Convert.ToHexStringLower(hash)[..32];
 
     /// <summary>Whole or not at all, and never over a file that another build may be reading.</summary>
-    private static void Write(string path, Action<Stream> write)
+    /// <param name="write">Gives the name of the file, which may only be known when it ends.</param>
+    private static string Write(string folder, Func<Stream, string> write)
     {
-        if (File.Exists(path)) return;
-        var making = $"{path}.{Guid.NewGuid():N}.partial";
+        var making = Path.Combine(folder, $"cor-{Guid.NewGuid():N}.partial");
         try
         {
-            using (var stream = new FileStream(making, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16)) write(stream);
+            string name;
+            using (var stream = new FileStream(making, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16)) name = write(stream);
+            var path = Path.Combine(folder, name);
             try { File.Move(making, path); }
             catch (IOException) when (File.Exists(path)) { }
+            return name;
         }
         finally { File.Delete(making); }
     }

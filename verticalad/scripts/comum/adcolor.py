@@ -463,12 +463,14 @@ def match(reference, shot) -> dict:
 
 
 def identity(ed):
-    """What the colour of the whole ad depends on, for a cache key."""
+    """What the edit says of the colour of the whole ad, for a cache key. With a clipforge.grade it is not everything: the formulas are in the program, and
+    who keeps a picture adds the filters that drew it (build.colour_key), which name each table by its content. The version of the program
+    does not enter: most changes of the Core leave the tables as they were."""
     grade = ed.data.get("grade")
     if not is_document(grade):
         return adlib.grade_filter(grade)
     # What `converts` reads of a source: a recording that becomes a screen loses the conversion with nothing else changed in the edit.
-    return ["clipforge.grade", program()[1], grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
+    return ["clipforge.grade", grade, sorted([s.id, s.kind, s.tonemap] for s in ed.sources.values())]
 
 
 def check(ed) -> None:

@@ -2007,11 +2007,43 @@ def layer_stamps(ed: adlib.Edit, k: adlib.Take) -> list:
     return out
 
 
+def take_colour(ed: adlib.Edit, i: int, k: adlib.Take, tonemap: bool) -> adcolor.Colour:
+    """The colour of the plate of take `i`."""
+    document = adcolor.is_document(ed.data.get("grade"))
+    lead = int(round(ed.lead * ed.fps)) if i == 0 else 0
+    # the frames of the ad this plate shows, the intro lead included: what the keys of a grade count
+    shown = {"clock": int(round(k.out * ed.fps)) - lead, "count": k.frames + lead} if document else {}
+    colour = adcolor.plate(ed, k, tonemap, split=bool(k.layers), **shown)
+    if colour.moving and k.video_ramp:
+        # the ramp picks frames out of the filtered ones, so a colour that follows the ad goes over the picked sequence
+        colour = adcolor.plate(ed, k, tonemap, split=True, **shown)
+    return colour
+
+
+def colour_key(ed: adlib.Edit):
+    """The colour in the key of the base. A clipforge.grade enters with the filters that draw it in each take and layer, where a table is named by
+    its content: a program that makes the same tables keeps the base, and one that makes others does not. An ad with a look of its own keeps the key of always."""
+    said = adcolor.identity(ed)
+    if not adcolor.is_document(ed.data.get("grade")):
+        return said
+
+    def tonemap(source: adlib.Source, asked: str) -> bool:
+        return wants_tonemap(asked, lambda: bool(adcolor.marks_of(source.path).transfer))
+
+    def drawn(i: int, k: adlib.Take) -> list | None:
+        shown = [ed.sources[sid] for sid in (k.video_source, *(ly["source"] for ly in k.layers or []))]
+        if not all(s.path.is_file() for s in shown):
+            return None                                # its stamp is empty too, and the stage that reads it says what is missing
+        colour = take_colour(ed, i, k, tonemap(shown[0], k.video_tonemap))
+        return [colour.under, colour.look, [adcolor.layer(ed, s, tonemap(s, s.tonemap), f"cam{n}").under for n, s in enumerate(shown[1:])]]
+    return [*said, [drawn(i, k) for i, k in enumerate(ed.takes)]]
+
+
 def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageReceipt:
     """Receipt of base.mp4 and the take plates in <work> (stage_base; build.py --plan reads it too)."""
     lead_frames = int(round(ed.lead * ed.fps))
     key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
-                    ed.end_frames, ed.total_frames, adcolor.identity(ed),
+                    ed.end_frames, ed.total_frames, colour_key(ed),
                     [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
                      + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
                      # only when present, so the base key of edits without redact is unchanged
@@ -2165,13 +2197,9 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         lf = lead_frames if i == 0 else 0
         ramp = k.video_ramp
         tonemap = wants_tonemap(k.video_tonemap, lambda: hdr_of(k))
-        # the frames of the ad this plate shows, the intro lead included: what the keys of a grade count
-        shown = {"clock": int(round(k.out * ed.fps)) - lf, "count": k.frames + lf} if adcolor.is_document(ed.data.get("grade")) else {}
-        colour = adcolor.plate(ed, k, tonemap, split=bool(k.layers), **shown)
+        colour = take_colour(ed, i, k, tonemap)
         post_look = ""
         if colour.moving and ramp:
-            # the ramp picks frames out of the filtered ones, so a colour that follows the ad goes over the picked sequence
-            colour = adcolor.plate(ed, k, tonemap, split=True, **shown)
             post_look = ",".join(_finish_filters(ed, k, colour))
             vf = ",".join(_reframe_filters(ed, k, colour) + ["setsar=1"])
         else:
