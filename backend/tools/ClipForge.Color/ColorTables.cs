@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using ClipForge.Core.Color;
+using ClipForge.Core.Editing;
 
 namespace ClipForge.Color;
 
@@ -46,16 +47,12 @@ public sealed record ColorFile(string File, int Size, int Tables, int? Side, str
 /// <param name="Conversion">The conversion of the recording in the whole grade, also when another part was asked for.</param>
 public sealed record ColorAnswer(string Signature, bool Animated, ColorConversion? Conversion, IReadOnlyList<ColorFile> Stages, IReadOnlyList<GradeNotice> Notices);
 
-/// <summary>From a grade to the files of <c>lut3d</c> and <c>haldclut</c>. The formulas, the number of tables and their points come from the Core. How a moving colour is
-/// written follows docs/index.html#cor-render, as in the Edição.</summary>
+/// <summary>From a grade to the files of <c>lut3d</c> and <c>haldclut</c>. The formulas, the number of tables, their points and how a moving colour is written come from the
+/// Core, as in the Edição (docs/index.html#cor-render).</summary>
 public static class ColorTables
 {
     /// <summary>One minute at 30 frames a second: 3 GB in the small size.</summary>
-    public const int MaxMoving = 1800;
-    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: these are the levels 6, 8, 9, 10 and 11 of <c>haldclut</c>. The last three are only for
-    /// an imported table, whose corners fall between the points of the others.</summary>
-    private static readonly int[] sizes = [36, 64, 81, 100, 121];
-    private const int OrdinarySizes = 2;
+    public const int MaxMoving = SequenceFinishing.MaxGradeFrames;
     /// <summary>Room to leave on the disk besides the tables.</summary>
     private const long Spare = 1L << 30;
 
@@ -98,26 +95,19 @@ public static class ColorTables
 
     private static ColorFile Moving(GradeDocument grade, long clock, long count, Func<string, CubeLut?> find, string folder, bool later)
     {
-        // Only the frames where the colour changes, and always the first one: a pause costs nothing.
-        var clocks = new List<long>();
-        string? before = null;
-        for (var frame = clock; frame < clock + count; frame++)
-        {
-            var now = Grading.Signature(Grading.At(grade, frame));
-            if (now != before && clocks.Count == MaxMoving)
-                throw new ArgumentException($"A cor animada pede mais de {MaxMoving} tabelas neste trecho. Encurte a animação ou divida o trecho.");
-            if (now != before) clocks.Add(frame);
-            before = now;
-        }
+        // One more than the most: a long animation is refused without walking all of it.
+        var clocks = GradeMotion.Frames(grade, clock, count).Take(MaxMoving + 1).ToArray();
+        if (clocks.Length > MaxMoving)
+            throw new ArgumentException($"A cor animada pede mais de {MaxMoving} tabelas neste trecho. Encurte a animação ou divida o trecho.");
         var context = CubeLut.Context(find);
-        var size = Size(grade, context);
+        var size = GradeMotion.Size(grade, find);
         // Some of the tables stand for all of them: a formula that changed gives other names, and nobody makes hundreds of tables to learn a name.
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{Grading.Signature(grade)} {size} {clock} {count}")));
         foreach (var sample in Spread(clocks)) hash.AppendData(MemoryMarshal.AsBytes(GradeTable.Bake(Grading.At(grade, sample), size, context).Values.Span));
         var name = $"cor-{Convert.ToHexStringLower(hash.GetHashAndReset())[..32]}-{size}.f32";
         var path = Path.Combine(folder, name);
-        var bytes = 3L * sizeof(float) * size * size * size * clocks.Count;
+        var bytes = GradeMotion.Bytes(size) * clocks.Length;
         if (!later && !File.Exists(path))
         {
             var free = new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace;
@@ -125,50 +115,16 @@ public static class ColorTables
                 throw new IOException(FormattableString.Invariant($"As tabelas da cor animada precisam de {(bytes + Spare) / 1e9:F1} GB livres no disco, e há {free / 1e9:F1} GB. Libere {(bytes + Spare - free) / 1e9:F1} GB."));
             Write(path, stream =>
             {
-                var points = size * size * size;
-                var picture = new float[3 * points];
-                foreach (var at in clocks)
-                {
-                    var values = GradeTable.Bake(Grading.At(grade, at), size, context).Values.Span;
-                    // The planes in the order of FFmpeg: green, blue and red.
-                    for (var index = 0; index < points; index++)
-                        (picture[index], picture[points + index], picture[2 * points + index]) = (values[3 * index + 1], values[3 * index + 2], values[3 * index]);
-                    stream.Write(MemoryMarshal.AsBytes(picture.AsSpan()));
-                }
+                foreach (var picture in GradeMotion.Pictures(grade, clocks, size, context)) stream.Write(picture.Span);
             });
         }
-        return new(name, size, clocks.Count, (int)Math.Round(Math.Pow(size, 1.5)), Times(clocks), bytes, File.Exists(path));
+        return new(name, size, clocks.Length, GradeMotion.Side(size), GradeMotion.Times(clocks), bytes, File.Exists(path));
     }
 
-    /// <summary>The fewest points with which 99 colours in a hundred stay within a level of 255. Asked of the whole grade and not of the stretch, so that every take
-    /// has the same size.</summary>
-    private static int Size(GradeDocument grade, GradeContext context)
+    private static IEnumerable<long> Spread(long[] clocks)
     {
-        var known = grade.Layers.Any(layer => layer.Type == "lut") ? sizes : sizes[..OrdinarySizes];
-        return known[..^1].FirstOrDefault(size => GradeStages.Clocks(grade).All(clock => GradeStages.Fold(Grading.Compile(Grading.At(grade, clock), context), size).Ninetynine <= 1), known[^1]);
-    }
-
-    private static IEnumerable<long> Spread(List<long> clocks)
-    {
-        var some = Math.Min(5, clocks.Count);
-        return Enumerable.Range(0, some).Select(index => clocks[index * (clocks.Count - 1) / Math.Max(1, some - 1)]).Distinct();
-    }
-
-    /// <summary>Tables in a row differ by one frame, and each pause adds its length.</summary>
-    internal static string Times(IReadOnlyList<long> clocks)
-    {
-        var runs = new List<(int First, long Shift)>();
-        for (var index = 0; index < clocks.Count; index++)
-            if (clocks[index] - clocks[0] - index is var shift && (runs.Count == 0 || runs[^1].Shift != shift)) runs.Add((index, shift));
-        return Tree(CollectionsMarshal.AsSpan(runs));
-
-        // Balanced: FFmpeg refuses an expression a hundred levels deep.
-        static string Tree(ReadOnlySpan<(int First, long Shift)> runs)
-        {
-            if (runs.Length == 1) return FormattableString.Invariant($"N+{runs[0].Shift}");
-            var half = runs.Length / 2;
-            return FormattableString.Invariant($"if(lt(N,{runs[half].First}),{Tree(runs[..half])},{Tree(runs[half..])})");
-        }
+        var some = Math.Min(5, clocks.Length);
+        return Enumerable.Range(0, some).Select(index => clocks[index * (clocks.Length - 1) / Math.Max(1, some - 1)]).Distinct();
     }
 
     private static string Name(ReadOnlySpan<float> values) => Convert.ToHexStringLower(SHA256.HashData(MemoryMarshal.AsBytes(values)))[..32];

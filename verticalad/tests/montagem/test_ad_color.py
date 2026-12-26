@@ -263,6 +263,22 @@ def test_a_colour_that_moves_goes_over_the_frames_a_ramp_picked(tmp_path, monkey
     assert "movie=" not in seen["vf"] and "movie=" in seen["post"] and seen["post"].index("movie=") < seen["post"].index("unsharp")
 
 
+def test_the_filters_of_ffmpeg_are_the_ones_of_the_edicao():
+    """GradeGraph.cs writes the same filters in C#, and SequenceGradeTests reads the same example: whoever changes one of the two changes the example, and
+    the other side fails."""
+    example = json.loads((adlib.MODULE_DIR.parent / "backend/tests/ClipForge.Api.Tests/Fixtures/color-filter.json").read_text(encoding="utf-8"))
+    still = {"stages": [{"file": LOOK, "size": 65, "tables": 0}]}
+    for matrix, back in example["back"].items():
+        assert adcolor.through(still, 30, "x", matrix).startswith(f"{example['still']},{back},setparams=".replace("{table}", f"<{LOOK}>"))
+    assert adcolor.through(still, 30, "x", "bt709", "bt709").startswith(example["stillFromLog"].replace("{table}", f"<{LOOK}>") + ",")
+
+    moving = example["moving"]
+    picture, tables, joined = adcolor.through({"stages": [{"file": MOVING, "size": 36, "tables": 6, "side": 216, "times": "N+0"}]}, 30, "x", "bt709").split(";")
+    assert picture.endswith(f",{moving['picture']}[x0q]")
+    assert f"pixel_format={moving['tablesFormat']}\\:" in tables and tables.endswith(moving["tablesClock"].replace("{times}", "N+0") + "[x0t]")
+    assert joined == f"[x0q][x0t]{moving['apply']},{adcolor.back('bt709')}"
+
+
 # ------------------------------------------------------------------ names, files and the program
 
 def test_keys_name_the_table_and_ffmpeg_gets_its_path(tmp_path, monkeypatch, fake_program):

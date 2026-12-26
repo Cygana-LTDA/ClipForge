@@ -40,8 +40,8 @@ NO_LOOK = object()               # `grade` of `plate`: only what turns the recor
 TOKEN = re.compile(r"<(cor-[0-9a-f]{32}-\d+\.(?:cube|f32))>")
 UNUSED_DAYS = {".f32": 1, ".cube": 30}      # a moving table takes gigabytes; the plate it drew is what stays
 # What FFmpeg calls a matrix in ffprobe -> in `scale`.
-MATRICES = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470", "smpte240m": "smpte240m", "fcc": "fcc",
-            "bt2020nc": "bt2020", "bt2020c": "bt2020"}
+MATRICES = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470bg", "smpte240m": "smpte240m", "fcc": "fcc",
+            "bt2020nc": "bt2020nc", "bt2020c": "bt2020"}
 TRANSFERS = {"arib-std-b67": "hlg", "smpte2084": "pq"}
 AS_BT709 = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 TYPE_NAMES = {"hdr": "de HDR", "log": "de Log", "lut": "por LUT técnica"}

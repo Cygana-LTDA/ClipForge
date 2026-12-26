@@ -94,12 +94,12 @@ internal sealed class GradeGraph(GradeInputs inputs)
         }
         var moving = SequenceGrades.Moving(stage.Part, clock, count, stage.Size, inputs.Luts);
         files.Add(moving);
-        var side = (int)Math.Round(Math.Pow(moving.Size, 1.5));
+        var side = GradeMotion.Side(moving.Size);
         // A raw file and not a pipe: FFmpeg opens every input before it draws, and a pipe that waits for its turn would lock the run.
         var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "gbrpf32le",
             "-video_size", $"{side}x{side}", "-framerate", $"{SequenceRenderPlan.Fps}", "-i", moving.Name]);
         graph.Add($"{line}[plain{name}]");
-        graph.Add($"[{input}:0]settb=1/{SequenceRenderPlan.Fps},setpts='{SequenceGrades.Times(moving)}'[tables{name}]");
+        graph.Add($"[{input}:0]settb=1/{SequenceRenderPlan.Fps},setpts='{GradeMotion.Times(moving.Clocks)}'[tables{name}]");
         return $"[plain{name}][tables{name}]haldclut=interp=tetrahedral,settb=1/{SequenceRenderPlan.Fps}";
     }
 
@@ -333,7 +333,7 @@ internal sealed class GradeGraph(GradeInputs inputs)
             var picture = file.Picture!;
             var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "gray16le",
                 "-video_size", $"{picture.Width}x{picture.Height}", "-framerate", $"{SequenceRenderPlan.Fps}", "-i", file.Name]);
-            return new(Add($"[{input}:0]settb=1/{SequenceRenderPlan.Fps},setpts='{SequenceGrades.Times(file)}'{Whole(picture.Width, picture.Height)}"), false);
+            return new(Add($"[{input}:0]settb=1/{SequenceRenderPlan.Fps},setpts='{GradeMotion.Times(file.Clocks)}'{Whole(picture.Width, picture.Height)}"), false);
         }
 
         private Mask Range(GradeDocument grade, GradeMaskPart part, Pad read, double none, double whole)

@@ -1,0 +1,20 @@
+{
+  "about": "The filters of FFmpeg that pass a picture through the tables of a colour, which the Edição (GradeGraph.cs) and the vertical ad (adcolor.py) write each in its own language. A test on each side compares its text with these.",
+  "still": "scale=flags=bicubic,format=gbrp16le,lut3d=file={table}:interp=tetrahedral",
+  "stillFromLog": "scale=flags=bicubic:in_color_matrix=bt709,format=gbrp16le,lut3d=file={table}:interp=tetrahedral",
+  "moving": {
+    "picture": "scale=flags=bicubic,format=gbrpf32le",
+    "tablesFormat": "gbrpf32le",
+    "tablesClock": "settb=1/30,setpts='{times}'",
+    "apply": "haldclut=interp=tetrahedral"
+  },
+  "back": {
+    "bt709": "scale=flags=bicubic:out_color_matrix=bt709:out_range=tv,format=yuv420p",
+    "smpte170m": "scale=flags=bicubic:out_color_matrix=smpte170m:out_range=tv,format=yuv420p",
+    "bt470bg": "scale=flags=bicubic:out_color_matrix=bt470bg:out_range=tv,format=yuv420p",
+    "fcc": "scale=flags=bicubic:out_color_matrix=fcc:out_range=tv,format=yuv420p",
+    "smpte240m": "scale=flags=bicubic:out_color_matrix=smpte240m:out_range=tv,format=yuv420p",
+    "bt2020nc": "scale=flags=bicubic:out_color_matrix=bt2020nc:out_range=tv,format=yuv420p",
+    "": "scale=flags=bicubic:out_color_matrix=bt601:out_range=tv,format=yuv420p"
+  }
+}

@@ -38,15 +38,16 @@ public static class GradeStages
         return Compare(exact, made.Sample, ct);
     }
 
-    private static GradeFit Compare(GradePixel exact, GradePixel made, CancellationToken ct)
+    /// <param name="count">How many colours are tried.</param>
+    /// <param name="start">Where the walk over the cube starts.</param>
+    internal static GradeFit Compare(GradePixel exact, GradePixel made, CancellationToken ct, int count = 20_000, double start = .5)
     {
-        const int count = 20_000;
         var errors = new double[count];
         // The additive recurrence of Martin Roberts: it covers the cube evenly, with no luck involved.
         const double a = .8191725133961645, b = .6710436067037893, c = .5497004779019703;
         Parallel.For(0, count, new ParallelOptions { CancellationToken = ct }, i =>
         {
-            var colour = new Rgb((.5 + a * i) % 1, (.5 + b * i) % 1, (.5 + c * i) % 1);
+            var colour = new Rgb((start + a * i) % 1, (start + b * i) % 1, (start + c * i) % 1);
             var (one, two) = (exact(colour).Clip(), made(colour).Clip());
             errors[i] = 255 * Math.Max(Math.Abs(one.R - two.R), Math.Max(Math.Abs(one.G - two.G), Math.Abs(one.B - two.B)));
         });
