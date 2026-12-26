@@ -29,7 +29,7 @@ public static class GradeNotices
                     Known(layer.Options?.GetValueOrDefault("produces")) ?? LutLayer.Ordinary),
                 _ => (LutLayer.Ordinary, LutLayer.Ordinary)
             };
-            if (layer.Type is "hdr" or "log" || role == LutLayer.Technical)
+            if (GradeStages.IsConversion(layer) || role == LutLayer.Technical)
             {
                 if (converted) Say("converted-twice", "A gravação já foi convertida por uma camada anterior. Converter de novo estraga a cor: deixe só uma conversão.");
                 else if (now == LutLayer.Ordinary && expects != LutLayer.Ordinary)
@@ -60,7 +60,8 @@ public static class GradeNotices
     /// field to say what it expects.
     /// </summary>
     /// <param name="find">The imported table of a SHA-256; without it, the loss of folding one is not measured.</param>
-    public static IReadOnlyList<GradeNotice> Export(GradeDocument grade, Func<string, CubeLut?>? find = null, int size = GradeTable.DefaultSize, CancellationToken ct = default)
+    /// <param name="size">The points of the file; without it, <see cref="GradeStages.Size"/>.</param>
+    public static IReadOnlyList<GradeNotice> Export(GradeDocument grade, Func<string, CubeLut?>? find = null, int? size = null, CancellationToken ct = default)
     {
         var notices = new List<GradeNotice>();
         foreach (var layer in grade.Layers.Where(GradeStages.Acts))
@@ -69,14 +70,14 @@ public static class GradeNotices
             if (layer.Mask is not null) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
             if (layer.Keys?.Where(pair => pair.Value.Any(point => point.Value != pair.Value[0].Value)).Select(pair => pair.Key).ToArray() is { Length: > 0 } moving)
                 Say("animation", $"A animação não vai ({string.Join(", ", moving)}): uma LUT guarda um momento só.");
-            if (layer.Type is "hdr" or "log" || GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical)
+            if (GradeStages.IsConversion(layer) || GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical)
                 Say("needs-source", "A LUT leva a conversão junto. Ela só serve para gravações do mesmo tipo, sem conversão antes.");
             if (GradeStages.IsLut(layer)) Say("license", "O resultado contém uma LUT importada. Confira se a licença dela deixa repassar.");
         }
         if (!grade.Layers.All(GradeStages.Acts)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
         if (find is not null && grade.Layers.Any(layer => GradeStages.Acts(layer) && GradeStages.IsLut(layer)))
         {
-            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size, ct);
+            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
             if (!fit.Fits)
                 notices.Add(new(null, "precision", FormattableString.Invariant($"Uma LUT importada perde precisão ao ser juntada: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso.")));
         }

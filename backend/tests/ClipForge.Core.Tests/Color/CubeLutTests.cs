@@ -180,6 +180,21 @@ public sealed class CubeLutTests
     }
 
     [Fact]
+    public void AConversionTakesMorePointsAndStandsApartOnlyWhenTheRestMoves()
+    {
+        var hdr = Layer("hdr", "transfer=hlg", id: "h");
+        var still = new GradeLayer("a", "adjust");
+        var moving = still with { Keys = new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, 0), new(30, 1)] } };
+        string Sizes(params GradeLayer[] layers) => string.Join(",", GradeStages.Of(Grade(layers), _ => null).Select(stage => $"{stage.Part.Layers.Count}x{stage.Size}"));
+        Assert.Equal("1x65", Sizes(still));
+        Assert.Equal("1x65", Sizes(moving));
+        Assert.Equal("2x129", Sizes(hdr, still));
+        Assert.Equal("1x129,1x65", Sizes(hdr, moving));
+        Assert.Equal("2x65", Sizes(hdr with { Enabled = false }, still));
+        Assert.Equal("2x129", Sizes(hdr with { Keys = moving.Keys }, moving));
+    }
+
+    [Fact]
     public void OnlyAStyleHasStrength()
     {
         var lut = Read("LUT_3D_SIZE 2\n" + Two.Replace('1', '0'));
