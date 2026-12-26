@@ -48,20 +48,27 @@ public sealed class VerticalAdEditSharedCasesTests
         var known = new HashSet<string>(StringComparer.Ordinal);
         foreach (var value in new[] { """[{"?": 0}]""", "1" })
         {
-            var stranger = Answer(Nobody, value);
-            // A field is known when the answer about it is not the one about a name nobody uses.
-            known.UnionWith(Names.Where(name => !known.Contains(name) && Answer(name, value) != stranger.Replace(Nobody, name, StringComparison.Ordinal)));
+            var stranger = Answer([Nobody], value);
+            // A field is known when the answer about it is not the one about a name nobody uses. Most are not: they are asked together first.
+            foreach (var some in Names.Where(name => !known.Contains(name) && !target.ContainsKey(name)).Chunk(16).Where(some => !Strangers(some)))
+                known.UnionWith(some.Where(name => !Strangers([name])));
+            known.UnionWith(Names.Where(name => !known.Contains(name) && target.ContainsKey(name) && !Strangers([name])));
+
+            bool Strangers(string[] some) => Answer(some, value).SetEquals(some.SelectMany(name => stranger.Select(said => said.Replace(Nobody, name, StringComparison.Ordinal))));
         }
         var expected = place["fields"]!.AsArray().Concat(place["later"]?.AsArray() ?? []).Select(name => name!.GetValue<string>());
         Assert.Equal(expected.Order(StringComparer.Ordinal), known.Order(StringComparer.Ordinal));
 
-        string Answer(string name, string value)
+        HashSet<string> Answer(string[] some, string value)
         {
-            var before = target[name];
-            target[name] = JsonNode.Parse(value);
-            var answer = string.Join("; ", VerticalAdEditContract.Parse(edit.ToJsonString()).Errors);
-            if (before is null) target.Remove(name);
-            else target[name] = before;
+            var before = some.Select(name => target[name]).ToArray();
+            foreach (var name in some) target[name] = JsonNode.Parse(value);
+            HashSet<string> answer = [.. VerticalAdEditContract.Parse(edit.ToJsonString()).Errors.Select(error => error.ToString())];
+            foreach (var (name, old) in some.Zip(before))
+            {
+                if (old is null) target.Remove(name);
+                else target[name] = old;
+            }
             return answer;
         }
     }
