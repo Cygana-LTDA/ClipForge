@@ -49,6 +49,7 @@ public sealed class VerticalAdMusicProcessRunner(ILogger<VerticalAdMusicProcessR
         logger.LogInformation("Executando music.py ({ArgumentCount} argumentos)", start.ArgumentList.Count);
         if (!process.Start()) throw new InvalidOperationException("Não foi possível iniciar o Python do music.py.");
         Scheduling.JobProcessPriority.Apply(process);
+        Scheduling.JobMemoryMeter.Watch(process);
         var stdout = Task.Run(async () =>
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)

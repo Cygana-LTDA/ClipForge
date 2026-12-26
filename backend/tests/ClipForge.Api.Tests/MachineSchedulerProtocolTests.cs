@@ -544,11 +544,11 @@ public sealed class MachineSchedulerJobQueueTests
                 RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         foreach (var job in new[] { narrate, listen })
-            Assert.Equal(new JobTurn(CpuVoice: cpu), await JobTurn.ReadAsync(db, job, null, default));
+            Assert.Equal(new JobTurn(CpuVoice: cpu, MemoryLabel: cpu ? null : model), await JobTurn.ReadAsync(db, job, null, default));
         Assert.Equal(new JobTurn(), await JobTurn.ReadAsync(db, Job.Create(JobKinds.Narrate), null, default));      // nothing saved: the careful row
     }
 
-    private static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)
+    internal static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
         var media = new MediaService(sandbox.Processes);

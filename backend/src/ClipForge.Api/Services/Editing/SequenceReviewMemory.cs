@@ -6,6 +6,7 @@ namespace ClipForge.Api.Services.Editing;
 /// Memory a sequence review declares to the machine queue (docs/index.html#agendador-regras). FFmpeg opens every segment, B-roll and
 /// graphic of the window at once and each one holds frames until its turn, so what weighs is how many there are and the size of
 /// their picture: one number for all asked 1.8 GB for one still image, and the same for fifty cuts that take 3.5 GB in 1080p.
+/// This is the calculation alone. The queue corrects it by what the last ones of the same mode took (docs/index.html#reserva-de-memoria).
 /// </summary>
 internal static class SequenceReviewMemory
 {

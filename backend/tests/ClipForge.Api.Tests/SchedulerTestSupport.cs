@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using ClipForge.Api.Services.Scheduling;
+using Microsoft.Extensions.Logging;
 
 namespace ClipForge.Api.Tests;
 
@@ -71,7 +72,8 @@ internal sealed class SchedulerSandbox : IDisposable
     public static JobResourceTable RealTable() =>
         JobResourceTable.Load(Path.Combine(SchedulerRepository.Root(), "scheduler", "job-resources.json"));
 
-    public MachineScheduler Create(MachineProfile? profile = null, JobResourceTable? table = null, IMachineUsageReader? usage = null)
+    public MachineScheduler Create(MachineProfile? profile = null, JobResourceTable? table = null, IMachineUsageReader? usage = null,
+        Func<IReadOnlyDictionary<int, ProcessMemory>>? processes = null, ILogger<MachineScheduler>? logger = null)
     {
         var scheduler = new MachineScheduler(new MachineSchedulerOptions
         {
@@ -82,7 +84,9 @@ internal sealed class SchedulerSandbox : IDisposable
             Profile = profile ?? MachineProfile.SafeDefault,
             Table = table ?? ParseTable(TestTable),
             Usage = usage ?? new FixedUsageReader(Usage.None),
-        });
+            Processes = processes,
+            MinMeasuredSeconds = 0,
+        }, logger);
         _created.Add(scheduler);
         return scheduler;
     }
@@ -94,6 +98,20 @@ internal sealed class SchedulerSandbox : IDisposable
 
     private static string[] Files(string folder, string pattern) =>
         Directory.Exists(folder) ? Directory.GetFiles(folder, pattern).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray() : [];
+
+    /// <summary>The lines of the history with this event, oldest first.</summary>
+    public List<JsonElement> History(string named) => File.ReadAllLines(Path.Combine(SchedulerDirectory, "history.jsonl"))
+        .Select(line => JsonDocument.Parse(line).RootElement).Where(line => line.GetProperty("event").GetString() == named).ToList();
+
+    /// <summary>What <c>job-memory.json</c> keeps: the peaks of each key, or its factors when it has no peak.</summary>
+    public Dictionary<string, double[]> Learnt()
+    {
+        var path = Path.Combine(SchedulerDirectory, JobMemory.FileName);
+        if (!File.Exists(path)) return [];
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.GetProperty("jobs").EnumerateObject().ToDictionary(job => job.Name, job =>
+            (job.Value.TryGetProperty("peaks", out var peaks) ? peaks : job.Value.GetProperty("factors")).EnumerateArray().Select(value => value.GetDouble()).ToArray());
+    }
 
     /// <summary>The sidecars of the queue, parsed.</summary>
     public List<JsonElement> ReadSidecars()
