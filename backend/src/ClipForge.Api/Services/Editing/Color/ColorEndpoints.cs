@@ -2,13 +2,47 @@ using System.Globalization;
 using System.Text.Json;
 using ClipForge.Core.Color;
 using Microsoft.AspNetCore.Mvc;
+using static ClipForge.Api.Services.Editing.SequenceEndpoints;
 
 namespace ClipForge.Api.Services.Editing;
 
 /// <summary>The colour of a sequence and what the computer keeps for every project: imported tables and saved styles (docs/index.html#api-cor).</summary>
-public static partial class SequenceEndpoints
+internal static class ColorEndpoints
 {
     private const int GradeBytes = 196_608;
+
+    /// <param name="sequence">The group of a project. Its own limit of size is added after these routes, and theirs is what counts.</param>
+    internal static void Map(WebApplication app, RouteGroupBuilder sequence)
+    {
+        sequence.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame",
+            (Guid projectId, Guid revisionId, Guid segmentId, long frame, bool? final, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
+                return Results.File(final == true ? await colors.FinalColorFrameAsync(document, segmentId, frame, null, ct)
+                    : await colors.ColorFrameAsync(document, segmentId, frame, null, null, ct), "image/png");
+            }));
+        sequence.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame", (Guid projectId, Guid revisionId, Guid segmentId, long frame, long? clock,
+            bool? final, JsonElement grade, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
+            {
+                if (final == true && clock is not null) throw new ArgumentException("clock: com final=true, o relógio é o do trecho naquele quadro. Tire clock.");
+                var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
+                var chosen = SequenceColorPreview.ReadBoth(grade);
+                return Results.File(final == true ? await colors.FinalColorFrameAsync(document, segmentId, frame, chosen, ct)
+                    : await colors.ColorFrameAsync(document, segmentId, frame, chosen.Segment, clock, ct, chosen.Sequence), "image/png");
+            }))
+            // Two grades, each as large as one may be.
+            .WithMetadata(new RequestSizeLimitAttribute(2 * GradeBytes));
+        sequence.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask", (Guid projectId, Guid revisionId, Guid segmentId, long frame, string layer, long? clock,
+            JsonElement grade, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
+                Results.File(await colors.MaskFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
+                    SequenceColorPreview.Read(grade), layer, clock, ct), "image/png")))
+            .WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+        MapSequenceColor(sequence);
+        MapColorProposals(sequence);
+        app.MapColorLibrary();
+        sequence.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceColorService colors, CancellationToken ct) => RunAsync(() => colors.ColorWhiteAsync(projectId, input, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
+    }
 
     private static void MapSequenceColor(RouteGroupBuilder sequence)
     {

@@ -1,8 +1,4 @@
-using System.Globalization;
-using System.Text.Json;
 using ClipForge.Core.Color;
-using ClipForge.Core.Editing;
-using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Editing;
 

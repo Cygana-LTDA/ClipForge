@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
-using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 

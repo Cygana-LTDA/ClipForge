@@ -1,4 +1,3 @@
-using System.Text.Json;
 using ClipForge.Core.Color;
 
 namespace ClipForge.Api.Services.Editing;

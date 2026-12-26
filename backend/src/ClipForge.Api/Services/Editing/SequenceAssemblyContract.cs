@@ -129,7 +129,7 @@ public static class SequenceAssemblyContract
                 {
                     auto = "POST revisions/{revisionId}/color/auto", match = "POST revisions/{revisionId}/color/match", skin = "POST revisions/{revisionId}/color/skin",
                     saves = false, statuses = ColorProposals.Statuses, subjects = ColorProposals.Subjects.Keys, maxSegments = SequenceAssembler.MaxSegments, maxRegions = ColorProposals.MaxRegions,
-                    maxBytes = SequenceEndpoints.ProposalBytes,
+                    maxBytes = ColorEndpoints.ProposalBytes,
                     // The reference of match and skin may be a saved shot of another project, which is only read.
                     referenceElsewhere = new[] { "projectId", "revisionId", "notLog" },
                     useWhen = "O usuário pediu para corrigir a cor, igualar tomadas ou acertar a pele.",

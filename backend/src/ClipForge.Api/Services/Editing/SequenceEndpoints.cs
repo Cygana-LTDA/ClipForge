@@ -7,7 +7,7 @@ using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValid
 
 namespace ClipForge.Api.Services.Editing;
 
-public static partial class SequenceEndpoints
+public static class SequenceEndpoints
 {
     public static void MapEditingSequences(this WebApplication app)
     {
@@ -64,34 +64,7 @@ public static partial class SequenceEndpoints
         group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background",
             (Guid projectId, Guid revisionId, Guid segmentId, SequenceService service, SequenceReviewService reviews, CancellationToken ct) => RunResultAsync(async () =>
                 Results.File(await reviews.CaptionBackgroundAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, ct), "image/jpeg")));
-        group.MapGet("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame",
-            (Guid projectId, Guid revisionId, Guid segmentId, long frame, bool? final, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
-            {
-                var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
-                return Results.File(final == true ? await colors.FinalColorFrameAsync(document, segmentId, frame, null, ct)
-                    : await colors.ColorFrameAsync(document, segmentId, frame, null, null, ct), "image/png");
-            }));
-        group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame", (Guid projectId, Guid revisionId, Guid segmentId, long frame, long? clock,
-            bool? final, JsonElement grade, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
-            {
-                if (final == true && clock is not null) throw new ArgumentException("clock: com final=true, o relógio é o do trecho naquele quadro. Tire clock.");
-                var document = (await service.GetRevisionAsync(projectId, revisionId, ct)).Document;
-                var chosen = SequenceColorPreview.ReadBoth(grade);
-                return Results.File(final == true ? await colors.FinalColorFrameAsync(document, segmentId, frame, chosen, ct)
-                    : await colors.ColorFrameAsync(document, segmentId, frame, chosen.Segment, clock, ct, chosen.Sequence), "image/png");
-            }))
-            // Two grades, each as large as one may be.
-            .WithMetadata(new RequestSizeLimitAttribute(2 * GradeBytes));
-        group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask", (Guid projectId, Guid revisionId, Guid segmentId, long frame, string layer, long? clock,
-            JsonElement grade, SequenceService service, SequenceColorService colors, CancellationToken ct) => RunResultAsync(async () =>
-                Results.File(await colors.MaskFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
-                    SequenceColorPreview.Read(grade), layer, clock, ct), "image/png")))
-            .WithMetadata(new RequestSizeLimitAttribute(GradeBytes));
-        MapSequenceColor(group);
-        MapColorProposals(group);
-        app.MapColorLibrary();
-        group.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceColorService colors, CancellationToken ct) => RunAsync(() => colors.ColorWhiteAsync(projectId, input, ct)))
-            .WithMetadata(new RequestSizeLimitAttribute(196_608));
+        ColorEndpoints.Map(app, group);
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
@@ -257,10 +230,10 @@ public static partial class SequenceEndpoints
         group.WithMetadata(new RequestSizeLimitAttribute(32_768));
     }
 
-    private static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
+    internal static Task<IResult> RunAsync<T>(Func<Task<T>> operation) =>
         RunResultAsync(async () => Results.Ok(await operation()));
 
-    private static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
+    internal static async Task<IResult> RunResultAsync(Func<Task<IResult>> operation)
     {
         try { return await operation(); }
         // The first problem stays in «error», where every client already looks; the list is for fixing them in one go.

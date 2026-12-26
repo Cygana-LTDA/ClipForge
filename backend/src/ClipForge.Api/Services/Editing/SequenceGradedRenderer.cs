@@ -1,5 +1,3 @@
-using ClipForge.Core.Editing;
-
 namespace ClipForge.Api.Services.Editing;
 
 /// <summary>What a plan with colour needs on the disk before FFmpeg opens it: the tables and the cut-out of the person. Every image and every video passes by here.</summary>
