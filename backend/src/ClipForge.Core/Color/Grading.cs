@@ -194,11 +194,19 @@ public static partial class Grading
         var (first, then) = (conversions.ToArray(), steps.ToArray());
         return colour =>
         {
-            foreach (var convert in first) colour = convert(colour);
+            foreach (var convert in first) colour = Bounded(convert(colour));
             var original = colour;
-            foreach (var step in then) colour = step(original, colour);
+            foreach (var step in then) colour = Bounded(step(original, colour));
             return colour;
         };
+
+        // Past 0 and 1 a value goes on, for a later layer to bring back, but strong layers one after the other multiply it without end: at the fifth the table
+        // had an infinite number, which no interpolation survives. A thousand million is far past anything a layer can bring back.
+        static Rgb Bounded(Rgb colour)
+        {
+            const double far = 1e9;
+            return new(Math.Clamp(colour.R, -far, far), Math.Clamp(colour.G, -far, far), Math.Clamp(colour.B, -far, far));
+        }
     }
 
     /// <summary>Switched on, with some strength at some frame.</summary>
