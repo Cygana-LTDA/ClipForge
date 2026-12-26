@@ -12,6 +12,9 @@ public enum ColorPart { All, Conversion, Look }
 /// <param name="Expects">What the recording has to be: <c>hlg</c>, <c>pq</c>, a Log profile, or null when the layer does not say.</param>
 public sealed record ColorConversion(string LayerId, string Type, string? Expects)
 {
+    /// <summary>The recording is Log: a file of it that names no matrix is read as BT.709 (docs/index.html#cor-render).</summary>
+    public bool FromLog => GradeLogProfiles.Find(Expects) is not null;
+
     /// <summary>The conversions that open the list. A technical table says what it expects; one made for ordinary video converts no recording.</summary>
     internal static int Count(IReadOnlyList<GradeLayer> acting) => acting.TakeWhile(layer => From(layer) is not null).Count();
 
@@ -49,20 +52,15 @@ public static class ColorTables
 {
     /// <summary>One minute at 30 frames a second: 3 GB in the small size.</summary>
     public const int MaxMoving = 1800;
-    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: these are the levels 6, 8, 10 and 11 of <c>haldclut</c>. The last two are only for
+    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: these are the levels 6, 8, 9, 10 and 11 of <c>haldclut</c>. The last three are only for
     /// an imported table, whose corners fall between the points of the others.</summary>
-    private static readonly int[] sizes = [36, 64, 100, 121];
+    private static readonly int[] sizes = [36, 64, 81, 100, 121];
     private const int OrdinarySizes = 2;
     /// <summary>Room to leave on the disk besides the tables.</summary>
     private const long Spare = 1L << 30;
 
     internal static IEnumerable<GradeLayer> Acting(GradeDocument grade) =>
         grade.Layers.Where(layer => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true));
-
-    /// <summary>False when every colour would come back as it went.</summary>
-    internal static bool Acts(GradeDocument grade) => Acting(grade).Any(layer => layer.Keys is { Count: > 0 } || layer.Type == "lut" ||
-        layer.Blend is not (null or "normal") || layer.Input is not (null or "previous") ||
-        !GradeLayerTypes.Default.TryGet(layer.Type, out var type) || type.Compile(layer, new(grade.MathVersion)) is not null);
 
     /// <param name="clock">The first frame, on the clock of the keys.</param>
     /// <param name="count">With one frame, the answer is always still.</param>
@@ -76,7 +74,7 @@ public static class ColorTables
         if (count == 1 || !Grading.IsAnimated(asked)) asked = Grading.At(asked, clock);
 
         var files = new List<ColorFile>();
-        if (Acts(asked))
+        if (Grading.Acts(asked))
         {
             Directory.CreateDirectory(folder);
             foreach (var stage in GradeStages.Of(asked, find))
@@ -112,7 +110,7 @@ public static class ColorTables
             before = now;
         }
         var context = CubeLut.Context(find);
-        var size = Size(grade, clocks, context);
+        var size = Size(grade, context);
         // Some of the tables stand for all of them: a formula that changed gives other names, and nobody makes hundreds of tables to learn a name.
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{Grading.Signature(grade)} {size} {clock} {count}")));
@@ -142,11 +140,12 @@ public static class ColorTables
         return new(name, size, clocks.Count, (int)Math.Round(Math.Pow(size, 1.5)), Times(clocks), bytes, File.Exists(path));
     }
 
-    /// <summary>The fewest points with which 99 colours in a hundred stay within a level of 255, in some moments of the stretch.</summary>
-    private static int Size(GradeDocument grade, List<long> clocks, GradeContext context)
+    /// <summary>The fewest points with which 99 colours in a hundred stay within a level of 255. Asked of the whole grade and not of the stretch, so that every take
+    /// has the same size.</summary>
+    private static int Size(GradeDocument grade, GradeContext context)
     {
         var known = grade.Layers.Any(layer => layer.Type == "lut") ? sizes : sizes[..OrdinarySizes];
-        return known[..^1].FirstOrDefault(size => Spread(clocks).All(clock => GradeStages.Fold(Grading.Compile(Grading.At(grade, clock), context), size).Ninetynine <= 1), known[^1]);
+        return known[..^1].FirstOrDefault(size => GradeStages.Clocks(grade).All(clock => GradeStages.Fold(Grading.Compile(Grading.At(grade, clock), context), size).Ninetynine <= 1), known[^1]);
     }
 
     private static IEnumerable<long> Spread(List<long> clocks)

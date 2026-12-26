@@ -67,6 +67,7 @@ public static class SequenceAssemblyContract
             ["captions"] = ["segmentId", "enabled"],
             ["put-caption"] = ["segmentId", "cueId", "text", "fromFrame + toFrame?"],
             ["fast-fade"] = ["segmentId | null", "fast | null"],
+            ["grade-sequence"] = ["settings | null"],
             ["layout-caption"] = ["segmentId", "cueId", "text?", "position?", "clearPosition?"],
             ["delete-caption"] = ["segmentId", "cueId"], ["undo"] = [],
             ["word-captions"] = ["segmentId", "transcriptRevisionId", "contentHash", "maxWords", "startWordIndex + endWordIndex?", "position?", "texts?"],
@@ -118,6 +119,15 @@ public static class SequenceAssemblyContract
             maxTimedTitles = SequenceTitles.MaxItems, maxTitleFade = SequenceTitles.MaxFade,
             // The curves with a rhythm, where they are taken: they are written like the simple ones, in the same field.
             grade = Grading.Capabilities(), gradeMotion = new { maxFrames = SequenceFinishing.MaxGradeFrames },
+            // Where a grade goes, and the routes around it. The ones that begin with /api belong to the computer; the others, to the project.
+            gradeUse = new
+            {
+                segment = "finish-video.settings.grade", sequence = "grade-sequence.settings", notInSequence = new[] { "hdr", "log", "lut technical" }, notAnimated = new[] { "hdr", "log" },
+                routes = new { source = "GET color/source", notices = "POST color/notices", tables = "POST color/table", cube = "POST color/cube", luts = "/api/color/luts", styles = "/api/color/styles" },
+                lut = new { maxBytes = CubeLut.MaxBytes, maxPoints = CubeLut.Max3D, metadata = new[] { "title", "creator", "license", "authorization", "authorized", "accessedAt", "role", "expects", "produces",
+                    "sourceUrl?", "licenseUrl?", "restrictions?" } },
+                cubeSizes = new[] { 17, 33, 65, 129 }, style = new { put = new[] { "name", "grade" }, maxName = ColorStyles.MaxName }
+            },
             motion = new { curves = SequenceCurves.Shapes, maxFrames = SequenceCurves.MaxMovingFrames, live = SequenceLive.Parameters,
                 video = SequenceFinishing.Video.Keys, framing = true, zoom = true, title = true },
             framing = new { SequenceFraming.MaxPoints, SequenceFraming.MinSize, SequenceFraming.MinAspect,

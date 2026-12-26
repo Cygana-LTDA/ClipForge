@@ -122,32 +122,51 @@ public sealed class ColorProgramTests : IDisposable
         Assert.Equal(0, Assert.Single(Tables(Grade(Rising), "--frame", "12").GetProperty("stages").EnumerateArray()).GetProperty("tables").GetInt32());
 
     [Fact]
-    public void The_conversion_and_the_look_can_be_asked_for_apart()
+    public void The_conversion_can_be_asked_for_alone()
     {
-        // A technical table that swaps red and blue: easy to see, and it takes no time.
+        var (luts, entry) = Swap();
+        var answer = Tables(Grade($"{entry},{Light}"), "--part", "conversion", "--luts", luts);
+        Assert.Equal(Grading.Signature(Grading.Read(Grade(entry))), answer.GetProperty("signature").GetString());
+        var made = Through(answer, new(.2, .4, .7));
+        Assert.Equal((.7, .4, .2), (Math.Round(made.R, 4), Math.Round(made.G, 4), Math.Round(made.B, 4)));
+    }
+
+    [Fact]
+    public void The_whole_grade_is_the_look_over_the_conversion()
+    {
+        var (luts, entry) = Swap();
+        var whole = Through(Tables(Grade($"{entry},{Light}"), "--part", "all", "--luts", luts), new(.2, .4, .7));
+        var halves = GradeTable.Bake(Grading.Read(Grade(Light))).Sample(new(.7, .4, .2));
+        Assert.InRange(Math.Abs(whole.R - halves.R) + Math.Abs(whole.G - halves.G) + Math.Abs(whole.B - halves.B), 0, .004);
+    }
+
+    [Fact]
+    public void The_look_alone_is_the_grade_without_the_conversion()
+    {
+        var (luts, entry) = Swap();
+        var answer = Tables(Grade($"{entry},{Light}"), "--part", "look", "--luts", luts);
+        // The conversion of the whole grade is said all the same: whoever draws the look has to know that it was made below.
+        var conversion = answer.GetProperty("conversion");
+        Assert.Equal(("lut", "hlg", false), (conversion.GetProperty("type").GetString(), conversion.GetProperty("expects").GetString(), conversion.GetProperty("fromLog").GetBoolean()));
+        var alone = Tables(Grade(Light));
+        Assert.Equal(alone.GetProperty("signature").GetString(), answer.GetProperty("signature").GetString());
+        Assert.Equal(alone.GetProperty("stages").GetRawText(), answer.GetProperty("stages").GetRawText());
+    }
+
+    private Rgb Through(JsonElement answer, Rgb now)
+    {
+        foreach (var stage in answer.GetProperty("stages").EnumerateArray())
+            now = CubeLut.Read(File.ReadAllBytes(Path.Combine(folder, stage.GetProperty("file").GetString()!))).Sample(now);
+        return now;
+    }
+
+    /// <summary>A technical table that swaps red and blue: easy to see, and it takes no time.</summary>
+    private (string Luts, string Layer) Swap()
+    {
         var cube = Encoding.ASCII.GetBytes("LUT_3D_SIZE 2\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n");
         var luts = Directory.CreateDirectory(Path.Combine(folder, "luts")).FullName;
         File.WriteAllBytes(Path.Combine(luts, "troca.cube"), cube);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(cube));
-        var grade = Grade($$"""{"id":"entrada","type":"lut","options":{"table":"{{hash}}","role":"technical","expects":"hlg","produces":"bt709"} },{{Light}}""");
-
-        var (all, conversion, look) = (Part("all"), Part("conversion"), Part("look"));
-        Assert.Equal(("lut", "hlg"), (look.GetProperty("conversion").GetProperty("type").GetString(), look.GetProperty("conversion").GetProperty("expects").GetString()));
-        Assert.Equal(Grading.Signature(Grading.Read(Grade(Light))), look.GetProperty("signature").GetString());
-
-        var colour = new Rgb(.2, .4, .7);
-        var swapped = Through(conversion, colour);
-        Assert.Equal((.7, .2), (Math.Round(swapped.R, 4), Math.Round(swapped.B, 4)));
-        var (whole, halves) = (Through(all, colour), Through(look, swapped));
-        Assert.InRange(Math.Abs(whole.R - halves.R) + Math.Abs(whole.G - halves.G) + Math.Abs(whole.B - halves.B), 0, .004);
-
-        JsonElement Part(string part) => Tables(grade, "--part", part, "--luts", luts);
-        Rgb Through(JsonElement answer, Rgb now)
-        {
-            foreach (var stage in answer.GetProperty("stages").EnumerateArray())
-                now = CubeLut.Read(File.ReadAllBytes(Path.Combine(folder, stage.GetProperty("file").GetString()!))).Sample(now);
-            return now;
-        }
+        return (luts, $$"""{"id":"entrada","type":"lut","options":{"table":"{{Convert.ToHexStringLower(SHA256.HashData(cube))}}","role":"technical","expects":"hlg","produces":"bt709"} }""");
     }
 
     [Fact]

@@ -163,7 +163,7 @@ public static partial class Grading
         context = (context ?? new()) with { MathVersion = grade.MathVersion };
         var conversions = new List<GradePixel>();
         var steps = new List<Func<Rgb, Rgb, Rgb>>();
-        foreach (var layer in grade.Layers.Where(Acts))
+        foreach (var layer in grade.Layers.Where(On))
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
@@ -193,7 +193,18 @@ public static partial class Grading
         };
     }
 
-    private static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Strength) == true);
+    /// <summary>Switched on, with some strength at some frame.</summary>
+    internal static bool On(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Strength) == true);
+
+    /// <summary>The one answer to «does this change any colour?». False when the picture is the same without the grade: no filter, no table and no
+    /// conversion of the picture are needed. In doubt it is true, and the table gives the colours back.</summary>
+    public static bool Acts(GradeDocument? grade, GradeLayerTypes? types = null) => grade?.Layers.Any(layer => Acts(layer, grade.MathVersion, types)) == true;
+
+    /// <summary>The same for one layer. A layer with nothing to change still draws when its blend or its input are not the usual ones, as in <see cref="Compile"/>.
+    /// An imported table acts without being opened: nobody has to find the file to answer this.</summary>
+    internal static bool Acts(GradeLayer layer, int mathVersion = MathVersion, GradeLayerTypes? types = null) => On(layer) &&
+        (layer.Keys is { Count: > 0 } || GradeBlend.Of(layer.Blend) is not null || layer.Input == GradeBlend.Base || GradeStages.IsLut(layer) ||
+            !(types ?? GradeLayerTypes.Default).TryGet(layer.Type, out var type) || type.Compile(layer, new(mathVersion)) is not null);
 
     /// <summary>
     /// The identity of what the grade draws, for a cache: SHA-256 in lower case. It changes with any number, curve, key or
@@ -219,7 +230,7 @@ public static partial class Grading
 
         Word(Contract);
         Number(grade.MathVersion);
-        foreach (var layer in grade.Layers.Where(Acts))
+        foreach (var layer in grade.Layers.Where(On))
         {
             text.Append('L');
             Word(layer.Type);

@@ -39,7 +39,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
         (uri.Host == "localhost" || uri.Host == "127.0.0.1"))
-    .AllowAnyHeader().AllowAnyMethod()));
+    // The screen is served from another port and may only read the headers named here.
+    .AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(SequenceColorPreview.TableSizeHeader)));
 
 var app = builder.Build();
 app.UseExceptionHandler();

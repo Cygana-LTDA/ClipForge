@@ -79,6 +79,8 @@ internal static class ClipForgeServices
         services.AddSingleton<EditorActivityService>();
         services.AddSingleton<SequenceBrollAssets>();
         services.AddSingleton<SequenceMusicAssets>();
+        services.AddSingleton<ColorLuts>();
+        services.AddSingleton<ColorStyles>();
         services.AddSingleton<SequenceGraphicsAssets>();
         services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceReviewRenderer>();

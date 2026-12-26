@@ -194,7 +194,7 @@ export default function SequenceReview({ path, revision, history, stageCaptionLa
     return url.href
   }
 
-  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => key !== 'pause-cut')
+  const offered = (Object.keys(reviewModes) as Mode[]).filter(key => key !== 'pause-cut' && key !== 'color-source')
   const option = (key: Mode) => <option key={key} value={key}>{reviewModeName(key, format.name)}</option>
   const tooLong = mode === 'export' ? tooLongToExport(screen, document.durationFrames) : null
   const maxPreviewEnd = Math.min(document.durationFrames, Number(start) + 900)

@@ -45,7 +45,8 @@ def fake_program(monkeypatch):
         asked.append((args, doc))
         layers = doc["layers"]
         first = next((ly for ly in layers if ly["type"] in ("hdr", "log")), None)
-        conversion = first and {"layerId": first["id"], "type": first["type"], "expects": next(iter(first["options"].values()))}
+        conversion = first and {"layerId": first["id"], "type": first["type"], "expects": next(iter(first["options"].values())),
+                               "fromLog": first["type"] == "log"}
         if args[0] == "validate":
             return {"signature": "s", "animated": False, "acts": True, "notices": [], **({"conversion": conversion} if conversion else {})}
         part = args[args.index("--part") + 1]
@@ -164,6 +165,16 @@ def test_converting_twice_or_not_at_all_stops_the_build(tmp_path, monkeypatch, f
     ed = ad(tmp_path, monkeypatch, grade(*layers), tonemap=tonemap, transfer=transfer)
     with pytest.raises(ValueError, match=message):
         plates.arguments(ed)
+
+
+@pytest.mark.parametrize("layer,marks,read", [
+    (LOG, {"matrix": "", "silent": True}, "bt709"), (LOG, {"matrix": "bt2020nc"}, ""), (LOG, {"matrix": ""}, ""),
+    (HLG, {"matrix": "", "silent": True}, "bt2020"), (HLG, {"matrix": "bt2020nc", "transfer": "hlg"}, "")])
+@pytest.mark.parametrize("shape", ["plain", "layers"])
+def test_a_recording_that_names_no_matrix_is_read_as_the_edicao_reads_it(tmp_path, monkeypatch, fake_program, layer, marks, read, shape):
+    made = text(ad(tmp_path, monkeypatch, grade(layer, LIGHT), shape, "auto" if layer is LOG or "transfer" in marks else "on", **marks))
+    before = made[:made.index(WHOLE if shape == "plain" else CONVERSION)]
+    assert before[before.rindex("scale=flags=bicubic"):].startswith("scale=flags=bicubic" + (f":in_color_matrix={read}," if read else ",format"))
 
 
 def test_a_log_grade_converts_what_was_filmed_and_no_screen(tmp_path, monkeypatch, fake_program):
@@ -407,6 +418,24 @@ def real_tables(color_program, tables_of_the_module, monkeypatch):
     monkeypatch.setattr(adcolor, "tables_folder", lambda: tables_of_the_module)
 
 
+@pytest.fixture(scope="module")
+def drawn():
+    return {}
+
+
+@pytest.fixture
+def plain_plates(drawn):
+    """(the ad, the levels of its plate) of a take without layers, drawn once for the two tests that look at it."""
+    def make(folder, layers, tags, pix, matrix):
+        record(folder / "cam.mkv", patches(), tags, pix, matrix)
+        shutil.move(folder / "cam.mkv", folder / "cam.mp4")
+        ed = real(folder, grade(*layers))
+        if matrix not in drawn:
+            drawn[matrix] = draw(ed, folder, "placa")
+        return ed, drawn[matrix]
+    return make
+
+
 SDR_TAGS = "range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 HLG_TAGS = "range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc=arib-std-b67"
 
@@ -415,12 +444,8 @@ HLG_TAGS = "range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc=arib-s
 @pytest.mark.render
 @pytest.mark.parametrize("layers,tags,pix,matrix", [([LIGHT], SDR_TAGS, "yuv420p", "bt709"), ([HLG, LIGHT], HLG_TAGS, "yuv420p10le", "bt2020")],
                          ids=["ordinary", "hlg"])
-def test_the_plate_has_the_colour_of_the_core(tmp_path, real_tables, layers, tags, pix, matrix):
-    (tmp_path / "site.mp4").write_bytes(b"site")
-    record(tmp_path / "cam.mkv", patches(), tags, pix, matrix)
-    shutil.move(tmp_path / "cam.mkv", tmp_path / "cam.mp4")
-    ed = real(tmp_path, grade(*layers))
-    made = draw(ed, tmp_path, "placa")
+def test_the_plate_has_the_colour_of_the_core(tmp_path, real_tables, plain_plates, layers, tags, pix, matrix):
+    ed, made = plain_plates(tmp_path, layers, tags, pix, matrix)
     name, = adcolor.TOKEN.findall(" ".join(str(a) for a in plates.arguments(ed)))
     expected = coded_of(sample(adcolor.tables_folder() / name, rgb_of(levels(tmp_path / "cam.mp4", pix), matrix)))
     assert np.abs(made - expected).max() <= 2
@@ -430,9 +455,8 @@ def test_the_plate_has_the_colour_of_the_core(tmp_path, real_tables, layers, tag
 @pytest.mark.render
 @pytest.mark.parametrize("layers,tags,pix,matrix", [([LIGHT], SDR_TAGS, "yuv420p", "bt709"), ([HLG, LIGHT], HLG_TAGS, "yuv420p10le", "bt2020")],
                          ids=["ordinary", "hlg"])
-def test_the_person_and_the_take_have_the_same_colour(tmp_path, monkeypatch, real_tables, layers, tags, pix, matrix):
-    record(tmp_path / "cam.mkv", patches(), tags, pix, matrix)
-    shutil.move(tmp_path / "cam.mkv", tmp_path / "cam.mp4")
+def test_the_person_and_the_take_have_the_same_colour(tmp_path, monkeypatch, real_tables, plain_plates, layers, tags, pix, matrix):
+    _, alone = plain_plates(tmp_path, layers, tags, pix, matrix)
     shutil.copy(tmp_path / "cam.mp4", tmp_path / "site.mp4")
     # The same recording under and as the person, who covers the right half: the network is not what is tested.
     doc_shape = {"layers": [{"source": "cam", "matte": "auto", "start": 0.0}]}
@@ -450,11 +474,33 @@ def test_the_person_and_the_take_have_the_same_colour(tmp_path, monkeypatch, rea
         return {"fgr": tmp_path / "fgr.mp4", "pha": tmp_path / "pha.mp4"}
     monkeypatch.setattr(matte, "matte_frames", cut_out)
     monkeypatch.setattr(matte, "matte_key", lambda *a, **k: ("fonte", "recorte", None))
-    both = draw(ed, tmp_path, "com")
-    ed.takes[0].layers = None
-    apart = np.delete(np.abs(both - draw(ed, tmp_path, "sem")), W // CELL // 2, 1)       # the square the cut-out ends in is of both
-    # A take with layers passes through 8 bits once more, before the look and in the file of the cut-out.
+    apart = np.delete(np.abs(draw(ed, tmp_path, "com") - alone), W // CELL // 2, 1)       # the square the cut-out ends in is of both
+    # A take with layers passes through 8 bits once more before the look, and the cut-out goes to RGB of 8 bits and back for the network: that
+    # trip is most of the difference (about one level darker, before the look).
     assert apart.max() <= 3 and apart.mean() <= 0.5
+
+
+@needs_ffmpeg
+@pytest.mark.render
+@pytest.mark.parametrize("way", ["single", "blocks", "range"])
+def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_program, way):
+    """The black of the opening names no matrix: joined to it, a plate was converted, and the ad left some levels away from its own plate."""
+    (tmp_path / "cam.mp4").touch()
+    ed, plate = real(tmp_path, grade(LIGHT), tonemap="off"), tmp_path / "placa.mkv"
+    record(plate, patches(), SDR_TAGS, "yuv420p", "bt709", ed.takes[0].frames)
+    monkeypatch.setattr(build, "build_plates", lambda _ed, _work, _cache, outs: [shutil.copy(plate, out) for out in outs.values()])
+    if way == "range":
+        base = build.range_base(ed, tmp_path, None, 0, 1, tmp_path)
+    else:
+        build.stage_base(ed, tmp_path, None, blocks=way == "blocks")
+        base = tmp_path / "base.mp4"
+    assert np.abs(levels(base) - levels(plate)).max() <= 1       # the 0.3 of x264, and its luck with the noise of the 8 bits
+
+
+def test_an_ad_with_a_look_of_its_own_keeps_the_joint_it_had(tmp_path, monkeypatch):
+    ed = ad(tmp_path, monkeypatch, {"preset": "neutral"})
+    assert build.plate_join(ed) == "setsar=1"
+    assert "[1]setsar=1[s1];" in build.base_block(ed, 0, 3, tmp_path / "cam.mp4")[1]
 
 
 @needs_ffmpeg

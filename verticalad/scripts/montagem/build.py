@@ -2027,6 +2027,13 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
 
 
+def plate_join(ed: adlib.Edit) -> str:
+    """The filters of a plate on its way into the concat of the base. The black of the opening names no matrix and the plates name BT.709, so
+    FFmpeg converts every plate from one to the other there, while the delivery is marked BT.709: the picture loses some levels (measured: 1.6 on
+    average). The ads made before keep that, byte by byte. With a clipforge.grade the plate enters unnamed too and its values pass untouched."""
+    return "setsar=1,setparams=colorspace=unknown" if adcolor.is_document(ed.data.get("grade")) else "setsar=1"
+
+
 def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bool = False):
     """base.mp4 = intro black + take plates + end black. Single pass (default): one concat-filter
     encode of the whole timeline. `blocks` (build.py --blocks): one cached encode per segment, joined
@@ -2062,7 +2069,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     n = len(parts)
     filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
     for i in range(n):
-        filt.append(f"[{i + 1}]setsar=1[s{i + 1}]")
+        filt.append(f"[{i + 1}]{plate_join(ed)}[s{i + 1}]")
     if ed.end_frames:
         inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
         filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
@@ -3009,7 +3016,7 @@ def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[st
     fps = ed.fps
     if isinstance(seg, int):
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
-        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]setsar=1[s1];"
+        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]{plate_join(ed)}[s1];"
                 f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
         source = ["plate", file_digest(plate)]
     else:
@@ -3026,7 +3033,8 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     A plate segment is encoded with the single pass's own graph, its concat filter included (fed a
     zero-frame black input): FFmpeg's format negotiation in that filter converts the BT.709-tagged
     plates to the unspecified matrix of the colour source, and a plain re-encode of the plate would
-    skip that conversion and change the colours of every take against the single-pass base."""
+    skip that conversion and change the colours of every take against the single-pass base (plate_join
+    says when there is no conversion to keep)."""
     folder = blocks_folder(work, cache)
     started = time.perf_counter()
     segments, metas, reused, encoded = [], [], [], []
@@ -3285,7 +3293,7 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
         lo, hi = max(f0, start) - start, min(f1, start + n) - start
         if isinstance(seg, int):
             inputs += ["-i", str(plates[seg])]
-            filt.append(f"[{j}]setsar=1,trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS[s{j}]")
+            filt.append(f"[{j}]{plate_join(ed)},trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS[s{j}]")
         else:
             inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={(hi - lo) / ed.fps + 1}"]
             filt.append(f"[{j}]format=yuv420p,setsar=1,trim=end_frame={hi - lo}[s{j}]")

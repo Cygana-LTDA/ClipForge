@@ -115,6 +115,7 @@ public sealed partial class SequenceService
                 request.Name, updated.Graphics);
         }
         var musicAssets = await ReadMusicAsync(basis.Source.ProjectId, request.Operations, ct);
+        RequireLuts(basis, request.Operations);
         var hasAudio = basis.Source.Streams.Any(s => s.Kind == "audio");
         var hasZoom = request.Operations.Any(op => op is ZoomSegment);
         var historicalEdits = basis.Assembly is null || hasZoom ? basis.Segments.Select(s => s.EditRevisionId) : [];
@@ -298,6 +299,20 @@ public sealed partial class SequenceService
                 }
                 return null;
             }
+        }
+    }
+
+    /// <summary>A grade may only name tables that are on this computer. One already in the sequence passes: the rest of the segment stays editable.</summary>
+    private void RequireLuts(SequenceDocument basis, IReadOnlyList<AssemblyOperation> operations)
+    {
+        var known = SequenceGrades.Of(basis).SelectMany(SequenceGrades.Tables).ToHashSet(StringComparer.Ordinal);
+        for (var index = 0; index < operations.Count; index++)
+        {
+            var grade = operations[index] switch { SetVideoFinish finish => finish.Settings?.Grade, SetSequenceGrade colour => colour.Settings, _ => null };
+            // Nothing checked its layers yet.
+            if (grade?.Layers is not { } layers || layers.Contains(null!)) continue;
+            if ((luts?.Missing(grade) ?? []).FirstOrDefault(table => !known.Contains(table)) is { } missing)
+                throw new AssemblyOperationException(index, $"A LUT {missing[..Math.Min(12, missing.Length)]}… não está neste computador. Importe o arquivo antes de usá-la.");
         }
     }
 

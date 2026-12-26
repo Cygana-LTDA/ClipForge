@@ -1,0 +1,386 @@
+import type { AssemblyEntry, FinishKey, FinishKeys, FinishParameter, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
+import { currentFinish } from './sequenceFinishForm.ts'
+import { progress } from './sequenceFraming.ts'
+
+/**
+ * The document `clipforge.grade` as the screen edits it (docs/index.html#cor-tela). Names, limits and defaults come from the
+ * capabilities of the API, and no colour is computed here: the server makes the table and the picture goes through it.
+ */
+export type ColorPoint = { x: number; y: number }
+export type ColorLayer = {
+  id: string; type: string; enabled?: boolean; strength?: number
+  values?: Record<string, number>; curves?: Record<string, ColorPoint[]>; options?: Record<string, string>
+  grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: unknown; blend?: string; input?: string
+}
+export type Grade = { version: number; mathVersion: number; layers: ColorLayer[] }
+
+export type ColorCurveSpec = {
+  minX: number; maxX: number; minY: number; maxY: number
+  /** The height that changes nothing; null on the diagonal. */
+  neutral: number | null
+  ends: 'extend' | 'hold' | 'around'; minGap: number; unitX: string; unitY: string
+}
+export type ColorGridSpec = { rows: number; columns: number; default: number; min: number; max: number; unit: string }
+export type ColorLayerType = {
+  values: Record<string, FinishParameter>; curves: Record<string, ColorCurveSpec>
+  options: Record<string, { choices: string[] | null }>; grids: Record<string, ColorGridSpec>
+  /** A conversion of the recording, which comes before the other layers. */
+  first: boolean; takesStrength: boolean
+}
+export type ColorCapabilities = {
+  version: number; mathVersion: number; maxLayers: number; maxCurvePoints: number; maxKeys: number
+  strength: FinishParameter; blends: string[]; inputs: string[]; types: Record<string, ColorLayerType>
+}
+
+/** The correction itself. The other types are styles, conversions and imported tables. */
+export const ADJUST = 'adjust'
+export const STRENGTH = 'strength'
+
+// ---- Names -------------------------------------------------------------------------------------------------------------
+
+/** What a person reads, with the name used by other editors. A type that this screen does not know keeps its own name. */
+export const layerTypeNames: Record<string, { name: string; english: string; about: string }> = {
+  adjust: { name: 'Correção', english: 'Primary', about: 'Luz, branco, rodas, curvas e intensidade da cor.' },
+  'split-toning': { name: 'Sombras e luzes tingidas', english: 'Split Toning', about: 'Uma tinta nas sombras e outra nas luzes.' },
+  'teal-orange': { name: 'Azul-esverdeado e laranja', english: 'Teal and Orange', about: 'Leva as cores quentes ao laranja e as frias ao azul-esverdeado.' },
+  'bleach-bypass': { name: 'Prata retida', english: 'Bleach Bypass', about: 'Contraste duro e pouca cor.' },
+  sepia: { name: 'Sépia', english: 'Sepia', about: 'A imagem num tom só, de foto antiga.' },
+  duotone: { name: 'Duas cores', english: 'Duotone', about: 'Troca a imagem inteira por duas cores, conforme o brilho.' },
+  'color-isolation': { name: 'Uma cor só', english: 'Color Isolation', about: 'Uma cor fica, e o resto vai para o preto e branco.' },
+  'film-fade': { name: 'Filme desbotado', english: 'Film Fade', about: 'Pretos e brancos mais suaves, como filme velho.' },
+  cinematic: { name: 'Contraste de cinema', english: 'Cinematic Grading', about: 'Contraste suave, sombras frias e luzes quentes.' },
+  'film-emulation': { name: 'Inspirado em película', english: 'Film Emulation', about: 'Um modelo próprio de negativo e cópia, sem imitar marca.' },
+  'color-warper': { name: 'Malha de cor', english: 'Color Warper', about: 'Arraste uma cor para mudar o tom e a intensidade dela.' },
+  hdr: { name: 'HDR para vídeo comum', english: 'Tone Mapping', about: 'Converte uma gravação HDR.' },
+  log: { name: 'Log para vídeo comum', english: 'Color Space Transform', about: 'Converte uma gravação em Log.' },
+  lut: { name: 'LUT importada', english: 'LUT', about: 'Uma tabela de cor feita fora.' },
+}
+export const typeName = (type: string) => layerTypeNames[type]?.name ?? type
+export const typeLabel = (type: string) => (layerTypeNames[type] ? `${layerTypeNames[type].name} (${layerTypeNames[type].english})` : type)
+
+const controlNames: Record<string, string> = {
+  exposure: 'Exposição (Exposure)', temperature: 'Temperatura (Temperature)', tint: 'Matiz do branco (Tint)',
+  contrast: 'Contraste (Contrast)', contrastPivot: 'Centro do contraste (Pivot)', highlights: 'Altas-luzes (Highlights)', shadows: 'Sombras (Shadows)',
+  whites: 'Brancos (Whites)', blacks: 'Pretos (Blacks)', saturation: 'Saturação (Saturation)', vibrance: 'Vibração (Vibrance)',
+  skinProtection: 'Poupar a pele', skinHue: 'Matiz da pele', skinWidth: 'Largura da faixa de pele',
+  shadowHue: 'Cor das sombras', shadowAmount: 'Tinta nas sombras', highlightHue: 'Cor das luzes', highlightAmount: 'Tinta nas luzes',
+  balance: 'Equilíbrio entre sombra e luz', blending: 'Suavidade da passagem', tealHue: 'Azul-esverdeado', orangeHue: 'Laranja', pull: 'Quanto puxa as cores',
+  silver: 'Prata', hue: 'Cor', amount: 'Quantidade', shadowSaturation: 'Intensidade nas sombras', shadowLight: 'Brilho das sombras',
+  highlightSaturation: 'Intensidade nas luzes', highlightLight: 'Brilho das luzes', width: 'Largura da faixa de cor', softness: 'Suavidade da borda',
+  rest: 'Cor que sobra no resto', black: 'Nível do preto', white: 'Nível do branco', shoulder: 'Suavidade das luzes', endsDesaturation: 'Menos cor nas pontas',
+  crossover: 'Sombras frias e luzes quentes', density: 'Densidade das cores fortes', peak: 'Pico da gravação', highlightsStart: 'Onde começam as luzes',
+  shadowsStart: 'Onde começam as sombras', strength: 'Força', style: 'Tipo', soft: 'Suave', classic: 'Clássico', transfer: 'Tipo de HDR', profile: 'Perfil da câmera',
+  levels: 'Níveis do arquivo', full: 'Faixa cheia', video: 'Faixa de vídeo', role: 'Uso da LUT', technical: 'Técnica: converte a gravação', creative: 'Criativa: dá um estilo',
+  expects: 'O que ela espera', produces: 'O que ela entrega', table: 'Identidade do arquivo', bt709: 'Cor comum (BT.709)', unknown: 'Não sei', hlg: 'HLG', pq: 'PQ',
+  lift: 'Sombras (Lift)', gamma: 'Meios-tons (Gamma)', gain: 'Luzes (Gain)', offset: 'Tudo (Offset)',
+}
+const channels: Record<string, string> = { Red: 'vermelho', Green: 'verde', Blue: 'azul' }
+export function controlName(name: string): string {
+  if (controlNames[name]) return controlNames[name]
+  const [, wheel, channel] = /^([a-z]+)(Red|Green|Blue)$/.exec(name) ?? []
+  return wheel && controlNames[wheel] ? `${controlNames[wheel]}, ${channels[channel]}` : name
+}
+
+const units: Record<string, string> = { stops: 'pontos de luz', deg: '°', nits: 'nits' }
+export const unitName = (unit: string) => units[unit] ?? ''
+
+export const blendNames: Record<string, string> = {
+  normal: 'Normal', multiply: 'Multiplicar (Multiply)', screen: 'Clarear (Screen)', overlay: 'Sobrepor (Overlay)', 'soft-light': 'Luz suave (Soft Light)',
+  color: 'Só a cor (Color)', luminosity: 'Só o brilho (Luminosity)',
+}
+export const curveChoices: Record<string, { name: string; x: string; y: string }> = {
+  master: { name: 'Todos os canais (RGB)', x: 'Entrada', y: 'Saída' }, red: { name: 'Vermelho (Red)', x: 'Entrada', y: 'Saída' },
+  green: { name: 'Verde (Green)', x: 'Entrada', y: 'Saída' }, blue: { name: 'Azul (Blue)', x: 'Entrada', y: 'Saída' },
+  luma: { name: 'Só a luz (Luma)', x: 'Entrada', y: 'Saída' },
+  hueHue: { name: 'Mudar o tom de uma cor (Hue vs. Hue)', x: 'Cor', y: 'Giro' },
+  hueSaturation: { name: 'Mudar a intensidade de uma cor (Hue vs. Saturation)', x: 'Cor', y: 'Intensidade' },
+  hueLuma: { name: 'Mudar o brilho de uma cor (Hue vs. Luma)', x: 'Cor', y: 'Brilho' },
+  lumaSaturation: { name: 'Intensidade conforme o brilho (Luma vs. Saturation)', x: 'Brilho', y: 'Intensidade' },
+  saturationSaturation: { name: 'Intensidade conforme a intensidade (Saturation vs. Saturation)', x: 'Intensidade atual', y: 'Intensidade' },
+}
+
+/** The controls of a correction by what the person wants to do. A control of the API that is in no group still shows, at the end. */
+export const adjustGroups = {
+  light: ['exposure', 'contrast', 'contrastPivot', 'highlights', 'shadows', 'whites', 'blacks'],
+  white: ['temperature', 'tint'],
+  intensity: ['saturation', 'vibrance', 'skinProtection', 'skinHue', 'skinWidth'],
+} as const
+export const wheels = ['lift', 'gamma', 'gain', 'offset'] as const
+export const wheelChannels = ['Red', 'Green', 'Blue'] as const
+const grouped = new Set<string>([...Object.values(adjustGroups).flat(), ...wheels, ...wheels.flatMap(wheel => wheelChannels.map(channel => wheel + channel))])
+export const ungrouped = (type: ColorLayerType) => Object.keys(type.values).filter(name => !grouped.has(name))
+
+// ---- Numbers ----------------------------------------------------------------------------------------------------------
+
+/** One press of an arrow: a round number near one two-hundredth of the range. */
+export function stepOf({ min, max }: { min: number; max: number }): number {
+  const raw = (max - min) / 200
+  const power = 10 ** Math.floor(Math.log10(raw) + 1e-9)
+  const lead = raw / power
+  return Number((power * (lead < 1.5 ? 1 : lead < 3.5 ? 2 : lead < 7.5 ? 5 : 10)).toPrecision(1))
+}
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+/** Four decimals are finer than any level of the picture, and the document stays readable. */
+export const tidy = (value: number) => Number(value.toFixed(4)) + 0
+export const written = (value: number) => String(tidy(value)).replace('.', ',')
+
+// ---- Layers -----------------------------------------------------------------------------------------------------------
+
+export const emptyGrade = ({ version, mathVersion }: ColorCapabilities): Grade => ({ version, mathVersion, layers: [] })
+export const isOn = (layer: ColorLayer) => layer.enabled !== false
+
+/** The id is the only name a layer has in the contract, and it takes letters, numbers, hyphen and underscore. */
+export function layerId(text: string, taken: readonly string[]): string {
+  const base = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'camada'
+  let id = base
+  for (let copy = 2; taken.includes(id); copy++) id = `${base}-${copy}`
+  return id
+}
+/** The id has no accents; a layer nobody renamed takes them back from the name of its type. */
+export function layerTitle({ id, type }: ColorLayer): string {
+  const [, base, copy] = /^(.*?)(?:-(\d+))?$/.exec(id)!
+  if (base === layerId(typeName(type), [])) return typeName(type) + (copy ? ` ${copy}` : '')
+  const text = id.replace(/[-_]+/g, ' ').trim()
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export const newLayer = (type: string, grade: Grade): ColorLayer => ({ id: layerId(typeName(type), grade.layers.map(layer => layer.id)), type })
+
+/** A conversion goes after the other conversions, and everything else on top of the list. */
+export function addLayer(grade: Grade, layer: ColorLayer, { types }: ColorCapabilities): Grade {
+  const at = types[layer.type]?.first ? grade.layers.filter(item => types[item.type]?.first).length : grade.layers.length
+  return { ...grade, layers: [...grade.layers.slice(0, at), layer, ...grade.layers.slice(at)] }
+}
+
+/** Null where the layer cannot go: past an end, or between a conversion and what comes after it. */
+export function moveLayer(grade: Grade, id: string, by: -1 | 1, { types }: ColorCapabilities): Grade | null {
+  const from = grade.layers.findIndex(layer => layer.id === id)
+  const to = from + by
+  if (from < 0 || !grade.layers[to] || Boolean(types[grade.layers[from].type]?.first) !== Boolean(types[grade.layers[to].type]?.first)) return null
+  const layers = [...grade.layers]
+  ;[layers[from], layers[to]] = [layers[to], layers[from]]
+  return { ...grade, layers }
+}
+
+export function duplicateLayer(grade: Grade, id: string): Grade {
+  const at = grade.layers.findIndex(layer => layer.id === id)
+  if (at < 0) return grade
+  const copy = { ...structuredClone(grade.layers[at]), id: layerId(id.replace(/-\d+$/, ''), grade.layers.map(layer => layer.id)) }
+  return { ...grade, layers: [...grade.layers.slice(0, at + 1), copy, ...grade.layers.slice(at + 1)] }
+}
+
+export const removeLayer = (grade: Grade, id: string): Grade => ({ ...grade, layers: grade.layers.filter(layer => layer.id !== id) })
+export const changeLayer = (grade: Grade, id: string, change: (layer: ColorLayer) => ColorLayer): Grade =>
+  ({ ...grade, layers: grade.layers.map(layer => (layer.id === id ? change(layer) : layer)) })
+
+const without = <T>(group: Record<string, T> | undefined, name: string): Record<string, T> | undefined => {
+  const rest = Object.fromEntries(Object.entries(group ?? {}).filter(([key]) => key !== name))
+  return Object.keys(rest).length ? rest : undefined
+}
+/** Writes a group back, or leaves it out of the document when nothing is left in it. */
+const put = <K extends keyof ColorLayer>(layer: ColorLayer, key: K, group: ColorLayer[K] | undefined): ColorLayer => {
+  const next = { ...layer, [key]: group }
+  if (group === undefined) delete next[key]
+  return next
+}
+
+/** A layer nobody touched: the one the panel opens with is not a change by itself. */
+const untouched = (layer: ColorLayer) => layer.type === ADJUST && Object.keys(layer).every(key => key === 'id' || key === 'type')
+/** What is written in the segment. Null takes the colour away. */
+export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : grade)
+
+// ---- Values and keys ---------------------------------------------------------------------------------------------------
+
+export function sampleKeys(points: readonly FinishKey[], frame: number): number {
+  if (frame <= points[0].frame) return points[0].value
+  for (let index = 1; index < points.length; index++) {
+    const [from, to] = [points[index - 1], points[index]]
+    if (frame < to.frame) return from.value + (to.value - from.value) * progress(from.curve, (frame - from.frame) / (to.frame - from.frame), to.frame - from.frame)
+  }
+  return points[points.length - 1].value
+}
+
+export const isMoving = (layer: ColorLayer, name: string) => Boolean(layer.keys?.[name])
+
+/** The number of a control at a frame of the clock of the keys. */
+export function valueAt(layer: ColorLayer, name: string, spec: FinishParameter, clock: number): number {
+  const keys = layer.keys?.[name]
+  if (keys) return tidy(sampleKeys(keys, clock))
+  return (name === STRENGTH ? layer.strength : layer.values?.[name]) ?? spec.default
+}
+
+const stillValue = (layer: ColorLayer, name: string, value: number, spec: FinishParameter): ColorLayer => name === STRENGTH
+  ? put(layer, 'strength', value === spec.default ? undefined : value)
+  : put(layer, 'values', value === spec.default ? without(layer.values, name) : { ...layer.values, [name]: value })
+
+export function placeKey(points: readonly FinishKey[], frame: number, value: number): FinishKey[] {
+  const before = points.findLast(point => point.frame <= frame)
+  return [...points.filter(point => point.frame !== frame), { frame, value, curve: before?.curve ?? 'linear' }].sort((a, b) => a.frame - b.frame)
+}
+
+/** A control that moves gets its key at this frame; one that stands still, its number. The default of the type is left out. */
+export function setValue(layer: ColorLayer, name: string, value: number, spec: FinishParameter, clock: number): ColorLayer {
+  const number = tidy(clamp(value, spec.min, spec.max))
+  const keys = layer.keys?.[name]
+  return keys ? put(layer, 'keys', { ...layer.keys, [name]: placeKey(keys, clock, number) }) : stillValue(layer, name, number, spec)
+}
+
+/** Back to the default, with its animation gone. */
+export const resetValue = (layer: ColorLayer, name: string, spec: FinishParameter): ColorLayer =>
+  stillValue(put(layer, 'keys', without(layer.keys, name)), name, spec.default, spec)
+
+/** Starts the animation of a control with the number it has now, or stops it there. */
+export function toggleMoving(layer: ColorLayer, name: string, spec: FinishParameter, clock: number): ColorLayer {
+  const value = valueAt(layer, name, spec, clock)
+  if (isMoving(layer, name)) return stillValue(put(layer, 'keys', without(layer.keys, name)), name, value, spec)
+  return put(stillValue(layer, name, spec.default, spec), 'keys', { ...layer.keys, [name]: [{ frame: clock, value, curve: 'linear' }] })
+}
+
+/** Without points the control stops moving and keeps the number of the last one. */
+export function setKeys(layer: ColorLayer, name: string, points: FinishKey[], spec: FinishParameter): ColorLayer {
+  if (points.length) return put(layer, 'keys', { ...layer.keys, [name]: [...points].sort((a, b) => a.frame - b.frame) })
+  return stillValue(put(layer, 'keys', without(layer.keys, name)), name, layer.keys?.[name]?.at(-1)?.value ?? spec.default, spec)
+}
+
+export const setCurve = (layer: ColorLayer, name: string, points: ColorPoint[] | null): ColorLayer =>
+  put(layer, 'curves', points?.length ? { ...layer.curves, [name]: points } : without(layer.curves, name))
+export const setOption = (layer: ColorLayer, name: string, choice: string | null): ColorLayer =>
+  put(layer, 'options', choice === null ? without(layer.options, name) : { ...layer.options, [name]: choice })
+/** The words that are the default are left out, so that a document that never chose them keeps its bytes. */
+export const setChoice = (layer: ColorLayer, key: 'blend' | 'input', word: string, standard: string): ColorLayer => put(layer, key, word === standard ? undefined : word)
+export const setEnabled = (layer: ColorLayer, on: boolean): ColorLayer => put(layer, 'enabled', on ? undefined : false)
+
+export const setGrids = (layer: ColorLayer, grids: Record<string, number[][]>, specs: Record<string, ColorGridSpec>): ColorLayer => {
+  const kept = Object.fromEntries(Object.entries({ ...layer.grids, ...grids }).filter(([name, rows]) => rows.some(row => row.some(value => value !== specs[name]?.default))))
+  return put(layer, 'grids', Object.keys(kept).length ? kept : undefined)
+}
+
+// ---- Wheels ------------------------------------------------------------------------------------------------------------
+
+/** Where each channel is on the wheel, near its place in the vectorscope: red up, blue to the right, green down to the left. */
+const channelAngles = [105, 225, 345].map(degrees => degrees * Math.PI / 180)
+/** How far a channel goes from the middle at the rim. */
+export const wheelReach = (spec: FinishParameter) => Math.min(spec.default - spec.min, spec.max - spec.default)
+/** The middle of the wheel is finer than the rim, where a small move of the hand would be a strong colour. */
+const FINER = 2
+
+/** The place of the three channels on the wheel, from −1 to 1, with y up. What the three have in common has no direction and does not show here. */
+export function wheelPlace(numbers: readonly number[], reach: number): ColorPoint {
+  const x = numbers.reduce((sum, value, index) => sum + value * Math.cos(channelAngles[index]), 0) * 2 / 3
+  const y = numbers.reduce((sum, value, index) => sum + value * Math.sin(channelAngles[index]), 0) * 2 / 3
+  const size = Math.hypot(x, y)
+  if (size < 1e-9) return { x: 0, y: 0 }
+  const far = Math.min(1, size / reach) ** (1 / FINER)
+  return { x: x / size * far, y: y / size * far }
+}
+
+/** The numbers of a place: the opposite of the above. What the three channels had in common stays. */
+export function wheelNumbers({ x, y }: ColorPoint, before: readonly number[], spec: FinishParameter, reach: number): number[] {
+  const common = before.reduce((sum, value) => sum + value - spec.default, 0) / before.length
+  const far = Math.hypot(x, y)
+  const push = reach * Math.min(1, far) ** FINER
+  return channelAngles.map(angle => tidy(clamp(spec.default + common + (far ? push * (x * Math.cos(angle) + y * Math.sin(angle)) / far : 0), spec.min, spec.max)))
+}
+
+// ---- The mesh of the Color Warper ---------------------------------------------------------------------------------------
+
+/** Rings, one each .06 of chroma, and columns, one each 30° of hue (docs/index.html#cor-estilos). */
+export const RING = .06
+export type MeshPoint = { row: number; column: number }
+/** The rim of the drawing: a little past the last ring, so that a stronger colour still has where to go. */
+export const MESH_RIM = .4
+
+export const meshDegrees = (columns: number) => 360 / columns
+export const meshHome = ({ row, column }: MeshPoint, columns: number) => ({ hue: column * meshDegrees(columns), chroma: (row + 1) * RING })
+export const meshRows = (grids: ColorLayer['grids'], name: string, { rows, columns, default: standard }: ColorGridSpec): number[][] =>
+  grids?.[name] ?? Array.from({ length: rows }, () => Array<number>(columns).fill(standard))
+
+/** How much a neighbour goes along: all of it at the point, nothing past `reach` steps, and an even fall between them. */
+export function meshShare(from: MeshPoint, to: MeshPoint, columns: number, reach: number): number {
+  const across = Math.abs(from.column - to.column)
+  const far = Math.hypot(Math.min(across, columns - across), from.row - to.row)
+  return far >= reach + 1 ? 0 : 1 - far / (reach + 1)
+}
+
+/**
+ * Takes a point to a turn and a factor, with its neighbours. One point alone turns 18° at most, because farther than that one colour would
+ * pass over the other: the more neighbours go along, the farther it can go. Who decides is the server.
+ */
+export function moveMesh(start: { hue: number[][]; saturation: number[][] }, point: MeshPoint, to: { hue: number; saturation: number }, reach: number,
+  specs: { hue: ColorGridSpec; saturation: ColorGridSpec }): { hue: number[][]; saturation: number[][] } {
+  const move = (name: 'hue' | 'saturation') => {
+    const { min, max, columns } = specs[name]
+    const by = clamp(to[name], min, max) - start[name][point.row][point.column]
+    return start[name].map((row, r) => row.map((value, c) => tidy(clamp(value + by * meshShare(point, { row: r, column: c }, columns, reach), min, max))))
+  }
+  return { hue: move('hue'), saturation: move('saturation') }
+}
+
+/** Line and column of the message that refuses a mesh, counted from 0. */
+export function refusedMeshPoint(message: string): MeshPoint | null {
+  const [, row, column] = /linha (\d+), coluna (\d+)/.exec(message) ?? []
+  return row ? { row: Number(row) - 1, column: Number(column) - 1 } : null
+}
+
+// ---- The segment -------------------------------------------------------------------------------------------------------
+
+/** The three colour controls the finishing always had. The API refuses them together with a grade. */
+export const oldColors = ['brightness', 'contrast', 'saturation'] as const
+export const usesOldColors = (finish?: VideoFinish) => oldColors.some(name => finish?.keys?.[name])
+
+/** Operations of the batch that change which frames a segment has, or its picture, in a way only the server can tell. */
+const reshaping = new Set<Operation['op']>(['split', 'trim', 'delete', 'undo', 'zoom'])
+export const batchBlocksColor = (batch: Operation[]) => batch.some(operation => reshaping.has(operation.op))
+
+type CutLook = { layout: { scale: number; positionX: number; positionY: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number }
+  appearance?: { background: string } }
+
+/**
+ * The framing a saved cut gives to its segment while it has no finishing of its own. The first finishing replaces it whole, so it has to say the
+ * same: this is `SequenceService.CutFraming` in C#, which the zoom uses for the same reason.
+ */
+export function cutFinish({ layout, appearance }: CutLook, screen: { width: number; height: number }, original?: SequenceDocument['original']): VideoFinish {
+  const fills = appearance?.background === 'full-screen'
+  const lying = screen.width > screen.height
+  const still = (value: number): FinishKey[] => [{ frame: 0, value, curve: 'linear' }]
+  return {
+    // The horizontal takes from the sequence what stays around the picture. Left out, the API fills it in.
+    ...(lying ? { ...(original?.fit && { fit: original.fit }), ...(original?.background && { background: original.background }) }
+      : { fit: fills ? 'fill' : 'fit', background: fills ? 'black' : 'blur' }),
+    crop: { left: layout.cropX, top: layout.cropY, right: Math.max(0, 1 - layout.cropX - layout.cropWidth), bottom: Math.max(0, 1 - layout.cropY - layout.cropHeight) },
+    keys: { x: still(layout.positionX * screen.width / 2), y: still(layout.positionY * screen.height / 2), scaleX: still(layout.scale), scaleY: still(layout.scale) },
+  }
+}
+
+/** The whole finishing of the picture goes in the operation, so everything that was there goes back with the colour. */
+export function colorOperation(document: SequenceDocument, segmentId: string, batch: Operation[], grade: Grade | null, framing?: VideoFinish): Extract<Operation, { op: 'finish-video' }> {
+  const current = currentFinish('finish-video', document, segmentId, batch)
+  const { grade: _, ...settings } = current?.settings ?? framing ?? {}
+  const keys = grade && settings.keys ? Object.fromEntries(Object.entries(settings.keys).filter(([name]) => !(oldColors as readonly string[]).includes(name))) : settings.keys
+  return {
+    op: 'finish-video', segmentId, ...(current && { preserveClock: true }),
+    settings: { ...settings, ...(keys && { keys }), ...(grade && { grade }) },
+  }
+}
+
+export const lengthOf = ({ startFrame, endFrame }: { startFrame: number; endFrame: number }) => endFrame - startFrame
+
+/** Why the colour cannot be copied to a segment as it is, or null. */
+export function copyRefusal(document: SequenceDocument, segmentId: string, batch: Operation[], grade: Grade | null, clockHere: number): string | null {
+  const entry: AssemblyEntry | undefined = document.assembly?.segments.find(item => item.input.id === segmentId)
+  if (entry && !entry.video) return 'não tem imagem'
+  const current = currentFinish('finish-video', document, segmentId, batch)
+  if (usesOldColors(current?.settings)) return 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo'
+  const segment = document.segments.find(item => item.id === segmentId)
+  const last = Math.max(-1, ...(grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame))))
+  if (segment && last - clockHere >= lengthOf(segment)) return 'é mais curto que a animação da cor'
+  const first = Math.min(...(grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame))))
+  return first - clockHere + (current?.offset ?? 0) < 0 ? 'começa antes da animação da cor' : null
+}
+
+/** The keys count from the start of each segment, wherever it is on its own clock. */
+export function shiftGrade(grade: Grade, by: number): Grade {
+  if (!by) return grade
+  return { ...grade, layers: grade.layers.map(layer => (layer.keys ? { ...layer, keys: Object.fromEntries(Object.entries(layer.keys)
+    .map(([name, points]) => [name, points.map(point => ({ ...point, frame: point.frame + by }))])) } : layer)) }
+}

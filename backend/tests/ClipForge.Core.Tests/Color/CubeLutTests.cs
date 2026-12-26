@@ -179,6 +179,77 @@ public sealed class CubeLutTests
         Assert.Contains("não está neste computador", Assert.Throws<ArgumentException>(() => Grading.Compile(grade)).Message);
     }
 
+    /// <summary>How far the tables of a grade, one after the other as the render applies them, are from its colours.</summary>
+    private static double Apart(GradeDocument grade, Func<string, CubeLut?> find, int count, double clock = 0)
+    {
+        var context = CubeLut.Context(find);
+        var stages = GradeStages.Of(grade, find);
+        Assert.Equal(count, stages.Count);
+        var tables = stages.Select(stage => GradeTable.Bake(Grading.At(stage.Part, clock), stage.Size, context)).ToArray();
+        var exact = Grading.Compile(Grading.At(grade, clock), context);
+        return Cube(5).Max(colour => Levels(exact(colour).Clip(), tables.Aggregate(colour, (now, table) => table.Sample(now).Clip()).Clip()));
+    }
+
+    [Theory]
+    // The layer that brings the original back comes after the file, with and without a conversion before them, and with the file itself reading it.
+    [InlineData(false, 1, "a:previous l:previous b:base")]
+    [InlineData(false, 2, "l:previous b:base l:previous")]
+    [InlineData(true, 2, "a:previous l:base")]
+    public void WhatReadsTheBaseGetsTheSamePictureWithAndWithoutTheDivision(bool converted, int count, string layers)
+    {
+        var hard = Made(25, Hard);
+        var list = layers.Split(' ').Select((word, index) =>
+        {
+            var (kind, input) = (word[0], word[2..]);
+            var layer = kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
+                : new GradeLayer($"n{index}", "adjust", Strength: kind == 'b' ? .4 : 1, Values: new Dictionary<string, double> { ["exposure"] = kind == 'b' ? .2 : -.3 });
+            return layer with { Input = input };
+        });
+        var grade = Grade([.. converted ? [Layer("hdr", "transfer=hlg", id: "h")] : Array.Empty<GradeLayer>(), .. list]);
+        Assert.InRange(Apart(grade, _ => hard, count), 0, 2);
+    }
+
+    [Theory]
+    [InlineData("multiply", 1, 2)]
+    [InlineData("color", 1, 3)]
+    [InlineData("normal", .8, .01)]
+    [InlineData("luminosity", 1, 3)]
+    public void AFileAloneInItsStageMixesAsInsideTheList(string blend, double strength, double most)
+    {
+        var hard = Made(25, Hard);
+        var adjust = new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["contrast"] = 1.05 });
+        var alone = Lut(hard) with { Blend = blend, Strength = strength };
+        var stages = GradeStages.Of(Grade(alone, adjust), _ => hard);
+        Assert.Equal(blend == "normal", stages[0].Size == 25);
+        Assert.InRange(Apart(Grade(alone), _ => hard, 1), 0, most);
+        Assert.InRange(Apart(Grade(alone, adjust), _ => hard, 2), 0, most + .5);
+    }
+
+    [Fact]
+    public void WhatALaterLayerBringsBackFromPastWhiteIsNotCutBetweenTheStages()
+    {
+        var hard = Made(25, Hard);
+        GradeLayer Light(string id, double stops) => new(id, "adjust", Values: new Dictionary<string, double> { ["exposure"] = stops });
+        Assert.InRange(Apart(Grade(Light("up", 1), Lut(hard) with { Strength = .7 }, Light("down", -1)), _ => hard, 1), 0, 6);
+        // Without the light that goes past white, the same file has a stage of its own.
+        Assert.Equal(2, GradeStages.Of(Grade(Lut(hard) with { Strength = .7 }, Light("down", -1)), _ => hard).Count);
+    }
+
+    [Theory]
+    [InlineData("normal", "previous", null, false)]
+    [InlineData("multiply", "previous", null, true)]
+    [InlineData("normal", "base", null, true)]
+    [InlineData("multiply", "previous", 0d, false)]
+    public void ALayerWithNothingToChangeActsWhenItsBlendOrItsInputDraws(string blend, string input, double? strength, bool acts)
+    {
+        var layer = new GradeLayer("a", "adjust", Strength: strength ?? 1) { Blend = blend, Input = input };
+        Assert.Equal(acts, Grading.Acts(Grade(layer)));
+        Assert.False(Grading.Acts(Grade(layer with { Enabled = false })));
+        // A file that nobody imported yet still counts, and nothing has to be opened to know it.
+        Assert.True(Grading.Acts(Grade(Layer("lut", "table=" + new string('a', 64) + " role=creative"))));
+        Assert.False(Grading.Acts((GradeDocument?)null));
+    }
+
     [Fact]
     public void AConversionTakesMorePointsAndStandsApartOnlyWhenTheRestMoves()
     {
@@ -233,10 +304,35 @@ public sealed class CubeLutTests
     }
 
     [Fact]
+    public void TheFormatOfSonyPointsToSLogWhenTheFileNamesNoCamera()
+    {
+        // The marks of an S-Log3 file of an Alpha 7S III: full range, nothing about the colour and no maker.
+        GradeSource alpha = new(Range: "pc", BitDepth: 10, Brand: "XAVC");
+        Assert.Equal(["s-log3-cine", "s-log3"], GradeSources.Detect(alpha)!.Profiles);
+        Assert.False(GradeSources.LogLayer("in", "s-log3-cine", alpha).Options!.ContainsKey("levels"));
+        Assert.Null(GradeSources.Detect(alpha with { Brand = "mp42" }));
+        Assert.Null(GradeSources.Detect(alpha with { BitDepth = 8 }));
+        Assert.Null(GradeSources.Detect(alpha with { Transfer = "bt709" }));
+    }
+
+    [Fact]
+    public void APeakTooHighForTheRecordingCostsLittle()
+    {
+        // GradeSources writes 4,000 for a PQ file that informs no peak: this is what a recording that stops at 1,000 pays for it.
+        GradePixel With(double peak) => Grading.Compile(new(1, 1, [new("a", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "pq" }, Values: new Dictionary<string, double> { ["peak"] = peak })]));
+        var (low, high) = (With(1000), With(4000));
+        double Lost(double nits) => GradeHdr.PqSignal(nits) is var signal ? 255 * (low(new(signal, signal, signal)).G - high(new(signal, signal, signal)).G) : 0;
+        foreach (var nits in new[] { 1, 10, 26, 100, 203 }) Assert.InRange(Lost(nits), -.01, .01);
+        Assert.InRange(Lost(400), 0, 4);
+        Assert.InRange(Lost(1000), 0, 18);
+    }
+
+    [Fact]
     public void TheConversionOfAFileTakesItsPeakAndItsLevels()
     {
         double Peak(GradeSource source) => GradeSources.HdrLayer("in", source).Values?["peak"] ?? 1000;
-        Assert.Equal((1000, 4000, 1600, 400), (Peak(new("smpte2084")), Peak(new("smpte2084", MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 1600, MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 210))));
+        // A PQ file that informs nothing may bring light far above 1,000, and a peak too low cuts it.
+        Assert.Equal((4000, 4000, 1600, 400), (Peak(new("smpte2084", MaxContentLight: 0)), Peak(new("smpte2084", MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 1600, MasteringPeak: 4000)), Peak(new("smpte2084", MaxContentLight: 210))));
         Assert.Equal(1000, Peak(new("arib-std-b67", MasteringPeak: 4000)));
         Grading.Validate(new(1, 1, [GradeSources.HdrLayer("in", new("arib-std-b67"))]));
         Assert.Throws<ArgumentException>(() => GradeSources.HdrLayer("in", new("bt709")));

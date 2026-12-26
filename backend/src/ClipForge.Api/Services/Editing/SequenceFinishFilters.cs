@@ -4,20 +4,28 @@ namespace ClipForge.Api.Services.Editing;
 
 internal sealed partial record SequenceRenderPlan
 {
+    /// <summary>The filter of the brightness, contrast and saturation of a segment, after a comma. Empty without them.</summary>
+    private static string Tone(TimedFinish<VideoFinish> finish, long from, long to)
+    {
+        var keys = finish.Settings.Keys;
+        if (!SequenceFinishing.Colors.Any(name => keys?.ContainsKey(name) == true)) return "";
+        // An expression, or a value for each frame when its curve is one that FFmpeg cannot compute.
+        string Color(string name) => SequenceCurves.HasShape(keys!.GetValueOrDefault(name))
+            ? Table(Values(keys[name], SequenceFinishing.Video[name].Default, finish.Offset + from, to - from), "n", 0)
+            : Expression(keys.GetValueOrDefault(name), $"n+{finish.Offset + from}", SequenceFinishing.Video[name].Default);
+        return $",eq=brightness='{Color("brightness")}':contrast='{Color("contrast")}':saturation='{Color("saturation")}':eval=frame";
+    }
+
     /// <param name="source">The label of the picture: the original, or what the grade made of it.</param>
+    /// <param name="color">What <see cref="Tone"/> wrote; empty when it is already in the picture.</param>
     private void FinishVideo(List<string> graph, int i, string source, TimedFinish<VideoFinish> finish,
-        long from, long to, string opacity, bool fast)
+        long from, long to, string opacity, bool fast, string color)
     {
         var settings = finish.Settings;
         var time = $"n+{finish.Offset + from}";
         string Value(string cardinal, string clock = "") => Expression(settings.Keys?.GetValueOrDefault(cardinal),
             clock.Length == 0 ? time : clock, SequenceFinishing.Video[cardinal].Default);
-        // Same parameter, but written frame by frame when its curve is one that FFmpeg cannot compute.
-        string Color(string name) => SequenceCurves.HasShape(settings.Keys?.GetValueOrDefault(name))
-            ? Table(Values(settings.Keys![name], SequenceFinishing.Video[name].Default, finish.Offset + from, to - from), "n", 0) : Value(name);
         bool Set(string name) => settings.Keys?.ContainsKey(name) == true;
-        var color = Set("brightness") || Set("contrast") || Set("saturation")
-            ? $",eq=brightness='{Color("brightness")}':contrast='{Color("contrast")}':saturation='{Color("saturation")}':eval=frame" : "";
         var soft = settings.Blur > 0 ? $",gblur=sigma={Num(settings.Blur)}" : "";
         var background = settings.Background == "blur";
         graph.Add($"[{source}]null{color}{soft}" + (background ? $",split=2[bg{i}][fg{i}]" : $"[fg{i}]"));

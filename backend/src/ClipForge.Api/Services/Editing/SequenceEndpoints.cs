@@ -7,7 +7,7 @@ using TranscriptValidationException = ClipForge.Core.Transcripts.TranscriptValid
 
 namespace ClipForge.Api.Services.Editing;
 
-public static class SequenceEndpoints
+public static partial class SequenceEndpoints
 {
     public static void MapEditingSequences(this WebApplication app)
     {
@@ -70,14 +70,10 @@ public static class SequenceEndpoints
                 Results.File(await reviews.ColorFrameAsync((await service.GetRevisionAsync(projectId, revisionId, ct)).Document, segmentId, frame,
                     SequenceColorPreview.Read(grade), clock, ct), "image/png")))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
-        // On the pool: it is a calculation of tens of milliseconds, asked for again at every move of a control, and the browser gives up on the ones it no longer needs.
-        group.MapPost("/color/table", (JsonElement grade, long? frame, HttpResponse response, CancellationToken ct) => RunResultAsync(async () =>
-            {
-                var read = SequenceColorPreview.Read(grade);
-                var (size, values) = await Task.Run(() => SequenceColorPreview.Table(read, frame ?? 0, ct), ct);
-                response.Headers[SequenceColorPreview.TableSizeHeader] = $"{size}";
-                return Results.Bytes(values, "application/octet-stream");
-            })).WithMetadata(new RequestSizeLimitAttribute(196_608));
+        MapSequenceColor(group);
+        app.MapColorLibrary();
+        group.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceReviewService reviews, CancellationToken ct) => RunAsync(() => reviews.ColorWhiteAsync(projectId, input, ct)))
+            .WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/operations/preview", (Guid projectId, JsonElement input, SequenceService service, CancellationToken ct) =>
             RunAsync(() => service.AssembleAsync(projectId, SequenceAssemblyContract.Parse(input), dryRun: true, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

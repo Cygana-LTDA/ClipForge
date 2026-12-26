@@ -8,6 +8,7 @@ import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
 import { currentMix, soundTrackOf, voiceChoice } from './sequenceVoice'
 import { currentFinish } from './sequenceFinishForm'
 import type { CurrentFinish, FinishOperation } from './sequenceFinishForm'
+import { oldColors } from './sequenceColor'
 import { useSequenceScreen } from './useSequenceScreen'
 import type { AssemblyEntry, FinishCapabilities, FinishKeys, FinishParameter, FinishType,
   Operation, Segment, SequenceDocument, TextFinish, TrackMix, VideoFinish } from './sequenceAssembly'
@@ -46,7 +47,8 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
   const videoKeyExtent = Math.max(length + (image?.offset ?? 0),
     ...Object.values(image?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
-    ...(image?.settings.framing?.points ?? []).map(point => point.frame + 1))
+    ...(image?.settings.framing?.points ?? []).map(point => point.frame + 1),
+    ...(image?.settings.grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame + 1))))
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -73,8 +75,10 @@ function VideoFields({ segment, projectId, capabilities, initial, length, offset
   segment: Segment; projectId: string; capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number
 }) {
   const [preset, setPreset] = useState('')
-  const current = capabilities.videoPresets[preset] ?? initial
-  const preserveClock = !preset && (offset > 0 || keyExtent > length)
+  const grade = initial?.grade
+  // A preset is about the framing: the colour of the segment stays, on the clock where its keys are.
+  const current = capabilities.videoPresets[preset] ? { ...capabilities.videoPresets[preset], ...(grade && { grade }) } : initial
+  const preserveClock = (!preset || Boolean(grade?.layers.some(layer => layer.keys))) && (offset > 0 || keyExtent > length)
   return <>
     <label>Preset de imagem<select value={preset} onChange={event => setPreset(event.target.value)}>
       <option value="">Ajuste manual</option>{options(Object.keys(capabilities.videoPresets))}
@@ -101,6 +105,9 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
   // The horizontal has no fit or background of its own to start from: left out, the API takes the choice of the sequence, or asks.
   const { limits } = useSequenceScreen()
   const inherited = limits && <option value="">O da sequência</option>
+  // The API takes the colour of the segment or the three old controls, never both.
+  const isOld = (name: string) => (oldColors as readonly string[]).includes(name)
+  const withoutOld = <T,>(group: Record<string, T>) => (settings?.grade ? Object.fromEntries(Object.entries(group).filter(([name]) => !isOld(name))) : group)
   return <>
     <div className="assembly-pair">
       <label>Encaixe<select name="fit" defaultValue={settings?.fit ?? (limits ? '' : 'fit')}>
@@ -134,7 +141,11 @@ function VideoParameters({ segment, projectId, offset, settings, keys, capabilit
     </div>}
     {settings?.live && <label className="assembly-check"><input name="live" type="checkbox" value={JSON.stringify(settings.live)} defaultChecked />
       {' '}Manter {liveNames(settings.live)}</label>}
-    <Keyframes parameters={capabilities.video} initial={keys} capabilities={capabilities} length={keyExtent} shapes={capabilities.motion.curves}
+    {settings?.grade && <>
+      <input type="hidden" name="grade" value={JSON.stringify(settings.grade)} />
+      <p>A cor deste trecho está no painel Cor e fica como está. Brilho, contraste e saturação antigos não andam junto com ela.</p>
+    </>}
+    <Keyframes parameters={withoutOld(capabilities.video)} initial={withoutOld(keys)} capabilities={capabilities} length={keyExtent} shapes={capabilities.motion.curves}
       frameLabel={preserveClock ? 'Quadro no relógio da animação' : undefined} />
   </>
 }

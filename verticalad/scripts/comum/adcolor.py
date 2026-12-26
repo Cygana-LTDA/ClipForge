@@ -260,6 +260,7 @@ class Marks:
     transfer: str = ""
     full: bool = False
     rgb: bool = False
+    silent: bool = False         # no matrix at all, which is not the same as one `scale` does not know
 
 
 @functools.lru_cache(maxsize=256)
@@ -268,7 +269,7 @@ def _marks(path: str, stamp) -> Marks:
     said = {k: str(stream.get(k) or "") for k in ("color_space", "color_transfer", "color_range", "pix_fmt")}
     rgb = said["color_space"] == "gbr" or said["pix_fmt"].startswith(("gbr", "rgb", "bgr", "argb", "abgr", "pal8", "0rgb", "0bgr"))
     return Marks("" if said["color_space"] not in MATRICES else said["color_space"], TRANSFERS.get(said["color_transfer"], ""),
-                 said["color_range"] == "pc" or said["pix_fmt"].startswith("yuvj"), rgb)
+                 said["color_range"] == "pc" or said["pix_fmt"].startswith("yuvj"), rgb, not rgb and said["color_space"] in ("", "unknown"))
 
 
 def marks_of(path) -> Marks:
@@ -346,6 +347,14 @@ def converts(doc: dict, source, tonemap: bool) -> bool:
     return source.kind == "camera" and source.tonemap != "off"      # nothing in a file tells Log: a filmed source is it, a screen is not
 
 
+def _read_as(conversion: dict, marks: Marks, tonemap: bool) -> str:
+    """The matrix a converted recording is read in, "" for its own. A file may name none: Sony writes S-Log3 so, and in BT.709, as the Edição
+    reads it; HDR that only the person declares (tonemap "on") is BT.2020."""
+    if conversion.get("fromLog"):
+        return "bt709" if marks.silent else ""
+    return "bt2020" if tonemap and not marks.matrix and not marks.rgb else ""
+
+
 def under_of(doc: dict, luts: Path | None, source, tonemap: bool, fps: int, label: str, whole: bool = False) -> tuple[str, str]:
     """(what turns `source` into ordinary colour, the same when the grade does it). `whole`: the plate mixes this source with others, so it
     must leave in BT.709, as a cut-out does."""
@@ -361,7 +370,7 @@ def under_of(doc: dict, luts: Path | None, source, tonemap: bool, fps: int, labe
         raise ValueError("O grade anima a conversão da gravação. Num trecho com pessoa recortada ou camadas ela precisa ficar parada: "
                          "tire as keys da camada de conversão e anime outra camada.")
     marks = marks_of(source.path)
-    text = through(answer, fps, label, "bt709", "" if marks.matrix or marks.rgb or not tonemap else "bt2020")
+    text = through(answer, fps, label, "bt709", _read_as(described(doc)["conversion"], marks, tonemap))
     return text, text
 
 
@@ -387,7 +396,8 @@ def plate(ed, k, tonemap: bool, *, grade=None, clock: int | None = None, count: 
     if not split and grade is not NO_LOOK and converts(plain, source, tonemap):
         # In one table the conversion and the look are one calculation, with nothing cut or rounded between them.
         marks = marks_of(source.path)
-        look, moving = look_of(document, luts, "all", clock, count, ed.fps, "cor", "bt709", "" if marks.matrix or not tonemap else "bt2020")
+        look, moving = look_of(document, luts, "all", clock, count, ed.fps, "cor", "bt709",
+                               _read_as(described(plain)["conversion"], marks, tonemap))
         return Colour("", look, "", moving)
     under, convert = under_of(plain, luts, source, tonemap, ed.fps, "cru", whole=split)
     if grade is NO_LOOK:

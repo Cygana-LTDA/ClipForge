@@ -68,7 +68,7 @@ public static class ColorCommands
 
     private static object Describe(GradeDocument grade) => new
     {
-        valid = true, signature = Grading.Signature(grade), animated = Grading.IsAnimated(grade), acts = ColorTables.Acts(grade),
+        valid = true, signature = Grading.Signature(grade), animated = Grading.IsAnimated(grade), acts = Grading.Acts(grade),
         conversion = ColorConversion.Of(grade), notices = GradeNotices.Conversions(grade)
     };
 
