@@ -643,6 +643,51 @@ def test_the_base_keeps_the_colour_of_the_plate(tmp_path, monkeypatch, fake_prog
     assert np.abs(levels(base) - levels(plate)).max() <= 1       # the 0.3 of x264, and its luck with the noise of the 8 bits
 
 
+# ------------------------------------------------------------------ a recording in Log that nothing converts
+
+SONY = {"streams": [{"codec_type": "video", "pix_fmt": "yuv422p10le"}], "format": {"tags": {"major_brand": "XAVC"}}}
+
+
+def filmed(tmp_path, monkeypatch, look, probe, tonemap="auto"):
+    ed = ad(tmp_path, monkeypatch, look, tonemap=tonemap)
+    ed.sources["cam"].path.touch()
+    monkeypatch.setattr(adlib, "ffprobe_json", lambda path: probe)
+    adcolor._hint.cache_clear()
+    return ed
+
+
+@pytest.mark.parametrize("look,tonemap,warned", [
+    ({"preset": "neutral"}, "auto", True), ({"preset": "neutral"}, "off", True), ({"preset": "neutral"}, "on", False), (grade(LIGHT), "auto", True),
+    (grade(LOG, LIGHT), "auto", False), (grade(LOG, LIGHT), "off", False), (grade(HLG, LIGHT), "auto", True)])
+def test_a_recording_that_seems_log_is_told_only_when_nothing_converts_it(tmp_path, monkeypatch, fake_program, look, tonemap, warned):
+    told, answer = {"type": "log", "reason": "A câmera é Sony.", "profiles": [{"name": "s-log3", "label": "Sony S-Log3"}]}, adcolor.ask
+    ed = filmed(tmp_path, monkeypatch, look, SONY, tonemap)
+    before = build.base_receipt(ed, tmp_path).key, repr(ed)
+    monkeypatch.setattr(adcolor, "ask", lambda args, doc: told if args[0] == "hint" else answer(args, doc))
+    said = adcolor.log_warnings(ed)
+    assert len(said) == warned
+    if warned:
+        assert "cam" in said[0] and "parece ser Log. A câmera é Sony." in said[0] and "Sony S-Log3 (s-log3)" in said[0] and "É só um aviso" in said[0]
+    assert (build.base_receipt(ed, tmp_path).key, repr(ed)) == before
+
+
+def test_the_question_about_log_never_stops_the_ad(tmp_path, monkeypatch):
+    ed = filmed(tmp_path, monkeypatch, {"preset": "neutral"}, SONY)               # the program is out of reach here
+    said, = adcolor.log_warnings(ed)
+    assert said.startswith("não deu para conferir se a gravação cam") and "\n" not in said
+    for ordinary in ({"pix_fmt": "yuv420p"}, {"pix_fmt": "yuv420p10le", "color_transfer": "bt709"}, {"pix_fmt": "yuv420p10le", "color_transfer": "smpte2084"}):
+        ed = filmed(tmp_path, monkeypatch, {"preset": "neutral"}, {"streams": [{"codec_type": "video", **ordinary}]})
+        assert adcolor.log_warnings(ed) == []                                     # nobody asks, so the program is not made for it
+
+
+def test_the_program_tells_log_as_the_edition_does(tmp_path, monkeypatch, color_program):
+    said, = adcolor.log_warnings(filmed(tmp_path, monkeypatch, {"preset": "neutral"}, SONY))
+    assert "e a câmera é Sony, que tem o S-Log3." in said and "(s-log3-cine)" in said
+    # and it has nothing to tell of the recordings about which nobody asks
+    for marks in ({"pix_fmt": adcolor.EIGHT_BITS[0]}, {"pix_fmt": "yuv422p10le", "color_transfer": adcolor.NO_DOUBT[0]}):
+        assert adcolor.ask(["hint", "-"], {**SONY, "streams": [marks]}).get("type") is None
+
+
 @pytest.mark.parametrize("blocks", [False, True])
 def test_a_filter_changed_in_the_code_makes_the_bases_again(tmp_path, monkeypatch, blocks):
     """What draws the base and is not in the edit: whoever changes it would be served the picture of before."""

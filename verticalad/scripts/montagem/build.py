@@ -3262,6 +3262,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         if why:
             raise SystemExit(why)
 
+    warned: set[str] = set()
     for v in versions:
         ed = main_ed if v == "main" else adlib.load_edit(args.edit, hook=v)
         work = root if v == "main" else root / "hooks" / v
@@ -3269,6 +3270,11 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
         adcolor.check(ed)                # before Whisper and any render: a wrong colour costs nothing
+        if "base" in stages:
+            for warning in adcolor.log_warnings(ed):
+                if warning not in warned:                    # a hook shows the same recordings
+                    warned.add(warning)
+                    adlib.log(f"! cor: {warning}")
         if "compose" in stages and getattr(args, "range", None) is None:
             for warning in old_delivery_warnings(ed, args.output, args.cover_output):
                 adlib.log(f"! {warning}")

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Avisos e pedido do anúncio (26/12/2026).** Nenhum anúncio que já funciona muda.
+  - **Log sem conversão.** O build avisa quando uma gravação parece Log e nada a converte ([edit-json-extras.md](references/edit-json-extras.md#ajuste-de-cor-da-edição-no-grade)).
+  - **Revisão.** Sem o programa de cor pronto na máquina, a revisão segue sem a sugestão de ajuste e diz isso, sem compilar nada.
+  - **Pedido v1.** `cropX` ou `cropY` com fração de pixel é recusado, como na v2; antes a fração era cortada em silêncio.
+
 - **A validação completa roda sozinha (26/12/2026).** `references/fila-da-maquina.md`: durante um `--full`, até o teste focado espera.
 
 - **1.27.0 — a cor da Edição no anúncio (26/12/2026).** Sem escolha, tudo sai igual.

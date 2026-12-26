@@ -24,7 +24,9 @@ public static class ColorCommands
           ClipForge.Color tables AJUSTE.json --out PASTA [--part all|conversion|look]
                           [--frame N | --frames N:QUANTOS] [--luts PASTA]... [--later]
           ClipForge.Color match PEDIDO.json
+          ClipForge.Color hint FFPROBE.json
         «-» no lugar do arquivo lê da entrada. --later descreve as tabelas de uma cor animada sem gravá-las.
+        hint lê a resposta do ffprobe e diz se a gravação parece HDR ou Log.
         """;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -50,6 +52,7 @@ public static class ColorCommands
                 "tables" when args.Count > 1 => Tables(args, input),
                 "match" when args.Count == 2 => ShotRequests.Match(JsonSerializer.Deserialize<MatchRequest>(ReadText(args[1], input), Json)
                     ?? throw new ArgumentException("O pedido está vazio.")),
+                "hint" when args.Count == 2 => Hint(ReadText(args[1], input)),
                 _ => throw new ArgumentException(Usage)
             };
             output.WriteLine(JsonSerializer.Serialize(answer, Json));
@@ -64,6 +67,21 @@ public static class ColorCommands
             error.WriteLine(message);
             return code;
         }
+    }
+
+    /// <summary>What the Edição tells of a recording (<see cref="GradeSources.Detect"/>), with nothing when it has nothing to tell. Only the profiles a
+    /// <c>log</c> layer converts are named.</summary>
+    private static object Hint(string probe)
+    {
+        GradeSource source;
+        try { source = GradeSourceReader.Read(probe); }
+        catch (InvalidOperationException) { throw new ArgumentException("A resposta do ffprobe não é a que se esperava."); }
+        var hint = GradeSources.Detect(source);
+        return new
+        {
+            hint?.Type, hint?.Certain, hint?.Reason,
+            profiles = hint?.Profiles.Select(GradeLogProfiles.Find).Where(profile => profile?.Decode is not null).Select(profile => new { profile!.Name, profile.Label })
+        };
     }
 
     private static object Describe(GradeDocument grade) => new
