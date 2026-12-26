@@ -80,14 +80,24 @@ public sealed partial class SequenceGradeRenderTests
         var grade = List(GradeSources.HdrLayer("hdr", read), Light(.2));
         Assert.Equal(name, grade.Layers[0].Options!["transfer"]);
 
-        // Two seconds to make in a test build; the second drawing reads it back.
+        // The table takes two seconds to make in a test build, and FFmpeg takes two more to read it. So it is made once, kept and read back as in a
+        // project, and the picture is drawn once, from the one read back: FFmpeg would receive the same bytes for the first.
         kept = Path.Combine(root, "tabelas");
-        var exact = Grading.Compile(grade);
         var marks = new SourceColor("bt2020nc", range);
-        var video = await DrawAsync(Document(Cut(First, 0, 3, 0, grade)), 3, marks);
+        var document = Document(Cut(First, 0, 3, 0, grade));
+        var made = await PrepareAsync(document, 3, marks);
+        Assert.Single(Directory.GetFiles(kept, "*.cube"));
+        var readBack = await PrepareAsync(document, 3, marks);
+        Assert.Equal(made.Arguments, readBack.Arguments);
+        string[] Files(string folder) => [.. Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal)!];
+        Assert.Equal(2, Files(made.Folder).Length);
+        Assert.Equal(Files(made.Folder), Files(readBack.Folder));
+        foreach (var file in Files(made.Folder))
+            Assert.True(File.ReadAllBytes(Path.Combine(made.Folder, file)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(readBack.Folder, file))), file);
+        var exact = Grading.Compile(grade);
+        var video = await DrawAsync(readBack, 3);
         // What is above the white of the signal enters as white, here and in the preview.
         Assert.InRange(Off(video, 1, patch => exact(Clip(Deep(codes[patch], range == "pc")))), 0, 2);
-        Assert.Equal(video, await DrawAsync(Document(Cut(First, 0, 3, 0, grade)), 3, marks));
     }
 
     [Fact]
