@@ -100,7 +100,13 @@ export async function openPage(entry: string, { width = 1366, height = 768, lang
   return {
     evaluate, settle, until, key, drag, middle,
     /** `element`: an expression of the page that gives an element. */
-    async click(element: string) { await drag([await middle(element)]) },
+    async click(element: string) {
+      const { x, y } = await middle(element)
+      await mouse('mouseMoved', x, y)
+      await mouse('mousePressed', x, y, true)
+      await mouse('mouseReleased', x, y)
+      await settle()
+    },
     /** As fingers do it, one key at a time: what a field refuses, or does at each letter, is part of the test. */
     write: async (words: string) => {
       for (const letter of words) for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: letter, ...(type === 'keyDown' && { text: letter }) })
