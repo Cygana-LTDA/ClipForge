@@ -24,6 +24,9 @@ public sealed partial class SequenceGradeRenderTests
     private static GradeLayer Lift(GradeMask? mask, double strength = 1, string? blend = null, string? input = null) => new("levanta", "adjust", Strength: strength, Mask: mask, Blend: blend, Input: input,
         Values: new Dictionary<string, double> { ["exposure"] = .8, ["liftBlue"] = .08 });
 
+    /// <summary>Millions of bytes: comparing them one by one costs more than drawing them.</summary>
+    private static void Same(byte[] expected, byte[] actual) => Assert.True(expected.AsSpan().SequenceEqual(actual));
+
     private async Task CutOutAsync()
     {
         var path = Path.Combine(root, "pessoa.nut");
@@ -82,7 +85,7 @@ public sealed partial class SequenceGradeRenderTests
     }
 
     public static TheoryData<string> Joined => new(Together.Keys);
-    private static readonly GradeLayer Swing = Light(-.6, .6);
+    private static readonly GradeLayer Swing = new("luz", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, -.6), new(7, .6)] });
     /// <summary>Every way a mask lives with the rest of a grade.</summary>
     private static readonly Dictionary<string, GradeDocument> Together = new()
     {
@@ -93,28 +96,48 @@ public sealed partial class SequenceGradeRenderTests
         ["two masks"] = List(Lift(new([Person()])), new GradeLayer("outra", "adjust", Mask: new([Soft]), Values: new Dictionary<string, double> { ["exposure"] = -1 })),
         ["layer that moves"] = List(Swing with { Mask = new([Person(), Top(GradeMasks.Intersect)]) }),
         ["still mask after what moves"] = List(Swing, Lift(new([Top()]))),
-        ["strength that moves"] = List(Lift(new([Top()])) with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 0), new(11, 1)] } }),
+        ["strength that moves"] = List(Lift(new([Top()])) with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 0), new(7, 1)] } }),
         ["narrow curve"] = List(new GradeLayer("matiz", "adjust", Mask: new([Top()]), Values: new Dictionary<string, double> { ["skinHue"] = 80, ["contrast"] = 1.6 }))
     };
+
+    // Every way starts from the same recording, the same person and the same video without colour: they are made once.
+    private static (byte[] Recording, byte[] Person, byte[] Plain)? prepared;
+
+    private async Task<byte[]> PrepareAsync()
+    {
+        var (recorded, person) = (Path.Combine(root, "fonte.mp4"), Path.Combine(root, "pessoa.nut"));
+        if (prepared is { } made)
+        {
+            await File.WriteAllBytesAsync(recorded, made.Recording);
+            await File.WriteAllBytesAsync(person, made.Person);
+            people = new(Source, (540, 960), new Dictionary<(int, long), string?> { [(0, 0)] = person });
+            return made.Plain;
+        }
+        await RecordAsync("bt709", "tv");
+        await CutOutAsync();
+        var plain = await DrawAsync(Document(Cut(First, 0, 8, 0, null)), 8);
+        prepared = (await File.ReadAllBytesAsync(recorded), await File.ReadAllBytesAsync(person), plain);
+        return plain;
+    }
 
     [Theory]
     [MemberData(nameof(Joined))]
     public async Task AMaskedLayerLivesWithTheRestOfTheGradeAsTheCoreSays(string name)
     {
-        await RecordAsync("bt709", "tv");
-        await CutOutAsync();
+        var plain = await PrepareAsync();
+        kept = Path.Combine(root, "tabelas");
         var grade = Together[name];
         Grading.Validate(grade);
         // Every render is a screen of 1080 by 1920: what stands still does not need many of them.
-        var frames = Grading.IsAnimated(grade) ? 12 : 4;
-        var (plain, video) = await PairAsync(grade, frames);
-        foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 6, 11 } : [1])
+        var frames = Grading.IsAnimated(grade) ? 8 : 4;
+        var document = Document(Cut(First, 0, frames, 0, grade));
+        var video = await DrawAsync(document, frames);
+        foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 4, 7 } : [1])
             Assert.InRange(Off(video, frame, patch => GradeSteps.Compile(Grading.At(grade, frame), part => part.Type == GradeMasks.Person == OnPerson(patch) && part.Type == GradeMasks.Person ? 1
                 : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
         // The same request gives the same bytes, and a piece that opens in the middle gives the same frames.
-        var document = Document(Cut(First, 0, frames, 0, grade));
-        Assert.Equal(video, await DrawAsync(document, frames));
-        Assert.Equal(video[(2 * Frame)..(4 * Frame)], await DrawAsync(document, 4, from: 2));
+        Same(video, await DrawAsync(document, frames));
+        Same(video[(2 * Frame)..(4 * Frame)], await DrawAsync(document, 4, from: 2));
     }
 
     /// <summary>Hard edges of colour, which the way to RGB and back changes by tens of levels.</summary>
@@ -188,7 +211,7 @@ public sealed partial class SequenceGradeRenderTests
         var colour = Clip(Read(Patch(plain, 0, 0), Hd));
         for (var frame = 0; frame < 20; frame++)
             Assert.InRange(Patch(video, frame, 9)[0] - Coded(colour.Mix(Clip(whole(colour)), (290 + frame) * 8 % 250 / 255d), Hd)[0], -2, 2);
-        Assert.Equal(video[(8 * Frame)..(13 * Frame)], await DrawAsync(Of(grade), 13, from: 8));
+        Same(video[(8 * Frame)..(13 * Frame)], await DrawAsync(Of(grade), 13, from: 8));
     }
 
     /// <summary>The conversion comes first, and a mask of the segment comes before the colour of the sequence.</summary>
