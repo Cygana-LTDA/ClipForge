@@ -568,6 +568,12 @@ test('in motion the panel says what it leaves out, and a dropper waits for the s
   await page.until('window.asked.some(({ url }) => url.includes("/color/white"))')
 })
 
+test('the border of a range of colour is also said to be approximate', { skip }, async () => {
+  await openPanel(masked({ id: 'f', type: 'range', values: { hueStart: 20, hueEnd: 80 } }))
+  await page.until('document.querySelector(".color-status").textContent === "Prévia ao vivo"')
+  assert.match(await page.evaluate<string>('document.querySelector(".color-missing")?.textContent ?? ""'), /A borda da máscara é aproximada/)
+})
+
 test('in a narrow window the frame of the segment can still be chosen', { skip }, async () => {
   await openPanel()
   try {

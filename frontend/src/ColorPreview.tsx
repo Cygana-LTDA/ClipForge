@@ -6,7 +6,7 @@ import type { ScopePicture } from './ColorScopes'
 import { API, isRefusal, request } from './projectMedia'
 import { both, fetchPicture, fetchTables, isUncut, reasonOf } from './sequenceColorApi'
 import { draftFirst, lastOnes, latestOnly, stepsOf, tableKeeper } from './sequenceColorLive'
-import { isOfOneFrame, maskAsk, needsServer, placedLayers, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
+import { isOfOneFrame, maskAsk, needsServer, tableGrade, usesPerson, withoutPerson } from './sequenceColorMask'
 import type { Size } from './sequenceColorMask'
 import { ColorStage, TooManyTextures } from './sequenceColorStage'
 import type { StageMask, StageStep, StageTable } from './sequenceColorStage'
@@ -388,8 +388,8 @@ export default function ColorPreview({ path, revisionId, segment, item, frame, o
 
   // Without the card the pictures of the server already have the halation.
   const missing = fromServer ? left.filter(name => name === 'grain') : left
-  const joined = useMemo(() => grade !== null && placedLayers(JSON.parse(grade) as Grade).some(isOn), [grade])
-  // The border of a mask is only near the one of the video where the browser mixes the layers by itself.
+  const joined = useMemo(() => grade !== null && (JSON.parse(grade) as Grade).layers.some(layer => layer.mask && isOn(layer)), [grade])
+  // The border of a mask, of a window or of a colour, is only near the one of the video where the browser mixes the layers by itself: up to 12 levels of 255 in a range.
   const near = joined && !fromServer
   const names = missing.map(name => ({ halation: 'o halo', grain: 'o grão' })[name]).join(' nem ')
   // A video cannot wait for the server to draw each frame.
