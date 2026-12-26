@@ -178,7 +178,7 @@ public static partial class Grading
         types ??= GradeLayerTypes.Default;
         context = (context ?? new()) with { MathVersion = grade.MathVersion };
         var conversions = new List<GradePixel>();
-        var steps = new List<Func<Rgb, Rgb, Rgb>>();
+        var steps = new List<(Func<Rgb, Rgb, Rgb> Draw, bool Converts)>();
         foreach (var layer in grade.Layers.Where(On))
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
@@ -194,7 +194,7 @@ public static partial class Grading
             }
             var keys = layer.Mask?.Parts.Where(part => part.Strength != 0).ToDictionary(part => part.Id, MaskRange.Key);
             // With nothing to change, the layer is here because it is multiplied by the picture or brings the original back.
-            steps.Add((original, below) =>
+            steps.Add(((original, below) =>
             {
                 var drawn = fromBase ? original : below;
                 // The range is read from the same picture that the layer draws.
@@ -202,14 +202,19 @@ public static partial class Grading
                 if (whole is not null) drawn = whole(drawn);
                 if (blend is not null) drawn = blend(below, drawn);
                 return part == 1 ? drawn : below.Mix(drawn, part);
-            });
+            }, GradeStages.Converts(layer, types)));
         }
         var (first, then) = (conversions.ToArray(), steps.ToArray());
         return colour =>
         {
             foreach (var convert in first) colour = Bounded(convert(colour));
             var original = colour;
-            foreach (var step in then) colour = Bounded(step(original, colour));
+            foreach (var (draw, converts) in then)
+            {
+                colour = Bounded(draw(original, colour));
+                // From here on, the base is the converted picture (GradeStages.Base).
+                if (converts) original = colour;
+            }
             return colour;
         };
 

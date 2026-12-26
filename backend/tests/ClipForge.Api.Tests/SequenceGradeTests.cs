@@ -14,6 +14,23 @@ public sealed class SequenceGradeTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, true);
 
+    /// <summary>What the screen receives in <c>X-Color-Steps</c>: the base is the picture that the technical table made, wherever the table is.</summary>
+    [Fact]
+    public void TheStepsForTheScreenStartTheBaseAfterATechnicalTable()
+    {
+        var swap = CubeLut.Read("LUT_3D_SIZE 2\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n"u8.ToArray());
+        GradeLayer Light(string id, string? input = null, bool masked = false) => new(id, "adjust", Input: input, Mask: masked ? new([new("janela", "ellipse")]) : null, Values: new Dictionary<string, double> { ["exposure"] = .2 });
+        var table = new GradeLayer("tecnica", "lut", Options: new Dictionary<string, string> { ["table"] = swap.Sha256, ["role"] = "technical" });
+        string Steps(params GradeLayer[] layers)
+        {
+            Grading.Validate(new(1, 1, layers));
+            var steps = SequenceColorPreview.Steps(new(1, 1, layers), new Dictionary<string, CubeLut> { [swap.Sha256] = swap }, default)!;
+            return $"{steps.Base}: {string.Join(' ', steps.Steps.Select(step => $"{step.Layer ?? "-"}{(step.FromBase ? "*" : "")}"))}";
+        }
+        Assert.Equal("1: - - m -*", Steps(Light("a"), table, Light("c"), Light("m", masked: true), Light("b", "base")));
+        Assert.Equal("2: m - - n*", Steps(Light("m", masked: true), table, Light("c"), Light("n", "base", true)));
+    }
+
     /// <summary>A grade that changes nothing leaves the command of the segment without a grade, and needs nothing read from the file.</summary>
     [Fact]
     public void WithoutAnythingToChangeTheCommandIsTheOneWithoutAGrade()

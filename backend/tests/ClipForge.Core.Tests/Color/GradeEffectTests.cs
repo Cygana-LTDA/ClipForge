@@ -49,6 +49,11 @@ public sealed class GradeEffectTests
         Refused("Cor, camada volta: com o halo ligado, input base não funciona depois de uma correção", Grade(new(), null, Adjust("a"), reader));
         Grading.Validate(Grade(new(false), null, Adjust("a"), reader));
         Grading.Validate(Grade(new(), null, reader));
+        // The base of a technical table has the light when nothing is corrected between the two, or when the table comes after it.
+        GradeLayer table = new("tabela", "lut", Options: new Dictionary<string, string> { ["table"] = new('a', 64), ["role"] = "technical" }), style = new("estilo", "sepia");
+        Grading.Validate(Grade(new(), null, Adjust("a"), table, style, reader));
+        Grading.Validate(Grade(new(), null, Adjust("a"), style, table, Adjust("b"), reader));
+        Refused("Cor, camada volta: com o halo ligado", Grade(new(), null, table, Adjust("a"), style, reader));
 
         static void Refused(string reason, GradeDocument grade) => Assert.Contains(reason, Assert.Throws<ArgumentException>(() => Grading.Validate(grade)).Message);
     }

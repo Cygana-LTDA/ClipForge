@@ -238,13 +238,16 @@ public sealed class CubeLutTests
     [InlineData(false, 1, "a:previous l:previous b:base")]
     [InlineData(false, 2, "l:previous b:base l:previous")]
     [InlineData(true, 2, "a:previous l:base")]
+    // A technical file makes another base: read after a file of style, and with a base before it that is still read.
+    [InlineData(false, 3, "a:previous t:previous l:previous b:base")]
+    [InlineData(false, 3, "l:previous b:base t:previous a:previous b:base")]
     public void WhatReadsTheBaseGetsTheSamePictureWithAndWithoutTheDivision(bool converted, int count, string layers)
     {
         var hard = Made(25, Hard);
         var list = layers.Split(' ').Select((word, index) =>
         {
             var (kind, input) = (word[0], word[2..]);
-            var layer = kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
+            var layer = kind == 't' ? Lut(hard, "technical", id: $"n{index}") : kind == 'l' ? Lut(hard, id: $"n{index}") with { Strength = index == 2 ? .7 : 1 }
                 : new GradeLayer($"n{index}", "adjust", Strength: kind == 'b' ? .4 : 1, Values: new Dictionary<string, double> { ["exposure"] = kind == 'b' ? .2 : -.3 });
             return layer with { Input = input };
         });
