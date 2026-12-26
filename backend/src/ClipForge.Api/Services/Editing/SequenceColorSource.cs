@@ -129,7 +129,9 @@ public sealed partial class SequenceReviewService
     }
 
     // The live tables of a Log grade ask at every move of a control, and the file does not change under it.
-    private (string Path, DateTime Written, bool Silent)? asked;
+    // One object, replaced whole: several requests read it while another writes it, and a tuple could be read half old and half new.
+    private sealed record Matrix(string Path, DateTime Written, bool Silent);
+    private volatile Matrix? asked;
 
     /// <summary>The two numbers that turn a point of the picture grey, through the layers that come before.</summary>
     internal async Task<ColorWhite> ColorWhiteAsync(Guid projectId, JsonElement input, CancellationToken ct)
@@ -157,7 +159,7 @@ public sealed partial class SequenceReviewService
         var written = File.GetLastWriteTimeUtc(path);
         if (asked is { } last && last.Path == path && last.Written == written) return last.Silent;
         var silent = await ReadingAsync(() => renderer.IsSilentAsync(path, ct), ct);
-        asked = (path, written, silent);
+        asked = new(path, written, silent);
         return silent;
     }
 
