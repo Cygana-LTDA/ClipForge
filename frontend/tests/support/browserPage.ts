@@ -17,7 +17,7 @@ type Answer = { result?: { value?: unknown }; exceptionDetails?: { exception?: {
  * A page with one component, in a real browser, driven by real keys and a real mouse: what the browser itself does with Esc and with the focus is
  * exactly what no imitation of the page knows. `entry` is a module of tests/pages, built as the app is.
  */
-export async function openPage(entry: string, { width = 1366, height = 768 } = {}) {
+export async function openPage(entry: string, { width = 1366, height = 768, lang = 'pt-BR' } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'clipforge-page-'))
   const root = fileURLToPath(new URL('../..', import.meta.url))
   const built = await build({
@@ -31,7 +31,7 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
   writeFileSync(join(folder, 'page.css'), css)
   writeFileSync(join(folder, 'page.html'), '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="page.css"><div id="root"></div><script src="page.js"></script></html>')
 
-  const child = spawn(browser, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${width},${height}`, '--lang=pt-BR',
+  const child = spawn(browser, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${width},${height}`, `--lang=${lang}`,
     '--disable-gpu', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const gone = new Promise<void>(resolve => child.once('exit', () => resolve()))
   let text = ''

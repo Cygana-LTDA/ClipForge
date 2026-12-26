@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import SequenceCurveField from './SequenceCurveField'
 import type { FinishCapabilities, FinishKey, FinishParameter } from './sequenceAssembly'
 import { controlName, isMoving, resetValue, setKeys, setValue, stepOf, STRENGTH, tidy, toggleMoving, unitName, valueAt, written } from './sequenceColor'
@@ -8,6 +9,13 @@ import type { ColorLayer } from './sequenceColor'
 export type LayerEditing = { layer: ColorLayer; clock: number; change: (layer: ColorLayer) => void
   /** Null for what can never move: then there is no button for it. */
   canMove: boolean | null }
+
+/** A browser in English drops the comma from a field of numbers, and 1,5 becomes 15. The point is read by all of them. */
+const pointForComma = (event: KeyboardEvent<HTMLInputElement>) => {
+  if (event.key !== ',' || event.ctrlKey || event.metaKey) return
+  event.preventDefault()
+  document.execCommand('insertText', false, '.')
+}
 
 /** A number typed by hand. What cannot be read yet stays in the field and changes nothing. */
 export function ColorNumber({ label, value, min, max, step, disabled, onChange }: {
@@ -20,7 +28,7 @@ export function ColorNumber({ label, value, min, max, step, disabled, onChange }
       const number = event.target.valueAsNumber
       if (Number.isFinite(number)) onChange(number)
     }}
-    onBlur={() => setTyped(null)} />
+    onKeyDown={pointForComma} onBlur={() => setTyped(null)} />
 }
 
 /**

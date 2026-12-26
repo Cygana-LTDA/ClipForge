@@ -77,6 +77,19 @@ test('Ctrl+Z brings back the point of a curve that Delete took away, and the key
   assert.equal(await page.evaluate(`${named('Ponto 2 de 3')} !== undefined`), true)
 })
 
+test('a comma is the decimal point also in a browser in English, which would swallow it', { skip }, async () => {
+  const english = await openPage('colorPanel.tsx', { lang: 'en-US' })
+  try {
+    await english.open(`?grade=${encodeURIComponent(JSON.stringify(adjust))}`)
+    await english.click(named('Abrir a cor do trecho 1'))
+    const field = named('Exposição (Exposure), valor')
+    await english.until(field)
+    await english.evaluate(`${field}.focus(), ${field}.select()`)
+    await english.write('-0,5')
+    assert.equal(await english.evaluate(`${field}.value`), '-0.5')
+  } finally { await english.close() }
+})
+
 test('the frame of a key is the one that was written, and not the one of each digit on the way', { skip }, async () => {
   const moving = (frames: number[]) => ({ ...adjust, layers: [{ id: 'a', type: 'adjust', keys: { exposure: frames.map((frame, index) => ({ frame, value: index, curve: 'linear' })) } }] })
   await openPanel(moving([0, 30, 60]))
