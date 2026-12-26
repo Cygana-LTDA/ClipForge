@@ -157,6 +157,26 @@ else:
         fcntl.lockf(fh.fileno(), fcntl.LOCK_UN, 1, LOCK_OFFSET)
 
 
+def write_json_atomic(path: Path, data: dict) -> bool:
+    """Atomic replace; Windows refuses to replace a file a reader holds open for a moment. False when it never could."""
+    tmp = None
+    try:
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
+        tmp = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        for _ in range(50):
+            try:
+                os.replace(tmp, path)
+                return True
+            except PermissionError:
+                time.sleep(0.01)
+        return False
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
 def max_short_bypass() -> int:
     try:
         return max(0, int(os.environ.get("CLIPFORGE_QUEUE_MAX_SHORT_BYPASS", MAX_SHORT_BYPASS)))

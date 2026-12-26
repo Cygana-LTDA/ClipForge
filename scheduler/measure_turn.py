@@ -100,7 +100,9 @@ def measure(cmd: list[str], kind: str | None = None, estimate_s: float | None = 
 
     try:
         with scheduler.machine_turn(kind or KIND, f"medição: {subprocess.list2cmdline(cmd)}", poll=poll, label="medição na vez",
-                                    estimate_s=estimate_s, job_class=4) as turn:
+                                    estimate_s=estimate_s, job_class=4,
+                                    # any command can borrow a row to be measured: it teaches the jobs of that row nothing
+                                    meter=False) as turn:
             watch = Watch(directory, turn.ticket, vram)
 
             class Peaks(tests.Peaks):
@@ -112,6 +114,7 @@ def measure(cmd: list[str], kind: str | None = None, estimate_s: float | None = 
             env = {**os.environ, scheduler.HELD_ENV: turn.ticket, scheduler.MEASURE_TURN_ENV: "1"}
             before, started = machine_usage._system_times(), time.monotonic()
             code = tests.run_process(cmd, Path.cwd(), env, 0, peaks)
+            scheduler.note_peak(peaks.private_mib)
             seconds, after = time.monotonic() - started, machine_usage._system_times()
     finally:
         vram.close()

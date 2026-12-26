@@ -167,6 +167,7 @@ class BuildTurns:
             if self._held is not None:
                 # the cap was reached at the last boundary: this stage runs inside the kept turn
                 (self._cm, self._turn), self._held = self._held, None
+                getattr(self._turn, "next_piece", lambda stage: None)(stage)
                 self._taken += 1
                 self._started = time.monotonic()
                 return

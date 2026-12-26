@@ -205,12 +205,15 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     mediana de 8 s; os curtos, 86 e 5 s; os pedidos na tela, 58 e 0 s. Das 198 esperas de mais de 60 s, 40 tinham a memória entre os motivos.
     Falta a medida de um pedido: `vertical-ad -- -m render` declara 1.200 MiB, uma parte da suíte, pela regra dos renders focados,
     mas a memória que ele usa nunca foi registrada. Conferir na próxima vez que alguém o rodar, sem rodar só para isso.
-161. **Reserva de memória que se ajusta sozinha.** Pedido do usuário em 25/12/2026. Hoje a reserva é um número fixo: quem passa dela
-    continua rodando e ninguém fica sabendo; só o teto de 6 GB corta. Ele quer um aviso quando passar e um aumento automático, com uma
-    folga em porcentagem, se houver memória livre. Para isso: comparar o pico com o reservado no fim de cada trabalho e avisar; guardar
-    os últimos picos, e não só o mais novo; e a próxima reserva subir sozinha, com teto, sem descer por causa de uma medida só.
-    Muda a regra de que o medido nunca passa da linha da tabela. Decidir com a comparação do item 117.
-    Primeiro caso: em 25/12, com o lint em quatro navegadores, `animation-integration` usou 5.116 MiB de RAM e reservava 4.160.
+161. **Reserva de memória que se ajusta sozinha: o que falta.** Pedido do usuário em 25/12/2026. Os scripts e as suítes de teste já
+    medem o que usam, reservam pelos últimos 5 picos e avisam quando passam (`docs/index.html#reserva-de-memoria`). Faltam:
+    - a API (C#): medir os trabalhos dela, ler e gravar o `job-memory.json` pelo contrato `clipforge.job-memory`, com as fixtures
+      `job-memory.json` e `wait-reasons.json`, e gravar no histórico `peakRamMiB`, `reservedRamMiB` e `waitSecondsBy`. Os quatro
+      renders que dividem a linha `api-ffmpeg-render` precisam de um rótulo cada; a revisão de sequência, que calcula a própria
+      memória, usa o fator;
+    - medir, com a máquina parada, as linhas provisórias de `pixelstudio`, `scripts` e `scene3d` em `job-resources.json`: o
+      limite de 1,5 vez parte delas. A de `animation-integration` também: em 25/12, com o lint em quatro navegadores, ela usou
+      5.116 MiB e reservava 4.160.
 157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
     pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
     até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de

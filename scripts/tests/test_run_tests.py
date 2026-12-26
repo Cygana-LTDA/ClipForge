@@ -1077,32 +1077,40 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
            "stages": {"core": {"ramMiB": 400, "vramMiB": 0, "cpuPercent": 20},
                       "scripts": {"ramMiB": 200, "vramMiB": 5, "cpuPercent": 9}}}
     monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.delitem(run_tests.SPLITS, "scripts")                                  # the row is of one process
 
     def peaks(*suites):
         need = run_tests.machine_need({suite: [] for suite in suites}, False)["need"]
         return need.cpu_slots, need.gpu, need.ram_mib, need.vram_mib, need.cpu_percent
 
     assert run_tests.machine_need({"core": []}, False) == {}
-    # a focused run declares what such runs have used here, never more than the suite's row
+    # a focused run declares what such runs have used here
     focused = {"core": ["--filter", "Name~X"]}
     assert run_tests.machine_need(focused, False) == {}
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: False)
     run_tests.keep_seconds("core", ["--filter", "Name~Y"], False, 9, 0, 500, 200)
-    run_tests.keep_seconds("core", [], False, 9, 0, 5000, 5000)                       # the whole suite says nothing about it
+    run_tests.keep_seconds("core", [], False, 9, 0, 5000, 350)                        # the whole suite says nothing about it
     assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 220}}
-    assert run_tests.machine_need({"core": []}, False) == {}
+    assert run_tests.machine_need({"core": []}, False) == {"declare": {"ramMiB": 385}}
     run_tests.keep_seconds("core", ["--filter", "Name~Z"], False, 9, 0, 500, 390)
-    assert run_tests.machine_need(focused, False) == {}
-    assert peaks("core", "scripts") == (1, False, 400, 5, 20)
+    assert run_tests.machine_need(focused, False) == {"declare": {"ramMiB": 429}}     # above the row, when that is what it takes
+    for _ in range(5):
+        run_tests.keep_seconds("core", [], False, 9, 0, 5000, 5000)
+    assert run_tests.machine_need({"core": []}, False) == {"declare": {"ramMiB": 600}}      # and never above 1.5 times it
+    for _ in range(5):
+        run_tests.keep_seconds("core", [], False, 9, 0, 500, 100)
+    assert peaks("core", "scripts") == (1, False, 200, 5, 20)
     assert peaks("core", "api") == (1, False, 900, 90, 50)
     # --changed leaves the render tests out: it declares what it used the last time, and only then
     quick = lambda *suites: run_tests.machine_need({suite: [] for suite in suites}, False, quick=True)
     assert quick("scripts") == {}
     run_tests.keep_seconds("scripts", [], True, 9, 0, 500, 100)
     run_tests.keep_seconds("core", [], True, 9, 0, 500, 100)
-    assert quick("scripts") == {"declare": {"ramMiB": 125}} and run_tests.machine_need({"scripts": []}, False) == {}
-    assert quick("core") == {}                                                        # what it compiles changes it
-    assert quick("core", "scripts")["need"].ram_mib == 400 and quick("scripts", "animation")["need"].ram_mib == 900
+    assert quick("scripts") == {"declare": {"ramMiB": 110}} and run_tests.machine_need({"scripts": []}, False) == {}
+    assert quick("core") == {"declare": {"ramMiB": 110}} and quick("core", "scripts")["need"].ram_mib == 110
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "core")     # the compiler may take more than the tests
+    assert quick("core") == {"declare": {"ramMiB": round(run_tests.DOTNET_BUILD_MIB["core"] * 1.1)}}
+    assert quick("scripts", "animation")["need"].ram_mib == 900
 
 
 def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no_switch, monkeypatch):
@@ -1128,7 +1136,7 @@ def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no
     # one that renders declares its row until the same request went to the end, and what it took then
     assert declared(("core", "A"), ("pixelstudio", "Render"))[0] == 3000
     keep("pixelstudio", "Render", 1000, 4)
-    assert declared(("core", "A"), ("pixelstudio", "Render")) == (1250, 5, run_tests.CPU_FLOOR, 1)
+    assert declared(("core", "A"), ("pixelstudio", "Render")) == (1100, 5, run_tests.CPU_FLOOR, 1)
     assert declared(("core", "A"), ("pixelstudio", "OtherRender"))[0] == 3000
 
 
@@ -1254,7 +1262,90 @@ def test_a_focused_render_declares_one_part_or_what_it_took_before(no_switch, mo
     run_tests.keep_seconds("pixelstudio", ["test_sons.py"], False, 30, 0, 50, 40)
     assert declared("pixelstudio", *ask) == row("pixelstudio").ram_mib
     run_tests.keep_seconds("pixelstudio", ask, False, 30, 0, 900, 800)
-    assert declared("pixelstudio", *ask) == 1000
+    assert declared("pixelstudio", *ask) == 880
+
+
+# --- the memory a request declares ---------------------------------------------------------------
+
+@pytest.fixture
+def three_parts(no_switch, monkeypatch):
+    """A suite of 3,000 MiB in 3 parts, 1,000 each."""
+    row = {"cpuSlots": 1, "gpu": False, "ramMiB": 9000, "vramMiB": 0, "cpuPercent": 60,
+           "stages": {"scripts": {"ramMiB": 3000, "vramMiB": 0, "cpuPercent": 45}}}
+    monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
+    monkeypatch.setitem(run_tests.SPLITS, "scripts", run_tests.Split(3, 1000, 15))
+    return lambda parts, quick=False: run_tests.machine_need({"scripts": []}, False, {"scripts": parts}, quick)["need"].ram_mib
+
+
+def test_one_part_does_not_teach_the_size_of_three(three_parts, monkeypatch):
+    keep = lambda ram, parts, quick=False: run_tests.keep_seconds("scripts", [], quick, 30, 0, 5000, ram, parts=parts)
+    assert [three_parts(n) for n in (1, 2, 3)] == [1000, 2000, 3000]
+    keep(500, 1)
+    keep(1500, 3, True)
+    assert [three_parts(n) for n in (1, 2, 3)] == [550, 2000, 3000]
+    assert [three_parts(n, True) for n in (1, 2, 3)] == [1000, 2000, 1650]      # --changed declares what it took
+    keep(4000, 2)
+    assert three_parts(2) == 3000                                               # 1.5 times the row of two parts
+    monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")                          # the same words, other tests
+    assert three_parts(2) == 2000 and run_tests.known_seconds("scripts", [], False) == 30
+
+
+def test_the_largest_of_the_last_five_and_a_failure_never_lowers_it(three_parts):
+    ask, declared = ["test_a.py"], lambda: run_tests.machine_need({"scripts": ["test_a.py"]}, False).get("declare")
+    keep = lambda ram, code=0: run_tests.keep_seconds("scripts", ask, False, 30, code, 5000, ram)
+    keep(100, 1)
+    assert run_tests.request_peaks("scripts", ask, False) == []                 # it failed below the row: says nothing
+    keep(600)
+    for _ in range(4):
+        keep(200)
+    keep(50, 1)
+    assert declared() == {"ramMiB": 660}
+    keep(200)
+    assert declared() == {"ramMiB": 220}
+    keep(700, 1)                                                                # it failed, but it did take that
+    assert declared() == {"ramMiB": 770}
+
+
+def test_an_older_runner_beside_this_one_changes_nothing_that_was_learnt(three_parts):
+    ask = ["test_a.py"]
+    record = lambda **fields: (path := run_tests.times_path("scripts", ask, False)).parent.mkdir(parents=True, exist_ok=True) or \
+        path.write_text(json.dumps({"seconds": 9, "args": ask, **fields}), encoding="utf-8")
+    record(ramMiB=300, code=0)
+    assert run_tests.request_peaks("scripts", ask, False) == [300]              # until there is one of this runner
+    assert run_tests.focused_ram_mib("scripts", ["test_b.py"], run_tests.QUICK) == 300
+    run_tests.keep_seconds("scripts", ask, False, 9, 0, 900, 400)
+    record(ramMiB=50, code=0)
+    assert run_tests.request_peaks("scripts", ask, False) == [400]
+    # a suite in parts: the record does not say of how many it is
+    run_tests.times_path("scripts", [], True).write_text(json.dumps({"seconds": 9, "args": [], "ramMiB": 70, "code": 0}), encoding="utf-8")
+    assert run_tests.request_peaks("scripts", [], True, 3) == []
+
+
+def test_a_run_says_when_it_took_more_than_it_declared_and_an_interrupted_one_still_teaches(tmp_path, monkeypatch, capsys):
+    own_root(tmp_path)
+    case = script(tmp_path, "test_sample.py", "def test_ok(): pass\n")
+    monkeypatch.setattr(run_tests, "SUITES", {"amostra": (run_tests.Step("pytest", str(case)),)})
+    monkeypatch.setenv(run_tests.PYTHON_ENV, sys.executable)
+    monkeypatch.setattr(run_tests, "tools_identity", lambda *a: {})
+    monkeypatch.setattr(run_tests, "tree_state", lambda: run_tests.TreeState("a", "d", "s"))     # reading the whole repository takes most of the test
+
+    def takes(mib, code):
+        def run_process(cmd, cwd, env, ram_mib, peaks):
+            peaks.private_mib = mib
+            if code is None:
+                raise KeyboardInterrupt
+            return code
+        monkeypatch.setattr(run_tests, "run_process", run_process)
+        run_tests.main(["amostra", "--no-reuse"])
+        return capsys.readouterr().out
+    row = run_tests.scheduler.load_table()[run_tests.MACHINE_KIND]["ramMiB"]
+    run_tests.keep_peak("amostra", [], False, 100, whole=True)
+    said = takes(300.0, None)
+    assert "aviso" in said
+    assert "interrompido" in said and run_tests.request_peaks("amostra", [], False) == [100, 300]
+    assert f"usou {row * 2:.0f} MiB de RAM e tinha reservado 330" in (said := takes(row * 2.0, 0)) and "precisa de revisão" in said
+    ends = [line for line in run_tests.scheduler.read_history() if line["event"] == "end"]
+    assert [(end["peakRamMiB"], end["reservedRamMiB"]) for end in ends] == [(300, 110), (row * 2, 330)]
 
 
 # --- the suites that render with the real browser: only --full or their name ---------------------

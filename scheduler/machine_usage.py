@@ -21,6 +21,7 @@ Used by the machine scheduler (scheduler.py) before it admits a job (docs/index.
 from __future__ import annotations
 
 import os
+import struct
 import sys
 import time
 from collections import deque
@@ -35,6 +36,9 @@ DXGI_ADAPTER_FLAG_SOFTWARE = 2
 VRAM_COUNTER = r"\GPU Adapter Memory(*)\Dedicated Usage"
 PROCESS_VRAM_COUNTER = r"\GPU Process Memory(*)\Dedicated Usage"      # bytes, one instance per process and adapter
 GPU_TIME_COUNTER = r"\GPU Engine(*)\Running Time"      # 100 ns, one instance per process and engine
+# SYSTEM_PROCESS_INFORMATION on a 64-bit Windows: the next entry, threads and private working set at 0; the rest at 32 and 80
+_PROCESS_HEAD, _PROCESS_BORN, _PROCESS_IDS = struct.Struct("<IIq"), struct.Struct("<q"), struct.Struct("<QQ")
+_table_bytes = 1 << 18
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,9 @@ if os.name == "nt":
     from ctypes import wintypes
 
     _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _ntdll = ctypes.WinDLL("ntdll")
+    _ntdll.NtQuerySystemInformation.argtypes = [ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.POINTER(wintypes.ULONG)]
+    _ntdll.NtQuerySystemInformation.restype = ctypes.c_uint32
 
     class _FileTime(ctypes.Structure):
         _fields_ = [("low", wintypes.DWORD), ("high", wintypes.DWORD)]
@@ -391,6 +398,32 @@ class UsageMonitor:
             return max(values) if values else None
         return Usage(peak("cpu_percent"), peak("ram_used_mib"), u.ram_total_mib, peak("vram_used_mib"),
                      u.vram_total_mib, u.gpu_name, peak("commit_used_mib"), u.commit_limit_mib)
+
+
+def processes() -> dict[int, tuple[int, int, float]]:
+    """{pid: (parent pid, when it was created, MiB of memory it shares with nobody)} of the whole machine, in one call that
+    opens no process (about 1 ms), cheap enough to repeat while a job runs. Windows only; empty elsewhere. The first fields
+    are not in Microsoft's page of the call, and have been there since Windows Vista: whoever reads checks its own line."""
+    global _table_bytes
+    if os.name != "nt":
+        return {}
+    status = 0
+    for _ in range(5):
+        buffer, needed = ctypes.create_string_buffer(_table_bytes), wintypes.ULONG()
+        status = _ntdll.NtQuerySystemInformation(5, buffer, len(buffer), ctypes.byref(needed))     # SystemProcessInformation
+        if status != 0xC0000004:                        # STATUS_INFO_LENGTH_MISMATCH: it grew meanwhile
+            break
+        _table_bytes = needed.value + (1 << 16)
+    if status:
+        return {}
+    out, at = {}, 0
+    while True:
+        step, _, private = _PROCESS_HEAD.unpack_from(buffer, at)
+        (created,), (pid, parent) = _PROCESS_BORN.unpack_from(buffer, at + 32), _PROCESS_IDS.unpack_from(buffer, at + 80)
+        out[pid] = (parent, created, private / MIB)
+        if not step:
+            return out
+        at += step
 
 
 def process_tree_peak_mib(pid: int) -> float | None:

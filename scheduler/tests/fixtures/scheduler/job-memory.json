@@ -1,0 +1,61 @@
+{
+  "comment": "Memory reservation that follows what was used (scheduler/job_memory.py, docs/index.html#reserva-de-memoria), shared by the Python tests and the C# client. `keys`: the learning key of a turn. `rules`: `base` is the table row or, with `calculated`, what the job calculated for itself; `measures` are the kept peaks in MiB or, with `calculated`, the kept factors (used / declared), oldest first; `repeats` (false when absent) says that the key is of one request that is always the same work, as in the test runner: the jobs of the scheduler and of the API never set it, and with less than `keep` measures they reserve no less than `base`; `reserve` is what is declared; `used` against it gives `warns` and `review` (the warning says that the row needs review). `notes`: `before` + one job that took `used` (`whole` false: failed, cancelled or shorter than 1 s) = `after`; the same list when it is not kept. `files`: `text` is what job-memory.json holds; `peaks` and `factors` are what is read for the key `k`; `writable` says whether a new measure may be written over it. Rounding: floor(x + 0.5) for MiB, 4 decimals for factors.",
+  "keep": 5,
+  "margin": 1.1,
+  "limit": 1.5,
+  "minSeconds": 1.0,
+  "keys": [
+    {"kind": "whisper-api", "stage": null, "label": null, "key": "whisper-api"},
+    {"kind": "vertical-ad-render", "stage": "frames [hook h2]", "label": null, "key": "vertical-ad-render/frames"},
+    {"kind": "blender-preview", "stage": "take R1", "label": null, "key": "blender-preview/take"},
+    {"kind": "api-ffmpeg-render", "stage": null, "label": "motion", "key": "api-ffmpeg-render//motion"},
+    {"kind": "api-ffmpeg-render", "stage": "  ", "label": "", "key": "api-ffmpeg-render"},
+    {"kind": "pixelstudio-final", "stage": "musica", "label": "longa", "key": "pixelstudio-final/musica/longa"}
+  ],
+  "rules": [
+    {"name": "nothing measured yet: the row", "base": 1050, "calculated": false, "measures": [], "reserve": 1050, "used": 1050, "warns": false, "review": false},
+    {"name": "the largest of the last ones and 10%, not the newest", "base": 1830, "calculated": false, "repeats": true, "measures": [500, 1000, 400], "reserve": 1100, "used": 1100, "warns": false, "review": false},
+    {"name": "it goes up past the row", "base": 1050, "calculated": false, "measures": [1200], "reserve": 1320, "used": 1330, "warns": true, "review": false},
+    {"name": "never more than 1.5 times the row, and then the row needs review", "base": 1050, "calculated": false, "measures": [1596], "reserve": 1575, "used": 1596, "warns": true, "review": true},
+    {"name": "above the reservation, and with its margin above the limit", "base": 1000, "calculated": false, "measures": [], "reserve": 1000, "used": 1400, "warns": true, "review": true},
+    {"name": "inside the reservation nothing is said, even when its margin would not fit", "base": 1000, "calculated": false, "measures": [1400], "reserve": 1500, "used": 1450, "warns": false, "review": true},
+    {"name": "a high peak holds while it is among the last 5", "base": 1000, "calculated": false, "measures": [900, 300, 300, 300, 300], "reserve": 990, "used": 300, "warns": false, "review": false},
+    {"name": "and only those 5 count when the file has more", "base": 1000, "calculated": false, "measures": [900, 300, 310, 300, 300, 300], "reserve": 341, "used": 300, "warns": false, "review": false},
+    {"name": "half a MiB goes up", "base": 1000, "calculated": false, "repeats": true, "measures": [405], "reserve": 446, "used": 446, "warns": false, "review": false},
+    {"name": "what is no measure is left out", "base": 1000, "calculated": false, "repeats": true, "measures": [null, "900", -5, 0, true, 200], "reserve": 220, "used": 1, "warns": false, "review": false},
+    {"name": "a row of 0 stays 0 and never warns: nobody knows (the whole machine)", "base": 0, "calculated": false, "measures": [500], "reserve": 0, "used": 500, "warns": false, "review": true},
+    {"name": "calculated: a factor corrects the number of this job, whatever the size of the others", "base": 4000, "calculated": true, "measures": [0.5, 0.8, 0.6, 0.5, 0.5], "reserve": 3520, "used": 3520, "warns": false, "review": false},
+    {"name": "the same factor for a small one", "base": 400, "calculated": true, "measures": [0.5, 0.8, 0.6, 0.5, 0.5], "reserve": 352, "used": 360, "warns": true, "review": false},
+    {"name": "the limit of a calculated number is 1.5 times itself, not the row", "base": 4000, "calculated": true, "measures": [1.6], "reserve": 6000, "used": 6400, "warns": true, "review": true},
+    {"name": "calculated and nothing measured yet: the calculation", "base": 8500, "calculated": true, "measures": [], "reserve": 8500, "used": 100, "warns": false, "review": false},
+    {"name": "one small job does not lower the row", "base": 1050, "calculated": false, "measures": [625], "reserve": 1050, "used": 1050, "warns": false, "review": false},
+    {"name": "nor do four", "base": 1050, "calculated": false, "measures": [625, 300, 300, 300], "reserve": 1050, "used": 1100, "warns": true, "review": false},
+    {"name": "with five it goes down", "base": 1050, "calculated": false, "measures": [625, 300, 300, 300, 300], "reserve": 688, "used": 688, "warns": false, "review": false},
+    {"name": "what is no measure does not count for the five", "base": 1050, "calculated": false, "measures": [625, null, 300, 300, 300], "reserve": 1050, "used": 1050, "warns": false, "review": false},
+    {"name": "calculated: with less than five factors, no less than the calculation", "base": 4000, "calculated": true, "measures": [0.5, 0.8, 0.6], "reserve": 4000, "used": 4000, "warns": false, "review": false},
+    {"name": "calculated: and it goes up from the first one", "base": 4000, "calculated": true, "measures": [1.2], "reserve": 5280, "used": 5280, "warns": false, "review": false}
+  ],
+  "notes": [
+    {"name": "the first measure", "base": 1000, "calculated": false, "before": [], "used": 400.4, "whole": true, "after": [400]},
+    {"name": "the sixth takes the place of the oldest", "base": 1000, "calculated": false, "before": [900, 1, 2, 3, 4], "used": 5, "whole": true, "after": [1, 2, 3, 4, 5]},
+    {"name": "a run that failed never lowers", "base": 1000, "calculated": false, "before": [900, 800], "used": 850, "whole": false, "after": [900, 800]},
+    {"name": "but counts above all that is known", "base": 1000, "calculated": false, "before": [900, 800], "used": 950, "whole": false, "after": [900, 800, 950]},
+    {"name": "with nothing known, what is known is the row", "base": 1000, "calculated": false, "before": [], "used": 950, "whole": false, "after": []},
+    {"name": "above the row", "base": 1000, "calculated": false, "before": [], "used": 1010, "whole": false, "after": [1010]},
+    {"name": "nothing was measured", "base": 1000, "calculated": false, "before": [300], "used": 0, "whole": true, "after": [300]},
+    {"name": "calculated: the factor is kept", "base": 3000, "calculated": true, "before": [0.5], "used": 1000, "whole": true, "after": [0.5, 0.3333]},
+    {"name": "calculated, failed, nothing known: what is known is the calculation itself", "base": 3000, "calculated": true, "before": [], "used": 2900, "whole": false, "after": []},
+    {"name": "calculated, failed, above it", "base": 3000, "calculated": true, "before": [], "used": 3300, "whole": false, "after": [1.1]}
+  ],
+  "files": [
+    {"name": "a good one", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"k\": {\"peaks\": [10, 20], \"factors\": [0.5], \"updatedNs\": 1798247547950540100}}}", "peaks": [10, 20], "factors": [0.5], "writable": true},
+    {"name": "a key never seen", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"other\": {\"peaks\": [10], \"updatedNs\": 1798247547950540100}}}", "peaks": [], "factors": [], "writable": true},
+    {"name": "none", "text": null, "peaks": [], "factors": [], "writable": true},
+    {"name": "empty", "text": "", "peaks": [], "factors": [], "writable": true},
+    {"name": "cut in the middle", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"k\": {\"pea", "peaks": [], "factors": [], "writable": true},
+    {"name": "an entry of another shape", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"k\": [1, 2]}}", "peaks": [], "factors": [], "writable": true},
+    {"name": "a list of another shape", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"k\": {\"peaks\": \"10\", \"factors\": [0.5]}}}", "peaks": [], "factors": [0.5], "writable": true},
+    {"name": "fields of a later copy of the same version", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 1, \"jobs\": {\"k\": {\"peaks\": [10], \"new\": 1}}, \"later\": true}", "peaks": [10], "factors": [], "writable": true},
+    {"name": "another version: not read, and never written over", "text": "{\"schema\": \"clipforge.job-memory\", \"version\": 2, \"jobs\": {\"k\": {\"peaks\": [10]}}}", "peaks": [], "factors": [], "writable": false}
+  ]
+}

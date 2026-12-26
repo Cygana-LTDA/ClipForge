@@ -186,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
                 env = {**os.environ, HELD_ENV: turn.ticket}
                 if machine.ticket:
                     env[scheduler.HELD_ENV] = machine.ticket
-                return subprocess.call(cmd, env=env)
+                code = subprocess.call(cmd, env=env)
+                machine.failed = code != 0
+                return code
     except KeyboardInterrupt:
         return 130
 

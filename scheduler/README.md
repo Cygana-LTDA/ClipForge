@@ -9,7 +9,8 @@ As regras estão em `docs/index.html#agendador-regras`; o uso no dia a dia, em
 | `scheduler.py` | Vagas de CPU e GPU, admissão pelo uso medido, `--status`, `--check-profile`, `--check-history`, `--measure`, `--measure-turn`. |
 | `measure_window.py` | `--measure`: espera a fila esvaziar, sem segurá-la, e reparte a janela entre as medições. |
 | `jobqueue.py` | Tickets, ordem da fila e travas do sistema operacional. |
-| `machine_usage.py` | Uso de CPU, RAM e VRAM. |
+| `machine_usage.py` | Uso de CPU, RAM e VRAM, e a memória de cada processo. |
+| `job_memory.py` | O que os últimos trabalhos de cada tipo usaram de memória, e a reserva do próximo (contrato `clipforge.job-memory`). |
 | `measure_turn.py` | `--measure-turn`: mede um comando dentro da vez dele, com vizinhos. |
 | `render_lock.py` | Fachada de render: `render_turn` e `BuildTurns` (trabalho longo em pedaços). |
 | `whisper_lock.py` | Fila do Whisper em volta de um comando; `--audios` e `--media-seconds` dizem o tamanho do lote. |

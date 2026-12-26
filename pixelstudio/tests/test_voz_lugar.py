@@ -51,8 +51,8 @@ def test_a_lista_com_voz_ainda_monta_so_os_efeitos(cena):
 def test_do_comando_ao_mp4(cena,monkeypatch):
     """A lista chega ao vídeo com o eco depois da fala, no volume de sempre. Vídeo longo espera a vez da máquina; curto, não."""
     d,T=cena; subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=s=64x64:r=10:d=9','-c:v','libx264','-preset','ultrafast',str(d/'v.mp4')],check=True,stdin=subprocess.DEVNULL); (d/'t.json').write_text(json.dumps(T)); (d/'l.json').write_text(json.dumps([dict(personagem='grilo',voz=dict(lugar='estacao',distancia='longe'))])); vezes=[]
-    monkeypatch.setitem(sys.modules,'scheduler',types.SimpleNamespace(machine_turn=lambda *a:(vezes.append(a[0]),contextlib.nullcontext())[1])); base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]
+    monkeypatch.setitem(sys.modules,'scheduler',types.SimpleNamespace(machine_turn=lambda *a,memory_label:(vezes.append((a[0],memory_label)),contextlib.nullcontext())[1])); base=['mixar',str(d/'v.mp4'),str(d/'t.json'),str(d/'a')]
     assert voz.main(base+[str(d/'s.mp4'),'--efeitos',str(d/'l.json')])==0 and vezes==[]; x=voz.le_som(str(d/'s.mp4'),2); f=T['falas'][1]; z=int((f['ini']+f['dur'])*R); i,p=voz.volume(str(d/'s.mp4'))
     assert np.abs(x[z+R//10:z+R//4]).max()>2e-3 and abs(i+14)<1 and p<=-1 and abs(len(x)/R-9)<.06
     monkeypatch.setattr(voz,'CURTO',R); (d/'l.json').write_text('[{"personagem":"grilo","voz":{"lugar":"lua"}}]'); assert voz.main(base+[str(d/'n.mp4'),'--efeitos',str(d/'l.json')])==2 and vezes==[]
-    assert isinstance(voz._vez(9*R,'x'),contextlib.nullcontext) and vezes==['pixelstudio-final']
+    assert isinstance(voz._vez(9*R,'x'),contextlib.nullcontext) and vezes==[('pixelstudio-final','som')]

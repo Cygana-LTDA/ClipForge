@@ -74,6 +74,9 @@ def test_it_runs_in_a_turn_of_the_queue_and_reports_only_its_tree(fake, capsys):
     said = capsys.readouterr().err
     assert "sem vizinho da fila" in said and "a medida limpa é a do --measure" in said
     assert scheduler.live_jobs(scheduler.scheduler_dir() / "queue") == []
+    # the memory is in the history, and the jobs whose row it borrowed learn nothing from it
+    assert scheduler.read_history()[-1]["peakRamMiB"] == 400
+    assert not (scheduler.scheduler_dir() / "job-memory.json").exists()
 
 
 def test_who_ran_beside_it_is_named_once_and_its_own_turns_are_not(fake, monkeypatch, capsys):

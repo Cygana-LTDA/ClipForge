@@ -93,6 +93,7 @@ for _folder in (SCHEDULER_SCRIPTS, ROOT / "scripts"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
+import job_memory  # noqa: E402  (what each request took of the memory, and the rule of what the next one declares)
 import jobqueue as jq  # noqa: E402  (ticket queue and OS locks shared with the machine scheduler)
 import scheduler  # noqa: E402  (the machine's job queue, shared with renders and Whisper)
 import commit_paths  # noqa: E402  (beside this file)
@@ -272,7 +273,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the texts that name the studio's files
     (r"(pixelstudio/.*\.md|skills/clipforge-story-animation/.*)$", {"pixelstudio": ["test_organizacao.py"]}),
     # contracts shared by Python and C#: both sides, even in the quick level
-    (r"scheduler/((scheduler|jobqueue)\.py|job-resources\.json|tests/fixtures/)",
+    (r"scheduler/((scheduler|jobqueue|job_memory)\.py|job-resources\.json|tests/fixtures/)",
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/(Machine)?Scheduler)",
      {"scheduler": SCHEDULER_TESTS}),
@@ -487,7 +488,8 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
 @dataclass(frozen=True)
 class Split:
     """How many parts of a suite may run at once, and what each part after the first adds to the machine. The suite's
-    row in job-resources.json is the measure of all of them together. The suite is divided by how many really run at
+    row in job-resources.json is the measure of all of them together, the first guess until this machine has measured that
+    many parts. The suite is divided by how many really run at
     once: one more would wait for a place and be a second wave (the api in 4 with room for 3 took 301 s, 25/12/2026)."""
     parts: int
     ram_mib: int
@@ -516,15 +518,19 @@ def splits(suite: str, args: list[str]) -> bool:
     return suite in SPLITS and not args
 
 
-def at_once_need(suite: str, parts: int, profile) -> scheduler.Need:
-    """The row of the suite, less the parts that will not run at the same time."""
+def at_once_need(suite: str, parts: int, profile, quick: bool | None = None) -> scheduler.Need:
+    """The row of the suite, less the parts that will not run at the same time. With the level (`quick`), the memory is what
+    the last runs of the whole suite with this many parts took: one part says nothing of the size of three."""
     row, split = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite), SPLITS[suite]
     less = split.parts - parts
-    return replace(row, ram_mib=max(0.0, row.ram_mib - less * split.ram_mib),
+    need = replace(row, ram_mib=max(0.0, row.ram_mib - less * split.ram_mib),
                    cpu_percent=max(0.0, row.cpu_percent - less * split.cpu_percent))
+    if quick is None:
+        return need
+    return replace(need, ram_mib=job_memory.reservation(need.ram_mib, declared_peaks(suite, [], quick, parts), repeats=True))
 
 
-def parts_that_fit(suite: str, mine: str = "") -> tuple[int, list[str]]:
+def parts_that_fit(suite: str, mine: str = "", quick: bool = False) -> tuple[int, list[str]]:
     """(how many parts fit in the machine as it is now, why not all of them). The scheduler lets a run that is alone
     start whatever it declares; here the free memory counts even then, because the user's programs are not in its
     queue. `mine` is the ticket this run already holds. Never less than one."""
@@ -535,18 +541,18 @@ def parts_that_fit(suite: str, mine: str = "") -> tuple[int, list[str]]:
     nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
     reasons: list[str] = []
     for parts in range(SPLITS[suite].parts, 1, -1):
-        fits, why = scheduler.admission(at_once_need(suite, parts, profile), running or [nobody], usage, profile)
+        fits, why = scheduler.admission(at_once_need(suite, parts, profile, quick), running or [nobody], usage, profile)
         if fits:
             return parts, reasons
         reasons = reasons or why
     return 1, reasons
 
 
-def parts_to_open(suite: str, ticket: str) -> tuple[int, list[str]]:
+def parts_to_open(suite: str, ticket: str, quick: bool = False) -> tuple[int, list[str]]:
     """parts_that_fit, looked at again when the suite starts: the run may have waited since it declared, and in --full
     the suite may be the tenth. The machine hears of the parts that fit now before they open."""
-    now, why = parts_that_fit(suite, ticket)
-    scheduler.redeclare(ticket, at_once_need(suite, now, scheduler.load_profile()))
+    now, why = parts_that_fit(suite, ticket, quick)
+    scheduler.redeclare(ticket, at_once_need(suite, now, scheduler.load_profile(), quick))
     return now, why
 
 
@@ -1232,7 +1238,7 @@ def machine_place(description: str, stage: str | None = None, **need):
     starts with the suite, which picks its row of `stages` in the table and keys its history; `need` is
     machine_need's, with the seconds this run is expected to take (`estimate_s`)."""
     with scheduler.machine_turn(MACHINE_KIND, description, priority=jq.LONG, label="run_tests: máquina",
-                                stage=stage, **need) as turn:
+                                stage=stage, meter=False, **need) as turn:
         yield turn.ticket
 
 
@@ -1358,6 +1364,23 @@ def compiles(suite: str, lane: str, root: Path = ROOT) -> bool:
     return any(project not in others for project in outdated_dlls(lane, root))
 
 
+# --- the memory a request declares (docs/index.html#reserva-de-memoria) ---
+#
+# The rule and the file are the scheduler's (job_memory.py): the largest of the last 5 peaks and 10%, at most 1.5 times the
+# row, and below it from the first measure on, since a request is always the same work (`repeats`). The file is the runner's own, because it has one key per request. The records of `times/` keep only the last run and
+# are written by older copies of this runner too, so they only count while a request has no peak here.
+
+def request_memory() -> job_memory.Store:
+    return job_memory.Store(lock_dir() / job_memory.FILE, TIMES_KEEP_S)
+
+
+def memory_key(suite: str, args: list[str], quick: bool, parts: int = 1) -> str:
+    """One per request and, for a suite in parts, per number of parts that ran together. With an end-to-end switch on, the
+    same words run other tests."""
+    return job_memory.job_key(MACHINE_KIND, suite, times_path(suite, args, quick).stem.removeprefix(f"{suite}-")
+                              + (f"-partes-{parts}" if splits(suite, args) else "") + ("-e2e" if e2e_switch_on() else ""))
+
+
 def record_ram_mib(suite: str, record: dict) -> float | None:
     """The memory of a recorded run; None when it is not there. An older runner kept only what was committed, which is not
     memory in use: one such record of 2,718 MiB made every new request of the ad declare 2,990 to use 414 (25/12/2026)."""
@@ -1366,24 +1389,66 @@ def record_ram_mib(suite: str, record: dict) -> float | None:
     return float(record.get("ramMiB") or 0) or None
 
 
+def request_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> list[float]:
+    """What the last runs of this same request took, up to 5; empty when it never ran here."""
+    if peaks := request_memory().measures(memory_key(suite, args, quick, parts)):
+        return peaks
+    if splits(suite, args):
+        return []                                   # the record does not say how many parts it is of
+    try:
+        record = json.loads(times_path(suite, args, quick).read_text(encoding="utf-8"))
+        # without a code: of an older runner, which also kept the runs that died at the first line
+        used = record_ram_mib(suite, record) if record.get("code") == 0 else None
+        return [used] if used else []
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def declared_peaks(suite: str, args: list[str], quick: bool, parts: int = 1) -> list[float]:
+    """request_peaks and, when a .NET run has something to compile, the compiler, which may take more than the tests."""
+    peaks = request_peaks(suite, args, quick, parts)
+    return [*peaks, DOTNET_BUILD_MIB[suite]] if peaks and compiles(suite, QUICK) else peaks
+
+
+def keep_peak(suite: str, args: list[str], quick: bool, ram_mib: float, whole: bool, compiled: bool = False, parts: int = 1) -> None:
+    """`whole`: every test ran and passed. A failure or an interruption only counts when it took more than all that is known.
+    What a .NET run took while it compiled is the compiler's, not the tests'."""
+    if ram_mib and not (compiled and suite in DOTNET_BUILD_MIB):
+        request_memory().note(memory_key(suite, args, quick, parts), ram_mib, request_row(suite, args, scheduler.load_profile(), parts).ram_mib,
+                              whole=whole, suite=suite, args=args)
+
+
+def warn_over(suite: str, args: list[str], parts: int, ram_mib: float, ticket: str) -> None:
+    row = request_row(suite, args, scheduler.load_profile(), parts)
+    if text := job_memory.warning(ram_mib, scheduler.reserved_mib(ticket), row.ram_mib, suite):
+        say(text)
+
+
 def focused_ram_mib(suite: str, args: list[str], lane: str) -> float | None:
-    """The memory a focused run takes: what this same request took the last time, else the most that one of the
+    """The memory a focused run takes: the most this same request took the last times, else the most that one of the
     suite that renders nothing did, and never less than the compiler when there is something to compile. None when
     nothing is known. A focused run that declared its whole suite waited minutes for 1.6 GB and then used 0.4, and one
     of 4 s that declared the largest of the others waited just the same (23 and 24/12/2026)."""
-    same, seen = None, []
-    for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-            if record["args"] and (used := record_ram_mib(suite, record)):
-                if record["args"] == args:
-                    same = used
-                elif not may_render({suite: record["args"]}):
-                    seen.append(used)
-        except (OSError, ValueError, KeyError, TypeError):
-            pass                                    # half written, or of an older runner
-    used = same or max(seen, default=DOTNET_TEST_MIB if suite in DOTNET_BUILD_MIB else None)
-    return max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
+    same = request_peaks(suite, args, False)
+    # for .NET, before any measure: a guess, so never above the row
+    guess = min(DOTNET_TEST_MIB, asked_row(suite, args, scheduler.load_profile()).ram_mib / job_memory.MARGIN)
+    seen = same or [guess] * (suite in DOTNET_BUILD_MIB)
+    if not same:
+        prefix = job_memory.job_key(MACHINE_KIND, suite) + "/inteira-"
+        others = [entry for key, entry in request_memory().jobs().items()
+                  if key.startswith(prefix) and not key.endswith("-e2e")]
+        for path in (lock_dir() / "times").glob(f"{suite}-inteira-*.json"):
+            with suppress(OSError, ValueError):     # half written
+                others.append(json.loads(path.read_text(encoding="utf-8")))
+        known = []
+        for entry in others:
+            with suppress(KeyError, TypeError, ValueError, AttributeError):     # of an older runner
+                used = max(entry["peaks"]) if "peaks" in entry else record_ram_mib(suite, entry)
+                if used and entry["args"] and used > max(known, default=0) and not may_render({suite: entry["args"]}):
+                    known.append(used)
+        seen = known or seen
+    used = max(seen, default=None)
+    return max(used or 0, DOTNET_BUILD_MIB[suite]) if compiles(suite, lane) else used
 
 
 CPU_FLOOR = 10.0                        # beside other work a run gets less CPU than it would take alone
@@ -1417,41 +1482,28 @@ def asked_row(suite: str, args: list[str], profile) -> scheduler.Need:
     return at_once_need(suite, min(golden_jobs(args), SPLITS[suite].parts) if suite == "animation-golden" else 1, profile)
 
 
+def request_row(suite: str, args: list[str], profile, parts: int = 1) -> scheduler.Need:
+    """What the table says of a request, the first guess and the measure of its limit: of the whole suite, with that many
+    parts together, or of a focused run."""
+    if suite == "animation-integration" and one_browser({suite: args}):
+        return ONE_BROWSER_NEED
+    return at_once_need(suite, parts, profile) if splits(suite, args) else asked_row(suite, args, profile)
+
+
 def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
-    """What a focused run that renders for real declares: never more than one part of the suite, since it is one process
-    after the other, nor than what this same request took here the last time it went to the end, with a margin. Another
-    request says nothing: the next file may render something larger. A run of 30 s waited 332 for the memory of the
-    whole suite (24/12/2026)."""
+    """What a focused run that renders for real declares: one part of the suite, since it is one process after the other,
+    until this same request went to the end here. Another request says nothing: the next file may render something larger.
+    A run of 30 s waited 332 for the memory of the whole suite (24/12/2026)."""
     row = asked_row(suite, args, profile)
-    try:
-        record = json.loads(times_path(suite, args, False).read_text(encoding="utf-8"))
-        # without a code: of an older runner, which also kept the runs that died at the first line
-        used = record_ram_mib(suite, record) if "code" in record else None
-    except (OSError, ValueError, KeyError, TypeError):
-        used = None
-    if not used:
-        return row
-    used *= 1.25
-    return replace(row, ram_mib=min(row.ram_mib, max(used, DOTNET_BUILD_MIB[suite]) if compiles(suite, QUICK) else used))
-
-
-def quick_ram_mib(suite: str) -> float | None:
-    """The memory `--changed` of a suite took here the last time, with a margin; None when it is not known, and for .NET,
-    where it depends on what there is to compile. The row has the peak of the whole suite, render tests included: the
-    pixel art declared 3.1 GB, used 1.1 and waited with both slots free (24/12/2026)."""
-    if suite in DOTNET_BUILD_MIB:
-        return None
-    try:
-        return float(json.loads(times_path(suite, [], True).read_text(encoding="utf-8"))["ramMiB"]) * 1.25 or None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+    return replace(row, ram_mib=job_memory.reservation(row.ram_mib, declared_peaks(suite, args, False), repeats=True))
 
 
 def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
-                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0) -> None:
-    """How long this same request took. A failure only counts when it took longer than what is known or, before that,
-    than the first guess: one that stops at the first line says nothing, not even of the memory. Only the queue uses it,
-    so a write that fails is no error."""
+                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0, parts: int = 1) -> None:
+    """How long this same request took, and the memory (keep_peak has its own rule for a failure). The time of a failure
+    only counts when it is longer than what is known or, before that, than the first guess: one that stops at the first
+    line says nothing. Only the queue uses it, so a write that fails is no error."""
+    keep_peak(suite, args, quick, ram_mib, not code, compiled, parts)
     if code and seconds < (known_seconds(suite, args, quick) or expected_seconds({suite: args}, quick)):
         return
     path = times_path(suite, args, quick)
@@ -1729,7 +1781,7 @@ def light_ram_mib(plan: dict[str, list[str]], seconds: float, root: Path = ROOT)
     stages, profile = scheduler.load_table()[MACHINE_KIND]["stages"], scheduler.load_profile()
     used = [focused_ram_mib(suite, args, LIGHT) or (asked_row(suite, args, profile).ram_mib if suite in stages else LIGHT_RAM_MIB)
             for suite, args in plan.items()]
-    declared = round(max(used, default=0) * 1.1)
+    declared = round(max(used, default=0) * job_memory.MARGIN)
     return declared if declared <= LIGHT_RAM_MIB else None
 
 
@@ -2603,6 +2655,10 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
 E2E_SWITCH = re.compile(r"CLIPFORGE_[A-Z0-9_]*E2E")        # the variables that turn end-to-end tests on
 
 
+def e2e_switch_on() -> bool:
+    return any(value == "1" and E2E_SWITCH.fullmatch(name) for name, value in os.environ.items())
+
+
 def focused_files(plan: dict[str, list[str]], root: Path = ROOT) -> list[Path]:
     """The pytest files named by the arguments of the plan."""
     paths = [root / step.cwd / arg.partition("::")[0] for suite, args in plan.items() for step in SUITES[suite]
@@ -2629,7 +2685,7 @@ def end_to_end(plan: dict[str, list[str]], root: Path = ROOT) -> bool:
     """Whether the run starts Blender, the GPU or a browser chain for real: an end-to-end switch on, an e2e
     file or an end-to-end filter. Such a run takes the whole machine and the wider RAM ceiling."""
     return any(suite in GPU_SUITES for suite in plan) \
-        or any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items()) \
+        or e2e_switch_on() \
         or any("e2e" in p.name for p in focused_files(plan, root)) \
         or any(word in arg for arg in dotnet_args(plan) for word in ("E2E", "EndToEnd"))
 
@@ -2681,9 +2737,8 @@ def one_browser(plan: dict[str, list[str]]) -> bool:
 
 
 def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.Need:
-    """What one suite declares: its row or, for a focused run that renders nothing, the most that such runs of it have
-    used, when that is less (render_need for one that renders). A `--changed` (`quick`) declares less than the row when
-    quick_ram_mib knows it."""
+    """What one suite declares: its row until this machine measured the same request (request_peaks), then what it took. A
+    focused run that renders nothing and was never seen declares the most that such runs of the suite took."""
     row = scheduler.resolve_need(MACHINE_KIND, profile, stage=suite)
     if row.whole:
         return row
@@ -2692,9 +2747,9 @@ def suite_need(suite: str, args: list[str], quick: bool, profile) -> scheduler.N
     need = replace(row, cpu_percent=row.cpu_percent if cpu is None else min(cpu, row.cpu_percent))
     if renders:
         return replace(need, ram_mib=render_need(suite, args, profile).ram_mib)
-    used = (focused_ram_mib(suite, args, QUICK) or 0) * 1.1 if args else quick_ram_mib(suite) if quick else None
+    known = [focused_ram_mib(suite, args, QUICK)] if args else declared_peaks(suite, args, quick)
     # nothing is known of a focused run: the memory of one process, never of the parts together
-    return replace(need, ram_mib=min(row.ram_mib, round(used)) if used else asked_row(suite, args, profile).ram_mib)
+    return replace(need, ram_mib=job_memory.reservation(asked_row(suite, args, profile).ram_mib, known, repeats=True))
 
 
 def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | None = None, quick: bool = False) -> dict:
@@ -2705,11 +2760,12 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
     parts = parts or {}
     if e2e and one_browser(plan):
-        return {"need": ONE_BROWSER_NEED}
+        return {"need": replace(ONE_BROWSER_NEED, ram_mib=job_memory.reservation(
+            ONE_BROWSER_NEED.ram_mib, request_peaks("animation-integration", plan["animation-integration"], False), repeats=True))}
     if e2e:
         return {"need": scheduler.whole_machine(scheduler.load_profile(), True)}
     profile = scheduler.load_profile()
-    needs = [at_once_need(suite, parts[suite], profile) if suite in parts else suite_need(suite, args, quick, profile)
+    needs = [at_once_need(suite, parts[suite], profile, quick) if suite in parts else suite_need(suite, args, quick, profile)
              for suite, args in plan.items()]
     if len(plan) == 1 and not parts:
         (suite,), (need,) = plan, needs
@@ -2988,7 +3044,7 @@ def main(argv: list[str] | None = None) -> int:
     if first:
         description = f"{FIRST_LABEL} {description}"
     about = env.pop(DELIVERY_ENV, "")
-    e2e_switched = any(v == "1" and E2E_SWITCH.fullmatch(k) for k, v in os.environ.items())
+    e2e_switched = e2e_switch_on()
     try:
         # the suites that render run last, in a machine turn of their own: the others keep fitting beside a render
         groups = (set(SUITES) - RENDER_SUITES, RENDER_SUITES - GPU_SUITES, GPU_SUITES)
@@ -3083,7 +3139,7 @@ def main(argv: list[str] | None = None) -> int:
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
-                    parts = {name: parts_that_fit(name)[0] for name, focused in todo.items() if splits(name, focused)}
+                    parts = {name: parts_that_fit(name, quick=options.changed)[0] for name, focused in todo.items() if splits(name, focused)}
                     seconds = expected_seconds(todo, options.changed)
                     with place(description, stage, estimate_s=seconds,
                                job_class=job_class(todo, seconds, options.changed, options.measure),
@@ -3121,21 +3177,28 @@ def main(argv: list[str] | None = None) -> int:
                             peaks = Peaks()
                             at_once = 1
                             if name in parts:
-                                at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV])
+                                at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV], options.changed)
                                 say(f"{name}: {at_once} parte(s) ao mesmo tempo, de {SPLITS[name].parts} no máximo"
                                     + (f" ({'; '.join(why)})" if why else ""))
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)
-                                code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                 quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
-                                                 touched=files)
+                                try:
+                                    code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
+                                                     quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
+                                                     touched=files)
+                                except KeyboardInterrupt:       # it still may have shown that more is needed
+                                    keep_peak(name, focused, options.changed, peaks.private_mib, False, compiled, at_once)
+                                    raise
+                                finally:
+                                    scheduler.note_peak(peaks.private_mib)
+                                    warn_over(name, focused, at_once, peaks.private_mib, ticket_env[scheduler.HELD_ENV])
                             seconds = time.monotonic() - started
                             if peaks.tests == 0:
                                 nothing_ran.append(name)
                             else:                               # a filter that found nothing took no time
                                 keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
                                              peaks.private_mib, compiled,
-                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0)
+                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0, at_once)
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
                             if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse
