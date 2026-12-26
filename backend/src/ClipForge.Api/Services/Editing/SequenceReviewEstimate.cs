@@ -23,6 +23,8 @@ internal static class SequenceReviewEstimate
     // one takes 1 to 23 ms each.
     private const double GradedTimes = 1.2;
     private const double GradeTableS = 0.02;
+    /// <summary>What FFmpeg takes to read the table of a conversion, 58 MB of text, in each segment that has one.</summary>
+    private const double ConversionS = 0.7;
 
     /// <param name="document">Null, as when it cannot be read, takes a sequence without a grade.</param>
     internal static double Seconds(SequenceReviewSpec spec, SequenceDocument? document = null)
@@ -33,9 +35,11 @@ internal static class SequenceReviewEstimate
         // The light video of the colour preview has no colour: the browser puts it.
         if (document is null || spec.Mode == SequenceColorPreview.SourceMode || !SequenceGrades.Acts(document)) return StartS + frames * PictureFrameS;
         var starts = document.Segments.ToDictionary(segment => segment.Id);
-        var tables = document.Assembly!.Segments.Where(segment => segment.VideoFinish?.Settings.Grade is { } grade && SequenceGrades.Acts(grade) && Grading.IsAnimated(grade))
-            .Select(segment => starts[segment.Input.Id]).Sum(segment => Math.Max(0, Math.Min(spec.EndFrame, segment.EndFrame) - Math.Max(spec.StartFrame, segment.StartFrame)));
-        return StartS + frames * PictureFrameS * GradedTimes + tables * GradeTableS;
+        long Drawn(AssemblySegment segment) => Math.Max(0, Math.Min(spec.EndFrame, starts[segment.Input.Id].EndFrame) - Math.Max(spec.StartFrame, starts[segment.Input.Id].StartFrame));
+        var grades = document.Assembly!.Segments.SelectMany(segment => new[] { segment.VideoFinish?.Settings.Grade, document.Assembly.Grade }
+            .OfType<GradeDocument>().Where(SequenceGrades.Acts).Select(grade => (Grade: grade, Frames: Drawn(segment)))).ToArray();
+        return StartS + frames * PictureFrameS * GradedTimes + grades.Where(entry => Grading.IsAnimated(entry.Grade)).Sum(entry => entry.Frames) * GradeTableS +
+            grades.Count(entry => entry.Frames > 0 && SequenceGrades.Converts(entry.Grade)) * ConversionS;
     }
 
     /// <summary>Everything the user looks at or listens to while editing: images and a stretch of at most

@@ -22,22 +22,23 @@ public sealed record GradePlan(IReadOnlyList<GradeStep> Steps, int Base);
 /// <remarks>Between two steps the values are cut to 0–1, which is all a table covers.</remarks>
 public static class GradeSteps
 {
-    internal const string NotDrawn = "esta máscara precisa de uma imagem própria, e uma tabela de cor não a leva. Por enquanto só vale a máscara de faixa de cor, sem limpeza (clean) nem suavização (blur).";
+    internal const string NotDrawn = "esta máscara precisa de uma imagem própria, e uma tabela de cor não a leva.";
 
     /// <summary>True when the layer needs a picture of its mask.</summary>
     public static bool IsPlaced(GradeLayer layer) => layer.Mask is { } mask && !GradeMasks.IsColour(mask);
-    private static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Grading.Strength) == true);
-    public static bool HasPlaces(GradeDocument? grade) => grade?.Layers.Any(layer => Acts(layer) && IsPlaced(layer)) == true;
+
+    /// <summary>True when drawing the grade needs the picture of some mask.</summary>
+    public static bool HasPlaces(GradeDocument? grade, GradeLayerTypes? types = null) => grade?.Layers.Any(layer => IsPlaced(layer) && Grading.Acts(layer, grade.MathVersion, types)) == true;
 
     /// <summary>Every layer on the whole picture: what a file that knows no place, as a <c>.cube</c>, can carry.</summary>
     internal static GradeDocument Everywhere(GradeDocument grade) => HasPlaces(grade)
         ? grade with { Layers = [.. grade.Layers.Select(layer => IsPlaced(layer) ? layer with { Mask = null } : layer)] } : grade;
 
     /// <summary>What a mask before a layer makes impossible: after it, the picture is no longer a function of the base, and a table has only one colour to read.</summary>
-    internal static void Validate(GradeDocument grade)
+    internal static void Validate(GradeDocument grade, GradeLayerTypes? types = null)
     {
         var placed = false;
-        foreach (var layer in grade.Layers.Where(Acts))
+        foreach (var layer in grade.Layers.Where(layer => Grading.Acts(layer, grade.MathVersion, types)))
         {
             if (placed && layer.Input == GradeBlend.Base)
             {
@@ -54,7 +55,7 @@ public static class GradeSteps
     public static GradePlan Of(GradeDocument grade, GradeLayerTypes? types = null)
     {
         types ??= GradeLayerTypes.Default;
-        var acting = grade.Layers.Where(Acts).ToArray();
+        var acting = grade.Layers.Where(layer => Grading.Acts(layer, grade.MathVersion, types)).ToArray();
         var first = Array.FindIndex(acting, IsPlaced);
         if (first < 0) return new([new(grade)], 0);
 

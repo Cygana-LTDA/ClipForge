@@ -23,14 +23,33 @@ internal static class SequenceColorWhite
     /// <exception cref="ArgumentException">The request or the point is no good, with the reason in Portuguese.</exception>
     internal static ColorWhite Pick(JsonElement input)
     {
+        var (request, grade) = Read(input);
+        return Pick(request, grade, null, false);
+    }
+
+    internal static (ColorWhiteRequest Request, GradeDocument Grade) Read(JsonElement input)
+    {
         ColorWhiteRequest request;
         try { request = input.Deserialize<ColorWhiteRequest>(Json) ?? throw new JsonException(); }
         catch (JsonException) { throw new ArgumentException("Conta-gotas: envie grade, layer e pixels, com os três valores de cada pixel de 0 a 255."); }
         if (request.Pixels is not { Length: > 0 and <= MaxPixels } || request.Pixels.Any(pixel => pixel is not { Length: 3 } || pixel.Any(value => value is < 0 or > 255)))
             throw new ArgumentException($"Conta-gotas: envie de 1 a {MaxPixels} pixels, com os três valores de cada um de 0 a 255.");
         if (request.Frame < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
-        var (temperature, tint) = GradeWhitePicker.Pick([.. request.Pixels.Select(pixel => new Rgb(pixel[0] / 255d, pixel[1] / 255d, pixel[2] / 255d))],
-            SequenceColorPreview.Read(request.Grade), request.Layer, request.Frame);
+        return (request, SequenceColorPreview.Read(request.Grade));
+    }
+
+    /// <param name="luts">The imported tables of the layers that come before the correction.</param>
+    /// <param name="reread">The picture of the screen was read as BT.601 and the render reads BT.709, as in <see cref="SequenceColorPreview.Tables"/>.</param>
+    internal static ColorWhite Pick(ColorWhiteRequest request, GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, bool reread)
+    {
+        Rgb Recorded(int[] pixel)
+        {
+            Rgb read = new(pixel[0] / 255d, pixel[1] / 255d, pixel[2] / 255d);
+            if (!reread) return read;
+            read = SequenceGrades.Reread(read);
+            return new(Math.Clamp(read.R, 0, 1), Math.Clamp(read.G, 0, 1), Math.Clamp(read.B, 0, 1));
+        }
+        var (temperature, tint) = GradeWhitePicker.Pick([.. request.Pixels.Select(Recorded)], grade, request.Layer, request.Frame, CubeLut.Context(SequenceGrades.Find(luts)));
         return new(temperature, tint);
     }
 }

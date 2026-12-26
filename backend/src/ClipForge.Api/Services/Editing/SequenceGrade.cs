@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -14,6 +15,13 @@ namespace ClipForge.Api.Services.Editing;
 /// <param name="Rgb">The original has no matrix at all, as some screen recordings.</param>
 internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = false)
 {
+    /// <summary>Some segment converts the recording (HDR, Log or a technical LUT). The whole video then leaves in ordinary colour, and says so: with the
+    /// marks of the original, a player would convert again what is already converted, and two segments cannot carry different marks.</summary>
+    internal bool Converted { get; init; }
+
+    /// <summary>The file does not say its matrix. Sony writes S-Log3 so, and in BT.709 (docs/index.html#cor-render).</summary>
+    internal bool Silent { get; init; }
+
     // The names that «scale» takes. Any other is read, and written back, as FFmpeg does without a mark.
     private static readonly string[] Matrices = ["bt709", "smpte170m", "bt470bg", "fcc", "smpte240m", "bt2020nc"];
 
@@ -24,13 +32,14 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
         var stream = document.RootElement.TryGetProperty("streams", out var streams) ? streams.EnumerateArray().FirstOrDefault() : default;
         string? Value(string key) => stream.ValueKind == JsonValueKind.Object && stream.TryGetProperty(key, out var value) ? value.GetString() : null;
         var (matrix, format) = (Value("color_space"), Value("pix_fmt") ?? "");
+        var rgb = matrix == "gbr" || format.StartsWith("gbr", StringComparison.Ordinal) || format.StartsWith("rgb", StringComparison.Ordinal) || format.StartsWith("bgr", StringComparison.Ordinal);
         return new(Matrices.Contains(matrix) ? matrix : null, SequenceReviewRenderer.IsFullRange(json) ? "pc" : Value("color_range") == "tv" ? "tv" : null,
-            matrix == "gbr" || format.StartsWith("gbr", StringComparison.Ordinal) || format.StartsWith("rgb", StringComparison.Ordinal) || format.StartsWith("bgr", StringComparison.Ordinal));
+            rgb) { Silent = !rgb && matrix is null or "unknown" };
     }
 
     /// <summary>From the table back to eight bits. In the full range FFmpeg rounds the colour down on its way to eight bits, almost a whole
     /// level; going through sixteen it does not (measured with FFmpeg 9.0).</summary>
-    internal string Back => Rgb ? "scale=flags=bicubic,format=gbrp" :
+    internal string Back => Converted ? SequenceColorPreview.Marked : Rgb ? "scale=flags=bicubic,format=gbrp" :
         $"scale=flags=bicubic:out_color_matrix={Matrix ?? "bt601"}:out_range={Range ?? "tv"},format=" +
         (Range == "pc" ? "yuv420p16le,scale=flags=bicubic:out_range=pc,format=yuv420p" : "yuv420p") +
         $",setparams=colorspace={Matrix ?? "unknown"}:range={Range ?? "unknown"}";
@@ -39,7 +48,8 @@ internal sealed record SourceColor(string? Matrix, string? Range, bool Rgb = fal
 /// <summary>A file of colour tables that a graph names (docs/index.html#cor-render). The name is its content: the same grade in another
 /// segment, frame or side of a comparison is the same file.</summary>
 /// <param name="Clocks">The frames, on the clock of the keys, whose tables are in the file, in order. Empty for a still grade, which is one <c>.cube</c>.</param>
-internal sealed record GradeFile(string Name, GradeDocument Grade, int Size, IReadOnlyList<long> Clocks)
+/// <param name="Luts">The imported tables the grade names, by SHA-256.</param>
+internal sealed record GradeFile(string Name, GradeDocument Grade, int Size, IReadOnlyList<long> Clocks, IReadOnlyDictionary<string, CubeLut>? Luts = null)
 {
     internal bool Animated => Clocks.Count > 0;
     internal long Bytes => Animated ? Clocks.Count * SequenceGrades.TableBytes(Size) : 0;
@@ -51,37 +61,71 @@ internal static class SequenceGrades
     /// <summary>Added to the recipe of a result with a grade. Bump when the filters, the size of the tables or the way they are written change.
     /// The formulas have their own version, inside the document.</summary>
     internal const string Recipe = "/grade-v1";
-    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: 36 points or 64 (level 6 or 8 of <c>haldclut</c>).</summary>
+    /// <summary>FFmpeg takes one table a frame only as a picture whose side is a cube: 36 points or 64 (level 6 or 8 of <c>haldclut</c>). Only an imported
+    /// table that moves, with corners of its own, asks for the ones above: 81, 100 or 121.</summary>
     internal const int SmallSize = 36, LargeSize = 64;
 
     internal static long TableBytes(int size) => 3L * sizeof(float) * size * size * size;
 
     /// <summary>False when the table would give every colour back: no filter is written, and the picture is the one without a grade.</summary>
-    internal static bool Acts(GradeDocument? grade) => grade is not null && grade.Layers.Any(layer => layer.Enabled &&
-        (layer.Keys is { Count: > 0 } || layer.Strength != 0 && (!GradeLayerTypes.Default.TryGet(layer.Type, out var type) ||
-            type.Compile(layer, new(grade.MathVersion)) is not null)));
+    internal static bool Acts(GradeDocument? grade) => Grading.Acts(grade);
 
-    internal static bool Acts(SequenceDocument document) => document.Assembly?.Segments.Any(segment => Acts(segment.VideoFinish?.Settings.Grade)) == true;
+    internal static bool Acts(SequenceDocument document) => Of(document).Any(Acts);
+
+    /// <summary>Every grade of a document: the one of the sequence and the ones of its segments.</summary>
+    internal static IEnumerable<GradeDocument> Of(SequenceDocument document) => (document.Assembly?.Segments ?? [])
+        .Select(segment => segment.VideoFinish?.Settings.Grade).Append(document.Assembly?.Grade).OfType<GradeDocument>();
+
+    /// <summary>The imported tables that a grade needs to be drawn, by SHA-256.</summary>
+    internal static IEnumerable<string> Tables(GradeDocument grade) =>
+        grade.Layers.Where(layer => layer.Type == "lut" && layer.Enabled).Select(layer => layer.Options?.GetValueOrDefault("table")).OfType<string>();
+
+    /// <summary>True when the picture leaves the grade in ordinary colour and did not arrive in it.</summary>
+    internal static bool Converts(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && (layer.Type is "hdr" or "log" ||
+        layer.Type == "lut" && layer.Options is { } options && options.GetValueOrDefault("role") == "technical" &&
+            options.GetValueOrDefault("expects") != Ordinary && options.GetValueOrDefault("produces") is null or Ordinary)) == true;
+    private const string Ordinary = "bt709";
+
+    /// <summary>The tables of a grade, in order (<see cref="GradeStages.Of"/>), with the sizes that FFmpeg takes in the ones that move. The render, the
+    /// images and the live preview all ask here.</summary>
+    internal static IReadOnlyList<GradeStage> Stages(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct = default) =>
+        [.. GradeStages.Of(grade, Find(luts), ct).Select(stage => Grading.IsAnimated(stage.Part) ? stage with { Size = Size(stage.Part, luts) } : stage)];
+
+    internal static Func<string, CubeLut?> Find(IReadOnlyDictionary<string, CubeLut>? luts) => table => luts?.GetValueOrDefault(table);
+
+    /// <summary>True when the recording is Log: it says so in a layer, or in the table that converts it.</summary>
+    internal static bool FromLog(GradeDocument? grade) => grade?.Layers.Any(layer => layer.Enabled && (layer.Type == "log" ||
+        layer.Type == "lut" && layer.Options is { } options && options.GetValueOrDefault("role") == "technical" && GradeLogProfiles.Find(options.GetValueOrDefault("expects") ?? "") is not null)) == true;
+
+    /// <summary>Added to the recipe when a Log recording that names no matrix is read as BT.709.</summary>
+    internal const string LogRecipe = "/log-bt709-v1";
+
+    /// <summary>From the RGB of a picture read as BT.601, which is what the screen has of a file without a matrix, to the one the render reads for a Log grade.</summary>
+    internal static Rgb Reread(Rgb read)
+    {
+        var y = .299 * read.R + .587 * read.G + .114 * read.B;
+        var (u, v) = ((read.B - y) / 1.772, (read.R - y) / 1.402);
+        return new(y + 1.5748 * v, y - (.2126 * 1.5748 * v + .0722 * 1.8556 * u) / .7152, y + 1.8556 * u);
+    }
 
     /// <summary>Points on each side of the table. An animated grade has the same size in every window, also in a still image of it,
     /// so that a preview, a piece of an export and the whole export draw the same colours.</summary>
-    internal static int Size(GradeDocument grade)
+    internal static int Size(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts = null)
     {
-        if (!Grading.IsAnimated(grade)) return GradeTable.DefaultSize;
+        if (!Grading.IsAnimated(grade)) return GradeStages.Size(grade);
         // Measured, not deduced from the names of the controls: a kind of layer added later chooses well by itself.
-        var clocks = grade.Layers.Where(layer => layer.Enabled).SelectMany(layer => layer.Keys?.Values ?? []).SelectMany(points => points)
-            .Select(point => point.Frame).Distinct().Order().ToArray();
-        return Enumerable.Range(0, Math.Min(5, clocks.Length)).Select(index => clocks[index * (clocks.Length - 1) / Math.Max(1, Math.Min(5, clocks.Length) - 1)])
-            .Any(clock => Misses(Grading.At(grade, clock))) ? LargeSize : SmallSize;
+        int[] sizes = Tables(grade).Any() ? [SmallSize, LargeSize, 81, 100, 121] : [SmallSize, LargeSize];
+        var context = CubeLut.Context(Find(luts));
+        var moments = GradeStages.Clocks(grade).Select(clock => Grading.Compile(Grading.At(grade, clock), context)).ToArray();
+        return sizes[..^1].FirstOrDefault(size => !moments.Any(exact => Misses(exact, size)), sizes[^1]);
     }
 
-    /// <summary>True when more than one colour in a hundred would be off by more than a level in 255 with the small table: the promise of
+    /// <summary>True when more than one colour in a hundred would be off by more than a level in 255 with a table of this size: the promise of
     /// the large one (docs/index.html#cor). A narrow curve of hue or a strong gamma asks for it.</summary>
-    private static bool Misses(GradeDocument still)
+    private static bool Misses(GradePixel exact, int size)
     {
         const int colours = 8000;
-        var exact = Grading.Compile(still);
-        var table = GradeTable.Bake(exact, SmallSize);
+        var table = GradeTable.Bake(exact, size);
         var off = 0;
         for (var index = 1; index <= colours; index++)
         {
@@ -97,10 +141,11 @@ internal static class SequenceGrades
     }
 
     /// <summary>The table of one still grade. For the frame of an animated one, pass the size of the whole of it.</summary>
-    internal static GradeFile Still(GradeDocument grade, int size = GradeTable.DefaultSize) => new($"cor-{Key(grade, $"{size}")}.cube", grade, size, []);
+    internal static GradeFile Still(GradeDocument grade, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null) =>
+        new($"cor-{Key(grade, $"{size ?? GradeStages.Size(grade)}")}.cube", grade, size ?? GradeStages.Size(grade), [], luts);
 
     /// <summary>The tables of a stretch of an animated grade: only the frames where the colour changes, and always the first one.</summary>
-    internal static GradeFile Moving(GradeDocument grade, long clock, long count)
+    internal static GradeFile Moving(GradeDocument grade, long clock, long count, int? size = null, IReadOnlyDictionary<string, CubeLut>? luts = null)
     {
         var clocks = new List<long>();
         string? before = null;
@@ -110,8 +155,8 @@ internal static class SequenceGrades
             if (now != before) clocks.Add(frame);
             before = now;
         }
-        var size = Size(grade);
-        return new($"cor-{Key(grade, $"{size} {clock} {count}")}.f32", grade, size, clocks);
+        var points = size ?? Size(grade, luts);
+        return new($"cor-{Key(grade, $"{points} {clock} {count}")}.f32", grade, points, clocks, luts);
     }
 
     private static string Key(GradeDocument grade, string rest) => SequenceReviewService.Hash($"{Recipe}\n{Grading.Signature(grade)}\n{rest}")[..32];
@@ -151,7 +196,7 @@ internal static class SequenceGrades
                 var bytes = kept is null ? null : await kept.ReadAsync(key, ct);
                 if (bytes is null)
                 {
-                    bytes = Cube(GradeTable.Bake(file.Grade, file.Size, ct: ct), ct);
+                    bytes = Cube(GradeTable.Bake(file.Grade, file.Size, CubeLut.Context(Find(file.Luts)), ct: ct), ct);
                     if (kept is not null) await kept.KeepAsync(key, bytes, folder, ct);
                 }
                 await File.WriteAllBytesAsync(path, bytes, ct);
@@ -159,12 +204,14 @@ internal static class SequenceGrades
         }
     }
 
-    /// <summary>Some thirty tables, of 7 MB each. They take 50 ms to make again.</summary>
-    private const long MaxCachedBytes = 200L << 20;
+    /// <summary>Some fifty tables of 65 points, with 7 MB each, or seven of the 129 a conversion asks for, with 58 MB. The large one takes a second to make
+    /// again and a tenth of it to read.</summary>
+    private const long MaxCachedBytes = 420L << 20;
 
-    private static byte[] Cube(GradeTable table, CancellationToken ct)
+    internal static byte[] Cube(GradeTable table, CancellationToken ct)
     {
-        using var memory = new MemoryStream();
+        // 27 letters a line. Growing by doubling would hold three times the text of a table of 129 points.
+        using var memory = new MemoryStream(256 + 28 * table.Size * table.Size * table.Size);
         using (var writer = new StreamWriter(memory, new UTF8Encoding(false), 1 << 16, leaveOpen: true)) table.WriteCube(writer, ct);
         return memory.ToArray();
     }
@@ -176,9 +223,10 @@ internal static class SequenceGrades
         var picture = new float[3 * points];
         await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 0, useAsync: true);
         var bytes = new byte[picture.Length * sizeof(float)];
+        var context = CubeLut.Context(Find(file.Luts));
         foreach (var clock in file.Clocks)
         {
-            var values = GradeTable.Bake(Grading.At(file.Grade, clock), file.Size, ct: ct).Values;
+            var values = GradeTable.Bake(Grading.At(file.Grade, clock), file.Size, context, ct: ct).Values;
             Planes(values.Span, picture);
             Buffer.BlockCopy(picture, 0, bytes, 0, bytes.Length);
             await stream.WriteAsync(bytes, ct);
@@ -227,32 +275,60 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>Where the still tables of the project are kept. Null, as in the previews of what was not saved, keeps none.</summary>
     internal string? GradeCache { get; init; }
 
-    /// <summary>Puts the grade right after the picture of the original, before the blur, the background and the fit.</summary>
+    /// <summary>The imported tables that the grades of the document name, by SHA-256. A missing one refuses the plan: never a video without its colour.</summary>
+    internal IReadOnlyDictionary<string, CubeLut>? Luts { get; init; }
+    /// <summary>How the pictures of this document leave their tables.</summary>
+    internal SourceColor? Marks => Color is null ? null : Color with { Converted = (Document.Assembly?.Segments ?? []).Any(segment => SequenceGrades.Converts(segment.VideoFinish?.Settings.Grade)) };
+    // Measuring a grade with an imported table takes tenths of a second, and the one of the sequence is in every segment. The copies made by «with» share it.
+    private readonly ConcurrentDictionary<string, IReadOnlyList<GradeStage>> stages = new(StringComparer.Ordinal);
+
+    /// <summary>Puts the grades right after the picture of the original, before the blur, the background and the fit. All the tables follow each other in RGB:
+    /// the picture only goes back to eight bits after the last one.</summary>
+    /// <param name="source">The label of the picture.</param>
+    /// <param name="passes">Each grade with its clock at the first frame, in the order they are applied.</param>
     /// <param name="open">Adds an input to the command and returns its number.</param>
     /// <returns>The label of the graded picture.</returns>
-    private string Graded(List<string> graph, int i, GradeDocument grade, long clock, long count, ICollection<GradeFile>? files, Func<string[], int> open)
+    private string Graded(List<string> graph, int i, string source, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, long count, ICollection<GradeFile>? files, Func<string[], int> open)
     {
-        if (Color is null || files is null) throw new InvalidOperationException("O trecho tem ajuste de cor, e quem monta o render não preparou as tabelas dele.");
-        if (!Grading.IsAnimated(grade))
+        if (Marks is not { } marks || files is null) throw new InvalidOperationException("O trecho tem ajuste de cor, e quem monta o render não preparou as tabelas dele.");
+        var tables = passes.SelectMany(pass => stages.GetOrAdd(Grading.Signature(pass.Grade), _ => SequenceGrades.Stages(pass.Grade, Luts)).Select(stage => (stage.Part, stage.Size, pass.Clock))).ToArray();
+        // Only floats with haldclut: with integers in separate planes, it reads the table wrong (docs/index.html#cor-render).
+        var line = $"[{source}]scale=flags=bicubic{(marks.Silent && passes.Any(pass => SequenceGrades.FromLog(pass.Grade)) ? LogMatrix : "")},format={(tables.Any(table => Grading.IsAnimated(table.Part)) ? "gbrpf32le" : "gbrp16le")}";
+        var moved = 0;
+        foreach (var (part, size, clock) in tables)
         {
-            var still = SequenceGrades.Still(grade);
-            files.Add(still);
-            graph.Add($"[raw{i}]{ThroughTable(still)},{Color.Back}[graded{i}]");
-            return $"graded{i}";
+            if (!Grading.IsAnimated(part))
+            {
+                var still = SequenceGrades.Still(part, size, Luts);
+                files.Add(still);
+                line += $",{Lookup(still)}";
+                continue;
+            }
+            var moving = SequenceGrades.Moving(part, clock, count, size, Luts);
+            files.Add(moving);
+            var side = (int)Math.Round(Math.Pow(moving.Size, 1.5));
+            // A raw file and not a pipe: FFmpeg opens every input before it draws, and a pipe that waits for its turn would lock the run.
+            var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "gbrpf32le",
+                "-video_size", $"{side}x{side}", "-framerate", $"{Fps}", "-i", moving.Name]);
+            var name = moved++ == 0 ? $"{i}" : $"{i}n{moved}";
+            graph.Add($"{line}[plain{name}]");
+            graph.Add($"[{input}:0]settb=1/{Fps},setpts='{SequenceGrades.Times(moving)}'[tables{name}]");
+            line = $"[plain{name}][tables{name}]haldclut=interp=tetrahedral,settb=1/{Fps}";
         }
-        var moving = SequenceGrades.Moving(grade, clock, count);
-        files.Add(moving);
-        var side = (int)Math.Round(Math.Pow(moving.Size, 1.5));
-        // A raw file and not a pipe: FFmpeg opens every input before it draws, and a pipe that waits for its turn would lock the run.
-        var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "gbrpf32le",
-            "-video_size", $"{side}x{side}", "-framerate", $"{Fps}", "-i", moving.Name]);
-        graph.Add($"[raw{i}]scale=flags=bicubic,format=gbrpf32le[plain{i}]");
-        graph.Add($"[{input}:0]settb=1/{Fps},setpts='{SequenceGrades.Times(moving)}'[tables{i}]");
-        // Only floats: with integers in separate planes, haldclut reads the table wrong (docs/index.html#cor-render).
-        graph.Add($"[plain{i}][tables{i}]haldclut=interp=tetrahedral,settb=1/{Fps},{Color.Back}[graded{i}]");
+        graph.Add($"{line},{marks.Back}[graded{i}]");
         return $"graded{i}";
     }
 
-    /// <summary>The picture in RGB through one table.</summary>
-    internal static string ThroughTable(GradeFile still) => $"scale=flags=bicubic,format=gbrp16le,lut3d=file={still.Name}:interp=tetrahedral";
+    /// <summary>The picture in RGB with sixteen bits. FFmpeg goes straight from video to eight bits of RGB by a shortcut that takes the colour of the nearest
+    /// sample, and an edge comes out tens of levels away from the same edge through a table (docs/index.html#cor-previa).</summary>
+    internal const string Rgb = "scale=flags=bicubic,format=gbrp16le";
+    private const string LogMatrix = ":in_color_matrix=bt709";
+
+    /// <summary>A grade of this document reads the original in another matrix than FFmpeg would.</summary>
+    internal bool ReadsLog => Color is { Silent: true } && SequenceGrades.Of(Document).Any(SequenceGrades.FromLog);
+
+    private static string Lookup(GradeFile still) => $"lut3d=file={still.Name}:interp=tetrahedral";
+
+    /// <summary>The picture in RGB through still tables, one after the other.</summary>
+    internal static string ThroughTables(IEnumerable<GradeFile> still, bool log = false) => $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le,{string.Join(',', still.Select(Lookup))}";
 }

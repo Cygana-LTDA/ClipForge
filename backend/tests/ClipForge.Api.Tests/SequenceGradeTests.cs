@@ -143,25 +143,25 @@ public sealed class SequenceGradeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_range":"tv","color_space":"bt709"}]}""", "bt709", "tv", false)]
-    [InlineData("""{"streams":[{"pix_fmt":"yuvj420p"}]}""", null, "pc", false)]
-    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_space":"reserved"}]}""", null, null, false)]
-    [InlineData("""{"streams":[{"pix_fmt":"gbrp","color_range":"pc","color_space":"gbr"}]}""", null, "pc", true)]
-    [InlineData("""{"streams":[]}""", null, null, false)]
-    public void TheMarksOfTheOriginalAreTheOnesItDeclares(string probe, string? matrix, string? range, bool rgb) =>
-        Assert.Equal(new SourceColor(matrix, range, rgb), SourceColor.Read(probe));
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_range":"tv","color_space":"bt709"}]}""", "bt709", "tv", false, false)]
+    [InlineData("""{"streams":[{"pix_fmt":"yuvj420p"}]}""", null, "pc", false, true)]
+    [InlineData("""{"streams":[{"pix_fmt":"yuv420p","color_space":"reserved"}]}""", null, null, false, false)]
+    [InlineData("""{"streams":[{"pix_fmt":"gbrp","color_range":"pc","color_space":"gbr"}]}""", null, "pc", true, false)]
+    [InlineData("""{"streams":[]}""", null, null, false, true)]
+    public void TheMarksOfTheOriginalAreTheOnesItDeclares(string probe, string? matrix, string? range, bool rgb, bool silent) =>
+        Assert.Equal(new SourceColor(matrix, range, rgb) { Silent = silent }, SourceColor.Read(probe));
 
     /// <summary>What the screen receives is what the render reads, number by number.</summary>
     [Fact]
     public void TheTableOfTheScreenIsTheOneOfTheRender()
     {
         var moving = Moving([new(0, 0), new(10, .6)]);
-        var (size, bytes) = SequenceColorPreview.Table(moving, 4, default);
-        Assert.Equal((36, 12 * 36 * 36 * 36), (size, bytes.Length));
+        var (sizes, bytes) = SequenceColorPreview.Tables(moving, 4, null, default);
+        Assert.Equal((36, 12 * 36 * 36 * 36), (Assert.Single(sizes), bytes.Length));
         Assert.Equal(GradeTable.Bake(Grading.At(moving, 4), 36).Values.ToArray(), MemoryMarshal.Cast<byte, float>(bytes).ToArray());
-        Assert.Equal(12 * 65 * 65 * 65, SequenceColorPreview.Table(Still(.5), 0, default).Values.Length);
-        Assert.Throws<ArgumentException>(() => SequenceColorPreview.Table(moving, -1, default));
-        Assert.ThrowsAny<OperationCanceledException>(() => SequenceColorPreview.Table(moving, 4, new(true)));
+        Assert.Equal(12 * 65 * 65 * 65, SequenceColorPreview.Tables(Still(.5), 0, null, default).Values.Length);
+        Assert.Throws<ArgumentException>(() => SequenceColorPreview.Tables(moving, -1, null, default));
+        Assert.ThrowsAny<OperationCanceledException>(() => SequenceColorPreview.Tables(moving, 4, null, new(true)));
     }
 
     /// <summary>The video of the colour preview belongs to one item of the original, and takes its place in the sequence when none is asked.</summary>

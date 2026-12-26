@@ -45,11 +45,19 @@ internal static class VisualAssetEndpoints
 
     internal static async Task<(LocalVisualAssetInput Input, IFormFile File)> ReadLocalUploadAsync(HttpRequest request, CancellationToken ct)
     {
+        var (json, file) = await ReadUploadAsync(request, VisualAssetStorage.MaximumBytes, TooLarge, ct);
+        return (ParseMetadata(json), file);
+    }
+
+    /// <summary>One file and the text that goes with it, both not read yet.</summary>
+    internal static async Task<(string Metadata, IFormFile File)> ReadUploadAsync(HttpRequest request, long maximumBytes,
+        Func<ProductionRequestException> tooLarge, CancellationToken ct)
+    {
         if (!request.HasFormContentType || request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) != true)
             throw Error(415, "invalid_content_type", "Envie multipart/form-data com file e metadata.");
-        const long bodyLimit = VisualAssetStorage.MaximumBytes + 64 * 1024;
+        var bodyLimit = maximumBytes + 64 * 1024;
         if (request.ContentLength > bodyLimit)
-            throw TooLarge();
+            throw tooLarge();
         if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
             limit.MaxRequestBodySize = bodyLimit;
 
@@ -60,21 +68,22 @@ internal static class VisualAssetEndpoints
             // metadata fields. Scope these limits to this endpoint before form buffering starts.
             var feature = new FormFeature(request, new FormOptions
             {
-                MultipartBodyLengthLimit = VisualAssetStorage.MaximumBytes,
+                // The file itself is measured below, so one just over the limit is told so and not called a broken form.
+                MultipartBodyLengthLimit = bodyLimit,
                 ValueLengthLimit = 16_384,
                 ValueCountLimit = 2,
             });
             form = await feature.ReadFormAsync(ct);
         }
-        catch (BadHttpRequestException error) when (error.StatusCode == 413) { throw TooLarge(); }
+        catch (BadHttpRequestException error) when (error.StatusCode == 413) { throw tooLarge(); }
         catch (InvalidDataException) { throw Error(400, "invalid_asset_form", "Envie um multipart válido com file e metadata."); }
         if (form.Count != 1 || form.Files.Count != 1 || form.Files.GetFile("file") is not { } file
             || !form.TryGetValue("metadata", out var metadata) || metadata.Count != 1 || metadata[0] is not { Length: > 0 and <= 16_384 } json)
             throw Error(400, "invalid_asset_form", "Envie um campo file e um campo metadata JSON.");
-        if (file.Length > VisualAssetStorage.MaximumBytes)
-            throw TooLarge();
+        if (file.Length > maximumBytes)
+            throw tooLarge();
 
-        return (ParseMetadata(json), file);
+        return (json, file);
     }
 
     /// <summary>

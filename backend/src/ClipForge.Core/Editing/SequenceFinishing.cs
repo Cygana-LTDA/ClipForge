@@ -126,7 +126,8 @@ public static partial class SequenceFinishing
             // Nobody draws the picture of a mask in the render yet, and a saved edit has to be one that renders. Remove when SequenceRenderPlan takes GradeSteps.
             if (grade.Layers.FirstOrDefault(layer => layer.Enabled && GradeSteps.IsPlaced(layer)) is { } undrawn)
                 throw new ArgumentException($"Cor, camada {undrawn.Id}: {GradeSteps.NotDrawn}");
-            var moving = SequenceCurves.MovingFrames(offset, length, grade.Layers.Where(layer => layer.Enabled).SelectMany(layer => layer.Keys?.Values ?? []).ToArray());
+            RequireStillConversions(grade);
+            var moving = MovingGrade(grade, offset, length);
             if (moving > MaxGradeFrames)
                 throw new ArgumentException(FormattableString.Invariant(
                     $"A cor animada soma até {MaxGradeFrames / 1800} minuto por trecho, e aqui soma {moving / 30d:0} s. Cor parada não conta. Divida o trecho e anime cada parte, ou aproxime os quadros-chave."));
@@ -142,6 +143,36 @@ public static partial class SequenceFinishing
         SequenceFraming.Validate(framing, extent);
         SequenceCurves.RequireShort("Enquadramento", offset, length, SequenceFraming.Keys(framing, point => point.X),
             SequenceFraming.Keys(framing, point => point.Y));
+    }
+
+    private static long MovingGrade(GradeDocument grade, long offset, long length) =>
+        SequenceCurves.MovingFrames(offset, length, grade.Layers.Where(layer => layer.Enabled).SelectMany(layer => layer.Keys?.Values ?? []).ToArray());
+
+    /// <summary>A conversion needs 129 points a side, and one table of them for each frame: a second of video would take 640 MB of disk and five
+    /// times its own length to calculate (docs/index.html#cor-render). An adjustment after it moves the same light for a fraction of that.</summary>
+    /// <exception cref="ArgumentException">A conversion of the recording has controls that change along the time.</exception>
+    public static void RequireStillConversions(GradeDocument grade)
+    {
+        if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" && Grading.IsAnimated(grade with { Layers = [layer] })) is { } moving)
+            throw new ArgumentException($"Cor, camada {moving.Id}: a conversão da gravação ({moving.Type}) não pode ser animada. Deixe-a parada e anime um ajuste depois dela.");
+    }
+
+    /// <param name="length">Frames of the sequence, which are the clock of the keys.</param>
+    /// <param name="inherited">The grade already there: its keys may be past the end of a sequence that got shorter.</param>
+    internal static void ValidateSequence(GradeDocument grade, long length, GradeDocument? inherited = null)
+    {
+        Grading.Validate(grade);
+        if (Grading.KeyExtent(grade) is var extent && extent > Math.Max(length, Grading.KeyExtent(inherited)))
+            throw new ArgumentException($"A animação da cor da sequência vai até o quadro {extent - 1}, e a sequência tem {length} quadros. Traga os quadros-chave para dentro dela.");
+        // The recording is converted before anything else, and each segment already has its colour when this one arrives.
+        if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical") is { } conversion)
+            throw new ArgumentException($"Cor, camada {conversion.Id}: converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
+        // The place of a mask is a place of the recording, and here each segment shows another one.
+        if (grade.Layers.FirstOrDefault(layer => layer.Mask is not null) is { } masked)
+            throw new ArgumentException($"Cor, camada {masked.Id}: máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
+        if (MovingGrade(grade, 0, Math.Max(length, 1)) is var moving && moving > MaxGradeFrames)
+            throw new ArgumentException(FormattableString.Invariant(
+                $"A cor animada da sequência soma até {MaxGradeFrames / 1800} minuto, e aqui soma {moving / 30d:0} s. Cor parada não conta. Aproxime os quadros-chave."));
     }
 
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
