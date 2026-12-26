@@ -132,6 +132,10 @@ public sealed partial class SequenceReviewTests
         var table = await client.PostAsync($"{root}/color/table", Json(Grading.Write(grade)));
         Assert.Equal("129", table.Headers.GetValues(SequenceColorPreview.TableSizeHeader).Single());
         Assert.Equal(12 * 129 * 129 * 129, (await table.Content.ReadAsByteArrayAsync()).Length);
+        // While the hand moves the conversion: the same colours at the points of the smaller table.
+        var draft = await client.PostAsync($"{root}/color/table?draft=true", Json(Grading.Write(grade)));
+        Assert.Equal("33", draft.Headers.GetValues(SequenceColorPreview.TableSizeHeader).Single());
+        Assert.Equal(12 * 33 * 33 * 33, (await draft.Content.ReadAsByteArrayAsync()).Length);
 
         var saved = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), initial.Revision.Id, "HDR",
             [new SetVideoFinish(segment, new(Fit: "fill", Background: "black", Grade: grade))]), false, default);
@@ -318,7 +322,10 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(("log", false), (log.Hint!.Type, log.Hint.Certain));
         Assert.Contains("Sony", log.Hint.Reason);
         Assert.Equal(new[] { "s-log3-cine", "s-log3" }, log.Layers.Select(layer => layer.Options!["profile"]));
-        foreach (var layer in hdr.Layers.Concat(log.Layers)) Grading.Validate(new(1, 1, [layer]));
+        // The person may know the camera when the file does not tell: every profile with a formula is ready, with the levels this file asks for.
+        Assert.Equal(GradeLogProfiles.All.Where(profile => profile.Decode is not null).Select(profile => profile.Name), plain.LogLayers.Select(layer => layer.Options!["profile"]));
+        Assert.Equal(log.Layers.Select(layer => layer.Options), log.LogLayers.Where(layer => layer.Options!["profile"].StartsWith("s-log3")).Select(layer => layer.Options).Reverse());
+        foreach (var layer in hdr.Layers.Concat(log.Layers).Concat(hdr.LogLayers)) Grading.Validate(new(1, 1, [layer]));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/projects/{Guid.NewGuid()}/sequence/color/source")).StatusCode);
         File.Delete(source);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.GetAsync($"/api/projects/{project}/sequence/color/source")).StatusCode);

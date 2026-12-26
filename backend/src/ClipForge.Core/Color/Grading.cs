@@ -17,6 +17,7 @@ public static partial class Grading
     public const int MathVersion = 1;
     public const int MaxLayers = 16;
     public const int MaxCurvePoints = 16;
+    public const int MaxLayerName = 60;
     /// <summary>The name of a layer's strength among its keys.</summary>
     public const string Strength = "strength";
     private static readonly FinishParameter StrengthRange = new(1, 0, 1, "factor");
@@ -63,13 +64,16 @@ public static partial class Grading
                 converted = type.First;
                 Validate(layer, type, extent);
             }
-            catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {layer.Id}: {problem.Message}", problem); }
+            // By the name the person sees, when it is one.
+            catch (ArgumentException problem) { throw new ArgumentException($"Cor, camada {(Named(layer) ? layer.Name : layer.Id)}: {problem.Message}", problem); }
         }
     }
 
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
     {
         if (layer.Mask is not null) throw new ArgumentException("máscara (mask) ainda não existe. A camada vale para a imagem inteira.");
+        if (layer.Name is not null && !Named(layer))
+            throw new ArgumentException($"name: use de 1 a {MaxLayerName} letras numa linha só, sem espaço nas pontas, ou deixe o campo de fora.");
         Choice(layer.Blend, GradeBlend.Modes, "blend");
         Choice(layer.Input, GradeBlend.Inputs, "input");
         if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
@@ -104,6 +108,8 @@ public static partial class Grading
         }
         type.Validate(layer);
     }
+
+    private static bool Named(GradeLayer layer) => layer.Name is { Length: >= 1 and <= MaxLayerName } name && name == name.Trim() && !name.Any(char.IsControl);
 
     private static void Choice(string? word, IReadOnlyList<string> known, string name)
     {
@@ -251,7 +257,7 @@ public static partial class Grading
     /// <summary>What a screen or an agent needs to offer every control: names, defaults, limits and units of each kind of layer.</summary>
     public static object Capabilities(GradeLayerTypes? types = null) => new
     {
-        contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxCurvePoints = MaxCurvePoints,
+        contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxLayerName = MaxLayerName, maxCurvePoints = MaxCurvePoints,
         SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs,
         types = (types ?? GradeLayerTypes.Default).ToDictionary(type => type.Name, type => new
         {
