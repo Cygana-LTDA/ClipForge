@@ -92,7 +92,7 @@ Vale para qualquer agente, em qualquer Skill.
 - **Testes.** `python scripts/run_tests.py <suíte> [-- arquivo]`: abaixo do normal e com teto de
   RAM (`--list`, `--status`). Há três faixas na máquina, com um pedido por vez em cada: a leve, para o
   teste focado de até 1 min e pouca memória; a rápida, para o que não renderiza e deve acabar em até 2 min; e a geral. Uma rodada focada não espera um
-  `--changed` ou um `--full`: rode só o arquivo que está mexendo. Antes da fila ele diz o tempo previsto, somado
+  `--changed`: rode só o arquivo que está mexendo. O `--full` roda sozinho, e todo teste espera ele acabar. Antes da fila ele diz o tempo previsto, somado
   dos testes pedidos; «palpite» quer dizer que algum deles nunca rodou aqui, e o pedido não passa à frente. Erro de compilação do C# aparece em segundos, antes da fila. Ao terminar uma mudança,
   `--changed <caminhos seus>` roda as suítes do que você mexeu (no anúncio, só o assunto e quem o
   importa), sem os testes de render (a marca

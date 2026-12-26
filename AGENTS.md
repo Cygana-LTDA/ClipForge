@@ -166,7 +166,7 @@ Run tests only through `python scripts/run_tests.py` (three lanes, low priority,
 ```powershell
 python scripts/run_tests.py scene3d -- test_x.py   # while iterating: one suite, focused (code 5: no test ran)
 python scripts/run_tests.py --changed              # every agent: the suites of what changed
-python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating
+python scripts/run_tests.py --full                 # whoever coordinates, once, before integrating; every other test run waits for it
 ```
 
 `--changed [paths]` leaves out the tests marked `render` / `Category=Render` and says so: it is
