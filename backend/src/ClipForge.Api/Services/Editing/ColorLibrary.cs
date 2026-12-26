@@ -27,12 +27,18 @@ internal sealed class ColorRecords<T>(AppPaths paths, string folder, string sche
     private sealed record Entry(string Schema, int Version, T Item);
     private string Folder => paths.SafeUnderRoot(Path.Combine(paths.Root, "production", folder));
     private string PathOf(string id) => Path.Combine(Folder, $"{id}.json");
+    // Windows refuses to replace a file that is open, and to open one that is being replaced: a list on the screen would make a save fail, or fail with it.
+    private readonly SemaphoreSlim touching = new(1, 1);
 
     internal async Task<T?> ReadAsync(string id, CancellationToken ct)
     {
         try
         {
-            return JsonSerializer.Deserialize<Entry>(await File.ReadAllBytesAsync(PathOf(id), ct), SequenceReviewJson.Options) is { Version: Version, Item: not null } entry &&
+            byte[] bytes;
+            await touching.WaitAsync(ct);
+            try { bytes = await File.ReadAllBytesAsync(PathOf(id), ct); }
+            finally { touching.Release(); }
+            return JsonSerializer.Deserialize<Entry>(bytes, SequenceReviewJson.Options) is { Version: Version, Item: not null } entry &&
                 entry.Schema == schema ? entry.Item : throw new JsonException();
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
@@ -57,7 +63,9 @@ internal sealed class ColorRecords<T>(AppPaths paths, string folder, string sche
         try
         {
             await File.WriteAllBytesAsync(temporary, JsonSerializer.SerializeToUtf8Bytes(new Entry(schema, Version, item), SequenceReviewJson.Options), ct);
-            File.Move(temporary, PathOf(id), overwrite: true);
+            await touching.WaitAsync(ct);
+            try { File.Move(temporary, PathOf(id), overwrite: true); }
+            finally { touching.Release(); }
         }
         finally { File.Delete(temporary); }
     }
