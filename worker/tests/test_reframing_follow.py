@@ -53,6 +53,27 @@ def test_a_person_marked_in_the_middle_is_followed_to_both_ends(tmp_path):
     assert all(abs(centre((item["region"],)) - (x + 8)) <= 3 for item, x in zip(seen, path))
 
 
+def test_a_person_cut_by_the_edge_of_the_picture_never_passes_it():
+    start = 35 - 65 * 1.0447565625000002 / 2
+    assert start / 68 + (68 - start) / 68 > 1
+    first, length = detect.share(start, 68.0, 68)
+    assert first + length == 1 and abs(length - (68 - start) / 68) < 1e-15
+    assert detect.share(17.0, 34.0, 68) == (.25, .25)
+
+
+def test_who_was_away_when_the_scan_began_is_not_taken_for_the_wall(tmp_path):
+    """A long segment is scanned in stretches, and the person may leave in one and come back in the next."""
+    def save(name, x):
+        (tmp_path / name).write_bytes(f"P6\n{W} {H}\n255\n".encode() + picture(x).tobytes())
+    save("seen.ppm", 10)
+    path = [None] * 8 + [80, 82, 84, 86]
+    for index, x in enumerate(path):
+        save(f"scan-{index:03d}.ppm", x)
+    seen = detect.follow([[index] for index in range(12)], tmp_path, REGION, before=tmp_path / "seen.ppm")
+    assert [item["gap"] for item in seen] == ["subject-lost"] * 8 + [None] * 4
+    assert abs(centre((seen[-1]["region"],)) - 94) <= 3
+
+
 def test_the_command_reads_the_scan_and_reports_one_observation_per_burst(tmp_path, monkeypatch, capsys):
     for index, x in enumerate([10, 13, 16, None, None, None]):
         header = f"P6\n{W} {H}\n255\n".encode()
