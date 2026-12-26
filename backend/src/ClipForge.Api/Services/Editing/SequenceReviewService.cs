@@ -429,7 +429,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         }
     }
 
-    private static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
+    internal static async Task<Dictionary<Guid, EditRevision>> ReadRenderEditsAsync(AppDbContext db, Guid projectId,
         Guid[] editIds, CancellationToken ct)
     {
         var edits = await db.EditRevisions.AsNoTracking().Where(r => editIds.Contains(r.Id) && r.Clip.ProjectId == projectId)
@@ -548,7 +548,9 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
 
-    private void RemoveScratch(string path)
+    private void RemoveScratch(string path) => RemoveScratch(path, logger);
+
+    internal static void RemoveScratch(string path, ILogger logger)
     {
         try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

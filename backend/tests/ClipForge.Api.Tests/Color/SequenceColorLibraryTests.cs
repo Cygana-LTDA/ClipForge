@@ -136,7 +136,8 @@ public sealed partial class SequenceReviewTests
     [Trait("Category", "Render")]
     public async Task TheOriginalIsShownWhenTheTableOfTheVideoIsNotHere()
     {
-        var (_, _, document, _, reviews, _, _) = await GradedAsync(Exposure(.5));
+        var (_, _, document, factory, reviews, _, _) = await GradedAsync(Exposure(.5));
+        var colors = Colors(factory, new(Path.Combine(_root, "data")), reviews);
         var segment = document.Assembly!.Segments[0];
         var absent = Table(new string('b', 64));
         var lost = document with { Assembly = document.Assembly with { Grade = absent, Segments = [segment with { VideoFinish = segment.VideoFinish! with { Settings = segment.VideoFinish.Settings with { Grade = absent } } }] } };
@@ -148,7 +149,7 @@ public sealed partial class SequenceReviewTests
         async Task<byte[]> FrameAsync(GradeDocument? grade)
         {
             var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
-            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(lost, segment.Input.Id, 5, grade, null, default));
+            await File.WriteAllBytesAsync(path, await colors.ColorFrameAsync(lost, segment.Input.Id, 5, grade, null, default));
             return await PixelBytesAsync(path, null);
         }
     }
@@ -214,12 +215,13 @@ public sealed partial class SequenceReviewTests
         var segment = Guid.NewGuid();
         var initial = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Linhas", [new(segment, null)]), default);
         var reviews = Service(factory, paths);
+        var colors = Colors(factory, paths, reviews);
         GradeLayer light = new("luz", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .3, ["temperature"] = .2 });
         GradeDocument grade = new(1, 1, hdr ? [new("hdr", "hdr", Options: new Dictionary<string, string> { ["transfer"] = "hlg" }), light] : [light]);
         async Task<byte[]> Frame(GradeDocument? chosen)
         {
             var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
-            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(initial.Document, segment, 4, chosen, null, default));
+            await File.WriteAllBytesAsync(path, await colors.ColorFrameAsync(initial.Document, segment, 4, chosen, null, default));
             return await PixelBytesAsync(path, null, "270:480");
         }
         var (plain, graded) = (await Frame(null), await Frame(grade));
@@ -269,14 +271,15 @@ public sealed partial class SequenceReviewTests
         var saved = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), initial.Revision.Id, "Log",
             [new SetVideoFinish(segment, new(Fit: "fill", Background: "black", Grade: grade))]), false, default);
         var reviews = Service(factory, paths);
+        var colors = Colors(factory, paths, reviews);
         async Task<byte[]> Frame(GradeDocument? chosen)
         {
             var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
-            await File.WriteAllBytesAsync(path, await reviews.ColorFrameAsync(initial.Document, segment, 4, chosen, null, default));
+            await File.WriteAllBytesAsync(path, await colors.ColorFrameAsync(initial.Document, segment, 4, chosen, null, default));
             return await PixelBytesAsync(path, null);
         }
         Near(expected, await Frame(grade));
-        var (sizes, values) = await reviews.ColorTablesAsync(project, grade, 0, default);
+        var (sizes, values) = await colors.ColorTablesAsync(project, grade, 0, default);
         var table = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(values).ToArray();
         var plain = (await Frame(null)).Skip(3 * (28 * 32 + 16)).Take(3).Select(value => (int)Math.Round(value / 255d * (sizes[0] - 1))).ToArray();
         // The nearest point of the table is near enough: two levels of the picture apart.

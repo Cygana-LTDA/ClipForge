@@ -22,7 +22,7 @@ public sealed partial class SequenceReviewTests
     private static Dictionary<string, object> At(long frame, Dictionary<string, object> box) => new(box) { ["frame"] = frame };
     private static JsonNode Node(GradeDocument grade) => JsonNode.Parse(Grading.Write(grade))!;
 
-    private sealed record Looks(Guid Project, Guid Revision, SequenceDocument Document, Guid First, Guid Second, string Source, SequenceService Sequences, SequenceReviewService Reviews, HttpClient Client, IAsyncDisposable App)
+    private sealed record Looks(Guid Project, Guid Revision, SequenceDocument Document, Guid First, Guid Second, string Source, SequenceService Sequences, IServiceProvider Services, HttpClient Client, IAsyncDisposable App)
         : IAsyncDisposable
     {
         internal string Root => $"/api/projects/{Project}/sequence/revisions/{Revision}";
@@ -49,7 +49,7 @@ public sealed partial class SequenceReviewTests
         var saved = await sequences.AssembleAsync(project, new(SequenceAssemblyContract.Name, 1, Guid.NewGuid(), initial.Revision.Id, "Cor",
             [new TrimSegment(first, 0, 30, null, "close"), new InsertSegment(second, null, 30, "gap"), new TrimSegment(second, 30, 60, null, "close")]), false, default);
         var app = await StartContextApiAsync(factory, paths, sequences);
-        return new(project, saved.Revision!.Id, saved.Document, first, second, source, sequences, app.Services.GetRequiredService<SequenceReviewService>(), new() { BaseAddress = new(app.Urls.Single()) }, app);
+        return new(project, saved.Revision!.Id, saved.Document, first, second, source, sequences, app.Services, new() { BaseAddress = new(app.Urls.Single()) }, app);
     }
 
     private async Task<byte[]> ShownAsync(Looks looks, Guid segment, long frame, JsonElement? grade)
@@ -308,7 +308,7 @@ public sealed partial class SequenceReviewTests
         Assert.Equal(first, await Ask());
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looks.Reviews.ColorAutoAsync(looks.Document, new(), stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looks.Services.GetRequiredService<SequenceColorMeasure>().ColorAutoAsync(looks.Document, new(), stop.Token));
 
         await recording;
         File.Move(another, looks.Source, overwrite: true);

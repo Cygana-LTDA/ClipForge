@@ -76,7 +76,7 @@ public sealed partial class SequenceReviewTests
     {
         await using var looks = await LooksAsync();
         var bare = await BesideAsync(looks, Hlg);
-        var layer = Assert.Single((await looks.Reviews.ColorSourceAsync(bare.Project, default)).Layers);
+        var layer = Assert.Single((await looks.Services.GetRequiredService<SequenceColorService>().ColorSourceAsync(bare.Project, default)).Layers);
         GradeDocument converted = new(1, 1, [layer]);
         Dictionary<string, object> left = Box(.05, .1, .3, .3), right = Box(.6, .1, .3, .3);
         async Task<JsonElement> Ask(object reference) => Assert.Single(await looks.AnswersAsync("match", new { reference, segments = new[] { new { segmentId = looks.First, regions = new[] { Same("pele", left), Same("cinza", right) } } } }));

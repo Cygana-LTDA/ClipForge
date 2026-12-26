@@ -21,6 +21,10 @@ public sealed partial class SequenceReviewTests
         ? new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = from })
         : new("base", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, from), new(20, to.Value)] })]);
 
+    /// <param name="person">The network of <paramref name="reviews"/>, so that a test counts the runs of both.</param>
+    private SequenceColorService Colors(Factory factory, AppPaths paths, SequenceReviewService reviews, IExternalProcessRunner? person = null) =>
+        new(factory, paths, new(paths, TimeProvider.System), new(_runner, cutter: person is null ? null : new(person)), reviews);
+
     private async Task<(Guid Project, Guid Revision, SequenceDocument Document, Factory Factory, SequenceReviewService Reviews, SequenceService Sequences, string Folder)> GradedAsync(
         GradeDocument grade)
     {

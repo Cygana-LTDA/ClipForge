@@ -61,10 +61,11 @@ public sealed partial class SequenceReviewTests
         var person = new HalfPerson(_runner);
         var paths = new AppPaths(Path.Combine(_root, "data"));
         var reviews = Masking(factory, paths, person);
+        var colors = Colors(factory, paths, reviews, person);
         var segment = document.Segments[0].Id;
 
         // A screen does not wait for the network: it is told what to ask for.
-        var refused = await Assert.ThrowsAsync<SequenceMediaException>(() => reviews.ColorFrameAsync(document, segment, 8, grade, null, default));
+        var refused = await Assert.ThrowsAsync<SequenceMediaException>(() => colors.ColorFrameAsync(document, segment, 8, grade, null, default));
         Assert.Contains("person-mask", refused.Message);
         Assert.Equal(0, person.Runs);
         var item = document.Tracks.Single(track => track.Id == "video").Items.Single();
@@ -85,19 +86,19 @@ public sealed partial class SequenceReviewTests
             Assert.All(expected.Zip(seen[0]), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
             Assert.All(seen.Skip(1), quarter => Assert.All(Plain.Zip(quarter), pair => Assert.InRange(pair.First - pair.Second, -3, 3)));
         }
-        var screen = await Shown(await reviews.ColorFrameAsync(document, segment, 8, grade, null, default), "tela.png");
+        var screen = await Shown(await colors.ColorFrameAsync(document, segment, 8, grade, null, default), "tela.png");
         Right(screen);
         // The frame of the finished video, before it is compressed.
         var still = await RunAsync(reviews, factory, project, revision, Request("frame") with { StartFrame = 8 });
         var composed = Quarters(await PixelBytesAsync(await SaveAsync(reviews, project, revision, still, "quadro.png"), null));
         Assert.All(screen.SelectMany(quarter => quarter).Zip(composed.SelectMany(quarter => quarter)), pair => Assert.InRange(pair.First - pair.Second, -2, 2));
-        var mask = await Shown(await reviews.MaskFrameAsync(document, segment, 8, grade, "base", null, default), "mascara.png");
+        var mask = await Shown(await colors.MaskFrameAsync(document, segment, 8, grade, "base", null, default), "mascara.png");
         Assert.Equal([[255, 255, 255], [0, 0, 0], [0, 0, 0], [0, 0, 0]], mask);
         // A layer that is off, or that changes nothing yet, already has a mask to look at.
         var off = grade with { Layers = [grade.Layers[0] with { Enabled = false, Values = null, Mask = Quarter with { Invert = true } }] };
-        Assert.Equal([[0, 0, 0], [255, 255, 255], [255, 255, 255], [255, 255, 255]], await Shown(await reviews.MaskFrameAsync(document, segment, 8, off, "base", null, default), "avesso.png"));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => reviews.MaskFrameAsync(document, segment, 8, grade, "outra", null, default));
-        Assert.Contains("imagem inteira", (await Assert.ThrowsAsync<ArgumentException>(() => reviews.MaskFrameAsync(document, segment, 8, Exposure(1), "base", null, default))).Message);
+        Assert.Equal([[0, 0, 0], [255, 255, 255], [255, 255, 255], [255, 255, 255]], await Shown(await colors.MaskFrameAsync(document, segment, 8, off, "base", null, default), "avesso.png"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => colors.MaskFrameAsync(document, segment, 8, grade, "outra", null, default));
+        Assert.Contains("imagem inteira", (await Assert.ThrowsAsync<ArgumentException>(() => colors.MaskFrameAsync(document, segment, 8, Exposure(1), "base", null, default))).Message);
 
         var export = await RunAsync(reviews, factory, project, revision, Request("export"));
         Assert.EndsWith(SequenceMasks.Recipe + PersonCut.Recipe, export.Result!.Inputs.Recipe);
@@ -140,6 +141,7 @@ public sealed partial class SequenceReviewTests
         var person = new HalfPerson(_runner);
         var paths = new AppPaths(Path.Combine(_root, "data"));
         var reviews = Masking(factory, paths, person);
+        var colors = Colors(factory, paths, reviews, person);
         var segment = document.Segments[0].Id;
         GradeDocument own = Masked(Quarter), whole = Exposure(-.5);
         string Both(GradeDocument? one, GradeDocument? two) => $$"""{"segment":{{(one is null ? "null" : Grading.Write(one))}},"sequence":{{(two is null ? "null" : Grading.Write(two))}}}""";
@@ -147,7 +149,7 @@ public sealed partial class SequenceReviewTests
         Assert.Contains("máscara é por trecho", Assert.Throws<ArgumentException>(() => SequenceColorPreview.ReadBoth(JsonDocument.Parse(Both(null, own)).RootElement)).Message);
 
         // Nobody waits for the network here either, and the refusal says what to ask for.
-        Assert.Contains("person-mask", (await Assert.ThrowsAsync<SequenceMediaException>(() => reviews.FinalColorFrameAsync(document, segment, 8, choice, default))).Message);
+        Assert.Contains("person-mask", (await Assert.ThrowsAsync<SequenceMediaException>(() => colors.FinalColorFrameAsync(document, segment, 8, choice, default))).Message);
         await RunAsync(reviews, factory, project, revision, Request("person-mask") with { TrackId = "video", ItemId = document.Tracks.Single(track => track.Id == "video").Items.Single().Id });
 
         async Task<int[][]> Shown(byte[] png)
@@ -160,7 +162,7 @@ public sealed partial class SequenceReviewTests
         foreach (var film in new[] { false, true })
         {
             var chosen = film ? choice with { Segment = own with { Halation = new(Values: new Dictionary<string, double> { ["strength"] = 1 }) } } : choice;
-            foreach (var seen in new[] { await Shown(await reviews.ColorFrameAsync(document, segment, 8, chosen.Segment, null, default, whole)), await Shown(await reviews.FinalColorFrameAsync(document, segment, 8, chosen, default)) })
+            foreach (var seen in new[] { await Shown(await colors.ColorFrameAsync(document, segment, 8, chosen.Segment, null, default, whole)), await Shown(await colors.FinalColorFrameAsync(document, segment, 8, chosen, default)) })
             {
                 Assert.All(over.Zip(seen[0]), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
                 Assert.All(seen.Skip(1), quarter => Assert.All(alone.Zip(quarter), pair => Assert.InRange(pair.First - pair.Second, -3, 3)));

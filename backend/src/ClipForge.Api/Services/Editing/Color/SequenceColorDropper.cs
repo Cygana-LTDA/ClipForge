@@ -46,13 +46,3 @@ internal static class SequenceColorDropper
         static Rgb Inside(Rgb colour) => new(Math.Clamp(colour.R, 0, 1), Math.Clamp(colour.G, 0, 1), Math.Clamp(colour.B, 0, 1));
     }
 }
-
-public sealed partial class SequenceReviewService
-{
-    /// <summary>The range of colours that takes a point of the picture, as it arrives at a layer.</summary>
-    internal async Task<ColorRange> ColorRangeAsync(Guid projectId, JsonElement input, CancellationToken ct)
-    {
-        var (request, grade) = SequenceColorWhite.Read(input);
-        return SequenceColorDropper.Pick(request, grade, await ColorLuts.OpenAsync(luts, [grade], ct), SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct));
-    }
-}

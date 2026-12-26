@@ -85,6 +85,8 @@ internal static class ClipForgeServices
         services.AddSingleton<VoiceCleaner>();
         services.AddSingleton<SequenceReviewRenderer>();
         services.AddSingleton<SequenceReviewService>();
+        services.AddSingleton<SequenceColorService>();
+        services.AddSingleton<SequenceColorMeasure>();
         services.AddSingleton<SequenceAccountVariantMedia>();
         services.AddSingleton<SequenceAccountVariantService>();
         services.AddSingleton<ClipProductionService>();

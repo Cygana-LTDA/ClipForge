@@ -245,7 +245,7 @@ public sealed partial class SequenceReviewService
             : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFrameAsync(plan, frame, source, work, token),
                 "Não foi possível montar este quadro.", ct);
 
-    private async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
+    internal async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
         string failure, CancellationToken ct)
     {
         try { return await OverPictureAsync(document, read, ct); }
