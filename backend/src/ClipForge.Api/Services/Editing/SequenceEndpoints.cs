@@ -71,6 +71,7 @@ public static partial class SequenceEndpoints
                     SequenceColorPreview.Read(grade), clock, ct), "image/png")))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
         MapSequenceColor(group);
+        MapColorProposals(group);
         app.MapColorLibrary();
         group.MapPost("/color/white", (Guid projectId, JsonElement input, SequenceReviewService reviews, CancellationToken ct) => RunAsync(() => reviews.ColorWhiteAsync(projectId, input, ct)))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));

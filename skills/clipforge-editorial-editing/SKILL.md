@@ -22,7 +22,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 | Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Limpar a voz gravada: vento, barulho, «s», fala desigual | [Tratamento de voz](references/tratamento-de-voz.md) |
-| Converter gravação HDR ou Log, usar LUT, pôr cor na sequência inteira, guardar um estilo, ou fazer tudo isso pela API | [Cor pela API](references/cor-pela-api.md) |
+| Corrigir a cor, igualar tomadas, acertar a pele, converter gravação HDR ou Log, usar LUT, pôr cor na sequência inteira, guardar um estilo, ou fazer tudo isso pela API | [Cor pela API](references/cor-pela-api.md) |
 | Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
 | Corrigir a cor de um trecho, aplicar um estilo de cor, copiar a cor para outros | [Cor na tela](references/cor-na-tela.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
