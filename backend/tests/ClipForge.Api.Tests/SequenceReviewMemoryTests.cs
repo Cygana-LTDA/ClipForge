@@ -68,15 +68,15 @@ public sealed class SequenceReviewMemoryTests
         Assert.Equal(2714, SequenceReviewMemory.MiB(Sequence(1, false), Asked(SequenceMaskReview.PersonMode, 20), 1920, 1080, "h264"));
     }
 
-    /// <summary>The render reads a silent Log recording in BT.709 because of a table that a layer on the base jumps over, and the picture of its mask reads the same.</summary>
+    /// <summary>The render reads a silent Log recording in BT.709 because of a table that comes after the masked layer, and the picture of its mask reads the same.</summary>
     [Fact]
-    public void The_mask_of_a_layer_on_the_base_reads_the_recording_as_the_render_does()
+    public void The_mask_of_a_layer_before_a_technical_table_reads_the_recording_as_the_render_does()
     {
         var mask = new GradeMask([new("faixa", "range", Values: new Dictionary<string, double> { ["hueStart"] = 20, ["hueEnd"] = 80, ["blur"] = .002 })]);
-        var grade = new GradeDocument(1, 1, [new("camera", "lut", Options: new Dictionary<string, string> { ["role"] = "technical", ["expects"] = "v-log" }), Grade(false).Layers[0] with { Mask = mask, Input = "base" }]);
+        var grade = new GradeDocument(1, 1, [Grade(false).Layers[0] with { Mask = mask }, new("camera", "lut", Options: new Dictionary<string, string> { ["role"] = "technical", ["expects"] = "v-log" })]);
         var graph = new List<string>();
         new SequenceRenderPlan(Sequence(1, false), new Dictionary<Guid, EditDocument>()) { Recording = (1920, 1080), Color = new(null, null) { Silent = true } }
-            .MaskOnly(graph, "in", grade, GradeSteps.Before(grade, "base"), mask, 0, [], _ => 1, null);
+            .MaskOnly(graph, "in", grade, GradeSteps.Before(grade, grade.Layers[0].Id), mask, 0, [], _ => 1, null);
         Assert.Contains(graph, line => line.Contains("scale=flags=bicubic:in_color_matrix=bt709"));
     }
 
