@@ -176,7 +176,12 @@ estão em `artifacts/cor-2026-12/entregas/`.
     - não corrige contraste em excesso;
     - ao igualar, funciona mal quando a pessoa se mexe para dentro ou para fora da marca;
     - ao igualar sem marcar as peles, a imagem pode ficar mais parecida e o rosto, pior;
-    - não conta a cor da sequência inteira, o halo nem o grão, e avisa.
+    - não conta a cor da sequência inteira, o halo nem o grão, e avisa;
+    - ao igualar, não devolve a sombra que a gravação perdeu: para antes, com aviso, em vez de trocá-la por cinza;
+    - ao igualar, uma cor forte ainda pode estourar um pouco mais que na referência (5 de 320 propostas de teste), sem aviso.
+
+    A prova de duas câmeras em dois projetos usou imagens paradas da ARRI, e a referência em HDR foi feita a partir de uma delas. Falta medir
+    duas gravações de verdade, com gente se mexendo.
 
     Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: medir o contraste e avisar
     quando a marca pega movimento. (COR S8)
