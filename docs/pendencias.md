@@ -3,8 +3,8 @@
 Lista curta do que espera uma decisão, um material ou uma conferência do usuário, e dos itens abertos
 que não cabem num plano. O trabalho a fazer está nos planos `docs/melhorias-*.md`,
 na seção «Itens em aberto» de cada um: eles guardam só o que falta. O código entre parênteses aponta a linha do plano:
-MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz e ORG o da organização
-e biblioteca. Quando uma pendência for resolvida, apague o item no
+MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor
+e ORG o da organização e biblioteca. Quando uma pendência for resolvida, apague o item no
 mesmo commit; o histórico fica no Git. A numeração não é refeita, porque código e testes citam alguns
 itens pelo número.
 
@@ -150,6 +150,85 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
     vídeos estão no limite de 50 s: voz mais lenta que a estimativa pede corte. (MOT S69)
 25. **Símbolo da Lotus em vetor.** Só há a flor em PNG (`lotus-symbol.png`). Existe o arquivo original? (MOT S6)
 
+## Correção de cor
+
+O que falta e as regras: `docs/melhorias-cor.md`. Onde fica cada função na tela: `docs/index.html#cor-funcoes`. As imagens citadas
+estão em `artifacts/cor-2026-12/entregas/`.
+
+«Nível» é um passo de cor numa escala de 255, do preto ao branco. Até 2, quase ninguém vê a diferença.
+
+### Sem depender do usuário
+
+191. **Igualar a cor só funciona dentro da mesma gravação.** Um projeto da Edição tem um arquivo só. Quem filmou com duas câmeras tem dois
+    arquivos e não consegue aproximar um do outro. Até lá, dá para juntar os dois num arquivo antes de importar. Fazer: aceitar como
+    referência a imagem de outro projeto. (COR S1)
+192. **No anúncio, a cor vale para o vídeo inteiro.** Percebe-se quando uma tomada sai diferente das outras: a revisão mostra os números que a
+    aproximariam, mas não há onde aplicá-los só nela. Fazer: um ajuste por tomada. (COR S2)
+193. **O anúncio recusa halo, grão e máscara.** Máscara é a cor aplicada só numa parte da imagem. O aviso aparece ao montar. Fazer quando um
+    anúncio pedir. (COR S3)
+194. **O anúncio não percebe gravação em Log.** Log é o modo da câmera que grava uma imagem cinzenta, para ser convertida depois. Sem a
+    conversão no pedido, o anúncio sai cinzento e sem aviso. Fazer: avisar, como a Edição já faz. (COR S4)
+195. **A pessoa recortada sai um pouco mais escura que a tomada, no anúncio.** É 1,16 nível, em gravação comum. Consertar obriga a refazer os
+    recortes guardados. Fazer junto com a próxima mudança do recorte. (COR S5)
+196. **Exportação mais lenta com cor.** A meta era perder no máximo 20%. A conversão de HDR (a imagem de luz mais forte dos celulares) deixa um
+    corte curto 24% mais lento e, com cor que muda ao longo do trecho, 61%. Em 4K, a cor que muda custa de 20% a 23%. Fazer: ler uma vez
+    só a tabela de cor que hoje é lida de novo em cada trecho. (COR S6)
+197. **Muita memória em 4K.** Doze trechos com cor que muda usam de 7,5 a 9 GB; com halo, 5,7 GB. Num computador com pouca memória, a exportação
+    espera na fila. A saída é a mesma do item 157. (COR S7)
+198. **Limites da cor automática.** Ela propõe pouco de propósito, e a pessoa decide. Mas ainda:
+    - não corrige contraste em excesso;
+    - ao igualar, funciona mal quando a pessoa se mexe para dentro ou para fora da marca;
+    - ao igualar sem marcar as peles, a imagem pode ficar mais parecida e o rosto, pior;
+    - não conta a cor da sequência inteira, o halo nem o grão, e avisa.
+
+    Uma cena toda azulada também não é corrigida, porque pode ser luz escolhida: marque algo branco. Fazer: medir o contraste e avisar
+    quando a marca pega movimento. (COR S8)
+199. **Cores quase puras saem um pouco diferentes da conta.** Até 20 a 23 níveis em «Sombras e luzes tingidas» e «Azul-esverdeado e laranja», e até 9
+    numa curva quase vertical. A tela e o vídeo mostram a mesma cor, então não há surpresa ao exportar. Só mexer se aparecer num
+    vídeo real. (COR S9)
+200. **HDR: a prévia e a luz muito forte.** A prévia pode errar até 7 níveis em poucos pontos; o vídeo sai certo. Luz gravada acima do branco
+    normal do arquivo vira branco nos dois. Nenhuma gravação medida tinha essa luz. (COR S10)
+202. **A exportação fica parada em 20% até acabar.** Parece travada, e não está. Vale para todo vídeo da Edição. Fazer: mostrar o andamento
+    real. (COR S12)
+203. **Máscaras: três cuidados.** A máscara de pele pode pegar cabelo ou madeira de cor parecida: olhe a máscara antes. Numa gravação de 60
+    quadros por segundo, o tempo previsto para recortar a pessoa sai pela metade. E seguir um rosto por mais de 30 segundos ainda não foi
+    testado. (COR S13)
+204. **O que falta experimentar.** Funciona nos testes, mas ninguém viu: um anúncio inteiro com Log ou com cor que muda, a capa de um anúncio
+    com HDR de celular ou Log, a sala 3D com a cor nova, halo e grão numa gravação HDR ou Log pela tela, o painel com leitor de tela de
+    verdade e cancelar a leitura no meio. (COR, «A conferir»)
+
+### Decisões do usuário
+
+205. **Ver e aprovar as entregas.** Nada de cor foi aprovado ainda. Em `artifacts/cor-2026-12/entregas/`, comece por `estilos/`, `prova-real/`
+    (câmeras de verdade), `mascaras/`, `halo-grao/` e `anuncio/`. As telas estão em `tela/`. Em `prova-real/01`, veja a pele clara: ela sai
+    com 20% a 35% mais cor que na conversão da fabricante, a ARRI.
+206. **Mudança de cor na abertura dos anúncios antigos.** Quando a tomada se junta à abertura preta, a cor muda em média 1,6 nível, e até 22 numa cor
+    viva. Com a cor nova isso já não acontece. Corrigir também no visual antigo? Um anúncio já aprovado sairia um pouco diferente se fosse
+    refeito. Os vídeos prontos não mudam. (COR S14)
+207. **Gravações baixadas para os testes.** São 773 MB numa pasta temporária, que o Windows pode limpar, e cinco arquivos na pasta Downloads (quatro
+    imagens da ARRI e um vídeo da Sony). Guardar para testes futuros ou apagar? As licenças não deixam publicar.
+208. **OpenColorIO.** É um programa livre de cor, de cerca de 4 MB. Serviria só para conferir as contas nos testes; os vídeos não dependem dele.
+    Autorizar o download?
+209. **Duas funções ficaram mais simples que no seu texto.** «HDR Grading» ajusta uma gravação HDR, mas o vídeo sai em cor comum. «Node-based
+    Grading» é uma lista de camadas, e não um desenho de caixas ligadas. Fica assim, ou quer as versões completas? A primeira pede uma tela HDR para
+    você aprovar.
+210. **Sua lista de funcionalidades.** Em `docs/funcionalidades_edicao_casos_de_uso.md`, seções 10 e 11, seis funções ainda dizem «Cobertura parcial». O
+    arquivo é seu e não foi mexido. Podemos atualizar?
+211. **Arquivo vazio `nul`** na pasta principal do projeto, criado em 26/12 às 11h45. Ninguém sabe qual programa o criou. Podemos apagar?
+
+### Materiais que faltam para conferir
+
+Um trecho de 10 segundos basta em cada caso.
+
+212. **Gravações em Log:** Apple Log, V-Log (Panasonic), C-Log (Canon), D-Log (DJI), F-Log2 (Fujifilm) e Blackmagic. A conversão existe, feita com os
+    números dos fabricantes, mas nunca viu um arquivo real dessas câmeras. Se um dia usar uma, compare o resultado antes de entregar.
+    ARRI e Sony já foram conferidas.
+213. **HDR com gente.** Um vídeo de iPhone ou de outro celular em HDR, com um rosto. Os que vimos não tinham pessoa. Falta também um HDR do tipo
+    PQ que informe a luz máxima.
+214. **Duas câmeras na mesma cena,** com a cor errada em uma delas e gente se mexendo. O erro de branco usado no teste foi simulado.
+215. **Os notebooks.** Abrir a Edição em cada um, entrar em «Montagem», «Cor», mexer num controle e dizer se a imagem acompanha a mão. Só o
+    computador de mesa foi medido.
+
 ## Skills e contexto dos agentes
 
 O que falta: `docs/melhorias-skills-contexto.md`.
@@ -232,6 +311,8 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
       5.116 MiB e reservava 4.160;
     - conferir a medida em trabalhos de verdade: um render e uma narração pela API, uma transcrição, um Blender e um anúncio. Os testes
       medem processos reais, mas pequenos. A linha `whisper-api` (1.050 MiB) já foi passada uma vez, com 1.596;
+    - em 26/12, nos trabalhos da cor, a suíte `api` usou de 1,7 a 1,9 GB com 1,0 a 1,5 reservados, e a etapa `compose` do anúncio usou 2.030 MiB
+      com 1.254 reservados. Conferir se a reserva já subiu sozinha;
     - separar os renders da API em `queue_waits.py`: o histórico não leva o rótulo, então corte, carrossel, narrativa e música de anúncio
       saem numa linha só. O `job-memory.json` já guarda cada um separado.
 162. **Dificuldades com o rodador e a fila, relatadas em 25/12.** Nenhuma impede o trabalho:
@@ -244,9 +325,17 @@ relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram ma
       `--full` ela vem antes do build: foi a única falha da rodada de 26/12, e passou sem mudar nada depois dele;
     - o `commit_paths.py` não aceita a página de arquitetura inteira: ela só entra por `--take`, mesmo quando só um agente a mudou;
     - `whisper_lock.py -- powershell Wait-Process` ensina à reserva a memória de quem só espera, não a do Whisper;
-    - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador.
+    - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador;
+    - `--no-reuse` escrito depois do nome da suíte vai parar no compilador do .NET, que responde com um erro que não explica;
+    - o `commit_paths.py` trabalha na pasta em que foi chamado, e não na pasta em que ele está: chamado de outra cópia, olha os arquivos errados.
+201. **Testes que só falham com a máquina cheia.** Vistos em 26/12; sozinhos, passam. Uma falha dessas faz o agente procurar um defeito que não existe:
+    - `Long_postprocessing_uses_its_own_timeout…` (`CoreTests.cs`) conta 50 ms no relógio de verdade;
+    - `AnimationLongRenderTests.Finished_chunks…` falhou uma vez;
+    - o da suíte dividida (`test_suite_parts.py`) pode passar do limite de 3 s, e o desenho de uma gravação HDR leva de 8 a 10 s, com limite de 15.
+
+    Fazer: trocar o relógio de verdade por um controlado pelo teste, sem aumentar limite.
 169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
-    20 s esperaram 5 min 31 s. Medir junto com o item 117. Além da espera:
+    20 s esperaram 5 min 31 s. Nos trabalhos da cor, um teste de 5 s esperou até 4 min. Medir junto com o item 117. Além da espera:
     - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
     - o `composer.py` só mostra «queued 0%», e `waitReason` vem vazio: falta dizer o lugar na fila ou o que ocupa a vaga;
     - a estimativa do `narrate` apareceu como 40.000 s;
