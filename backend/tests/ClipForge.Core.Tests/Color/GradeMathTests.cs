@@ -32,8 +32,8 @@ public sealed class GradeMathTests
         // Each control and curve appears in a reference, so that a new one without it is noticed.
         var type = GradeLayerTypes.Default.Single(known => known.Name == "adjust");
         var used = cases.SelectMany(reference => (reference.Layer.Values?.Keys ?? []).Concat(reference.Layer.Curves?.Keys ?? [])).ToHashSet();
-        string[] sameFormula = ["tint", "liftGreen", "liftBlue", "gamma", "gammaRed", "gammaGreen", "gammaBlue", "gainRed", "gainBlue", "offsetRed", "offsetGreen",
-            "green", "blue", "lumaSaturation", "saturationSaturation"];
+        // What a channel does alone is in TheControlOfAChannelMovesOnlyThatChannel.
+        string[] sameFormula = ["tint", "liftGreen", "liftBlue", "gammaRed", "gammaGreen", "gammaBlue", "gainRed", "gainBlue", "offsetRed", "offsetGreen", "green", "blue"];
         Assert.Empty(type.Parameters.Keys.Concat(type.Curves.Keys).Except(used).Except(sameFormula));
     }
 
@@ -159,6 +159,25 @@ public sealed class GradeMathTests
         var both = Grading.Compile(Adjust(curves: $$"""{"hueHue":[{{turn}}],"hueSaturation":[{"x":25,"y":1},{"x":60,"y":0},{"x":95,"y":1}]}"""))(red);
         Assert.True(Levels(red, turned) > 40);
         Assert.True(Levels(turned, both) < 1e-6);
+    }
+
+    /// <summary>The control of a channel does to it what the general one does to the three, and leaves the other two.</summary>
+    [Theory]
+    [InlineData("lift", .1)]
+    [InlineData("gamma", 1.3)]
+    [InlineData("gain", 1.2)]
+    [InlineData("offset", .1)]
+    [InlineData("curve", 0)]
+    public void TheControlOfAChannelMovesOnlyThatChannel(string name, double value)
+    {
+        var colour = new Rgb(.3, .5, .7);
+        GradePixel Of(string channel) => Grading.Compile(name == "curve" ? Adjust(curves: $$"""{"{{(channel == "" ? "master" : channel.ToLowerInvariant())}}":[{"x":0,"y":0.1},{"x":1,"y":0.8}]}""")
+            : Adjust(FormattableString.Invariant($$"""{"{{name}}{{channel}}":{{value}}}""")));
+        var all = Of("")(colour);
+        Assert.True(all.R != colour.R && all.G != colour.G && all.B != colour.B);
+        Assert.Equal(colour with { R = all.R }, Of("Red")(colour));
+        Assert.Equal(colour with { G = all.G }, Of("Green")(colour));
+        Assert.Equal(colour with { B = all.B }, Of("Blue")(colour));
     }
 
     [Fact]
