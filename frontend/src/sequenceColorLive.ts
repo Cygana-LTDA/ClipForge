@@ -1,5 +1,6 @@
 /** One colour table of the server: `size` points on each side, three 32-bit floats a point, red changing fastest (docs/index.html#api-cor). */
-export type ColorTable = { size: number; values: Float32Array }
+/** `effects`: what the server says that no table takes, as the halation. It is on the first one of an answer. */
+export type ColorTable = { size: number; values: Float32Array; effects?: string[] }
 
 /** More than one table are applied in a row. Today the API sends one. */
 export function readTables(header: string | null, bytes: ArrayBuffer): ColorTable[] {

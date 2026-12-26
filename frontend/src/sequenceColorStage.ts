@@ -4,11 +4,8 @@
  * very file in a real browser against FFmpeg.
  */
 export type StageTable = { size: number; values: Float32Array }
-/**
- * `split`: from 0 to 1, what is to the left of it shows without colour. 0 is all with colour, 1 is all without. `kept`: how many of the first tables stay on
- * that side too, because they are not what is being compared: the colour of the segment under the one of the sequence.
- */
-export type StageView = { split: number; clipping: boolean; kept?: number }
+/** `split`: from 0 to 1, what is to the left of it shows as before. 0 is all with the new colour, 1 is all as before. */
+export type StageView = { split: number; clipping: boolean }
 
 const VERTEX = `#version 300 es
 out vec2 place;
@@ -18,8 +15,11 @@ void main() {
   gl_Position = vec4(corner, 0.0, 1.0);
 }`
 
-/** One sampler a table: GLSL ES has no index that changes inside a loop for them. Read point by point, so no filter of floats is needed. */
-const fragment = (tables: number) => `#version 300 es
+/**
+ * One sampler a table: GLSL ES has no index that changes inside a loop for them. Read point by point, so no filter of floats is needed. `after` and
+ * `before`: which tables each side goes through, in order.
+ */
+const fragment = (tables: number, after: number[], before: number[]) => `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -29,7 +29,6 @@ out vec4 color;
 uniform sampler2D picture;
 uniform float split;
 uniform bool clipping;
-uniform int kept;
 ${Array.from({ length: tables }, (_, index) => `uniform sampler3D table${index};`).join('\n')}
 
 vec3 graded(sampler3D table, vec3 value) {
@@ -58,8 +57,8 @@ vec3 graded(sampler3D table, vec3 value) {
 void main() {
   ivec2 size = textureSize(picture, 0);
   vec3 value = texelFetch(picture, min(ivec2(place * vec2(size)), size - 1), 0).rgb;
-  bool all = place.x >= split;
-  ${Array.from({ length: tables }, (_, index) => `if (all || ${index} < kept) value = graded(table${index}, value);`).join('\n  ')}
+  if (place.x >= split) { ${after.map(index => `value = graded(table${index}, value);`).join(' ')} }
+  else { ${before.map(index => `value = graded(table${index}, value);`).join(' ')} }
   // Only after the last one: what a table left above 1 can still come back in the next.
   value = clamp(value, 0.0, 1.0);
   if (clipping) {
@@ -72,11 +71,13 @@ void main() {
 export class ColorStage {
   readonly canvas: HTMLCanvasElement
   private readonly gl: WebGL2RenderingContext
-  private readonly programs = new Map<number, WebGLProgram>()
+  private readonly programs = new Map<string, WebGLProgram>()
   private picture: WebGLTexture | null = null
   private source: TexImageSource | null = null
   private size = { width: 0, height: 0 }
-  private tables: StageTable[] = []
+  private tables: { after: StageTable[]; before: StageTable[] } = { after: [], before: [] }
+  /** The place in `textures` of each table, on each side. */
+  private order: { after: number[]; before: number[] } = { after: [], before: [] }
   private textures: { size: number; texture: WebGLTexture; values: Float32Array }[] = []
   private small: { width: number; height: number; buffer: WebGLFramebuffer; texture: WebGLTexture } | null = null
   private readonly lost: (event: Event) => void
@@ -98,7 +99,7 @@ export class ColorStage {
     }
     this.restored = () => {
       if (this.source) this.setPicture(this.source, this.size.width, this.size.height)
-      this.setTables(this.tables)
+      this.setTables(this.tables.after, this.tables.before)
       onLost(false)
     }
     canvas.addEventListener('webglcontextlost', this.lost)
@@ -128,12 +129,15 @@ export class ColorStage {
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source)
   }
 
-  /** In the order they are applied. None is the picture as it was recorded. */
-  setTables(tables: StageTable[]) {
+  /** In the order they are applied. None is the picture as it was recorded. `before`: the ones of the other side of the split, where the same table may be too. */
+  setTables(after: StageTable[], before: StageTable[] = []) {
     const { gl } = this
+    const tables = [...after, ...before.filter(table => !after.some(({ values }) => values === table.values))]
+    const place = (list: StageTable[]) => list.map(({ values }) => tables.findIndex(table => table.values === values))
     const big = tables.find(({ size }) => size > this.longestTable)
     if (big && !gl.isContextLost()) throw new Error(`A tabela de cor tem ${big.size} pontos de lado, e a placa de vídeo aceita até ${this.longestTable}.`)
-    this.tables = tables
+    this.tables = { after, before }
+    this.order = { after: place(after), before: place(before) }
     if (gl.isContextLost()) return
     for (const { texture } of this.textures.splice(tables.length)) gl.deleteTexture(texture)
     tables.forEach(({ size, values }, index) => {
@@ -162,7 +166,7 @@ export class ColorStage {
   }
 
   /** A copy of the picture for the scopes and the dropper: rows from the bottom, four bytes a pixel. Null while there is no picture. */
-  read(graded: boolean, width: number, height: number, kept = 0): Uint8Array<ArrayBuffer> | null {
+  read(graded: boolean, width: number, height: number): Uint8Array<ArrayBuffer> | null {
     const { gl } = this
     if (!this.picture || gl.isContextLost()) return null
     if (this.small?.width !== width || this.small.height !== height) {
@@ -176,7 +180,7 @@ export class ColorStage {
       this.small = { width, height, buffer, texture }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.small.buffer)
-    this.paint({ split: graded ? 0 : 1.1, clipping: false, kept }, width, height)
+    this.paint({ split: graded ? 0 : 1.1, clipping: false }, width, height)
     const pixels = new Uint8Array(4 * width * height)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -193,9 +197,9 @@ export class ColorStage {
     for (const program of this.programs.values()) gl.deleteProgram(program)
   }
 
-  private paint({ split, clipping, kept = 0 }: StageView, width: number, height: number) {
+  private paint({ split, clipping }: StageView, width: number, height: number) {
     const { gl } = this
-    const program = this.program(this.textures.length)
+    const program = this.program()
     gl.useProgram(program)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.picture)
@@ -207,7 +211,6 @@ export class ColorStage {
     })
     gl.uniform1f(gl.getUniformLocation(program, 'split'), split >= 1 ? 1.1 : split)
     gl.uniform1i(gl.getUniformLocation(program, 'clipping'), clipping ? 1 : 0)
-    gl.uniform1i(gl.getUniformLocation(program, 'kept'), kept)
     gl.disable(gl.DITHER)
     gl.viewport(0, 0, width, height)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -222,12 +225,13 @@ export class ColorStage {
     return texture
   }
 
-  private program(tables: number): WebGLProgram {
-    const { gl } = this
-    const known = this.programs.get(tables)
+  private program(): WebGLProgram {
+    const { gl, order: { after, before } } = this
+    const name = `${after}|${before}`
+    const known = this.programs.get(name)
     if (known) return known
     const program = gl.createProgram()
-    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(tables)]] as const) {
+    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(this.textures.length, after, before)]] as const) {
       const shader = gl.createShader(type)!
       gl.shaderSource(shader, text)
       gl.compileShader(shader)
@@ -236,7 +240,7 @@ export class ColorStage {
     }
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('A placa de vídeo não montou a prévia. ' + (gl.getProgramInfoLog(program) ?? ''))
-    this.programs.set(tables, program)
+    this.programs.set(name, program)
     return program
   }
 }

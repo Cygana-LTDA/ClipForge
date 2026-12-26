@@ -98,7 +98,7 @@ test('a conversion takes the place of the one there was, and the rest of the col
 })
 
 test('the still conversion is a part of its own, and its table is asked for once', async () => {
-  const moving = grade(log, { id: 'a', type: 'adjust', keys: { exposure: [{ frame: 0, value: 1, curve: 'linear' }] } })
+  const moving = grade(log, { id: 'a', type: 'adjust', keys: { exposure: [{ frame: 0, value: 1, curve: 'linear' }, { frame: 40, value: 2, curve: 'linear' }] } })
   const parts = color.gradeParts(moving, capabilities)
   assert.deepEqual(parts.map(part => [part.layers.map(layer => layer.id), color.partClock(part, 30)]), [[['log'], 0], [['a'], 30]])
   assert.equal(color.gradeParts(grade(log, technical, { id: 'a', type: 'adjust' }), capabilities).length, 1)
@@ -115,15 +115,12 @@ test('the still conversion is a part of its own, and its table is asked for once
   assert.deepEqual([keep.has('conversão', 0), keep.has('c', 0), keep.has('a', 0)], [true, true, false])
 })
 
-test('one key alone, with an imported table, is sent as the number it holds', () => {
+test('keys that move nothing are saved as they are, and do not ask for a table at every frame', () => {
   const key = (value: number, frame = 10) => ({ frame, value, curve: 'linear' })
   const lut = { id: 'l', type: 'lut', options: { role: 'creative' } }
-  const one = grade({ id: 'a', type: 'adjust', values: { contrast: 5 }, keys: { exposure: [key(1)], strength: [key(.5)] } }, lut)
-  assert.deepEqual(color.gradeToSave(one), grade({ id: 'a', type: 'adjust', strength: .5, values: { contrast: 5, exposure: 1 } }, lut))
-  const two = grade({ id: 'a', type: 'adjust', keys: { exposure: [key(1), key(2, 20)] } }, lut)
-  assert.equal(color.gradeToSave(two), two)
-  const alone = grade(one.layers[0])
-  assert.equal(color.gradeToSave(alone), alone)
+  const [one, still, two] = [[key(1)], [key(1), key(1, 20)], [key(1), key(2, 20)]].map(points => grade({ id: 'a', type: 'adjust', keys: { exposure: points } }, lut))
+  assert.equal(color.gradeToSave(one), one)
+  assert.deepEqual([one, still, two].map(item => color.partClock(item, 30)), [0, 0, 30])
 })
 
 test('what the server writes by itself is not a change', () => {

@@ -4,11 +4,15 @@ import type { Recording } from './ColorRecording'
 import type { FinishCapabilities, Operation, SequenceDocument } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
 import { readRecording } from './sequenceColorApi'
-import { batchBlocksColor, isConversion, isOn, pictureAt, sequenceGrade, usesOldColors } from './sequenceColor'
+import { batchBlocksColor, isConversion, isOn, isOnEffect, pictureAt, sequenceGrade, usesOldColors } from './sequenceColor'
 import type { Grade } from './sequenceColor'
 import './SequenceColor.css'
 
-const count = (grade: Grade) => { const layers = grade.layers.filter(isOn).length; return `${layers} camada${layers === 1 ? '' : 's'}` }
+const count = (grade: Grade) => {
+  const layers = grade.layers.filter(isOn).length
+  const effects = (['halation', 'grain'] as const).filter(name => isOnEffect(grade, name)).map(name => ({ halation: 'halo', grain: 'grão' })[name])
+  return [...(layers || !effects.length ? [`${layers} camada${layers === 1 ? '' : 's'}`] : []), ...effects].join(' · ')
+}
 
 /** The colour of the whole sequence and the one of each segment, and the way into the panel (docs/index.html#cor-tela). */
 export default function SequenceColorSection({ path, revisionId, document, capabilities, batch, most, disabled, onSave, onStage }: {

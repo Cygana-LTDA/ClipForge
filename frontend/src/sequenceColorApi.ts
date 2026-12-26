@@ -1,5 +1,6 @@
 import { request, requestResponse } from './projectMedia'
 import type { ColorLayer, Grade } from './sequenceColor'
+import type { ColorProposal, Task } from './sequenceColorAuto'
 import { readTables } from './sequenceColorLive'
 import type { ColorTable } from './sequenceColorLive'
 
@@ -10,8 +11,12 @@ const post = (body: string) => ({ method: 'POST', headers: json, body })
 /** `draft`: a conversion with fewer points, in milliseconds, for while its controls move. */
 export async function fetchTables(path: string, grade: string, clock: number, signal: AbortSignal, draft = false): Promise<ColorTable[]> {
   const response = await requestResponse(`${path}/color/table?frame=${clock}${draft ? '&draft=true' : ''}`, { ...post(grade), signal })
-  return readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
+  const [first, ...rest] = readTables(response.headers.get('X-Color-Table-Size'), await response.arrayBuffer())
+  return [{ ...first, effects: (response.headers.get('X-Color-Effects') ?? '').split(',').map(name => name.trim()).filter(Boolean) }, ...rest]
 }
+
+/** The two grades as the server draws them, in the order of the render. */
+export const both = (segment: string | null, sequence: string | null) => `{"segment":${segment ?? 'null'},"sequence":${sequence ?? 'null'}}`
 
 /** Without `colors`, the picture as it was recorded; with them, the one FFmpeg coloured: a grade, or `{ segment, sequence }`. */
 export async function fetchPicture(url: string, signal: AbortSignal, colors?: string): Promise<Blob> {
@@ -35,12 +40,20 @@ export const readRecording = (path: string) => request<RecordingColor>(`${path}/
 export type ColorNotice = { layerId: string | null; code: string; message: string }
 /** `size`: of the exported file, whose loss is measured. */
 export const readNotices = (path: string, grade: Grade, signal: AbortSignal, size?: number) =>
-  request<{ conversions: ColorNotice[]; export: ColorNotice[] }>(`${path}/color/notices${size ? `?size=${size}` : ''}`, { ...post(JSON.stringify(grade)), signal })
+  request<{ conversions: ColorNotice[]; export: ColorNotice[]; video?: ColorNotice[] }>(`${path}/color/notices${size ? `?size=${size}` : ''}`, { ...post(JSON.stringify(grade)), signal })
 
 export async function makeCube(path: string, grade: Grade, clock: number, size: number, licenseConfirmed: boolean): Promise<Blob> {
   const response = await requestResponse(`${path}/color/cube?frame=${clock}&size=${size}${licenseConfirmed ? '&licenseConfirmed=true' : ''}`, post(JSON.stringify(grade)))
   return response.blob()
 }
+
+/** Measures the recording and proposes numbers, for one segment at a time: so the screen can say how far it is. Leaving the request stops the reading on the server. */
+export const propose = (path: string, revisionId: string, task: Task, body: object, signal: AbortSignal) =>
+  request<{ segments: ColorProposal[] }>(`${path}/revisions/${revisionId}/color/${task}`, { ...post(JSON.stringify(body)), signal }).then(({ segments }) => segments[0])
+
+/** What an export of a saved version should take. The bytes are only what the grain adds. */
+export const readExportEstimate = (path: string, revisionId: string, signal: AbortSignal) =>
+  request<{ frames: number; seconds: number; grainBytes: number; grainMostBytes: number }>(`${path}/revisions/${revisionId}/export-estimate`, { signal })
 
 /** Why a request failed, in words. */
 export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

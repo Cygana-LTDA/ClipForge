@@ -21,6 +21,39 @@ Quando o arquivo pede conversão, um aviso aparece no alto da aba **Ajuste**, co
 
 Compare com **Dividir** e com **Sem a cor**, e veja o trecho inteiro em **Ver em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
 
+## Automático: o programa propõe, o usuário aceita
+
+Em **Ajuste → Automático**. Converta HDR ou Log antes. Nada muda até **Aceitar**, que cria uma camada comum.
+
+| Botão | Para quê | O que marcar |
+|---|---|---|
+| **Corrigir (Auto Color)** | Branco, luz e véu cinza, em um ou vários trechos | Opcional: algo branco ou cinza, se a luz for colorida |
+| **Igualar (Color Match)** | Levar trechos à cor de outro, que o usuário diz que está certo | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
+| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a mesma pessoa em outro trecho |
+
+Marque testa ou bochecha, sem sombra dura nem brilho. Diga **São pessoas diferentes** quando forem: a pele delas fica fora da conta.
+
+Antes de aceitar, leia as notas ao usuário, olhe a pele em **Com a proposta** e **Como está**, e confira **Quanto mudou**. Um número pode ser mudado ali mesmo. **Desfazer** tira a proposta de todos os trechos de uma vez.
+
+| Resposta | O que fazer |
+|---|---|
+| Nada a mudar | É uma boa resposta. Leia a nota: ela pode pedir uma marca |
+| Não dá para comparar | Os enquadramentos são diferentes. Marque a mesma coisa nos dois |
+| Falta converter | **Converter e medir de novo**, ou escolha a câmera em Log |
+| A gravação pode ser Log | Pergunte ao usuário antes de aceitar; se for, converta |
+| Não deu para medir | Leia o motivo e use **Medir de novo** |
+
+## Halo e grão de filme
+
+Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São opção do usuário: não ligue por conta própria.
+
+- **Halo** é um brilho avermelhado em volta das luzes fortes. O do trecho e o da sequência se somam.
+- **Grão** é a textura do filme. Só vale um: o do trecho toma o lugar do da sequência, e **Este trecho sempre sem grão** tira os dois.
+- A prévia ao vivo não mostra nenhum dos dois. Use **Ver como sai no vídeo** e, para o grão, **Tamanho real**.
+- O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Prévia e QC**, **Exportação MP4** mostra o tempo e o tamanho previstos.
+- Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
+- Um estilo salvo leva os dois junto, mas precisa de pelo menos uma camada.
+
 ## Cor que muda ao longo do trecho
 
 O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e mude o valor: a tela grava outra chave ali.

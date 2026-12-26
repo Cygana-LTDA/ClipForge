@@ -15,7 +15,7 @@ const range = (min: number, max: number, standard = 0, unit = '') => ({ default:
 const wheel = (name: string) => Object.fromEntries(['', 'Red', 'Green', 'Blue'].map(channel => [name + channel, range(-.25, .25)]))
 const nothing = { values: {}, curves: {}, options: {}, grids: {}, first: false, takesStrength: true }
 const grade: ColorCapabilities = {
-  version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: range(0, 1, 1), blends: ['normal', 'multiply'], inputs: ['previous', 'base'],
+  version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: range(0, 1, 1), halation: { values: { strength: range(0, 100, 35), size: range(.2, 3, .6) } }, grain: { values: { amount: range(0, 100, 25) } }, blends: ['normal', 'multiply'], inputs: ['previous', 'base'],
   types: {
     adjust: { ...nothing, values: { exposure: range(-4, 4), temperature: range(-100, 100), tint: range(-100, 100), ...wheel('lift') },
       curves: { master: { minX: 0, maxX: 1, minY: 0, maxY: 1, neutral: null, ends: 'extend', minGap: .04, unitX: '', unitY: '' } } },
@@ -31,26 +31,50 @@ const chosen = JSON.parse(query.get('grade') ?? 'null') as Grade | null
 const document_ = {
   durationFrames: 160, segments: [segment('a', 0, 90), segment('b', 90, 150), segment('c', 150, 160)],
   tracks: [{ id: 'video', kind: 'video', unit: 'frame', items: [['a', 0, 90], ['b', 90, 150], ['c', 150, 160]].map(([id, start, end]) => ({ id: `i${id}`, segmentId: id, start, end, source: {} })) }],
-  assembly: { tracks: [], segments: ['a', 'b', 'c'].map(id => ({ input: { id, captions: [] }, video: { trackId: 'video', fade: null }, audio: null, captionsEnabled: false,
+  assembly: { grade: JSON.parse(query.get('whole') ?? 'null'), tracks: [], segments: ['a', 'b', 'c'].map(id => ({ input: { id, captions: [] }, video: { trackId: 'video', fade: null }, audio: null, captionsEnabled: false,
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number } }
 window.asked = []
 window.saved = []
 window.questions = 0
+window.stopped = 0
 window.confirm = () => { window.questions++; return query.has('yes') }
 const table = new Float32Array(24).map((_, index) => (Math.floor(index / 3) >> index % 3) & 1)
 const picture = (() => { const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [64, 36]; canvas.getContext('2d')!.fillRect(0, 0, 9, 9); return new Promise<Blob>(done => canvas.toBlob(blob => done(blob!))) })()
 const logLayer = (profile: string) => ({ id: 'log-para-video-comum', type: 'log', options: { profile } })
+type Asking = { segmentId?: string; grade?: Grade; segments?: { segmentId: string; grade: Grade }[] }
+/** `?auto=` says how the server answers: the proposal, by default; `slow` never ends until it is cancelled; the others are the states. */
+async function measured(task: string, body: Asking, signal: AbortSignal) {
+  const mode = query.get('auto') ?? 'proposed'
+  if (mode === 'slow') return new Promise<Response>((_, fail) => signal.addEventListener('abort', () => { window.stopped++; fail(signal.reason as Error) }))
+  const { segmentId, grade: now } = body.segments?.[0] ?? { segmentId: body.segmentId!, grade: body.grade! }
+  const converted = now.layers.some(({ type }) => type === 'log')
+  const suspect = mode === 'log'
+  const status = suspect ? 'proposed' : mode === 'convert' && converted ? 'proposed' : mode === 'convert' ? 'needs-conversion' : mode
+  const layer = { id: task === 'match' ? 'igualar' : 'auto', type: 'adjust', enabled: true, strength: 1, values: { temperature: -20 } }
+  const proposed = status === 'proposed'
+  return Response.json({ segments: [{ segmentId, status, problem: status === 'failed' ? 'A gravação não abriu.' : null, confidence: proposed ? .5 : 0, regions: [], notes: [`Nota de ${status}.`],
+    layers: proposed ? [{ layer, needs: null, controls: [{ name: 'temperature', value: -20, reason: 'A imagem está quente.', confidence: .5 }] }] : [],
+    grade: proposed ? { ...now, layers: [...now.layers.filter(({ type }) => type === 'log'), layer, ...now.layers.filter(({ type }) => type !== 'log')] } : null,
+    ...(suspect && { conversion: { hint: { type: 'log', reason: 'Parece Log.' }, layers: [] } }),
+    ...(status === 'needs-conversion' && { conversion: { hint: { type: 'hdr', reason: 'É HDR.' }, layers: [logLayer('s-log3')] } }) }] })
+}
 window.fetch = async (url, init) => {
   const path = String(url).replace(/^.*\/api/, '')
   window.asked.push({ url: path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null })
-  if (path.includes('/color/table')) return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2' } })
+  if (path.includes('/color/table')) {
+    const asked = JSON.parse(init!.body as string) as Grade
+    if (asked.halation && asked.layers.some(({ input }) => input === 'base')) return Response.json({ error: `Cor, camada ${asked.layers.find(({ input }) => input === 'base')!.id}: com o halo ligado, input base não funciona.` }, { status: 400 })
+    return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2', 'X-Color-Effects': (['halation', 'grain'] as const).filter(name => asked[name]?.enabled).join(',') } })
+  }
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })
-  if (path.includes('/color/notices')) return Response.json({ conversions: [], export: [] })
+  const measure = /\/color\/(auto|match|skin)$/.exec(path)
+  if (measure) return measured(measure[1], JSON.parse(init!.body as string) as Asking, init!.signal!)
+  if (path.includes('/color/notices')) return Response.json({ conversions: [], export: [], video: (JSON.parse(init!.body as string) as Grade).grain?.enabled ? [{ layerId: null, code: 'grain-size', message: 'O arquivo cresce.' }] : [] })
   return Response.json([])
 }
 

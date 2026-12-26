@@ -12,7 +12,12 @@ public sealed record GradeFit(double Ninetynine, double Worst)
 /// <summary>One table to make and to apply. The stages follow each other, and the values between them must not be rounded to 8 bits.</summary>
 /// <param name="Part">Consecutive layers, with their keys.</param>
 /// <param name="Size">The points of its table.</param>
-public sealed record GradeStage(GradeDocument Part, int Size);
+public sealed record GradeStage(GradeDocument Part, int Size)
+{
+    /// <summary>The table of the whole stage, when measuring already made it, so that a drag does not pay for it twice. Null in all the others. It has the
+    /// points of the measure: whoever asks for another <see cref="Size"/> makes its own.</summary>
+    public GradeTable? Made { get; init; }
+}
 
 /// <summary>
 /// How many tables a grade needs. Normally one, but an imported table has corners at its own points, and a table with other points cuts them: harmless
@@ -24,11 +29,13 @@ public static class GradeStages
     public static GradeFit Fold(CubeLut lut, double strength = 1, int size = GradeTable.DefaultSize, CancellationToken ct = default) =>
         Fold(colour => colour.Mix(lut.Sample(colour), strength), size, ct);
 
-    /// <summary>The same for a whole grade without keys. The colours tried are always the same, so preview and render reach the same answer.</summary>
-    public static GradeFit Fold(GradePixel exact, int size = GradeTable.DefaultSize, CancellationToken ct = default)
+    /// <summary>The same for a whole grade at one frame. The colours tried are always the same, so preview and render reach the same answer.</summary>
+    public static GradeFit Fold(GradePixel exact, int size = GradeTable.DefaultSize, CancellationToken ct = default) => Fold(exact, size, out _, ct);
+
+    private static GradeFit Fold(GradePixel exact, int size, out GradeTable table, CancellationToken ct)
     {
-        var table = GradeTable.Bake(exact, size, ct: ct);
-        return Compare(exact, table.Sample, ct);
+        var made = table = GradeTable.Bake(exact, size, ct: ct);
+        return Compare(exact, made.Sample, ct);
     }
 
     private static GradeFit Compare(GradePixel exact, GradePixel made, CancellationToken ct)
@@ -65,9 +72,11 @@ public static class GradeStages
         var acting = grade.Layers.Where(layer => Grading.Acts(layer, grade.MathVersion)).ToArray();
         var animated = Grading.IsAnimated(grade);
         bool Still(GradeLayer layer) => IsConversion(layer) && !Grading.IsAnimated(grade with { Layers = [layer] });
+        GradeTable? made = null;
         var whole = animated ? !acting.Any(IsLut) && !acting.Any(Still)
-            : !acting.Any(IsLut) || Fold(Grading.Compile(grade, CubeLut.Context(find)), Size(grade), ct).Fits;
-        if (whole) return [new(grade, Size(grade))];
+            // Keys that move nothing, as the first one of an animation always is, are the number they hold.
+            : !acting.Any(IsLut) || Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), Size(grade), out made, ct).Fits;
+        if (whole) return [new(grade, Size(grade)) { Made = made }];
 
         var first = acting.TakeWhile(IsConversion).Count();
         var last = Array.FindLastIndex(acting, layer => layer.Input == GradeBlend.Base);

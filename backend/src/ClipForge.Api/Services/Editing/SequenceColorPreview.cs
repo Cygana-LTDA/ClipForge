@@ -67,7 +67,8 @@ internal static class SequenceColorPreview
             // Every machine this runs on is little endian, and so is what the browser hands to the graphics card.
             var exact = Grading.Compile(Grading.At(stage.Part, clock), CubeLut.Context(SequenceGrades.Find(luts)));
             var first = reread && place == 0;
-            var table = MemoryMarshal.AsBytes(GradeTable.Bake(first ? colour => exact(SequenceGrades.Reread(colour)) : exact, stage.Size, ct: ct).Values.Span);
+            var made = !first && stage.Made?.Size == stage.Size ? stage.Made : GradeTable.Bake(first ? colour => exact(SequenceGrades.Reread(colour)) : exact, stage.Size, ct: ct);
+            var table = MemoryMarshal.AsBytes(made.Values.Span);
             table.CopyTo(values.AsSpan(place));
             place += table.Length;
         }

@@ -15,7 +15,10 @@ export type ColorLayer = {
   values?: Record<string, number>; curves?: Record<string, ColorPoint[]>; options?: Record<string, string>
   grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: unknown; blend?: string; input?: string
 }
-export type Grade = { version: number; mathVersion: number; layers: ColorLayer[] }
+/** Halation or grain. Off is not the same as absent: a segment without grain also refuses the one of the sequence. */
+export type ColorEffect = { enabled?: boolean; values?: Record<string, number> }
+export type EffectName = 'halation' | 'grain'
+export type Grade = { version: number; mathVersion: number; layers: ColorLayer[] } & Partial<Record<EffectName, ColorEffect>>
 
 export type ColorCurveSpec = {
   minX: number; maxX: number; minY: number; maxY: number
@@ -33,7 +36,7 @@ export type ColorLayerType = {
 export type ColorCapabilities = {
   version: number; mathVersion: number; maxLayers: number; maxLayerName: number; maxCurvePoints: number; maxKeys: number
   strength: FinishParameter; blends: string[]; inputs: string[]; types: Record<string, ColorLayerType>
-}
+} & Partial<Record<EffectName, { values: Record<string, FinishParameter> }>>
 
 /** The correction itself. The other types are styles, conversions and imported tables. */
 export const ADJUST = 'adjust'
@@ -193,10 +196,13 @@ export function gradeParts(grade: Grade, known: ColorCapabilities): Grade[] {
   const rest = grade.layers.filter(layer => !known.types[layer.type]?.first)
   // A technical table after a formula of Log would be taken for the first of the picture, and the first one also puts the matrix right.
   if (!first.length || !rest.length || rest.some(layer => isConversion(layer, known))) return [grade]
-  return [{ ...grade, layers: first }, steady({ ...grade, layers: rest })]
+  // The halation is of the second: it comes after the conversion, and the server may refuse it because of the layers there.
+  const { halation: _, grain: __, ...colours } = grade
+  return [{ ...colours, layers: first }, { ...grade, layers: rest }]
 }
-/** The frame only matters to a grade that moves: without keys, the same table serves the whole video. */
-export const partClock = (grade: Grade, clock: number) => (grade.layers.some(layer => layer.keys) ? clock : 0)
+/** The frame only matters to a grade that moves: without keys, or with keys that all say the same, one table serves the whole video. */
+export const partClock = (grade: Grade, clock: number) =>
+  (grade.layers.some(layer => Object.values(layer.keys ?? {}).some(points => points.some(point => point.value !== points[0].value))) ? clock : 0)
 
 /** Null where the layer cannot go: past an end, or between a conversion and what comes after it. */
 export function moveLayer(grade: Grade, id: string, by: -1 | 1, { types }: ColorCapabilities): Grade | null {
@@ -238,6 +244,7 @@ const put = <K extends keyof ColorLayer>(layer: ColorLayer, key: K, group: Color
 
 /** A layer nobody touched: the one the panel opens with is not a change by itself. */
 const untouched = (layer: ColorLayer) => layer.type === ADJUST && Object.keys(layer).every(key => key === 'id' || key === 'type')
+export const isTouched = (layer: ColorLayer) => !untouched(layer)
 /**
  * The same text for the same colour. The server writes the fields in an order of its own and says the defaults, and neither is a change that the person made.
  */
@@ -245,24 +252,45 @@ export function gradeText(grade: Grade | null): string | null {
   const plain = ({ id, type, name, enabled, strength, values, curves, options, grids, keys, mask, blend, input }: ColorLayer): ColorLayer =>
     JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask, blend, input },
       (_, value: unknown) => value ?? undefined)) as ColorLayer
-  return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain) })
+  const effect = (item?: ColorEffect | null) => (item ? { enabled: item.enabled !== false, values: Object.fromEntries(Object.entries(item.values ?? {}).sort(([one], [two]) => (one < two ? -1 : 1))) } : undefined)
+  return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain), halation: effect(grade.halation), grain: effect(grade.grain) })
 }
-/**
- * With an imported table, keys that do not move anything are written as the number they hold: the colour is the same, and `GradeStages.Of` refuses to
- * measure such a grade, in the preview and in the render. The first key of an animation is always like this. Goes away when the server takes them.
- */
-export function steady(grade: Grade): Grade {
-  const on = grade.layers.filter(isOn)
-  const moves = on.some(layer => Object.values(layer.keys ?? {}).some(points => points.some(point => point.value !== points[0].value)))
-  if (moves || !on.some(layer => layer.type === 'lut') || !on.some(layer => layer.keys)) return grade
-  return { ...grade, layers: grade.layers.map(({ keys, ...layer }) => {
-    const { [STRENGTH]: strength, ...values } = Object.fromEntries(Object.entries(keys ?? {}).map(([name, points]) => [name, points[0].value]))
-    return { ...layer, ...(strength !== undefined && { strength }), ...(Object.keys(values).length > 0 && { values: { ...layer.values, ...values } }) }
-  }) }
+/** What is written in the segment. Null takes the colour away. */
+export const gradeToSave = (grade: Grade): Grade | null => (!grade.layers.every(untouched) ? grade : hasEffects(grade) ? { ...grade, layers: [] } : null)
+
+// ---- Halation and grain --------------------------------------------------------------------------------------------------
+
+export const hasEffects = (grade: Grade) => Boolean(grade.halation || grade.grain)
+export const isOnEffect = (grade: Grade, name: EffectName) => Boolean(grade[name]) && grade[name]!.enabled !== false
+export function putEffect(grade: Grade, name: EffectName, effect: ColorEffect | undefined): Grade {
+  const next = { ...grade, [name]: effect }
+  if (!effect) delete next[name]
+  return next
 }
 
-/** What is written in the segment. Null takes the colour away. */
-export const gradeToSave = (grade: Grade): Grade | null => (grade.layers.every(untouched) ? null : steady(grade))
+export const effectNames: Record<EffectName, { title: string; short: string; about: string; controls: Record<string, string> }> = {
+  halation: { title: 'Halo (Halation)', short: 'halo ligado', about: 'Um brilho avermelhado em volta das luzes fortes, como no filme. Não alcança textos, gráficos nem B-roll.',
+    controls: { [STRENGTH]: 'Força do halo', size: 'Largura do halo', threshold: 'A partir de que brilho', hue: 'Cor do halo', saturation: 'Quanta cor no halo' } },
+  grain: { title: 'Grão de filme (Film Grain)', short: 'grão ligado', about: 'A textura do filme sobre a imagem. Não alcança textos, gráficos nem B-roll. O arquivo do vídeo fica maior.',
+    controls: { amount: 'Quantidade de grão', size: 'Tamanho do grão', color: 'Cor no grão', shadows: 'Grão nas sombras', midtones: 'Grão nos meios-tons', highlights: 'Grão nas luzes' } },
+}
+/** In the order of the names above; one that this screen does not know comes last. */
+export function effectSpecs(known: ColorCapabilities, name: EffectName): Record<string, FinishParameter> {
+  const { values } = known[name]!
+  const order = [...Object.keys(effectNames[name].controls).filter(key => values[key]), ...Object.keys(values).filter(key => !effectNames[name].controls[key])]
+  return Object.fromEntries(order.map(key => [key, { ...values[key], unit: values[key].unit === 'degrees' ? 'deg' : values[key].unit }]))
+}
+/** As the controls read it. In a layer, `strength` has a field of its own. */
+export const effectLayer = (name: EffectName, { values: { [STRENGTH]: strength, ...values } = {} }: ColorEffect): ColorLayer => ({ id: name, type: name, values, ...(strength !== undefined && { strength }) })
+export function effectFrom({ values, strength }: ColorLayer): ColorEffect {
+  const all = { ...values, ...(strength !== undefined && { [STRENGTH]: strength }) }
+  return { enabled: true, ...(Object.keys(all).length > 0 && { values: all }) }
+}
+/** What the live preview leaves out, of what the server said about the two colours. There is one grain only: the one of the segment, also when it is off. */
+export function missingEffects(segment: Grade | null, ofSegment: readonly string[], ofSequence: readonly string[]): EffectName[] {
+  const grain = segment?.grain ? ofSegment : [...ofSegment, ...ofSequence]
+  return [...([...ofSegment, ...ofSequence].includes('halation') ? ['halation' as const] : []), ...(grain.includes('grain') ? ['grain' as const] : [])]
+}
 
 // ---- Values and keys ---------------------------------------------------------------------------------------------------
 
@@ -476,12 +504,12 @@ export function hasConversions(grade: Grade | null | undefined, conversions: rea
 /** What is kept as a style. The keys count from the start of the segment, so that the style enters any other; `text` says why it cannot. */
 export function styleOf(grade: Grade | null, offset: number, withConversion: boolean, known: ColorCapabilities): Grade | string {
   const layers = (grade?.layers ?? []).filter(layer => !untouched(layer) && (withConversion || !isConversion(layer, known)))
-  if (!layers.length) return 'Não há camada para guardar. Faça um ajuste primeiro.'
+  if (!layers.length) return grade && hasEffects(grade) ? 'O halo e o grão vão junto com o estilo, mas ele precisa de pelo menos uma camada. Faça um ajuste primeiro.' : 'Não há camada para guardar. Faça um ajuste primeiro.'
   const style = shiftGrade({ ...grade!, layers }, -offset)
   return style.layers.some(layer => Object.values(layer.keys ?? {}).some(points => points[0].frame < 0)) ? 'A animação desta cor começa antes do trecho. Traga os quadros-chave para dentro dele.' : style
 }
 
-/** The layers of a style copied into a grade. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
+/** The layers of a style copied into a grade, with its halation and grain. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
 export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', offset: number, known: ColorCapabilities): Grade | string {
   const [own, brought] = [grade.layers.filter(layer => !untouched(layer)), shiftGrade(style, offset).layers]
   const kept = own.filter(layer => (isConversion(layer, known) ? !brought.some(other => isConversion(other, known)) : how === 'add'))
@@ -489,7 +517,8 @@ export function applyStyle(grade: Grade, style: Grade, how: 'add' | 'replace', o
   const fresh = freshIds(brought, base)
   const conversions = fresh.filter(layer => isConversion(layer, known))
   const layers = [...conversions, ...kept, ...fresh.filter(layer => !conversions.includes(layer))]
-  return layers.length > known.maxLayers ? `São no máximo ${known.maxLayers} camadas, e com este estilo seriam ${layers.length}.` : { ...grade, layers }
+  return layers.length > known.maxLayers ? `São no máximo ${known.maxLayers} camadas, e com este estilo seriam ${layers.length}.` :
+    (['halation', 'grain'] as const).reduce((made, name) => putEffect(made, name, style[name] ?? (how === 'add' ? grade[name] : undefined)), { ...grade, layers })
 }
 
 export const lengthOf = ({ startFrame, endFrame }: { startFrame: number; endFrame: number }) => endFrame - startFrame
