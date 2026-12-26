@@ -53,8 +53,8 @@ browser: only --full or their own name runs them, never --changed, which says so
 GPU_SUITES take the whole machine and the heavy-measure lock in a turn of their own (heavy_place); the golden frames
 are drawn by software and take one CPU slot, like any other suite.
 
-A new test over its time limit fails the run with code TOO_SLOW, once it was measured again by itself (time_limit.py,
-docs/index.html#tempo-dos-testes-novos). The tests there were on 24/12/2026 have no limit.
+A new test over its time limit fails the run of who made or changed it with code TOO_SLOW, once it was measured again by
+itself (time_limit.py, docs/index.html#tempo-dos-testes-novos); it is a warning for the others and fails --full. The tests there were on 24/12/2026 have no limit.
 
 A suite that passed is not run again while nothing it could see changed (section «reuse»): the runner says that it
 reused the result, when it ran and how to run it again (--no-reuse). Failures, interrupted runs, runs whose tree
@@ -2289,8 +2289,9 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None, at_once: Room | int = 1, touched: list[str] = ()) -> int:
-    """`at_once`: how many parts of a suite of SPLITS run at the same time. `touched`: the files this run was asked about."""
+              peaks: Peaks | None = None, at_once: Room | int = 1, touched: list[str] = (), mine=None) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run at the same time. `touched`: the files this run was asked about.
+    `mine`: see limit_new_tests; without it every slow new test fails the run."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -2306,7 +2307,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             tell_case(peaks.case, step, step_code, took, files)
             if not step_code:
                 keep_test_seconds(name, took, not quick)
-                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched)
+                step_code = limit_new_tests(name, step, [], took, python, ram_mib, env, root, lane, peaks, touched, mine)
             code = code or step_code
             continue
         if args and not step.tests:
@@ -2366,7 +2367,7 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
             keep_test_seconds(name, took, not args and not quick and len([s for s in SUITES[name] if s.tests]) == 1)
             if not step_code:
                 step_code = limit_new_tests(name, step, step_args, took, python, ram_mib, env, root,
-                                            lane, peaks, touched)
+                                            lane, peaks, touched, mine)
             shutil.rmtree(scratch, ignore_errors=True)
         code = code or step_code
         if step_code not in (0, TOO_SLOW) and step.kind != "script":
@@ -2388,6 +2389,16 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
 TOO_SLOW = 7                        # exit code: every test passed, and a new one is over its limit
 READ_TIMES = {"pytest": lambda path, root: time_limit.read_pytest(path), "dotnet": lambda path, root: time_limit.read_trx(path),
               "node": time_limit.read_node}
+
+
+def answers_for(test: time_limit.Timed, asked: list[str]) -> bool:
+    """Whether a delivery answers for the time of this test: its branch made or changed it and, when the run was given paths
+    (the way to work in a branch that several agents share), it is in one of them. In doubt it does. A test nobody touched
+    that got slow with the code is a warning for everyone, its author too: only --full, which charges all, fails by it."""
+    if changed_tests.changed_here(test, ROOT) is False:
+        return False
+    file = changed_tests.file_of(test, ROOT)
+    return not asked or file is None or file in asked
 
 
 def read_times(step: Step, files, root: Path) -> list[time_limit.Timed]:
@@ -2413,15 +2424,22 @@ def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:
 
 
 def limit_new_tests(name: str, step: Step, args: list[str], timed: list[time_limit.Timed], python: str | None, ram_mib: int,
-                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str]) -> int:
+                    env: dict[str, str], root: Path, lane: str, peaks: Peaks, touched: list[str], mine=None) -> int:
     """TOO_SLOW when a new test is over its limit here and again by itself: its time is measured twice, because the machine
     may be full. Only the time of a test that passed counts: one that fails or skips itself in the second measurement
-    fails the run (1), as an error and not as slowness."""
+    fails the run (1), as an error and not as slowness. `mine(test)`: whether this run answers for it (answers_for); for a
+    test of somebody else it only warns, and measures nothing again."""
     peaks.new_tests_s += time_limit.new_seconds(timed, touched) if touched else 0.0
     kind_of = {"dotnet": lambda test: time_limit.dotnet_kind(test, root), "node": lambda test: time_limit.node_kind(test, root)}.get(step.kind)
     if name in RENDER_SUITES:
         kind_of = lambda test: time_limit.RENDER
     slow = time_limit.too_slow(timed, root, kind_of)
+    if others := [s for s in slow if mine and not mine(s.test)]:
+        slow = [s for s in slow if s not in others]
+        if peaks.case:
+            peaks.case.warned = {s.test.test: s.seconds for s in others}
+        for line in time_limit.not_yours(others):
+            say(f"{name}: {line}")
     if not slow:
         return 0
     say(f"{name}: {len(slow)} teste(s) novo(s) acima do limite de tempo; meço de novo, sozinho(s): {some([s.test.test for s in slow])}")
@@ -3142,8 +3160,10 @@ def main(argv: list[str] | None = None) -> int:
                         log.line.setdefault("machine", machine_now(granted[0] if heavy else granted))
                         state = tree_state() if reuse.write else None
 
-                        def run_one(name: str, focused: list[str]) -> dict:
-                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`."""
+                        def run_one(name: str, focused: list[str], of_all: list[str] | None = None) -> dict:
+                            """The suite over the copy as it is now; its result goes to who runs and to `passed/`. `of_all`: the
+                            files of all the deliveries that are together in the copy."""
+                            asked = of_all or (files if options.changed and options.suites else [])
                             nonlocal state
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
@@ -3155,7 +3175,7 @@ def main(argv: list[str] | None = None) -> int:
                                 try:
                                     code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
                                                      quick=options.changed, lane=folder, peaks=peaks, at_once=room,
-                                                     touched=files)
+                                                     touched=files, mine=None if options.full else lambda test: answers_for(test, asked))
                                 except KeyboardInterrupt:       # it still may have shown that more is needed
                                     peaks.case.stopped, results[name] = True, 130
                                     for slots, (used, _) in peaks.by_slots(room.open).items():
@@ -3174,7 +3194,9 @@ def main(argv: list[str] | None = None) -> int:
                                              slots=peaks.by_slots(room.open))
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
-                            if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse
+                            # nothing ran: there is nothing to reuse. A pass with a warning is only good for who does not
+                            # answer for that test: its author, or --full, would take it for theirs
+                            if (peaks.tests != 0 or code) and not peaks.case.warned:
                                 reuse.keep(name, focused, state, after, code, seconds, skipped)
                             state = after
                             return {"code": code, "tests": peaks.tests, "newTestsS": peaks.new_tests_s, "seconds": round(seconds, 1),
@@ -3192,7 +3214,7 @@ def main(argv: list[str] | None = None) -> int:
                                     if ready:
                                         say(f"{name}: {len(team.others) + 1} entregas numa rodada só. Junto com a minha: {some(team.files_but(mine))}")
                                         state = tree_state() if reuse.write else None
-                                        record = run_one(name, focused)
+                                        record = run_one(name, focused, team.files_but(""))
                                 if record and not record["code"]:
                                     team.answer(record)
                                     together.add(name)
@@ -3228,12 +3250,15 @@ def main(argv: list[str] | None = None) -> int:
         code = {run_log.STOPPED: 130, run_log.RUNNER: 1}.get(stopped_by) or exit_code()
         why = log.end(code, stopped_by or (run_log.NO_RULE if code == NO_RULE else ""), changed_in_this_branch, ran=round(ran_at[0], 1) if ran_at else None,
                       ended=round(time.time(), 1), suites=results, together=sorted(together), reused=sorted(reused),
-                      **({"nothingRan": nothing_ran} if nothing_ran else {}), **({"error": problem} if problem else {}))
+                      **({"nothingRan": nothing_ran} if nothing_ran else {}),
+                      **({"slowOfOthers": late} if (late := {name: sorted(case.warned) for name, case in log.cases.items() if case.warned}) else {}), **({"error": problem} if problem else {}))
         for name, found in why.items():
             say(f"{name}: {run_log.CAUSES[found['cause']]}" + (f". A saída inteira fica por 7 dias em {lock_dir() / found['output']}" if "output" in found else ""))
     results = {name: results[name] for name in plan}
     if options.changed or options.full:
         summarize(results, plan, deselected, options.changed, reused, left_out, touched, together)
+    if late := [test for case in log.cases.values() for test in case.warned]:
+        say(f"aviso: {len(late)} teste(s) de outra mudança acima do limite de tempo, que não reprovam esta rodada e reprovam o --full: {some(late)}")
     if new_tests_s > time_limit.PHASE_BUDGET_S:
         say(f"aviso: os testes novos destes arquivos somam {new_tests_s:.0f} s; o orçamento de uma fase é "
             f"{time_limit.PHASE_BUDGET_S} s (docs/index.html#tempo-dos-testes-novos). Não reprova")

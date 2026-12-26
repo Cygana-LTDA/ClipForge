@@ -11,6 +11,7 @@ Every field after `reused` is new and optional: older copies of the runner write
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -30,6 +31,7 @@ OUTPUTS, OPEN = "saidas", "abertas"
 OUTPUT_BYTES = 3_000_000        # of one suite: the beginning and, above all, the end
 OUTPUTS_BYTES, OUTPUTS_KEEP_S = 300_000_000, 7 * 24 * 60 * 60
 TESTS, ERROR_CHARS = 10, 200    # kept of each suite
+_NUMBER = itertools.count(1)
 RECENT_BYTES = 2_000_000        # how far back a run looks for the failure that it did not repeat
 
 TEST, SLOW, BUILD, MEMORY, TIMEOUT, STOPPED, NOTHING, NO_RULE, RUNNER, UNKNOWN = (
@@ -72,6 +74,7 @@ class Case:
     not_loaded: dict[str, str] = field(default_factory=dict)    # test file: the error
     slow: dict[str, str] = field(default_factory=dict)          # test: what it took and its limit
     passed: set[str] = field(default_factory=set)
+    warned: dict[str, float] = field(default_factory=dict)      # slow tests of somebody else: the run is clean
     build: bool = False                 # a step that only compiles failed
     ceiling: bool = False               # the RAM ceiling refused an allocation
     nothing: bool = False               # a focused run chose no test
@@ -172,7 +175,7 @@ class Log:
     leaves it there without the lock, and the next run writes its line."""
 
     def __init__(self, folder: Path, root: Path, line: dict):
-        self.folder, self.root, self.line = folder, root, {"id": f"{time.time_ns()}-{os.getpid()}", **line}
+        self.folder, self.root, self.line = folder, root, {"id": f"{time.time_ns()}-{os.getpid()}-{next(_NUMBER)}", **line}      # the clock of Windows repeats
         self.cases: dict[str, Case] = {}
         self.marker = folder / OPEN / f"{self.line['id']}.json"
         self.handle = None

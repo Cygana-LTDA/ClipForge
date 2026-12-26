@@ -183,7 +183,7 @@ and arguments are the same; the runner says so, and `--no-reuse` runs it again.
 - `pixelstudio/`: its suite; a change in the base must keep the approved rooms and cast pixel-identical.
 - Skills or this file: `scripts/tests` runs `scripts/check_skills.py`.
 - Add or update tests for behavior changes; never weaken an assertion to make a change pass.
-- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
+- A new test over 1 s (3 s if it starts a process, 15 s if `render`) fails the run of who made or changed it, and `--full`; the exception, with its reason, goes in `scripts/test-time/exceptions.json`.
 
 ## Documentation
 

@@ -135,11 +135,18 @@ def test_a_failure_that_does_not_come_back_over_the_same_tree_is_told_apart(ask,
     assert ask(comes_and_goes, "--", "-k", "test_a") is None            # only what failed, as the rules say
     first, second = run_log.read(run_tests.lock_dir())
     assert first["why"]["amostra"]["wentAway"] == second["id"]
-    (tmp_path / "ja").unlink()
-    assert ask(comes_and_goes)["cause"] == "teste"
-    ask.state = run_tests.TreeState("b", "d", "s")                      # repaired: another tree
-    ask(comes_and_goes)
-    assert "wentAway" not in run_log.read(run_tests.lock_dir())[-2]["why"]["amostra"]
+
+
+def test_a_failure_that_was_repaired_did_not_go_away(tmp_path):
+    for tree, code in (("a", 1), ("b", 0), ("a", 1), ("a", 0)):             # b: repaired, another tree
+        log = run_log.Log(tmp_path, tmp_path, {"asked": 1.0, "what": "x"})
+        case = log.case("api")
+        case.tree = tree
+        case.took([Timed("N.C", "M", failed=bool(code))])
+        log.end(code, suites={"api": code})
+        if tree == "b":
+            assert "wentAway" not in run_log.read(tmp_path)[0]["why"]["api"]
+    assert run_log.read(tmp_path)[2]["why"]["api"]["wentAway"]
 
 
 @pytest.mark.parametrize("kind, target, output, cause, says", [
@@ -178,6 +185,18 @@ def test_the_log_and_the_outputs_have_a_limit(tmp_path, monkeypatch):
     left = sorted((tmp_path / run_log.OUTPUTS).iterdir())
     assert len(left) == 2 and all(1000 <= path.stat().st_size < 1100 for path in left)
     assert left[-1].read_text(encoding="utf-8").startswith("começo") and left[-1].read_text(encoding="utf-8").endswith("fim")
+
+
+def test_a_pass_with_the_slow_test_of_somebody_else_is_told_and_never_reused(ask, monkeypatch, capfd):
+    """Its author, over the same tree, would take that «ok» for theirs, and so would --full."""
+    monkeypatch.setattr(run_tests.time_limit, "LIMITS", dict.fromkeys(run_tests.time_limit.LIMITS, 0.1))
+    monkeypatch.setattr(run_tests, "answers_for", lambda *_: False)
+    monkeypatch.setattr(run_tests, "time_alone", lambda step, args, slow, *_: slow)
+    code = "import time\ndef test_a(): time.sleep(.2)\n"
+    assert ask(code) is None and ask.code == 0 and len(ask.line["slowOfOthers"]["amostra"]) == 1
+    assert "reprovam o --full" in capfd.readouterr().out
+    ask.code = run_tests.main(["--full"])
+    assert ask.code == run_tests.TOO_SLOW
 
 
 # --- whose test it is ---------------------------------------------------------------------------

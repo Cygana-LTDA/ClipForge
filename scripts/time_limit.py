@@ -216,6 +216,14 @@ def advice(slow: Slow, alone: float) -> list[str]:
             "  se é um teste antigo com outro nome, a linha é em «renamed», no mesmo arquivo (docs/index.html#tempo-dos-testes-novos)"]
 
 
+def not_yours(slow: list[Slow]) -> list[str]:
+    """What a run says of the slow tests it does not answer for."""
+    n = lambda s: f"{s:.1f}".replace(".", ",")
+    return ["aviso: teste acima do limite de tempo que esta mudança não criou nem mudou. Não reprova aqui, reprova no --full:",
+            *(f"  {one.test.test}: {n(one.seconds)} s, limite de {n(one.limit)} s" for one in slow),
+            "  não medi de novo: pode ser a máquina cheia. Se foi o seu código que o deixou lento, conserte antes de entregar"]
+
+
 def yardstick() -> float:
     """A fixed amount of work, to tell a full machine or a slow notebook from a slow test."""
     started = time.perf_counter()
