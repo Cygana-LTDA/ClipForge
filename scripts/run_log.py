@@ -230,7 +230,8 @@ class Log:
             suite, why = line.pop("running", None), {}
             if suite:
                 output = self.folder / OUTPUTS / f"{line['id']}-{suite}.txt"
-                last = max([last, *(output.stat().st_mtime for _ in (1,) if output.exists())])
+                with suppress(OSError):
+                    last = max(last, output.stat().st_mtime)        # the last thing it printed
                 why = {suite: {"cause": STOPPED, "code": 130, "error": "o rodador morreu no meio", "output": f"{OUTPUTS}/{output.name}"}}
                 line["suites"] = {**line.get("suites", {}), suite: 130}
             self._append({**line, "ended": round(last, 1), "exit": 130, "cause": STOPPED, **({"why": why} if why else {})})
