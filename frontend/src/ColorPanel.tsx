@@ -197,7 +197,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   }
 
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => () => reading.current?.abort(), [])
+  // Whoever puts the dropper down, by any way, no longer wants the colour that is being read.
+  useEffect(() => () => reading.current?.abort(), [dropping])
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()

@@ -40,7 +40,7 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean; endPick?: () => void } }
 window.asked = []
 window.saved = []
 window.questions = 0
@@ -94,6 +94,8 @@ window.fetch = async (url, init) => {
   // The cut-out exists after its review ran, as in the server.
   if (path.includes('/color/mask')) return init!.body!.toString().includes('"person"') && !window.asked.some(({ body }) => (body as { mode?: string } | null)?.mode === 'person-mask')
     ? Response.json({ error: 'A pessoa deste trecho ainda não foi recortada. Peça a revisão person-mask.' }, { status: 422 }) : new Response(await picture)
+  // With `?picking` the colour under the dropper arrives when the test says so.
+  if (path.includes('/color/range') && query.has('picking')) await new Promise<void>((done, fail) => { window.endPick = done; init!.signal?.addEventListener('abort', () => fail(init!.signal!.reason as Error)) })
   if (path.includes('/color/range')) return Response.json({ values: { hueStart: 100, hueEnd: 140 } })
   if (path.endsWith('/reviews')) return Response.json({ id: (JSON.parse(init!.body as string) as { mode: string }).mode, status: query.has('stuck') ? 'running' : 'completed', progress: 40 })
   if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: window.worked ? 'completed' : 'running', progress: 40 })

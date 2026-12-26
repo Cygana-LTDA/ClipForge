@@ -507,6 +507,19 @@ test('the dropper of a range reads the picture and puts the colour that was poin
   assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range', values: { hueStart: 100, hueEnd: 140 } }])
 })
 
+test('a dropper that was given up changes nothing when its answer arrives', { skip }, async () => {
+  await openPanel(adjust, '&picking')
+  await openMask()
+  await page.click(choice('Faixa de cor'))
+  await page.until('document.querySelector(".color-picture[data-dropping] .drag-handle")')
+  await page.click(button('Usar o ponto marcado'))
+  await page.until('window.endPick')
+  await page.key('Escape')
+  await page.evaluate('window.endPick()')
+  await page.settle()
+  assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range' }])
+})
+
 test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
   await openPanel(masked({ id: 'j', type: 'ellipse', combine: 'add', values: { x: .3, feather: .3 } }))
   await page.until('document.querySelector(".color-window")')
