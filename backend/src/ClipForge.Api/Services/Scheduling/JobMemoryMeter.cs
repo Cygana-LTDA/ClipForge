@@ -39,6 +39,15 @@ public sealed class JobMemoryMeter(Func<IReadOnlyDictionary<int, ProcessMemory>>
     /// <summary>Counts a just-started process in the job of this flow. Never throws: without it, there is a measure less.</summary>
     public static void Watch(Process process) => Current?.Add(process);
 
+    /// <summary>The work of this flow found ready what is heavy in it (a cache, a sealed output). What it took says nothing of the
+    /// next one, which may have to make it: it can only raise the next reservation (<c>scheduler.note_reused</c>).</summary>
+    public static void NoteReused()
+    {
+        if (Current is { } meter) meter.Reused = true;
+    }
+
+    internal bool Reused { get; private set; }
+
     private void Add(Process process)
     {
         try

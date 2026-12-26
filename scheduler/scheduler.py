@@ -24,7 +24,7 @@ Files (machine folder M = $CLIPFORGE_SCHEDULER_DIR, else %LOCALAPPDATA%\\ClipFor
   (`waiting`, `running` or `seat`), slots held, pid, source (`python` or `api`), waitReason and, for a
   job in pieces (F3.5, render_lock.BuildTurns), the optional `pieces` {done, left, cessions}, and the
   optional `label` ($CLIPFORGE_JOB_LABEL: whose job it is): display only, never part of the order (the C#
-  client ignores them). It is written before the ticket, so a
+  client ignores them). The optional `reused` is of a command inside the turn (`note_reused`). It is written before the ticket, so a
   live ticket without a readable sidecar is a job being created and counts as a waiting
   whole-machine job. The ticket name must stay readable by older copies, so every new datum goes
   here (docs/index.html#fila-recursos, «Cópias antigas dos scripts»).
@@ -125,7 +125,8 @@ The RAM of the row is only the first guess: a turn measures what its process tre
 the same key (kind, stage and `memory_label`) reserves the largest of the last 5 peaks and 10%, at most 1.5 times the row and,
 until there are 5, never less than the row. A job that brings its own number (`declare` with ramMiB, or `need`) calculated it from its size: that number is corrected by the
 largest used / declared of its last 5, within the same limit. Who uses more than it reserved is told so at the end, never
-stopped. scripts/run_tests.py measures its own trees and keeps its own file of the same contract (`meter=False`).
+stopped. Work that took ready what is heavy (a cache, a sealed output) says so (`note_reused`), and what it took can only raise
+the next reservation. scripts/run_tests.py measures its own trees and keeps its own file of the same contract (`meter=False`).
 
 Threads (rule 7): `job_threads` gives the fixed thread count of a profile (the row's `threads`, else
 logical threads / cpuSlots). It never follows the load of the moment.
@@ -708,8 +709,9 @@ def read_info(queue: Path, name: str) -> dict | None:
 
 
 def redeclare(ticket: str, need: Need, directory: Path | None = None) -> None:
-    """A running job, seeing that more fits now than when it entered the queue, says so before it takes it: from here
-    on the others count the larger of the two in each resource. Only for the job's own ticket."""
+    """A running job, seeing that more fits now than when it entered the queue, or going on to a piece that takes more, says
+    so before it takes it: from here on the others count the larger of the two in each resource. Only for the job's own
+    ticket."""
     queue = scheduler_dir(directory) / "queue"
     info = read_info(queue, ticket) if ticket else None
     if info is None or info.get("state") != "running":
@@ -1134,6 +1136,9 @@ class MachineTurn(jq.Turn):
     # A command that ran in the turn can fail without an exception here: whoever reads its exit code says so, because a run
     # that stopped early must not teach that the job needs little memory.
     failed: bool = False
+    # What is heavy in this work was already made (`note_reused`): what it took says nothing of the next one, which may
+    # have to make it. A cached narration must not leave 130 MiB reserved for one that opens the model.
+    reused: bool = False
     peak_mib: float | None = None       # what the job took of the RAM (note_peak, or the turn's own meter when it ends)
     account: job_memory.Account | None = field(default=None, repr=False)
     # render_lock.BuildTurns, when it keeps this turn for its next piece: what was measured so far is of the one that ended
@@ -1154,6 +1159,19 @@ def note_peak(mib: float) -> None:
     """The peak of who measures its own processes (`meter=False`), for the end line of the turn this thread holds."""
     for turn in _held_stack()[-1:]:
         turn.peak_mib = max(turn.peak_mib or 0.0, mib)
+
+
+def note_reused() -> None:
+    """Said by the work that found its heavy part already made: what this turn takes can only raise the next reservation
+    (job_memory.counts). A command that runs inside the turn of another process (whisper_lock.py) says it in the ticket of
+    that turn. Outside a turn there is nobody to tell."""
+    if stack := _held_stack():
+        stack[-1].reused = True
+        return
+    queue = scheduler_dir() / "queue"
+    held = _held_from_env(queue)
+    if held is not None and (info := read_info(queue, held.ticket)) is not None:
+        _write_json_atomic(_sidecar(queue, held.ticket), {**info, "reused": True})
 
 
 def reserved_mib(ticket: str, directory: Path | None = None) -> float:
@@ -1414,11 +1432,17 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                  "terminal (README, «Agendador da máquina»)")
     profile = load_profile(d)
     calculated = need is not None or "ramMiB" in (declare or {})       # by the job, from its own size: not a row
-    need = need or resolve_need(kind, profile, stage=stage, declare=declare)
-    base_mib, memory = need.ram_mib, job_memory.Store(d / job_memory.FILE)
-    if meter:
-        learnt = memory.measures(job_memory.job_key(kind, stage, memory_label), calculated)
-        need = replace(need, ram_mib=job_memory.reservation(base_mib, learnt, calculated))
+    given, memory = need, job_memory.Store(d / job_memory.FILE)
+
+    def reserve(piece: str | None) -> tuple[Need, float]:
+        """(what this job reserves for a stage, the RAM of its row or calculation)."""
+        asked = given or resolve_need(kind, profile, stage=piece, declare=declare)
+        if not meter:
+            return asked, asked.ram_mib
+        learnt = memory.measures(job_memory.job_key(kind, piece, memory_label), calculated)
+        return replace(asked, ram_mib=job_memory.reservation(asked.ram_mib, learnt, calculated)), asked.ram_mib
+
+    need, base_mib = reserve(stage)
 
     held = _current_turn(queue)
     if held is not None:
@@ -1590,15 +1614,19 @@ def machine_turn(kind: str, description: str, priority: str = LONG, seniority_ns
                                               job_memory.Meter(lambda pids: _turns_apart(queue, pids)).start())
 
         def settle(failed: bool) -> None:
-            said = turn.account.settle(reserved_mib(name, d), failed, f"«{description[:80]}»")
+            reused = turn.reused or bool((read_info(queue, name) or {}).get("reused"))      # said here, or by a command inside
+            turn.reused = False                 # of the piece that ended, not of the next one
+            said = turn.account.settle(reserved_mib(name, d), not (failed or reused), f"«{description[:80]}»")
             if said:
                 _say(f"[{label}] {said}")
 
         def next_piece(piece: str) -> None:
             if turn.account is not None:
                 settle(False)
-                turn.account.key = job_memory.job_key(kind, piece, memory_label)
-                turn.account.base_mib = resolve_need(kind, profile, stage=piece, declare=declare).ram_mib
+            turn.need, base = reserve(piece)
+            redeclare(name, turn.need, d)       # the others must count what this piece takes, not what the last one did
+            if turn.account is not None:
+                turn.account.key, turn.account.base_mib = job_memory.job_key(kind, piece, memory_label), base
         turn.next_piece = next_piece
         stack.append(turn)
         late = _late_warning(label, description, estimate_s)

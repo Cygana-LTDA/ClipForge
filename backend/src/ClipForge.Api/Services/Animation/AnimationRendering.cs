@@ -325,6 +325,7 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
                 ResumedFrames = result["resumed"]?["frames"] is JsonValue resumed && resumed.TryGetValue<int>(out var reused) &&
                     reused > 0 && reused <= totalFrames ? reused : null,
             };
+            if (outcome.ResumedFrames is not null) Scheduling.JobMemoryMeter.NoteReused();
             await AnimationStore.WriteAsync(Outcome(jobId), outcome, ct);
             ct.ThrowIfCancellationRequested();
             // Promotion is the last step and never overwrites: the MP4 (or the overlay MOV) appears complete or not at all.

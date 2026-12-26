@@ -3,6 +3,7 @@ drawing them takes a turn in the machine's queue. Also the message of an E2E who
 import json
 import shutil
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -53,6 +54,19 @@ def test_the_same_recording_is_drawn_once(small, monkeypatch):
     assert len(turns) == 4 and (folder / "e" / "raw.mp4").read_bytes() == (folder / "a" / "raw.mp4").read_bytes()
     make("f")
     assert len(turns) == 4 and not list(root.glob(".*"))
+
+
+@needs_ffmpeg
+def test_a_recording_another_run_made_meanwhile_does_not_lower_the_reservation(small, monkeypatch):
+    make, _, _ = small
+    turn, answers = SimpleNamespace(reused=False), []
+    monkeypatch.setattr(synthetic.queue, "short_turn", lambda what, kind, **kw: nullcontext(turn))
+    make("a")
+    assert not turn.reused
+    real = synthetic._from_cache
+    monkeypatch.setattr(synthetic, "_from_cache", lambda *a: answers.append(1) or (len(answers) > 1 and real(*a)))
+    make("b")
+    assert turn.reused and len(answers) == 2
 
 
 @needs_ffmpeg

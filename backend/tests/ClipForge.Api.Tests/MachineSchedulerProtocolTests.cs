@@ -544,8 +544,40 @@ public sealed class MachineSchedulerJobQueueTests
                 RequestId = "c", DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         foreach (var job in new[] { narrate, listen })
-            Assert.Equal(new JobTurn(CpuVoice: cpu, MemoryLabel: cpu ? null : model), await JobTurn.ReadAsync(db, job, null, default));
-        Assert.Equal(new JobTurn(), await JobTurn.ReadAsync(db, Job.Create(JobKinds.Narrate), null, default));      // nothing saved: the careful row
+            Assert.Equal(new JobTurn(CpuVoice: cpu, MemoryLabel: cpu ? null : model), await JobTurn.ReadAsync(db, job, null, null, default));
+        Assert.Equal(new JobTurn(), await JobTurn.ReadAsync(db, Job.Create(JobKinds.Narrate), null, null, default));      // nothing saved: the careful row
+    }
+
+    [Fact]
+    public async Task Each_whisper_model_of_the_api_learns_its_memory_by_itself()
+    {
+        using var animation = new AnimationSandbox();
+        var settings = new Dictionary<string, string?> { ["Worker:WhisperModel"] = "small.en", ["Narration:Transcription:PortugueseModel"] = "medium" };
+        var (media, spoken, heard) = (Job.Create(JobKinds.Transcribe), Job.Create(JobKinds.NarrationTranscribe), Job.Create(JobKinds.NarrationTestTranscribe));
+        NarrationVoiceProfileDocument Voice(string language) => new(NarrationEngines.KokoroModelId, "1", "", "", "voz", 1m, language);
+        var profile = new NarrationProfile { Id = Guid.NewGuid(), ProductionProjectId = Guid.NewGuid(), Number = 1,
+            DocumentJson = JsonSerializer.Serialize(Voice("pt-br"), ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow };
+        var revision = new NarrationRevision { Id = Guid.NewGuid(), ProductionProjectId = profile.ProductionProjectId, ProfileId = profile.Id, Number = 1,
+            ScriptRevisionId = Guid.NewGuid(), AudioSha256 = new('a', 64), CreatedAt = DateTimeOffset.UtcNow };
+        var test = new NarrationTestDocument("clipforge.narration-test", 1, "test", Voice("en-us"), ["One."], 0, true);
+        await using var db = animation.Factory.CreateDbContext();
+        await db.Database.OpenConnectionAsync();
+        await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
+        db.AddRange(profile, revision, new NarrationTranscriptionWork { Job = spoken, JobId = spoken.Id, ProductionProjectId = profile.ProductionProjectId,
+            NarrationRevisionId = revision.Id }, heard, new NarrationTest { Id = Guid.NewGuid(), Number = 1, Kind = "test", Job = Job.Create(JobKinds.NarrationTest),
+                TranscriptionJobId = heard.Id, IdempotencyKey = "a", Fingerprint = "b", RequestId = "c",
+                DocumentJson = JsonSerializer.Serialize(test, ProductionJson.Options), CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        async Task<string[]> Labels()
+        {
+            var labels = new List<string>();
+            foreach (var job in new[] { media, spoken, heard })
+                labels.Add((await JobTurn.ReadAsync(db, job, null, new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), default)).MemoryLabel ?? "");
+            return [.. labels];
+        }
+        Assert.Equal(["small.en", "medium", "small.en"], await Labels());
+        settings["Narration:Transcription:PortugueseModel"] = "small.en";                       // it cannot hear Portuguese: the job says so
+        Assert.Equal(["small.en", "", "small.en"], await Labels());
     }
 
     internal static JobQueue Queue(AnimationSandbox sandbox, MachineScheduler scheduler)

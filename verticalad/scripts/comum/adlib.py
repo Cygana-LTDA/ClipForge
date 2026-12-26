@@ -403,6 +403,15 @@ def transcribe(audio: np.ndarray, hotwords: str = "", language: str = "pt") -> l
     return words
 
 
+def words_came_ready() -> None:
+    """For the end of the work that transcribes: when the cache had every word and the model never opened, the machine
+    queue must not learn from it that Whisper takes little memory (docs/index.html#reserva-de-memoria)."""
+    if _model is None:
+        import adpaths  # noqa: F401  (scheduler/ on sys.path)
+        from scheduler import note_reused
+        note_reused()
+
+
 def word_levels(words: list[dict], a: np.ndarray, sr: int, offset: float = 0.0) -> None:
     for w in words:
         w["db"] = round(db(a[int((w["start"] - offset) * sr):int((w["end"] - offset) * sr)]), 1)

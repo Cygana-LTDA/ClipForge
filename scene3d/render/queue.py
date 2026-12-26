@@ -68,13 +68,15 @@ def utf8_stdio() -> None:
 
 
 @contextmanager
-def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None, stage: str | None = None):
-    """`stage` keeps the times of a job apart from the others of its kind in the machine's history."""
+def short_turn(description: str, kind: str, enabled: bool = True, declare: dict | None = None, stage: str | None = None,
+               memory_label: str | None = None):
+    """`stage` keeps the times of a job apart from the others of its kind in the machine's history. `memory_label` keeps its
+    memory apart (docs/index.html#reserva-de-memoria): a mask or a light probe says little of a render of the same room."""
     if not enabled:
         yield None
         return
     rl = render_lock()
-    extra = {k: v for k, v in (("declare", declare), ("stage", stage)) if v is not None}
+    extra = {k: v for k, v in (("declare", declare), ("stage", stage), ("memory_label", memory_label)) if v is not None}
     with rl.render_turn(description, rl.SHORT, kind=kind, **extra) as turn:
         yield turn
 

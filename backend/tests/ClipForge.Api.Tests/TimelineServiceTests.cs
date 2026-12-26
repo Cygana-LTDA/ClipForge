@@ -40,8 +40,13 @@ public sealed class TimelineServiceTests
         var job = await timeline.EnqueueAsync(id, final, "final", Ct);
         Assert.Equal(job.Id, (await timeline.EnqueueAsync(id, final, "other-request", Ct)).Id);
 
+        var meter = JobMemoryTests.Listen();
         await fixture.CompleteAsync(preview.Id);
+        Assert.False(meter.Reused);
+        fixture.Renderer.ReusedScenes = 1;
         await fixture.CompleteAsync(job.Id);
+        Assert.True(meter.Reused);
+        fixture.Renderer.ReusedScenes = 0;
         var jobs = (await timeline.GetAsync(id, Ct)).Jobs;
         var previewId = jobs.Single(row => row.Id == preview.Id).OutputId!.Value;
         var outputId = jobs.Single(row => row.Id == job.Id).OutputId!.Value;
@@ -269,6 +274,7 @@ public sealed class TimelineServiceTests
         public List<NarrativeRenderRequest> Requests { get; } = [];
         public Action? BeforePublish { get; set; }
         public bool ReportWrongFrames { get; set; }
+        public int ReusedScenes { get; set; }
 
         public async Task<NarrativeRenderResult> RenderAsync(NarrativeRenderRequest request, Func<int, CancellationToken, Task> progress, CancellationToken ct)
         {
@@ -282,7 +288,7 @@ public sealed class TimelineServiceTests
             await File.WriteAllBytesAsync(path, media, ct);
             var preview = request.Mode == "preview";
             return new(path, Convert.ToHexStringLower(SHA256.HashData(media)), request.Scenes.Sum(row => row.FrameCount) + (ReportWrongFrames ? 1 : 0),
-                0, preview ? 960 : 1920, preview ? 540 : 1080);
+                ReusedScenes, preview ? 960 : 1920, preview ? 540 : 1080);
         }
     }
 

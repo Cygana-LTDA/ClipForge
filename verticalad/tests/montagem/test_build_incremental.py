@@ -12,6 +12,7 @@ import pytest
 import adlib
 import build
 import media_cache
+import scheduler
 from build_cache import workspace_lock
 from test_build_compose import write_png
 
@@ -80,7 +81,11 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
 
     monkeypatch.setattr(subprocess, "run", run)
 
+    reused = []             # each stage that took its heavy part ready, and whether it said so inside its turn of the machine
+    monkeypatch.setattr(build, "note_reused", lambda: reused.append(bool(scheduler.holding_turn())))
+
     def build_revision(name, stages=None):
+        reused.clear()
         dest = work / f"{name}.mp4"
         args = ["build.py", str(edit), "--work", str(work), "--output", str(dest)]
         if stages:
@@ -92,7 +97,7 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
         return capsys.readouterr().out
 
     first = build_revision("first")
-    assert "frames: renderizando" in first and "compose: codificando" in first
+    assert "frames: renderizando" in first and "compose: codificando" in first and reused == []
     initial = json.loads(edit.read_text(encoding="utf-8"))
     initial["grade"] = {"preset": "neutral", "exposure": 0.4}
     edit.write_text(json.dumps(initial), encoding="utf-8")
@@ -100,16 +105,16 @@ def test_build_cli_reuses_words_audio_base_and_overlay_when_inputs_allow(tmp_pat
     assert "Whisper do cache" in after_grade and "áudio 16000 Hz do cache" in after_grade
     assert "audio: voz, trilha, efeitos e mix reaproveitados" in after_grade
     assert "quadros de interface reaproveitados" in after_grade
-    assert "base: reconstruindo" in after_grade and "compose: codificando" in after_grade
+    assert "base: reconstruindo" in after_grade and "compose: codificando" in after_grade and reused == [True]
 
     (tmp_path / "timeline.js").write_text("// abertura B", encoding="utf-8")
     after_title = build_revision("title")
     assert "base: montagem de imagem reaproveitada" in after_title
     assert "audio: voz, trilha, efeitos e mix reaproveitados" in after_title
-    assert "frames: renderizando" in after_title and "compose: codificando" in after_title
+    assert "frames: renderizando" in after_title and "compose: codificando" in after_title and reused == [True]
 
     same_video = build_revision("copy", "compose")
-    assert "compose: imagem final reaproveitada, apenas remux" in same_video
+    assert "compose: imagem final reaproveitada, apenas remux" in same_video and reused == [True]
     assert (work / "title.mp4").read_bytes() == (work / "copy.mp4").read_bytes()
     assert len(transcription_calls) == 1 and len(frame_calls) == 2
 

@@ -236,9 +236,11 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
             encodes.append(cmd)
         return real(cmd, **kw)
     monkeypatch.setattr(adlib, "run", run)
+    ready = []
+    monkeypatch.setattr(build, "note_reused", lambda: ready.append(1))
     (tmp_path / "w1").mkdir()
     build.stage_base(ed, tmp_path / "w1", tmp_path / "w1" / "cache")
-    assert len(encodes) == 2
+    assert len(encodes) == 2 and not ready
     assert reuse(tmp_path / "w1", "plates")[("R1", "plate")] == ("processed", "fonte nova")
 
     copy = tmp_path / "copia"
@@ -248,7 +250,7 @@ def test_plates_are_shared_by_content_and_legacy_plates_hit(tmp_path, monkeypatc
     (tmp_path / "w2").mkdir()
     capsys.readouterr()
     build.stage_base(ed2, tmp_path / "w2", tmp_path / "w2" / "cache")
-    assert len(encodes) == 2
+    assert len(encodes) == 2 and ready              # what this one takes must not lower what the next base reserves
     assert "placas reaproveitadas: R1, R2 (cache compartilhado)" in capsys.readouterr().out
 
     # a pre-upgrade workspace: its plates are only in <work>/cache, under the old path-based key

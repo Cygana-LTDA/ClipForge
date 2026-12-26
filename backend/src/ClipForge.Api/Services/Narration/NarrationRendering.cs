@@ -35,6 +35,7 @@ public sealed partial class NarrationService
             var pending = plans.Where(plan => plan.Reused is null).ToArray();
             var reusedCount = plans.Count - pending.Length;
             var seed = NarrationEngines.TakeSeed(setup.Profile, setup.NextNumber);
+            if (pending.Length == 0) Scheduling.JobMemoryMeter.NoteReused();       // the model never opens: only the parts are joined
             IReadOnlyList<NarrationAudioMeasurement> measurements = pending.Length == 0 ? [] : await RenderPendingAsync(jobId, setup.Profile,
                 pending.Select(plan => new NarrationRenderItem(plan.Row.SpokenText, plan.Path, seed)).ToArray(),
                 count => 5 + 85 * (reusedCount + count) / plans.Count, ct);

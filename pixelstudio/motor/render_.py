@@ -177,7 +177,7 @@ def _inteiro(a):
 def desenhos(v,ns,procs=2,mudo=False):
     """Garante no cache os desenhos ns e devolve {n: arquivo}. Diz quantos faltam antes de começar; o que ficar pronto não se perde."""
     from concurrent.futures import ProcessPoolExecutor,as_completed
-    K=chaves(v); R={n:_arq(v,K,n) for n in ns}; falta=[n for n in ns if not _inteiro(R[n])]; t=time.time()
+    K=chaves(v); R={n:_arq(v,K,n) for n in ns}; falta=[n for n in ns if not _inteiro(R[n])]; t=time.time(); pedidos=procs
     if falta:
         # lotes do mesmo plano: quem tem câmera parada calcula o fundo uma vez só
         L=[]; at=[]
@@ -195,6 +195,8 @@ def desenhos(v,ns,procs=2,mudo=False):
                 if vivo: print('\r'+linha+'   ',end='',flush=True)
                 elif u>=marco: print(linha,flush=True); marco=u+.25
         mudo or not vivo or print()
+    # O cache já tinha o bastante para abrir menos processos que os pedidos, ou nenhum: a memória desta rodada não é a de um vídeo desenhado inteiro
+    if len(falta)<len(ns) and (not falta or procs<pedidos) and (S:=sys.modules.get('scheduler')): S.note_reused()
     return R
 def le(a):
     i=np.load(a)['i']

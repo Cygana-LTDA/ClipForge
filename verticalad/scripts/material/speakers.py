@@ -626,6 +626,7 @@ def main():
                   f"of {len(a) / sr:.1f} s one by one, without VAD (faster-whisper medium)...")
         words = transcribe_by_region(a, sr, units, args.hotwords, args.language, offset=t0,
                                      recognize=None if args.no_cache else region_cache(args.source, args.hotwords, args.language))
+    adlib.words_came_ready()
     lap("whisper")
     for w in words:
         w["start"] = round(w["start"] + t0, 3)

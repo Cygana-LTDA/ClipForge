@@ -109,7 +109,8 @@ def _session(library: Library, views: dict, work: Path, root: Path, use_queue: b
     job.write_text(json.dumps({"library": str(Path(library.path).resolve()), "assets": items, "out": str(work),
                                "pixels": pixels, "wall": WALL_M, "near": NEAR_M}, ensure_ascii=False), encoding="utf-8")
     blender = blender or Blender()
-    with queue.short_turn(f"scene3d {what} {' '.join(views)[:60]}", queue.KINDS["workbench"], use_queue):
+    with queue.short_turn(f"scene3d {what} {' '.join(views)[:60]}", queue.KINDS["workbench"], use_queue,
+                          memory_label="inspection"):
         code = blender.run(job, 8, 60.0 + SECONDS_PER_ASSET * len(items), work / "blender.log",
                            script="inspect_main.py")
     try:

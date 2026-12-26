@@ -400,8 +400,9 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
         review = Service(new Factory(factory.Path), paths);
         var recovered = await FinishAsync(review, factory, projectId, revision, scheduled.Id);
         Assert.Equal("recovered", recovered.CacheStatus);
+        var meter = JobMemoryTests.Listen();
         var reused = await RunAsync(review, factory, projectId, revision, request with { RequestId = Guid.NewGuid() });
-        Assert.True(reused.Reused);
+        Assert.True(reused.Reused && meter.Reused);
         Assert.Equal(SequenceReviewJson.Write(recovered.Result), SequenceReviewJson.Write(reused.Result));
 
         var scope = await RunAsync(review, factory, projectId, revision, Request("frame", 4) with { TrackId = "video" });
