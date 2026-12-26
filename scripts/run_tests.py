@@ -82,6 +82,7 @@ import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
+from collections import deque
 from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -487,10 +488,9 @@ def ram_ceiling(option: int | None, e2e: bool = False) -> int:
 
 @dataclass(frozen=True)
 class Split:
-    """How many parts of a suite may run at once, and what each part after the first adds to the machine. The suite's
-    row in job-resources.json is the measure of all of them together, the first guess until this machine has measured that
-    many parts. The suite is divided by how many really run at
-    once: one more would wait for a place and be a second wave (the api in 4 with room for 3 took 301 s, 25/12/2026)."""
+    """How many parts of a suite may run at once (its slots), and what each slot after the first adds to the machine. The
+    suite's row in job-resources.json is the measure of all the slots together, the first guess until this machine has
+    measured that many. The suite is divided in more parts than slots (PIECES_PER_SLOT), and MachineRoom says how many run."""
     parts: int
     ram_mib: int
     cpu_percent: int
@@ -510,6 +510,12 @@ SPLITS = {
     "scene3d": Split(3, 500, 12, ceiling_mib=3072),
 }
 PARTS_FOLDER = "artifacts/test-runs/partes"         # the log of each part, until the next run of the suite in the same lane
+# Parts for each slot, and the shortest part of pytest worth a process of its own, in seconds of test. With one per slot,
+# a slot that opens in the middle finds nothing to do. Measured on 25/12/2026: a pytest process costs 1 to 2 s besides its
+# tests; one of the api, 7 to 8 (the start, the database and the JIT). With room for 3 of its 4 slots the api took 162 s in
+# 4 parts and 138 in 8; with room for the 4 (not measured) it is one more start for each slot.
+PIECES_PER_SLOT = {"pytest": 3, "dotnet": 2}
+PIECE_S = 20
 PARTS_DIFFER = 6                    # exit code: every part passed, but together they are not the suite
 
 
@@ -530,30 +536,109 @@ def at_once_need(suite: str, parts: int, profile, quick: bool | None = None) -> 
     return replace(need, ram_mib=job_memory.reservation(need.ram_mib, declared_peaks(suite, [], quick, parts), repeats=True))
 
 
-def parts_that_fit(suite: str, mine: str = "", quick: bool = False) -> tuple[int, list[str]]:
-    """(how many parts fit in the machine as it is now, why not all of them). The scheduler lets a run that is alone
-    start whatever it declares; here the free memory counts even then, because the user's programs are not in its
-    queue. `mine` is the ticket this run already holds. Never less than one."""
-    profile = scheduler.load_profile()
-    usage = scheduler.usage_reader(profile)()
-    running = [job.need(profile) for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue")
-               if job.state == "running" and job.name != mine]
-    nobody = scheduler.Need(0, False, 0.0, 0.0, 0.0)
-    reasons: list[str] = []
-    for parts in range(SPLITS[suite].parts, 1, -1):
-        fits, why = scheduler.admission(at_once_need(suite, parts, profile, quick), running or [nobody], usage, profile)
-        if fits:
-            return parts, reasons
-        reasons = reasons or why
-    return 1, reasons
+LOOK_S = 2.0                        # between two looks at the machine, like who waits in its queue
+WINDOW_S = 6.0                      # what a look remembers, like the scheduler's: the mean of the CPU, the most of the memory
+CPU_PATIENCE_S = 30.0               # a CPU that stays full only makes the tests slower: it holds one slot this long at most
 
 
-def parts_to_open(suite: str, ticket: str, quick: bool = False) -> tuple[int, list[str]]:
-    """parts_that_fit, looked at again when the suite starts: the run may have waited since it declared, and in --full
-    the suite may be the tenth. The machine hears of the parts that fit now before they open."""
-    now, why = parts_that_fit(suite, ticket, quick)
-    scheduler.redeclare(ticket, at_once_need(suite, now, scheduler.load_profile(), quick))
-    return now, why
+class Room:
+    """How many parts of a suite run at once. This one never changes."""
+
+    def __init__(self, slots: int):
+        self.open = slots
+
+    def begin(self, parts: int, grows: bool = True) -> None:
+        """The suite starts, with this many parts to run."""
+
+    def look(self, mine_mib: float = 0.0) -> None:
+        """Open one more slot if it fits. `mine_mib`: the memory the open parts have now."""
+
+
+class MachineRoom(Room):
+    """The slots that fit in the machine, looked at again while the suite runs: it starts with what fits, never less than
+    one, and opens the others one at a time. One look at the start used to decide the whole run: with the CPU at 89% for
+    half a second, pixelstudio ran in a single process, 512 s instead of 223 (25/12/2026).
+
+    The memory is the limit, since without it the computer stops: the free memory counts even with nobody in the queue,
+    because the user's programs are not there, and what this run may still take of what it declared counts as taken. No slot
+    opens while a job of the machine queue waits for memory. The CPU only delays a slot, by its mean and for a while.
+    A slot never closes: nothing is stopped, and the next part takes the place of the one that ended."""
+
+    def __init__(self, suite: str, ticket: str = "", quick: bool = False, usage=None, clock=time.monotonic):
+        super().__init__(1)
+        self.suite, self.ticket, self.quick, self.clock = suite, ticket, quick, clock
+        self.profile, self.most = scheduler.load_profile(), SPLITS[suite].parts
+        if usage is None:                           # `sample`: the CPU since the last look, not the highest of three
+            usage = (scheduler.usage_reader(self.profile) if os.environ.get(scheduler.USAGE_ENV, "").strip()
+                     else scheduler.UsageMonitor(self.profile.gpu_name_hint).sample)
+        self.usage = usage
+        self.seen: deque[tuple[float, float, float | None, float | None]] = deque()    # when, seconds it covers, CPU, memory of the others
+        self.started = self.looked = self.busy_since = None
+
+    def _see(self, mine_mib: float) -> scheduler.Usage:
+        usage, now = self.usage(), self.clock()
+        covers = now - self.looked if self.looked is not None else 0.5         # the first reading of the CPU takes this long
+        others = None if usage.ram_used_mib is None else max(0.0, usage.ram_used_mib - mine_mib)
+        self.looked = now
+        self.seen.append((now, covers, usage.cpu_percent, others))
+        while now - self.seen[0][0] >= WINDOW_S:
+            self.seen.popleft()
+        return replace(usage, cpu_percent=None, ram_used_mib=max((ram for *_, ram in self.seen if ram is not None), default=None))
+
+    def _no_memory(self, slots: int, usage: scheduler.Usage) -> list[str]:
+        """Why this many slots do not fit in the memory, by the rule of the machine queue (scheduler.admission)."""
+        counted, arriving = [scheduler.Need(0, False, 0.0, 0.0, 0.0)], 0.0
+        for job in scheduler.live_jobs(scheduler.scheduler_dir() / "queue"):
+            if job.name == self.ticket:
+                continue
+            reason = (job.info or {}).get("waitReason")
+            if job.state != "waiting" or not reason:
+                counted.append(replace(job.need(self.profile), cpu_percent=0.0))
+                if job.state != "running":          # it did not say what it lacks and may be starting: not in use yet
+                    arriving += counted[-1].ram_mib
+            elif "ram" in scheduler.wait_key(reason).split("+"):
+                return [f"RAM: «{job.describe()}» já espera por ela na fila da máquina"]
+        need = replace(at_once_need(self.suite, slots, self.profile, self.quick), cpu_percent=0.0)
+        used = None if usage.ram_used_mib is None else usage.ram_used_mib + arriving
+        return scheduler.admission(need, counted, replace(usage, ram_used_mib=used), self.profile)[1]
+
+    def _no_cpu(self, more: int) -> list[str]:
+        read = [(covers, cpu) for _, covers, cpu, _ in self.seen if cpu is not None]
+        if not read:
+            return []
+        mean = sum(covers * cpu for covers, cpu in read) / sum(covers for covers, _ in read)
+        if mean + more * SPLITS[self.suite].cpu_percent < self.profile.cpu_limit:
+            return []
+        return [f"CPU: {mean:.0f}% em uso na média de {sum(covers for covers, _ in read):.1f} s".replace(".", ",")]
+
+    def _take(self, slots: int) -> None:
+        """The machine hears of it before the parts open."""
+        scheduler.redeclare(self.ticket, at_once_need(self.suite, slots, self.profile, self.quick))
+        self.open = slots
+
+    def begin(self, parts: int, grows: bool = True) -> None:
+        """`grows` False: a program that divides itself and cannot take one more later. The memory alone decides, since
+        the CPU may only delay."""
+        self.started, self.most = self.clock(), min(self.most, parts)
+        usage, why, slots = self._see(0.0), [], self.most
+        while slots > 1 and (lacks := self._no_memory(slots, usage) or (self._no_cpu(slots) if grows else [])):
+            why, slots = why or lacks, slots - 1
+        self._take(max(1, slots))
+        say(f"{self.suite}: {self.open} parte(s) ao mesmo tempo, de {self.most} no máximo"
+            + (f" ({'; '.join(why)}{'; abro as outras quando couberem' if grows else ''})" if why else ""))
+
+    def look(self, mine_mib: float = 0.0) -> None:
+        now = self.clock()
+        if self.open >= self.most or self.looked is not None and now - self.looked < LOOK_S:
+            return
+        usage, busy = self._see(mine_mib), self._no_cpu(1)
+        self.busy_since = (now if self.busy_since is None else self.busy_since) if busy else None
+        if busy and now - self.busy_since < CPU_PATIENCE_S or self._no_memory(self.open + 1, usage):
+            return
+        self.busy_since = None
+        self._take(self.open + 1)
+        say(f"{self.suite}: abri mais uma vaga aos {now - self.started:.0f} s, agora {self.open} de {self.most}"
+            + (f" ({'; '.join(busy)}, e isso só deixa os testes mais lentos)" if busy else ""))
 
 
 # --------------------------------------------------------------------------- commands
@@ -980,8 +1065,18 @@ class Peaks:
     new_tests_s: float = 0.0            # what the new tests of the changed files took (the budget of a phase)
     cpu_seconds: float = 0.0            # CPU time of the tree: its share of the machine even beside other work
     images: dict[str, set] = field(default_factory=dict)    # image name -> pids seen
+    slots_mib: dict[int, float] = field(default_factory=dict)       # suite in parts: private_mib while this many slots were open
+    settled: int = 0                    # the slots open when its first part ended
 
-    def sample(self, *trees: ProcessTree) -> None:
+    def by_slots(self, at_once: int) -> dict[int, tuple[float, bool]]:
+        """{slots: (memory, whether every part of the suite ran with this many open)}. A number of slots that lasted only a
+        piece of the run may show that more memory is needed, never that less is enough."""
+        if not self.slots_mib:
+            return {at_once: (self.private_mib, True)}
+        return {slots: (mib, slots == self.settled == max(self.slots_mib)) for slots, mib in self.slots_mib.items()}
+
+    def sample(self, *trees: ProcessTree) -> float:
+        """The private memory of the trees now."""
         total = private = 0.0
         alive = 0
         for pid in (pid for tree in trees for pid in tree.pids()):
@@ -995,6 +1090,7 @@ class Peaks:
         self.working_set_mib = max(self.working_set_mib, total)
         self.private_mib = max(self.private_mib, private)
         self.processes = max(self.processes, alive)
+        return private
 
 
 def run_process(cmd: list[str], cwd: Path, env: dict[str, str], ram_mib: int, peaks: Peaks) -> int:
@@ -1052,11 +1148,14 @@ class Part:
     quiet: bool = False                 # its log only matters when it fails
 
 
-def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: int, peaks: Peaks) -> dict[str, int]:
-    """{part: exit code}. Each part has a tree, a ceiling and a log of its own, printed whole when it ends; a part that
-    fails does not stop the others, so one run shows every failure. A quiet one (the listing: small and short) runs
-    beside them and never opens the room for one more. Whatever ends this function ends them all."""
+def run_parts(suite: str, parts: list[Part], at_once: Room | int, cwd: Path, ram_mib: int, peaks: Peaks) -> dict[str, int]:
+    """{part: exit code}. The parts start in the order given, as many at once as the room has slots. Each one has a tree, a
+    ceiling and a log of its own, printed whole when it ends; a part that fails does not stop the others, so one run shows
+    every failure. A quiet one (the listing: small and short) runs beside them and never opens the room for one more.
+    Whatever ends this function ends them all."""
     waiting, live, codes = list(parts), [], {}
+    room = at_once if isinstance(at_once, Room) else Room(at_once)
+    room.begin(sum(not part.quiet for part in parts))
 
     def ended(part: Part, code: int, seconds: float, used: Peaks) -> None:
         codes[part.name] = code
@@ -1071,7 +1170,7 @@ def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: i
 
     try:
         while waiting or live:
-            while waiting and (waiting[0].quiet or sum(not part.quiet for part, *_ in live) < at_once):
+            while waiting and (waiting[0].quiet or sum(not part.quiet for part, *_ in live) < room.open):
                 part = waiting.pop(0)
                 tree, log = ProcessTree(ram_mib), None
                 try:
@@ -1085,7 +1184,8 @@ def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: i
                     codes[part.name] = 1
                     continue
                 live.append((part, tree, log, time.monotonic()))
-            peaks.sample(*(tree for _, tree, _, _ in live))
+            mine = peaks.sample(*(tree for _, tree, _, _ in live))
+            peaks.slots_mib[room.open] = max(peaks.slots_mib.get(room.open, 0.0), mine)
             peaks.commit_mib = max(peaks.commit_mib, sum(tree.peak_commit_mib() or 0.0 for _, tree, _, _ in live))
             for item in [item for item in live if item[1].proc.poll() is not None]:
                 part, tree, log, started = item
@@ -1096,7 +1196,11 @@ def run_parts(suite: str, parts: list[Part], at_once: int, cwd: Path, ram_mib: i
                 log.close()
                 peaks.total_processes += used.total_processes
                 peaks.cpu_seconds += used.cpu_seconds
+                peaks.settled = peaks.settled or (0 if part.quiet else room.open)
                 ended(part, tree.proc.returncode, seconds, used)
+            if waiting:
+                with suppress(OSError):             # a look that fails opens nothing, and the parts go on
+                    room.look(mine)
             if live:
                 time.sleep(0.25)
     except KeyboardInterrupt:
@@ -1375,8 +1479,8 @@ def request_memory() -> job_memory.Store:
 
 
 def memory_key(suite: str, args: list[str], quick: bool, parts: int = 1) -> str:
-    """One per request and, for a suite in parts, per number of parts that ran together. With an end-to-end switch on, the
-    same words run other tests."""
+    """One per request and, for a suite in parts, per number of slots open, which may change along the run. With an
+    end-to-end switch on, the same words run other tests."""
     return job_memory.job_key(MACHINE_KIND, suite, times_path(suite, args, quick).stem.removeprefix(f"{suite}-")
                               + (f"-partes-{parts}" if splits(suite, args) else "") + ("-e2e" if e2e_switch_on() else ""))
 
@@ -1499,11 +1603,14 @@ def render_need(suite: str, args: list[str], profile) -> scheduler.Need:
 
 
 def keep_seconds(suite: str, args: list[str], quick: bool, seconds: float, code: int, commit_mib: float = 0.0,
-                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0, parts: int = 1) -> None:
-    """How long this same request took, and the memory (keep_peak has its own rule for a failure). The time of a failure
-    only counts when it is longer than what is known or, before that, than the first guess: one that stops at the first
-    line says nothing. Only the queue uses it, so a write that fails is no error."""
-    keep_peak(suite, args, quick, ram_mib, not code, compiled, parts)
+                 ram_mib: float = 0.0, compiled: bool = False, cpu_percent: float = 0.0, parts: int = 1,
+                 slots: dict[int, tuple[float, bool]] | None = None) -> None:
+    """How long this same request took, and the memory (keep_peak has its own rule for a failure), of a suite in parts by
+    the slots that were open (Peaks.by_slots). The time of a failure only counts when it is longer than what is known or,
+    before that, than the first guess: one that stops at the first line says nothing. Only the queue uses it, so a write
+    that fails is no error."""
+    for at_once, (used, throughout) in (slots or {parts: (ram_mib, True)}).items():
+        keep_peak(suite, args, quick, used, throughout and not code, compiled, at_once)
     if code and seconds < (known_seconds(suite, args, quick) or expected_seconds({suite: args}, quick)):
         return
     path = times_path(suite, args, quick)
@@ -2359,8 +2466,8 @@ def missing_for_render() -> str | None:
 
 def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env: dict[str, str],
               report_dir: Path | None, root: Path = ROOT, quick: bool = False, lane: str = GENERAL,
-              peaks: Peaks | None = None, at_once: int = 1, touched: list[str] = ()) -> int:
-    """`at_once`: in how many parts, all together, a suite of SPLITS runs. `touched`: the files this run was asked about."""
+              peaks: Peaks | None = None, at_once: Room | int = 1, touched: list[str] = ()) -> int:
+    """`at_once`: how many parts of a suite of SPLITS run at the same time. `touched`: the files this run was asked about."""
     peaks = peaks or Peaks()
     reports: list[Path] = []
     started = time.monotonic()
@@ -2390,7 +2497,9 @@ def run_suite(name: str, args: list[str], python: str | None, ram_mib: int, env:
         if quick and step.tests:
             step_args = quick_args(step, step_args)
         if step.kind == "script" and step.tests and splits(name, args):
-            step_args = ["--jobs", str(at_once)]
+            room = at_once if isinstance(at_once, Room) else Room(at_once)
+            room.begin(SPLITS[name].parts, grows=False)
+            step_args = ["--jobs", str(room.open)]
         # the seconds of each test, for the limit of the new ones. A reporter the caller asked for stays alone
         timed = step.kind in READ_TIMES and not any(a.startswith("--test-reporter") for a in step_args)
         scratch = Path(tempfile.mkdtemp(prefix="run-tests-times-")) if timed else None
@@ -2555,7 +2664,7 @@ def parts_folder(suite: str, lane: str, root: Path) -> Path:
 
 
 def part_ceiling(suite: str, ram_mib: int, parts: int) -> int:
-    """A ceiling of its own for each part, unless the user asked for another one. A single part is the whole suite."""
+    """A ceiling of its own for each part, of `parts`, unless the user asked for another one. A single part is the whole suite."""
     return SPLITS[suite].ceiling_mib if parts > 1 and ram_mib in (DEFAULT_RAM_MIB, E2E_RAM_MIB) else ram_mib
 
 
@@ -2575,10 +2684,10 @@ def judge_parts(suite: str, codes: dict[str, int], listed: list[str], records: d
 
 
 def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: int, env: dict[str, str], report_dir: Path | None,
-                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: Room | int, reports: list[Path]) -> int:
     split, folder = SPLITS[name], parts_folder(name, lane, root)
     units = suite_parts.test_files(root / step.cwd / step.target, root / step.cwd)
-    spread = suite_parts.balance(units, part_seconds(name, quick), at_once, split.together)
+    spread = suite_parts.pieces(units, part_seconds(name, quick), split.parts, PIECES_PER_SLOT["pytest"], PIECE_S, split.together)
     env = {**env, **dict(step.env), "PYTHONPATH": os.pathsep.join(p for p in (str(ROOT / "scripts"), env.get("PYTHONPATH", "")) if p)}
     base = [python, "-m", "pytest", "-p", "no:cacheprovider", "-p", "pytest_suite_part"]
     # pytest itself says what the suite is; it reads the files once more, beside the parts
@@ -2593,7 +2702,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
                           {**env, suite_parts.RECORD_ENV: str(folder / f"parte-{number}.jsonl"),
                            **({DESELECTED_ENV: str(folder / f"parte-{number}.fora")} if quick else {})}))
         say(f"{name}, {part}: {len(files)} arquivo(s), registro em {parts[-1].log}")
-    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, at_once), peaks)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, len(spread)), peaks)
     records = {part.name: suite_parts.read_pytest(part.log.with_suffix(".jsonl"))[1] for part in parts[1:]}
     if quick:
         codes = {part: 0 if code == 5 else code for part, code in codes.items()}        # a part of render tests only
@@ -2610,7 +2719,7 @@ def run_pytest_parts(name: str, index: int, step: Step, python: str, ram_mib: in
 
 
 def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_mib: int, env: dict[str, str], report_dir: Path | None,
-                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: int, reports: list[Path]) -> int:
+                     root: Path, quick: bool, lane: str, peaks: Peaks, at_once: Room | int, reports: list[Path]) -> int:
     """Compiled once; then each part is a test process over the same DLL, with its own filter."""
     split, folder, env = SPLITS[name], parts_folder(name, lane, root), {**env, **dict(step.env)}
     output, project = root / DOTNET_OUTPUT / lane, Path(step.target).stem
@@ -2626,7 +2735,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
     if code or not listed:
         say(f"{name}: não consegui a lista de testes, então não há como saber se as partes são a suíte")
         return code or PARTS_DIFFER
-    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), at_once, split.by_method)
+    filters = suite_parts.dotnet_filters(listed, part_seconds(name, quick), split.parts * PIECES_PER_SLOT["dotnet"], split.by_method)
     parts, results = [], report_dir or folder
     for number, expression in enumerate(filters, 1):
         trx = f"{name}-{index}-p{number}.trx"
@@ -2639,7 +2748,7 @@ def run_dotnet_parts(name: str, index: int, step: Step, python: str | None, ram_
         say(f"{name}, {parts[-1].name}: registro em {parts[-1].log}")
         if report_dir is not None:
             reports.append(results / trx)
-    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, at_once), peaks)
+    codes = run_parts(name, parts, at_once, root / step.cwd, part_ceiling(name, ram_mib, len(filters)), peaks)
     records = {part.name: suite_parts.read_trx(results / f"{name}-{index}-p{number}.trx") for number, part in enumerate(parts, 1)}
     code = judge_parts(name, codes, listed, records, folder)
     if not code:
@@ -2757,7 +2866,7 @@ def machine_need(plan: dict[str, list[str]], e2e: bool, parts: dict[str, int] | 
     run one after the other: the largest peaks among what each would declare alone, CPU too, or two lanes of small suites
     would never fit together. Two focused suites that declared their whole rows, 4.2 GB, waited 18 and 21 minutes to use
     less than 1.2 (25/12/2026).
-    End to end: the whole machine, GPU included. `parts` says how many parts of a split suite will run at once."""
+    End to end: the whole machine, GPU included. `parts` says with how many slots a suite in parts starts."""
     parts = parts or {}
     if e2e and one_browser(plan):
         return {"need": replace(ONE_BROWSER_NEED, ram_mib=job_memory.reservation(
@@ -3139,7 +3248,8 @@ def main(argv: list[str] | None = None) -> int:
                     stage = f"{next(iter(todo)) if len(todo) == 1 else '+'.join(todo)} {mode}".strip()
                     heavy = takes_heavy_lock(todo)
                     place = heavy_place if heavy else machine_place
-                    parts = {name: parts_that_fit(name, quick=options.changed)[0] for name, focused in todo.items() if splits(name, focused)}
+                    # it enters the queue with one slot, and declares each other one when it opens (MachineRoom)
+                    parts = {name: 1 for name, focused in todo.items() if splits(name, focused)}
                     seconds = expected_seconds(todo, options.changed)
                     with place(description, stage, estimate_s=seconds,
                                job_class=job_class(todo, seconds, options.changed, options.measure),
@@ -3175,30 +3285,28 @@ def main(argv: list[str] | None = None) -> int:
                             counter.unlink(missing_ok=True)
                             started = time.monotonic()
                             peaks = Peaks()
-                            at_once = 1
-                            if name in parts:
-                                at_once, why = parts_to_open(name, ticket_env[scheduler.HELD_ENV], options.changed)
-                                say(f"{name}: {at_once} parte(s) ao mesmo tempo, de {SPLITS[name].parts} no máximo"
-                                    + (f" ({'; '.join(why)})" if why else ""))
+                            room = MachineRoom(name, ticket_env[scheduler.HELD_ENV], options.changed) if name in parts else Room(1)
                             with output_folder(name, lane) as folder:
                                 compiled = compiles(name, folder)
                                 try:
                                     code = run_suite(name, focused, python, ram_mib, {**env, **ticket_env}, report_dir,
-                                                     quick=options.changed, lane=folder, peaks=peaks, at_once=at_once,
+                                                     quick=options.changed, lane=folder, peaks=peaks, at_once=room,
                                                      touched=files)
                                 except KeyboardInterrupt:       # it still may have shown that more is needed
-                                    keep_peak(name, focused, options.changed, peaks.private_mib, False, compiled, at_once)
+                                    for slots, (used, _) in peaks.by_slots(room.open).items():
+                                        keep_peak(name, focused, options.changed, used, False, compiled, slots)
                                     raise
                                 finally:
                                     scheduler.note_peak(peaks.private_mib)
-                                    warn_over(name, focused, at_once, peaks.private_mib, ticket_env[scheduler.HELD_ENV])
+                                    warn_over(name, focused, room.open, peaks.private_mib, ticket_env[scheduler.HELD_ENV])
                             seconds = time.monotonic() - started
                             if peaks.tests == 0:
                                 nothing_ran.append(name)
                             else:                               # a filter that found nothing took no time
                                 keep_seconds(name, focused, options.changed, seconds, code, peaks.commit_mib,
                                              peaks.private_mib, compiled,
-                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0, at_once)
+                                             100 * peaks.cpu_seconds / seconds / (os.cpu_count() or 1) if seconds else 0.0,
+                                             slots=peaks.by_slots(room.open))
                             skipped = sum(int(n) for n in counter.read_text().split()) if counter.exists() else 0
                             after = tree_state() if reuse.write else None
                             if peaks.tests != 0 or code:        # nothing ran: there is nothing to reuse

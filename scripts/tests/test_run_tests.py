@@ -1184,29 +1184,34 @@ def machine(monkeypatch, tmp_path, **usage) -> None:
     monkeypatch.setenv("CLIPFORGE_SCHEDULER_USAGE", f"file:{tmp_path / 'uso.json'}")
 
 
-def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(monkeypatch, tmp_path):
+def test_as_many_parts_as_the_free_memory_takes_even_when_the_queue_is_empty(monkeypatch, tmp_path, capsys):
     row = {"cpuSlots": 1, "gpu": False, "ramMiB": 4000, "vramMiB": 0, "cpuPercent": 40, "stages": {}}
     monkeypatch.setattr(run_tests.scheduler, "load_table", lambda: {run_tests.MACHINE_KIND: row})
     monkeypatch.setitem(run_tests.SPLITS, "scripts", run_tests.Split(4, 1000, 10))
-    fit = lambda **usage: (machine(monkeypatch, tmp_path, **usage), run_tests.parts_that_fit("scripts"))[1]
-    assert fit(ramUsedMiB=5000) == (4, [])                  # the limit is 85%: 13175 MiB
-    parts, why = fit(ramUsedMiB=10500)
-    assert parts == 2 and "RAM" in why[0]
+    def begin(ticket=""):
+        capsys.readouterr()
+        (room := run_tests.MachineRoom("scripts", ticket)).begin(9)
+        return room.open, capsys.readouterr().out
+    fit = lambda **usage: (machine(monkeypatch, tmp_path, **usage), begin())[1]
+    parts, said = fit(ramUsedMiB=5000)                      # the limit is 85%: 13175 MiB
+    assert parts == 4 and "RAM" not in said
+    parts, said = fit(ramUsedMiB=10500)
+    assert parts == 2 and "RAM" in said
     assert fit(ramUsedMiB=15000)[0] == 1                    # never none: one at a time
-    # declared for one part while the machine was full; it starts with room for all, and the others get to know
+    # declared for one part, as every run enters the queue; it starts with room for all, and the others get to know
     machine(monkeypatch, tmp_path, ramUsedMiB=5000)
     with run_tests.machine_place("minha", need=run_tests.at_once_need("scripts", 1, run_tests.scheduler.load_profile())) as ticket:
         declared = lambda: [job.info["need"]["ramMiB"] for job in run_tests.scheduler.live_jobs(run_tests.scheduler.scheduler_dir() / "queue")]
         machine(monkeypatch, tmp_path, ramUsedMiB=15000)
-        assert run_tests.parts_to_open("scripts", ticket)[0] == 1 and declared() == [1000]
+        assert begin(ticket)[0] == 1 and declared() == [1000]
         machine(monkeypatch, tmp_path, ramUsedMiB=5000)
-        assert run_tests.parts_to_open("scripts", ticket)[0] == 4 and declared() == [4000]
+        assert begin(ticket)[0] == 4 and declared() == [4000]
     assert fit(ramUsedMiB=5000, cpuPercent=60)[0] == 2
     # what a run of the scheduler declared counts too, and not this run's own ticket
     machine(monkeypatch, tmp_path, ramUsedMiB=5000)
     with run_tests.machine_place("outro", need=run_tests.scheduler.Need(1, False, 11000.0, 0.0, 5.0)) as ticket:
-        assert run_tests.parts_that_fit("scripts")[0] == 2
-        assert run_tests.parts_that_fit("scripts", ticket)[0] == 4
+        assert begin()[0] == 2
+        assert begin(ticket)[0] == 4
     # what is declared is what will run
     need = lambda parts: run_tests.machine_need({"scripts": [], "core": ["x"]}, False, {"scripts": parts})["need"]
     assert (need(4).ram_mib, need(4).cpu_percent) == (4000, 40)
@@ -1288,6 +1293,18 @@ def test_one_part_does_not_teach_the_size_of_three(three_parts, monkeypatch):
     assert three_parts(2) == 3000                                               # 1.5 times the row of two parts
     monkeypatch.setenv("CLIPFORGE_ANIMATION_E2E", "1")                          # the same words, other tests
     assert three_parts(2) == 2000 and run_tests.known_seconds("scripts", [], False) == 30
+
+
+def test_a_run_that_changed_its_slots_only_teaches_that_more_is_needed(three_parts):
+    def ran(settled, code=0, **slots):
+        peaks = run_tests.Peaks(private_mib=9000, slots_mib={int(n[1:]): mib for n, mib in slots.items()}, settled=settled)
+        run_tests.keep_seconds("scripts", [], False, 30, code, 5000, 9000, slots=peaks.by_slots(1))
+        return [three_parts(n) for n in (1, 2, 3)]
+    assert ran(1, s1=400, s2=500, s3=600) == [1000, 2000, 3000]     # the third opened near the end: it says nothing of three
+    assert ran(1, s1=300, s2=2400) == [1000, 2640, 3000]            # but this much was needed
+    assert ran(3, 1, s3=600) == [1000, 2640, 3000]                  # it failed
+    assert ran(3, s1=100, s2=200, s3=1500) == [1000, 2640, 1650]    # seconds after the start, before any part ended
+    assert run_tests.Peaks(private_mib=70).by_slots(2) == {2: (70, True)}       # one program that divides itself
 
 
 def test_the_largest_of_the_last_five_and_a_failure_never_lowers_it(three_parts):
