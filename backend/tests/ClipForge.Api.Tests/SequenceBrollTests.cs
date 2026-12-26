@@ -13,7 +13,7 @@ public sealed partial class SequenceReviewTests
     [Trait("Category", "Render")]
     public async Task BrollOverlaysExactFramesPreservesPcmAndRestoresThePriorVerifiedRender()
     {
-        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=c=blue:s=96x160:r=30:d=1.2");
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=c=blue:s={CoveringSize}:r=30:d=1.2");
         var segmentId = Guid.NewGuid();
         var basis = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Tomada azul", [new(segmentId, null)]), default);
         var redPng = Path.Combine(_root, "red.png");

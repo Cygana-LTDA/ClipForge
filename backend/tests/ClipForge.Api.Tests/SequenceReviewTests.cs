@@ -19,6 +19,11 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
 
+    // Exactly 9:16: the picture covers the screen, and the program spares the blurred background nobody sees, most of the cost
+    // of a render here (docs/index.html#fundo-coberto). Only for tests that do not check the background: the default source of
+    // SetupAsync stays at 96x160, so the real blur still goes through the review service.
+    private const string CoveringSize = "90x160";
+
     [Fact]
     public void PerceptionReportsOmittedAlertsAndRejectsIncompleteMeasurements()
     {
@@ -50,7 +55,7 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
     [Trait("Category", "Render")]
     public async Task PerceptionLabelsScenesSilenceAndGapsAndKeepsReviewHistory(bool variable)
     {
-        var video = "color=c=0x202020:s=96x160:r=30:d=3," +
+        var video = $"color=c=0x202020:s={CoveringSize}:r=30:d=3," +
             "drawbox=c=0xe0e0e0:t=fill:enable='gte(n,30)',drawbox=c=0xd8d8d8:t=fill:enable='gte(n,60)'," +
             "drawbox=c=black:t=fill:enable='eq(n,72)'";
         var (project, source, factory, paths, sequences) = await SetupAsync(variable, video,

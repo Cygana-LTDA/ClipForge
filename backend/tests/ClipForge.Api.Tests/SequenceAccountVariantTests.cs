@@ -13,7 +13,7 @@ public sealed partial class SequenceReviewTests
     public async Task AccountVariantsPreserveApprovedStreamsAndReopenTwoEditorialDeliveries()
     {
         var (project, original, factory, paths, sequences) = await SetupAsync(false,
-            "testsrc2=s=96x160:r=30:d=1.2", "sine=frequency=430:sample_rate=48000:duration=1.2");
+            $"testsrc2=s={CoveringSize}:r=30:d=1.2", "sine=frequency=430:sample_rate=48000:duration=1.2");
         var segment = Guid.NewGuid();
         var basis = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Demonstração sintética", [new(segment, null)]), default);
         var first = await EditAsync(basis.Revision.Id, "Abertura para iniciantes", "Veja o primeiro passo");

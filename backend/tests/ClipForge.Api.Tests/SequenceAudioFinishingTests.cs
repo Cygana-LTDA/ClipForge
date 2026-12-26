@@ -13,7 +13,7 @@ public sealed partial class SequenceReviewTests
     public async Task AudioLevelMeasuresEncodedMp4AndKeepsZeroGainSamplesAndVideoPacketBytes()
     {
         const string tone = "0.16*sin(2*PI*430*t)+0.03*sin(2*PI*1160*t)";
-        var (project, original, factory, paths, sequences) = await SetupAsync(false, "color=s=96x160:r=30:d=2",
+        var (project, original, factory, paths, sequences) = await SetupAsync(false, $"color=s={CoveringSize}:r=30:d=2",
             $"aevalsrc={tone}:s=48000:d=2", 2);
         var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Voz de referência", [new(Guid.NewGuid(), null)]), default);
         var revision = saved.Revision.Id;
@@ -80,7 +80,7 @@ public sealed partial class SequenceReviewTests
     {
         const string voiced = @"between(n\,0\,23999)+between(n\,72000\,100799)+between(n\,129600\,158399)+gte(n\,163200)";
         const string pulse = @"0.65*(eq(n\,23995)+eq(n\,72005)+eq(n\,130000))";
-        var (project, source, factory, paths, sequences) = await SetupAsync(false, "color=s=96x160:r=30:d=4",
+        var (project, source, factory, paths, sequences) = await SetupAsync(false, $"color=s={CoveringSize}:r=30:d=4",
             $"aevalsrc=({voiced})*0.2*sin(2*PI*430*t+0.7)+{pulse}:s=48000:d=4", 4);
         var transcriptId = Guid.NewGuid();
         var transcriptPath = Path.Combine(_root, "words.json");
@@ -233,7 +233,7 @@ public sealed partial class SequenceReviewTests
     public async Task ThePeakCeilingIsReportedAndTheOptionalLimiterReachesTheClipsTarget()
     {
         // A steady tone with one loud 10 ms burst per second: the bursts set the peak, the tone sets the loudness.
-        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=s=96x160:r=30:d=4",
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, $"color=s={CoveringSize}:r=30:d=4",
             "aevalsrc=0.15*sin(2*PI*997*t)+0.7*sin(2*PI*997*t)*lt(mod(t\\,1)\\,0.01):s=48000:d=4", 4);
         var revision = (await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "Picos", [new(Guid.NewGuid(), null)]), default)).Revision.Id;
         var service = Service(factory, paths);
