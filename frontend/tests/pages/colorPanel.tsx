@@ -14,8 +14,12 @@ import '../../src/Workspace.css'
 const range = (min: number, max: number, standard = 0, unit = '') => ({ default: standard, min, max, unit })
 const wheel = (name: string) => Object.fromEntries(['', 'Red', 'Green', 'Blue'].map(channel => [name + channel, range(-.25, .25)]))
 const nothing = { values: {}, curves: {}, options: {}, grids: {}, first: false, takesStrength: true }
+const place = { x: range(-.5, 1.5, .5, 'fraction'), y: range(-.5, 1.5, .5, 'fraction'), width: range(.005, 3, .4, 'fraction'), height: range(.005, 3, .4, 'fraction'), rotation: range(-180, 180, 0, 'deg'), feather: range(0, 2, .1, 'side') }
+const masks = { maxParts: 8, combine: ['add', 'subtract', 'intersect'], strength: range(0, 1, 1, 'factor'), maxKeys: 240, maxMovingFrames: 3600, types: {
+  ellipse: { values: place, keys: true, points: null }, polygon: { values: place, keys: true, points: { min: 3, max: 32 } },
+  range: { values: { hueStart: range(0, 360, 0, 'deg'), hueEnd: range(0, 360, 360, 'deg'), clean: range(0, 100, 0, 'percent') }, keys: false, points: null }, person: { values: { blur: range(0, .1, 0, 'side') }, keys: false, points: null } } }
 const grade: ColorCapabilities = {
-  version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: range(0, 1, 1), halation: { values: { strength: range(0, 100, 35), size: range(.2, 3, .6) } }, grain: { values: { amount: range(0, 100, 25) } }, blends: ['normal', 'multiply'], inputs: ['previous', 'base'],
+  version: 1, mathVersion: 1, maxLayers: 16, maxLayerName: 60, maxCurvePoints: 16, maxKeys: 32, strength: range(0, 1, 1), halation: { values: { strength: range(0, 100, 35), size: range(.2, 3, .6) } }, grain: { values: { amount: range(0, 100, 25) } }, masks, blends: ['normal', 'multiply'], inputs: ['previous', 'base'],
   types: {
     adjust: { ...nothing, values: { exposure: range(-4, 4), temperature: range(-100, 100), tint: range(-100, 100), ...wheel('lift') },
       curves: { master: { minX: 0, maxX: 1, minY: 0, maxY: 1, neutral: null, ends: 'extend', minGap: .04, unitX: '', unitY: '' } } },
@@ -56,7 +60,7 @@ async function measured(task: string, body: Asking, signal: AbortSignal) {
   const layer = { id: task === 'match' ? 'igualar' : 'auto', type: 'adjust', enabled: true, strength: 1, values: { temperature: -20 } }
   const proposed = status === 'proposed'
   return Response.json({ segments: [{ segmentId, status, problem: status === 'failed' ? 'A gravação não abriu.' : null, confidence: proposed ? .5 : 0, regions: [], notes: [`Nota de ${status}.`],
-    layers: proposed ? [{ layer, needs: null, controls: [{ name: 'temperature', value: -20, reason: 'A imagem está quente.', confidence: .5 }] }] : [],
+    layers: proposed ? [{ layer, controls: [{ name: 'temperature', value: -20, reason: 'A imagem está quente.', confidence: .5 }] }] : [],
     grade: proposed ? { ...now, layers: [...now.layers.filter(({ type }) => type === 'log'), layer, ...now.layers.filter(({ type }) => type !== 'log')] } : null,
     ...(suspect && { conversion: { hint: { type: 'log', reason: 'Parece Log.' }, layers: [] } }),
     ...(status === 'needs-conversion' && { conversion: { hint: { type: 'hdr', reason: 'É HDR.' }, layers: [logLayer('s-log3')] } }) }] })
@@ -67,8 +71,17 @@ window.fetch = async (url, init) => {
   if (path.includes('/color/table')) {
     const asked = JSON.parse(init!.body as string) as Grade
     if (asked.halation && asked.layers.some(({ input }) => input === 'base')) return Response.json({ error: `Cor, camada ${asked.layers.find(({ input }) => input === 'base')!.id}: com o halo ligado, input base não funciona.` }, { status: 400 })
-    return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2', 'X-Color-Effects': (['halation', 'grain'] as const).filter(name => asked[name]?.enabled).join(',') } })
+    const layer = asked.layers.find(({ mask }) => mask)
+    return new Response(table.slice().buffer, { headers: { 'X-Color-Table-Size': '2', ...(layer && { 'X-Color-Steps': JSON.stringify({ base: 0, steps: [{ tables: 1, fromBase: false, layer: layer.id, strength: 1 }] }) }), 'X-Color-Effects': (['halation', 'grain'] as const).filter(name => asked[name]?.enabled).join(',') } })
   }
+  // The cut-out exists after its review ran, as in the server.
+  if (path.includes('/color/mask')) return init!.body!.toString().includes('"person"') && !window.asked.some(({ body }) => (body as { mode?: string } | null)?.mode === 'person-mask')
+    ? Response.json({ error: 'A pessoa deste trecho ainda não foi recortada. Peça a revisão person-mask.' }, { status: 422 }) : new Response(await picture)
+  if (path.includes('/color/range')) return Response.json({ values: { hueStart: 100, hueEnd: 140 } })
+  if (path.endsWith('/reviews')) return Response.json({ id: (JSON.parse(init!.body as string) as { mode: string }).mode, status: query.has('stuck') ? 'running' : 'completed', progress: 40 })
+  if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: 'running', progress: 40 })
+  if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
+    : { part: { id: 'rosto', type: 'ellipse', values: { feather: .06 }, keys: { x: [0, 60].map(frame => ({ frame, value: .3 + frame / 200, curve: 'linear' })) }, unseen: [{ startFrame: 20, endFrame: 32, reason: 'person-lost' }] } }) })
   if (path.includes('/color/frame')) return new Response(await picture)
   if (path.includes('/color/source')) return Response.json({ source: { transfer: query.has('log') ? null : 'bt709' }, layers: query.has('log') ? [logLayer('s-log3')] : [], logLayers: ['s-log3', 'v-log'].map(logLayer),
     hint: query.has('log') ? { type: 'log', certain: false, reason: 'A câmera é Sony.', profiles: ['s-log3'] } : null })

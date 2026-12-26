@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { ColorControl } from './ColorControl'
+import ColorWork from './ColorWork'
 import { acceptable, confidenceText, differenceText, MOST_PAIRS, pairName, statusNames, tenths, wasChanged } from './sequenceColorAuto'
 import type { Conversion, Found, Marks, Pair, Task } from './sequenceColorAuto'
 import { ADJUST, changeLayer, controlName, curveChoices, layerTitle, written } from './sequenceColor'
 import type { ColorCapabilities, ColorLayer, Grade } from './sequenceColor'
+import { usesPerson } from './sequenceColorMask'
+import { FACE, PERSON } from './useColorAuto'
 import type { ColorAutoState, MarkPane } from './useColorAuto'
+import { timeOf } from './useSegmentWork'
+import type { SegmentWork } from './useSegmentWork'
 
 type Props = {
   auto: ColorAutoState; known: ColorCapabilities; segmentId: string
@@ -13,6 +18,12 @@ type Props = {
   onAccept: (found: Found[]) => void
   /** Converts the recording in these segments and measures again. */
   onConvert: (conversion: ColorLayer, ids: string[]) => void
+  /** The windows that the layers of this segment already have, for the skin. */
+  windows: { area: string; title: string }[]
+  /** How long the segment is, in frames, for the time of the readings. */
+  length: number; work: SegmentWork
+  /** The person of the segment on the screen was not cut out yet. */
+  uncut: boolean; onCut: () => void
   /** Where the camera is chosen, for a recording that may be Log. */
   onCamera: () => void
 }
@@ -132,7 +143,7 @@ function Pairs({ auto, id, segments }: { auto: ColorAutoState; id: string; segme
   </div>
 }
 
-function SkinForm({ auto, segments, segmentId }: Props) {
+function SkinForm({ auto, segments, segmentId, windows, length, work }: Props) {
   const { reference, marks } = auto
   const title = (id: string) => segments.find(item => item.id === id)!.title
   const others = segments.filter(({ id, refusal }) => id !== segmentId && !refusal)
@@ -143,7 +154,16 @@ function SkinForm({ auto, segments, segmentId }: Props) {
     {others.length > 0 && <div><label><strong>3. A mesma pessoa em outro trecho, com a pele certa</strong><select value={reference} onChange={event => auto.setReference(event.target.value)}>
       <option value="">Não usar outro trecho</option>{others.map(({ id, title: words }) => <option key={id} value={id}>{words}</option>)}</select></label>
       {reference && <><MarkButtons auto={auto} id={reference} title={title(reference)} names={['skin']} /><p className="color-note">Só vale para a mesma pessoa. Com outra, a pele de alguém mudaria de tom.</p></>}</div>}
-    <div className="color-row"><button type="button" className="primary" disabled={!ready} onClick={() => void auto.measure()}>{tasks.skin.measure}</button>
+    <fieldset className="color-targets"><legend><strong>{others.length > 0 ? 4 : 3}. Onde a pele pode mudar</strong></legend>
+      <label className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === PERSON} onChange={() => auto.setArea(PERSON)} />
+        <span>Na pessoa inteira<small> rosto, braços e mãos, sem o fundo. Recortar a pessoa vem depois da proposta e leva {timeOf('person-mask', length)}</small></span></label>
+      <label className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === FACE} onChange={() => auto.setArea(FACE)} />
+        <span>Só no rosto<small> a janela segue o rosto. Acontece antes da medida e leva {timeOf('mask-follow', length)}, mais a espera na fila</small></span></label>
+      {windows.map(({ area, title: words }) => <label key={area} className="assembly-check"><input type="radio" name="skin-area" checked={auto.area === area} onChange={() => auto.setArea(area)} />
+        <span>Na janela de {words}<small> já desenhada neste trecho</small></span></label>)}
+    </fieldset>
+    <ColorWork mode="mask-follow" work={work} />
+    <div className="color-row"><button type="button" className="primary" disabled={!ready || Boolean(work.work)} onClick={() => void auto.measure()}>{tasks.skin.measure}</button>
       {!ready && <p className="color-note">{marks[segmentId]?.skin ? 'Falta marcar a pele no outro trecho.' : 'Marque a pele para começar.'}</p>}</div>
   </>
 }
@@ -173,9 +193,7 @@ function Results(props: Props) {
   </>
 }
 
-const needsNames: Record<string, string> = { mask: 'Este ajuste é só da pele e precisa de uma máscara. Ainda não pode ser usado, e não entra ao aceitar.' }
-
-function Answer({ auto, known, segments, item, alone, onConvert, onCamera }: Props & { item: Found; alone: boolean }) {
+function Answer({ auto, known, segments, item, alone, onConvert, onCamera, uncut, onCut, work, length }: Props & { item: Found; alone: boolean }) {
   const { answer, grade } = item
   const { segmentId: id, status, problem, notes, conversion, regions, difference } = answer
   const { values } = known.types[ADJUST]
@@ -192,18 +210,19 @@ function Answer({ auto, known, segments, item, alone, onConvert, onCamera }: Pro
         <div className="color-row"><button type="button" className="secondary" onClick={onCamera}>Escolher a câmera</button></div></div>}
     {status === 'not-comparable' && <div className="color-card is-warning"><p>Os dois trechos mostram a cena de jeitos diferentes. Marque a mesma coisa nos dois para o programa ter o que comparar.</p>
       <div className="color-row"><button type="button" className="secondary" onClick={auto.back}>Marcar nos dois trechos</button></div></div>}
+    {grade && layers.some(({ mask }) => usesPerson(mask)) && (uncut || work.work?.mode === 'person-mask') && <div className="color-card">
+      <p><strong>Para ver a pele mudar, falta recortar a pessoa.</strong> Leva {timeOf('person-mask', length)}, mais a espera na fila, e é uma vez só. Dá para aceitar antes: a camada fica pronta e o recorte pode vir depois.</p>
+      <ColorWork mode="person-mask" work={work} />
+      {work.work?.mode !== 'person-mask' && <div className="color-row"><button type="button" className="secondary" disabled={Boolean(work.work)} onClick={onCut}>Recortar a pessoa</button></div>}</div>}
     {layers.map(layer => {
       const { controls } = answer.layers.find(entry => entry.layer.id === layer.id)!
       const change = (next: ColorLayer) => auto.change(id, changeLayer(grade as Grade, layer.id, () => next))
       return <ul key={layer.id} className="color-reasons" aria-label={`Números de ${layerTitle(layer)}`}>{controls.map(({ name, value, reason, confidence }) => <li key={name}>
-        {values[name] ? <ColorControl layer={layer} clock={0} change={change} canMove={false} name={name} spec={values[name]} /> : <strong>{controlName(name)}: {written(value)}</strong>}
-        <p className="color-note">{reason} {confidenceText(confidence)}.{(layer.values?.[name] ?? values[name]?.default) !== value && ` Você mudou: a proposta era ${written(value)}.`}</p></li>)}</ul>
+        {values[name] ? <ColorControl layer={layer} clock={0} change={change} canMove={false} name={name} spec={values[name]} /> : <strong>{curveChoices[name]?.name ?? controlName(name)}: {written(value)}{name.startsWith('hue') && '°'}</strong>}
+        <p className="color-note">{reason} {confidenceText(confidence)}.{values[name] && (layer.values?.[name] ?? values[name].default) !== value && ` Você mudou: a proposta era ${written(value)}.`}</p></li>)}</ul>
     })}
-    {answer.layers.filter(({ needs }) => needs).map(({ layer, controls, needs }) => <div key={layer.id} className="color-card is-quiet">
-      <p><strong>{layerTitle(layer)}.</strong> {needsNames[needs!] ?? 'Ainda não pode ser usado.'}</p>
-      <ul>{controls.map(({ name, value, reason, confidence }) => <li key={name}>{curveChoices[name]?.name ?? controlName(name)}: {written(value)}. {reason} {confidenceText(confidence)}.</li>)}</ul></div>)}
-    {/* Always: what could not be decided and what was assumed. */}
-    {notes.length > 0 && <ul className="color-notices" aria-label="O que você precisa saber">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
+    {/* Always: what could not be decided and what was assumed. The server also speaks to who has no screen, and here the reading is a button. */}
+    {notes.length > 0 && <ul className="color-notices" aria-label="O que você precisa saber">{notes.map(note => <li key={note}>{note.replace('Peça a revisão person-mask do trecho antes de ver o quadro', 'Recorte a pessoa antes de ver a imagem')}</li>)}</ul>}
     {(difference || regions.length > 0) && <Compared regions={regions} difference={difference} proposed={Boolean(grade)} changed={changed} />}
   </div>
 }

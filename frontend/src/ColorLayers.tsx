@@ -56,7 +56,7 @@ export function Layers({ grade, known, chosen, onChoose, onChange, onLibrary }: 
   </section>
 }
 
-/** A layer's name, strength and way of joining the others. Where in the picture it acts will be a block of its own, right after this one. */
+/** A layer's name, strength and way of joining the others. Where in the picture it acts is the block after this one (ColorMask.tsx). */
 export function LayerHeader({ type, known, editing }: { type: ColorLayerType; known: ColorCapabilities; editing: LayerEditing }) {
   const { layer, change } = editing
   const [typed, setTyped] = useState<string | null>(null)

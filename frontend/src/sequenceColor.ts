@@ -1,5 +1,7 @@
 import type { AssemblyEntry, FinishKey, FinishKeys, FinishParameter, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm.ts'
+import { plainMask, shiftMask, withoutGaps } from './sequenceColorMask.ts'
+import type { ColorMask, MaskCapabilities } from './sequenceColorMask'
 import { progress } from './sequenceFraming.ts'
 
 /**
@@ -13,7 +15,7 @@ export type ColorLayer = {
   name?: string
   enabled?: boolean; strength?: number
   values?: Record<string, number>; curves?: Record<string, ColorPoint[]>; options?: Record<string, string>
-  grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: unknown; blend?: string; input?: string
+  grids?: Record<string, number[][]>; keys?: FinishKeys; mask?: ColorMask; blend?: string; input?: string
 }
 /** Halation or grain. Off is not the same as absent: a segment without grain also refuses the one of the sequence. */
 export type ColorEffect = { enabled?: boolean; values?: Record<string, number> }
@@ -36,6 +38,8 @@ export type ColorLayerType = {
 export type ColorCapabilities = {
   version: number; mathVersion: number; maxLayers: number; maxLayerName: number; maxCurvePoints: number; maxKeys: number
   strength: FinishParameter; blends: string[]; inputs: string[]; types: Record<string, ColorLayerType>
+  /** Absent in an API that has none. */
+  masks?: MaskCapabilities
 } & Partial<Record<EffectName, { values: Record<string, FinishParameter> }>>
 
 /** The correction itself. The other types are styles, conversions and imported tables. */
@@ -250,7 +254,7 @@ export const isTouched = (layer: ColorLayer) => !untouched(layer)
  */
 export function gradeText(grade: Grade | null): string | null {
   const plain = ({ id, type, name, enabled, strength, values, curves, options, grids, keys, mask, blend, input }: ColorLayer): ColorLayer =>
-    JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask, blend, input },
+    JSON.parse(JSON.stringify({ id, type, name, enabled: enabled === false ? false : undefined, strength: strength === 1 ? undefined : strength, values, curves, options, grids, keys, mask: plainMask(mask), blend, input },
       (_, value: unknown) => value ?? undefined)) as ColorLayer
   const effect = (item?: ColorEffect | null) => (item ? { enabled: item.enabled !== false, values: Object.fromEntries(Object.entries(item.values ?? {}).sort(([one], [two]) => (one < two ? -1 : 1))) } : undefined)
   return grade && JSON.stringify({ version: grade.version, mathVersion: grade.mathVersion, layers: grade.layers.map(plain), halation: effect(grade.halation), grain: effect(grade.grain) })
@@ -504,9 +508,9 @@ export function hasConversions(grade: Grade | null | undefined, conversions: rea
 /** What is kept as a style. The keys count from the start of the segment, so that the style enters any other; `text` says why it cannot. */
 export function styleOf(grade: Grade | null, offset: number, withConversion: boolean, known: ColorCapabilities): Grade | string {
   const layers = (grade?.layers ?? []).filter(layer => !untouched(layer) && (withConversion || !isConversion(layer, known)))
-  if (!layers.length) return grade && hasEffects(grade) ? 'O halo e o grão vão junto com o estilo, mas ele precisa de pelo menos uma camada. Faça um ajuste primeiro.' : 'Não há camada para guardar. Faça um ajuste primeiro.'
-  const style = shiftGrade({ ...grade!, layers }, -offset)
-  return style.layers.some(layer => Object.values(layer.keys ?? {}).some(points => points[0].frame < 0)) ? 'A animação desta cor começa antes do trecho. Traga os quadros-chave para dentro dele.' : style
+  if (!layers.length && !(['halation', 'grain'] as const).some(name => grade && isOnEffect(grade, name))) return 'Não há camada para guardar. Faça um ajuste primeiro.'
+  const style = shiftGrade(withoutGaps({ ...grade!, layers }), -offset)
+  return keysOf(style).some(points => points[0].frame < 0) ? 'A animação desta cor começa antes do trecho. Traga os quadros-chave para dentro dele.' : style
 }
 
 /** The layers of a style copied into a grade, with its halation and grain. The conversion of the recording stays unless the style brings its own. `text` says why it does not fit. */
@@ -530,9 +534,10 @@ export function copyRefusal(document: SequenceDocument, segmentId: string, batch
   const current = currentFinish('finish-video', document, segmentId, batch)
   if (usesOldColors(current?.settings)) return 'usa brilho, contraste ou saturação antigos: abra a cor dele e passe para o ajuste novo'
   const segment = document.segments.find(item => item.id === segmentId)
-  const last = Math.max(-1, ...(grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame))))
+  const frames = grade ? keysOf(grade).flatMap(points => points.map(point => point.frame)) : []
+  const last = Math.max(-1, ...frames)
   if (segment && last - clockHere >= lengthOf(segment)) return 'é mais curto que a animação da cor'
-  const first = Math.min(...(grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame))))
+  const first = Math.min(...frames)
   return first - clockHere + (current?.offset ?? 0) < 0 ? 'começa antes da animação da cor' : null
 }
 
@@ -540,9 +545,12 @@ export function copyRefusal(document: SequenceDocument, segmentId: string, batch
 export const copyTargets = (document: SequenceDocument, copies: readonly string[], batch: Operation[], grade: Grade | null, clockHere: number): string[] =>
   copies.filter(id => copyRefusal(document, id, batch, grade, clockHere) === null)
 
+/** Everything that moves along the time: the controls of the layers and the windows of their masks. */
+const keysOf = (grade: Grade): FinishKey[][] => grade.layers.flatMap(({ keys, mask }) => [keys, ...mask?.parts.map(part => part.keys) ?? []].flatMap(group => Object.values(group ?? {})))
+
 /** The keys count from the start of each segment, wherever it is on its own clock. */
 export function shiftGrade(grade: Grade, by: number): Grade {
   if (!by) return grade
-  return { ...grade, layers: grade.layers.map(layer => (layer.keys ? { ...layer, keys: Object.fromEntries(Object.entries(layer.keys)
-    .map(([name, points]) => [name, points.map(point => ({ ...point, frame: point.frame + by }))])) } : layer)) }
+  return { ...grade, layers: grade.layers.map(layer => ({ ...layer, ...(layer.keys && { keys: Object.fromEntries(Object.entries(layer.keys)
+    .map(([name, points]) => [name, points.map(point => ({ ...point, frame: point.frame + by }))])) }), ...(layer.mask && { mask: shiftMask(layer.mask, by) }) })) }
 }

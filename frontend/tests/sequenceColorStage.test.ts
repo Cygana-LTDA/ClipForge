@@ -70,14 +70,21 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
         // The same table is not sent to the card again, and another one of the same size is.
         const gl = stage.canvas.getContext('webgl2'), sent = []
         for (const name of ['texImage3D', 'texSubImage3D']) { const real = gl[name].bind(gl); gl[name] = (...all) => { sent.push(all[name === 'texImage3D' ? 3 : 5]); real(...all) } }
-        stage.setTables([mild, { size: wild.size, values: wild.values.slice() }]); out.again = read(after); out.sent = sent
+        stage.setTables([mild, { size: wild.size, values: wild.values.slice() }]); out.again = read(after); out.sent = [...sent]
+        // A mask that grows to the right and down, and a second one that is smaller than the picture. The second step reads what was there before the first.
+        const grey = (side, value) => { const image = new ImageData(side, side); for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) image.data.set([value(x, y), value(x, y), value(x, y), 255], 4 * (y * side + x)); return { image, width: side, height: side } }
+        const slope = grey(${SIDE}, (x, y) => x + 3 * y), half = grey(2, (x, y) => 255 * y)
+        stage.setTables([{ tables: [mild], keeps: true, mask: slope, strength: .5 }, { tables: [wild], fromBase: true, mask: half, strength: 1 }]); out.masked = read(after)
+        stage.setTables([{ tables: [mild], keeps: true, mask: slope, strength: .5 }, { tables: [], fromBase: false }, { tables: [wild], fromBase: true }]); out.base = read(after)
+        try { stage.setTables(Array.from({ length: 200 }, () => ({ tables: [], mask: grey(1, () => 0) }))) } catch (error) { out.crowded = error instanceof TooManyTextures }
+        out.stays = read(after)
         out.longest = stage.longestTable
         answer.textContent = JSON.stringify(out)
       } catch (error) { answer.textContent = JSON.stringify({ error: String(error) }) }
     </script>`)
     const page = execFileSync(browser, ['--headless', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--dump-dom', pathToFileURL(join(folder, 'page.html')).href],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })
-    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before' | 'kept' | 'other' | 'again' | 'sent', number[]> & { error?: string; longest: number }
+    const shown = JSON.parse(/<pre id="answer">(.*?)<\/pre>/s.exec(page)![1]) as Record<'one' | 'two' | 'small' | 'half' | 'before' | 'kept' | 'other' | 'again' | 'sent' | 'masked' | 'base' | 'stays', number[]> & { error?: string; longest: number; crowded?: boolean }
     assert.equal(shown.error, undefined)
     assert.ok(shown.longest >= 256)
 
@@ -98,6 +105,15 @@ test('the picture in the browser has the colours of FFmpeg, with one table and w
     assert.ok(farthest(shown.kept, expected.first) <= 2, `a primeira nos dois lados: ${farthest(shown.kept, expected.first)}`)
     assert.ok(farthest(shown.other, expected.one, [0, SIDE / 2]) <= 2 && farthest(shown.other, expected.first, [SIDE / 2, SIDE]) <= 2, 'uma tabela de cada lado')
     assert.deepEqual([shown.sent, shown.again], [[wild.size], shown.two])
+    const masked = expected.first.map((made, index) => {
+      const [x, y] = [Math.floor(index / 3) % SIDE, Math.floor(index / 3 / SIDE)]
+      const first = picture[index] + (made - picture[index]) * .5 * (x + 3 * y) / 255
+      return Math.round(y < SIDE / 2 ? first : expected.one[index])
+    })
+    assert.ok(farthest(shown.masked, masked) <= 2, `com máscara: ${farthest(shown.masked, masked)}`)
+    assert.ok(farthest(shown.base, expected.one) <= 2, `lendo a base: ${farthest(shown.base, expected.one)}`)
+    // More than the card reads is said, and what was on the screen stays.
+    assert.deepEqual([shown.crowded, shown.stays], [true, shown.base])
     assert.equal(farthest(shown.half, picture, [0, SIDE / 2]), 0)
     assert.ok(farthest(shown.half, expected.two, [SIDE / 2, SIDE]) <= 2)
   } finally { rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import ColorAuto from './ColorAuto'
 import ColorCurves from './ColorCurves'
 import ColorEffects from './ColorEffects'
@@ -6,23 +7,28 @@ import ColorExport from './ColorExport'
 import { Controls, LayerHeader, Layers, StyleControls } from './ColorLayers'
 import ColorLibrary from './ColorLibrary'
 import ColorMarker from './ColorMarker'
+import ColorMask from './ColorMask'
 import type { MarkSource } from './ColorMarker'
 import ColorPreview from './ColorPreview'
 import ColorRecording from './ColorRecording'
 import type { Recording } from './ColorRecording'
 import ColorWheels from './ColorWheels'
+import ColorWindow from './ColorWindow'
 import { ColorKeys } from './ColorControl'
 import type { LayerEditing } from './ColorControl'
 import { gestureOf, isTyped, record, redo, seal, startHistory, undo } from './animation/documentHistory'
 import { request } from './projectMedia'
-import { both, pickWhite, readNotices, reasonOf } from './sequenceColorApi'
+import { both, pickRange, pickWhite, readNotices, reasonOf } from './sequenceColorApi'
 import type { ColorNotice } from './sequenceColorApi'
 import { measureRefusal, panelText, withOthers } from './sequenceColorAuto'
 import type { Found, PanelColors } from './sequenceColorAuto'
 import type { FinishCapabilities, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
-import { useColorAuto } from './useColorAuto'
+import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
+import type { FollowReport } from './sequenceColorMask'
+import { FACE, useColorAuto } from './useColorAuto'
 import { useColorLibrary } from './useColorLibrary'
+import { useSegmentWork } from './useSegmentWork'
 import { useSequenceScreen } from './useSequenceScreen'
 import { ADJUST, addLayer, adjustGroups, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
   hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
@@ -85,8 +91,16 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [leftOld, setLeftOld] = useState(false)
   const [refusal, setRefusal] = useState('')
   const [accepted, setAccepted] = useState<string | null>(null)
-  const [dropping, setDropping] = useState(false)
+  const [dropping, setDropping] = useState<false | 'white' | 'range'>(false)
   const [dropNote, setDropNote] = useState('')
+  // The mask of the layer: the part in the hand, whether the next drag draws it, and whether it is on the screen in black and white.
+  const [partId, setPartId] = useState('')
+  const [drawing, setDrawing] = useState(false)
+  const [seesMask, setSeesMask] = useState(false)
+  const [uncut, setUncut] = useState(false)
+  const [renewed, setRenewed] = useState(0)
+  const [pictureSize, setPictureSize] = useState({ width: 16, height: 9 })
+  const work = useSegmentWork(path, revisionId)
   const [copies, setCopies] = useState<string[]>([])
   const [convertAll, setConvertAll] = useState(false)
   const [withWhole, setWithWhole] = useState(true)
@@ -125,7 +139,18 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const gradeOf = (id: string) => (id === segmentId ? grade : received[id] ?? currentFinish('finish-video', sequence, id, batch)?.settings.grade ?? emptyGrade(known))
   const measured = whole ? [] : sequence.segments.map(({ id }) => ({ id, title: numbered(id),
     refusal: measureRefusal(sequence, id, id !== segmentId && usesOldColors(currentFinish('finish-video', sequence, id, pending)?.settings)) }))
-  const auto = useColorAuto({ path, revisionId, segmentId, order: measured.filter(({ refusal }) => !refusal).map(({ id }) => id), gradeOf })
+  /** What a reading looks at: the segment, from one of its frames on. */
+  const spanFrom = (from = 0) => { const item = itemOf(sequence, segment.id); return item && { ...item, startFrame: segment.startFrame + from, endFrame: segment.endFrame } }
+  // For the skin: every window that a layer of this segment already has, which may be on the right face of two.
+  const windows = whole || !known.masks ? [] : grade.layers.flatMap(item => item.mask?.parts.filter(entry => isWindow(entry, known.masks!)).map(entry => ({ area: `${item.id}/${entry.id}`, title: `«${layerTitle(item)}» (${partTitle(item.mask!, entry).toLowerCase()})`, part: entry })) ?? [])
+  const windowFor = async (area: string) => {
+    if (area !== FACE) return windows.find(item => item.area === area)?.part ?? null
+    const wanted = spanFrom()
+    const found = wanted && await work.run<FollowReport>('mask-follow', wanted)
+    if (found && !found.part) work.fail('mask-follow', followProblem(found, true))
+    return found?.part ?? null
+  }
+  const auto = useColorAuto({ path, revisionId, segmentId, order: measured.filter(({ refusal }) => !refusal).map(({ id }) => id), gradeOf, windowFor })
   /** The proposal on the screen, which may be of another segment. */
   const view = place === 'adjust' ? auto.looking : undefined
   const [looks, setLooks] = useState<Record<string, number>>({})
@@ -184,12 +209,42 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     setHistory(now => record(now, panelText({ own: next, others: received }), gesture))
   }
   const change = (next: ColorLayer) => put(changeLayer(grade, layer?.id ?? '', () => next))
+  // ---- Where the layer acts ----
+  const masks = !whole && layer && known.types[layer.type] && !isConversion(layer, known) ? known.masks : undefined
+  const part = masks && (layer!.mask?.parts.find(item => item.id === partId) ?? layer!.mask?.parts[0])
+  const holding = place === 'adjust' && !auto.task && !auto.marking ? part : undefined
+  /** Leaves what was being done over the picture. */
+  const rest = () => { setDropping(false); setDrawing(false); setDropNote('') }
+  async function cut() {
+    const wanted = spanFrom()
+    if (wanted && await work.run('person-mask', wanted)) setRenewed(now => now + 1)
+  }
+  /** Follows the face under the window of now, from this frame on, or looks for the only one there is. The answer is a window with ordinary keys. */
+  async function follow(withWindow: boolean) {
+    if (!layer || !masks) return
+    const { id } = layer
+    const held = withWindow && part ? regionOf(heldAt(part, masks.types[part.type], clock, pictureSize), pictureSize) : null
+    const wanted = spanFrom(held ? frame : 0)
+    if (!wanted) return
+    rest()
+    const found = await work.run<FollowReport>('mask-follow', { ...wanted, ...(held && { reframeRegion: held }) })
+    if (!found) return
+    const { part: face } = found
+    if (!face) { work.fail('mask-follow', followProblem(found)); return }
+    const entered = part && withWindow ? part.id : newPart('ellipse', layer.mask).id
+    // Over the colour of now, which may have changed meanwhile, and only where the window still is.
+    setHistory(now => {
+      const colours = JSON.parse(now.present) as PanelColors
+      return record(now, panelText({ ...colours, own: changeLayer(colours.own, id, item => (withWindow ? changePart(item, entered, window => followed(window, face)) : addPart(item, { ...face, id: entered }))) }))
+    })
+    setPartId(entered)
+  }
   function close() {
     if (busy || (dirty && !window.confirm('Descartar as alterações não salvas?'))) return
     closing.current = true
     onClose()
   }
-  const go = (next: Place) => { setPlace(next); setDropping(false); if (next === 'library') setVisited(true) }
+  const go = (next: Place) => { setPlace(next); rest(); setSeesMask(false); if (next === 'library') setVisited(true) }
 
   // On the window: when the element with the keyboard goes away, the page has it and the panel would hear nothing.
   const pressed = useRef<(event: KeyboardEvent) => void>(() => {})
@@ -200,7 +255,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         // Here and not in `onCancel`: the browser lets a page refuse a second Esc only on the key itself.
         event.preventDefault()
         if (event.repeat) return
-        if (auto.marking) auto.setMarking(null); else if (auto.run) auto.cancel(); else if (dropping) setDropping(false); else if (auto.task && place === 'adjust') auto.close(); else close()
+        if (auto.marking) auto.setMarking(null); else if (auto.run) auto.cancel(); else if (dropping || drawing) rest(); else if (auto.task && place === 'adjust') auto.close(); else close()
         return
       }
       if (!(event.ctrlKey || event.metaKey) || isTyped(event.target instanceof Element ? event.target : null)) return
@@ -227,7 +282,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         if (changed) operations.push(colorOperation(sequence, segmentId, batch, kept, await framingOf(sequence, segmentId, batch, format)))
         for (const id of targets) {
           const there = currentFinish('finish-video', sequence, id, batch)?.offset ?? 0
-          operations.push(colorOperation(sequence, id, batch, kept && shiftGrade(kept, there - offset), await framingOf(sequence, id, batch, format)))
+          operations.push(colorOperation(sequence, id, batch, kept && shiftGrade(withoutGaps(kept), there - offset), await framingOf(sequence, id, batch, format)))
         }
         for (const { id } of toConvert) {
           operations.push(colorOperation(sequence, id, batch, convertGrade(gradeOf(id), conversions, known), await framingOf(sequence, id, batch, format)))
@@ -250,6 +305,17 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     reading.current = controller
     setDropNote('Lendo o ponto…')
     try {
+      if (dropping === 'range') {
+        const values = await pickRange(path, { grade, layer: layer.id, frame: clock, pixels })
+        if (controller.signal.aborted || !part || !masks) return
+        setHistory(now => {
+          const colours = JSON.parse(now.present) as PanelColors
+          return record(now, panelText({ ...colours, own: changeLayer(colours.own, layer.id, item => changePart(item, part.id, range => setNumbers(range, values, masks.types.range, clock))) }))
+        })
+        setDropNote('Faixa posta nesta cor. Confira em «Ver a máscara».')
+        setDropping(false)
+        return
+      }
       const { temperature, tint } = await pickWhite(path, { grade, layer: layer.id, frame: clock, pixels })
       if (controller.signal.aborted) return
       const { values } = known.types[layer.type]
@@ -281,7 +347,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const places: [Place, string][] = [['adjust', 'Ajuste'], ['library', 'Estilos e LUTs'], ['out', others.length ? 'Copiar e exportar' : 'Exportar']]
   return <dialog ref={dialog} className="color-panel" aria-labelledby="color-title"
     // Ways of closing that are not a key, as the gesture of a phone. The one of a file field also comes up to here, and is only of that field.
-    onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (auto.marking) auto.setMarking(null); else if (dropping) setDropping(false); else close() }}
+    onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (auto.marking) auto.setMarking(null); else if (dropping || drawing) rest(); else close() }}
     // A browser may close it all the same. With changes inside, it comes back.
     onClose={event => { if (event.target === event.currentTarget && !closing.current) dialog.current?.showModal() }}
     // One drag, or one key held, is one step to undo.
@@ -313,7 +379,10 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
         timeline={whole ? { length: sequence.durationFrames, at, onGo: setAt } : undefined}
         tools={!whole && wholeSaved && <button type="button" className="mini-button" aria-pressed={withWhole} onClick={() => setWithWhole(!withWhole)}
           aria-label="Mostrar também a cor da sequência" title="A cor da sequência inteira entra por cima desta no vídeo">Com a da sequência</button>}
-        dropping={dropping} onDrop={pixels => void drop(pixels)} onCancelDrop={() => { setDropping(false); setDropNote('') }}
+        dropping={dropping} onDrop={pixels => void drop(pixels)} onCancelDrop={rest}
+        masked={seesMask && holding ? layer!.id : null} onUncut={setUncut} renewed={renewed}
+        overlay={holding && isWindow(holding, masks!) ? size => <Sized size={size} onSize={setPictureSize}><ColorWindow key={holding.id} size={size} part={holding} kind={masks!.types[holding.type]} clock={clock} drawing={drawing} onDrawn={() => setDrawing(false)}
+          change={next => change(changePart(layer!, holding.id, () => next))} /></Sized> : undefined}
         onAnswer={(answered, reason) => { if (view) return; setRefusal(reason); if (!reason) setAccepted(answered) }} />
       </div>
       {auto.marking && <ColorMarker key={auto.marking.title + auto.marking.panes.map(({ segmentId: id }) => id).join()} marking={auto.marking} sourceOf={markSource} onCancel={() => auto.setMarking(null)} />}
@@ -337,11 +406,12 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
                   setConvertAll(all)
                 }} /></div>}
             {leftOld && <OldNumbers settings={current!.settings} />}
-            {!whole && <ColorAuto auto={auto} known={known} segmentId={segmentId} segments={measured} onAccept={accept} onConvert={convertAndMeasure} onCamera={toCamera} />}
+            {!whole && <ColorAuto auto={auto} known={known} segmentId={segmentId} segments={measured} onAccept={accept} onConvert={convertAndMeasure} onCamera={toCamera}
+              windows={windows} length={lengthOf(segment)} work={work} uncut={uncut} onCut={() => void cut()} />}
             {receivers.length > 0 && !auto.task && <p className="color-note" role="status">Quando você gravar, a cor também muda em {receivers.map(numbered).join(', ')}. «Desfazer» volta atrás.</p>}
             {/* The layers wait while a proposal is being judged: it was measured on them. */}
             {!auto.task && <>
-            <Layers grade={grade} known={offered} chosen={layer?.id} onChoose={id => { setChosen(id); setDropping(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} onLibrary={() => go('library')} />
+            <Layers grade={grade} known={offered} chosen={layer?.id} onChoose={id => { setChosen(id); rest(); setSeesMask(false) }} onChange={(next, id) => { put(next); if (id) setChosen(id) }} onLibrary={() => go('library')} />
             {said.length > 0 && <ul className="color-notices" role="status" aria-label="Avisos sobre a cor">{said.map((notice, index) => {
               const about = grade.layers.find(item => item.id === notice.layerId)
               return <li key={index}>{about && `${layerTitle(about)}: `}{notice.message}</li>
@@ -350,14 +420,18 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
             {layer && !type && <p>Esta versão da tela não conhece o tipo «{layer.type}». A camada fica como está.</p>}
             {layer && type && editing && <div className="color-layer" key={layer.id}>
               <LayerHeader type={type} known={known} editing={editing} />
+              {masks && <ColorMask layer={layer} known={masks} clock={clock} change={change} offset={offset} length={lengthOf(segment)} onGo={setLocal} chosen={part} onChoose={setPartId}
+                drawing={drawing} onDrawing={on => { setDrawing(on); if (on) { setDropping(false); setSeesMask(false) } }}
+                dropping={dropping === 'range'} onDropping={on => { setDropping(on && 'range'); setDropNote(''); if (on) { setDrawing(false); setSeesMask(false) } }} dropNote={dropping === 'white' ? '' : dropNote}
+                seen={seesMask} onSee={on => { setSeesMask(on); if (on) rest() }} uncut={uncut} onCut={() => void cut()} onFollow={withWindow => void follow(withWindow)} work={work} />}
               {layer.type === ADJUST ? <>
                 <div className="color-tabs" role="group" aria-label="Controles da correção">
                   {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
                 </div>
                 {tab === 'light' && <>
                   <div className="color-white">
-                    <button type="button" className="mini-button" aria-pressed={dropping} onClick={() => { setDropping(!dropping); setDropNote('') }}>Conta-gotas do branco</button>
-                    <p role="status">{dropNote || 'Aponte algo que devia ser cinza ou branco.'}</p>
+                    <button type="button" className="mini-button" aria-pressed={dropping === 'white'} onClick={() => { const on = dropping !== 'white'; rest(); if (on) setDropping('white') }}>Conta-gotas do branco</button>
+                    <p role="status">{(dropping !== 'range' && dropNote) || 'Aponte algo que devia ser cinza ou branco.'}</p>
                   </div>
                   <Controls names={adjustGroups.white} specs={type.values} editing={editing} />
                   <Controls names={adjustGroups.light} specs={type.values} editing={editing} />
@@ -381,6 +455,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
             {others.length > 0 && <section className="color-shelf color-copy" aria-label="Copiar esta cor para outros trechos">
               <h3>Copiar esta cor para outros trechos</h3>
               <p className="color-note">A cor inteira dos trechos marcados é trocada por esta quando você gravar.</p>
+              <CopiedMasks grade={kept} />
               {others.map(other => {
                 const reason = copyRefusal(sequence, other.id, pending, kept, offset)
                 return <label key={other.id} className="assembly-check"><input type="checkbox" checked={copies.includes(other.id) && !reason} disabled={Boolean(reason)}
@@ -394,6 +469,22 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       </div>
     </div>
   </dialog>
+}
+
+/** The size of the picture goes to who has to say where a face is in it. */
+function Sized({ size, onSize, children }: { size: { width: number; height: number }; onSize: (size: { width: number; height: number }) => void; children: ReactNode }) {
+  const { width, height } = size
+  useEffect(() => { onSize({ width, height }) }, [width, height, onSize])
+  return children
+}
+
+/** A mask is a place of the picture, and in another segment something else may be there. */
+function CopiedMasks({ grade }: { grade: Grade | null }) {
+  const layers = placedLayers(grade)
+  if (!layers.length) return null
+  const windows = layers.some(({ mask }) => mask!.parts.some(({ type }) => type !== 'range' && type !== 'person'))
+  return <div className="color-card is-warning"><p>{windows ? <><strong>A janela vai junto, no mesmo lugar da imagem.</strong> No outro trecho ela pode não cair no rosto ou no objeto certo. Depois de gravar, abra a cor de cada um e confira.</>
+    : <><strong>A máscara vai junto.</strong> Confira cada trecho depois de gravar.</>}{layers.some(({ mask }) => usesPerson(mask)) && ' A pessoa é recortada de novo em cada trecho, na hora de exportar ou quando você pedir.'}</p></div>
 }
 
 const fileName = (text: string) => layerId(text, []).slice(0, 60)

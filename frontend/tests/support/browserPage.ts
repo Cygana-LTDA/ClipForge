@@ -75,8 +75,8 @@ export async function openPage(entry: string, { width = 1366, height = 768 } = {
     if (!answer) throw new Error(`Não aconteceu na página: ${expression}`)
   }
   const codes: Record<string, number> = { Escape: 27, Delete: 46, Enter: 13, Tab: 9, ArrowUp: 38, ArrowRight: 39 }
-  async function key(name: string, { ctrl = false } = {}) {
-    const press = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0), modifiers: ctrl ? 2 : 0 }
+  async function key(name: string, { ctrl = false, shift = false } = {}) {
+    const press = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0), modifiers: (ctrl ? 2 : 0) + (shift ? 8 : 0) }
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...press })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...press })
     await settle()

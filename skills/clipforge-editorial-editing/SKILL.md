@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.24.0"
+  version: "1.25.0"
 ---
 
 # Edição editorial no ClipForge
@@ -25,7 +25,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 | Corrigir a cor, igualar tomadas, acertar a pele, converter gravação HDR ou Log, usar LUT, pôr cor na sequência inteira, halo ou grão de filme, guardar um estilo, ou fazer tudo isso pela API | [Cor pela API](references/cor-pela-api.md) |
 | Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
 | Corrigir a cor de um trecho, aplicar um estilo de cor, copiar a cor para outros, corrigir, igualar ou acertar a pele no automático | [Cor na tela](references/cor-na-tela.md) |
-| Mudar a cor só do rosto, da pele, da pessoa, do fundo ou de um objeto | [Máscara de cor](references/mascara-de-cor.md) |
+| Mudar a cor só do rosto, da pele, da pessoa, do fundo ou de um objeto | Na tela: [Cor na tela](references/cor-na-tela.md). Pela API: [Máscara de cor](references/mascara-de-cor.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 
 Em uma montagem completa, use gancho e roteiro para decidir a estrutura, enquadramento para montar os planos e revisão do áudio no arquivo exportado. Numa revisão pontual, preserve as decisões já aprovadas que o pedido não altera.

@@ -335,3 +335,134 @@ test('a refusal because of the halation says what to do in the words of the scre
   await page.click(button('Desligar o halo'))
   await page.until('!document.querySelector(".color-refusal")')
 })
+
+// ---- Masks ----
+
+type Mask = { parts: { id: string; type: string; combine?: string; values?: Record<string, number>; keys?: Record<string, { frame: number; value: number }[]>; points?: object[]; unseen?: object[] }[]; invert?: boolean }
+const masked = (...parts: object[]) => ({ version: 1, mathVersion: 1, layers: [{ id: 'correcao', type: 'adjust', values: { exposure: 1 }, mask: { parts } }] })
+const choice = (words: string) => `[...document.querySelectorAll('.color-mask li button')].find(item => item.textContent.startsWith(${JSON.stringify(words)}) && item.checkVisibility())`
+const openMask = () => page.click('document.querySelector(".color-mask > summary")')
+async function savedMask(): Promise<Mask> {
+  await page.click(button('Gravar nova versão'))
+  await page.until('window.saved.length')
+  return page.evaluate<Mask>('window.saved.at(-1)[0].settings.grade.layers.at(-1).mask')
+}
+const inPicture = async (places: [number, number][]) => {
+  const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>('document.querySelector(".color-picture").getBoundingClientRect().toJSON()')
+  return places.map(([x, y]) => ({ x: box.x + x * box.width, y: box.y + y * box.height }))
+}
+const close = (actual: number | undefined, wanted: number) => assert.ok(Math.abs(actual! - wanted) < .02, `${actual} e não ${wanted}`)
+
+test('a window is drawn over the picture, moves with the mouse and the arrows, and each of these is one step to undo', { skip }, async () => {
+  await openPanel(adjust)
+  await openMask()
+  await page.click(choice('Janela redonda'))
+  await page.until('document.querySelector(".color-window[data-drawing]")')
+  await page.drag(await inPicture([[.2, .2], [.3, .4], [.5, .6]]))
+  await page.until('!document.querySelector(".color-window[data-drawing]")')
+  // By the inside of the window, away from every handle.
+  await page.drag(await inPicture([[.3, .35], [.4, .4], [.45, .4]]))
+  await page.key('ArrowRight', { shift: true })
+  const { parts: [part] } = await savedMask()
+  for (const [name, wanted] of Object.entries({ x: .55, y: .45, width: .3, height: .4 })) close(part.values![name] ?? .4, wanted) // .4 is the size of the contract, which is not written.
+  for (const x of [.5, .35]) {
+    await page.click(button('Desfazer'))
+    close(await page.evaluate<number>(`${named('Mover: Janela redonda')}.getAttribute('aria-valuenow') / 100`), x)
+  }
+})
+
+test('the parts are joined, turned over and taken away, and the mask is seen in black and white', { skip }, async () => {
+  await openPanel(masked({ id: 'j', type: 'ellipse' }))
+  await page.click(button('Juntar outra parte'))
+  await page.click(choice('Janela de pontos'))
+  await page.key('Escape')
+  await page.evaluate(`(() => { const list = document.querySelector('.color-part select'); list.value = 'subtract'; list.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await page.click(button('Mais um ponto'))
+  await page.click(named('Ponto 1 de 5'))
+  await page.key('Delete')
+  await page.click(`document.querySelector('.color-mask > .assembly-check input')`)
+  await page.click(button('Ver a máscara'))
+  await page.until('document.querySelector(".color-mask-picture p")?.textContent.startsWith("Máscara:")')
+  const mask = await savedMask()
+  assert.deepEqual([mask.invert, mask.parts.map(({ type, combine, points }) => [type, combine, points?.length])], [true, [['ellipse', undefined, undefined], ['polygon', 'subtract', 4]]])
+  await page.click(named('Tirar da máscara: Janela redonda'))
+  assert.equal(await page.evaluate('document.querySelectorAll(".color-parts li").length'), 1)
+  await page.click(button('Tirar a máscara'))
+  assert.equal(await page.evaluate('document.querySelector(".color-window, .color-mask-picture")'), null)
+})
+
+test('the dropper of a range reads the picture and puts the colour that was pointed at', { skip }, async () => {
+  await openPanel(adjust)
+  await openMask()
+  await page.click(choice('Faixa de cor'))
+  await page.until('document.querySelector(".color-picture[data-dropping] .drag-handle")')
+  await page.click(button('Usar o ponto marcado'))
+  await page.until('document.querySelector(".color-part .color-white p").textContent.startsWith("Faixa posta")')
+  assert.deepEqual((await savedMask()).parts, [{ id: 'faixa-de-cor', type: 'range', values: { hueStart: 100, hueEnd: 140 } }])
+})
+
+test('a followed window says where the face was not seen, goes there, and comes back in one step', { skip }, async () => {
+  await openPanel(masked({ id: 'j', type: 'ellipse', combine: 'add', values: { x: .3, feather: .3 } }))
+  await page.until('document.querySelector(".color-window")')
+  await page.click(button('Seguir o rosto desta janela'))
+  await page.until('document.querySelector(".color-part .is-warning")')
+  const [{ body }] = await page.evaluate<{ body: { mode: string; itemId: string; startFrame: number; endFrame: number; reframeRegion: { x: number } } }[]>('window.asked.filter(item => item.url.endsWith("/reviews"))')
+  assert.deepEqual([body.mode, body.itemId, body.startFrame, body.endFrame, body.reframeRegion.x], ['mask-follow', 'ia', 0, 90, .1])
+  await page.click(button('Quadro 20 a 31'))
+  assert.equal(await page.evaluate('document.querySelector(".color-time input").value'), '20')
+  await page.click(button('Próximo'))
+  assert.equal(await page.evaluate('document.querySelector(".color-time input").value'), '60')
+  const { parts: [part] } = await savedMask()
+  assert.deepEqual([part.id, part.values, part.keys!.x.length, part.unseen!.length], ['j', { feather: .3 }, 2, 1])
+  await page.click(button('Desfazer'))
+  assert.equal(await page.evaluate(`${named('Mover: Janela redonda')}.getAttribute('aria-valuenow')`), '30')
+})
+
+test('a reading that waits can be cancelled, and one without an answer says what to do', { skip }, async () => {
+  await openPanel(masked({ id: 'j', type: 'ellipse' }), '&stuck')
+  await page.until('document.querySelector(".color-window")')
+  await page.click(button('Seguir o rosto desta janela'))
+  await page.until('document.querySelector(".color-running progress")?.value === 40')
+  await page.click('document.querySelector(".color-running button")')
+  await page.until('window.asked.some(item => item.url === "/jobs/mask-follow/cancel") && !document.querySelector(".color-running")')
+  assert.equal(await page.evaluate(undo), true)
+  await openPanel(adjust, '&noface')
+  await openMask()
+  await page.click(choice('Rosto, seguido sozinho'))
+  await page.until('document.querySelector(".color-mask .color-bad")?.textContent.includes("mais de um rosto")')
+  assert.equal(await page.evaluate(undo), true)
+})
+
+test('the layer of a person waits for the cut-out, says so and appears after it', { skip }, async () => {
+  await openPanel(masked({ id: 'p', type: 'person' }))
+  await page.until('document.querySelector(".color-preview").textContent.includes("falta recortar a pessoa")')
+  await page.click(button('Recortar a pessoa'))
+  await page.until('!document.querySelector(".color-preview").textContent.includes("falta recortar a pessoa")')
+  assert.equal(await page.evaluate(`Boolean(${button('Recortar a pessoa')})`), false)
+})
+
+test('a copy warns that the window may fall elsewhere, a .cube does not take it, and the whole sequence offers no mask', { skip }, async () => {
+  await openPanel(masked({ id: 'j', type: 'ellipse' }))
+  await page.click(button('Copiar e exportar'))
+  assert.match(await page.evaluate<string>('document.querySelector(".color-copy .is-warning").textContent'), /pode não cair no rosto/)
+  assert.match(await page.evaluate<string>('document.querySelector("[aria-label=\'Exportar a cor\']").textContent'), /não guarda lugar na imagem\. «Correção» tem máscara/)
+  assert.equal(await page.evaluate(`Boolean(${button('Exportar .cube')})`), false)
+  await page.key('Escape')
+  await page.click(button('Abrir a cor da sequência'))
+  await page.until(`${panel}?.open`)
+  assert.equal(await page.evaluate('document.querySelector(".color-mask")'), null)
+})
+
+test('the skin asks where it may change, and following the face comes before the measure', { skip }, async () => {
+  await openPanel(adjust)
+  await page.click(button('Acertar a pele'))
+  await page.click(named('Marcar: Pele'))
+  await page.until('document.querySelector(".color-marker img")')
+  await page.click(`document.querySelector('.color-mark-pane .color-row button')`)
+  await page.click(button('Usar a marca'))
+  await page.click('[...document.querySelectorAll(".color-auto input[type=radio]")][1]')
+  await page.click(button('Medir e propor'))
+  await answered()
+  const [{ body }] = await page.evaluate<{ body: { person: boolean; face: { type: string; keys: object } } }[]>('window.asked.filter(item => item.url.endsWith("/color/skin"))')
+  assert.deepEqual([body.person, body.face.type, Object.keys(body.face.keys)], [false, 'ellipse', ['x']])
+})

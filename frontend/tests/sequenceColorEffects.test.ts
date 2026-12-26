@@ -45,6 +45,7 @@ test('a style brings its effects, and without them only the exchange takes mine 
   assert.equal((applyStyle(mine, grade(), 'replace', 0, known) as Grade).halation, undefined)
   const worked = { ...mine, layers: [{ id: 'a', type: 'adjust', values: { exposure: 1 } }] }
   assert.deepEqual((styleOf(worked, 0, false, known) as Grade).halation, mine.halation)
-  // The server keeps no style without a layer.
-  assert.match(styleOf(mine, 0, false, known) as string, /pelo menos uma camada/)
+  // Only the finishing of film is a style too, as long as it does something.
+  assert.deepEqual(styleOf(mine, 0, false, known), { version: 1, mathVersion: 1, layers: [], halation: mine.halation })
+  assert.match(styleOf(grade({ grain: { enabled: false } }), 0, false, known) as string, /Não há camada/)
 })

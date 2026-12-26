@@ -2,6 +2,8 @@
 
 Use quando o usuário quiser corrigir a cor de um trecho ou da sequência inteira, converter uma gravação HDR ou Log, ou usar estilos e LUTs. As contas e os limites estão em [Ajuste de cor](../../../docs/index.html#cor); o painel, em [Painel Cor na Edição](../../../docs/index.html#cor-tela).
 
+Conteúdo: abrir o painel · HDR ou Log · ordem que ajuda · só uma parte da imagem · automático · halo e grão · cor que muda no tempo · avisos · estilos e LUTs · copiar · exportar · conferir.
+
 **O estilo é do usuário.** Mostre opções lado a lado e espere a escolha. Nunca aplique um estilo por conta própria nem diga que um deles é o certo.
 
 ## Abra o painel
@@ -21,6 +23,24 @@ Quando o arquivo pede conversão, um aviso aparece no alto da aba **Ajuste**, co
 
 Compare com **Dividir** e com **Sem a cor**, e veja o trecho inteiro em **Ver em movimento**: uma cor boa num quadro pode ser ruim no seguinte.
 
+## Mudar só uma parte da imagem
+
+Na camada, abra **Onde esta camada age (Mask)**. O resto da imagem fica como está. Só na cor de um trecho: a da sequência inteira não aceita. Para outra parte da imagem, use outra camada.
+
+| O usuário quer mudar | Escolha |
+|---|---|
+| O rosto | **Rosto, seguido sozinho**. Com mais de um rosto, ponha uma **Janela redonda** no certo e use **Seguir o rosto desta janela** |
+| Uma roupa ou objeto de cor própria | **Faixa de cor** e aponte a cor na imagem. Se pegar algo parecido em outro canto, **Juntar outra parte**, uma janela, com **Cruzar** |
+| O fundo | **Pessoa recortada** com **Pelo avesso** |
+| Uma placa, uma tela, o céu | **Janela reta**, **Janela de pontos** ou **Passagem suave** |
+
+1. Desenhe a janela na imagem; depois arraste-a, ou use as setas nas alças.
+2. Abra **Ver a máscara**: branco é onde a camada age. Só então mexa na cor.
+3. Depois de seguir um rosto, confira alguns quadros. Vá a cada intervalo de **O rosto não foi visto** e, se precisar, mova a janela ali: isso grava um quadro-chave.
+4. Confira a borda em **Ver como sai no vídeo**. A da prévia é aproximada.
+
+Seguir o rosto e recortar a pessoa vão para a fila da máquina; a tela diz antes quanto levam, e dá para cancelar. O recorte é feito uma vez por trecho.
+
 ## Automático: o programa propõe, o usuário aceita
 
 Em **Ajuste → Automático**. Converta HDR ou Log antes. Nada muda até **Aceitar**, que cria uma camada comum.
@@ -29,7 +49,7 @@ Em **Ajuste → Automático**. Converta HDR ou Log antes. Nada muda até **Aceit
 |---|---|---|
 | **Corrigir (Auto Color)** | Branco, luz e véu cinza, em um ou vários trechos | Opcional: algo branco ou cinza, se a luz for colorida |
 | **Igualar (Color Match)** | Levar trechos à cor de outro, que o usuário diz que está certo | De duas a seis coisas paradas, vistas nos dois. **Com gente, marque também a pele**: sem isso o todo pode melhorar e o rosto piorar |
-| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a mesma pessoa em outro trecho |
+| **Acertar a pele** | Pele esverdeada ou amarelada | A pele; se houver, um branco e a mesma pessoa em outro trecho. Diga onde ela pode mudar: na pessoa inteira, só no rosto ou numa janela já desenhada, que é a escolha certa com dois rostos |
 
 Marque testa ou bochecha, sem sombra dura nem brilho. Diga **São pessoas diferentes** quando forem: a pele delas fica fora da conta.
 
@@ -52,7 +72,7 @@ Em **Ajuste → Acabamento de filme**, no trecho ou na sequência inteira. São 
 - A prévia ao vivo não mostra nenhum dos dois. Use **Ver como sai no vídeo** e, para o grão, **Tamanho real**.
 - O grão aumenta o arquivo. Leia o aviso ao usuário antes de gravar; em **Prévia e QC**, **Exportação MP4** mostra o tempo e o tamanho previstos.
 - Se a cor for recusada com o halo ligado, uma camada lê a imagem original depois de uma correção. Desmarque **Ler a imagem original** nela ou desligue o halo.
-- Um estilo salvo leva os dois junto, mas precisa de pelo menos uma camada.
+- Um estilo salvo leva os dois junto, e pode ter só eles.
 
 ## Cor que muda ao longo do trecho
 
@@ -66,6 +86,8 @@ O losango ao lado do controle cria o primeiro quadro-chave. Vá a outro quadro e
 | Cor recusada: a imagem mostra a última aceita | Leia o motivo no controle marcado. Na malha de cor, leve mais vizinhos junto ou volte à última aceita |
 | Refinando a cor… | A imagem já serve para escolher; a conversão exata chega em um instante |
 | Sem prévia ao vivo | O computador ou o navegador está sem WebGL2. A cor continua certa, feita pelo servidor, só que mais devagar |
+| Em movimento, a camada não aparece | A máscara dela muda a cada quadro. Pause para ver, ou gere a prévia do trecho |
+| Falta recortar a pessoa | **Recortar a pessoa**, na máscara da camada |
 | É mais curto que a animação da cor | A cópia para esse trecho não cabe. Copie uma cor parada ou ajuste as chaves |
 
 ## Estilos e LUTs
@@ -78,11 +100,11 @@ Na aba **Estilos e LUTs**:
 
 ## Copie para outros trechos
 
-Na aba **Copiar e exportar**, em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um.
+Na aba **Copiar e exportar**, em **Copiar esta cor para outros trechos**, marque os trechos antes de gravar. A cor deles é trocada, não somada. Trechos gravados com outra luz pedem conferência um a um. Uma janela vai junto, no mesmo lugar da imagem: confira se ela cai no rosto ou no objeto certo.
 
 ## Leve a cor para outro programa
 
-Em **Exportar .cube**, leia ao usuário o que fica de fora. Com LUT importada, só marque a confirmação da licença depois de ele dizer que ela deixa repassar.
+Em **Exportar .cube**, leia ao usuário o que fica de fora. Uma camada com janela ou pessoa não cabe no arquivo: desligue-a ou tire a máscara. Com LUT importada, só marque a confirmação da licença depois de ele dizer que ela deixa repassar.
 
 ## Confira antes de entregar
 
