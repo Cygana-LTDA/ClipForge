@@ -2,7 +2,7 @@
 name: clipforge-editorial-editing
 description: Planeja, monta e revisa vídeos curtos na área Edição do ClipForge (interface ou API local): gancho, ritmo, enquadramento, legendas, áudio, B-roll, gráficos e variantes por conta. Para gerar candidatos use clipforge-editorial-selection; para só renderizar intervalos, clipforge-clip-producer.
 metadata:
-  version: "1.19.0"
+  version: "1.20.0"
 ---
 
 # Edição editorial no ClipForge
@@ -22,6 +22,7 @@ Transforme uma gravação autorizada ou um corte existente em uma edição no es
 | Criar ou corrigir legenda, acender a palavra falada, pôr título | [Legenda e título](references/legenda-e-titulo.md) |
 | Corrigir áudio, sincronismo ou validar uma exportação | [Revisão do áudio](references/revisao-do-audio.md) |
 | Limpar a voz gravada: vento, barulho, «s», fala desigual | [Tratamento de voz](references/tratamento-de-voz.md) |
+| Ajustar a cor de um trecho ou do vídeo inteiro, gravação HDR ou Log, LUT, estilo salvo | [Cor](references/cor.md) |
 | Pôr música por baixo da fala, com volume, entrada, saída e redução | [Música sob a fala](references/musica-sob-a-fala.md) |
 | Retomar o piloto da picape | [As três versões da picape](references/piloto-da-picape.md) |
 

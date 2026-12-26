@@ -108,7 +108,7 @@ public sealed partial class SequenceReviewTests
         var answer = await client.PostAsync($"{root}/color/table?frame=8", Json(Grading.Write(chosen)));
         Assert.Equal("36", answer.Headers.GetValues(SequenceColorPreview.TableSizeHeader).Single());
         Assert.Equal("application/octet-stream", answer.Content.Headers.ContentType!.MediaType);
-        Assert.Equal(SequenceColorPreview.Table(chosen, 8, default).Values, await answer.Content.ReadAsByteArrayAsync());
+        Assert.Equal(SequenceColorPreview.Tables(chosen, 8, null, default).Values, await answer.Content.ReadAsByteArrayAsync());
 
         foreach (var (wrong, message) in new[] { ("""{"version":1,"mathVersion":1,"layers":[{"id":"a","type":"adjust","values":{"exposure":99}}]}""", "exposure"), ("""{"version":7}""", "") })
         {
@@ -118,17 +118,17 @@ public sealed partial class SequenceReviewTests
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(frame + "0000")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{root}/revisions/{revision}/segments/{Guid.NewGuid()}/color/frame?frame=8")).StatusCode);
-
-        async Task<byte[]> PictureAsync(HttpResponseMessage response)
-        {
-            Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
-            var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
-            await File.WriteAllBytesAsync(path, await response.Content.ReadAsByteArrayAsync());
-            return await PixelBytesAsync(path, null);
-        }
-
-        static StringContent Json(string body) => new(body, Encoding.UTF8, MediaTypeHeaderValue.Parse("application/json"));
     }
+
+    private async Task<byte[]> PictureAsync(HttpResponseMessage response)
+    {
+        Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+        var path = Path.Combine(_root, $"{Guid.NewGuid():N}.png");
+        await File.WriteAllBytesAsync(path, await response.Content.ReadAsByteArrayAsync());
+        return await PixelBytesAsync(path, null);
+    }
+
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, MediaTypeHeaderValue.Parse("application/json"));
 
     /// <summary>The joint falls in the middle of the animation, and in the transition that holds the last coloured frame.</summary>
     [Fact]

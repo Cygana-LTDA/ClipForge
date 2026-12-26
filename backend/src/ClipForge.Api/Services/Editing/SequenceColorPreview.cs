@@ -16,7 +16,7 @@ internal static class SequenceColorPreview
     internal const int Side = 1280;
     /// <summary>Two frames a second to land on when the user jumps along the video.</summary>
     internal const int KeyframeInterval = 15;
-    internal const string SourceRecipe = "color-source-1280-30fps-v1", SourceFile = "cor-fonte.mp4", SourceMode = "color-source";
+    internal const string SourceRecipe = "color-source-1280-30fps-v2", SourceFile = "cor-fonte.mp4", SourceMode = "color-source";
     internal const string TableSizeHeader = "X-Color-Table-Size";
 
     internal static readonly string Fit = $"scale=w='min({Side},iw)':h='min({Side},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=area";
@@ -32,17 +32,27 @@ internal static class SequenceColorPreview
     {
         var read = Grading.Read(grade.GetRawText());
         Grading.Validate(read);
+        SequenceFinishing.RequireStillConversions(read);
         return read;
     }
 
-    /// <summary>The table the render would use at one frame of the clock of the keys: 32-bit floats, little endian, red, green and blue of
-    /// each point, red changing fastest. The size is the cube root of a twelfth of the bytes, and is also in <see cref="TableSizeHeader"/>.</summary>
-    internal static (int Size, byte[] Values) Table(GradeDocument grade, long clock, CancellationToken ct)
+    /// <summary>The tables the render would use at one frame of the clock of the keys, in the order they are applied and one right after the other: 32-bit
+    /// floats, little endian, red, green and blue of each point, red changing fastest. Their sizes are in <see cref="TableSizeHeader"/>, between commas.
+    /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
+    internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
-        var table = GradeTable.Bake(Grading.At(grade, clock), SequenceGrades.Size(grade), ct: ct);
-        // Every machine this runs on is little endian, and so is what the browser hands to the graphics card.
-        return (table.Size, MemoryMarshal.AsBytes(table.Values.Span).ToArray());
+        var stages = SequenceGrades.Stages(grade, luts, ct);
+        var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
+        var place = 0;
+        foreach (var stage in stages)
+        {
+            // Every machine this runs on is little endian, and so is what the browser hands to the graphics card.
+            var table = MemoryMarshal.AsBytes(GradeTable.Bake(Grading.At(stage.Part, clock), stage.Size, CubeLut.Context(SequenceGrades.Find(luts)), ct: ct).Values.Span);
+            table.CopyTo(values.AsSpan(place));
+            place += table.Length;
+        }
+        return ([.. stages.Select(stage => stage.Size)], values);
     }
 
     /// <summary>The item of the original that a segment shows at a frame of the sequence.</summary>
@@ -58,16 +68,18 @@ internal static class SequenceColorPreview
 public sealed partial class SequenceReviewRenderer
 {
     /// <summary>One frame of the original as a segment shows it, before the crop and the fit, with a grade or without any.</summary>
-    /// <param name="table">Null leaves the colours of the original.</param>
-    internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeFile? table, string source, string work, CancellationToken ct)
+    /// <param name="tables">Empty leaves the colours of the original.</param>
+    internal async Task<byte[]> ColorFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<GradeFile> tables, string source, string work, CancellationToken ct)
     {
         const string output = "cor.png";
+        // Sixteen bits until the end: a conversion stretches the ten of the recording, and through eight the steps would show in a sky. The picture without
+        // the grade goes the same way, so that it and its table give the one with the grade.
         var (arguments, graph) = plan.Compile(source, spec, output, video: true, audio: false, measure: false, image: true, wave: false,
-            ["-map", "[still]", "-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1", output], sourceVideo: true, nearWindow: true);
+            ["-map", "[still]", "-c:v", "png", "-threads:v", "1", "-frames:v", "1", "-update", "1", output], sourceVideo: true, nearWindow: true, pixels: "yuv420p16le");
         // Made smaller before the table, as the browser does with the picture it receives.
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit}," +
-            $"{(table is null ? "" : SequenceRenderPlan.ThroughTable(table) + ",")}{SequenceColorPreview.Unmarked}[still]", ct);
-        await RunGradedAsync(plan, table is null ? [] : [table], arguments, work, TimeSpan.FromMinutes(1), ct);
+            $"{(tables.Count == 0 ? SequenceRenderPlan.Rgb : SequenceRenderPlan.ThroughTables(tables))},{SequenceColorPreview.Unmarked}[still]", ct);
+        await RunGradedAsync(plan, tables, arguments, work, TimeSpan.FromMinutes(1), ct);
         return await File.ReadAllBytesAsync(Path.Combine(work, output), ct);
     }
 
@@ -75,10 +87,13 @@ public sealed partial class SequenceReviewRenderer
     internal async Task<(string Name, string Type)> ColorSourceAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, string source, string work, CancellationToken ct)
     {
         const string name = SequenceColorPreview.SourceFile;
+        // From one matrix to another FFmpeg passes by RGB on its own, in eight bits and with the colour of the nearest sample: a third of the picture was off by
+        // more than two levels. In BT.709 already, there is nothing to convert, and going to RGB and back would only lose.
+        var ordinary = (await ReadColorAsync(source, ct)).Matrix == "bt709";
         var (arguments, graph) = plan.Compile(source, spec, name, video: true, audio: false, measure: false, image: false, wave: false,
             ["-map", "[light]", "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "20", "-g", $"{SequenceColorPreview.KeyframeInterval}",
-                "-fps_mode", "passthrough", "-movflags", "+faststart", name], sourceVideo: true, nearWindow: true);
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{SequenceColorPreview.Marked}[light]", ct);
+                "-fps_mode", "passthrough", "-movflags", "+faststart", name], sourceVideo: true, nearWindow: true, pixels: ordinary ? "yuv420p" : "yuv420p16le");
+        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{(ordinary ? "" : SequenceRenderPlan.Rgb + ",")}{SequenceColorPreview.Marked}[light]", ct);
         await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
         if (await ProbeAsync(work, name, ct) is not [{ Kind: "video", Codec: "h264" } video] || video.Frames != spec.EndFrame - spec.StartFrame)
             throw new InvalidDataException("O vídeo leve do trecho não cobre os quadros solicitados.");
@@ -91,15 +106,25 @@ public sealed partial class SequenceReviewService
     /// <summary>A frame of a segment without its grade, or with the one that is being chosen.</summary>
     /// <param name="frame">Of the sequence.</param>
     /// <param name="clock">Of the keys; null takes the one the saved segment has at this frame.</param>
-    internal Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct)
+    internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct)
     {
         var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
-        var table = grade is null || !SequenceGrades.Acts(grade) ? null : SequenceGrades.Still(Grading.At(grade, now), SequenceGrades.Size(grade));
+        var files = grade is null || !SequenceGrades.Acts(grade) ? [] : await TablesAsync(grade, now, ct);
         // Only the original is read, so nothing else of the composition is opened or checked.
-        return ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
-            renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), table, source, work, token),
+        return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
+            renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), files, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
+
+    private async Task<IReadOnlyList<GradeFile>> TablesAsync(GradeDocument grade, long clock, CancellationToken ct)
+    {
+        var luts = await LutsAsync([grade], ct);
+        return [.. SequenceGrades.Stages(grade, luts, ct).Select(stage => SequenceGrades.Still(Grading.At(stage.Part, clock), stage.Size, luts))];
+    }
+
+    /// <summary>The imported tables of some grades, read and checked. A service without a catalog has none, and says which one is missing.</summary>
+    /// <exception cref="SequenceMediaException">One of them is not on this computer.</exception>
+    private Task<IReadOnlyDictionary<string, CubeLut>> LutsAsync(IEnumerable<GradeDocument> grades, CancellationToken ct) => ColorLuts.OpenAsync(luts, grades, ct);
 }

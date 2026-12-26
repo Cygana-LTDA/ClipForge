@@ -462,10 +462,10 @@ public sealed partial class SequenceReviewTests : IAsyncLifetime
 
     private SequenceReviewService Service(Factory factory, AppPaths paths) => new(factory, paths, new(_runner),
         NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
-        new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths));
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
     private SequenceService OpenSequences(Factory factory, AppPaths paths) =>
-        new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(), OpenBroll(factory, paths));
+        new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
     private SequenceBrollAssets OpenBroll(Factory factory, AppPaths paths) =>
         new(factory, paths, new(paths, _runner), TimeProvider.System);

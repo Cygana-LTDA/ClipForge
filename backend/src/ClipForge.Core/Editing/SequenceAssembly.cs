@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Color;
 
 namespace ClipForge.Core.Editing;
 
@@ -25,6 +26,7 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
 /// the document's own <c>broll</c> and <c>graphics</c> objects, never inside <c>assembly</c>. So do <see cref="Format"/>, which says
 /// on which screen the operations are checked, and <see cref="Original"/>, the shape of the picture on it.</remarks>
 /// <param name="FastFade">How the segments without a choice of their own fade: see <see cref="SetFastFade"/>.</param>
+/// <param name="Grade">The colour of the whole sequence: see <see cref="SetSequenceGrade"/>.</param>
 public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<AssemblyTrack> Tracks, IReadOnlyList<AssemblySegment> Segments,
     [property: JsonIgnore] IReadOnlyList<SequenceBrollPlacement>? Broll = null,
     [property: JsonIgnore] IReadOnlyList<SequenceGraphicsItem>? Graphics = null,
@@ -33,7 +35,8 @@ public sealed record SequenceAssembly(long DurationFrames, IReadOnlyList<Assembl
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MusicBed? Music = null,
     [property: JsonIgnore] string? Format = null,
     [property: JsonIgnore] SequenceOriginal? Original = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeDocument? Grade = null)
 {
     /// <summary>The segment wins over the project; without either, the way that never changed a pixel.</summary>
     public bool FadesFast(AssemblySegment segment) => segment.FastFade ?? FastFade ?? false;
@@ -72,6 +75,7 @@ public sealed record AssemblyTranscript(Guid RevisionId, string ContentHash, IRe
 [JsonDerivedType(typeof(PutMusic), "put-music")]
 [JsonDerivedType(typeof(DeleteMusic), "delete-music")]
 [JsonDerivedType(typeof(SetFastFade), "fast-fade")]
+[JsonDerivedType(typeof(SetSequenceGrade), "grade-sequence")]
 [JsonDerivedType(typeof(UndoAssembly), "undo")]
 public abstract record AssemblyOperation;
 
@@ -108,6 +112,10 @@ public sealed record SetTrackMix(string TrackId, [property: JsonRequired] TrackM
 /// <param name="SegmentId">Null chooses for the whole project.</param>
 /// <param name="Fast">Null takes the choice back.</param>
 public sealed record SetFastFade([property: JsonRequired] Guid? SegmentId, [property: JsonRequired] bool? Fast) : AssemblyOperation;
+/// <summary>The colour of the whole sequence (docs/index.html#cor-sequencia): over every segment of the recording, after the colour of the segment and
+/// before the background, the texts and the graphics. B-roll and inserted images keep their own colour.</summary>
+/// <param name="Settings">Its keys count the frames of the sequence, and stay where they are when a segment moves. Null takes the colour away.</param>
+public sealed record SetSequenceGrade([property: JsonRequired] GradeDocument? Settings) : AssemblyOperation;
 public sealed record UndoAssembly : AssemblyOperation;
 
 public sealed class AssemblyOperationException(int index, string message, Exception? cause = null) : Exception(message, cause)
@@ -149,6 +157,7 @@ public static class SequenceAssembler
         var usedIds = segments.Select(s => s.Input.Id).ToHashSet();
         var duration = original.DurationFrames;
         var fastFade = original.FastFade;
+        var grade = original.Grade;
         for (var index = 0; index < commands.Count; index++)
         {
             ct.ThrowIfCancellationRequested();
@@ -279,6 +288,10 @@ public static class SequenceAssembler
                     case SetFastFade { SegmentId: { } fading } fade:
                         Replace(segments, Find(segments, fading) with { FastFade = fade.Fast });
                         break;
+                    case SetSequenceGrade colour:
+                        if (colour.Settings is { } whole) SequenceFinishing.ValidateSequence(whole, duration, grade);
+                        grade = colour.Settings;
+                        break;
                     case SetTrackMix mix:
                         var trackIndex = tracks.FindIndex(t => t.Id == mix.TrackId && t.Kind == "audio");
                         if (trackIndex < 0) throw Invalid("Escolha uma faixa de áudio existente.");
@@ -310,7 +323,7 @@ public static class SequenceAssembler
         }
         return new(duration, tracks, segments.OrderBy(s => s.StartFrame).ThenBy(s => s.Input.Id).ToArray(), broll, graphics,
             timedTitles.Count == 0 ? null : timedTitles.OrderBy(title => title.StartFrame).ThenBy(title => title.Id).ToArray(),
-            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format, original.Original, fastFade);
+            original.Loudness, music.Settle(tracks, segments, duration, commands.Count - 1), original.Format, original.Original, fastFade, grade);
     }
 
     public static SequenceDocument Project(SequenceDocument basis, string name, SequenceAssembly assembly)
@@ -357,7 +370,7 @@ public static class SequenceAssembler
         if (assembly.Titles is { Count: > 0 } timed) tracks.Add(SequenceTitles.Track(timed));
         if (assembly.Music is { } music) tracks.Add(SequenceMusic.Track(music));
         var hasFinishing = assembly.Titles is { Count: > 0 } || assembly.Loudness is not null || assembly.Music is not null ||
-            assembly.FastFade is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
+            assembly.FastFade is not null || assembly.Grade is not null || assembly.Tracks.Any(t => t.Mix is not null) ||
             assembly.Segments.Any(s => s.VideoFinish is not null || s.AudioFinish is not null || s.FastFade is not null ||
                 s.TextFinish is not null || s.Input.Captions.Any(cue => cue.Position is not null || cue.Words is not null));
         // The visual layers are rebuilt from the assembly: B-roll over the assembled projection, graphics above both.

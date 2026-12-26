@@ -11,7 +11,7 @@ namespace ClipForge.Api.Tests;
 /// one is compared, in the numbers of the video, with <see cref="GradeTable.Sample"/> of what was recorded there.
 /// </summary>
 [Trait("Category", "Render")]
-public sealed class SequenceGradeRenderTests : IDisposable
+public sealed partial class SequenceGradeRenderTests : IDisposable
 {
     private const int Columns = 4, Rows = 8, Width = 1080, Height = 1920;
     private static readonly Guid First = new(1, 0, 0, new byte[8]), Second = new(2, 0, 0, new byte[8]), Third = new(3, 0, 0, new byte[8]);
@@ -118,15 +118,18 @@ public sealed class SequenceGradeRenderTests : IDisposable
     }
 
     /// <summary>The frames of a window as the encoder receives them.</summary>
-    private async Task<byte[]> DrawAsync(SequenceDocument document, long to, SourceColor? color = null, long from = 0, Func<string, string>? change = null)
+    // Where the still tables stay between two drawings, as in a project. Null computes them each time.
+    private string? kept;
+
+    private async Task<byte[]> DrawAsync(SequenceDocument document, long to, SourceColor? color = null, long from = 0, Func<string, string>? change = null, params CubeLut[] luts)
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
         var grades = new List<GradeFile>();
-        var (arguments, graph) = new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>()) { Color = color ?? Hd }.Compile(Path.Combine(root, "fonte.mp4"),
+        var (arguments, graph) = new SequenceRenderPlan(document, new Dictionary<Guid, EditDocument>()) { Color = color ?? Hd, Luts = luts.ToDictionary(lut => lut.Sha256) }.Compile(Path.Combine(root, "fonte.mp4"),
             new("segment", from, to, [], null, null, null), "", video: true, audio: false, measure: false, image: false, wave: false,
             ["-map", "[video]", "-fps_mode", "passthrough", "-f", "rawvideo", "quadros.yuv"], grades: grades);
         await File.WriteAllTextAsync(Path.Combine(folder, "sequence.ffgraph"), change?.Invoke(graph) ?? graph);
-        await SequenceGrades.WriteAsync(grades, folder, null, default);
+        await SequenceGrades.WriteAsync(grades, folder, kept, default);
         await FfmpegAsync(arguments, folder);
         var frames = await File.ReadAllBytesAsync(Path.Combine(folder, "quadros.yuv"));
         Assert.Equal((to - from) * Frame, frames.Length);
