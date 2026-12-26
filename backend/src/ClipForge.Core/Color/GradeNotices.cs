@@ -16,7 +16,7 @@ public static class GradeNotices
         // What the picture is at this point, by the names of the lut options; null when nobody knows.
         var now = source is null ? null : source.IsHlg ? "hlg" : source.IsPq ? "pq" : source.SaysOrdinary ? LutLayer.Ordinary : null;
         var (converted, styled) = (false, false);
-        foreach (var layer in grade.Layers.Where(GradeStages.Acts))
+        foreach (var layer in grade.Layers.Where(Grading.On))
         {
             void Say(string code, string message) => notices.Add(new(layer.Id, code, message));
             var role = GradeStages.IsLut(layer) ? layer.Options?.GetValueOrDefault("role") : null;
@@ -64,7 +64,7 @@ public static class GradeNotices
     public static IReadOnlyList<GradeNotice> Export(GradeDocument grade, Func<string, CubeLut?>? find = null, int? size = null, CancellationToken ct = default)
     {
         var notices = new List<GradeNotice>();
-        foreach (var layer in grade.Layers.Where(GradeStages.Acts))
+        foreach (var layer in grade.Layers.Where(Grading.On))
         {
             void Say(string code, string message) => notices.Add(new(layer.Id, code, message));
             if (layer.Mask is not null) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
@@ -74,8 +74,8 @@ public static class GradeNotices
                 Say("needs-source", "A LUT leva a conversão junto. Ela só serve para gravações do mesmo tipo, sem conversão antes.");
             if (GradeStages.IsLut(layer)) Say("license", "O resultado contém uma LUT importada. Confira se a licença dela deixa repassar.");
         }
-        if (!grade.Layers.All(GradeStages.Acts)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
-        if (find is not null && grade.Layers.Any(layer => GradeStages.Acts(layer) && GradeStages.IsLut(layer)))
+        if (!grade.Layers.All(Grading.On)) notices.Add(new(null, "layer-off", "As camadas desligadas ou com força 0 não vão."));
+        if (find is not null && grade.Layers.Any(layer => Grading.On(layer) && GradeStages.IsLut(layer)))
         {
             var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), CubeLut.Context(find)), size ?? GradeStages.Size(grade), ct);
             if (!fit.Fits)
