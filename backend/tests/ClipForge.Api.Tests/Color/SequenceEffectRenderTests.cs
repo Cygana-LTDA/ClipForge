@@ -182,7 +182,7 @@ public sealed partial class SequenceGradeRenderTests
         await FfmpegAsync(["-i", "previa.png", "-f", "rawvideo", "-pix_fmt", "rgb24", "previa.rgb"], work);
         await File.WriteAllBytesAsync(Path.Combine(work, "video.yuv"), video);
         await FfmpegAsync(["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", $"{Width}x{Height}", "-i", "video.yuv", "-vf",
-            $"setparams=colorspace=bt709:range=tv,{SequenceColorPreview.Fit},{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}", "-f", "rawvideo", "video.rgb"], work);
+            $"setparams=colorspace=bt709:range=tv,{SequenceColorPreview.Fit},{GradeGraph.Rgb},{SequenceColorPreview.Unmarked}", "-f", "rawvideo", "video.rgb"], work);
         var (shown, final) = (await File.ReadAllBytesAsync(Path.Combine(work, "previa.rgb")), await File.ReadAllBytesAsync(Path.Combine(work, "video.rgb")));
         Assert.Equal((720 * 1280 * 3, 720 * 1280 * 3), (shown.Length, final.Length));
         Assert.InRange(shown.Zip(final).Max(pair => Math.Abs(pair.First - pair.Second)), 0, 2);

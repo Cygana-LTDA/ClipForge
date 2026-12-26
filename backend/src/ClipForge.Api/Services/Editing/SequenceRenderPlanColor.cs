@@ -3,9 +3,36 @@ using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
 
-/// <summary>What a grade reads of a plan: its clock, its tracks and the frames of the recording.</summary>
+/// <summary>What a plan knows of the colour of its recording, and the frames of it that a measure reads. <see cref="GradeGraph"/> is who draws.</summary>
 internal sealed partial record SequenceRenderPlan
 {
+    /// <summary>Read by <see cref="SequenceReviewRenderer.ReadRangeAsync"/> when a segment has a grade. <see cref="Compile"/> refuses to draw one without it.</summary>
+    internal SourceColor? Color { get; init; }
+    /// <summary>Where the still tables of the project are kept. Null, as in the previews of what was not saved, keeps none.</summary>
+    internal string? GradeCache { get; init; }
+
+    /// <summary>The imported tables that the grades of the document name, by SHA-256. A missing one refuses the plan: never a video without its colour.</summary>
+    internal IReadOnlyDictionary<string, CubeLut>? Luts { get; init; }
+    /// <summary>How the pictures of this document leave their tables.</summary>
+    internal SourceColor? Marks => Color is null ? null : Color with { Converted = Converting ?? (Document.Assembly?.Segments ?? []).Any(segment => SequenceGrades.Converts(segment.VideoFinish?.Settings.Grade)) };
+
+    /// <summary>The size of the picture that a segment decodes, turned as the file asks. Read only when some mask is drawn: its places are places of the recording.</summary>
+    internal (int Width, int Height)? Recording { get; init; }
+
+    /// <summary>Some segment draws a mask.</summary>
+    internal bool HasMasks => SequenceGrades.Of(Document).Any(grade => GradeSteps.HasPlaces(grade));
+
+    /// <summary>Said by who draws a grade that is not in the document yet: some segment converts the recording. Null reads the document.</summary>
+    internal bool? Converting { get; init; }
+
+    /// <summary>A grade of this document reads the original in another matrix than FFmpeg would.</summary>
+    internal bool ReadsLog => Color is { Silent: true } && SequenceGrades.Of(Document).Any(SequenceGrades.FromLog);
+
+    /// <summary>Shared by the copies made with «with»: they draw the same grades.</summary>
+    internal GradeMemory Measured { get; } = new();
+    /// <summary>Who draws the grades of this plan.</summary>
+    internal GradeGraph Grades => new(new(Marks, Color is { Silent: true }, Luts, Recording, Measured));
+
     /// <summary>Read by <see cref="SequenceReviewRenderer.CutPeopleAsync"/> when a mask uses the person.</summary>
     internal PersonCut? People { get; init; }
     /// <summary>Where a picture of the composition looks for a cut-out that is ready. Null when <see cref="People"/> is read before the plan is drawn.</summary>
@@ -48,7 +75,7 @@ internal sealed partial record SequenceRenderPlan
             {
                 graph += $";[s{s}]select='{string.Join('+', sides[s].Select(pick => $"eq(pts,{pick.Frame})"))}',format=yuv420p16le," +
                     $"scale=w='min({sides[s].Key},iw)':h='min({sides[s].Key},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=area," +
-                    $"scale=flags=bicubic{(log ? LogMatrix : "")},format=gbrp16le[p{k}x{s}]";
+                    $"scale=flags=bicubic{(log ? GradeGraph.LogMatrix : "")},format=gbrp16le[p{k}x{s}]";
                 files.AddRange(["-map", $"[p{k}x{s}]", "-fps_mode", "passthrough", "-c:v", "ppm", "-pix_fmt", "rgb48be", "-threads:v", "1",
                     "-f", "image2", "-frame_pts", "1", PictureName(sides[s].Key, "%d")]);
             }

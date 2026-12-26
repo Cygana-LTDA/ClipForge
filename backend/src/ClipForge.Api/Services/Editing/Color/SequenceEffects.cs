@@ -158,38 +158,3 @@ internal static class SequenceEffects
             $"({Num(shadows)}*ld(2)+{Num(highlights)}*ld(3)+{Num(midtones)}*(1-ld(2)-ld(3)))*clip(min(ld(0),1-ld(0))/.15,0,1))";
     }
 }
-
-internal sealed partial record SequenceRenderPlan
-{
-    /// <summary>The grain goes over the composed picture and not over each segment: what is held, faded or slid by a transition then gets the grain of its own
-    /// frame once, and never an enlarged one.</summary>
-    /// <param name="shown">The stretches of <see cref="Uppermost"/>.</param>
-    /// <returns>The label of the picture with grain.</returns>
-    private string Grained(List<string> graph, string picture, IEnumerable<(SequenceItem Item, long From, long To)> shown, SequenceReviewSpec spec, ICollection<GradeFile>? files, Func<string[], int> open)
-    {
-        var assembly = Document.Assembly?.Segments.ToDictionary(segment => segment.Input.Id);
-        var grains = shown.Select(part => (part.From, part.To, Grain: SequenceEffects.Grain(Document, assembly?.GetValueOrDefault(part.Item.SegmentId))))
-            .Where(entry => entry.Grain is not null).GroupBy(entry => SequenceEffects.Identity(entry.Grain!));
-        var index = 0;
-        foreach (var same in grains)
-        {
-            if (Marks is not { } marks || files is null) throw new InvalidOperationException("A sequência tem grão, e quem monta o render não preparou a chapa dele.");
-            var grain = same.First().Grain!;
-            var plate = SequenceEffects.Plate(grain, Width, Height);
-            files.Add(plate);
-            var input = open(["-threads", "1", "-protocol_whitelist", "file", "-f", "rawvideo", "-pixel_format", "yuv420p",
-                "-video_size", $"{Width + GradeGrain.Margin}x{Height + GradeGrain.Margin}", "-framerate", $"{Fps}", "-i", plate.Name]);
-            var spans = new List<(long From, long To)>();
-            foreach (var (from, to) in same.Select(entry => (entry.From - spec.StartFrame, entry.To - spec.StartFrame)).Order())
-                if (spans.Count > 0 && from <= spans[^1].To) spans[^1] = (spans[^1].From, Math.Max(to, spans[^1].To));
-                else spans.Add((from, to));
-            // The half-frame margins, as in the other layers: a time on the edge never falls to the wrong side.
-            var enable = spans is [(0, var end)] && end == spec.EndFrame - spec.StartFrame ? ""
-                : $"enable='{string.Join('+', spans.Select(span => $"between(t,({span.From}-0.5)/{Fps},({span.To}-0.5)/{Fps})"))}'";
-            var next = $"grained{index}";
-            graph.AddRange(SequenceEffects.Grain(grain, picture, next, $"g{index++}", input, Width, Height, Fps, spec.StartFrame, marks, enable));
-            picture = next;
-        }
-        return picture;
-    }
-}

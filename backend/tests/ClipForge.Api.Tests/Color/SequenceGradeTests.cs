@@ -241,6 +241,16 @@ public sealed class SequenceGradeTests : IDisposable
         Assert.Equal(After(Ready(whole).Graph), After(masked));
     }
 
+    /// <summary>Measuring a grade with an imported table takes tenths of a second: the pieces of an export and the two sides of a comparison, which are copies of a plan, do it once.</summary>
+    [Fact]
+    public void TheCopiesOfAPlanMeasureAGradeOnce()
+    {
+        var plan = new SequenceRenderPlan(Document(Still(.5)), new Dictionary<Guid, EditDocument>()) { Color = new("bt709", "tv") };
+        var copy = plan with { Document = Document(Still(.2)), Recording = (1920, 1080), GradeCache = root };
+        Assert.Same(plan.Measured, copy.Measured);
+        Assert.Same(plan.Measured.Stages(Still(.5), null), copy.Measured.Stages(Still(.5), null));
+    }
+
     private static GradeDocument Still(double exposure) => new(1, 1, [new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = exposure })]);
 
     private static GradeDocument Moving(FinishKey[] exposure) =>

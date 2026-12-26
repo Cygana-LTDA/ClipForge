@@ -125,20 +125,20 @@ public sealed partial class SequenceReviewRenderer
         // when it shrinks, and the glow here has to be the one of the video. It also goes through the eight bits and the halved chroma of the video, which show on the
         // hard edge of a lamp.
         var drawn = new List<string> { graph };
-        if (looks.All(look => look.Halation is null)) drawn.Add($"[video]{SequenceColorPreview.Fit},{SequenceRenderPlan.ThroughTables(tables, log)},{SequenceColorPreview.Unmarked}[still]");
+        if (looks.All(look => look.Halation is null)) drawn.Add($"[video]{SequenceColorPreview.Fit},{GradeGraph.ThroughTables(tables, log)},{SequenceColorPreview.Unmarked}[still]");
         else
         {
-            var line = $"[video]{SequenceRenderPlan.ThroughTables([], log)}";
+            var line = $"[video]{GradeGraph.ThroughTables([], log)}";
             foreach (var look in looks)
             {
-                line += SequenceRenderPlan.Lookups(look.Tables);
+                line += GradeGraph.Lookups(look.Tables);
                 if (look.Halation is not { } halation) continue;
                 var name = $"h{drawn.Count}";
                 drawn.Add($"{line}[corrected{name}]");
                 drawn.AddRange(SequenceEffects.Halo(halation, $"corrected{name}", $"halo{name}", name, tables));
-                line = $"[halo{name}]null{SequenceRenderPlan.Lookups(look.After)}";
+                line = $"[halo{name}]null{GradeGraph.Lookups(look.After)}";
             }
-            drawn.Add($"{line},{SequenceColorPreview.Marked},{SequenceColorPreview.Fit},{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}[still]");
+            drawn.Add($"{line},{SequenceColorPreview.Marked},{SequenceColorPreview.Fit},{GradeGraph.Rgb},{SequenceColorPreview.Unmarked}[still]");
         }
         await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), string.Join(";\n", drawn), ct);
         await RunGradedAsync(plan, tables, arguments, work, TimeSpan.FromMinutes(1), ct);
@@ -155,7 +155,7 @@ public sealed partial class SequenceReviewRenderer
         var (arguments, graph) = plan.Compile(source, spec, name, video: true, audio: false, measure: false, image: false, wave: false,
             ["-map", "[light]", "-c:v", "libx264", "-threads:v", "2", "-preset", "veryfast", "-crf", "20", "-g", $"{SequenceColorPreview.KeyframeInterval}",
                 "-fps_mode", "passthrough", "-movflags", "+faststart", name], sourceVideo: true, nearWindow: true, pixels: ordinary ? "yuv420p" : "yuv420p16le");
-        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{(ordinary ? "" : SequenceRenderPlan.Rgb + ",")}{SequenceColorPreview.Marked}[light]", ct);
+        await File.WriteAllTextAsync(Path.Combine(work, "sequence.ffgraph"), $"{graph};\n[video]{SequenceColorPreview.Fit},{(ordinary ? "" : GradeGraph.Rgb + ",")}{SequenceColorPreview.Marked}[light]", ct);
         await runner.RunAsync("ffmpeg", arguments, ct, work, TimeSpan.FromMinutes(10));
         if (await ProbeAsync(work, name, ct) is not [{ Kind: "video", Codec: "h264" } video] || video.Frames != spec.EndFrame - spec.StartFrame)
             throw new InvalidDataException("O vídeo leve do trecho não cobre os quadros solicitados.");

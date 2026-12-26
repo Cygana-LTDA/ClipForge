@@ -74,14 +74,14 @@ public sealed partial class SequenceReviewRenderer
     internal Task<byte[]> MaskedFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, string source, string work, CancellationToken ct)
     {
         var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Graded(picture, passes, files), $"{SequenceRenderPlan.Rgb},{SequenceColorPreview.Unmarked}", ct);
+        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Grades.Graded(picture.Graph, 0, picture.Label, passes, 1, files, picture.Open, picture.Person), $"{GradeGraph.Rgb},{SequenceColorPreview.Unmarked}", ct);
     }
 
     /// <summary>The mask of a layer in one frame: black where it does nothing and white where it does everything.</summary>
     internal Task<byte[]> MaskFrameAsync(SequenceRenderPlan plan, SequenceReviewSpec spec, GradeDocument whole, GradeDocument before, GradeMask mask, long clock, string source, string work, CancellationToken ct)
     {
         var files = new List<GradeFile>();
-        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.MaskOnly(picture.Graph, picture.Label, whole, before, mask, clock, files, picture.Open, picture.Person),
+        return DrawnFrameAsync(plan, spec, source, work, files, picture => plan.Grades.MaskOnly(picture.Graph, picture.Label, whole, before, mask, clock, files, picture.Open, picture.Person),
             "format=gray,setparams=color_primaries=unknown:color_trc=unknown", ct);
     }
 
@@ -133,13 +133,4 @@ public sealed partial class SequenceReviewService
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         return (track, item, clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0));
     }
-}
-
-internal sealed partial record SequenceRenderPlan
-{
-    /// <summary>Said by who draws a grade that is not in the document yet: some segment converts the recording. Null reads the document.</summary>
-    internal bool? Converting { get; init; }
-
-    internal string Graded(DecodedPicture picture, IReadOnlyList<(GradeDocument Grade, long Clock)> passes, ICollection<GradeFile> files) =>
-        Graded(picture.Graph, 0, picture.Label, passes, 1, files, picture.Open, picture.Person);
 }
