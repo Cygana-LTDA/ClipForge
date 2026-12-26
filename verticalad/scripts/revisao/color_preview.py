@@ -178,7 +178,8 @@ def main() -> None:
             parser.error(str(ex))
     work = Path(args.work).resolve()
     selected = work / "hooks" / args.hook if args.hook else work
-    with render_turn(f"{work.name}: prévia de cor", SHORT, stage="frames"):  # a few frames: short, before waiting builds; no encode
+    # A few frames: short, before waiting builds; no encode. It has the CPU of the build's `frames` and not its memory.
+    with render_turn(f"{work.name}: prévia de cor", SHORT, stage="frames", memory_label="color-preview"):
         image = write_preview(ed, takes, selected / "review", refs)
     print(f"{image} | esquerda: neutro, direita: edição | linhas: {', '.join(take.id for take in takes)}")
     if refs:

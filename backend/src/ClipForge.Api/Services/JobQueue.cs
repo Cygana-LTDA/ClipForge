@@ -234,7 +234,8 @@ public sealed class JobQueue(IDbContextFactory<AppDbContext> factory, AppPaths p
         // render, so one browser never keeps the whole machine. A lint another job already did takes no turn at all.
         var lint = await LintTurnAsync(initialJob, stoppingToken);
         var turn = lint is null ? initialJob.Kind : JobKinds.AnimationLint;
-        var asked = lint is not null ? new JobTurn(lint.EstimateS) : await JobTurn.ReadAsync(initialDb, initialJob, animation, stoppingToken);
+        var asked = lint is not null ? new JobTurn(lint.EstimateS) : await JobTurn.ReadAsync(initialDb, initialJob, animation, configuration,
+            stoppingToken);
         // A queued job cancelled while it waits for its slot stops waiting at once. Before the machine scheduler the
         // wait only delayed other API jobs and ended in a failed claim; now the waiting job also holds a ticket in the
         // machine queue, and the strict order makes the scripts behind it wait too (docs/index.html#agendador-regras).

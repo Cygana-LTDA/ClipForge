@@ -85,7 +85,7 @@ def main() -> int:
     shell = shell_path()
     cmd = ["node", str(RENDERER / "determinism.cjs"), str(overlay), str(out), "--fps", str(timing["fps"]),
            "--list", ",".join(map(str, frames)), "--configs", args.configs, *(["--shell", str(shell)] if shell else [])]
-    turns = BuildTurns("determinismo dos quadros", SHORT, render_turns=1)
+    turns = BuildTurns("determinismo dos quadros", SHORT, render_turns=1, memory_label="determinism")     # other program, a few frames
     with turns:
         turns.begin("frames", render=True)
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")

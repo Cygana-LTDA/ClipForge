@@ -69,9 +69,9 @@ def reservation(base_mib: float, measures: list[float], calculated: bool = False
 
 
 def counts(measure: float, measures: list[float], base: float, whole: bool) -> bool:
-    """Whether a new measure enters the last ones. That of a job that did not go to its end (`whole` False: it failed, was
-    cancelled or lasted less than MIN_S) only does when it is above all that is known: it may show that more is needed,
-    never that less is enough. `base`: the row or, for factors, 1."""
+    """Whether a new measure enters the last ones. That of a job that did not do all its work (`whole` False: it failed, was
+    cancelled, lasted less than MIN_S or found the heavy part already made) only does when it is above all that is known: it
+    may show that more is needed, never that less is enough. `base`: the row or, for factors, 1."""
     return measure > 0 and (whole or measure > max(_valid(measures), default=base))
 
 
@@ -260,15 +260,16 @@ class Account:
     peak_mib: float | None = None       # of the whole turn
     warned: bool = field(default=False, repr=False)
 
-    def settle(self, reserved_mib: float, failed: bool, what: str) -> str | None:
-        """The piece that ran until now ended: keep what it took. Returns what there is to say about it, once a turn."""
+    def settle(self, reserved_mib: float, whole: bool, what: str) -> str | None:
+        """The piece that ran until now ended: keep what it took (`whole`: as in `counts`). Returns what there is to say about
+        it, once a turn."""
         peak, seconds = self.meter.lap()
         if not peak:
             return None
         self.peak_mib = max(self.peak_mib or 0.0, peak)
         if self.base_mib <= 0:
             return None
-        self.store.note(self.key, peak, self.base_mib, self.calculated, whole=not failed and seconds >= MIN_S)
+        self.store.note(self.key, peak, self.base_mib, self.calculated, whole=whole and seconds >= MIN_S)
         text = None if self.warned else warning(peak, reserved_mib, self.base_mib, what)
         self.warned = self.warned or text is not None
         return text

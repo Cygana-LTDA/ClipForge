@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -301,6 +302,10 @@ def test_real_render_lock_interface_in_private_folders(tmp_path, assets, monkeyp
         assert turn.kind == "blender-preview"
     with queue.short_turn("scene3d teste curto", "blender-preview", declare={"ramMiB": 900, "vramMiB": 1500}) as turn:
         assert (turn.need.ram_mib, turn.need.vram_mib, turn.need.gpu) == (900, 1500, True)
+    with monkeypatch.context() as m:            # a mask or a light probe learns its memory apart from the renders
+        m.setattr(rl, "render_turn", lambda *a, **options: nullcontext(options))
+        with queue.short_turn("x", "blender-cycles", memory_label="mask") as asked:
+            assert asked == {"kind": "blender-cycles", "memory_label": "mask"}
     turns = queue.LongTurns("scene3d teste longo", 2, "blender-cycles")
     for stage in ("take A", "take B"):
         with turns.chunk(stage):

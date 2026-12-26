@@ -318,7 +318,8 @@ public sealed class MachineScheduler
         if (lease.Memory is not { } memory) return 0;
         var peak = memory.Meter.Stop();
         if (peak <= 0 || memory.BaseMiB <= 0) return peak;
-        _memory.Note(memory.Key, peak, memory.BaseMiB, memory.Calculated, lease.Completed && runSeconds >= _minMeasuredSeconds);
+        _memory.Note(memory.Key, peak, memory.BaseMiB, memory.Calculated,
+            lease.Completed && !memory.Meter.Reused && runSeconds >= _minMeasuredSeconds);
         if (JobMemory.Warning(peak, lease.Need.RamMiB, memory.BaseMiB, $"«{SchedulerFormat.Truncate(lease.Description, 80)}»") is { } warning)
             _logger?.LogWarning("Agendador da máquina: {Warning}", warning);
         return peak;
@@ -858,7 +859,8 @@ public sealed class MachineLease : IDisposable
     public JobMemoryMeter? Meter => Memory?.Meter;
 
     /// <summary>The work went to its end. Without this call a job counts as one that failed or was cancelled, and what it took can
-    /// only raise the next reservation: a run that stopped early must not teach that little memory is enough.</summary>
+    /// only raise the next reservation: a run that stopped early must not teach that little memory is enough. Nor must one that
+    /// found the heavy part ready, which says so with <see cref="JobMemoryMeter.NoteReused"/>.</summary>
     public void WorkCompleted() => Completed = true;
 
     public void Dispose()

@@ -668,6 +668,7 @@ def test_the_runner_runs_a_suite_end_to_end_and_measures_it(tmp_path, monkeypatc
       "api": run_tests.SCHEDULER_FILTER}),
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
+    (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": run_tests.SCHEDULER_TESTS, "api": []}),
     # the vertical ad runs the subject that changed and the ones that import it
     (["verticalad/scripts/trilha/music.py"], {"scripts": [], "vertical-ad": ["trilha", "material", "montagem"], "motion-composer": []}),
     (["verticalad/tests/material/test_sync.py"], {"scripts": [], "vertical-ad": ["material", "comum", "legenda", "revisao"]}),
@@ -742,6 +743,16 @@ def test_the_quick_level_leaves_the_render_tests_out_of_both_runners():
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
                    capture_output=True)
+
+
+def test_the_contract_runs_every_class_that_reads_its_fixtures():
+    tests = Path(run_tests.__file__).parents[1] / "backend" / "tests" / "ClipForge.Api.Tests"
+    readers = {path.stem for path in tests.glob("*.cs") if "SchedulerRepository.Fixtures" in path.read_text(encoding="utf-8")}
+    named = [part.removeprefix("FullyQualifiedName~") for part in run_tests.SCHEDULER_FILTER[1].split("|")]
+    assert "JobMemoryTests" in readers and all(any(name in reader for name in named) for reader in readers)
+    folder = Path(run_tests.scheduler.__file__).parent / "tests"
+    assert {path.name for path in folder.glob("test_*.py") if '/ "fixtures" / "scheduler"' in path.read_text(encoding="utf-8")} \
+        <= set(run_tests.SCHEDULER_TESTS)
 
 
 def test_changed_reads_git_status_and_falls_back_to_the_branch(tmp_path):
@@ -1111,6 +1122,20 @@ def test_one_suite_declares_its_row_and_several_the_largest_peaks(monkeypatch):
     monkeypatch.setattr(run_tests, "compiles", lambda suite, lane: suite == "core")     # the compiler may take more than the tests
     assert quick("core") == {"declare": {"ramMiB": round(run_tests.DOTNET_BUILD_MIB["core"] * 1.1)}}
     assert quick("scripts", "animation")["need"].ram_mib == 900
+
+
+def test_the_compiler_never_pushes_out_the_largest_of_the_last_five(monkeypatch):
+    lane = {"compiles": False}
+    monkeypatch.setattr(run_tests, "compiles", lambda suite, _: lane["compiles"])
+    ask = ["--filter", "Name~X"]
+    for used in (3900, 2000, 2000, 2000, 2000):
+        run_tests.keep_peak("api", ask, False, used, whole=True)
+    declared = lambda: run_tests.job_memory.reservation(4000, run_tests.declared_peaks("api", ask, False), repeats=True)
+    assert declared() == 4290
+    lane["compiles"] = True
+    assert declared() == 4290
+    monkeypatch.setitem(run_tests.DOTNET_BUILD_MIB, "api", 4500)            # and when it is the larger, it is what counts
+    assert declared() == 4950
 
 
 def test_focused_suites_together_declare_the_largest_of_what_each_would_alone(no_switch, monkeypatch):

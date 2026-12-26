@@ -361,6 +361,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             {
                 if (!await ValidArtifactAsync(cached, ct)) continue;
                 ct.ThrowIfCancellationRequested();
+                Scheduling.JobMemoryMeter.NoteReused();
                 Confirm(work, cached, "reused");
                 return;
             }

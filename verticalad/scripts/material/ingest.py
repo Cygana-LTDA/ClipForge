@@ -297,6 +297,7 @@ def transcribe_all(takes: list[dict], work: Path, args) -> dict:
                 words = []
             t["words"] = [{"text": w["text"], "start": round(w["start"], 2), "end": round(w["end"], 2),
                            "p": round(w["p"], 2), "db": w["db"], "f0": w["f0"]} for w in words]
+        adlib.words_came_ready()            # no take with sound: Whisper never opened
     tmp.unlink(missing_ok=True)
     phrases = [p for t in takes for p in voiced_phrases(t.get("words", []))]
     groups = pitch_groups([w["f0"] for t in takes for w in t.get("words", [])],

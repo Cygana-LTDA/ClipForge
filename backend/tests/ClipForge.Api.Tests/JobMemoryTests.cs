@@ -225,10 +225,14 @@ public sealed class JobMemoryTests : IDisposable
         }
     }
 
-    private static async Task<double> RunAsync(MachineScheduler scheduler, MachineRequest request, bool completed = true)
+    /// <summary>Whether the work that follows, in the flow of this test, says that its heavy part was ready.</summary>
+    internal static JobMemoryMeter Listen() => JobMemoryMeter.Current = new(() => new Dictionary<int, ProcessMemory>());
+
+    private static async Task<double> RunAsync(MachineScheduler scheduler, MachineRequest request, bool completed = true, bool reused = false)
     {
         using var lease = await scheduler.AcquireAsync(request, default).WaitAsync(Wait);
         FakeMachine.Start(lease.Meter);
+        if (reused) JobMemoryMeter.NoteReused();
         if (completed) lease.WorkCompleted();
         return lease.Need.RamMiB;
     }
@@ -265,6 +269,25 @@ public sealed class JobMemoryTests : IDisposable
         machine.MiB = 120;
         await RunAsync(scheduler, new("one", "cancelado"), completed: false);
         Assert.Equal([120], _sandbox.Learnt()["one"]);
+    }
+
+    /// <summary>A narration all from the cache only joins the parts: five of them made the next one, which opens the model, reserve
+    /// 130 MiB instead of 9,700.</summary>
+    [Fact]
+    public async Task A_job_that_found_the_heavy_part_ready_only_teaches_that_more_is_needed()
+    {
+        var machine = new FakeMachine { MiB = 80 };
+        var scheduler = _sandbox.Create(processes: machine.Read);
+        await RunAsync(scheduler, new("one", "narração"));
+        machine.MiB = 2;
+        for (var n = 0; n < 6; n++) await RunAsync(scheduler, new("one", "narração do cache"), reused: true);
+        Assert.Equal([80], _sandbox.Learnt()["one"]);
+        Assert.Equal(100, await RunAsync(scheduler, new("one", "narração"), reused: true));
+        machine.MiB = 120;
+        await RunAsync(scheduler, new("one", "narração do cache"), reused: true);
+        Assert.Equal([80, 120], _sandbox.Learnt()["one"]);
+        JobMemoryMeter.Current = null;
+        JobMemoryMeter.NoteReused();                                                            // outside a job: nobody to tell
     }
 
     [Fact]

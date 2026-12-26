@@ -189,12 +189,54 @@ def test_a_job_that_failed_or_ended_at_once_teaches_only_that_more_is_needed(mac
     assert _learnt() == {"whisper-script": [50, 700]}
 
 
-@pytest.mark.parametrize("code, learnt", [(0, {"whisper-script": [60]}), (3, {})])
+@pytest.mark.parametrize("code, learnt", [(0, {"whisper-script//medium": [60]}), (3, {})])
 def test_the_exit_code_of_a_wrapped_command_tells_whether_it_failed(machine, monkeypatch, tmp_path, code, learnt):
     machine[0] = 60.0
     monkeypatch.setattr(whisper_lock.subprocess, "call", lambda cmd, env: code)
     assert whisper_lock.main(["--lock-dir", str(tmp_path), "--poll", "0.01", "--", sys.executable, "-V"]) == code
     assert _learnt() == learnt
+
+
+def test_work_that_found_the_heavy_part_ready_only_teaches_that_more_is_needed(machine):
+    def cached(said):
+        with scheduler.machine_turn("whisper-script", "x", poll=0.01) as turn:
+            with scheduler.machine_turn("matte", "dentro", poll=0.01):          # inside the slots of the other: one measure
+                said(turn)
+    machine[0] = 1000.0
+    assert _reserves() == ROW
+    machine[0] = 130.0
+    for _ in range(6):
+        cached(lambda turn: scheduler.note_reused())
+    assert _learnt() == {"whisper-script": [1000]} and _reserves() == ROW
+    machine[0] = 1700.0
+    cached(lambda turn: setattr(turn, "reused", True))
+    assert _learnt() == {"whisper-script": [1000, 130, 1700]}
+    scheduler.note_reused()                             # outside a turn: nobody to tell
+
+
+def test_a_command_inside_the_turn_of_another_process_says_that_it_reused(machine, monkeypatch, tmp_path):
+    def command(cmd, env):                              # as the child sees it: only the ticket, in its environment
+        kept, scheduler._local.stack = scheduler._local.stack, []
+        with monkeypatch.context() as child:
+            child.setenv(scheduler.HELD_ENV, env[scheduler.HELD_ENV])
+            scheduler.note_reused()
+        scheduler._local.stack = kept
+        return 0
+    monkeypatch.setattr(whisper_lock.subprocess, "call", command)
+    assert whisper_lock.main(["--lock-dir", str(tmp_path), "--poll", "0.01", "--", sys.executable, "-V"]) == 0
+    assert _learnt() == {} and _ends()[-1]["peakRamMiB"] == 100
+
+
+def test_each_whisper_model_learns_by_itself(machine, monkeypatch, tmp_path):
+    monkeypatch.setattr(whisper_lock.subprocess, "call", lambda cmd, env: 0)
+    machine[0] = 300.0
+    for _ in range(5):
+        whisper_lock.main(["--lock-dir", str(tmp_path), "--poll", "0.01", "--model", "small", "--", sys.executable, "-V"])
+    with whisper_lock.fifo_turn(tmp_path / "whisper.lock", "x", poll=0.01, model="small"):
+        assert scheduler._held_stack()[-1].need.ram_mib == 330
+    with whisper_lock.fifo_turn(tmp_path / "whisper.lock", "x", poll=0.01):
+        assert scheduler._held_stack()[-1].need.ram_mib == ROW
+    assert set(_learnt()) == {"whisper-script//small", "whisper-script//medium"}
 
 
 def test_what_a_job_calculates_is_corrected_and_never_replaced(machine):
@@ -265,6 +307,27 @@ def test_a_turn_kept_for_the_next_piece_teaches_each_piece_its_own(machine, monk
         turns.end()
     assert _learnt() == {"vertical-ad-render/base": [300], "vertical-ad-render/frames": [700]}
     assert _ends()[-1]["peakRamMiB"] == 700
+
+
+def test_a_turn_kept_for_the_next_piece_declares_what_that_piece_reserves(machine, monkeypatch):
+    monkeypatch.setattr(render_lock, "max_cessions", lambda: 0)
+    stages = scheduler.load_table()["vertical-ad-render"]["stages"]
+    row = lambda stage: stages[stage]["ramMiB"]
+    reserved = lambda turns: scheduler.reserved_mib(turns._turn.ticket)
+    assert row("base") < row("frames")
+    for learnt, memory_label in ((row("frames"), None), (row("frames") * 1.1, "prova")):
+        with render_lock.BuildTurns("video", poll=0.01, render_turns=2, memory_label=memory_label) as turns:
+            turns.begin("base", render=True)
+            assert reserved(turns) == row("base")
+            turns.end()
+            machine[0] = float(row("frames"))
+            turns.begin("frames", render=True)
+            assert math.isclose(reserved(turns), learnt, abs_tol=1)
+            need = scheduler.read_info(scheduler.scheduler_dir() / "queue", turns._turn.ticket)["need"]
+            assert need["vramMiB"] == stages["frames"]["vramMiB"] and need["cpuPercent"] == stages["base"]["cpuPercent"]
+            turns.end()
+        machine[0] = 100.0
+        job_memory.Store(scheduler.scheduler_dir() / job_memory.FILE).note("vertical-ad-render/frames/prova", row("frames"), row("frames"))
 
 
 def test_the_runner_says_its_own_peak_and_teaches_nothing_here(machine):
