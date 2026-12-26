@@ -285,6 +285,11 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the colour of the ad is the one of the Core, through a small program
     (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),
+    # the same filters of FFmpeg in C# and in Python, with one example
+    (r"backend/(src/ClipForge\.Api/Services/Editing/Color/GradeGraph\.cs|tests/ClipForge\.Api\.Tests/Fixtures/color-filter\.json)$", {"vertical-ad": ["test_ad_color.py"]}),
+    (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/color-curves\.json$", {"frontend": ["tests/sequenceColor.test.ts"]}),
+    # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
+    (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/source-framing\.json$", {"frontend": ["tests/sequenceFraming.test.ts"]}),
     # what the API copies beside its DLL (ClipForge.Api.csproj) and runs
