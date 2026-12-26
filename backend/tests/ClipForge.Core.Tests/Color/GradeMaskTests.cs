@@ -286,6 +286,19 @@ public sealed class GradeMaskTests
         Assert.True(Levels(new(.4, .4, .4), made(new(.4, .4, .4), 80.5, 50)) < .001);
     }
 
+    /// <summary>A new mask on a layer without controls, or keys that pass by the neutral value at a frame: there is nothing to draw there, and nothing to refuse.</summary>
+    [Fact]
+    public void AMaskedLayerWithNothingToChangeIsNotRefused()
+    {
+        GradeMask window = new([Window("ellipse")]);
+        var swing = new GradeLayer("b", "adjust", Mask: window, Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, -.6), new(4, .6)] });
+        foreach (var layer in new[] { new GradeLayer("b", "adjust", Mask: window), Grading.At(Grade(swing), 2).Layers[0] })
+        {
+            Assert.True(Levels(new(.4, .4, .4), Grading.Compile(Grade(layer))(new(.4, .4, .4))) < 1e-6);
+            Assert.True(Levels(new(.5, .5, .5), GradeSteps.Compile(Grade(Offset("a", .1), layer), _ => 1)(new(.4, .4, .4))) < .001);
+        }
+    }
+
     /// <summary>One point where the window is worth .5, computed by hand from a picture of (.4, .4, .4).</summary>
     [Fact]
     public void TheListIsDividedAtEachMask()
