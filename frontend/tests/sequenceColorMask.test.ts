@@ -5,6 +5,8 @@ import type { ColorCapabilities, ColorLayer, Grade } from '../src/sequenceColor.
 import { lastOnes, stepsOf } from '../src/sequenceColorLive.ts'
 import { addPart, changePart, drawn, dropKeys, followed, heldAt, invertMask, isOfOneFrame, isPlaced, keyFrames, maskAsk, movePoint, needsServer, newPart, outlineOf, placedLayers, regionOf, removePart, setNumbers, sized,
   splitSide, tableGrade, togglePath, turned, withoutPerson } from '../src/sequenceColorMask.ts'
+import { videoClock } from '../src/sequenceFinishForm.ts'
+import type { VideoFinish } from '../src/sequenceAssembly.ts'
 import type { ColorMask, MaskKind, MaskPart } from '../src/sequenceColorMask.ts'
 
 const spec = (min: number, max: number, standard: number, unit = 'fraction') => ({ default: standard, min, max, unit })
@@ -16,6 +18,12 @@ const size = { width: 1000, height: 500 }
 const layer = (mask?: ColorMask, more: Partial<ColorLayer> = {}): ColorLayer => ({ id: 'a', type: 'adjust', ...more, ...(mask && { mask }) })
 const grade = (...layers: ColorLayer[]): Grade => ({ version: 1, mathVersion: 1, layers })
 const near = (actual: Record<string, number>, wanted: Record<string, number>) => { for (const [name, value] of Object.entries(wanted)) assert.ok(Math.abs(actual[name] - value) < 1e-6, `${name}: ${actual[name]} e não ${value}`) }
+
+test('a window that moves keeps the segment on the clock of its keys when only the framing changes', () => {
+  const settings = { grade: grade(layer({ parts: [{ id: 'j', type: 'ellipse', keys: { x: [{ frame: 40, value: .2, curve: 'linear' }, { frame: 130, value: .6, curve: 'linear' }] } }] })) } as VideoFinish
+  assert.deepEqual(videoClock({ settings, offset: 40 }, 60), { extent: 131, colourMoves: true })
+  assert.deepEqual(videoClock({ settings: { grade: grade(layer({ parts: [{ id: 'j', type: 'ellipse' }] })) } as VideoFinish, offset: 40 }, 60), { extent: 100, colourMoves: false })
+})
 
 test('the parts join in order, the first one begins the mask, and without parts there is no mask', () => {
   const one = addPart(layer(), newPart('ellipse', undefined))

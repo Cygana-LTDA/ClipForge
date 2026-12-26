@@ -576,7 +576,7 @@ export const copyTargets = (document: SequenceDocument, copies: readonly string[
   copies.filter(id => copyRefusal(document, id, batch, grade, clockHere) === null)
 
 /** Everything that moves along the time: the controls of the layers and the windows of their masks. */
-const keysOf = (grade: Grade): FinishKey[][] => grade.layers.flatMap(({ keys, mask }) => [keys, ...mask?.parts.map(part => part.keys) ?? []].flatMap(group => Object.values(group ?? {})))
+export const keysOf = (grade: Grade): FinishKey[][] => grade.layers.flatMap(({ keys, mask }) => [keys, ...mask?.parts.map(part => part.keys) ?? []].flatMap(group => Object.values(group ?? {})))
 
 /** The keys count from the start of each segment, wherever it is on its own clock. */
 export function shiftGrade(grade: Grade, by: number): Grade {
