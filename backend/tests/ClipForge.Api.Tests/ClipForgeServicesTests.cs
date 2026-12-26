@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Api.Services.Editing.Color;
@@ -17,6 +18,14 @@ public sealed class ClipForgeServicesTests
         Assert.Equal(Path.GetFullPath(here), ClipForgeServices.ContentRoot(["--contentRoot", "."]));
         Assert.Equal(Path.GetFullPath(Path.Combine(here, "api")), ClipForgeServices.ContentRoot(["--contentRoot=api"]));
         Assert.Null(ClipForgeServices.ContentRoot(["--Urls", "http://127.0.0.1:0"]));
+    }
+
+    /// <summary>Everybody edits this file when the routes live in it.</summary>
+    [Fact]
+    public void The_start_of_the_program_only_calls_the_routes_of_each_area()
+    {
+        var start = File.ReadAllText(RepositoryRoot.PathOf("backend", "src", "ClipForge.Api", "Program.cs"));
+        Assert.Equal("/api/health", Assert.Single(Regex.Matches(start, """\.Map(?:Get|Post|Put|Patch|Delete|Methods|Group)\("([^"]*)""").Select(match => match.Groups[1].Value)));
     }
 
     [Fact]
