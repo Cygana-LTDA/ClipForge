@@ -85,7 +85,7 @@ public sealed partial class SequenceGradeRenderTests
     }
 
     public static TheoryData<string> Joined => new(Together.Keys);
-    private static readonly GradeLayer Swing = new("luz", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, -.6), new(7, .6)] });
+    private static readonly GradeLayer Swing = new("luz", "adjust", Keys: new Dictionary<string, FinishKey[]> { ["exposure"] = [new(0, -.6), new(4, .6)] });
     /// <summary>Every way a mask lives with the rest of a grade.</summary>
     private static readonly Dictionary<string, GradeDocument> Together = new()
     {
@@ -96,7 +96,7 @@ public sealed partial class SequenceGradeRenderTests
         ["two masks"] = List(Lift(new([Person()])), new GradeLayer("outra", "adjust", Mask: new([Soft]), Values: new Dictionary<string, double> { ["exposure"] = -1 })),
         ["layer that moves"] = List(Swing with { Mask = new([Person(), Top(GradeMasks.Intersect)]) }),
         ["still mask after what moves"] = List(Swing, Lift(new([Top()]))),
-        ["strength that moves"] = List(Lift(new([Top()])) with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 0), new(7, 1)] } }),
+        ["strength that moves"] = List(Lift(new([Top()])) with { Keys = new Dictionary<string, FinishKey[]> { ["strength"] = [new(0, 0), new(4, 1)] } }),
         ["narrow curve"] = List(new GradeLayer("matiz", "adjust", Mask: new([Top()]), Values: new Dictionary<string, double> { ["skinHue"] = 80, ["contrast"] = 1.6 }))
     };
 
@@ -115,7 +115,7 @@ public sealed partial class SequenceGradeRenderTests
         }
         await RecordAsync("bt709", "tv");
         await CutOutAsync();
-        var plain = await DrawAsync(Document(Cut(First, 0, 8, 0, null)), 8);
+        var plain = await DrawAsync(Document(Cut(First, 0, 5, 0, null)), 5);
         prepared = (await File.ReadAllBytesAsync(recorded), await File.ReadAllBytesAsync(person), plain);
         return plain;
     }
@@ -129,15 +129,16 @@ public sealed partial class SequenceGradeRenderTests
         var grade = Together[name];
         Grading.Validate(grade);
         // Every render is a screen of 1080 by 1920: what stands still does not need many of them.
-        var frames = Grading.IsAnimated(grade) ? 8 : 4;
+        var frames = Grading.IsAnimated(grade) ? 5 : 2;
         var document = Document(Cut(First, 0, frames, 0, grade));
         var video = await DrawAsync(document, frames);
-        foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 4, 7 } : [1])
+        foreach (var frame in Grading.IsAnimated(grade) ? new[] { 0, 2, 4 } : [1])
             Assert.InRange(Off(video, frame, patch => GradeSteps.Compile(Grading.At(grade, frame), part => part.Type == GradeMasks.Person == OnPerson(patch) && part.Type == GradeMasks.Person ? 1
                 : part.Type != GradeMasks.Person && OnWindow(patch) ? 1 : 0)(Clip(Read(Patch(plain, frame, patch), Hd)))), 0, 2);
         // The same request gives the same bytes, and a piece that opens in the middle gives the same frames.
         Same(video, await DrawAsync(document, frames));
-        Same(video[(2 * Frame)..(4 * Frame)], await DrawAsync(document, 4, from: 2));
+        var (half, end) = (frames / 2, frames / 2 * 2);
+        Same(video[(half * Frame)..(end * Frame)], await DrawAsync(document, end, from: half));
     }
 
     /// <summary>Hard edges of colour, which the way to RGB and back changes by tens of levels.</summary>

@@ -181,16 +181,17 @@ public static partial class Grading
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
-            if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Cor, camada {layer.Id}: {GradeSteps.NotDrawn}");
-            var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
             var (whole, blend, fromBase, strength) = (type.Compile(layer, context), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
+            // Nothing to draw needs no picture of its mask: a new layer, or one whose keys pass by the neutral value at this frame.
+            if (whole is null && blend is null && !fromBase) continue;
+            if (layer.Mask is { } placed && !GradeMasks.IsColour(placed)) throw new ArgumentException($"Cor, camada {layer.Id}: {GradeSteps.NotDrawn}");
             if (type.First)
             {
                 if (whole is not null) conversions.Add(strength == 1 ? whole : colour => colour.Mix(whole(colour), strength));
                 continue;
             }
-            // A layer with nothing to change still draws when it is multiplied by the picture or brings the original back.
-            if (whole is null && blend is null && !fromBase) continue;
+            var keys = layer.Mask?.Parts.ToDictionary(part => part.Id, MaskRange.Key);
+            // With nothing to change, the layer is here because it is multiplied by the picture or brings the original back.
             steps.Add((original, below) =>
             {
                 var drawn = fromBase ? original : below;
