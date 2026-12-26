@@ -114,12 +114,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 ### Peças e padrões
 
-1. **Peça DataSound com dados reais.** Escolher as séries, com fonte, e aprovar a peça. (MOT S64)
-2. **Peças com a voz clonada.** As do Palco preto tech com a voz pt-BR v3 esperam a aprovação
-   (`artifacts\animation-f4-v3\`). Em 22/12 essa pasta não foi encontrada; só existe a `animation-f4`, de antes. Se
-   ele ainda quiser essas peças, gerar de novo. (MOT S70)
-3. **Uma peça por template da biblioteca.** Lousa dev, Pill na palavra-chave, Curiosidade pt-BR e Mapas só
-   têm exemplo com material de demonstração; falta a peça de cada um, aprovada. (MOT S71)
 4. **Tom do Sonify.** O mapeamento do tom no valor (`pitch`) foi inferido pelo nome do formato. Ouvir as
    referências e confirmar ou ajustar `minHz`, `maxHz`, `scale` e a forma de onda. (MOT S72)
 5. **Margens do lint.** São uma proposta tirada de números de terceiros. Rever com prévias no celular. (MOT, «A conferir»)
@@ -128,7 +122,6 @@ O que falta: `docs/melhorias-motor-animacao.md`. Valores por marca:
 
 10. **Lottie e fórmula.** À espera da resposta sobre os exemplos. Um arquivo Lottie real precisa ter a
     licença conferida antes. (MOT S62)
-12. **Trajetória da Lotus (2020, 2022, 2024, 2026).** Confirmar as datas antes de virar peça. (MOT S64)
 13. **Arquivos que faltam:** os seis PDFs dos manuais 2027; o logotipo da Lotus Squad em vetor, sem o qual
     o fecho da Lotus não sai; a versão certa do logotipo da Cygana, AtomX, Shiva e IRISAC em cada fundo; um
     PNG aprovado, com fundo transparente, de peças da Shiva; medidas reais para os gráficos. Os manuais iriam para uma
@@ -185,6 +178,36 @@ O que falta: `docs/melhorias-organizacao.md`.
 O que atrapalhou os agentes que implementaram os planos, de 21 a 24/12, e ainda não foi resolvido. O usuário pediu para
 manter aqui, com o código do plano que traz a solução. Quando uma for feita, apague aqui e lá.
 
+Os itens 163 a 190 vêm das cinco peças produzidas em 26/12/2026 (Pill, Curiosidade, DataSound, Lotus na horizontal e uma cena em
+pixel art), a pedido do usuário. Nenhuma dificuldade impediu uma peça. «Conferido» quer dizer que a linha foi vista no código; o resto é
+relato de quem produziu. Por onde começar: 163, 164, 165 e 166, que custaram mais tempo, e 181 e 182 antes de outra história em pixel art.
+
+### Narração e legenda
+
+163. **Frase curta sai errada, e o `narrative.json` não controla parágrafo nem pausa.** O `narrate` manda um parágrafo por frase; com duas a
+    cinco palavras, `voxcpm2:designed-ptbr` engole ou inventa sons. A pausa é sempre zero (conferido: `composer.py:412`), embora a API
+    aceite `pauseAfterMilliseconds`, e `narrative-method.md:129` diz que o programa põe de 150 a 300 ms. As três peças com voz escreveram
+    um script próprio. Pronto quando o `narrative.json` diz onde quebrar o parágrafo e quanto esperar, e cinco frases de até três palavras saem
+    reconhecidas na transcrição.
+164. **A transcrição padrão erra em português.** Sem configuração, usa o Whisper `small` (conferido: `NarrationTranscription.cs:39`). Com o `medium`
+    e as palavras do tema, uma peça foi de cerca de 20 palavras erradas para 2. Usar o `medium` em português quando já estiver instalado e dar o
+    texto do roteiro como pista em cada narração: `Worker:Hotwords` vale para o servidor inteiro. O mesmo áudio também sai com outra
+    grafia a cada revisão; transcrever cada trecho sozinho evitaria isso.
+165. **A legenda não pode ser corrigida.** Ela mostra o que o Whisper ouviu, e duas peças saíram com uma palavra diferente do roteiro. Falta usar a
+    grafia do roteiro aprovado quando a palavra casa em tempo e posição, e aceitar troca ou retirada por índice no documento. Pronto quando
+    uma palavra muda sem gerar áudio nem mexer no tempo dela.
+166. **Refazer um trecho da narração é sorteio.** A tomada nova acerta uma cena e estraga outra. Não dá para voltar à anterior nem escolher a semente
+    por parágrafo, e cada revisão cria outro projeto de animação, com as imagens importadas de novo. Guardar as tomadas de cada trecho e deixar
+    escolher. O `POST /api/narration-tests` ajuda a achar a semente, mas o `composer.py` não o oferece (conferido); dois de cinco testes
+    falharam com «timestamp de segmento inválido», sem nova tentativa.
+167. **`align` e corte por palavra.**
+    - Número por extenso não casa com algarismo («dois mil e vinte e seis» e «2026»), e a palavra cai na cena errada.
+    - O fim da última palavra encosta na seguinte e esconde a pausa real. Aparar pelo silêncio do áudio.
+    - `wordEnd` não aceita folga, e o texto sai da tela no quadro em que a fala acaba.
+    - O trecho mal falado só é avisado no fim, pelo `align`. Comparar com o texto logo depois da síntese.
+168. **Legenda sobre imagem clara some.** O kit `pixel` não tem faixa de fundo opcional, e o destaque rosa do `cygana` perde contraste no claro. Nos
+    templates, a legenda também não aceita começo e fim próprios.
+
 ### Fila e testes
 
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
@@ -222,6 +245,15 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
     - o `commit_paths.py` não aceita a página de arquitetura inteira: ela só entra por `--take`, mesmo quando só um agente a mudou;
     - `whisper_lock.py -- powershell Wait-Process` ensina à reserva a memória de quem só espera, não a do Whisper;
     - em Edição, a voz já limpa no cache não avisa a reserva, porque a conta da memória nunca incluiu o limpador.
+169. **Trabalho curto preso atrás de longo, com várias produções ao mesmo tempo.** Em 26/12: 7 s de trabalho esperaram 12 min, 1 min esperou 14 e
+    20 s esperaram 5 min 31 s. Medir junto com o item 117. Além da espera:
+    - a transcrição da narração ocupa a vaga da placa de vídeo, e os agentes relatam que o Whisper roda no processador;
+    - o `composer.py` só mostra «queued 0%», e `waitReason` vem vazio: falta dizer o lugar na fila ou o que ocupa a vaga;
+    - a estimativa do `narrate` apareceu como 40.000 s;
+    - desenho em navegador, sem placa, não tem linha própria: a mais parecida reserva 86% do processador e o trabalho usou 8%. Falta também
+      declarar processador e memória medidos na chamada;
+    - a primeira consulta de vozes numa cópia nova do servidor passou de 3 min, sem mostrar andamento;
+    - no `dev_server.py api`, a porta fica no fim de uma saída longa de migrações.
 157. **Exportar muitos cortes gasta memória demais.** Vale para a vertical e para o QC: a exportação deitada longa já sai em
     pedaços. O FFmpeg abre todos os trechos da sequência de uma vez, e cada um guarda quadros
     até a sua hora: 50 cortes simples de um original em 1080p usaram 3,5 GB, e em 4K passam de 4,4 GB (a conta dá 7,4 GB; num 4K de
@@ -239,9 +271,102 @@ manter aqui, com o código do plano que traz a solução. Quando uma for feita, 
 Relatos de quem fez os cinco vídeos, em `artifacts/melhorias-2026-12/historias/relatorios/`. O estúdio está em
 `pixelstudio/`, e o processo, na Skill `clipforge-story-animation`.
 
+181. **Sombra com forma própria.** O ator só liga ou desliga a sombra (conferido: `estudio.py:188`), e a luz de `focos` não projeta nenhuma
+    (conferido: `motor.py:628`). A solução da cena está no acervo (`acervo/objetos/sombra_com_forma.py`), mas depende da ordem interna de `cena()`
+    e repete a conta de luz do motor: se uma delas mudar, a sombra sai errada sem aviso. Levar ao estúdio, com forma, luz e tom escolhidos no
+    plano, e devolver o tom de cada ponto antes da cor. Faltam também:
+    - avisar quando a pessoa tem a sombra comum e a projetada ao mesmo tempo;
+    - a sombra seguir o passo do ator pelo nome;
+    - a silhueta em resolução maior, porque ampliada o cabelo vira chifre ou coroa;
+    - sombra pequena sobre objetos miúdos, que hoje se quebra e some.
+182. **Direção da luz no rosto de perto.** A luz vem sempre do alto, à esquerda (conferido: `gente/rosto.py:60`). O acervo já tem a luz de baixo
+    (`acervo/efeitos/luz_de_baixo.py`), feita completando funções em memória. Falta ser opção do `Close`.
+183. **Corpo, mãos e roupa.**
+    - Mão de perto por juntas, com pose livre: o estúdio só tem poses junto ao rosto, e `mao_solta` desenha uma por vez.
+    - Troca de duas mãos para uma sem que um braço suma de um quadro para o outro. Não resolvido na cena.
+    - Roupa comprida que se dobra no chão quando a pessoa agacha.
+    - Registro oficial para um corte de roupa novo: hoje só trocando função do módulo em memória.
+    - A semente do cabelo na ficha: os fios saem das letras do id (conferido: `gente/gente_cabeca.py:314`), e mudar o id muda o cabelo.
+    - Rosto reduzido no meio do plano perde a boca: redesenhar olhos e boca no tamanho final.
+    - Close só de frente e de perfil.
+184. **O `confere` e as folhas não mostram movimento.** Sombra que desliza e mão que se solta do puxador só apareceram olhando 12 quadros por
+    segundo. Falta um comando que grave essa folha por plano. E ainda:
+    - aceitar uma lista de planos: numa cena de 26 planos ele leva cerca de 3 min;
+    - marcar um aviso como intencional, para um novo não se perder entre os outros;
+    - reconhecer expressão registrada pela própria história, hoje acusada como inexistente.
+185. **Legenda de história sem voz.** A do estúdio segue o ritmo da voz e mostra um nome por plano. Falta o modo mudo, com o nome em cada fala.
+186. **Erros e avisos que não ajudam.**
+    - `Close(nome=...)` é ignorado sem aviso, e a boca para de falar. O `Ator` aceita o mesmo argumento.
+    - Vídeo criado num arquivo auxiliar derruba o render com «processo encerrado de repente», sem dizer que a variável `v` não foi achada.
+    - Script fora do `video.py` falha se `PIXELSTUDIO_FORMATO` não estiver definido ou se `_aplica` e `monta` não vierem antes, e o erro não diz o
+      que fazer.
+    - A folga das falas esticou três planos sem avisar.
+    - `letra_tela` com a largura da peça dá um erro interno do NumPy.
+    - O `final` não sobrescreve, o que é bom, mas só diz o nome novo na última linha.
+    - `acervo.py listar` falha no Python do sistema, por falta do NumPy, sem indicar a `.venv`.
+187. **Cenário e movimento.** A parede direita some em sala larga, sem aviso (conferido: `motor.py:328`, só com `dir<3`). Com `limpa=True`, luz fraca
+    na parede vira curvas grandes. O `Tremor` vai até 1,5 vaivém por segundo (conferido: `estudio.py:130`), pouco para mão nervosa.
+188. **Acervo e guias.** Não há tipo para uma técnica, como a da sombra. A folha não mostra efeito de close nem filtra só os itens novos. Peça de uma
+    história não serve como objeto comum sem importar o arquivo em cada lugar. `GENTE.md` e
+    `ROSTO.md` trazem medidas só da vertical. A voz projetada em português é masculina (conferido: `appsettings.json:52`), e história com mulher
+    fica sem voz (veja o item 24).
 
 ### Motor de animação
 
+170. **Peça sem narração não entra no `composer.py`.** O `narrative.json` exige narração, e o `save` só aceita projeto que já existe (conferido:
+    `composer.py:626`). Pronto com cena por duração no `narrative.json` e `save --new-project "Nome"`.
+171. **A API não devolve o relatório de áudio.** As Skills prometem `output.audio` (conferido: `references/audio.md:104` e `SKILL.md:302` do motor), mas a
+    resposta de `AnimationEndpoints.cs` não o traz. Incluir e mostrar no `composer.py render`.
+172. **`composer.py asset` recusa Lottie.** A API aceita `.json` (conferido: `AnimationAssetStore.cs:71`); a lista do comando, na linha 687, não.
+173. **Fonte que não é página da internet.** O `narrative.json` exige endereço HTTP, e história da própria empresa não tem. Conta própria também não
+    cabe em `data[]`, que pede endereço e pelo menos dois pontos.
+174. **Documentação e guias desencontrados.**
+    - O manifesto compilado fica atrás do código sem aviso.
+    - `brand/pixel.guide.ts:24` diz que o corte seco é a única transição do documento, e a v2 aceita outras (conferido).
+    - `lotus.guide.ts`, linhas 21, 27 e 30, conflita com outras regras, segundo o roteirista: voz do usuário, legenda e logotipo montado.
+    - Padrões que brigam com o kit `cygana`: o número da seta curva nasce laranja, que o guia proíbe, e o rótulo do `diagram.icon-draw` pede a
+      fonte manuscrita, que o kit não tem. O guia também não lista `curiosity.scene`.
+    - `character-script.md:17` diz que o motor não tem personagem, e ele tem `character.client` (conferido).
+    - `elements-perspective.md` não avisa que as cenas são só verticais (conferido).
+175. **Vídeo horizontal: faltam elementos.** Cenas em perspectiva, telas de aparelho, janela e terminal e o personagem só aceitam o vertical. A peça
+    horizontal usou placas verticais.
+176. **Templates fechados demais.** `curiosity.scene` e `story.*` não aceitam camada extra, nota de fonte nem legenda que comece no meio. O
+    `story.hook-reveal` fixa o texto em y 760. No `story.myth-truth`, a explicação (y 1360) bate na legenda (y 1380).
+177. **`media.image` pinta fundo opaco atrás de PNG transparente.** `background` tem padrão `bg` (conferido: `media/shared.ts:66`). Falta `none`.
+178. **Texto.**
+    - `text.marker-highlight` ignora quebra manual e espaço que não quebra.
+    - `text.kinetic-word-stack` à esquerda entra de fora da margem, gera erro no lint e não tem `x`.
+    - `text.scene-title` não tem `keywordColor`: num gráfico, a cor da marca apontou para a linha errada.
+    - `basic.text` não tem largura própria e pode quebrar fora da área segura.
+    - `text.formula-block` não encolhe para caber.
+    - `keyword-pill.scene` separa a vírgula que vem depois da palavra-chave (`keyword-pill/hook.ts`).
+    - `label.source-footnote` nasce em y 1746, fora da área segura (conferido).
+    - Rótulos do `curiosity.scene` são pequenos e de tamanho fixo.
+179. **Gráficos e DataSound.**
+    - O título da métrica escolhe o corpo pelo número de letras e deixa palavra solta na segunda linha (conferido: `MetricView.tsx:68`).
+    - `data.line-chart` não esconde a moldura, e o `motion.zoom-pulse` numa série sobreposta a amplia junto.
+    - `data.sprite-swarm` abre buracos quando a grade não fecha, e o tamanho do ponto depende da caixa.
+    - O layout `safe` do DataSound gera dois avisos fixos por métrica, que escondem os que importam.
+    - Só um `audio.sonify` por documento: comparar dois sons exige dois projetos e dois renders da mesma imagem.
+    - Não há como conferir o tom sem ouvir: exportar o tom por quadro. Quedas curtas quase não se ouvem.
+    - O ícone `baby` sorri, e em assunto triste falta uma versão neutra. O kit `atomx` não tem cores `data.*`.
+180. **Movimento e formas.**
+    - `media.ken-burns` não desliza com zoom 1, e a descrição do foco parece um deslocamento.
+    - `motion.zoom-pulse` cresce a partir do meio, sem ponto fixo.
+    - `basic.block` sempre entra com animação: falta um retângulo parado. Dois retângulos encostados mostram uma emenda.
+    - `diagram.curved-arrow` sempre desacelera no fim (`diagram/draw.ts:25`), e o número tem 28 px fixos (conferido: `CurvedArrow.tsx:58`).
+    - `diagram.tree` não abre cada folha numa palavra.
+    - O gesto da Lotus calcula o ângulo pelo índice, e não pela posição do bloco (conferido: `radialAngle`, em `brand/gesture.ts`).
+189. **Cenas prontas.**
+    - `data.timeline-scroll` refaz o passo anterior no começo da cena: falta dizer em que marco ela já começa parada.
+    - `scene.team-room` recusa pasta sem nome, e o nome reprova no lint por tamanho e contraste. As salas só trocam de tomada por palavra
+      (conferido: `scene/rooms/entry.ts:53`), o que não serve a peça sem voz.
+190. **Lint e imagem final.**
+    - A dissolvência mistura os textos da cena que sai e da que entra no mesmo lugar, sem aviso.
+    - Degradê escuro ganha faixas no MP4: no brilho da Lotus, saltos de 3 a 7 níveis, contra 1 ou 2 no original. Conserto provável, não testado:
+      `texture.grain` por cima.
+    - Efeitos sonoros continuam faltando no documento, e uma peça ficou sem os dela. (MOT S18)
+    - O motor não gera ilustração: as imagens de fundo de duas peças foram desenhadas em código, fora dele.
 140. **Canal novo sem marca e voz em português sem placa.** Todo kit visual é de uma marca, e criar um exige código. E a API só
     oferece, em português, vozes que usam a placa de vídeo: falta o Kokoro em português.
     Caminho previsto: o projeto descreve o kit num arquivo (cores, fontes, logo), com um kit neutro de partida. Em 25/12/2026 o
