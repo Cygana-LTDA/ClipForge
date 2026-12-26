@@ -118,11 +118,23 @@ public sealed class YoutubeDownloadService(IExternalProcessRunner runner, AppPat
         return
         [
             DownloaderStatus(ytDlp.Found, ytDlp.Version),
-            new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, null),
-            new("ffprobe", true, ffprobe.Found, ffprobe.Version, null),
+            new("FFmpeg", true, ffmpeg.Found, ffmpeg.Version, AnotherVersion("FFmpeg", ffmpeg.Version)),
+            new("ffprobe", true, ffprobe.Found, ffprobe.Version, AnotherVersion("ffprobe", ffprobe.Version)),
             new("Deno", false, deno.Found, deno.Version, "Runtime JavaScript recomendado"),
             new("Node.js", !deno.Found, node.Found, node.Version, deno.Found ? "Fallback compatível" : "Fallback JavaScript em uso")
         ];
+    }
+
+    /// <summary>Only a warning, never a refusal: another version usually works, and one that does not is hard to recognise by its error.
+    /// The number of the tested one is written once, in <c>Ffmpeg:TestedVersion</c>; <c>scripts/ffmpeg-version.ps1</c> reads the same place and says the same.</summary>
+    private string? AnotherVersion(string program, string? installed)
+    {
+        var tested = configuration["Ffmpeg:TestedVersion"];
+        // «ffmpeg version 9.0-full_build-www.gyan.dev Copyright…»: what comes after the hyphen says who built it.
+        if (string.IsNullOrWhiteSpace(tested) || installed?.Split(' ') is not [_, "version", var version, ..]) return null;
+        var number = version.Split('-')[0];
+        return number == tested ? null : $"Este computador tem o {program} {(number is "N" or "" ? version : number)}, e o ClipForge foi testado com o {tested}. " +
+            "Pode funcionar normalmente. Se um vídeo der erro ou sair diferente, comece por aqui.";
     }
 
     private DependencyStatus DownloaderStatus(bool found, string? version)

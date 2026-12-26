@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { youtubeNotice } from '../src/youtubeHealth.ts'
+import { ffmpegNotice, youtubeNotice } from '../src/youtubeHealth.ts'
 import type { YoutubeHealth } from '../src/youtubeHealth.ts'
 
 const at = '2026-12-25T13:00:00+00:00'
@@ -28,4 +28,10 @@ test('never checked says so, and a missing downloader warns', () => {
   assert.equal(seen(null), null)
   assert.equal(seen(null, false)?.tone, 'warning')
   assert.equal(youtubeNotice([]), null)
+})
+
+test('another FFmpeg shows the sentence of the API, and the tested one shows nothing', () => {
+  assert.equal(ffmpegNotice([{ name: 'FFmpeg', installed: true, note: 'Outra versão.' }]), 'Outra versão.')
+  assert.equal(ffmpegNotice([{ name: 'FFmpeg', installed: true, note: null }, { name: 'ffprobe', installed: true, note: 'Outra versão.' }]), null)
+  assert.equal(ffmpegNotice([]), null)
 })

@@ -4,7 +4,7 @@ import { audioDownloadHref, beginBatch, cancelDownloadJob, downloadAuthorization
 import { projectPath } from './navigation'
 import { formatTime } from './projectMedia'
 import { intervalProblem, readClock } from './sourceTime'
-import { youtubeNotice } from './youtubeHealth'
+import { ffmpegNotice, youtubeNotice } from './youtubeHealth'
 import type { YoutubeNotice } from './youtubeHealth'
 import './DownloadBatchPanel.css'
 
@@ -27,17 +27,25 @@ const isActive = (status: string) => activeStatuses.includes(status)
 const isReadyVideo = (item: DownloadBatch['items'][number]) =>
   item.format === 'video' && !!item.projectId && ['completed', 'existing'].includes(item.status)
 
-/** If YouTube is downloading. Read when the window opens and after each batch: a real download shows it before the daily check. */
+/** If YouTube is downloading, and if the FFmpeg is the tested one. Read when the window opens and after each batch: a real download shows it before the daily check. */
 function YoutubeStatus({ open, batchesEnded, onImportFile }: { open: boolean; batchesEnded: number; onImportFile: () => void }) {
   const [notice, setNotice] = useState<YoutubeNotice | null>(null)
+  const [ffmpeg, setFfmpeg] = useState<string | null>(null)
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    void listDependencies(controller.signal).then(found => setNotice(youtubeNotice(found))).catch(() => {
+    void listDependencies(controller.signal).then(found => { setNotice(youtubeNotice(found)); setFfmpeg(ffmpegNotice(found)) }).catch(() => {
       if (!controller.signal.aborted) setNotice({ tone: 'neutral', text: 'Não foi possível saber como está o YouTube.' })
     })
     return () => controller.abort()
   }, [open, batchesEnded])
+  return <>
+    <YoutubeLine notice={notice} onImportFile={onImportFile} />
+    {ffmpeg && <p role="status" className="youtube-status" data-tone="neutral">{ffmpeg}</p>}
+  </>
+}
+
+function YoutubeLine({ notice, onImportFile }: { notice: YoutubeNotice | null; onImportFile: () => void }) {
   if (!notice) return null
   const at = notice.at && new Date(notice.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   if (notice.tone !== 'warning') return <p role="status" className="youtube-status" data-tone={notice.tone}>{notice.text}{at && (notice.tone === 'quiet' ? ` · visto em ${at}` : ` Visto em ${at}.`)}</p>

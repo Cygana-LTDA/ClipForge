@@ -118,6 +118,29 @@ public sealed class YtDlpHealthTests : IDisposable
         Assert.Null((await Diagnosis()).Health);
     }
 
+    [Theory]
+    [InlineData("ffmpeg version 9.0-full_build-www.gyan.dev Copyright (c) 2000-2026", null)]
+    [InlineData("ffmpeg version 9.0 Copyright (c) 2000-2026", null)]
+    [InlineData("ffmpeg version 9.1.2-essentials_build Copyright (c) 2000-2027", "9.1.2")]
+    [InlineData("ffmpeg version N-118000-gabc123 Copyright (c) 2000-2026", "N-118000-gabc123")]
+    [InlineData("something else", null)]
+    public async Task Another_FFmpeg_is_a_warning_with_both_versions_and_never_a_missing_program(string installed, string? named)
+    {
+        _settings["Ffmpeg:TestedVersion"] = "9.0";
+        _runner.Version = installed;
+        var status = (await Youtube().CheckDependenciesAsync(default)).Single(item => item.Name == "FFmpeg");
+        Assert.Equal((true, installed), (status.Installed, status.Version));
+        if (named is null) Assert.Null(status.Note);
+        else Assert.StartsWith($"Este computador tem o FFmpeg {named}, e o ClipForge foi testado com o 9.0.", status.Note);
+    }
+
+    [Fact]
+    public void The_tested_FFmpeg_is_written_in_the_settings_of_the_application()
+    {
+        var settings = new ConfigurationBuilder().AddJsonFile(RepositoryRoot.PathOf("backend", "src", "ClipForge.Api", "appsettings.json")).Build();
+        Assert.Matches(@"^\d+(\.\d+)+$", settings["Ffmpeg:TestedVersion"]);
+    }
+
     private int _files;
     private Task<string> Download(YoutubeDownloadService youtube) =>
         youtube.DownloadToFileAsync(Url, "720p", Path.Combine(_root, "videos", $"{_files++}.mp4"), _ => { }, default);
