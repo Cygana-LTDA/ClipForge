@@ -139,7 +139,7 @@ PERSON_FILES = (r"verticalad/scripts/(adpaths|recorte/matte|comum/(adlib|build_c
 # {example of the Core: test of the screen that reads the same one}
 SCREEN_EXAMPLES = {"caption-contrast": "captionContrast", "color-curves": "sequenceColor", "source-framing": "sequenceFraming", "word-box": "sequenceWordBox"}
 # The tests of the ad that open the documents the Core refuses or accepts.
-AD_EXAMPLES = ["test_ad_color.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
+AD_EXAMPLES = ["test_ad_color.py", "test_edit_shared_cases.py", "test_caption_face_checked.py", "test_caption_hide.py", "test_layers.py", "test_picture_takes.py", "test_redact.py"]
 
 # formats/formats.json and its copies in code: a change there has to prove that they still agree, and nothing else.
 # A module that starts to draw with the formats adds its own tests: the pixel art studio takes its canvas from here.
@@ -212,10 +212,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
      {"api": SCHEDULER_FILTER}),
     (r"backend/(src/ClipForge\.Api/Services/Scheduling/|tests/ClipForge\.Api\.Tests/((Machine)?Scheduler|JobMemory))",
      {"scheduler": SCHEDULER_TESTS}),
-    (r"verticalad/(scripts/comum/adlib\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
+    (r"verticalad/(scripts/comum/(adlib|capstyle)\.py|tests/fixtures/(edit-v2|captions|overlay)/)",
      {"core": ["--filter", "FullyQualifiedName~VerticalAdEdit"]}),
     (r"verticalad/tests/fixtures/music-anchor/", {"core": ["--filter", "FullyQualifiedName~VerticalAdDropAnchor"]}),
-    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py"]}),
+    (r"backend/src/ClipForge\.Core/.*VerticalAd", {"vertical-ad": ["test_edit_v2.py", "test_edit_shared_cases.py"]}),
     # the colour of the ad is the one of the Core, through a small program
     (r"backend/tools/ClipForge\.Color/", {"core": ["--filter", "FullyQualifiedName~ColorProgram"], "vertical-ad": ["test_ad_color.py"]}),
     (r"backend/src/ClipForge\.Core/Color/", {"vertical-ad": ["test_ad_color.py"]}),

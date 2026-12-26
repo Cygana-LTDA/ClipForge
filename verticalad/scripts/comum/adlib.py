@@ -1061,7 +1061,7 @@ def _is_number(v) -> bool:
 
 
 def validate_frame(fr, where: str) -> dict:
-    """Type check of a v2 `frame` object (global or per take). Every field is optional; a per-take
+    """Type check of a `frame` object (global or per take; what v1 ignores is taken out before). Every field is optional; a per-take
     frame replaces only the fields it names. Unknown keys are errors: a typo such as `cropx` would
     otherwise be ignored and the take rendered with the inherited crop."""
     if not isinstance(fr, dict):
@@ -1678,7 +1678,12 @@ def _edit_from_data(path: Path, d: dict, version: int, dups: dict) -> Edit:
             q = Path(d["source"])
             sources[MAIN_SOURCE_ID] = Source(MAIN_SOURCE_ID, d["source"], q if q.is_absolute() else path.parent / q,
                                              d.get("tonemap", "auto"))
-        global_frame = d.get("frame") or {}
+        # v1 keeps its historical reading, as in ClipForge.Core: null (the object or a field) means absent and unknown
+        # names are ignored. The fields themselves follow the v2 rule: a crop of 10.5 was cut to 10 without a word.
+        frame = {} if d.get("frame") is None else d["frame"]
+        if isinstance(frame, dict):
+            frame = {key: v for key, v in frame.items() if key in FRAME_KEYS and v is not None}
+        global_frame = validate_frame(frame, "edit.json frame")
     else:
         sources = _load_sources(d, path.parent, dups, path)
         global_frame = validate_frame(d.get("frame", {}), "edit.json frame")
