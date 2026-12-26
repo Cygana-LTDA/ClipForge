@@ -122,8 +122,8 @@ public static class SequenceAssemblyContract
             // Where a grade goes, and the routes around it. The ones that begin with /api belong to the computer; the others, to the project.
             gradeUse = new
             {
-                segment = "finish-video.settings.grade", sequence = "grade-sequence.settings", notInSequence = new[] { "hdr", "log", "lut technical" }, notAnimated = new[] { "hdr", "log" },
-                routes = new { source = "GET color/source", notices = "POST color/notices", tables = "POST color/table", cube = "POST color/cube", luts = "/api/color/luts", styles = "/api/color/styles" },
+                segment = "finish-video.settings.grade", sequence = "grade-sequence.settings", notInSequence = new[] { "hdr", "log", "lut technical", "mask" }, notAnimated = new[] { "hdr", "log" },
+                routes = new { source = "GET color/source", notices = "POST color/notices", tables = "POST color/table", cube = "POST color/cube", mask = "POST revisions/{revisionId}/segments/{segmentId}/color/mask", skinMask = "POST color/skin-mask", luts = "/api/color/luts", styles = "/api/color/styles" },
                 // They only propose; accepting is a common finish-video, which comes ready in each answer.
                 automatic = new
                 {

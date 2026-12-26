@@ -189,6 +189,29 @@ public sealed class SequenceGradeTests : IDisposable
         Assert.Equal(1800, grade.GetProperty("gradeMotion").GetProperty("maxFrames").GetInt32());
     }
 
+    /// <summary>A mask ends where the colour of the segment ends: the fit, the text and the graphics are the lines of a video without one. And what is only for masks
+    /// changes nothing of who has none.</summary>
+    [Fact]
+    public void AMaskStaysInsideTheColourOfItsSegment()
+    {
+        (IReadOnlyList<string> Arguments, string Graph) Ready(GradeDocument? grade) => new SequenceRenderPlan(Document(grade), new Dictionary<Guid, EditDocument>())
+            { Color = new("bt709", "tv"), Recording = (1920, 1080), People = new(new(Guid.NewGuid(), "fonte.mp4", new string('a', 64), 0, 1, []), (1920, 1080), new Dictionary<(int, long), string?>()) }
+            .Compile("fonte.mp4", new("segment", 0, 10, [], null, null, null), "saida.mp4", video: true, audio: false, measure: false, image: false, wave: false, grades: new List<GradeFile>());
+        foreach (var grade in new[] { null, Still(.5) })
+        {
+            var plain = Compile(Document(grade), new("bt709", "tv"), new List<GradeFile>());
+            Assert.Equal(plain.Graph, Ready(grade).Graph);
+            Assert.Equal(plain.Arguments, Ready(grade).Arguments);
+        }
+        // The splits of the pictures of the mask are written after its last line.
+        static string[] After(string graph) => [.. graph.Split(";\n").SkipWhile(line => !line.StartsWith("[graded0]", StringComparison.Ordinal))];
+        var whole = Still(.5);
+        var masked = Ready(whole with { Layers = [whole.Layers[0] with { Mask = new([new("janela", "ellipse")]) }] }).Graph;
+        Assert.Contains("maskedmerge", masked);
+        Assert.NotEmpty(After(masked));
+        Assert.Equal(After(Ready(whole).Graph), After(masked));
+    }
+
     private static GradeDocument Still(double exposure) => new(1, 1, [new("base", "adjust", Values: new Dictionary<string, double> { ["exposure"] = exposure })]);
 
     private static GradeDocument Moving(FinishKey[] exposure) =>

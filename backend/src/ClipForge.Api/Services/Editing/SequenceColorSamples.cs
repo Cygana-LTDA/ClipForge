@@ -29,15 +29,19 @@ internal sealed record ColorPicture(int Width, int Height, ushort[] Rgb)
 
     /// <summary>The frame in ordinary eight bits, through the layers.</summary>
     /// <param name="pixel">Null leaves the colours of the recording.</param>
-    internal ShotFrame Through(GradePixel? pixel, CancellationToken ct)
+    internal ShotFrame Through(GradePixel? pixel, CancellationToken ct) => ThroughAt(pixel is null ? null : (colour, _, _) => pixel(colour), ct);
+
+    /// <param name="pixel">The colour and the centre of the point, in pixels of this picture.</param>
+    internal ShotFrame ThroughAt(Func<Rgb, double, double, Rgb>? pixel, CancellationToken ct)
     {
         var made = new byte[Rgb.Length];
         Parallel.For(0, Height, new ParallelOptions { CancellationToken = ct }, y =>
         {
-            for (var at = 3 * y * Width; at < 3 * (y + 1) * Width; at += 3)
+            for (var x = 0; x < Width; x++)
             {
+                var at = 3 * (y * Width + x);
                 Rgb colour = new(Rgb[at] / 65535d, Rgb[at + 1] / 65535d, Rgb[at + 2] / 65535d);
-                if (pixel is not null) colour = pixel(colour);
+                if (pixel is not null) colour = pixel(colour, x + .5, y + .5);
                 (made[at], made[at + 1], made[at + 2]) = (Code(colour.R), Code(colour.G), Code(colour.B));
             }
         });

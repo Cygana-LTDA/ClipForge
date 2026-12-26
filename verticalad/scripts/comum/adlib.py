@@ -174,6 +174,11 @@ def validate_color_document(g: dict) -> None:
             raise ValueError(f"edit.json grade.{key} must be a whole number, got {g.get(key)!r}")
     if not isinstance(g.get("layers"), list) or not all(isinstance(layer, dict) for layer in g["layers"]):
         raise ValueError("edit.json grade.layers must be a list of layers")
+    # A mask needs a picture of its own, and the ad draws tables of colours only. A layer that is off draws nothing and passes.
+    masked = next((layer for layer in g["layers"] if layer.get("mask") is not None and layer.get("enabled", True) is not False), None)
+    if masked is not None:
+        raise ValueError(f"edit.json grade: o anúncio vertical ainda não desenha máscara (mask), e a camada {masked.get('name') or masked.get('id')} tem uma. "
+                         "Tire a máscara ou desligue a camada com \"enabled\": false.")
     if "vignette" in g and not (_is_number(g["vignette"]) and 0 <= g["vignette"] <= 1):
         raise ValueError(f"edit.json grade.vignette must be a number in [0, 1], got {g['vignette']!r}")
 

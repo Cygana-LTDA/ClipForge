@@ -90,8 +90,10 @@ internal static class SequenceReframing
     internal static PersonSeam Seam(ReframeShot before, ReframeShot shot) => before.Start + before.Length != shot.Start ? PersonSeam.Apart
         : before.Range.StreamIndex == shot.Range.StreamIndex && Math.Abs(shot.Range.StartPts - before.Range.EndPts) < shot.FrameTicks ? PersonSeam.Same : PersonSeam.Skip;
 
-    private static FollowObservation[] Observations(IReadOnlyList<ReframeSample> samples, long start, bool manual) =>
-        samples.Select(sample => sample.Region is { } region && sample.Gap is null && (manual || sample.Confidence >= MinConfidence)
+    internal static bool Sees(ReframeSample sample, bool manual = false) => sample.Region is not null && sample.Gap is null && (manual || sample.Confidence >= MinConfidence);
+
+    internal static FollowObservation[] Observations(IReadOnlyList<ReframeSample> samples, long start, bool manual) =>
+        samples.Select(sample => Sees(sample, manual) && sample.Region is { } region
             ? new FollowObservation(sample.Frame - start, region.X, region.Y, region.Right, region.Bottom)
             : new(sample.Frame - start, 0, 0, 0, 0, sample.Gap switch
             {

@@ -40,7 +40,8 @@ public static class GradeWhitePicker
         if (grade.Layers[index].Type != "adjust") throw new ArgumentException("O conta-gotas escreve temperatura e matiz, que só existem numa camada adjust.");
         var before = grade.Layers.Take(index);
         if (grade.Layers[index].Input == GradeBlend.Base) before = before.Where(layer => GradeLayerTypes.Default.TryGet(layer.Type, out var type) && type.First);
-        return Grading.Compile(Grading.At(grade with { Layers = [.. before] }, clock), context);
+        // Nobody here knows on which side of a mask the patch is. The white comes before the corrections of a part of the picture, so what is left out is almost always nothing.
+        return Grading.Compile(Grading.At(grade with { Layers = [.. before.Where(layer => !GradeSteps.IsPlaced(layer))] }, clock), context);
     }
 
     /// <summary>The numbers whose white is the colour of this light, or null when they are out of the range of the controls.</summary>

@@ -45,6 +45,14 @@ def test_somebody_else_never_takes_the_place_of_a_person_who_left():
     assert abs(centre(result[-1]) - 92) <= 3
 
 
+def test_a_person_marked_in_the_middle_is_followed_to_both_ends(tmp_path):
+    path = [10 + 3 * index for index in range(20)]
+    for index, x in enumerate(path):
+        (tmp_path / f"scan-{index:03d}.ppm").write_bytes(f"P6\n{W} {H}\n255\n".encode() + picture(x, 90).tobytes())
+    seen = detect.follow([[index] for index in range(20)], tmp_path, {**REGION, "x": path[8] / W}, 8)
+    assert all(abs(centre((item["region"],)) - (x + 8)) <= 3 for item, x in zip(seen, path))
+
+
 def test_the_command_reads_the_scan_and_reports_one_observation_per_burst(tmp_path, monkeypatch, capsys):
     for index, x in enumerate([10, 13, 16, None, None, None]):
         header = f"P6\n{W} {H}\n255\n".encode()
