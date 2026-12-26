@@ -133,6 +133,7 @@ public sealed class VerticalAdEditVariantsTests
     [InlineData("edit-v2-invalid-color-document-unknown-key.json", "unknown_property", "$.grade.brilho")]
     [InlineData("edit-v2-invalid-color-document-without-layers.json", "invalid_grade", "$.grade")]
     [InlineData("edit-v2-invalid-color-document-film.json", "invalid_grade", "$.grade")]
+    [InlineData("edit-v2-invalid-color-document-mask.json", "invalid_grade", "$.grade")]
     public void A_clipforge_grade_mixed_or_incomplete_is_rejected(string fixture, string code, string path) =>
         Assert.Contains(VerticalAdEditContract.Parse(VerticalAdEditContractTests.Read(fixture)).Errors, error => error.Path == path && error.Code == code);
 
@@ -144,6 +145,16 @@ public sealed class VerticalAdEditVariantsTests
         Assert.True(Parse(doc).IsValid);
         doc["grade"]!["grain"]!["enabled"] = true;
         Assert.Contains(Parse(doc).Errors, error => error.Code == "invalid_grade" && error.Message.Contains("anúncio vertical ainda não desenha grão de filme"));
+    }
+
+    [Fact]
+    public void A_mask_of_a_clipforge_grade_passes_only_on_a_layer_that_is_off()
+    {
+        var doc = Irisac();
+        doc["grade"] = JsonNode.Parse("""{"version":1,"mathVersion":1,"layers":[{"id":"rosto","type":"adjust","enabled":false,"mask":{"parts":[{"id":"j","type":"ellipse"}]}}]}""");
+        Assert.True(Parse(doc).IsValid);
+        doc["grade"]!["layers"]![0]!["enabled"] = true;
+        Assert.Contains(Parse(doc).Errors, error => error.Code == "invalid_grade" && error.Message.Contains("ainda não desenha máscara (mask), e a camada rosto"));
     }
 
     [Fact]

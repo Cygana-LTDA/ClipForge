@@ -69,7 +69,7 @@ public static class GradeNotices
         foreach (var layer in grade.Layers.Where(Grading.On))
         {
             void Say(string code, string message) => notices.Add(new(layer.Id, code, message));
-            if (layer.Mask is not null) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
+            if (GradeSteps.IsPlaced(layer)) Say("mask", "A máscara não vai: uma LUT não sabe em que parte da imagem está. A camada valeria para a imagem inteira.");
             if (layer.Keys?.Where(pair => pair.Value.Any(point => point.Value != pair.Value[0].Value)).Select(pair => pair.Key).ToArray() is { Length: > 0 } moving)
                 Say("animation", $"A animação não vai ({string.Join(", ", moving)}): uma LUT guarda um momento só.");
             if (GradeStages.IsConversion(layer) || GradeStages.IsLut(layer) && layer.Options?.GetValueOrDefault("role") == LutLayer.Technical)
@@ -83,7 +83,7 @@ public static class GradeNotices
         // A file smaller than the table of the picture bends less than the colour does, also with no imported table inside: in Log with 17 points, 14 levels.
         if (folded ? find is not null : size < needed)
         {
-            var fit = GradeStages.Fold(Grading.Compile(Grading.At(grade, 0), find is null ? null : CubeLut.Context(find)), size ?? needed, ct);
+            var fit = GradeStages.Fold(Grading.Compile(Grading.At(GradeSteps.Everywhere(grade), 0), find is null ? null : CubeLut.Context(find)), size ?? needed, ct);
             if (!folded && fit.Ninetynine > 1)
                 notices.Add(new(null, "precision", string.Create(CultureInfo.GetCultureInfo("pt-BR"), $"Com {size} pontos, o arquivo perde precisão: até {fit.Ninetynine:F1} níveis de 255 em 99% das cores, e {fit.Worst:F1} no pior caso. Com {needed}, ele sai como no vídeo.")));
             else if (folded && !fit.Fits)

@@ -21,9 +21,7 @@ public sealed partial class SequenceReviewRenderer
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "reframing");
         if (manual) return new("", directory, "explicit-source-region-v1", true);
-        var configured = configuration?["Worker:PythonExecutable"] ?? "python";
-        var python = Path.IsPathFullyQualified(configured) || configured == "python" ? configured :
-            Path.GetFullPath(configured, Path.GetFullPath(Path.Combine(environment?.ContentRootPath ?? ".", "../../..")));
+        var python = Python(configuration, environment);
         if (DetectorFiles.Any(file => !File.Exists(Path.Combine(directory, file))))
             return new(python, directory, "detector-scripts-unavailable", false);
         var hashes = new List<string>();
@@ -302,13 +300,13 @@ public sealed partial class SequenceReviewRenderer
     }
 
     private async Task<ReframeSample[]> DetectAsync(ReframeDetector detector, long start, long[][] bursts,
-        long[] positions, string work, SequenceReframeRegion? person, CancellationToken ct)
+        long[] positions, string work, SequenceReframeRegion? person, CancellationToken ct, long from = 0)
     {
         const string input = "bursts.json";
         await File.WriteAllTextAsync(Path.Combine(work, input),
             SequenceReviewJson.Write(bursts.Select(burst => burst.Select(frame => Array.BinarySearch(positions, frame)))), ct);
         string[] target = person is null ? [] : ["--follow", .. new[] { person.X, person.Y, person.Width, person.Height }
-            .Select(value => value.ToString("R", CultureInfo.InvariantCulture))];
+            .Select(value => value.ToString("R", CultureInfo.InvariantCulture)), "--from", Array.BinarySearch(positions, from).ToString(CultureInfo.InvariantCulture)];
         // Searching the whole picture for someone who left costs about a third of a second per frame of the scan.
         var result = await runner.RunAsync(detector.Python, ["-B", Path.Combine(detector.Directory, "detect.py"), input, .. target],
             ct, work, TimeSpan.FromMinutes(person is null ? 2 : 5));

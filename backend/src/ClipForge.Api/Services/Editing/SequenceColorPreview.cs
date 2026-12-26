@@ -44,7 +44,9 @@ internal static class SequenceColorPreview
         if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("segment", out _) && !body.TryGetProperty("sequence", out _)) return new(Read(body), null, false);
         if (body.EnumerateObject().FirstOrDefault(field => field.Name is not ("segment" or "sequence")) is { Value.ValueKind: not JsonValueKind.Undefined } other)
             throw new ArgumentException($"Envie só segment e sequence, sem {other.Name}.");
-        return new(One("segment"), One("sequence"), true);
+        var whole = One("sequence");
+        if (whole is not null) SequenceFinishing.RequireNoMasks(whole);
+        return new(One("segment"), whole, true);
 
         GradeDocument? One(string name) => body.TryGetProperty(name, out var grade) && grade.ValueKind != JsonValueKind.Null ? Read(grade) : null;
     }
@@ -54,10 +56,14 @@ internal static class SequenceColorPreview
     /// Nearly always there is one, and its size is also the cube root of a twelfth of the bytes.</summary>
     /// <param name="draft">For the moment in which the hand moves a control of the conversion itself: its table has <see cref="DraftSize"/> points, not 129.</param>
     /// <param name="reread">The picture on the screen was read as BT.601 and the render reads BT.709: the first table takes one to the other.</param>
+    /// <returns>When some mask needs a picture, the tables of each of <see cref="Steps"/>, one after the other.</returns>
     internal static (int[] Sizes, byte[] Values) Tables(GradeDocument grade, long clock, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct, bool reread = false, bool draft = false)
     {
         if (clock < 0) throw new ArgumentException("frame: informe o quadro do relógio da animação, a partir de 0.");
-        var stages = SequenceGrades.Stages(grade, luts, ct);
+        var steps = GradeSteps.HasPlaces(grade) ? GradeSteps.Of(grade).Steps : null;
+        // The other matrix is put right in the first table, and a mask in the first step would mix it with a picture that was not.
+        if (reread && steps is [{ Mixes: true }, ..]) throw new ArgumentException("A gravação está em Log e a primeira camada tem máscara. Ponha a conversão (log) antes dela, ou use a imagem do quadro.");
+        var stages = steps?.SelectMany(step => SequenceGrades.Stages(step.Part, luts, ct)).ToArray() ?? SequenceGrades.Stages(grade, luts, ct);
         // An imported table keeps its points: with others, its corners would be cut.
         if (draft) stages = [.. stages.Select(stage => SequenceGrades.Tables(stage.Part).Any() ? stage : stage with { Size = stage.Size == GradeTable.MaxSize ? DraftSize : stage.Size })];
         var values = new byte[stages.Sum(stage => SequenceGrades.TableBytes(stage.Size))];
@@ -73,6 +79,14 @@ internal static class SequenceColorPreview
             place += table.Length;
         }
         return ([.. stages.Select(stage => stage.Size)], values);
+    }
+
+    /// <summary>How the tables of a grade with masks join. Null without one: then they only follow each other.</summary>
+    internal static ColorSteps? Steps(GradeDocument grade, IReadOnlyDictionary<string, CubeLut>? luts, CancellationToken ct)
+    {
+        if (!GradeSteps.HasPlaces(grade)) return null;
+        var plan = GradeSteps.Of(grade);
+        return new(plan.Base, [.. plan.Steps.Select(step => new ColorStep(SequenceGrades.Stages(step.Part, luts, ct).Count, step.FromBase, step.Mask is null ? null : step.LayerId, step.Strength))]);
     }
 
     /// <summary>The item of the original that a segment shows at a frame of the sequence.</summary>
@@ -157,15 +171,22 @@ public sealed partial class SequenceReviewService
     /// <param name="whole">The grade of the sequence, which comes after the one of the segment and whose keys count the frames of the sequence.</param>
     internal async Task<byte[]> ColorFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument? grade, long? clock, CancellationToken ct, GradeDocument? whole = null)
     {
-        var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
-        if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
-        var now = clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0);
+        var (track, item, now) = Place(document, segmentId, frame, clock);
+        if (grade is not null && GradeSteps.HasPlaces(grade))
+            return await MaskedAsync(document, segmentId, frame, whole is null ? [grade] : [grade, whole], GradeMasks.NeedsPerson(grade), (plan, spec, source, work, token) =>
+                renderer.MaskedFrameAsync(plan, spec, whole is null ? [(grade, now)] : [(grade, now), (whole, frame)], source, work, token), ct);
         SequenceColorLook[] looks = [await LookAsync(grade, now, ct), await LookAsync(whole, frame, ct)];
-        // Only the original is read, so nothing else of the composition is opened or checked.
-        return await ImageAsync(document with { Broll = null, Graphics = null }, (plan, source, work, token) =>
+        // Only the original is read, so nothing else of the composition is opened or checked: a saved colour whose imported table is not here has to be seen to be changed.
+        return await ImageAsync(document with { Broll = null, Graphics = null, Assembly = Uncoloured(document.Assembly) }, (plan, source, work, token) =>
             renderer.ColorFrameAsync(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), looks, source, work, token),
             "Não foi possível ler este quadro do trecho.", ct);
     }
+
+    private static SequenceAssembly? Uncoloured(SequenceAssembly? assembly) => assembly is null ? null : assembly with
+    {
+        Grade = null,
+        Segments = [.. assembly.Segments.Select(segment => segment.VideoFinish is { } finish ? segment with { VideoFinish = finish with { Settings = finish.Settings with { Grade = null } } } : segment)]
+    };
 
     /// <summary>The same frame as the finished video has it, with everything over it: the only image that shows the grain, which belongs to the screen and not to the recording.
     /// It is drawn by the graph of the export.</summary>

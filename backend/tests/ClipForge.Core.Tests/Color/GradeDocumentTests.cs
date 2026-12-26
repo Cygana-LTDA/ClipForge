@@ -50,8 +50,8 @@ public sealed class GradeDocumentTests
         Refused("tipo desconhecido (sepia-2). Use adjust", One(new("a", "sepia-2")));
         Refused("Cor, camada a: strength: use um valor entre 0 e 1", One(new("a", "adjust", Strength: 1.2)));
         Refused("strength", One(new("a", "adjust", Strength: double.NaN)));
+        Refused("de 1 a 8 partes", One(Layer(""","mask":{"parts":[]}""")));
         foreach (var name in new[] { "", " Céu", "duas\\nlinhas", new string('x', 61) }) Refused("name: use de 1 a 60 letras", One(Layer($$""","name":"{{name}}" """)));
-        Refused("máscara (mask) ainda não existe", One(Layer(""","mask":{"shape":"ellipse"}""")));
         Refused("blend: use normal, multiply, screen, overlay, soft-light, color, luminosity", One(Layer(""","blend":"dodge" """)));
         Refused("input: use previous, base", One(Layer(""","input":"original" """)));
         Refused("controle que não existe (brilho). Use exposure, temperature", One(Layer(""","values":{"brilho":1}""")));

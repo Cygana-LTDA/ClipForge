@@ -38,9 +38,11 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
 
     /// <param name="grades">Receives the colour tables the graph names. Whoever runs FFmpeg writes them in its folder first
     /// (<see cref="SequenceGrades.WriteAsync"/>); null refuses a segment with a grade.</param>
+    /// <param name="draw">With <paramref name="sourceVideo"/>, what is put on the picture as soon as it is decoded. It returns the label of the new one.</param>
     internal (IReadOnlyList<string> Arguments, string Graph) Compile(string sourcePath, SequenceReviewSpec spec, string output,
         bool video, bool audio, bool measure, bool image, bool wave, IReadOnlyList<string>? outputArguments = null,
-        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null, string pixels = "yuv420p")
+        bool sourceVideo = false, bool nearWindow = false, ICollection<GradeFile>? grades = null, string pixels = "yuv420p",
+        Func<DecodedPicture, string>? draw = null)
     {
         var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", measure ? "info" : "error", "-nostats",
             "-xerror", "-n", "-copyts", "-filter_complex_threads", "2" };
@@ -62,8 +64,8 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         if (audio)
             graph.Add(SoundBed(windowSamples));
 
-        // The last track with a picture of the original: the B-roll, the graphics and the texts are laid over its grain, and have none.
-        var filmed = tracks.LastOrDefault(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId);
+        // The tracks with a picture of the original: the B-roll, the graphics and the texts are laid over the grain of the last one, and have none.
+        var filmed = tracks.Where(track => track.Kind == "video" && track.Id != SequenceBroll.TrackId && track.Id != SequenceGraphics.TrackId).ToArray();
 
         foreach (var track in tracks)
         {
@@ -110,6 +112,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
                             throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
                         picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
+                        if (draw is not null) picture = draw(new(graph, picture, Open, () => Person(graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
                         continue;
                     }
                     var transition = entry?.VideoFinish?.Settings.Transition;
@@ -157,10 +160,10 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                     sound.Add($"[{label}]");
                 }
             }
-            if (ReferenceEquals(track, filmed) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
+            if (ReferenceEquals(track, filmed.LastOrDefault()) && !sourceVideo && SequenceGrades.Of(Document).Any(GradeEffects.Grains))
             {
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                picture = Grained(graph, picture, track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame && item.Source is not null), spec, grades, Open);
+                picture = Grained(graph, picture, Uppermost(filmed, spec), spec, grades, Open);
             }
         }
         if (video)
@@ -172,7 +175,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
             // A white sentinel closes a black interval at the exclusive EOF. Trim it before encoding.
             var black = measure
                 ? $",tpad=stop=1:color=white,blackdetect=d=0:pic_th=0.98:pix_th=0.10,trim=end_frame={windowFrames}" : "";
-            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange ? "scale=out_range=tv," : "")}format={pixels}{captions}{black}[video]");
+            graph.Add($"[{picture}]settb=1/{Fps},setpts=N,{(FullRange && pixels.Length > 0 ? "scale=out_range=tv," : "")}{(pixels.Length > 0 ? $"format={pixels}" : "null")}{captions}{black}[video]");
         }
         var music = audio ? MusicBranch(spec, args, ref nextInput) : null;
         if (music is not null)
@@ -233,16 +236,22 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
         {
             var segment = segments[item.SegmentId];
             var range = item.Source!;
-            var stream = streams[range.StreamIndex];
             // A held frame is asked for before the segment it belongs to is drawn. From the same input, FFmpeg would read that segment
             // to its end and keep every decoded frame of it, at the size of the original, until each one was drawn.
             var input = held ? OpenOriginal(segment, from) : InputFor(segment);
-            var lead = item.Start - segment.StartFrame;
-            graph.Add($"[{input}:{stream.Index}]settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
-                $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
-                $"tpad=start={lead}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
-                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS,{SquarePixels}setsar=1[raw{i}]");
+            graph.Add($"[{input}:{range.StreamIndex}]{Sampled(item, from, to)},{SquarePixels}setsar=1[raw{i}]");
             return $"raw{i}";
+        }
+
+        // The frames of the original that a segment shows, by their times. The cut-out of the person passes by here too, and stays with the picture.
+        string Sampled(SequenceItem item, long from, long to)
+        {
+            var range = item.Source!;
+            var stream = streams[range.StreamIndex];
+            return $"settb={stream.TimeBase.Numerator}/{stream.TimeBase.Denominator}," +
+                $"trim=end_pts={range.EndPts},setpts=PTS-({range.StartPts}),fps=fps={Fps}:start_time=0:round=up," +
+                $"tpad=start={item.Start - segments[item.SegmentId].StartFrame}:start_mode=clone:stop={item.End - item.Start}:stop_mode=clone," +
+                $"trim=start_frame={from}:end_frame={to},setpts=PTS-STARTPTS";
         }
 
         string VideoLayer(SequenceItem item, long from, long to, FinishTransition? transition = null, bool held = false)
@@ -284,7 +293,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
                 // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                source = Graded(graph, i, source, colours, to - from, grades, Open);
+                source = Graded(graph, i, source, colours, to - from, grades, Open, () => Person(graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
             }
             else if (Marks is { Converted: true } marks)
             {

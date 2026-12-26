@@ -44,14 +44,16 @@ public sealed record ColorReference([property: JsonRequired] Guid SegmentId, Jso
 public sealed record ColorMatchRequest([property: JsonRequired] ColorReference Reference, ColorMatchTarget[]? Segments = null);
 
 /// <param name="LayerId">The layer that receives the white.</param>
-/// <param name="SkinLayerId">The layer that receives the shift of the skin, which needs a mask.</param>
+/// <param name="SkinLayerId">The layer that receives the shift of the skin, with its mask. One that is already in the grade is taken out before anything is measured.</param>
+/// <param name="Person">Keeps the shift on the person cut out of the recording. Absent, it does when there is no <paramref name="Face"/>.</param>
+/// <param name="Face">A window on the face, as the <c>part</c> that <c>mask-follow</c> gives: arms and hands stay out.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ColorSkinRequest([property: JsonRequired] Guid SegmentId, [property: JsonRequired] ColorRegion Skin, JsonElement? Grade = null, string? LayerId = null,
-    string? BeforeLayer = null, string? SkinLayerId = null, ColorRegion? Neutral = null, ColorReference? Reference = null);
+    string? BeforeLayer = null, string? SkinLayerId = null, ColorRegion? Neutral = null, ColorReference? Reference = null,
+    bool? Person = null, GradeMaskPart? Face = null);
 
 /// <summary>A layer with the reason of each number.</summary>
-/// <param name="Needs">What is missing before it can be used; null when nothing is. A layer that needs something is not in the grade of the answer.</param>
-public sealed record ColorProposedLayer(GradeLayer Layer, IReadOnlyList<ProposedControl> Controls, string? Needs);
+public sealed record ColorProposedLayer(GradeLayer Layer, IReadOnlyList<ProposedControl> Controls);
 
 /// <summary>The picture in numbers, in levels of 0 to 255: the mean colour, the light of its darkest, middle and brightest parts (0.5%, 50% and 99.5%) and the
 /// part of it that is cut in the most cut channel, from 0 to 1.</summary>
@@ -79,8 +81,8 @@ public sealed record ColorRegionLook(string Name, string Subject, long Frame, IR
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<double>? Reference = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ColorDifference? Difference = null);
 
-/// <param name="White">With the white alone, as in the grade of the answer.</param>
-/// <param name="After">With the shift too, once it has its mask.</param>
+/// <param name="Before">Through the layers that come before the proposal.</param>
+/// <param name="After">With the white and the shift, where the mask is whole.</param>
 public sealed record ColorSkinLook(SkinTone Before, SkinTone After);
 
 /// <summary>What a segment gets. Nothing is saved: <see cref="Operation"/> is a common <c>finish-video</c>, for whoever accepts.</summary>
@@ -104,7 +106,7 @@ internal static class ColorProposals
 {
     internal const string Proposed = "proposed", Nothing = "nothing", NotComparable = "not-comparable", NeedsConversion = "needs-conversion", Failed = "failed";
     internal static readonly string[] Statuses = [Proposed, Nothing, NotComparable, NeedsConversion, Failed];
-    internal const string AutoLayer = "auto", MatchLayer = "igualar", WhiteLayer = "branco-da-pele", SkinLayer = "pele", Mask = "mask";
+    internal const string AutoLayer = "auto", MatchLayer = "igualar", WhiteLayer = "branco-da-pele", SkinLayer = "pele";
     internal const int MaxRegions = 8, MaxName = 60;
     /// <summary>The longest side of a marked frame. A face in a wide shot has some 100 pixels at the size of the whole measure, and five times as many here.</summary>
     internal const int RegionSide = 640;
@@ -196,10 +198,11 @@ internal sealed record ColorPlace(string Id, int Index, bool Replaces)
     /// <summary>What reaches the proposal.</summary>
     internal GradeDocument Prior(GradeDocument grade) => grade with { Layers = [.. grade.Layers.Take(Index)] };
 
+    /// <param name="layers">In the order they are applied. All of them enter together.</param>
     /// <exception cref="ArgumentException">There are too many layers already.</exception>
-    internal GradeDocument With(GradeDocument grade, GradeLayer layer)
+    internal GradeDocument With(GradeDocument grade, params IReadOnlyList<GradeLayer> layers)
     {
-        var made = grade with { Layers = [.. grade.Layers.Take(Index), layer, .. grade.Layers.Skip(Replaces ? Index + 1 : Index)] };
+        var made = grade with { Layers = [.. grade.Layers.Take(Index), .. layers, .. grade.Layers.Skip(Replaces ? Index + 1 : Index)] };
         Grading.Validate(made);
         return made;
     }

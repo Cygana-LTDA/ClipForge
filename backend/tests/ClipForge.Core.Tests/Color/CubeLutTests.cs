@@ -431,7 +431,6 @@ public sealed class CubeLutTests
         Assert.Matches(@"^Com 17 pontos, .*até \d+,\d níveis .* Com 129, ", small.Message);
         Assert.DoesNotContain(GradeNotices.Export(Grade(Layer("log", "profile=v-log")), _ => null, 129), notice => notice.Code == "precision");
         Assert.Empty(GradeNotices.Export(Grade(new GradeLayer("a", "adjust", Values: new Dictionary<string, double> { ["exposure"] = .5 })), size: 17));
-        using var mask = System.Text.Json.JsonDocument.Parse("{}");
-        Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: mask.RootElement)]))).Code);
+        Assert.Equal("mask", Assert.Single(GradeNotices.Export(new(1, 1, [new("a", "adjust", Mask: new([new("j", "ellipse")]))]))).Code);
     }
 }

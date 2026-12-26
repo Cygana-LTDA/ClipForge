@@ -25,13 +25,16 @@ public static class GradeEffects
     /// <summary>True when the picture gets grain.</summary>
     public static bool Grains(GradeDocument? grade) => GradeGrain.Acts(grade?.Grain);
 
-    /// <summary>For who draws a grade only with tables of colours, as the vertical ad does (docs/index.html#cor-anuncio): an effect that is switched on would be lost without
-    /// a word. The same rule as <c>adlib.validate_color_document</c>.</summary>
+    /// <summary>For who draws a grade only with tables of colours, as the vertical ad does (docs/index.html#cor-anuncio): an effect that is switched on, or the mask of a layer that is,
+    /// would be lost without a word. The same rule as <c>adlib.validate_color_document</c>.</summary>
     /// <exception cref="ArgumentException">With what to take out, in Portuguese.</exception>
     public static void RequireColoursOnly(GradeDocument grade)
     {
         var on = new[] { (Effect: grade.Halation, Name: "halo (halation)"), (Effect: grade.Grain, Name: "grão de filme (grain)") }.Where(entry => entry.Effect is { Enabled: true }).Select(entry => entry.Name).ToArray();
         if (on.Length > 0) throw new ArgumentException($"O anúncio vertical ainda não desenha {string.Join(" nem ", on)}. Tire do grade ou desligue com \"enabled\": false.");
+        // Also a mask of colours alone, which a table would hold: whether the ad takes a mask cannot depend on how it is cleaned.
+        if (grade.Layers.FirstOrDefault(layer => layer.Enabled && layer.Mask is not null) is { } masked)
+            throw new ArgumentException($"O anúncio vertical ainda não desenha máscara (mask), e a camada {masked.Name ?? masked.Id} tem uma. Tire a máscara ou desligue a camada com \"enabled\": false.");
     }
 
     /// <summary>The same grade with colours only.</summary>

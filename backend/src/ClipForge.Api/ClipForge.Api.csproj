@@ -24,6 +24,14 @@
     <!-- detect.py and everything it imports (face, adlib, capstyle); the same list is SequenceReviewRenderer.DetectorFiles. -->
     <Content Include="../../../worker/reframing/detect.py;../../../verticalad/scripts/comum/face.py;../../../verticalad/scripts/comum/adlib.py;../../../verticalad/scripts/comum/capstyle.py"
       Link="reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- person.py and everything it imports, in the folders of the repository; the same list is PersonCutter.Files. «None», because «Content» takes a file once. -->
+    <None Include="../../../worker/matting/person.py" Link="person/worker/matting/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../verticalad/scripts/adpaths.py" Link="person/verticalad/scripts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../verticalad/scripts/recorte/matte.py" Link="person/verticalad/scripts/recorte/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../verticalad/scripts/comum/adlib.py;../../../verticalad/scripts/comum/build_cache.py;../../../verticalad/scripts/comum/capstyle.py;../../../verticalad/scripts/comum/media_cache.py"
+      Link="person/verticalad/scripts/comum/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../scheduler/scheduler.py;../../../scheduler/jobqueue.py;../../../scheduler/job_memory.py;../../../scheduler/machine_usage.py;../../../scheduler/whisper_lock.py;../../../scheduler/job-resources.json"
+      Link="person/scheduler/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Declarations of the machine scheduler (contract clipforge.job-resources v1), shared with the scripts. -->
     <Content Include="../../../scheduler/job-resources.json"
       Link="scheduling/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

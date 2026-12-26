@@ -128,6 +128,10 @@ public static partial class SequenceFinishing
             if (moving > MaxGradeFrames)
                 throw new ArgumentException(FormattableString.Invariant(
                     $"A cor animada soma até {MaxGradeFrames / 1800} minuto por trecho, e aqui soma {moving / 30d:0} s. Cor parada não conta. Divida o trecho e anime cada parte, ou aproxime os quadros-chave."));
+            foreach (var layer in grade.Layers.Where(layer => layer.Enabled && layer.Mask is not null))
+                if (SequenceCurves.MovingFrames(offset, length, layer.Mask!.Parts.SelectMany(part => part.Keys?.Values ?? []).ToArray()) is var walked and > GradeMasks.MaxMovingFrames)
+                    throw new ArgumentException(FormattableString.Invariant(
+                        $"Cor, camada {layer.Id}: as janelas em movimento somam até {GradeMasks.MaxMovingFrames / 1800} minutos por trecho, e aqui somam {walked / 30d:0} s. Divida o trecho."));
         }
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
@@ -160,9 +164,18 @@ public static partial class SequenceFinishing
         // The recording is converted before anything else, and each segment already has its colour when this one arrives.
         if (grade.Layers.FirstOrDefault(layer => layer.Type is "hdr" or "log" || layer.Type == "lut" && layer.Options?.GetValueOrDefault("role") == "technical") is { } conversion)
             throw new ArgumentException($"Cor, camada {conversion.Id}: converter a gravação é por trecho. Na cor da sequência inteira, use só ajustes, estilos e LUT criativa.");
+        RequireNoMasks(grade);
         if (MovingGrade(grade, 0, Math.Max(length, 1)) is var moving && moving > MaxGradeFrames)
             throw new ArgumentException(FormattableString.Invariant(
                 $"A cor animada da sequência soma até {MaxGradeFrames / 1800} minuto, e aqui soma {moving / 30d:0} s. Cor parada não conta. Aproxime os quadros-chave."));
+    }
+
+    /// <summary>The place of a mask is a place of the recording, and in the grade of the sequence each segment shows another one.</summary>
+    /// <exception cref="ArgumentException">A layer has a mask.</exception>
+    public static void RequireNoMasks(GradeDocument grade)
+    {
+        if (grade.Layers.FirstOrDefault(layer => layer.Mask is not null) is { } masked)
+            throw new ArgumentException($"Cor, camada {masked.Id}: máscara é por trecho, porque o lugar dela é o da gravação de cada um. Na cor da sequência inteira, tire mask.");
     }
 
     private static long KeyExtent(IReadOnlyDictionary<string, FinishKey[]>? keys) =>
@@ -229,12 +242,12 @@ public static partial class SequenceFinishing
 
     /// <param name="simpleOnly">Why a parameter takes only the five simple curves; null when it takes every curve.</param>
     internal static void Validate(IReadOnlyDictionary<string, FinishKey[]>? keys,
-        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly)
+        IReadOnlyDictionary<string, FinishParameter> parameters, long length, Func<string, string?> simpleOnly, int most = MaxKeys)
     {
         if (keys is null) return;
         foreach (var (name, points) in keys)
         {
-            if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 and <= MaxKeys })
+            if (!parameters.TryGetValue(name, out var parameter) || points is not { Length: >= 1 } || points.Length > most)
                 throw new ArgumentException($"Parâmetro desconhecido ou número inválido de quadros-chave: {name}.");
             var previous = -1L;
             foreach (var point in points)

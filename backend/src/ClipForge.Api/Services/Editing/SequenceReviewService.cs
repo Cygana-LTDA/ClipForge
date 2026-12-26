@@ -165,7 +165,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             throw new SequenceMediaException("O SHA-256 do original mudou desde a montagem. As saídas anteriores continuam vinculadas aos bytes originais.");
         // The colour preview does have a picture, but only the one of the original: nothing of the composition is read for it.
         var pictureless = spec.Mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or SequenceReviewRequest.PauseMode or
-            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode or SequenceColorPreview.SourceMode;
+            SequenceReviewRequest.TextLegibilityMode or SequenceReviewRequest.VoiceComparisonMode or SequenceColorPreview.SourceMode or SequenceMaskReview.FollowMode or SequenceMaskReview.PersonMode;
         var visual = pictureless ? [] :
             (document.Broll?.Items ?? []).Concat(reference?.Document.Broll?.Items ?? []).ToArray();
         await using var visualInputs = await brollAssets.VerifyAsync(visual, ct);
@@ -201,6 +201,8 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             SequenceReviewRequest.PauseMode => SequencePause.Recipe,
             SequenceReviewRequest.VoiceComparisonMode => SequenceReviewRenderer.VoiceComparisonRecipe,
             SequenceColorPreview.SourceMode => SequenceColorPreview.SourceRecipe,
+            SequenceMaskReview.FollowMode => SequenceMaskReview.FollowRecipe,
+            SequenceMaskReview.PersonMode => SequenceMaskReview.PersonReportRecipe + PersonCut.Recipe,
             _ => SequenceReviewRenderer.Recipe
         });
         // Only the modes with sound follow the treatment of the voice, and only when there is one: every other recipe, and the results
@@ -213,15 +215,20 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
         if (plan.FullRange) recipe += SequenceReviewRenderer.FullRangeRecipe;
         if (plan.Color is not null) recipe += SequenceGrades.Recipe;
         if (plan.ReadsLog || referencePlan is { ReadsLog: true }) recipe += SequenceGrades.LogRecipe;
+        var masked = plan.HasMasks || referencePlan is { HasMasks: true };
+        var people = !pictureless && (plan.NeedsPeople || referencePlan is { NeedsPeople: true });
+        if (!pictureless && masked) recipe += SequenceMasks.Recipe;
+        if (people) recipe += PersonCut.Recipe;
         if (plan.Color is not null && (SequenceEffects.Act(document) || reference is not null && SequenceEffects.Act(reference.Document))) recipe += SequenceEffects.Recipe;
         var divided = renderer.InPieces(document, spec);
         if (divided) recipe += SequenceReviewRenderer.PiecesRecipe;
-        var detector = spec.Mode == SequenceReviewRequest.ReframingMode ?
-            await renderer.ReframeDetectorAsync(spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
+        var detector = spec.Mode is SequenceReviewRequest.ReframingMode or SequenceMaskReview.FollowMode ?
+            await renderer.ReframeDetectorAsync(spec.Mode == SequenceReviewRequest.ReframingMode && spec.ReframeRegion is not null && spec.FollowPerson != true, ct) : null;
         var tools = await renderer.ToolIdentityAsync(ct);
         // The report gained a measure and the recipe is shared with the export, whose bytes did not change.
         if (spec.Mode == "qc") tools += "\n" + SequenceCaptionContrast.Recipe;
         if (cleaned) tools += "\n" + VoiceCleaner.Sha256;
+        if (people || spec.Mode == SequenceMaskReview.PersonMode) tools += "\n" + PersonCut.WeightsSha256;
         SequenceReviewReceipt? perception = null;
         SequencePausePlan? pausePlan = null;
         SequenceRenderPlan? pauseProposed = null;
@@ -254,6 +261,17 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             // Only the picture of a whole stretch pays for looking at the file. The pixels are the same with or without it, so
             // it stays out of the signature.
             if (!pictureless) plan = await renderer.ReadPictureAsync(plan, spec, project.SourcePath, ct);
+            if (people)
+            {
+                // The evidence of a reframing shows the whole composition, whatever was asked about.
+                var window = spec.Mode == SequenceReviewRequest.ReframingMode ? spec with { TrackId = null, ItemId = null } : spec;
+                plan = await renderer.CutPeopleAsync(plan, one =>
+                {
+                    foreach (var side in new[] { one, referencePlan is null ? null : one with { Document = referencePlan.Document } }.OfType<SequenceRenderPlan>())
+                        side.Compile(project.SourcePath, window, "", video: true, audio: false, measure: false, image: false, wave: false, [], grades: new List<GradeFile>());
+                }, project.SourcePath, PeopleFolder(projectId), scratch, make: true, share => Progress(20 + (int)(20 * share)), ct);
+                if (referencePlan is not null) referencePlan = referencePlan with { People = plan.People };
+            }
             if (voiced)
             {
                 // The pause has its own window. The others hear a little of what is around theirs.
@@ -274,6 +292,12 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
                     scratch, publish, Progress, ct);
                 await File.WriteAllTextAsync(Path.Combine(publish, name), SequenceReviewJson.Write(report), ct);
             }
+            else if (spec.Mode == SequenceMaskReview.FollowMode)
+                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.FollowFile, await renderer.FollowFaceAsync(plan, spec, detector!, project.SourcePath, scratch,
+                    share => Progress(20 + (int)(75 * share)), ct), ct);
+            else if (spec.Mode == SequenceMaskReview.PersonMode)
+                (name, type) = await WriteReportAsync(publish, SequenceMaskReview.PersonFile, await renderer.CutPersonAsync(plan with { Recording = await renderer.RecordingAsync(plan, project.SourcePath, ct) },
+                    spec, project.SourcePath, PeopleFolder(projectId), scratch, share => Progress(20 + (int)(75 * share)), ct), ct);
             else if (detector is not null)
             {
                 name = "reenquadramento.json";
@@ -450,6 +474,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
             if (file.Length != receipt.Artifact.Bytes || file.Length == 0 || await HashAsync(file, ct) != receipt.Artifact.Sha256)
                 return false;
             file.Position = 0;
+            if (receipt.Spec.Mode == SequenceMaskReview.PersonMode && !await PersonStillThereAsync(file, receipt, ct)) return false;
             if (receipt.Spec.Mode == "perception")
             {
                 var report = await ReadPerceptionReportAsync(file, receipt, ct);
@@ -516,7 +541,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     {
         if (receipt.Artifact.Name is not ("quadro.png" or "prancha.png" or "comparacao.png" or "audio.wav" or
             "sequencia.mp4" or "trecho.mp4" or "qc.json" or "percepcao.json" or "recuperacao-de-audio.json" or "legibilidade.json"
-            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest or SequenceColorPreview.SourceFile))
+            or "reenquadramento.json" or SequenceReviewRenderer.AudioLevelManifest or SequencePause.Manifest or SequenceReviewRenderer.VoiceComparisonManifest or SequenceColorPreview.SourceFile or SequenceMaskReview.FollowFile or SequenceMaskReview.PersonFile))
             throw new InvalidDataException("Nome de artefato de revisão inválido.");
         return Path.Combine(ResultFolder(receipt.ProjectId, receipt.OwnerJobId), receipt.Artifact.Name);
     }
