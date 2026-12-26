@@ -82,6 +82,9 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [history, setHistory] = useState(() => startHistory(panelText({ own: opened && (opened.layers.length || hasEffects(opened)) ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} })))
   // `received`: what other segments accepted here. It is in the same history, so one step undoes a proposal in all of them.
   const { own: grade, others: received } = useMemo(() => JSON.parse(history.present) as PanelColors, [history.present])
+  /** The colour of now, for an answer that was asked for some time ago. */
+  const latest = useRef(history.present)
+  useEffect(() => { latest.current = history.present }, [history.present])
   const kept = useMemo(() => gradeToSave(grade), [grade])
   const text = useMemo(() => kept && JSON.stringify(kept), [kept])
   const [chosen, setChosen] = useState(() => grade.layers.at(-1)?.id ?? '')
@@ -231,8 +234,10 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     if (!found) return
     const { part: face } = found
     if (!face) { work.fail('mask-follow', followProblem(found)); return }
-    const entered = part && withWindow ? part.id : newPart('ellipse', layer.mask).id
     // Over the colour of now, which may have changed meanwhile, and only where the window still is.
+    const mask = (JSON.parse(latest.current) as PanelColors).own.layers.find(item => item.id === id)?.mask
+    if (!withWindow && (mask?.parts.length ?? 0) >= masks.maxParts) { work.fail('mask-follow', `O rosto foi seguido, mas a máscara já tem ${masks.maxParts} partes. Tire uma e siga o rosto de novo.`); return }
+    const entered = part && withWindow ? part.id : newPart('ellipse', mask).id
     setHistory(now => {
       const colours = JSON.parse(now.present) as PanelColors
       return record(now, panelText({ ...colours, own: changeLayer(colours.own, id, item => (withWindow ? changePart(item, entered, window => followed(window, face)) : addPart(item, { ...face, id: entered }))) }))

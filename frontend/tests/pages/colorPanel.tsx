@@ -40,7 +40,7 @@ const document_ = {
     ...(id === 'a' && chosen && { videoFinish: { settings: { grade: chosen }, offset: 0 } }) })) },
 } as unknown as SequenceDocument
 
-declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void } }
+declare global { interface Window { ready?: boolean; asked: { url: string; body: unknown }[]; saved: Operation[][]; questions: number; stopped: number; endSave?: (problem: string) => void; worked?: boolean } }
 window.asked = []
 window.saved = []
 window.questions = 0
@@ -96,7 +96,7 @@ window.fetch = async (url, init) => {
     ? Response.json({ error: 'A pessoa deste trecho ainda não foi recortada. Peça a revisão person-mask.' }, { status: 422 }) : new Response(await picture)
   if (path.includes('/color/range')) return Response.json({ values: { hueStart: 100, hueEnd: 140 } })
   if (path.endsWith('/reviews')) return Response.json({ id: (JSON.parse(init!.body as string) as { mode: string }).mode, status: query.has('stuck') ? 'running' : 'completed', progress: 40 })
-  if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: 'running', progress: 40 })
+  if (/\/reviews\/[^/]+$/.test(path)) return Response.json({ id: path.split('/').at(-1), status: window.worked ? 'completed' : 'running', progress: 40 })
   if (path.endsWith('mask-follow/artifact')) return Response.json({ startFrame: 0, endFrame: 90, observations: 30, seen: 25, cuts: [], ...(query.has('noface') ? { reason: 'more-than-one' }
     : { part: { id: 'rosto', type: 'ellipse', values: { feather: .06 }, keys: { x: [0, 60].map(frame => ({ frame, value: .3 + frame / 200, curve: 'linear' })) }, unseen: [{ startFrame: 20, endFrame: 32, reason: 'person-lost' }] } }) })
   if (path.includes('/color/frame')) return new Response(await picture)

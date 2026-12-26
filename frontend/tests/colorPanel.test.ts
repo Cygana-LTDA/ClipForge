@@ -524,6 +524,20 @@ test('a followed window says where the face was not seen, goes there, and comes 
   assert.equal(await page.evaluate(`${named('Mover: Janela redonda')}.getAttribute('aria-valuenow')`), '30')
 })
 
+test('a window made while the face was being looked for stays, and the one of the face enters beside it', { skip }, async () => {
+  await openPanel(adjust, '&stuck')
+  await openMask()
+  await page.click(choice('Rosto, seguido sozinho'))
+  await page.until('window.asked.some(item => item.url.endsWith("/reviews"))')
+  await page.click(choice('Janela redonda'))
+  await page.key('Escape')
+  await page.evaluate('window.worked = true')
+  await page.until('document.querySelectorAll(".color-parts li").length === 2')
+  const { parts } = await savedMask()
+  assert.equal(new Set(parts.map(({ id }) => id)).size, 2)
+  assert.deepEqual(parts.map(({ keys }) => Boolean(keys)), [false, true])
+})
+
 test('a reading that waits can be cancelled, and one without an answer says what to do', { skip }, async () => {
   await openPanel(masked({ id: 'j', type: 'ellipse' }), '&stuck')
   await page.until('document.querySelector(".color-window")')
