@@ -4,8 +4,10 @@ namespace ClipForge.Core.Color;
 /// <param name="Range"><c>tv</c> or <c>pc</c>.</param>
 /// <param name="MaxContentLight">The brightest pixel (MaxCLL), in cd/m². Zero in a file means nobody measured it.</param>
 /// <param name="MasteringPeak">The peak of the screen on which the picture was approved, in cd/m².</param>
+/// <param name="Brand">The <c>major_brand</c> of an MP4 or MOV file.</param>
 public sealed record GradeSource(string? Transfer = null, string? Primaries = null, string? Matrix = null, string? Range = null, int? BitDepth = null,
-    string? Make = null, string? Model = null, double? MaxContentLight = null, double? MasteringPeak = null)
+    string? Make = null, string? Model = null, double? MaxContentLight = null, double? MasteringPeak = null,
+    string? Brand = null)
 {
     public bool IsHlg => Is(Transfer, "arib-std-b67");
     public bool IsPq => Is(Transfer, "smpte2084");
@@ -46,7 +48,8 @@ public static class GradeSources
         const string silent = "O arquivo tem 10 bits ou mais e não diz qual curva usou";
         if (From("Apple") || From("iPhone") || From("iPad"))
             return Log($"{silent}. O iPhone grava Apple Log assim.", wide ? ["apple-log"] : ["apple-log-2", "apple-log"]);
-        if (From("Sony")) return Log($"{silent}, e a câmera é Sony, que tem o S-Log3.", "s-log3-cine", "s-log3");
+        // An Alpha names no maker in what ffprobe reads, only in the metadata of Sony inside the file. What is left is the brand of Sony's own format.
+        if (From("Sony") || GradeSource.Is(source.Brand, "XAVC")) return Log($"{silent}, e a câmera é Sony, que tem o S-Log3.", "s-log3-cine", "s-log3");
         if (From("Panasonic")) return Log($"{silent}, e a câmera é Panasonic, que tem o V-Log.", "v-log");
         if (From("Canon")) return Log($"{silent}, e a câmera é Canon, que tem o Log 2 e o Log 3.", "c-log3", "c-log2");
         if (From("Fuji")) return Log($"{silent}, e a câmera é Fujifilm, que tem o F-Log2.", "f-log2");
@@ -59,6 +62,10 @@ public static class GradeSources
         static GradeSourceHint Log(string reason, params string[] profiles) => new("log", false, reason, profiles);
     }
 
+    /// <summary>The peak of a PQ file that informs none, in cd/m²: the screen on which most films are approved. Real scenes in PQ go past 1,000 often, and there the sun
+    /// becomes a flat white disc. A peak too high costs little: nothing up to diffuse white and 15 levels of 255 at 1,000 cd/m² (docs/index.html#cor-entrada).</summary>
+    private const double UnknownPeak = 4000;
+
     /// <summary>The conversion of a file that declares HDR, with the peak it informs.</summary>
     /// <exception cref="ArgumentException">The file does not declare HDR.</exception>
     public static GradeLayer HdrLayer(string id, GradeSource source)
@@ -66,8 +73,8 @@ public static class GradeSources
         if (!source.IsHdr) throw new ArgumentException("O arquivo não declara HDR.", nameof(source));
         var limits = GradeLayerTypes.Default.Single(type => type.Name == "hdr").Parameters["peak"];
         // Only PQ carries an absolute light. A film approved below the lowest peak of the control still fits under it.
-        var peak = source.IsPq && new[] { source.MaxContentLight, source.MasteringPeak }.FirstOrDefault(nits => nits > 0) is { } nits
-            ? Math.Clamp(Math.Round(nits), limits.Min, limits.Max) : limits.Default;
+        var peak = source.IsPq ? Math.Clamp(Math.Round(new[] { source.MaxContentLight, source.MasteringPeak }.FirstOrDefault(nits => nits > 0) ?? UnknownPeak), limits.Min, limits.Max)
+            : limits.Default;
         return new(id, "hdr", Values: peak == limits.Default ? null : new Dictionary<string, double> { ["peak"] = peak },
             Options: new Dictionary<string, string> { ["transfer"] = source.IsHlg ? "hlg" : "pq" });
     }
