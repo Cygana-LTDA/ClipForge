@@ -6,6 +6,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Editing;
 
+/// <summary>What an export should take, before anybody asks for it.</summary>
+/// <param name="Seconds">Only the order of magnitude: the wait in the queue is not in it.</param>
+/// <param name="GrainBytes">What the grain adds to the file, as is usual; 0 without grain.</param>
+/// <param name="GrainMostBytes">The same in the scenes where it weighs the most.</param>
+public sealed record SequenceExportEstimate(long Frames, double Seconds, long GrainBytes, long GrainMostBytes);
+
 /// <summary>
 /// How long a sequence review should take and the memory it needs, by what was asked (docs/index.html#agendador-regras). The history of the machine
 /// scheduler has one row for every render of the API, so after some previews of one frame a whole export entered the queue as
@@ -94,4 +100,15 @@ internal static class SequenceReviewEstimate
 
     private static bool SoundOnly(string mode) => mode is "audio" or SequenceReviewRequest.AudioRecoveryMode or
         SequenceReviewRequest.AudioLevelMode or SequenceReviewRequest.PauseMode or SequenceReviewRequest.VoiceComparisonMode;
+}
+
+public sealed partial class SequenceReviewService
+{
+    internal async Task<SequenceExportEstimate> ExportEstimateAsync(SequenceDocument document, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var size = await db.Projects.AsNoTracking().Where(row => row.Id == document.Source.ProjectId).Select(row => new { row.Width, row.Height, row.Fps }).SingleAsync(ct);
+        var (usual, most) = SequenceEffects.Grown(document);
+        return new(document.DurationFrames, Math.Round(SequenceReviewEstimate.Seconds(new("export", 0, document.DurationFrames, [], null, null, null), document, size.Width * (double)size.Height / 1e6, size.Fps)), usual, most);
+    }
 }

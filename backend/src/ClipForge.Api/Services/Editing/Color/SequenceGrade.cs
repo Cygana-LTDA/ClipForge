@@ -278,25 +278,6 @@ internal static class SequenceGrades
     }
 }
 
-public sealed partial class SequenceReviewRenderer
-{
-    /// <summary>Runs a compiled plan with the colour tables it names. The tables of an animated grade go away with the run, also when it
-    /// fails or is cancelled.</summary>
-    /// <exception cref="SequenceDiskException">The tables do not fit.</exception>
-    private async Task<ProcessResult> RunGradedAsync(SequenceRenderPlan plan, IReadOnlyCollection<GradeFile> grades, IReadOnlyList<string> arguments,
-        string work, TimeSpan timeout, CancellationToken ct)
-    {
-        if (grades.Count == 0) return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
-        SequencePiecesDisk.RequireTables(grades.DistinctBy(file => file.Name).Sum(file => file.Bytes), FreeBytes(work));
-        try
-        {
-            await SequenceGrades.WriteAsync(grades, work, plan.GradeCache, ct);
-            return await runner.RunAsync("ffmpeg", arguments, ct, work, timeout);
-        }
-        finally { SequenceGrades.RemoveMoving(grades, work); }
-    }
-}
-
 internal sealed partial record SequenceRenderPlan
 {
     /// <summary>Read by <see cref="SequenceReviewRenderer.ReadRangeAsync"/> when a segment has a grade. <see cref="Compile"/> refuses to draw one without it.</summary>

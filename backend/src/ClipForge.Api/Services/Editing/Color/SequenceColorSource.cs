@@ -18,12 +18,6 @@ public sealed record SequenceColorSource(GradeSource Source, GradeSourceHint? Hi
 /// <param name="Video">What the grade costs in the finished video.</param>
 public sealed record SequenceColorNotices(IReadOnlyList<GradeNotice> Conversions, IReadOnlyList<GradeNotice> Export, IReadOnlyList<GradeNotice> Video);
 
-/// <summary>What an export should take, before anybody asks for it.</summary>
-/// <param name="Seconds">Only the order of magnitude: the wait in the queue is not in it.</param>
-/// <param name="GrainBytes">What the grain adds to the file, as is usual; 0 without grain.</param>
-/// <param name="GrainMostBytes">The same in the scenes where it weighs the most.</param>
-public sealed record SequenceExportEstimate(long Frames, double Seconds, long GrainBytes, long GrainMostBytes);
-
 public sealed partial class SequenceReviewRenderer
 {
     /// <summary>The marks of the original, of its first frame and of the camera, by ffprobe.</summary>
@@ -98,14 +92,6 @@ public sealed partial class SequenceReviewService
             { Type: "log" } => [.. hint.Profiles.SelectMany(profile => logs.Where(layer => layer.Options!["profile"] == profile))],
             _ => []
         }, logs);
-    }
-
-    internal async Task<SequenceExportEstimate> ExportEstimateAsync(SequenceDocument document, CancellationToken ct)
-    {
-        await using var db = await factory.CreateDbContextAsync(ct);
-        var size = await db.Projects.AsNoTracking().Where(row => row.Id == document.Source.ProjectId).Select(row => new { row.Width, row.Height, row.Fps }).SingleAsync(ct);
-        var (usual, most) = SequenceEffects.Grown(document);
-        return new(document.DurationFrames, Math.Round(SequenceReviewEstimate.Seconds(new("export", 0, document.DurationFrames, [], null, null, null), document, size.Width * (double)size.Height / 1e6, size.Fps)), usual, most);
     }
 
     internal async Task<SequenceColorNotices> ColorNoticesAsync(Guid projectId, GradeDocument grade, int? size, CancellationToken ct)

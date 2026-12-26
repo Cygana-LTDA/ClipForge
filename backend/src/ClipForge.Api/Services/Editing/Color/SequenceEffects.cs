@@ -192,21 +192,4 @@ internal sealed partial record SequenceRenderPlan
         }
         return picture;
     }
-
-    /// <summary>Which filmed item says the grain of each stretch of the window: the one on the highest track, because only one grain is drawn over all of them.</summary>
-    /// <param name="tracks">From the bottom to the top.</param>
-    private static List<(SequenceItem Item, long From, long To)> Uppermost(IReadOnlyList<SequenceTrack> tracks, SequenceReviewSpec spec)
-    {
-        var free = new List<(long From, long To)> { (spec.StartFrame, spec.EndFrame) };
-        var shown = new List<(SequenceItem Item, long From, long To)>();
-        foreach (var track in tracks.Reverse())
-        {
-            var items = track.Items.Where(item => item.Start < spec.EndFrame && item.End > spec.StartFrame && item.Source is not null).ToArray();
-            foreach (var item in items)
-                shown.AddRange(free.Select(gap => (item, From: Math.Max(item.Start, gap.From), To: Math.Min(item.End, gap.To))).Where(part => part.From < part.To));
-            foreach (var item in items)
-                free = [.. free.SelectMany(gap => new[] { (gap.From, To: Math.Min(gap.To, item.Start)), (From: Math.Max(gap.From, item.End), gap.To) }).Where(gap => gap.From < gap.To)];
-        }
-        return shown;
-    }
 }
