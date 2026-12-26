@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Color;
 
 namespace ClipForge.Core.Editing;
 
@@ -14,7 +15,8 @@ public sealed record VideoFinish(string Fit = "fit", string Background = "blur",
     FinishCrop? Crop = null, double Blur = 0, FinishTransition? Transition = null,
     IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SourceFraming? Framing = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, LiveMotion>? Live = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, LiveMotion>? Live = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GradeDocument? Grade = null);
 /// <summary>The voice of a segment wins over the one of its track, whole: the two are never mixed part by part.</summary>
 public sealed record AudioFinish(IReadOnlyDictionary<string, FinishKey[]>? Keys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceFinish? Voice = null);
@@ -107,12 +109,19 @@ public static partial class SequenceFinishing
         // A trimmed segment keeps the original interpolation knots and advances its clock.
         // Keep that extent editable without extending the original key grid.
         var inheritedEnd = Math.Max(KeyExtent(inherited?.Keys), inherited?.Framing?.Points[^1].Frame + 1 ?? 0);
-        var extent = Math.Max(length + offset, inheritedEnd);
+        var extent = Math.Max(length + offset, Math.Max(inheritedEnd, Grading.KeyExtent(inherited?.Grade)));
         Validate(finish.Keys, (geometry ?? SequenceGeometry.Vertical).Video, extent, _ => null);
         // The seven of the geometry become the corners of one filter; the others are an expression each.
         SequenceCurves.RequireShort("Posição, escala e giro", offset, length, Geometry.Select(name => finish.Keys?.GetValueOrDefault(name)).ToArray());
         foreach (var name in Colors.Append("opacity")) SequenceCurves.RequireShort(name, offset, length, finish.Keys?.GetValueOrDefault(name));
         SequenceLive.Validate(finish, geometry ?? SequenceGeometry.Vertical);
+        if (finish.Grade is { } grade)
+        {
+            // Both would correct the same picture, and nobody could say in which order.
+            if (Colors.Any(name => finish.Keys?.ContainsKey(name) == true))
+                throw new ArgumentException("Use o ajuste de cor (grade) ou brilho, contraste e saturação do trecho, não os dois.");
+            Grading.Validate(grade, extent);
+        }
         if (finish.Framing is not { } framing) return;
         // Two crops of the same picture would leave the window's size and limits ambiguous.
         if (finish.Crop is { } edges && edges != new FinishCrop())

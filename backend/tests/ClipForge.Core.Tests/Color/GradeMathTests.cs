@@ -1,0 +1,207 @@
+using System.Text.Json;
+using ClipForge.Core.Color;
+
+namespace ClipForge.Core.Tests.Color;
+
+/// <summary>The formulas of docs/index.html#cor, against numbers that did not come from this code.</summary>
+public sealed class GradeMathTests
+{
+    private sealed record Pair(double[] From, double[] To);
+    private sealed record Reference(string Name, string Origin, GradeLayer Layer, Pair[] Colours, double Levels = .001);
+
+    internal static GradeDocument Adjust(string values = "{}", string curves = "{}") =>
+        Grading.Read($$"""{ "version": 1, "mathVersion": 1, "layers": [{ "id": "a", "type": "adjust", "values": {{values}}, "curves": {{curves}} }] }""");
+    internal static double Levels(Rgb a, Rgb b) => 255 * Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+    internal static IEnumerable<Rgb> Cube(int size) => from r in Enumerable.Range(0, size) from g in Enumerable.Range(0, size) from b in Enumerable.Range(0, size)
+        select new Rgb(r / (size - 1d), g / (size - 1d), b / (size - 1d));
+
+    [Fact]
+    public void EveryControlGivesTheReferenceValue()
+    {
+        var cases = JsonSerializer.Deserialize<Reference[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "color-grade.json")),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.All(cases, reference =>
+        {
+            Assert.NotEmpty(reference.Origin);
+            var grade = new GradeDocument(1, 1, [reference.Layer]);
+            Grading.Validate(grade);
+            var pixel = Grading.Compile(grade);
+            Assert.All(reference.Colours, pair => Assert.True(
+                Levels(pixel(new(pair.From[0], pair.From[1], pair.From[2])), new(pair.To[0], pair.To[1], pair.To[2])) < reference.Levels, $"{reference.Name}: {pair.From[0]}"));
+        });
+        // Each control and curve appears in a reference, so that a new one without it is noticed.
+        var type = GradeLayerTypes.Default.Single(known => known.Name == "adjust");
+        var used = cases.SelectMany(reference => (reference.Layer.Values?.Keys ?? []).Concat(reference.Layer.Curves?.Keys ?? [])).ToHashSet();
+        string[] sameFormula = ["tint", "liftGreen", "liftBlue", "gamma", "gammaRed", "gammaGreen", "gammaBlue", "gainRed", "gainBlue", "offsetRed", "offsetGreen",
+            "green", "blue", "lumaSaturation", "saturationSaturation"];
+        Assert.Empty(type.Parameters.Keys.Concat(type.Curves.Keys).Except(used).Except(sameFormula));
+    }
+
+    [Theory]
+    // The pairs of the author of OKLab, rounded by the author to three places: XYZ, then Lab.
+    [InlineData(.950, 1, 1.089, 1, 0, 0)]
+    [InlineData(1, 0, 0, .450, 1.236, -.019)]
+    [InlineData(0, 1, 0, .922, -.671, .263)]
+    [InlineData(0, 0, 1, .153, -1.415, -.449)]
+    public void OklabMatchesThePairsOfItsAuthor(double x, double y, double z, double l, double a, double b)
+    {
+        var lab = GradeSpaces.ToOklab(GradeMatrix.Xyz.Inverse().Times(new Rgb(x, y, z)));
+        Assert.Equal(l, lab.L, .0015);
+        Assert.Equal(a, lab.A, .0015);
+        Assert.Equal(b, lab.B, .0015);
+    }
+
+    [Fact]
+    public void TheWhiteOfALampBecomesTheWhiteOfTheScreen()
+    {
+        // Illuminant A, 2856 K: x 0.44758, y 0.40745 (CIE 015).
+        var (u, v) = GradeWhite.Locus(2856);
+        Assert.Equal(4 * .44758 / (-2 * .44758 + 12 * .40745 + 3), u, 3e-4);
+        Assert.Equal(6 * .40745 / (-2 * .44758 + 12 * .40745 + 3), v, 3e-4);
+        foreach (var (temperature, tint) in new[] { (-80d, 0d), (60, 0), (0, 50), (-30, -40) })
+        {
+            var lit = GradeMatrix.Xyz.Inverse().Times(GradeWhite.Source(temperature, tint));
+            var seen = GradeWhite.Matrix(temperature, tint).Times(lit);
+            Assert.Equal(seen.R, seen.G, 1e-9);
+            Assert.Equal(seen.G, seen.B, 1e-9);
+        }
+        Assert.True(Levels(Rounded(GradeWhite.Matrix(0, 0)), new(1, 1, 1)) < 1e-9);
+        Assert.Equal(1, GradeSpaces.Luminance(Rounded(GradeWhite.Matrix(70, -20))), 1e-12);
+        var (warm, magenta) = (Grading.Compile(Adjust("""{"temperature":30}"""))(new(.5, .5, .5)), Grading.Compile(Adjust("""{"tint":30}"""))(new(.5, .5, .5)));
+        Assert.True(warm.R > .5 && warm.B < .5);
+        Assert.True(magenta.G < .5 && magenta.R > .5 && magenta.B > .5);
+
+        static Rgb Rounded(GradeMatrix matrix) => matrix.Times(new Rgb(1, 1, 1));
+    }
+
+    [Fact]
+    public void NothingChangesWithNothingAskedAndAlmostNothingWithAlmostNothing()
+    {
+        Assert.All(new[] { new(1, 1, []), Adjust(), Adjust("""{"exposure":0,"gain":1,"saturation":1}""", """{"master":[{"x":0,"y":0},{"x":0.5,"y":0.5},{"x":1,"y":1}],"hueHue":[{"x":0,"y":0}]}""") }, grade =>
+        {
+            var pixel = Grading.Compile(grade);
+            Assert.All(Cube(9), colour => Assert.Equal(colour, pixel(colour)));
+        });
+        // Every space is crossed and comes back: this is the error of the path itself.
+        var barely = Grading.Compile(Adjust("""{"exposure":1e-9,"tint":1e-7,"contrast":1.000000001,"highlights":1e-7,"shadows":-1e-7,"whites":1e-7,"blacks":1e-7,"saturation":1.000000001,"vibrance":1e-7}""",
+            """{"luma":[{"x":0,"y":0},{"x":0.5,"y":0.500000001},{"x":1,"y":1}],"hueLuma":[{"x":0,"y":1.000000001}]}"""));
+        Assert.All(Cube(17), colour => Assert.True(Levels(colour, barely(colour)) < .01));
+    }
+
+    [Theory]
+    [InlineData("whites", -100, 0)]
+    [InlineData("whites", 100, 0)]
+    [InlineData("gain", 1.6, 0)]
+    [InlineData("highlights", -80, 0)]
+    [InlineData("highlights", -80, 1)]
+    [InlineData("shadows", 80, 0)]
+    [InlineData("shadows", 80, 1)]
+    [InlineData("gamma", 1.5, 0)]
+    [InlineData("gamma", 1.5, 1)]
+    [InlineData("lift", .2, 1)]
+    [InlineData("lift", -.2, 1)]
+    [InlineData("blacks", -100, 1)]
+    [InlineData("blacks", 100, 1)]
+    public void EachToneLeavesItsOwnEndAlone(string name, double value, double end)
+    {
+        var pixel = Grading.Compile(Adjust(FormattableString.Invariant($$"""{"{{name}}":{{value}}}""")));
+        Assert.True(Levels(new(end, end, end), pixel(new(end, end, end))) < 1e-9);
+    }
+
+    [Fact]
+    public void NoToneTurnsThePictureOverEvenAtTheLimits()
+    {
+        var type = GradeLayerTypes.Default.Single(known => known.Name == "adjust");
+        string[] tones = [.. type.Parameters.Keys.Except(["contrastPivot", "saturation", "vibrance", "temperature", "tint"])];
+        foreach (var name in tones)
+            foreach (var value in new[] { type.Parameters[name].Min, type.Parameters[name].Max }) Rises(new() { [name] = value });
+        Rises(new() { ["gain"] = 2, ["gainRed"] = 2, ["lift"] = -.25, ["liftRed"] = -.25 });
+
+        void Rises(Dictionary<string, double> values)
+        {
+            var pixel = Grading.Compile(new(1, 1, [new("a", "adjust", Values: values)]));
+            var greys = Enumerable.Range(-20, 141).Select(i => pixel(new(i / 100d, i / 100d, i / 100d)).R).ToArray();
+            Assert.All(greys.Zip(greys.Skip(1)), pair => Assert.True(pair.Second > pair.First, string.Join(", ", values)));
+        }
+    }
+
+    [Fact]
+    public void ACurveNeverPassesItsPointsAndGoesAroundWithoutASeam()
+    {
+        var tone = GradeLayerTypes.Default.Single(known => known.Name == "adjust").Curves["master"];
+        // The points where FFmpeg's natural spline turns everything above middle grey into white.
+        var hard = new GradeCurve([new(0, 0), new(.4, .1), new(.5, .8), new(1, 1)], tone);
+        for (var i = 0; i <= 1000; i++)
+        {
+            var x = i / 1000d;
+            var (low, high) = x < .4 ? (0d, .1) : x < .5 ? (.1, .8) : (.8, 1);
+            Assert.InRange(hard.At(x), low - 1e-12, high + 1e-12);
+        }
+        var around = new GradeCurve([new(10, 20), new(120, -10), new(300, 5)], GradeLayerTypes.Default.Single(known => known.Name == "adjust").Curves["hueHue"]);
+        Assert.Equal(20, around.At(370), 1e-9);
+        Assert.Equal(around.At(-1), around.At(359), 1e-9);
+        Assert.Equal((around.At(1e-4) - around.At(0)) / 1e-4, (around.At(0) - around.At(-1e-4)) / 1e-4, 1e-3);
+        for (var hue = -400; hue <= 400; hue++) Assert.InRange(around.At(hue), -10, 20);
+        var steepest = Enumerable.Range(0, 36000).Min(i => (around.At((i + 1) / 100d) - around.At(i / 100d)) * 100);
+        Assert.Equal(steepest, around.SteepestFall, 1e-3);
+    }
+
+    [Fact]
+    public void GreyStaysGreyInTheCurvesOfHueAndTheHueReadIsTheOneThatArrived()
+    {
+        const string selective = """{"hueHue":[{"x":0,"y":30},{"x":120,"y":-20}],"hueSaturation":[{"x":0,"y":2},{"x":180,"y":0}],"hueLuma":[{"x":40,"y":0.5},{"x":200,"y":1.5}],"lumaSaturation":[{"x":0.5,"y":2}],"saturationSaturation":[{"x":0,"y":2}]}""";
+        var pixel = Grading.Compile(Adjust("""{"saturation":1.5,"vibrance":100}""", selective));
+        for (var i = 0; i <= 255; i++) Assert.True(Levels(new(i / 255d, i / 255d, i / 255d), pixel(new(i / 255d, i / 255d, i / 255d))) < .001);
+        // Red goes to where green is; the curve that removes green does not see it there.
+        var red = new Rgb(.8, .3, .3);
+        const string turn = """{"x":25,"y":50},{"x":180,"y":0},{"x":240,"y":0}""";
+        var turned = Grading.Compile(Adjust(curves: $$"""{"hueHue":[{{turn}}]}"""))(red);
+        var both = Grading.Compile(Adjust(curves: $$"""{"hueHue":[{{turn}}],"hueSaturation":[{"x":25,"y":1},{"x":60,"y":0},{"x":95,"y":1}]}"""))(red);
+        Assert.True(Levels(red, turned) > 40);
+        Assert.True(Levels(turned, both) < 1e-6);
+    }
+
+    [Fact]
+    public void ColourKeepsItsHueUnderALumaCurveAndLiftedBlackComesAsGrey()
+    {
+        var skin = new Rgb(.8, .5, .4);
+        var darker = Grading.Compile(Adjust(curves: """{"luma":[{"x":0,"y":0},{"x":0.5,"y":0.35},{"x":1,"y":1}]}"""))(skin);
+        Assert.Equal(Hue(skin), Hue(darker), 1e-6);
+        var lifted = Grading.Compile(Adjust(curves: """{"luma":[{"x":0,"y":0.2},{"x":1,"y":1}]}"""));
+        Assert.True(Levels(new(.2, .2, .2), lifted(new(0, 0, 0))) < 1e-9);
+        Assert.True(Levels(new(.2, .2, .2), lifted(new(2 / 255d, 0, 0))) < 6);
+
+        static double Hue(Rgb colour) => GradeSpaces.ToOklab(GradeSpaces.Decode(colour)) is var lab ? Math.Atan2(lab.B, lab.A) : 0;
+    }
+
+    [Fact]
+    public void MoreSaturationGoesToTheLimitOfTheScreenAndNeverPastIt()
+    {
+        // The most vivid red there is (its OKLab lightness, chroma and hue are 0.62796, 0.25768 and 29.234°). The measured limit rounds that tip.
+        Assert.Equal(.25768, GradeGamut.Limit(.62796, 29.234 * Math.PI / 180), .004);
+        Assert.Equal((0, 0), (GradeGamut.Limit(0, 1), GradeGamut.Limit(1, 1)));
+        var most = Grading.Compile(Adjust("""{"saturation":2,"vibrance":100}""", """{"saturationSaturation":[{"x":0,"y":2}]}"""));
+        Assert.All(Cube(17), colour =>
+        {
+            var vivid = most(colour);
+            Assert.True(Levels(vivid, vivid.Clip()) < 3, $"{colour} {vivid}");
+            Assert.True(Chroma(vivid) > Chroma(colour) - 1e-6);
+        });
+        var pushed = Enumerable.Range(1, 200).Select(i => i / 1000d * GradeGamut.Push(8, i / 1000d, .2)).ToArray();
+        Assert.All(pushed.Zip(pushed.Skip(1)), pair => Assert.True(pair.Second > pair.First));
+
+        static double Chroma(Rgb colour) => GradeSpaces.ToOklab(GradeSpaces.Decode(colour)) is var lab ? Math.Sqrt(lab.A * lab.A + lab.B * lab.B) : 0;
+    }
+
+    [Fact]
+    public void StrengthGoesFromThePictureToTheWholeEffect()
+    {
+        var grade = Adjust("""{"exposure":1,"saturation":0}""");
+        var colour = new Rgb(.6, .3, .2);
+        var whole = Grading.Compile(grade)(colour);
+        Rgb With(double strength) => Grading.Compile(grade with { Layers = [grade.Layers[0] with { Strength = strength }] })(colour);
+        Assert.Equal(colour, With(0));
+        Assert.True(Levels(colour.Mix(whole, .25), With(.25)) < 1e-9);
+        Assert.Equal(colour, Grading.Compile(grade with { Layers = [grade.Layers[0] with { Enabled = false }] })(colour));
+    }
+}
