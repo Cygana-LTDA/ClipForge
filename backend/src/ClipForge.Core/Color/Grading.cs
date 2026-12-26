@@ -70,8 +70,10 @@ public static partial class Grading
     private static void Validate(GradeLayer layer, GradeLayerType type, long extent)
     {
         if (layer.Mask is not null) throw new ArgumentException("máscara (mask) ainda não existe. A camada vale para a imagem inteira.");
-        if (layer.Blend is not null) throw new ArgumentException("modo de mistura (blend) ainda não existe. Use a força (strength).");
-        if (layer.Input is not null) throw new ArgumentException("escolher a entrada (input) ainda não existe. Cada camada recebe o resultado da anterior.");
+        Choice(layer.Blend, GradeBlend.Modes, "blend");
+        Choice(layer.Input, GradeBlend.Inputs, "input");
+        if ((type.First || !type.TakesStrength) && (Chosen(layer.Blend, GradeBlend.Normal) ?? Chosen(layer.Input, GradeBlend.Previous)) is not null)
+            throw new ArgumentException($"{type.Name} é uma conversão e não aceita blend nem input.");
         SequenceFinishing.Range(layer.Strength, StrengthRange.Min, StrengthRange.Max, Strength);
         if (!type.TakesStrength && (layer.Strength != 1 || layer.Keys?.ContainsKey(Strength) == true))
             throw new ArgumentException($"{type.Name} é uma conversão e não tem força. Tire strength ou desligue a camada.");
@@ -102,6 +104,14 @@ public static partial class Grading
         }
         type.Validate(layer);
     }
+
+    private static void Choice(string? word, IReadOnlyList<string> known, string name)
+    {
+        if (word is not null && !known.Contains(word)) throw new ArgumentException($"{name}: use {string.Join(", ", known)}.");
+    }
+
+    /// <summary>Null when the word says what its absence already says.</summary>
+    private static string? Chosen(string? word, string standard) => word == standard ? null : word;
 
     private static void Validate(string name, GradePoint[]? points, GradeCurveSpec spec)
     {
@@ -151,16 +161,36 @@ public static partial class Grading
     {
         types ??= GradeLayerTypes.Default;
         context = (context ?? new()) with { MathVersion = grade.MathVersion };
-        var steps = new List<GradePixel>();
+        var conversions = new List<GradePixel>();
+        var steps = new List<Func<Rgb, Rgb, Rgb>>();
         foreach (var layer in grade.Layers.Where(Acts))
         {
             if (layer.Keys is not null) throw new ArgumentException("The grade has keys: take one frame with Grading.At before compiling.", nameof(grade));
             if (!types.TryGet(layer.Type, out var type)) throw new ArgumentException($"Unknown layer type {layer.Type}: validate the grade first.", nameof(grade));
-            if (type.Compile(layer, context) is not { } whole) continue;
-            var strength = layer.Strength;
-            steps.Add(strength == 1 ? whole : colour => colour.Mix(whole(colour), strength));
+            var (whole, blend, fromBase, strength) = (type.Compile(layer, context), GradeBlend.Of(layer.Blend), layer.Input == GradeBlend.Base, layer.Strength);
+            if (type.First)
+            {
+                if (whole is not null) conversions.Add(strength == 1 ? whole : colour => colour.Mix(whole(colour), strength));
+                continue;
+            }
+            // A layer with nothing to change still draws when it is multiplied by the picture or brings the original back.
+            if (whole is null && blend is null && !fromBase) continue;
+            steps.Add((original, below) =>
+            {
+                var drawn = fromBase ? original : below;
+                if (whole is not null) drawn = whole(drawn);
+                if (blend is not null) drawn = blend(below, drawn);
+                return strength == 1 ? drawn : below.Mix(drawn, strength);
+            });
         }
-        return steps.Count == 0 ? colour => colour : steps.Aggregate((first, second) => colour => second(first(colour)));
+        var (first, then) = (conversions.ToArray(), steps.ToArray());
+        return colour =>
+        {
+            foreach (var convert in first) colour = convert(colour);
+            var original = colour;
+            foreach (var step in then) colour = step(original, colour);
+            return colour;
+        };
     }
 
     private static bool Acts(GradeLayer layer) => layer.Enabled && (layer.Strength != 0 || layer.Keys?.ContainsKey(Strength) == true);
@@ -194,6 +224,9 @@ public static partial class Grading
             text.Append('L');
             Word(layer.Type);
             Number(layer.Strength);
+            // Only when they change the picture, so that the signatures from before they existed stay.
+            if (Chosen(layer.Blend, GradeBlend.Normal) is { } blend) { text.Append('b'); Word(blend); }
+            if (Chosen(layer.Input, GradeBlend.Previous) is { } input) { text.Append('i'); Word(input); }
             var defaults = types.TryGet(layer.Type, out var type) ? type.Parameters : null;
             Group('v', layer.Values?.Where(pair => defaults?.GetValueOrDefault(pair.Key)?.Default != pair.Value), Number);
             Group('c', layer.Curves, points => { foreach (var point in points) { Number(point.X); Number(point.Y); } });
@@ -208,7 +241,7 @@ public static partial class Grading
     public static object Capabilities(GradeLayerTypes? types = null) => new
     {
         contract = Contract, version = Version, mathVersion = MathVersion, maxLayers = MaxLayers, maxCurvePoints = MaxCurvePoints,
-        SequenceFinishing.MaxKeys, strength = StrengthRange,
+        SequenceFinishing.MaxKeys, strength = StrengthRange, blends = GradeBlend.Modes, inputs = GradeBlend.Inputs,
         types = (types ?? GradeLayerTypes.Default).ToDictionary(type => type.Name, type => new
         {
             values = type.Parameters, curves = type.Curves.ToDictionary(pair => pair.Key, pair => new

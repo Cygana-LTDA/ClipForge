@@ -47,13 +47,16 @@ public sealed class GradeTableTests
     {
         var random = new Random(1);
         var narrow = GradeLayerTypes.Default.Single(known => known.Name == "adjust").Curves[name].MinGap;
-        for (var centre = 40d; centre < 320; centre += 60)
+        // Peaks far apart share a curve, flat between them: each has the shape it would have alone, and a table is baked for several.
+        foreach (var centres in new double[][] { [40, 160, 280], [100, 220] })
         {
             var grade = new GradeDocument(1, 1, [new("a", "adjust", Curves: new Dictionary<string, GradePoint[]>
-                { [name] = [new(centre - narrow, rest), new(centre, peak), new(centre + narrow, rest)] })]);
-            Assert.InRange(Ninetynine(grade, Caught, 3000), 0, 1);
+                { [name] = [.. centres.SelectMany(centre => new GradePoint[] { new(centre - narrow, rest), new(centre, peak), new(centre + narrow, rest) })] })]);
+            Grading.Validate(grade);
+            var (table, exact) = (GradeTable.Bake(grade), Grading.Compile(grade));
+            Assert.All(centres, centre => Assert.InRange(Ninetynine(table, exact, () => Caught(centre), 3000), 0, 1));
 
-            Rgb Caught()
+            Rgb Caught(double centre)
             {
                 while (true)
                 {
@@ -65,10 +68,14 @@ public sealed class GradeTableTests
         }
     }
 
-    private static double Ninetynine(GradeDocument grade, Func<Rgb> next, int colours = 10_000)
+    internal static double Ninetynine(GradeDocument grade, Func<Rgb> next, int colours = 10_000)
     {
         Grading.Validate(grade);
-        var (table, exact) = (GradeTable.Bake(grade), Grading.Compile(grade));
+        return Ninetynine(GradeTable.Bake(grade), Grading.Compile(grade), next, colours);
+    }
+
+    private static double Ninetynine(GradeTable table, GradePixel exact, Func<Rgb> next, int colours)
+    {
         // Clipped here as the picture clips: after the interpolation.
         return Enumerable.Range(0, colours).Select(_ => next()).Select(colour => Levels(table.Sample(colour).Clip(), exact(colour).Clip())).Order().ElementAt(colours * 99 / 100);
     }

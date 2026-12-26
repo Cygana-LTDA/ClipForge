@@ -40,7 +40,8 @@ internal sealed class AdjustLayer : GradeLayerType
         ["offsetGreen"] = new(0, -.25, .25, "offset"), ["offsetBlue"] = new(0, -.25, .25, "offset"),
         ["highlights"] = new(0, -100, 100, "percent"), ["shadows"] = new(0, -100, 100, "percent"),
         ["whites"] = new(0, -100, 100, "percent"), ["blacks"] = new(0, -100, 100, "percent"),
-        ["saturation"] = new(1, 0, 2, "factor"), ["vibrance"] = new(0, -100, 100, "percent")
+        ["saturation"] = new(1, 0, 2, "factor"), ["vibrance"] = new(0, -100, 100, "percent"),
+        ["skinProtection"] = new(0, 0, 100, "percent"), ["skinHue"] = new(GradeSkin.Hue, 20, 90, "deg"), ["skinWidth"] = new(40, 30, 60, "deg")
     });
 
     private static readonly GradeCurveSpec Tone = new(0, 1, 0, 1, null, GradeCurveEnds.Extend, .04, "level", "level");
@@ -183,13 +184,15 @@ internal sealed class AdjustLayer : GradeLayerType
         var (byLuma, bySaturation) = (Curve(layer, "lumaSaturation"), Curve(layer, "saturationSaturation"));
         var hues = turn is not null || vivid is not null || bright is not null;
         if (saturation == 1 && vibrance == 0 && !hues && byLuma is null && bySaturation is null) return null;
+        // Only vibrance spares skin; whoever asks for saturation asks it of everything.
+        var skin = new GradeSkin(Number(layer, "skinHue"), Number(layer, "skinWidth"), Number(layer, "skinProtection") / 100);
         return colour =>
         {
             var lab = GradeSpaces.ToOklab(GradeSpaces.Decode(colour));
             var chroma = Math.Sqrt(lab.A * lab.A + lab.B * lab.B);
             var (factor, light, angle, darker) = (saturation, lab.L, 0d, 1d);
             if (vibrance != 0)
-                factor *= 1 + vibrance * GradeSpaces.Smooth(0, GreyChroma, chroma) * (1 - GradeSpaces.Smooth(0, VibranceChroma, chroma));
+                factor *= 1 + vibrance * skin.Keep(lab) * GradeSpaces.Smooth(0, GreyChroma, chroma) * (1 - GradeSpaces.Smooth(0, VibranceChroma, chroma));
             if (byLuma is not null) factor *= byLuma.At(lab.L);
             if (bySaturation is not null) factor *= bySaturation.At(chroma / FullChroma);
             if (hues && chroma > GreyChroma)

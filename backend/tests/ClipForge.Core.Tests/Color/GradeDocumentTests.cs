@@ -51,8 +51,8 @@ public sealed class GradeDocumentTests
         Refused("Cor, camada a: strength: use um valor entre 0 e 1", One(new("a", "adjust", Strength: 1.2)));
         Refused("strength", One(new("a", "adjust", Strength: double.NaN)));
         Refused("máscara (mask) ainda não existe", One(Layer(""","mask":{"shape":"ellipse"}""")));
-        Refused("modo de mistura (blend) ainda não existe", One(Layer(""","blend":"screen" """)));
-        Refused("entrada (input) ainda não existe", One(Layer(""","input":"base" """)));
+        Refused("blend: use normal, multiply, screen, overlay, soft-light, color, luminosity", One(Layer(""","blend":"dodge" """)));
+        Refused("input: use previous, base", One(Layer(""","input":"original" """)));
         Refused("controle que não existe (brilho). Use exposure, temperature", One(Layer(""","values":{"brilho":1}""")));
         Refused("exposure: use um valor entre -4 e 4", One(Layer(""","values":{"exposure":9}""")));
         Refused("gain", One(new("a", "adjust", Values: new Dictionary<string, double> { ["gain"] = double.PositiveInfinity })));
@@ -213,6 +213,9 @@ public sealed class GradeDocumentTests
         Refused("1 linhas de 2 números", One(swap with { Grids = new Dictionary<string, double[][]> { ["mesh"] = [[1]] } }));
         Refused("precisa vir antes", new(1, 1, [swap, new("in", "conversion")]));
         Refused("não tem força", One(new("in", "conversion", Strength: .5)));
+        Refused("não aceita blend nem input", One(new("in", "conversion", Blend: "multiply")));
+        Refused("não aceita blend nem input", One(new("in", "conversion", Input: "base")));
+        Grading.Validate(One(new("in", "conversion", Blend: "normal", Input: "previous")), 30, types);
 
         var announced = JsonSerializer.SerializeToElement(Grading.Capabilities(types), Web).GetProperty("types");
         Assert.Equal(1, announced.GetProperty("swap").GetProperty("values").GetProperty("amount").GetProperty("max").GetDouble());
