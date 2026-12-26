@@ -1,3 +1,4 @@
+using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
 
 namespace ClipForge.Api.Services.Editing;
@@ -5,6 +6,13 @@ namespace ClipForge.Api.Services.Editing;
 /// <summary>What a grade reads of a plan: its clock, its tracks and the frames of the recording.</summary>
 internal sealed partial record SequenceRenderPlan
 {
+    /// <summary>Read by <see cref="SequenceReviewRenderer.CutPeopleAsync"/> when a mask uses the person.</summary>
+    internal PersonCut? People { get; init; }
+    /// <summary>Where a picture of the composition looks for a cut-out that is ready. Null when <see cref="People"/> is read before the plan is drawn.</summary>
+    internal string? PeopleFolder { get; init; }
+
+    internal bool NeedsPeople => SequenceGrades.Of(Document).Any(grade => GradeSteps.HasPlaces(grade) && GradeMasks.NeedsPerson(grade));
+
     /// <summary>Two frames closer than this are read in one go; farther, each has its own place to start in the file. A camera has a key frame about every second.</summary>
     private const int NearFrames = 24;
 

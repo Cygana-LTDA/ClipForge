@@ -112,7 +112,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                         if (picture != "base" || item.Id != spec.ItemId || localTo - localFrom != windowFrames)
                             throw new InvalidOperationException("A amostra de origem exige um único item de vídeo cobrindo a janela.");
                         picture = DecodeVideo(item, localFrom, localTo, nodeIndex++);
-                        if (draw is not null) picture = draw(new(graph, picture, Open, () => Person(graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
+                        if (draw is not null) picture = draw(new(graph, picture, Open, () => PersonCut.Draw(People, graph, item, streams, segment, localFrom, localTo, Sampled(item, localFrom, localTo), Open)));
                         continue;
                     }
                     var transition = entry?.VideoFinish?.Settings.Transition;
@@ -293,7 +293,7 @@ internal sealed partial record SequenceRenderPlan(SequenceDocument Document, IRe
                 // Going to RGB and back is most of the cost of a grade, and it divides well: 4K with a grade takes 15 to 17% longer than without
                 // one, and 22 to 28% with two threads. The pixels are the same with any number (docs/index.html#cor-render).
                 args[args.IndexOf("-filter_complex_threads") + 1] = "4";
-                source = Graded(graph, i, source, colours, to - from, grades, Open, () => Person(graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
+                source = Graded(graph, i, source, colours, to - from, grades, Open, () => PersonCut.Draw(People, graph, item, streams, segment, from, to, Sampled(item, from, to), Open));
             }
             else if (Marks is { Converted: true } marks)
             {

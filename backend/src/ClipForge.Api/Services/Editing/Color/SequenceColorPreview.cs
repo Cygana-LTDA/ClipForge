@@ -225,16 +225,12 @@ public sealed partial class SequenceReviewService
     private async Task<SequenceColorLook> LookAsync(GradeDocument? grade, long clock, CancellationToken ct)
     {
         if (grade is null || !SequenceGrades.Acts(grade)) return new([], null, []);
-        var luts = await LutsAsync([grade], ct);
+        var imported = await ColorLuts.OpenAsync(luts, [grade], ct);
         if (!GradeEffects.Halates(grade)) return new(Tables(grade), null, []);
         var (before, after) = GradeEffects.Split(grade);
         return new(Tables(before), grade.Halation, Tables(after));
 
         IReadOnlyList<GradeFile> Tables(GradeDocument part) => !Grading.Acts(part) ? []
-            : [.. SequenceGrades.Stages(part, luts, ct).Select(stage => SequenceGrades.Still(Grading.At(stage.Part, clock), stage.Size, luts))];
+            : [.. SequenceGrades.Stages(part, imported, ct).Select(stage => SequenceGrades.Still(Grading.At(stage.Part, clock), stage.Size, imported))];
     }
-
-    /// <summary>The imported tables of some grades, read and checked. A service without a catalog has none, and says which one is missing.</summary>
-    /// <exception cref="SequenceMediaException">One of them is not on this computer.</exception>
-    private Task<IReadOnlyDictionary<string, CubeLut>> LutsAsync(IEnumerable<GradeDocument> grades, CancellationToken ct) => ColorLuts.OpenAsync(luts, grades, ct);
 }

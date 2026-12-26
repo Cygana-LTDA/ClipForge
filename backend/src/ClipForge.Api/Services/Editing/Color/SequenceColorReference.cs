@@ -56,7 +56,7 @@ public sealed partial class SequenceReviewService
                 if (document.Assembly?.Grade is { } mine && Grading.Write(mine) == Grading.Write(whole)) notes.Add("As duas sequências têm a mesma cor por cima. Ela ficou fora da conta dos dois lados.");
                 else
                 {
-                    shot = shot with { Over = whole, Context = CubeLut.Context(SequenceGrades.Find(await LutsAsync([shot.Grade, whole], ct))) };
+                    shot = shot with { Over = whole, Context = CubeLut.Context(SequenceGrades.Find(await ColorLuts.OpenAsync(luts, [shot.Grade, whole], ct))) };
                     notes.Add("O trecho de referência entrou com a cor da sequência inteira do projeto dele.");
                 }
             }

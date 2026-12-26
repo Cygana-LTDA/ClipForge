@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
@@ -98,9 +97,6 @@ public sealed partial class SequenceReviewRenderer
 
 public sealed partial class SequenceReviewService
 {
-    /// <summary>The blocks of the person, shared by the revisions of the project.</summary>
-    private string PeopleFolder(Guid projectId) => paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "people"));
-
     /// <summary>The mask of a layer that is being chosen, in one frame of its segment.</summary>
     /// <param name="layerId">It may be off, or not change anything yet.</param>
     internal async Task<byte[]> MaskFrameAsync(SequenceDocument document, Guid segmentId, long frame, GradeDocument grade, string layerId, long? clock, CancellationToken ct)
@@ -117,15 +113,15 @@ public sealed partial class SequenceReviewService
         Func<SequenceRenderPlan, SequenceReviewSpec, string, string, CancellationToken, Task<byte[]>> draw, CancellationToken ct)
     {
         var (track, item, _) = Place(document, segmentId, frame, null);
-        var luts = await LutsAsync(grades, ct);
+        var imported = await ColorLuts.OpenAsync(luts, grades, ct);
         var converting = grades.Any(SequenceGrades.Converts) || (document.Assembly?.Segments ?? []).Any(segment => segment.Input.Id != segmentId && SequenceGrades.Converts(segment.VideoFinish?.Settings.Grade));
         return await ImageAsync(document with { Broll = null, Graphics = null }, async (plan, source, work, token) =>
         {
-            plan = await renderer.ReadRecordingAsync(plan, source, token) with { Luts = luts, Converting = converting, GradeCache = null };
+            plan = await renderer.ReadRecordingAsync(plan, source, token) with { Luts = imported, Converting = converting, GradeCache = null };
             if (person)
             {
                 var stream = plan.Document.Source.Streams.Single(one => one.Index == item.Source!.StreamIndex);
-                plan = await renderer.CutPeopleAsync(plan, one => one.People!.Files(stream, item.Source!, frame - item.Start, frame + 1 - item.Start), source, PeopleFolder(document.Source.ProjectId), work, make: false, null, token);
+                plan = await renderer.CutPeopleAsync(plan, one => one.People!.Files(stream, item.Source!, frame - item.Start, frame + 1 - item.Start), source, PersonCut.Folder(paths, document.Source.ProjectId), work, make: false, null, token);
             }
             return await draw(plan, new("frame", frame, frame + 1, [frame], track, item.Id, null), source, work, token);
         }, "Não foi possível ler este quadro do trecho.", ct);
@@ -136,18 +132,6 @@ public sealed partial class SequenceReviewService
         var (track, item, segment) = SequenceColorPreview.Find(document, segmentId, frame);
         if (clock < 0) throw new ArgumentException("clock: informe o quadro do relógio da animação, a partir de 0.");
         return (track, item, clock ?? frame - segment.StartFrame + (document.Assembly?.Segments.SingleOrDefault(entry => entry.Input.Id == segmentId)?.VideoFinish?.Offset ?? 0));
-    }
-
-    /// <summary>False when some block of the person was thrown away to give room to others: the request makes it again.</summary>
-    private async Task<bool> PersonStillThereAsync(Stream file, SequenceReviewReceipt receipt, CancellationToken ct)
-    {
-        try
-        {
-            var report = await JsonSerializer.DeserializeAsync<SequencePersonReport>(file, SequenceReviewJson.Options, ct);
-            var folder = PeopleFolder(receipt.ProjectId);
-            return report is { Schema: SequenceMaskReview.PersonSchema } && report.Blocks.All(key => key.All(char.IsAsciiHexDigitLower) && Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"{key}-*.nut").Any());
-        }
-        catch (JsonException) { return false; }
     }
 }
 

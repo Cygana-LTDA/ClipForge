@@ -53,6 +53,6 @@ public sealed partial class SequenceReviewService
     internal async Task<ColorRange> ColorRangeAsync(Guid projectId, JsonElement input, CancellationToken ct)
     {
         var (request, grade) = SequenceColorWhite.Read(input);
-        return SequenceColorDropper.Pick(request, grade, await LutsAsync([grade], ct), SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct));
+        return SequenceColorDropper.Pick(request, grade, await ColorLuts.OpenAsync(luts, [grade], ct), SequenceGrades.FromLog(grade) && await IsSilentAsync(projectId, ct));
     }
 }

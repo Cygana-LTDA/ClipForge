@@ -59,6 +59,38 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
 
     internal string Key((int Stream, long Block) block) => SequenceReviewService.Hash(FormattableString.Invariant(
         $"{Recipe}\n{WeightsSha256}\n{Source.Sha256}\n{block.Stream} {block.Block} {BlockSeconds}\n{Size(Recording).Width} {Size(Recording).Height}"))[..32];
+
+    /// <summary>The blocks of a project, shared by its revisions.</summary>
+    internal static string Folder(AppPaths paths, Guid projectId) => paths.SafeUnderRoot(Path.Combine(paths.Project(projectId), "sequence-review", "people"));
+
+    /// <summary>False when some block of the person was thrown away to give room to others: the request makes it again.</summary>
+    /// <param name="file">The report of a <c>person-mask</c>.</param>
+    internal static async Task<bool> StillThereAsync(Stream file, string folder, CancellationToken ct)
+    {
+        try
+        {
+            var report = await JsonSerializer.DeserializeAsync<SequencePersonReport>(file, SequenceReviewJson.Options, ct);
+            return report is { Schema: SequenceMaskReview.PersonSchema } && report.Blocks.All(key => key.All(char.IsAsciiHexDigitLower) && Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"{key}-*.nut").Any());
+        }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>Reads the blocks of the cut-out that a stretch of a segment needs.</summary>
+    /// <param name="cut">Null, or without a block that is needed, refuses.</param>
+    /// <param name="sampled">The filters that choose the frames of the picture.</param>
+    internal static PersonStream Draw(PersonCut? cut, List<string> graph, SequenceItem item, IReadOnlyDictionary<int, SequenceSourceStream> streams, SequenceSegment segment, long from, long to, string sampled, Func<string[], int> open)
+    {
+        var people = cut ?? throw new SequenceMediaException(NotReady);
+        var (stream, lead) = (streams[item.Source!.StreamIndex], item.Start - segment.StartFrame);
+        var (width, height) = Size(people.Recording);
+        var label = $"person{graph.Count}";
+        var inputs = people.Files(stream, item.Source, from - lead, to - lead).Select(file => open(["-threads", "1", "-protocol_whitelist", "file", "-f", "nut", "-i", file])).ToArray();
+        // Nobody to cut out where the recording has no picture: the first frame of the segment would be held there anyway.
+        graph.Add(inputs.Length == 0 ? $"color=c=black:s={width}x{height}:r={SequenceRenderPlan.Fps},format=gray,trim=end_frame={to - from},setsar=1[{label}]"
+            : inputs.Length == 1 ? $"[{inputs[0]}:0]{sampled},setsar=1[{label}]"
+            : $"{string.Concat(inputs.Select(input => $"[{input}:0]"))}interleave=nb_inputs={inputs.Length}:duration=longest,{sampled},setsar=1[{label}]");
+        return new(label, width, height);
+    }
 }
 
 /// <summary>Runs the network over a block. It is the program of the vertical ad, on the CPU, and never downloads.</summary>
@@ -109,30 +141,4 @@ public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? 
 
         static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
     }
-}
-
-internal sealed partial record SequenceRenderPlan
-{
-    /// <summary>Read by <see cref="SequenceReviewRenderer.CutPeopleAsync"/> when a mask uses the person.</summary>
-    internal PersonCut? People { get; init; }
-    /// <summary>Where a picture of the composition looks for a cut-out that is ready. Null when <see cref="People"/> is read before the plan is drawn.</summary>
-    internal string? PeopleFolder { get; init; }
-
-    /// <summary>Reads the blocks of the cut-out that a stretch of a segment needs.</summary>
-    /// <param name="sampled">The filters that choose the frames of the picture.</param>
-    private PersonStream Person(List<string> graph, SequenceItem item, IReadOnlyDictionary<int, SequenceSourceStream> streams, SequenceSegment segment, long from, long to, string sampled, Func<string[], int> open)
-    {
-        var people = People ?? throw new SequenceMediaException(PersonCut.NotReady);
-        var (stream, lead) = (streams[item.Source!.StreamIndex], item.Start - segment.StartFrame);
-        var (width, height) = PersonCut.Size(people.Recording);
-        var label = $"person{graph.Count}";
-        var inputs = people.Files(stream, item.Source, from - lead, to - lead).Select(file => open(["-threads", "1", "-protocol_whitelist", "file", "-f", "nut", "-i", file])).ToArray();
-        // Nobody to cut out where the recording has no picture: the first frame of the segment would be held there anyway.
-        graph.Add(inputs.Length == 0 ? $"color=c=black:s={width}x{height}:r={Fps},format=gray,trim=end_frame={to - from},setsar=1[{label}]"
-            : inputs.Length == 1 ? $"[{inputs[0]}:0]{sampled},setsar=1[{label}]"
-            : $"{string.Concat(inputs.Select(input => $"[{input}:0]"))}interleave=nb_inputs={inputs.Length}:duration=longest,{sampled},setsar=1[{label}]");
-        return new(label, width, height);
-    }
-
-    internal bool NeedsPeople => SequenceGrades.Of(Document).Any(grade => GradeSteps.HasPlaces(grade) && GradeMasks.NeedsPerson(grade));
 }

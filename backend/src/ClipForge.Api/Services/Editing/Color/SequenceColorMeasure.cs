@@ -386,7 +386,7 @@ public sealed partial class SequenceReviewService
         var finish = Saved(document, segmentId);
         var old = given is null && SequenceFinishing.Colors.Any(name => finish?.Settings.Keys?.ContainsKey(name) == true);
         var grade = given ?? finish?.Settings.Grade ?? Plain;
-        return new(segment, items, finish, grade, old, CubeLut.Context(SequenceGrades.Find(await LutsAsync([grade], ct))));
+        return new(segment, items, finish, grade, old, CubeLut.Context(SequenceGrades.Find(await ColorLuts.OpenAsync(luts, [grade], ct))));
     }
 
     private async Task<Recording> RecordingAsync(SequenceDocument document, CancellationToken ct)
