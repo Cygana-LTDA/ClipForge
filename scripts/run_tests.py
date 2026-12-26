@@ -2429,7 +2429,7 @@ def tell_case(case: run_log.Case | None, step: Step, code: int, took: list[time_
         for file in files:
             case.not_loaded |= suite_parts.read_not_loaded(file)
     if code:
-        case.step_failed(step.kind, step.target)
+        case.step_failed(step.kind, step.target, step.cwd)
 
 
 def pytest_times(times: Path, env: dict[str, str]) -> dict[str, str]:

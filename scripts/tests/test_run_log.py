@@ -165,6 +165,50 @@ def test_what_the_output_of_each_tool_proves(tmp_path, kind, target, output, cau
     assert (why["cause"], why.get("error")) == (cause, says) and bool(why.get("tests")) is (cause == "teste")
 
 
+# The outputs of 26/12/2026 at 19:20, in a folder without node_modules, shortened. cmd.exe wrote in the code page of the console.
+TSC = "> tsc -p tsconfig.json\n\n'tsc' não é reconhecido como um comando interno\nou externo, um programa operável ou um arquivo em lotes.\n".encode("cp850")
+PUPPETEER = "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'puppeteer-core' imported from C:\\x\\animation\\render\\lib\\browser.mjs\n✖ failing tests:\n  'test failed'\n".encode()
+D3 = PUPPETEER.replace(b"puppeteer-core", b"d3-geo")
+
+
+@pytest.mark.parametrize("kind, target, folder, output, said, missing", [
+    ("npm", "build", "animation", TSC, "", "o programa tsc"), ("npm", "lint", "frontend", TSC, "", "o programa tsc"),
+    ("node", "test/unit/*.test.mjs", "animation/render", PUPPETEER, "test failed", "o pacote puppeteer-core"),
+    ("node", "tests/**/*.test.ts", "frontend", D3, "test failed", "o pacote d3-geo")])
+def test_a_missing_package_is_told_by_name_with_the_way_out(tmp_path, kind, target, folder, output, said, missing):
+    def why() -> dict:
+        case = run_log.Case(tmp_path, tmp_path / "saida.txt")
+        case.output.write_bytes("começo\n".encode() + output)
+        case.failed = {"a.test.mjs::a": said} if said else {}
+        case.step_failed(kind, target, folder)
+        return case.why(1)
+    assert (why()["cause"], why()["error"]) == ("falta-pacote", f"falta {missing}: {folder} está sem node_modules. "
+                                                "Rode com --commit HEAD ou --changed --alone, que usam os da pasta principal")
+    (tmp_path / folder / "node_modules").mkdir(parents=True)
+    assert why()["error"] == f"falta {missing}"                         # then that is not the reason: only what is known
+
+
+def test_a_build_that_was_not_made_is_not_a_test_that_broke(tmp_path):
+    """library, 26/12/2026 at 19:22, as pytest wrote it."""
+    case = run_log.Case(tmp_path, failed={"library/tests/test_exporters.py::test_every_icon": "FileNotFoundError: [Errno 2] No such file or directory: "
+                                          "'C:\\\\x\\\\cor-entrada\\\\animation\\\\dist\\\\animation.manifest.json'"})
+    assert case.why(1)["cause"] == "falta-pacote" and case.why(1)["error"].startswith("falta animation/dist, que não é versionada: rode «npm run build»")
+    case.failed["outro"] = "assert 1 == 2"
+    assert case.why(1)["cause"] == "teste"
+
+
+def test_an_error_that_says_nothing_is_read_from_the_output_and_a_real_one_is_never_replaced(tmp_path):
+    case = run_log.Case(tmp_path, tmp_path / "saida.txt")
+    case.output.write_bytes(D3)
+    case.failed = {"a": "test failed", "b": "1 !== 2"}
+    assert case.why(1)["cause"] == "teste"
+    case.failed = {"a": "test failed"}
+    case.output.write_bytes("SyntaxError: Unexpected token\nfim".encode())
+    assert (case.why(1)["cause"], case.why(1)["error"]) == ("compilacao", "SyntaxError: Unexpected token")
+    case.output.write_bytes("adeus: operável\n".encode("cp850"))
+    assert (case.why(1)["cause"], case.why(1)["error"]) == ("nao-identificada", "adeus: operável")
+
+
 def test_an_older_line_only_tells_time_from_the_rest_and_a_cut_one_is_left_out(tmp_path):
     old = {"asked": 1.0, "suites": {"api": 7}}
     (tmp_path / run_log.FILE).write_text("\n".join(json.dumps(line) for line in (
