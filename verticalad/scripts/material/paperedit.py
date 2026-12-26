@@ -83,6 +83,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
 from build_cache import file_stamp, input_key, tool_stamp  # noqa: E402
@@ -389,6 +390,11 @@ def frame_times(ed: adlib.Edit, k: adlib.Take, first: bool, count: int = 3) -> l
     return [(labels[i], k.video_start + i / ed.fps) for i in idx]
 
 
+def shown_clock(ed: adlib.Edit, k: adlib.Take, label: str) -> int:
+    """The frame of the ad a thumbnail shows, for a grade that moves."""
+    return int(round(k.out * ed.fps)) + {"meio": k.frames // 2, "saída": k.frames - 1}.get(label, 0)
+
+
 def fit_problem(ed: adlib.Edit, k: adlib.Take, probe: dict) -> str | None:
     """The crop check of build.check_v2_sources as a warning instead of an exception: the paper
     edit still has to show every other take."""
@@ -402,8 +408,9 @@ def fit_problem(ed: adlib.Edit, k: adlib.Take, probe: dict) -> str | None:
     return None
 
 
-def thumb_filter(ed: adlib.Edit, k: adlib.Take, hdr: bool) -> str:
-    vf = build.take_video_filter(ed, k, build.wants_tonemap(k.video_tonemap, hdr))
+def thumb_filter(ed: adlib.Edit, k: adlib.Take, hdr: bool, clock: int | None = None) -> str:
+    tonemap = build.wants_tonemap(k.video_tonemap, hdr)
+    vf = build.take_video_filter(ed, k, tonemap, colour=adcolor.plate(ed, k, tonemap, clock=clock, count=1))
     return f"{vf},scale={THUMB_W}:{THUMB_H}:flags=bicubic"
 
 
@@ -456,10 +463,16 @@ def make_thumbnails(ed: adlib.Edit, folder: Path, count: int = 3, jobs: int = 4)
             shots[k.id] = [Shot(lab, t, error=why) for lab, t in times]
             stats["failed"] += len(times)
             continue
-        vf = thumb_filter(ed, k, pr["hdr"])
+        try:
+            filters = {lab: thumb_filter(ed, k, pr["hdr"], shown_clock(ed, k, lab)) for lab, _ in times}
+        except (RuntimeError, ValueError) as e:        # only the colour can fail here: the text of the ad still has to be read
+            shots[k.id] = [Shot(lab, t, error=str(e).splitlines()[0][:200]) for lab, t in times]
+            stats["failed"] += len(times)
+            continue
         stamp = file_stamp(src)
         row = []
         for lab, t in times:
+            vf = filters[lab]
             dst = folder / f"{input_key('paper-thumb-v1', ff, stamp, f'{t:.4f}', vf)[:24]}.jpg"
             s = Shot(lab, t, dst)
             row.append(s)

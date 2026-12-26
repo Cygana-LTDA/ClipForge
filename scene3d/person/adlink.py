@@ -27,6 +27,12 @@ def adlib():
     return m
 
 
+def adcolor():
+    scripts_on_path()
+    import adcolor as m
+    return m
+
+
 def start_edit(edit: dict, path: Path) -> dict:
     """The edit a command is about to write at `path` from a model. A new one asks for the interface colours as
     written (`overlay.color`) and for the voice on the mouth (`mix.voiceSync`). When the file already exists, its own

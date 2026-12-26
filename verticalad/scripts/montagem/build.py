@@ -69,6 +69,7 @@ import argparse
 import bisect
 import contextlib
 import copy
+import dataclasses
 import difflib
 import hashlib
 import io
@@ -90,6 +91,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor
 import adlib
 import capgroups
 import contact_shadow
@@ -1386,27 +1388,40 @@ def wants_tonemap(tonemap: str, hdr) -> bool:
     return tonemap == "on" or (tonemap == "auto" and (hdr() if callable(hdr) else hdr))
 
 
-def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade: str | dict | None = None) -> str:
+FREEZE_LOOP = "loop=loop=-1:size=1:start=0"
+
+
+def take_video_filter(ed: adlib.Edit, k: adlib.Take, tonemap: bool, *, grade=None, colour: adcolor.Colour | None = None) -> str:
     """The -vf of one take's plate. v1 keeps the exact graph it always had (tests compare it byte
     for byte with the approved deliveries); v2 prepends the source normalization and uses the take's
-    effective frame (global frame overridden field by field by takes[].frame)."""
+    effective frame (global frame overridden field by field by takes[].frame). `colour`: the choice of
+    adcolor.plate, when the caller already made it for other frames of the ad."""
+    colour = colour or adcolor.plate(ed, k, tonemap, grade=grade)
+    return ",".join(_reframe_filters(ed, k, colour) + _finish_filters(ed, k, colour))
+
+
+def _reframe_filters(ed: adlib.Edit, k: adlib.Take, colour: adcolor.Colour) -> list[str]:
+    """The take's image in ordinary colour, cut to 1080x1920."""
     fr = k.frame
     scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
-    fx, fy = fr["face"]
-    effective_grade = ed.data.get("grade") if grade is None else grade
-    reframe = [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}",
-               adlib.grade_filter(effective_grade), "unsharp=5:5:0.4"]
-    if ed.version >= 2:
-        vf = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + reframe
-    else:
-        # v1: the source is decoded with its rotation applied (1080x1920 for the iPhone take) and
-        # frame.scale is relative to that decoded size
-        vf = ([adlib.TONEMAP_HDR] if tonemap else []) + reframe + [f"fps={ed.fps}"]
+    # v1: the source is decoded with its rotation applied (1080x1920 for the iPhone take) and
+    # frame.scale is relative to that decoded size
+    return ((normalize_filters(ed.fps) if ed.version >= 2 else []) + ([colour.under] if colour.under else [])
+            + [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}"])
+
+
+def _finish_filters(ed: adlib.Edit, k: adlib.Take, colour: adcolor.Colour) -> list[str]:
+    """What acts on the finished frame, the look first."""
+    # a held picture under a colour that moves is repeated before the colour, not after it
+    vf = ([FREEZE_LOOP] if colour.moving and k.video_freeze else []) + [colour.look, "unsharp=5:5:0.4"]
+    if ed.version < 2:
+        vf.append(f"fps={ed.fps}")
     if abs(k.zoom - 1.0) > 1e-3:
+        fx, fy = k.frame["face"]
         # punch-in centred on the take's face so the face stays put while the frame changes size
         w, h = int(round(1080 * k.zoom / 2) * 2), int(round(1920 * k.zoom / 2) * 2)
         vf += [f"scale={w}:{h}:flags=lanczos", f"crop=1080:1920:{int(fx * k.zoom - fx)}:{int(fy * k.zoom - fy)}"]
-    return ",".join(vf + ["setsar=1"])
+    return vf + ["setsar=1"]
 
 
 # ------------------------------------------------------------------ takes[].redact
@@ -1496,20 +1511,13 @@ LAYER_PLATE_VERSION = "layers-v1"
 CONTACT_SHADOW_SCALE = 3             # the soft shadow is computed at 1/3 of the output frame and scaled up
 
 
-def take_filter_parts(ed: adlib.Edit, k: adlib.Take, tonemap: bool) -> tuple[list[str], list[str]]:
+def take_filter_parts(ed: adlib.Edit, k: adlib.Take, tonemap: bool, colour: adcolor.Colour | None = None) -> tuple[list[str], list[str]]:
     """take_video_filter of a v2 take split where the layers go: `pre` normalizes, tonemaps, scales
     and crops the take's image to 1080x1920; `post` is the grade, the sharpening and the punch-in.
     The layers are composed between them, so the take's `grade` (vignette included) and zoom act on
     the whole composite, as they did on the hand-made Cygana plates of 07/12."""
-    fr = k.frame
-    scale, cx, cy = float(fr["scale"]), int(fr["cropX"]), int(fr["cropY"])
-    pre = normalize_filters(ed.fps) + ([adlib.TONEMAP_HDR] if tonemap else []) + \
-        [f"scale=iw*{scale}:ih*{scale}:flags=lanczos", f"crop=1080:1920:{cx}:{cy}"]
-    full = take_video_filter(ed, k, tonemap)
-    head = ",".join(pre) + ","
-    if not full.startswith(head):
-        raise RuntimeError(f"take {k.id}: plate filter does not start with its reframe: {full}")
-    return pre, full[len(head):].split(",")
+    colour = colour or adcolor.plate(ed, k, tonemap, split=True)
+    return _reframe_filters(ed, k, colour), ",".join(_finish_filters(ed, k, colour)).split(",")
 
 
 def _smooth_edge(d: str, f: int) -> str:
@@ -1573,6 +1581,7 @@ class LayerPlan:
             raise ValueError(f"take {k.id}: layers[{i}] começa antes do arquivo {src.id} pela duração inteira do trecho")
         probe = adlib.probe_source(str(self.src))
         self.hdr = wants_tonemap(src.tonemap, probe["hdr"])
+        self.colour = adcolor.layer(ed, src, self.hdr, f"cam{i}")
         self.matte = layer["matte"]
         self.folder = None
         if self.matte and self.matte != "auto":
@@ -1584,6 +1593,9 @@ class LayerPlan:
             same = Path(str(info.get("source", ""))).resolve() == self.src.resolve() if info.get("source") else False
             if not same and info.get("sourceId") != media_cache.source_id(self.src):
                 raise ValueError(f"take {k.id}: layers[{i}].matte foi recortado de {info.get('source')}, não de {self.src}")
+            if (info.get("conversion") or "") != self.colour.convert:
+                raise ValueError(f"take {k.id}: layers[{i}].matte foi feito com outra conversão da gravação, e a pessoa sairia com cor diferente "
+                                 f"da tomada. Refaça a pasta com matte.py --edit {ed.path.name}, ou use \"matte\": \"auto\"")
             self.offset = int(round((self.seek - float(info["start"])) * ed.fps))
             if self.offset < 0 or self.offset + self.frames > int(info["frames"]):
                 have = (float(info["start"]), float(info["start"]) + int(info["frames"]) / ed.fps)
@@ -1624,7 +1636,7 @@ class LayerPlan:
         scale = f"scale={self.shown[0]}:{self.shown[1]}:flags=lanczos"
         if not self.matte:
             src = (f"[{self.first_input}:v]{','.join(normalize_filters(fps))}"
-                   f"{',' + adlib.TONEMAP_HDR if self.hdr else ''},scale={w}:{h}:flags=lanczos,"
+                   f"{',' + self.colour.under if self.colour.under else ''},scale={w}:{h}:flags=lanczos,"
                    f"trim=end_frame={n},setpts=PTS-STARTPTS,{tail}format=yuv444p")
             if mask is None:
                 return f"{src},{scale}[L{i}]"
@@ -1729,8 +1741,11 @@ class LayerPlan:
     def matte_key(self) -> tuple:
         """matte.matte_key of an "auto" layer: the request resolve() makes."""
         import matte as mattelib
-        return mattelib.matte_key(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
-                                  warmup=self.layer["warmup"])
+        return mattelib.matte_key(self.src, self.seek, self.frames, **self._matte_request())
+
+    def _matte_request(self) -> dict:
+        return {"fps": self.fps, "tonemap": self.hdr, "warmup": self.layer["warmup"],
+                **({"convert": self.colour.convert} if self.colour.convert else {})}
 
     def resolve(self, folder: Path | None = None) -> dict:
         """`folder`: where the gains of the room's light are written. Without it (before the room is
@@ -1741,8 +1756,7 @@ class LayerPlan:
             r = self.folder
         else:
             import matte as mattelib
-            r = mattelib.matte_frames(self.src, self.seek, self.frames, fps=self.fps, tonemap=self.hdr,
-                                      warmup=self.layer["warmup"])
+            r = mattelib.matte_frames(self.src, self.seek, self.frames, **self._matte_request())
         files = {self.token["fgr"]: str(r["fgr"]), self.token["pha"]: str(r["pha"])}
         if self.contact and (folder or not self.light):
             files[self.token["contact"]] = str(self.contact_video(Path(r["pha"])))
@@ -1785,13 +1799,15 @@ def layer_plans(ed: adlib.Edit, k: adlib.Take, frames: int, lead: int) -> list[L
 
 
 def layered_graph(ed: adlib.Edit, k: adlib.Take, tonemap: bool, plans: list[LayerPlan], redact_vf: str,
-                  front: "scene_mask.SceneMask | None" = None) -> str:
+                  front: "scene_mask.SceneMask | None" = None, colour: adcolor.Colour | None = None) -> str:
     """-filter_complex of a plate with layers: [0:v] through `pre` (and the freeze loop), each layer
     overlaid at its x, y, then `post` and takes[].redact; the result is [v]. `front`: the room's own
     furniture goes back over the last cut-out person, under any plain layer above her; its mask is the input
     after the layers'."""
-    pre, post = take_filter_parts(ed, k, tonemap)
-    graph = [f"[0:v]{','.join(pre)}{',loop=loop=-1:size=1:start=0' if k.video_freeze else ''},setpts=PTS-STARTPTS{',split[b0][room]' if front else '[b0]'}"]
+    colour = colour or adcolor.plate(ed, k, tonemap, split=True)
+    held = dataclasses.replace(colour, moving=False)      # the picture is held below, before the layers
+    pre, post = take_filter_parts(ed, k, tonemap, held)
+    graph = [f"[0:v]{','.join(pre)}{',' + FREEZE_LOOP if k.video_freeze else ''},setpts=PTS-STARTPTS{',split[b0][room]' if front else '[b0]'}"]
     person = max((j for j, p in enumerate(plans) if p.matte), default=None) if front else None
     for j, p in enumerate(plans):
         graph.append(p.chain())
@@ -1916,7 +1932,7 @@ def _sparse_native_frames(k: adlib.Take, vf: str, fps: int, times: list[float], 
     keep = sorted(set(picks))
     # the select list can be thousands of characters: FFmpeg 7+ reads the option from a file (-/opt)
     script = tmp_dir / "select.txt"
-    script.write_text(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}", encoding="utf-8")
+    script.write_text(adcolor.ready(f"select='{_select_expr(keep)}',{_without_fps(vf, fps)}"), encoding="utf-8")
     adlib.run(["ffmpeg", "-v", "error", "-y", *cut, "-/filter:v", str(script), "-fps_mode", "passthrough",
                str(tmp_dir / "f%05d.png")])
     hi = sorted(tmp_dir.glob("f*.png"))
@@ -1995,7 +2011,7 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
     """Receipt of base.mp4 and the take plates in <work> (stage_base; build.py --plan reads it too)."""
     lead_frames = int(round(ed.lead * ed.fps))
     key = input_key("base-blocks-v1" if blocks else "base-v1", tool_stamp("ffmpeg"), ed.version, ed.fps, ed.intro_frames, lead_frames,
-                    ed.end_frames, ed.total_frames, adlib.grade_filter(ed.data.get("grade")),
+                    ed.end_frames, ed.total_frames, adcolor.identity(ed),
                     [[k.id, file_stamp(Path(take_source(k))), k.start, k.frames, k.frame, k.zoom, k.tonemap]
                      + ([k.picture, file_stamp(Path(take_picture(k)))] if k.picture else [])
                      # only when present, so the base key of edits without redact is unchanged
@@ -2009,6 +2025,13 @@ def base_receipt(ed: adlib.Edit, work: Path, blocks: bool = False) -> StageRecei
                      for k in ed.takes])
     outputs = [work / "base.mp4", *[work / f"v_{k.id}.mp4" for k in ed.takes]]
     return StageReceipt(work, "base", key, outputs + ([work / BASE_BLOCKS_MANIFEST] if blocks else []))
+
+
+def plate_join(ed: adlib.Edit) -> str:
+    """The filters of a plate on its way into the concat of the base. The black of the opening names no matrix and the plates name BT.709, so
+    FFmpeg converts every plate from one to the other there, while the delivery is marked BT.709: the picture loses some levels (measured: 1.6 on
+    average). The ads made before keep that, byte by byte. With a clipforge.grade the plate enters unnamed too and its values pass untouched."""
+    return "setsar=1,setparams=colorspace=unknown" if adcolor.is_document(ed.data.get("grade")) else "setsar=1"
 
 
 def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bool = False):
@@ -2046,7 +2069,7 @@ def stage_base(ed: adlib.Edit, work: Path, cache: Path | None = None, blocks: bo
     n = len(parts)
     filt.append(f"[0]format=yuv420p,setsar=1,trim=end_frame={n_intro}[s0]")
     for i in range(n):
-        filt.append(f"[{i + 1}]setsar=1[s{i + 1}]")
+        filt.append(f"[{i + 1}]{plate_join(ed)}[s{i + 1}]")
     if ed.end_frames:
         inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={ed.end_frames / ed.fps + 1}"]
         filt.append(f"[{n + 1}]format=yuv420p,setsar=1,trim=end_frame={ed.end_frames}[s{n + 1}]")
@@ -2123,6 +2146,7 @@ def plate_miss_reason(cid: str) -> str:
 def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
     """(index, take, picture file, cache key arguments, encode(dst)) of the plates of the takes in
     `indexes`: build_plates encodes or reuses them, build.py --plan only looks their keys up."""
+    adcolor.check(ed)
     probes = check_v2_sources(ed) if ed.version >= 2 else {}
     lead_frames = int(round(ed.lead * ed.fps))
     hdr_cache: dict[str, bool] = {}
@@ -2139,17 +2163,28 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             continue
         src = take_picture(k)
         lf = lead_frames if i == 0 else 0
-        vf = take_video_filter(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)))
+        ramp = k.video_ramp
+        tonemap = wants_tonemap(k.video_tonemap, lambda: hdr_of(k))
+        # the frames of the ad this plate shows, the intro lead included: what the keys of a grade count
+        shown = {"clock": int(round(k.out * ed.fps)) - lf, "count": k.frames + lf} if adcolor.is_document(ed.data.get("grade")) else {}
+        colour = adcolor.plate(ed, k, tonemap, split=bool(k.layers), **shown)
+        post_look = ""
+        if colour.moving and ramp:
+            # the ramp picks frames out of the filtered ones, so a colour that follows the ad goes over the picked sequence
+            colour = adcolor.plate(ed, k, tonemap, split=True, **shown)
+            post_look = ",".join(_finish_filters(ed, k, colour))
+            vf = ",".join(_reframe_filters(ed, k, colour) + ["setsar=1"])
+        else:
+            vf = take_video_filter(ed, k, tonemap, colour=colour)
         if k.video_freeze or k.video_ramp:
             # freeze: hold the frame at picture.start (the intro lead shows it too, no earlier frame;
             # the loop repeats the one processed frame until -frames:v). Ramp: the lead is the
             # start of the slow part, so the ramp spans the take plus the lead.
             lf_seek = 0.0
-            if k.video_freeze:
-                vf += ",loop=loop=-1:size=1:start=0"
+            if k.video_freeze and not colour.moving:
+                vf += "," + FREEZE_LOOP
         else:
             lf_seek = lf / ed.fps
-        ramp = k.video_ramp
         # takes[].redact acts on the finished 1080x1920 frame (after the freeze loop too); a ramp
         # applies it to its assembled sequence instead (ramp_plate post_vf). Empty without redact,
         # so the plate arguments and cache keys of edits without it are unchanged.
@@ -2165,7 +2200,7 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         if plans:
             # takes[].layers: one filter_complex with the take's image and the layer inputs (the
             # ramp is refused at load). Without layers the arguments are the ones above, unchanged.
-            graph = layered_graph(ed, k, wants_tonemap(k.video_tonemap, lambda: hdr_of(k)), plans, redact_vf, front)
+            graph = layered_graph(ed, k, tonemap, plans, redact_vf, front, colour)
             args = ["-ss", f"{k.video_start - lf_seek:.4f}", "-i", src, *[a for p in plans for a in p.inputs],
                     *(front.inputs(ed.fps) if front else []),
                     "-filter_complex", graph, "-map", "[v]", "-frames:v", str(k.frames + lf),
@@ -2174,6 +2209,9 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
         key_args = args + ([f"{RAMP_PLATE_VERSION}:{RAMP_FPS}", ramp] if ramp else [])
         if redact_vf and ramp:
             key_args += [f"redact:{redact_vf}"]
+        if post_look:
+            key_args += [f"cor:{post_look}"]
+        post_vf = ",".join(v for v in (post_look, redact_vf) if v)
         if plans:
             # layer files enter the key by content (an automatic matte by its request), never by path
             key_args += [LAYER_PLATE_VERSION, [p.identity(k) for p in plans]]
@@ -2184,10 +2222,10 @@ def plate_jobs(ed: adlib.Edit, work: Path, indexes: set[int]):
             if front:
                 key_args += [front.identity()]
 
-        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, redact_vf=redact_vf, plans=plans,
+        def encode(dst: Path, k=k, src=src, vf=vf, args=args, ramp=ramp, lf=lf, post_vf=post_vf, plans=plans,
                    front=front):
             if ramp:
-                ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=redact_vf)
+                ramp_plate(ed, k, src, vf, k.frames + lf, ramp, work / f"ramp_{k.id}", dst, post_vf=post_vf)
             elif plans:
                 files = {scene_mask.TOKEN: str(front.file())} if front else {}
                 for p in plans:
@@ -2978,7 +3016,7 @@ def base_block(ed: adlib.Edit, seg, n: int, plate: Path | None) -> tuple[list[st
     fps = ed.fps
     if isinstance(seg, int):
         inputs = ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={fps}:d=1", "-i", str(plate)]
-        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]setsar=1[s1];"
+        filt = (f"[0]format=yuv420p,setsar=1,trim=end_frame=0[s0];[1]{plate_join(ed)}[s1];"
                 f"[s0][s1]concat=n=2:v=1:a=0,fps={fps}[v]")
         source = ["plate", file_digest(plate)]
     else:
@@ -2995,7 +3033,8 @@ def base_from_blocks(ed: adlib.Edit, work: Path, cache: Path | None, parts: list
     A plate segment is encoded with the single pass's own graph, its concat filter included (fed a
     zero-frame black input): FFmpeg's format negotiation in that filter converts the BT.709-tagged
     plates to the unspecified matrix of the colour source, and a plain re-encode of the plate would
-    skip that conversion and change the colours of every take against the single-pass base."""
+    skip that conversion and change the colours of every take against the single-pass base (plate_join
+    says when there is no conversion to keep)."""
     folder = blocks_folder(work, cache)
     started = time.perf_counter()
     segments, metas, reused, encoded = [], [], [], []
@@ -3254,7 +3293,7 @@ def range_base(ed: adlib.Edit, work: Path, cache: Path | None, f0: int, f1: int,
         lo, hi = max(f0, start) - start, min(f1, start + n) - start
         if isinstance(seg, int):
             inputs += ["-i", str(plates[seg])]
-            filt.append(f"[{j}]setsar=1,trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS[s{j}]")
+            filt.append(f"[{j}]{plate_join(ed)},trim=start_frame={lo}:end_frame={hi},setpts=PTS-STARTPTS[s{j}]")
         else:
             inputs += ["-f", "lavfi", "-i", f"color=c=black:s=1080x1920:r={ed.fps}:d={(hi - lo) / ed.fps + 1}"]
             filt.append(f"[{j}]format=yuv420p,setsar=1,trim=end_frame={hi - lo}[s{j}]")
@@ -3482,6 +3521,7 @@ def run_build(main_ed: adlib.Edit, root: Path, versions: list[str], stages: list
         work.mkdir(parents=True, exist_ok=True)
         label = "" if v == "main" else f" [hook {v}]"
         adlib.log(f"{ed.data.get('title')}{label}: {len(ed.takes)} takes, {ed.total_frames} frames ({ed.total:.2f} s)")
+        adcolor.check(ed)                # before Whisper and any render: a wrong colour costs nothing
         if "compose" in stages and getattr(args, "range", None) is None:
             for warning in old_delivery_warnings(ed, args.output, args.cover_output):
                 adlib.log(f"! {warning}")

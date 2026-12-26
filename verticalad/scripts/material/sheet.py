@@ -37,23 +37,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import adpaths  # noqa: E402,F401  (every subject folder and scheduler/ on sys.path)
+import adcolor  # noqa: E402
 import adlib  # noqa: E402
 import build  # noqa: E402
+from adlib import ff_value  # noqa: E402
 
 TIME_SIZE = 64            # px on the 1080-wide plate (16 px on a 270-wide thumbnail)
 GRID_LABEL_SIZE = 40
 GRID_LABEL_MIN = 200      # grid values are written at most every ~200 px so they stay legible
 SYSTEM_FONTS = ("C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf")
-
-
-def ff_value(value: str) -> str:
-    """An option value for a filtergraph given as one argv (no shell): escaped for the option
-    parser (\\ ' :) and then for the graph parser (\\ ' [ ] , ;), so a Windows path such as
-    C:/Users/.../Exo2-VF.ttf keeps its drive colon and survives spaces and apostrophes."""
-    v = value.replace("\\", "/")
-    v = re.sub(r"([\\':])", r"\\\1", v)
-    return re.sub(r"([\\'\[\],;])", r"\\\1", v)
 
 
 def find_font(brand: str | None = None, font: str | None = None) -> Path:
@@ -109,16 +102,14 @@ def time_label(offset: float) -> str:
 
 
 def frame_filters(plate: tuple[int, int], tonemap: bool, offset: float, every: float, font: Path,
-                  grid: int | None, width: int) -> list[str]:
+                  grid: int | None, width: int, convert: str = "") -> list[str]:
     """The per-frame filter chain: sample, normalize like the build, tonemap, label, grid, shrink."""
     pw, ph = plate
     ff_font = f"fontfile={ff_value(str(font))}"
     # the first frame of each `every` window (frame times are not exact multiples: +0.5 ms)
     win = f"floor((t+0.0005)/{every:g})"
     vf = [f"select='isnan(prev_selected_t)+gte({win},floor((prev_selected_t+0.0005)/{every:g})+1)'",
-          f"scale={build.NORMALIZE_WIDTH}:-2:flags=lanczos"]
-    if tonemap:
-        vf.append(adlib.TONEMAP_HDR)
+          f"scale={build.NORMALIZE_WIDTH}:-2:flags=lanczos", *adlib.to_sdr(tonemap, convert)]
     if grid:
         vf.append(f"drawgrid=w={grid}:h={grid}:t=2:c=white@0.45")
         step = grid * max(1, round(GRID_LABEL_MIN / grid))
@@ -135,7 +126,7 @@ def frame_filters(plate: tuple[int, int], tonemap: bool, offset: float, every: f
 
 def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = None, grid: int | None = None,
                 width: int = 270, cols: int = 6, rows: int = 5, brand: str | None = None, font: str | None = None,
-                tonemap: str = "auto") -> dict:
+                tonemap: str = "auto", edit: str | None = None) -> dict:
     if every <= 0:
         raise SystemExit("sheet: --every must be > 0")
     if not 90 <= width <= build.NORMALIZE_WIDTH:
@@ -169,7 +160,7 @@ def make_sheets(src: Path, work: Path, *, every: float = 4.0, rng: str | None = 
         # a single page shrinks to its frames (6 frames on a 6x5 grid left 4 empty rows)
         cols, rows = min(cols, len(times)), math.ceil(len(times) / min(cols, len(times)))
     per = cols * rows
-    vf = frame_filters(plate, tm, a, every, fnt, grid, width)
+    vf = frame_filters(plate, tm, a, every, fnt, grid, width, adcolor.raw(edit, src, tm) if edit else "")
     vf.append(f"tile={cols}x{rows}:padding=4:margin=4:color=0x202020")
     cmd = ["ffmpeg", "-v", "error", "-y"]
     if rng:
@@ -204,12 +195,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--brand", help="brand kit whose font labels the frames (default: a kit font of the Skill)")
     ap.add_argument("--font", help="font file for the labels (overrides --brand)")
     ap.add_argument("--tonemap", default="auto", help="auto (HDR sources), on or off, as in edit.json")
+    ap.add_argument("--edit", metavar="EDIT.json", help="show the raw through the HDR or Log conversion of this ad's grade")
     args = ap.parse_args(argv)
     try:
         doc = make_sheets(Path(args.raw), Path(args.work), every=args.every, rng=args.rng, grid=args.grid,
                           width=args.width, cols=args.cols, rows=args.rows, brand=args.brand, font=args.font,
-                          tonemap=args.tonemap)
-    except RuntimeError as e:                    # FFmpeg failed: its stderr is in the message
+                          tonemap=args.tonemap, edit=args.edit)
+    except (RuntimeError, ValueError) as e:      # FFmpeg failed (its stderr is in the message), or the ad's grade does not fit this raw
         print(f"sheet: {e}", file=sys.stderr)
         return 1
     if hasattr(sys.stdout, "reconfigure"):

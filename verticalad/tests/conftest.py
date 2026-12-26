@@ -26,6 +26,18 @@ def pytest_configure(config):
         config.issue_config_time_warning(UserWarning(_NO_TEST_BROWSER), stacklevel=2)
 
 
+def pytest_collection_finish(session):
+    """The colour program is compiled once for the machine, in seconds: here it counts for no test."""
+    if any("color_program" in getattr(item, "fixturenames", ()) for item in session.items):
+        import adcolor
+        adcolor.program()
+
+
+@pytest.fixture
+def color_program():
+    """The test uses the real program of backend/tools/ClipForge.Color. Without this fixture it is out of reach (_isolated_machine_state)."""
+
+
 @pytest.fixture
 def final_quality():
     """FFmpeg encodes as in a delivery (quick_media.py)."""
@@ -52,11 +64,18 @@ def _quick_encode(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _isolated_machine_state(tmp_path_factory, monkeypatch):
+def _isolated_machine_state(request, tmp_path_factory, monkeypatch):
     """Every test gets its own empty shared cache (media_cache.py) and its own render and Whisper
     queues: a test must never read or fill the machine's cache (~/.cache/clipforge/vertical-ad), see entries
     of another test, or wait behind (or block) a real render running on this machine."""
+    import adcolor
     import media_cache
+    if "color_program" in request.fixturenames:
+        monkeypatch.delenv(adcolor.PROGRAM_ENV, raising=False)
+    else:
+        monkeypatch.setenv(adcolor.PROGRAM_ENV, "so-com-a-fixture-color_program")
+    adcolor.program.cache_clear()
+    adcolor._sweep.cache_clear()
     monkeypatch.setenv(media_cache.ENV, str(tmp_path_factory.mktemp("va-cache")))
     # The fake RVM models of the tests are not in matte.MODELS; the tests of the check itself unset this.
     monkeypatch.setenv("CLIPFORGE_RVM_ALLOW_UNKNOWN", "1")
