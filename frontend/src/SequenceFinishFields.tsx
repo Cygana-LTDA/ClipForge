@@ -6,7 +6,7 @@ import SequenceFramingFields from './SequenceFramingFields'
 import SequenceHighlightFields from './SequenceHighlightFields'
 import { SegmentVoiceFields, TrackVoiceFields } from './SequenceVoiceFields'
 import { currentMix, soundTrackOf, voiceChoice } from './sequenceVoice'
-import { currentFinish } from './sequenceFinishForm'
+import { currentFinish, videoClock } from './sequenceFinishForm'
 import type { CurrentFinish, FinishOperation } from './sequenceFinishForm'
 import { oldColors } from './sequenceColor'
 import { useSequenceScreen } from './useSequenceScreen'
@@ -45,10 +45,7 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
     .map(([name, points]) => [name, points.filter(point => point.frame < length)]).filter(([, points]) => points.length > 0))
   const changedClock = Boolean(inheritedKeys && (timed?.offset ||
     Object.values(inheritedKeys).some(points => points.some(point => point.frame >= length))))
-  const videoKeyExtent = Math.max(length + (image?.offset ?? 0),
-    ...Object.values(image?.settings.keys ?? {}).flatMap(points => points.map(point => point.frame + 1)),
-    ...(image?.settings.framing?.points ?? []).map(point => point.frame + 1),
-    ...(image?.settings.grade?.layers ?? []).flatMap(layer => Object.values(layer.keys ?? {}).flatMap(points => points.map(point => point.frame + 1))))
+  const clock = videoClock(image, length)
 
   return <>
     {operation === 'mix-track' && <label>Faixa para mixar<select name="mixTrack" value={trackId} required
@@ -62,7 +59,7 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
       {changedClock && operation === 'finish-text' && <p>O trecho foi aparado. Gravar esta operação substitui a animação anterior.
         Os novos quadros-chave começam no trecho atual.</p>}
       {operation === 'finish-video' && segment && <VideoFields segment={segment} projectId={document.source.projectId} capabilities={capabilities} initial={image?.settings}
-        length={length} offset={image?.offset ?? 0} keyExtent={videoKeyExtent} />}
+        length={length} offset={image?.offset ?? 0} keyExtent={clock.extent} colourMoves={clock.colourMoves} />}
       {operation === 'finish-audio' && <SoundFields document={document} segment={segment} length={length} batch={batch} capabilities={capabilities} />}
       {operation === 'mix-track' && <MixFields key={trackId} document={document} trackId={trackId} batch={batch} capabilities={capabilities} />}
       {operation === 'finish-text' && <TextFields entry={entry} text={text?.settings} capabilities={capabilities} initialKeys={keys} length={length}
@@ -71,14 +68,14 @@ export default function SequenceFinishFields({ operation, capabilities, entry, d
   </>
 }
 
-function VideoFields({ segment, projectId, capabilities, initial, length, offset, keyExtent }: {
-  segment: Segment; projectId: string; capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number
+function VideoFields({ segment, projectId, capabilities, initial, length, offset, keyExtent, colourMoves }: {
+  segment: Segment; projectId: string; capabilities: FinishCapabilities; initial?: VideoFinish; length: number; offset: number; keyExtent: number; colourMoves: boolean
 }) {
   const [preset, setPreset] = useState('')
   const grade = initial?.grade
   // A preset is about the framing: the colour of the segment stays, on the clock where its keys are.
   const current = capabilities.videoPresets[preset] ? { ...capabilities.videoPresets[preset], ...(grade && { grade }) } : initial
-  const preserveClock = (!preset || Boolean(grade?.layers.some(layer => layer.keys))) && (offset > 0 || keyExtent > length)
+  const preserveClock = (!preset || colourMoves) && (offset > 0 || keyExtent > length)
   return <>
     <label>Preset de imagem<select value={preset} onChange={event => setPreset(event.target.value)}>
       <option value="">Ajuste manual</option>{options(Object.keys(capabilities.videoPresets))}

@@ -27,7 +27,10 @@ public static class SkinCorrection
     private const double MostTurn = 10, MostChromaChange = 1.2;
     /// <summary>With the hue this far from the ones of skin, the light has a colour.</summary>
     private const double ColouredLight = 25;
-    private static readonly Knob Hue = new("hueHue", 0, -25, 25, 10, 1), Chroma = Saturation with { Least = .75, Most = 1.35 };
+    /// <summary>Less than this nobody sees, and it is not worth a control.</summary>
+    private const double LeastTurn = 1.5;
+    /// <summary>The number of the curve stops where the turn does. The curve acts less on pale colours, but the mask also takes the rosier parts of the same face, which turn by the whole number.</summary>
+    private static readonly Knob Hue = new("hueHue", 0, -MostTurn, MostTurn, 10, 1), Chroma = Saturation with { Least = .75, Most = 1.35 };
 
     /// <param name="skin">Only the skin: measured with the weights of a mask or inside a rectangle on the cheeks and the forehead.</param>
     /// <param name="shot">The whole shot, for the white. Null when the white was already corrected.</param>
@@ -67,16 +70,21 @@ public static class SkinCorrection
             notes.Add("A diferença é maior do que um ajuste pequeno de pele. A proposta vai só até o limite.");
         (turn, factor) = (Math.Clamp(turn, -MostTurn, MostTurn), Math.Clamp(factor, 1 / MostChromaChange, MostChromaChange));
         // A difference nobody sees is not worth a layer.
-        if (Math.Abs(turn) < 1.5 && Math.Abs(factor - 1) < .06) return Stop(notes.Count > 0 || controls.Count > 0 ? null : "A pele está dentro das cores de pele. Nada a propor.");
+        if (Math.Abs(turn) < LeastTurn && Math.Abs(factor - 1) < .06) return Stop(notes.Count > 0 || controls.Count > 0 ? null : "A pele está dentro das cores de pele. Nada a propor.");
 
-        // The curve of hue acts less on pale colours, so the number that turns this skin by the wanted degrees is found through the layer.
+        // The curve of hue acts less on pale colours, so the number that turns this skin by the wanted degrees is found through the layer, up to the limit.
         var (a, b) = (corrected.Chroma * factor * Math.Cos((corrected.Hue + turn) * GradeStyling.Degree), corrected.Chroma * factor * Math.Sin((corrected.Hue + turn) * GradeStyling.Degree));
-        var found = Solve([Hue, Chroma], .01, at =>
+        double[] found = Solve([Hue, Chroma], .01, at =>
         {
             var made = Through(at[0], at[1]);
             var angle = made.Hue * GradeStyling.Degree;
             return [100 * (made.Chroma * Math.Cos(angle) - a), 100 * (made.Chroma * Math.Sin(angle) - b)];
         });
+        if (Math.Abs(GradeStyling.Between(corrected.Hue, Through(found[0], found[1]).Hue)) < LeastTurn)
+        {
+            if (Math.Abs(turn) >= LeastTurn) notes.Add("A pele tem pouca cor nesta gravação, e girar o matiz dela quase não se veria. O matiz ficou como está.");
+            found = [0, Math.Abs(factor - 1) < .06 ? 1 : Solve([Chroma], .01, at => [100 * (Through(0, at[0]).Chroma - corrected.Chroma * factor)])[0]];
+        }
         return new(proposal, found[0], found[1], before, corrected, Through(found[0], found[1]), notes);
 
         IEnumerable<(string, double)> Chosen() => controls.Select(control => (control.Name, control.Value));

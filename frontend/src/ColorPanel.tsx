@@ -24,14 +24,15 @@ import { measureRefusal, panelText, withOthers } from './sequenceColorAuto'
 import type { Found, PanelColors } from './sequenceColorAuto'
 import type { FinishCapabilities, Operation, SequenceDocument, VideoFinish } from './sequenceAssembly'
 import { currentFinish } from './sequenceFinishForm'
-import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
+import { addPart, changePart, followed, followProblem, heldAt, isWindow, newPart, partTitle, personBlocks, placedLayers, regionOf, setNumbers, usesPerson, withoutGaps } from './sequenceColorMask'
 import type { FollowReport } from './sequenceColorMask'
 import { FACE, useColorAuto } from './useColorAuto'
+import { refusalOf } from './sequenceColorWords'
 import { useColorLibrary } from './useColorLibrary'
 import { useSegmentWork } from './useSegmentWork'
 import { useSequenceScreen } from './useSequenceScreen'
 import { ADJUST, addLayer, adjustGroups, asConversion, changeLayer, colorOperation, convertGrade, convertRefusal, copyRefusal, copyTargets, cutFinish, emptyGrade, freshIds, gradeText, gradeToSave,
-  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, refusalOf, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
+  hasConversions, hasEffects, isConversion, isOn, layerId, putEffect, layerTitle, lengthOf, newLayer, oldColors, pictureAt, sequenceGrade, setValue, shiftGrade, STRENGTH, typeName, ungrouped, usesOldColors, written } from './sequenceColor'
 import type { ColorCapabilities, ColorEffect, ColorLayer, Grade } from './sequenceColor'
 
 type Props = {
@@ -82,6 +83,9 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [history, setHistory] = useState(() => startHistory(panelText({ own: opened && (opened.layers.length || hasEffects(opened)) ? opened : addLayer(emptyGrade(known), newLayer(ADJUST, emptyGrade(known)), known), others: {} })))
   // `received`: what other segments accepted here. It is in the same history, so one step undoes a proposal in all of them.
   const { own: grade, others: received } = useMemo(() => JSON.parse(history.present) as PanelColors, [history.present])
+  /** The colour of now, for an answer that was asked for some time ago. */
+  const latest = useRef(history.present)
+  useEffect(() => { latest.current = history.present }, [history.present])
   const kept = useMemo(() => gradeToSave(grade), [grade])
   const text = useMemo(() => kept && JSON.stringify(kept), [kept])
   const [chosen, setChosen] = useState(() => grade.layers.at(-1)?.id ?? '')
@@ -100,7 +104,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   const [uncut, setUncut] = useState(false)
   const [renewed, setRenewed] = useState(0)
   const [pictureSize, setPictureSize] = useState({ width: 16, height: 9 })
-  const work = useSegmentWork(path, revisionId)
+  const work = useSegmentWork(path, revisionId, personBlocks(sequence, segment.id))
   const [copies, setCopies] = useState<string[]>([])
   const [convertAll, setConvertAll] = useState(false)
   const [withWhole, setWithWhole] = useState(true)
@@ -194,7 +198,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   }
 
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => () => reading.current?.abort(), [])
+  // Whoever puts the dropper down, by any way, no longer wants the colour that is being read.
+  useEffect(() => () => reading.current?.abort(), [dropping])
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -231,16 +236,20 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
     if (!found) return
     const { part: face } = found
     if (!face) { work.fail('mask-follow', followProblem(found)); return }
-    const entered = part && withWindow ? part.id : newPart('ellipse', layer.mask).id
     // Over the colour of now, which may have changed meanwhile, and only where the window still is.
+    const mask = (JSON.parse(latest.current) as PanelColors).own.layers.find(item => item.id === id)?.mask
+    if (!withWindow && (mask?.parts.length ?? 0) >= masks.maxParts) { work.fail('mask-follow', `O rosto foi seguido, mas a máscara já tem ${masks.maxParts} partes. Tire uma e siga o rosto de novo.`); return }
+    const entered = part && withWindow ? part.id : newPart('ellipse', mask).id
     setHistory(now => {
       const colours = JSON.parse(now.present) as PanelColors
       return record(now, panelText({ ...colours, own: changeLayer(colours.own, id, item => (withWindow ? changePart(item, entered, window => followed(window, face)) : addPart(item, { ...face, id: entered }))) }))
     })
     setPartId(entered)
   }
+  /** What closing the panel would throw away besides the colour: it closes after a version is saved too. The cut-out of a person goes on without it. */
+  const unfinished = auto.run ? 'a medida que está correndo' : auto.ready.length ? 'a proposta que você ainda não aceitou' : work.work?.mode === 'mask-follow' ? 'a janela que está seguindo o rosto' : ''
   function close() {
-    if (busy || (dirty && !window.confirm('Descartar as alterações não salvas?'))) return
+    if (busy || ((dirty || unfinished) && !window.confirm(!unfinished ? 'Descartar as alterações não salvas?' : dirty ? `Descartar as alterações não salvas e ${unfinished}?` : `Descartar ${unfinished}?`))) return
     closing.current = true
     onClose()
   }
@@ -274,6 +283,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
   }, [])
 
   async function finish(action: 'save' | 'stage') {
+    if (unfinished && !window.confirm(`O painel fecha, e ${unfinished} fica de fora. Continuar assim mesmo?`)) return
     setBusy(true)
     setError('')
     try {
@@ -292,7 +302,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       if (operations.length > most) throw new Error(`O lote ainda aceita ${most} ${most === 1 ? 'operação' : 'operações'}, e aqui são ${operations.length}. Aplique o que já está nele, ou mude menos trechos de uma vez.`)
       if (action === 'stage') { onStage(operations); return }
       const reason = await onSave(operations)
-      setError(reason)
+      setError(reason && reasonOf(new Error(reason), grade))
       if (!reason) { setCopies([]); setConvertAll(false); setHistory(now => record(now, panelText({ own: grade, others: {} }))) }
     } catch (reason) { setError(reasonOf(reason)) }
     setBusy(false)
@@ -326,7 +336,7 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       })
       setDropNote(`Temperatura ${written(temperature)} e matiz ${written(tint)}.`)
       setDropping(false)
-    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason)) }
+    } catch (reason) { if (!controller.signal.aborted) setDropNote(reasonOf(reason, grade)) }
   }
 
   const under = whole ? current?.settings.grade ?? null : null
@@ -366,7 +376,8 @@ export default function ColorPanel({ path, revisionId, document: sequence, segme
       </div>
     </header>
     {error && <p role="alert" className="color-error">{error}</p>}
-    <div className="color-body">
+    {/* What was changed now would not be in the version that is being written, and the panel closes with it. */}
+    <div className="color-body" inert={busy}>
       <div className="color-view" inert={Boolean(auto.marking)}>
       <ColorPreview path={path} revisionId={revisionId} segment={seen} item={itemOf(sequence, seen.id)} frame={frameOf(seen.id)} offset={offsetOf(seen.id)} known={known}
         onFrame={value => {

@@ -245,8 +245,7 @@ public sealed partial class SequenceReviewTests
         static string[] Texts(JsonElement list, string field) => [.. list.EnumerateArray().Select(entry => entry.GetProperty(field).GetString()!)];
         Assert.Equal(["range", "person"], Texts(shift.GetProperty("layer").GetProperty("mask").GetProperty("parts"), "type"));
         var turn = Assert.Single(shift.GetProperty("controls").EnumerateArray(), control => control.GetProperty("name").GetString() == "hueHue");
-        // The limit of ten degrees is of the skin; the number of the control that gives them can be a little larger.
-        Assert.InRange(turn.GetProperty("value").GetDouble(), -25, -1);
+        Assert.InRange(turn.GetProperty("value").GetDouble(), -10, -1);
         double Hue(string side) => answer.GetProperty("skin").GetProperty(side).GetProperty("hue").GetDouble();
         Assert.InRange(Hue("before") - Hue("after"), 5, 10.5);
         Assert.NotEmpty(turn.GetProperty("reason").GetString()!);
